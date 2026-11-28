@@ -75,12 +75,17 @@ defmodule Samen.Web.Csv.ImportLive do
   # `Mount.scope/2`'s fixed `:member`: the import is a governed create per row, so the person's role is what each row
   # is judged by. A denial or a failed lookup is a STATE of the page (re-resolved on every `handle_params`): no form,
   # and an `import` event is a no-op. With no org there is nobody to resolve (`acting_scope` nil: refused as well).
-  defp resolve_actor(socket, nil), do: assign(socket, acting_scope: nil, actor_state: :ok)
+  defp resolve_actor(socket, nil), do: assign(socket, acting_scope: nil, actor_state: :ok, can_write: false)
 
   defp resolve_actor(socket, org_id) do
     {_status, socket} = TenantActor.assign_actor(socket, org_id)
     socket
   end
+
+  # The refused state an OPEN page falls into when the guard stops an event (`Samen.Web.TenantActor.recheck_event/3`): the
+  # report of an earlier import (its rows) and its error text are not kept.
+  @doc false
+  def actor_lost(socket), do: assign(socket, report: nil, import_error: nil)
 
   # -- events -------------------------------------------------------------------
 
@@ -165,7 +170,7 @@ defmodule Samen.Web.Csv.ImportLive do
                 <span class="lane">every row through the governed create — bad mappings are rejected whole-file</span>
               </div>
 
-              <%= if writable?(@samen_mount) do %>
+              <%= if @can_write do %>
                 <form id="csv-import-form" phx-submit="import" phx-change="validate">
                   <.live_file_input upload={@uploads.csv_upload} id="csv-import-input" />
 

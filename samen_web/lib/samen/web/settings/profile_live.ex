@@ -97,14 +97,21 @@ defmodule Samen.Web.Settings.ProfileLive do
               {:error, :unavailable} -> assign(socket, load_error: Samen.Web.Reads.Guard.message())
             end
 
-          {:refused, %{assigns: %{actor_state: :denied}} = socket} ->
-            socket
-
+          # Denied or unavailable: the refused card (`actor_lost/1`), no profile.
           {:refused, socket} ->
-            assign(socket, load_error: Samen.Web.Reads.Guard.message())
+            socket
         end
     end
   end
+
+  # Acting again with no URL to patch to (`Samen.Web.TenantActor`, the "Check again" button): the same load a navigation does.
+  @doc false
+  def actor_regained(%{assigns: %{org_id: _}} = socket), do: load(socket, socket.assigns.org_id, socket.assigns.user_id)
+
+  # The refused state an OPEN page falls into when the guard stops an event (`Samen.Web.TenantActor.recheck_event/3`): no
+  # profile (name, email, handle) and no form built from it is kept.
+  @doc false
+  def actor_lost(socket), do: assign(socket, user: nil, form: blank_form(), load_error: nil, acting_role: nil)
 
   @impl true
   def handle_event("retry_load", _params, socket),
@@ -168,8 +175,8 @@ defmodule Samen.Web.Settings.ProfileLive do
           <% is_nil(@org_id) -> %>
             <.no_org_card mount={@samen_mount} />
 
-          <% @actor_state == :denied -> %>
-            <.actor_refused state={:denied} title="Profile" nothing="there is no profile to show" />
+          <% @actor_state in [:denied, :unavailable] -> %>
+            <.actor_refused state={@actor_state} title="Profile" nothing="there is no profile to show" />
 
           <% @load_error != nil -> %>
             <div class="wrap">

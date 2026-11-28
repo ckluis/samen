@@ -39,7 +39,6 @@ defmodule Samen.Web.CRM.ContactLive do
     only: [
       assign_mount: 2,
       crm_sidebar: 1,
-      writable?: 1,
       full_name_field: 1,
       mail_timeline_entries: 1,
       merge_timeline: 2
@@ -154,6 +153,11 @@ defmodule Samen.Web.CRM.ContactLive do
 
   # -- A3 edit/delete (the write side of the PII detail surface) ---------------
 
+  # A contact that was not found has nothing to edit (the page rendered "not found"): a crafted event for it is a no-op,
+  # never a form built over `nil`.
+  def handle_event(event, _params, %{assigns: %{contact: nil}} = socket) when event in ["edit_contact", "validate_edit", "save_edit"],
+    do: {:noreply, socket}
+
   def handle_event("edit_contact", _params, socket) do
     %{contact: contact, acting_scope: scope} = socket.assigns
     {:noreply, assign(socket, show_edit: true, edit_form: edit_form(contact, scope))}
@@ -211,7 +215,7 @@ defmodule Samen.Web.CRM.ContactLive do
 
     socket
     |> ensure_return_to()
-    |> assign(acting_scope: nil, actor_state: :ok)
+    |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
     |> assign(
       no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil),
       org_id: nil,
@@ -240,6 +244,15 @@ defmodule Samen.Web.CRM.ContactLive do
       {:refused, socket} -> load_refused(socket, org_id, contact_id)
     end
   end
+
+  # Acting again with no URL to patch to (`Samen.Web.TenantActor`, the "Check again" button): the same load a navigation does.
+  @doc false
+  def actor_regained(%{assigns: %{org_id: _}} = socket), do: load(socket, socket.assigns.org_id, socket.assigns[:contact_id])
+
+  # The refused state an OPEN page falls into when the guard stops an event (`Samen.Web.TenantActor.recheck_event/3`): the
+  # same load a refused navigation does, so nothing the page loaded for the person it acted for is kept.
+  @doc false
+  def actor_lost(%{assigns: %{org_id: _}} = socket), do: load_refused(socket, socket.assigns.org_id, socket.assigns[:contact_id])
 
   defp load_refused(socket, org_id, contact_id) do
     socket
@@ -325,6 +338,13 @@ defmodule Samen.Web.CRM.ContactLive do
     |> assign_new(:show_edit, fn -> false end)
   end
 
+  # The person's role or id changed while the page was open (`Samen.Web.TenantActor.recheck_event/3`): a form built at
+  # load holds the scope it was built with, so it is built again with the fresh one.
+  @doc false
+  def actor_changed(%{assigns: %{samen_mount: mount, acting_scope: scope} = assigns} = socket) do
+    assign(socket, edit_form: assigns[:contact] && edit_form(assigns.contact, scope), activity_form: activity_form(mount, scope))
+  end
+
   # The edit form is built over the PLANE-RESOLVED record (the same PiiResolution
   # chokepoint every read surface uses): on the tenant plane `full_name` is the clear
   # value, on the operator plane it is `%Masked{}` — which the form fields render as the
@@ -384,11 +404,11 @@ defmodule Samen.Web.CRM.ContactLive do
               </span>
               Back to contacts
             </a>
-            <.button :if={@contact != nil} phx-click="edit_contact" id="edit-contact">
+            <.button :if={@can_write and @contact != nil} phx-click="edit_contact" id="edit-contact">
               Edit contact
             </.button>
             <.delete_confirm
-              :if={writable?(@samen_mount) and @contact != nil}
+              :if={@can_write and @contact != nil}
               id="delete-contact"
               message="Delete this contact? This cannot be undone."
               phx-click="delete_contact"
