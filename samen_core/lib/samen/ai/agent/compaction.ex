@@ -101,14 +101,14 @@ defmodule Samen.AI.Agent.Compaction do
   @spec summarize(term(), [String.t()], keyword(), String.t() | nil) ::
           {:ok, String.t(), usage()} | {:error, term(), usage()}
   def summarize(scope, folded, opts, model \\ nil) when is_list(folded) and is_list(opts) do
-    structure = structure(folded, model)
-
     scope
-    |> Samen.AI.complete_as_agent(
+    |> Samen.AI.complete(
       [Samen.AI.Agent.summarizer_prompt()],
       %{},
-      [{:error_usage, true} | Samen.AI.Agent.egress_opts(opts, folded, [], structure)],
-      Samen.AI.Agent.trace_label(opts, structure)
+      [
+        {:error_usage, true}
+        | Samen.AI.Agent.egress_opts(opts, folded, [], structure(folded, model))
+      ]
     )
     |> summary_text()
     |> ingress()

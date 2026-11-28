@@ -5,11 +5,11 @@
 # TEST_FILES: test/ai/model_call_trace_test.exs
 # MUST_FAIL: a caller cannot forge it
 diff --git a/samen_core/lib/samen/ai.ex b/samen_core/lib/samen/ai.ex
-index 9a8c3e37..7d1742f2 100644
+index ed858aba..900811ff 100644
 --- a/samen_core/lib/samen/ai.ex
 +++ b/samen_core/lib/samen/ai.ex
-@@ -192,7 +192,7 @@ defmodule Samen.AI do
-   # agent label from `complete_as_agent/5`'s argument (nil from `complete/4`). A caller-supplied `:trace` is
+@@ -202,7 +202,7 @@ defmodule Samen.AI do
+   # agent label from `with_trace_agent/2` (nil outside the loop). A caller-supplied `:trace` is
    # replaced, so a forged org or agent cannot reach the trace.
    defp put_trace(opts, scope, agent) do
 -    Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})

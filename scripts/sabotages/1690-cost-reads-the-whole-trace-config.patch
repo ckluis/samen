@@ -5,16 +5,17 @@
 # TEST_FILES: test/ai/model_call_cost_test.exs
 # MUST_FAIL: cost/2 never raises
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index 827fc3e6..b51d462f 100644
+index 5648513d..110749fa 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -275,9 +275,7 @@ defmodule Samen.AI.Trace do
+@@ -352,10 +352,7 @@ defmodule Samen.AI.Trace do
    end
  
    defp configured_prices do
--    :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:prices, %{})
--  rescue
--    _ -> :invalid
+-    case Application.get_env(:samen_core, __MODULE__, []) do
+-      configured when is_list(configured) -> Keyword.get(configured, :prices, %{})
+-      _not_a_keyword_list -> :invalid
+-    end
 +    config!().prices
    end
  

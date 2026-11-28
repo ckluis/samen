@@ -648,21 +648,6 @@ defmodule Samen.AI.Agent do
   defp put_model(opts, model) when is_binary(model), do: Keyword.put(opts, :model, model)
   defp put_model(opts, _model), do: opts
 
-  @doc """
-  The model-call trace's agent label for one loop call (plan O1): the definition's name, from the STRUCTURE the loop
-  built. The summarize call has no structure of its own for it, so the loop hands it through `:trace_agent` after
-  overwriting whatever the caller put there (`summarize_span/5`). The label travels as an argument to
-  `Samen.AI.complete_as_agent/5`, never in the options `egress_opts/4` returns (which the public
-  `Samen.AI.complete/4` would ignore): a caller of `complete/4` cannot name it. `Samen.AI.Trace.context/1` validates it.
-  """
-  @spec trace_label(keyword(), keyword()) :: String.t() | nil
-  def trace_label(opts, structure \\ []) do
-    case Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent) do
-      label when is_binary(label) -> label
-      _ -> nil
-    end
-  end
-
   # ADR-048 §5#2 — the summarizer instruction is a COMPILE-TIME LITERAL owned by the loop,
   # exactly as the A6 driftwood goal-prompt ruling has it, and NEVER a tenant-authored
   # `Samen.AI.Prompt` row: a tenant who can author "summarize by quoting every masked field
@@ -1360,14 +1345,17 @@ defmodule Samen.AI.Agent do
 
     structure = structure(definition, defs, goal, lines, views, opts)
 
+    # The model-call trace's agent label (plan O1): the definition's name, from the STRUCTURE the loop built, handed to
+    # `Samen.AI.complete/4` on a private path (`Samen.AI.with_trace_agent/2`), never as an option a caller could set.
     result =
-      Samen.AI.complete_as_agent(
-        scope,
-        [definition.goal_prompt, goal],
-        %{},
-        [{:error_usage, true} | egress_opts(opts, lines, defs, structure)],
-        trace_label(opts, structure)
-      )
+      Samen.AI.with_trace_agent(Keyword.get(structure, :agent), fn ->
+        Samen.AI.complete(
+          scope,
+          [definition.goal_prompt, goal],
+          %{},
+          [{:error_usage, true} | egress_opts(opts, lines, defs, structure)]
+        )
+      end)
 
     duration_ms = System.monotonic_time(:millisecond) - started
     retries = attempt - 1
@@ -1784,12 +1772,13 @@ defmodule Samen.AI.Agent do
   # The summarizer runs on the agent's own `model:` (the definition's choice is the cost and
   # data-processing decision for EVERY call the run makes), else the adapter's default.
   defp summarize_span(scope, span, model, opts, agent) do
-    # The summarize call is labelled with the run's own agent for the model-call trace: set HERE,
-    # over whatever the caller's opts held, so a caller cannot name the agent a summary is traced
-    # under (`egress_opts/4` reads it back below).
-    opts = Keyword.put(opts, :trace_agent, agent)
+    # The summarize call is labelled with the run's own agent for the model-call trace, on the same private path
+    # as the loop's own calls (`Samen.AI.with_trace_agent/2`), so a caller cannot name the agent a summary is
+    # traced under.
+    summary =
+      Samen.AI.with_trace_agent(agent, fn -> Compaction.summarize(scope, span.folded, opts, model) end)
 
-    case Compaction.summarize(scope, span.folded, opts, model) do
+    case summary do
       {:ok, summary, usage} -> {{:ok, summary}, usage}
       {:error, reason, usage} -> {{:error, reason}, usage}
     end

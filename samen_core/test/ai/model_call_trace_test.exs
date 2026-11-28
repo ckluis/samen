@@ -572,33 +572,37 @@ defmodule Samen.AI.ModelCallTraceTest do
       opts = Samen.AI.Agent.egress_opts([trace_agent: "forged"], [], [], agent: "real.agent")
       refute Keyword.has_key?(opts, :trace_agent)
 
-      # CONTROL: the loop's entry takes the label as an argument and the trace carries it (validated).
-      assert {:ok, _} = Samen.AI.complete_as_agent(scope(@org), ["hello"], %{}, [trace_agent: "forged.label"], "real.agent")
+      # CONTROL: inside the loop's private path the label reaches the trace, even beside a forged option ...
+      assert {:ok, _} =
+               Samen.AI.with_trace_agent("real.agent", fn ->
+                 Samen.AI.complete(scope(@org), ["hello"], %{}, trace_agent: "forged.label")
+               end)
+
       assert [{:trace, _, _, %{agent: "real.agent"}}] = events(:start)
-      assert {:ok, _} = Samen.AI.complete_as_agent(scope(@org), ["hello"], %{}, [], "not a valid label!")
+
+      # ... it is validated like any label, and it is gone once the loop's call returns.
+      assert {:ok, _} = Samen.AI.with_trace_agent("not a valid label!", fn -> Samen.AI.complete(scope(@org), ["hello"]) end)
+      assert [{:trace, _, _, %{agent: nil}}] = events(:start)
+      assert {:ok, _} = Samen.AI.complete(scope(@org), ["hello"])
+      assert [{:trace, _, _, %{agent: nil}}] = events(:start)
+
+      # It is restored (not cleared) around a nested use, and cleared when the function raises.
+      assert catch_error(Samen.AI.with_trace_agent("outer.agent", fn -> raise "boom" end))
+      assert {:ok, _} = Samen.AI.complete(scope(@org), ["hello"])
       assert [{:trace, _, _, %{agent: nil}}] = events(:start)
     end
 
-    test "only the agent loop's two files call Samen.AI.complete_as_agent/5" do
+    test "only Samen.AI.Agent calls Samen.AI.with_trace_agent/2" do
       root = Path.expand("../../..", __DIR__)
 
       callers =
         for app <- ~w(samen_core samen_web samen_anthropic driftwood pawchart demo),
             dir <- Samen.SourceScan.dirs(root, "#{app}/lib"),
             path <- Samen.SourceScan.files(dir, [".ex"]),
-            Samen.SourceScan.read!(path) =~ "Samen.AI.complete_as_agent(",
+            Samen.SourceScan.read!(path) =~ "Samen.AI.with_trace_agent(",
             do: Path.relative_to(path, root)
 
-      assert Enum.sort(callers) ==
-               Enum.sort(~w(samen_core/lib/samen/ai/agent.ex samen_core/lib/samen/ai/agent/compaction.ex))
-    end
-
-    test "trace_label/2 takes the trace label from the structure, which beats a label in the caller's opts" do
-      assert Samen.AI.Agent.trace_label([trace_agent: "forged"], agent: "real.agent") == "real.agent"
-      # The summarize call has no structure label of its own: the loop's hand-off (set over the caller's) is used.
-      assert Samen.AI.Agent.trace_label([trace_agent: "run.agent"], []) == "run.agent"
-      assert Samen.AI.Agent.trace_label([], []) == nil
-      assert Samen.AI.Agent.trace_label([trace_agent: :atom], []) == nil
+      assert callers == ["samen_core/lib/samen/ai/agent.ex"]
     end
 
     test "the summarize call of a folding run is traced under the run's agent, never a caller's label" do

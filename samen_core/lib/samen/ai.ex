@@ -151,6 +151,8 @@ defmodule Samen.AI do
       sets it to bill a failed attempt (ADR-048 §6 Level 2 constraint 1). Default `false`:
       every other caller gets the two-element error.
   """
+  @trace_agent_key {__MODULE__, :trace_agent}
+
   @spec complete(term(), term(), map() | keyword(), keyword()) ::
           {:ok, Samen.AI.Completion.t()}
           | {:error, term()}
@@ -161,18 +163,26 @@ defmodule Samen.AI do
                output_tokens: non_neg_integer()
              }}
   def complete(scope, prompt_ref, bindings \\ %{}, opts \\ []) do
-    # A caller cannot name the agent a call is traced under: `:trace_agent` is not an option of this function.
-    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), nil)
+    # A caller cannot name the agent a call is traced under: `:trace_agent` is not an option of this function. The
+    # label is the agent loop's own, set around its calls by `with_trace_agent/2`.
+    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), Process.get(@trace_agent_key))
   end
 
   @doc false
-  # The agent loop's entry (`Samen.AI.Agent`, `Samen.AI.Agent.Compaction`): `complete/4` with the model-call trace's
-  # agent label carried as an argument, not as an option. The label is the loop's own (the definition's name, from the
-  # structure it built, via `Samen.AI.Agent.trace_label/2`). Referenced by those two files only: a test scans for it.
-  @spec complete_as_agent(term(), term(), map() | keyword(), keyword(), String.t() | nil) ::
-          {:ok, Samen.AI.Completion.t()} | {:error, term()} | {:error, term(), map()}
-  def complete_as_agent(scope, prompt_ref, bindings, opts, agent) do
-    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), agent)
+  # The agent loop's private path for the model-call trace's agent label (`Samen.AI.Agent`): run `fun` (the loop's
+  # one `complete/4` call, or the summarize call) with `agent` as the label every call it makes is traced under.
+  # The label lives in the calling process only for the duration of `fun`, is validated by
+  # `Samen.AI.Trace.context/1`, and is restored afterwards. It is not an option, so no caller of `complete/4` can set
+  # it; a test scans that only `Samen.AI.Agent` calls this.
+  @spec with_trace_agent(String.t() | nil, (-> result)) :: result when result: term()
+  def with_trace_agent(agent, fun) when is_function(fun, 0) do
+    previous = Process.put(@trace_agent_key, agent)
+
+    try do
+      fun.()
+    after
+      if is_nil(previous), do: Process.delete(@trace_agent_key), else: Process.put(@trace_agent_key, previous)
+    end
   end
 
   defp do_complete(scope, prompt_ref, bindings, opts, agent) do
@@ -189,7 +199,7 @@ defmodule Samen.AI do
   end
 
   # The trace context (`Samen.AI.Trace`): the org comes from the SCOPE, never from a caller option, and the
-  # agent label from `complete_as_agent/5`'s argument (nil from `complete/4`). A caller-supplied `:trace` is
+  # agent label from `with_trace_agent/2` (nil outside the loop). A caller-supplied `:trace` is
   # replaced, so a forged org or agent cannot reach the trace.
   defp put_trace(opts, scope, agent) do
     Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
