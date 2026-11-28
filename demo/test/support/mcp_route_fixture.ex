@@ -1,8 +1,12 @@
 defmodule Demo.McpRoute.SetsLimit do
-  @moduledoc "A custom read preparation that sets its own limit at run time (the one a static check of `build/1` cannot see)."
+  @moduledoc """
+  A custom read preparation that sets its own limit only when the read has an actor: a query built without one (the
+  vocabulary's probe) shows no limit, so only the call itself can see it.
+  """
   use Ash.Resource.Preparation
 
   @impl true
+  def prepare(query, _opts, %{actor: nil}), do: query
   def prepare(query, _opts, _context), do: Ash.Query.limit(query, 2)
 end
 
@@ -394,7 +398,7 @@ defmodule Demo.McpRoute.Limited do
 end
 
 defmodule Demo.McpRoute.Sneaky do
-  @moduledoc "A read whose custom preparation sets a limit at run time (no static sign of it)."
+  @moduledoc "A read whose custom preparation sets a limit only for a read with an actor (invisible to the vocabulary, seen by the call)."
   use Ash.Resource,
     primary_read_warning?: false,
     domain: Demo.McpRoute.Domain,

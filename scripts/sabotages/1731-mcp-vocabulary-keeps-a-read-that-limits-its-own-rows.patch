@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP vocabulary keeps a read whose preparation sets its own limit
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_paging_test.exs
+# MUST_FAIL: RED: a preparation that builds its own limit and sort has no tool and is reported
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 1e65f885..6a6682f2 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -212,7 +212,7 @@ defmodule Samen.AI.Mcp.Tools do
+ 
+   defp limits_itself?({resource, action}) do
+     query = Ash.Query.for_read(resource, action, %{})
+-    query.limit != nil or (query.offset || 0) > 0
++    query.limit == :never or (query.offset || 0) > 0
+   rescue
+     _ -> false
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP list overwrites the limit a preparation set, serving more rows than the JSON:API
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_paging_test.exs
+# MUST_FAIL: RED: a preparation that sets a limit only at run time is refused, never widened
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 809ff4cc..036ff6b8 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -206,7 +206,7 @@ defmodule Samen.AI.Mcp.Call do
+   # A query that already limits or offsets its rows (a preparation did it when the query was built) cannot be paged by
+   # a keyset cursor without serving other rows than the JSON:API serves: it is refused, never widened.
+   defp order_and_page(%Ash.Query{limit: existing, offset: offset}, _pk, _cursor, _limit)
+-       when not is_nil(existing) or (is_integer(offset) and offset > 0),
++       when existing == :never or (is_integer(offset) and offset > 0),
+        do: {:error, :unpageable}
+ 
+   defp order_and_page(query, pk, cursor, limit) do

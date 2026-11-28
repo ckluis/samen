@@ -38,12 +38,20 @@ defmodule Samen.AI.Mcp.Schema do
   @spec list_route?(atom()) :: boolean()
   def list_route?(route_type), do: route_type in @list_routes
 
-  @doc "The default and the largest page of a read action: its own pagination bounds, else 50 and 200."
-  @spec page_bounds(map()) :: {pos_integer(), pos_integer()}
+  @doc """
+  The default and the largest page of a read action: its own pagination bounds, else 50 and 200. A read the action
+  paginates asks Ash for one row more than the page (the extra row says there is more), and Ash never serves a page
+  longer than the action's `max_page_size`, so the largest page is one less than it.
+  """
+  @spec page_bounds(map()) :: {non_neg_integer(), non_neg_integer()}
   def page_bounds(%{pagination: %{} = pagination}) do
-    max = positive(Map.get(pagination, :max_page_size)) || @max_limit
-    default = min(positive(Map.get(pagination, :default_limit)) || @default_limit, max)
-    {default, max}
+    max =
+      case positive(Map.get(pagination, :max_page_size)) do
+        nil -> @max_limit
+        size -> size - 1
+      end
+
+    {min(positive(Map.get(pagination, :default_limit)) || @default_limit, max), max}
   end
 
   def page_bounds(_action), do: {@default_limit, @max_limit}
@@ -52,7 +60,7 @@ defmodule Samen.AI.Mcp.Schema do
   The input schema of `route` running `action` on `opts[:resource]`, or `{:error, reason}` when any piece of it is
   outside the type table: `:primary_key` (a composite key, or a key type the table does not know), `:argument_type`
   (an argument of a type the table does not know), `:argument_name` (an argument named like a property the tool
-  adds itself: `id`, `limit`, `after`) or `:path` (a path parameter other than `:id`).
+  adds itself: `id`, `limit`, `after`), `:page_shape` (no page can be served) or `:path` (a path parameter other than `:id`).
   """
   @spec input(map(), map(), keyword()) :: {:ok, map()} | {:error, atom()}
   def input(route, action, opts) do
@@ -60,6 +68,7 @@ defmodule Samen.AI.Mcp.Schema do
 
     with :ok <- path_ok(route),
          {:ok, pk} <- key_property(resource),
+         :ok <- page_ok(route.type, action),
          {:ok, arg_props, arg_required} <- arguments(action, route.type),
          {:ok, id_props} <- id_property(route.type, pk) do
       props =
@@ -81,6 +90,11 @@ defmodule Samen.AI.Mcp.Schema do
       [name] -> {:ok, Ash.Resource.Info.attribute(resource, name)}
       _ -> :error
     end
+  end
+
+  # A page of at most `max_page_size - 1` rows: an action whose largest page is 1 has no page to serve.
+  defp page_ok(route_type, action) do
+    if list_route?(route_type) and elem(page_bounds(action), 1) < 1, do: {:error, :page_shape}, else: :ok
   end
 
   defp key_property(resource) do

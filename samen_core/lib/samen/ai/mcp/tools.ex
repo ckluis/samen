@@ -51,7 +51,8 @@ defmodule Samen.AI.Mcp.Tools do
   The routes `vocabulary/1` left out, each as `%{name: name, reason: reason}`, sorted by name. The name is the one the
   tool would have had. `reason` is one of `:name` (not a usable, unique tool name), `:destination` (a related route
   whose destination is not served over the JSON:API or has no read action), `:primary_key`, `:argument_type`,
-  `:argument_name` (an argument named `id`, `limit` or `after`), `:path`.
+  `:argument_name` (an argument named `id`, `limit` or `after`), `:page_shape` (a read that limits or offsets its own
+  rows, or has no page to serve), `:path`.
   """
   @type omission :: %{name: String.t(), reason: atom()}
   @spec omitted(module()) :: {:ok, [omission()]} | {:error, :unavailable}
@@ -175,7 +176,9 @@ defmodule Samen.AI.Mcp.Tools do
   defp representable(%{name: nil}), do: {:error, :name}
 
   defp representable(cand) do
-    with :ok <- destination(cand), do: Schema.input(cand.route, cand.action, resource: cand.resource)
+    with :ok <- destination(cand),
+         :ok <- page_shape(cand),
+         do: Schema.input(cand.route, cand.action, resource: cand.resource)
   end
 
   # The same conditions `Samen.Api.Help` asks of a route that names a relationship: a tool for a route help can never
@@ -190,6 +193,28 @@ defmodule Samen.AI.Mcp.Tools do
     else
       _ -> {:error, :destination}
     end
+  end
+
+  # A read that limits or offsets its own rows (a preparation, a `build(limit: …)`) cannot be paged by a keyset cursor
+  # without serving other rows than the JSON:API serves: such a tool is not representable. The probe builds the query
+  # exactly as a call does, without an actor, so a limit that only shows with one is met by the call itself.
+  defp page_shape(%{route: route} = cand) do
+    reads = [{cand.resource, cand.action.name}] ++ destination_read(cand)
+    if route.type in [:index, :get_related, :relationship] and Enum.any?(reads, &limits_itself?/1), do: {:error, :page_shape}, else: :ok
+  end
+
+  defp destination_read(%{route: %{relationship: nil}}), do: []
+
+  defp destination_read(%{resource: resource, route: %{relationship: name}}) do
+    %{destination: dest} = rel = Ash.Resource.Info.public_relationship(resource, name)
+    [{dest, relationship_read(rel, dest).name}]
+  end
+
+  defp limits_itself?({resource, action}) do
+    query = Ash.Query.for_read(resource, action, %{})
+    query.limit != nil or (query.offset || 0) > 0
+  rescue
+    _ -> false
   end
 
   defp relationship_read(%{read_action: nil}, dest), do: Ash.Resource.Info.primary_action(dest, :read)

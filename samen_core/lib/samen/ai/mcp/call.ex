@@ -145,7 +145,7 @@ defmodule Samen.AI.Mcp.Call do
          {:ok, cursor} <- cursor(Map.get(args, "after"), dest_pk),
          {default, max} = Schema.page_bounds(spec.action),
          limit = Map.get(args, "limit", default) |> min(max),
-         dest_query = dest_query(dest, rel, actor, dest_pk, cursor, limit),
+         {:ok, dest_query} <- dest_query(dest, rel, actor, dest_pk, cursor, limit),
          {:ok, parent} <-
            spec.resource
            |> base_query(spec, actor, args)
@@ -177,10 +177,9 @@ defmodule Samen.AI.Mcp.Call do
   end
 
   defp read_page(actor, spec, args, pk, cursor, limit) do
-    spec.resource
-    |> base_query(spec, actor, args)
-    |> order_and_page(pk, cursor, limit)
-    |> read_all(actor, spec)
+    with {:ok, query} <- order_and_page(base_query(spec.resource, spec, actor, args), pk, cursor, limit) do
+      read_all(query, actor, spec, limit)
+    end
   end
 
   defp base_query(resource, spec, actor, args) do
@@ -204,14 +203,29 @@ defmodule Samen.AI.Mcp.Call do
     Ash.Query.ensure_selected(query, Enum.uniq(names))
   end
 
+  # A query that already limits or offsets its rows (a preparation did it when the query was built) cannot be paged by
+  # a keyset cursor without serving other rows than the JSON:API serves: it is refused, never widened.
+  defp order_and_page(%Ash.Query{limit: existing, offset: offset}, _pk, _cursor, _limit)
+       when not is_nil(existing) or (is_integer(offset) and offset > 0),
+       do: {:error, :unpageable}
+
   defp order_and_page(query, pk, cursor, limit) do
     query = query |> Ash.Query.unset(:sort) |> Ash.Query.sort([{pk.name, :asc}])
     query = if cursor, do: Ash.Query.do_filter(query, [{pk.name, [greater_than: cursor]}]), else: query
-    Ash.Query.limit(query, limit + 1)
+    {:ok, Ash.Query.limit(query, limit + 1)}
   end
 
-  defp read_all(query, actor, spec),
-    do: Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
+  # An action that paginates is read through its own pagination (a required page is refused without one, and the page
+  # is never longer than its largest): one row more than the page, the cursor being the filter and the sort above.
+  defp read_all(query, actor, spec, limit) do
+    case Ash.read(query, [actor: actor, authorize?: true, domain: spec.domain] ++ page_option(spec, limit)) do
+      {:ok, %{results: rows}} -> {:ok, rows}
+      other -> other
+    end
+  end
+
+  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1]]
+  defp page_option(_spec, _limit), do: [page: false]
 
   defp read_one(query, actor, spec),
     do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)

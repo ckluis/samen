@@ -262,7 +262,8 @@ defmodule Demo.McpToolsTest do
 
       assert %{"type" => "object", "additionalProperties" => false, "properties" => props} = index["inputSchema"]
       assert Map.keys(props) |> Enum.sort() == ["after", "limit"]
-      assert props["limit"]["maximum"] == 200 and props["limit"]["default"] == 50
+      # the action pages up to 200 rows; the read asks for one more than the page, so the largest page is 199
+      assert props["limit"]["maximum"] == 199 and props["limit"]["default"] == 50
 
       assert get["inputSchema"]["required"] == ["id"]
       assert get["inputSchema"]["properties"]["id"]["format"] == "uuid"
