@@ -134,6 +134,8 @@ _ci_test_exit() { local rc=$?; fixture_finish || rc=1; rm -rf "$T"; trap - EXIT;
 trap _ci_test_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# The marker that lets the driver honour its SAMEN_CI_TEST_* seams at all (docs/ci.md): only this script sets it.
+export SAMEN_CI_SELFTEST=ci_test.sh
 
 pass=0
 fail=0
@@ -2632,7 +2634,115 @@ STEP
   done
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL)
+# KILLWAIT: after SIGKILL the driver waits on the STATE (the group is gone), not on the leader's reaping. A SIGKILLed
+# grandchild is a zombie until launchd reaps it, and under load that outlasted the driver (GROUPKILL flaked: "a SIGTERM-
+# handling group member is still alive after the driver exited"). The seam SAMEN_CI_TEST_KILL_LINGER_S makes the group
+# observably alive that long after SIGKILL (SAMEN_CI_TEST_TERM_GRACE_S shortens the 20 s SIGTERM grace); both are test-only.
+# step + rerun: the driver must not exit before the linger ends. loud: past SAMEN_CI_TEST_KILL_WAIT_S the driver says so on
+# stderr naming the group and keeps it recorded in state.json, so the next invocation still refuses to overlap.
+case_KILLWAIT() {
+  mkrepo killwait
+  mkdir -p "$T/bin"
+  local member="$T/member.pid" release="$T/member.release" pid pg mp rc n part t0 t1 linger waitlim
+  local stubborn="( trap '' TERM; echo \$BASHPID > $member; for _ in \$(seq 1 300); do [[ -e $release ]] && exit 0; sleep 0.1; done ) & wait"
+  cat > "$T/bin/mix" <<MIX
+#!/usr/bin/env bash
+[[ "\${1:-}" == test ]] || exit 2
+shift; echo "rerun \$*" >> "\$CI_TEST_RUNS"
+$stubborn
+MIX
+  chmod +x "$T/bin/mix"
+  for part in step rerun loud leader; do
+    rm -f "$member" "$release"
+    linger=3; waitlim=10
+    [[ $part == loud || $part == leader ]] && { linger=60; waitlim=1; }
+    { echo "$APPS"
+      if [[ $part == leader ]]; then
+        # the LEADER itself ignores SIGTERM (the member is irrelevant): after SIGKILL + the linger seam it is "still alive"
+        printf '[step kw]\ncmd = trap "" TERM; echo $$ > %s; for _ in $(seq 1 300); do [ -e %s ] && exit 0; sleep 0.1; done\nmodes = pr\ninputs = core/\nest_s = 1\n' "$member" "$release"
+      elif [[ $part != rerun ]]; then
+        printf '[step kw]\ncmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"; %s\nmodes = pr\ninputs = core/\nest_s = 1\n' "$stubborn"
+      else
+        cat <<'STEP'
+[step kw]
+cmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"
+    printf '\n  1) test the thing works (Fake.Test)\n     test/fake_test.exs:7\n     Assertion with == failed\n     code:  assert 1 == 2\n     left:  1\n     right: 2\n     stacktrace:\n       test/fake_test.exs:8: (test)\n\n'
+    exit 1
+cwd = core
+exunit_dir = core
+modes = pr
+inputs = core/
+est_s = 1
+STEP
+      fi
+    } > "$SAMEN_CI_MANIFEST"
+    PATH="$T/bin:$PATH" SAMEN_CI_TEST_TERM_GRACE_S=1 SAMEN_CI_TEST_KILL_LINGER_S=$linger SAMEN_CI_TEST_KILL_WAIT_S=$waitlim \
+      "$CI" pr -j 1 > "$T/kw-$part" 2>&1 &
+    pid=$!
+    for n in $(seq 1 150); do [[ -s "$member" ]] && break; sleep 0.1; done
+    if [[ ! -s "$member" ]]; then bad "KILLWAIT($part): the stubborn member never started"; kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; continue; fi
+    mp="$(cat "$member")"
+    pg="$(jsonget "$SAMEN_CI_HOME/state.json" 'd["running"]["kw#rerun" if "kw#rerun" in d["running"] else "kw"]')"
+    t0="$(python3 -c 'import time; print(time.time())')"
+    kill -TERM "$pid"
+    for n in $(seq 1 250); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+    if kill -0 "$pid" 2>/dev/null; then bad "KILLWAIT($part): the interrupted driver did not exit within 25 s"; kill -KILL "$pid" 2>/dev/null; fi
+    wait "$pid" 2>/dev/null; rc=$?
+    t1="$(python3 -c 'import time; print(time.time())')"
+    eq "$rc" 130 "KILLWAIT($part): an interrupted driver exits 130"
+    if [[ $part == leader ]]; then
+      has "$T/kw-$part" "leader of process group $pg \\(kw[^)]*\\) did not exit within ${waitlim}s after SIGKILL" "KILLWAIT(leader): a leader that outlives SIGKILL is bounded too and reported loudly (never an unbounded wait)"
+      eq "$(jsonget "$SAMEN_CI_HOME/state.json" 'sorted(v for v in d["running"].values())')" "[$pg]" "KILLWAIT(leader): ... and the group stays recorded as running"
+    elif [[ $part == loud ]]; then
+      has "$T/kw-$part" "process group $pg \(kw[^)]*\) is STILL ALIVE ${waitlim}s after SIGKILL" "KILLWAIT(loud): the bound is hit loudly on stderr, naming the group"
+      eq "$(jsonget "$SAMEN_CI_HOME/state.json" 'sorted(v for v in d["running"].values())')" "[$pg]" "KILLWAIT(loud): ... and the group stays recorded as running (the next invocation must not overlap)"
+    else
+      # 1 s grace + linger is the floor (the group is not gone before); the 15 s ceiling proves the seams are honoured at all
+      eq "$(python3 -c "print(int(1 + $linger <= $t1 - $t0 < 15))")" 1 "KILLWAIT($part): the driver waited for the group to be gone (1 s grace + ${linger}s linger <= exit < 15 s after the interrupt)"
+      hasnt "$T/kw-$part" 'STILL ALIVE' "KILLWAIT($part): a group that goes away in time is not reported stuck"
+      eq "$(jsonget "$SAMEN_CI_HOME/state.json" 'len(d["running"])')" 0 "KILLWAIT($part): ... and nothing stays recorded"
+    fi
+    : > "$release"
+    kill -KILL -- "-$pg" 2>/dev/null
+  done
+}
+
+# SEAMGUARD: the SAMEN_CI_TEST_* seams change how the driver stops and waits (a zero SIGTERM grace skips the traps that
+# restore the tree), so none of them may reach a real run silently. Without the self-test marker (SAMEN_CI_SELFTEST, set
+# only by this script and stripped from every step) a set seam is REFUSED at startup, exit 2, naming the variable, before
+# any step runs; with it, a non-numeric / negative / non-finite value (or an unknown HOLD_KIND) is refused the same way
+# instead of raising from inside terminate_all. Positive control: a valid value with the marker runs the step.
+case_SEAMGUARD() {
+  mkrepo seamguard
+  { echo "$APPS"
+    printf '[step s]\ncmd = echo "start m=${SAMEN_CI_SELFTEST-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'; } > "$SAMEN_CI_MANIFEST"
+  local var val rc out="$T/sg"
+  for var in SAMEN_CI_TEST_HOLD_LAUNCH SAMEN_CI_TEST_HOLD_KIND SAMEN_CI_TEST_HOLD_LIMIT_S \
+             SAMEN_CI_TEST_TERM_GRACE_S SAMEN_CI_TEST_KILL_LINGER_S SAMEN_CI_TEST_KILL_WAIT_S; do
+    val=1; [[ $var == SAMEN_CI_TEST_HOLD_LAUNCH ]] && val="$T/sg.hold"; [[ $var == SAMEN_CI_TEST_HOLD_KIND ]] && val=step
+    env -u SAMEN_CI_SELFTEST "$var=$val" "$CI" pr -j 1 > "$out" 2>&1; rc=$?
+    eq "$rc" 2 "SEAMGUARD: $var without the self-test marker is refused (exit 2)"
+    has "$out" "$var" "SEAMGUARD: ... naming $var"
+    eq "$(runs_of 'start m=unset')$(runs_of 'start m=ci_test.sh')" 00 "SEAMGUARD: ... before any step ran ($var)"
+  done
+  for var in SAMEN_CI_TEST_HOLD_LIMIT_S SAMEN_CI_TEST_TERM_GRACE_S SAMEN_CI_TEST_KILL_LINGER_S SAMEN_CI_TEST_KILL_WAIT_S; do
+    for val in abc -1 nan; do
+      env "$var=$val" "$CI" pr -j 1 > "$out" 2>&1; rc=$?
+      eq "$rc" 2 "SEAMGUARD: $var=$val is refused at startup (exit 2)"
+      has "$out" "$var" "SEAMGUARD: ... naming $var ($val)"
+      hasnt "$out" 'Traceback' "SEAMGUARD: ... never a traceback ($var=$val)"
+      eq "$(runs_of 'start m=ci_test.sh')" 0 "SEAMGUARD: ... before any step ran ($var=$val)"
+    done
+  done
+  env SAMEN_CI_TEST_HOLD_KIND=bogus "$CI" pr -j 1 > "$out" 2>&1; rc=$?
+  eq "$rc" 2 "SEAMGUARD: an unknown HOLD_KIND is refused (exit 2)"
+  has "$out" SAMEN_CI_TEST_HOLD_KIND "SEAMGUARD: ... naming it"
+  env SAMEN_CI_TEST_TERM_GRACE_S=1 SAMEN_CI_TEST_KILL_WAIT_S=2 "$CI" pr -j 1 > "$out" 2>&1; rc=$?
+  eq "$rc" 0 "SEAMGUARD: valid seams with the marker run normally"
+  eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
+}
+
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

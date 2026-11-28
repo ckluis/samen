@@ -11,6 +11,62 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Fixed: a form built before a demotion or an organisation switch is never submitted with the authority it was built with
+
+- **A navigation on an open page now follows the person acting, as an event does.** `Samen.Web.TenantActor.assign_actor/2`
+  used to replace the held scope silently when `handle_params` ran again (a `live_patch`, back/forward, an `?org=` switch), so
+  the next event's recheck saw no change and the page's `actor_changed/1` never ran. It now runs when the person acting is
+  another id or role, or the organisation changed, exactly as on the event path. **Billing plans:** the edit form was kept
+  across loads, so an admin demoted to member (or switched to another organisation where they are a member) could still save
+  it with the admin scope it was built with, including into the organisation it was opened in; it is now built again on every
+  load from the plan the page reads, with the scope of the person acting, and closed when the plan is not on the page. The
+  other converted pages already built their forms again on every load; a test per family (Work, Support) and for the
+  two-organisation case pins it. The earlier entry's claim that a demotion takes effect while a page is open held for events
+  only until this fix.
+
+- **`TenantActor.write_scope/3` fails closed.** On an armed tenant mount anything that is not a `%Samen.Scope{}` (a `nil`, a
+  map) raises `ArgumentError`; it used to be handed to the dev elevation, which on an armed host with no principal answers a
+  `:member` scope. It accepts any `%Samen.Scope{}`: that the scope is the page's own acting one is what the guard ratchet
+  below checks at the call sites. Only the disarmed dev posture and the operator plane keep the posture's admin elevation, as
+  before.
+
+- **`admin?/1` is false on the operator plane.** It was true there, so the campaign page's send handler, whose page-level
+  check is `admin?/1`, accepted a forged send event on an operator socket (the composer was already hidden); the send control
+  and that check now refuse there. The disarmed dev posture keeps `admin?/1` open. `member?/1` is left a rank check on
+  purpose: the operator's synthetic scope carries `:member`, and an operator's reply is refused by the kernel's
+  plaintext-PII `WriteGuard`, which the operator red paths drive the write through to.
+- **The guard ratchet sees `write_scope`.** `Samen.Web.TenantActor.Guard.foreign_write_scopes/1` counts a
+  `TenantActor.write_scope(` call whose third argument is not the page's own acting scope (a literal `nil`, another scope,
+  a capture, `apply`, an `import`); the baseline is empty and `Billing.Reads.restore_admin_scope/2` passes the socket's
+  acting scope instead of the list's. The by-name non-vacuity check names the Billing, Marketing and Support pages too.
+- **Flake: the abbrev prefix property generated an attribute name the catalog refuses (`:ct26vt_454`).** The generator's domain
+  now excludes a name carrying the vault-token sentinel, asking the same `Samen.AI.VtSentinel.in_string?/1` the meaning
+  transformer calls; the prefix assertions are unchanged and a deterministic test pins both sides of the generator's boundary.
+  A second test compiles a resource whose attribute NAME carries the sentinel and pins that `MeaningDeclarations` refuses it
+  with its message (a pin of existing behaviour: it passed before the round).
+- **The guard ratchet resolves `alias … TenantActor, as: X`.** `foreign_write_scopes/1` counts `X.write_scope(…)`, a
+  `&X.write_scope/3` capture and `apply(X, :write_scope, …)` like the unaliased spellings. **Billing plans:** `toggle_feature`
+  no longer builds the edit form itself; it names the plan and lets `load/2` build the form from the current acting scope,
+  so a role that changed between the event guard and the handler's own load cannot leave a form with the earlier scope.
+- Sabotages 1539 to 1542 (a navigation that does not follow the person acting, the Plans edit form kept for a plan that is not on
+  the page, `write_scope/3` falling back on an armed mount, `admin?/1` open on the operator plane) and 1543 to 1547 (the
+  driver honouring a test seam without the self-test marker or with a malformed value, a leader that outlives SIGKILL not
+  reported, the guard ratchet not resolving `alias … TenantActor, as: X`, `toggle_feature` building the form with the held
+  scope). No migration.
+
+### Tooling: the driver waits for a killed process group to be gone
+
+- **After SIGKILL the driver waits until the whole group no longer exists before it returns or exits.** It used to reap
+  only the leader (and, in `terminate_all`'s last loop, nothing): a SIGKILLed grandchild is a zombie until launchd reaps
+  it, so under load an interrupted driver exited with a group member still visible (the `GROUPKILL` flake). The wait is
+  bounded (10 s); past it the driver says so on stderr naming the group and keeps it recorded in `state.json`, so the
+  next invocation still refuses to overlap. The leader is reaped on the same bound (a leader that never dies is reported
+  and recorded, not waited on forever). The `KILLWAIT` case proves both through test-only seams (docs/ci.md).
+- **No test seam reaches a real run silently.** Every `SAMEN_CI_TEST_*` variable is honoured only with the marker
+  `scripts/ci_test.sh` sets (`SAMEN_CI_SELFTEST`, stripped from every step); set without it, or with a value that is not
+  a finite number of seconds >= 0, the driver exits 2 at startup naming the variable (`SEAMGUARD`). docs/ci.md says
+  what to check and remove when a "still running" refusal is a reused process-group id.
+
 ### Tooling: a sabotage refused at build time is killed by that refusal
 
 - **A sabotage whose mutation a named compile-time rule refuses is recorded as killed by that refusal, and only when it
@@ -124,6 +180,25 @@ All notable changes to Samen are recorded here. The format follows
   acts as the signed-in person, so the gate holds end to end: the contacts list, the contact detail page (edit, delete),
   the CSV import (Person and any other member-gated resource of the mounted domain) and the leads lens. Tests log in
   as a real viewer and a real member and assert the database. Sabotages 1418, 1419 and 1427 to 1430.
+
+- **Fixed: the Support, Billing and Marketing pages acted as a fixed `:member` (so a `:viewer` created and changed tickets,
+  authored knowledge-base articles and created customers), and a billing page opened by an admin kept its admin actor after a
+  demotion.** These pages now act as the signed-in person (their membership role), show the denied or the unavailable state,
+  reading nothing, when there is no active membership or the lookup fails, and re-resolve who acts before every event, so a
+  member suspended or demoted while a page is open is judged by the membership as it is now: the ticket inbox, ticket page
+  (status, conversation, reply) and knowledge base; billing overview, invoices, plans, dunning, usage and settings; marketing
+  campaigns, campaign (compose and send) and segments. **Roles:** ticket, conversation and status writes are member-or-above
+  (the kernel already said so); a reply, authoring or editing a KB article and creating a billing customer are member-or-above
+  (the message, article and customer resources only check the org, so the page now checks the role); publishing a KB article,
+  every subscription, plan, price, invoice and entitlement write, every campaign and segment write, subscribing and opening
+  the payment portal are admin-or-above, and so is sending a campaign to a segment (consent and suppression are still
+  enforced). The pages offer a write control only to a role that can use it (`:can_write` for member-ranked controls, the new
+  `:can_admin` for admin-ranked ones); reads stay open to every active member. **Upgrade notes:** host code and tests that
+  drove these pages without a signed-in person on an armed host now get the denied state; log in as a real person with the
+  right role. A host that called `Samen.Web.Support.KbReads.publish_article/3` with an org id is unchanged; it also takes a
+  `%Samen.Scope{}` now, which the page passes so a member's publish is refused. `Samen.Web.TenantActor` gains
+  `write_scope/3` (the acting scope on an armed tenant plane and nothing else: anything that is not a `%Samen.Scope{}` raises there; only the disarmed dev posture and the operator plane get the posture's admin elevation),
+  `administrable?/2`, `admin?/1` and `member?/1`. No migration. Sabotages 1528 to 1536.
 
 - **Fixed: the rest of the CRM pages and the Work pages acted as a fixed `:member`, and a `:viewer` could enroll contacts into
   email sequences.** These pages now act as the signed-in person (their membership role), and show the denied or the

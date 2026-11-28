@@ -111,6 +111,69 @@ defmodule Samen.Web.TenantActor do
   def writable?(%Mount{}, _no_scope), do: false
 
   @doc """
+  Whether the person acting on `socket` holds at least the `:member` role (the plane is not asked): the page-level gate for
+  a write whose resource only checks the org in the kernel (a reply, a customer, an article). `false` when nobody acts.
+
+  A RANK check only, deliberately unlike `admin?/1`: on the operator plane the synthetic scope carries `:member`, so this is
+  true there, and what stops an operator's write is the kernel's plane guard (`Samen.Pii.WriteGuard` refuses a plaintext PII
+  write on that plane; `writable?/2` hides the controls). Answering `false` here would turn those refusals into this page's
+  flash and stop the kernel guards being the thing reached, which the operator red paths exist to prove.
+  """
+  @spec member?(map()) :: boolean()
+  def member?(%{assigns: %{acting_scope: %Samen.Scope{actor: %{role: role}}}}), do: Samen.Scope.Role.at_least?(role, :member)
+  def member?(_socket), do: false
+
+  @doc """
+  The page-level gate of an ADMIN-ranked action the kernel does not itself gate (sending a campaign): on an armed tenant
+  plane the person acting must hold at least `:admin`; the disarmed dev posture (no authenticated person) is open. The
+  OPERATOR plane is `false`, like `administrable?/2`: an operator never sends a tenant's campaign. `false` when nobody acts.
+  """
+  @spec admin?(map()) :: boolean()
+  def admin?(%{assigns: %{acting_scope: %Samen.Scope{}, samen_mount: %Mount{plane: %{kind: :operator}}}}), do: false
+
+  def admin?(%{assigns: %{acting_scope: %Samen.Scope{actor: %{role: role}}, samen_mount: %Mount{} = mount}}) do
+    not CurrentOrg.tenant_gate_armed?(mount) or Samen.Scope.Role.at_least?(role, :admin)
+  end
+
+  def admin?(_socket), do: false
+
+  @doc """
+  Whether a page offers its ADMIN-ranked write controls (the billing, plan, invoice, campaign and segment writes the kernel
+  reserves for `RoleAtLeast :admin`): the plane may write, and the person acting holds at least `:admin`. On a DISARMED mount
+  (the dev posture, where `write_scope/3` is the dev admin) the controls are offered, exactly as before. `assign_actor/2`
+  assigns the answer as `:can_admin`. What the page SHOWS; what it ALLOWS is the kernel policy, which is unchanged.
+  """
+  @spec administrable?(Mount.t() | nil, Samen.Scope.t() | nil) :: boolean()
+  def administrable?(%Mount{plane: %{kind: :operator}}, _scope), do: false
+
+  def administrable?(%Mount{} = mount, %Samen.Scope{actor: %{role: role}}) do
+    if CurrentOrg.tenant_gate_armed?(mount), do: Samen.Scope.Role.at_least?(role, :admin), else: true
+  end
+
+  def administrable?(_mount, _no_scope), do: false
+
+  @doc """
+  The scope an ADMIN-gated write runs with.
+
+    * ARMED tenant plane: the acting scope itself (the person's real, current role and user id; the kernel policy refuses a
+      viewer or a member). Anything that is not a `%Samen.Scope{}` (a page that is not acting passes `nil`) FAILS CLOSED: it
+      raises `ArgumentError`; there is no fallback to a `:member` or an admin scope. A page that is refused never reaches a
+      write (`refuse_events/1`).
+    * DISARMED dev posture and the OPERATOR plane (whose authority is not a membership): the posture's own admin elevation
+      (`Samen.Web.TenantRole.admin_scope/3`), byte for byte what those postures always did, whatever `acting` is.
+  """
+  @spec write_scope(Mount.t(), String.t(), Samen.Scope.t() | nil) :: Samen.Scope.t()
+  def write_scope(%Mount{plane: %{kind: :tenant}} = mount, org_id, acting) do
+    cond do
+      not CurrentOrg.tenant_gate_armed?(mount) -> Samen.Web.TenantRole.admin_scope(mount, org_id)
+      match?(%Samen.Scope{}, acting) -> acting
+      true -> raise ArgumentError, "write_scope/3 on an armed tenant mount needs the acting %Samen.Scope{}, got: #{inspect(acting)}"
+    end
+  end
+
+  def write_scope(%Mount{} = mount, org_id, _acting), do: Samen.Web.TenantRole.admin_scope(mount, org_id)
+
+  @doc """
   The principal reference for a request: pinned by `Samen.Web.TenantAuthz` as `:samen_principal_ref`
   on every tenant socket; a controller derives it from its session.
   """
@@ -152,15 +215,32 @@ defmodule Samen.Web.TenantActor do
   attached once however many times `assign_actor/2` runs): before EVERY event the actor is resolved again for the
   org the page is pinned to, so a member suspended or demoted while the page is open is judged by the membership as it
   is now, not as it was at the last navigation. See `recheck_event/3`.
+
+  A call on a page that already acted (a navigation, a reload after a write) compares the person it resolves now with the one
+  the page held: another id, another role, or another organisation runs the view's `actor_changed/1`, as on the event path.
   """
   @spec assign_actor(Phoenix.LiveView.Socket.t(), String.t() | nil) ::
           {:ok, Phoenix.LiveView.Socket.t()} | {:refused, Phoenix.LiveView.Socket.t()}
   def assign_actor(socket, org_id) do
+    held = assigns(socket)[:acting_scope]
+    held_org = assigns(socket)[:acting_org_id]
+
     socket
     |> Phoenix.Component.assign(:acting_org_id, org_id)
     |> attach_guard()
     |> resolve_into(org_id)
+    |> navigated(held, held_org != org_id)
   end
+
+  # A navigation (`handle_params`, a reload after a write) runs `assign_actor/2` again on a page that already acted. When
+  # the person acting is not the one the page held (another id, another role) or the organisation changed, the page's
+  # `actor_changed/1` runs exactly as it does on the event path (`follow/2`): whatever it built with the old scope (an
+  # open form) is built again with the fresh one, or closed. Without this the held scope is replaced silently, the next
+  # event's recheck sees no change, and a form built before a demotion or an `?org=` switch is submitted with the
+  # authority it was built with. A page that was not acting (`held` is not a scope: first mount, refused before) has
+  # nothing built with a scope to follow, and a refusal is the view's own load (`actor_lost/1` is its refused branch).
+  defp navigated({:ok, socket}, %Samen.Scope{} = held, org_changed?), do: {:ok, follow(socket, held, org_changed?)}
+  defp navigated(result, _held, _org_changed?), do: result
 
   # `can_write` is what the page SHOWS (its write controls): computed here, with the scope, as a plain assign, so a page
   # that is replayed from its recorded assigns (a `Samen.Scope` is not recorded) renders the controls its person saw.
@@ -168,13 +248,19 @@ defmodule Samen.Web.TenantActor do
     case socket_scope(socket, org_id) do
       {:ok, scope} ->
         mount = assigns(socket)[:samen_mount]
-        {:ok, Phoenix.Component.assign(socket, acting_scope: scope, actor_state: :ok, can_write: writable?(mount, scope))}
+        {:ok,
+         Phoenix.Component.assign(socket,
+           acting_scope: scope,
+           actor_state: :ok,
+           can_write: writable?(mount, scope),
+           can_admin: administrable?(mount, scope)
+         )}
 
       :denied ->
-        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :denied, can_write: false)}
+        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :denied, can_write: false, can_admin: false)}
 
       {:error, :unavailable} ->
-        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :unavailable, can_write: false)}
+        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :unavailable, can_write: false, can_admin: false)}
     end
   end
 
@@ -234,7 +320,7 @@ defmodule Samen.Web.TenantActor do
     case socket.assigns do
       %{acting_scope: %Samen.Scope{} = held, acting_org_id: org_id} when is_binary(org_id) ->
         case resolve_into(socket, org_id) do
-          {:ok, socket} -> {:cont, follow(socket, held)}
+          {:ok, socket} -> {:cont, follow(socket, held, false)}
           {:refused, socket} -> {:halt, scrub(socket)}
         end
 
@@ -301,11 +387,11 @@ defmodule Samen.Web.TenantActor do
   defp drop_loaded(socket), do: socket
 
   # The person is still acting; their scope is the fresh one. Whatever else the page kept from the old scope follows.
-  defp follow(socket, %Samen.Scope{actor: held}) do
+  defp follow(socket, %Samen.Scope{actor: held}, org_changed?) do
     %Samen.Scope{actor: fresh} = socket.assigns.acting_scope
     socket = follow_list_ctx(socket, fresh)
 
-    if {held[:id], held[:role]} == {fresh[:id], fresh[:role]},
+    if not org_changed? and {held[:id], held[:role]} == {fresh[:id], fresh[:role]},
       do: socket,
       else: actor_changed(socket)
   end
