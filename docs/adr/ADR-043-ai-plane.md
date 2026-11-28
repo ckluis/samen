@@ -284,9 +284,17 @@ itself produces propagates unchanged; the `:exception` event's metadata is the s
 `:telemetry.span/3`, and the OpenTelemetry span never records the exception.
 
 **Where a call can escape it.** `seal/3` is public, so a module could seal a payload and call an
-adapter itself. `Samen.AI.ProviderCallbackBypassProbeTest` is the AST scan that detects a
-`complete/2` or `embed/2` invoked on a provider variable or on a module declaring
-`@behaviour Samen.AI.Provider` anywhere outside this module, under every app's `lib/`.
+adapter itself. `Samen.AI.ProviderCallbackBypassProbeTest` is the AST scan, over every app's `lib/` outside this
+module, that flags any remote call named `complete/2` or `embed/2` (the arities the behaviour declares) unless its
+receiver is a literal module that does not implement `@behaviour Samen.AI.Provider`: so a variable of any name
+(`provider`, `embedder`, `adapter`), a module attribute, an expression (`config.provider`), a capture
+(`&provider.complete/2`), a literal implementing module (also through an `alias ... as:`), and `apply/3`,
+`Kernel.apply/3` and `:erlang.apply/3` with those function names or a non-literal function name on a
+provider-like receiver, with a pipe expanded first. A `complete`/`embed` that is not a provider's is allowed only
+by an explicit, justified allowlist in the test (empty today). The scan reads source text: it does not see a call
+built at run time through `Module.concat/1` plus `apply/3` with every name computed, or one made from a module
+outside the scanned `lib/` directories; the chokepoint's single-mint seal (`seal/3` is the only way to build the
+payload a provider callback takes) is the other half of this guarantee.
 
 **Rows and the other ledgers.** The row is written only when
 `config :samen_core, :samen_ai_model_call_repo` names the host's repo; unset, the telemetry and

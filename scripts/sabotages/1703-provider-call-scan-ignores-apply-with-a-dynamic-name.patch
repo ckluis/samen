@@ -1,0 +1,20 @@
+# SABOTAGE: The provider-callback scan lets apply/3 with a computed function name on a provider-like 
+#   receiver pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: a provider callback invoked outside Samen.AI.Chokepoint is detected, in every form
+diff --git a/samen_core/test/support/provider_call_scan.ex b/samen_core/test/support/provider_call_scan.ex
+index 66330448..db3279a8 100644
+--- a/samen_core/test/support/provider_call_scan.ex
++++ b/samen_core/test/support/provider_call_scan.ex
+@@ -171,7 +171,7 @@ defmodule Samen.AI.ProviderCallScan do
+     cond do
+       fun in @callbacks and arity_two?(args) -> if receiver_kind(recv, ctx), do: {:apply_provider, recv}
+       is_atom(fun) -> nil
+-      provider_like?(recv, ctx) -> {:apply_provider, recv}
++      provider_like?(recv, ctx) -> nil
+       true -> nil
+     end
+   end

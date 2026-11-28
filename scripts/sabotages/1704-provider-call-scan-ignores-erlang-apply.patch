@@ -1,0 +1,19 @@
+# SABOTAGE: The provider-callback scan lets :erlang.apply/3 on a provider pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: a provider callback invoked outside Samen.AI.Chokepoint is detected, in every form
+diff --git a/samen_core/test/support/provider_call_scan.ex b/samen_core/test/support/provider_call_scan.ex
+index 66330448..85c553ba 100644
+--- a/samen_core/test/support/provider_call_scan.ex
++++ b/samen_core/test/support/provider_call_scan.ex
+@@ -161,7 +161,7 @@ defmodule Samen.AI.ProviderCallScan do
+   defp classify({{:., _, [{:__aliases__, _, [:Kernel]}, :apply]}, _, [recv, fun, args]}, ctx),
+     do: classify_apply(recv, fun, args, ctx)
+ 
+-  defp classify({{:., _, [:erlang, :apply]}, _, [recv, fun, args]}, ctx), do: classify_apply(recv, fun, args, ctx)
++  defp classify({{:., _, [:erlang, :apply]}, _, [_recv, _fun, _args]}, _ctx), do: nil
+ 
+   defp classify(_other, _ctx), do: nil
+ 

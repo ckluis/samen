@@ -33,8 +33,9 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
   resource is declared `internal: true` (`Samen.Info.internal?/1`), so the MCP `browse` tool neither lists nor reads it. Creating or destroying a row is refused for any actor. Rows are deleted by the retention sweep after `config :samen_core,
   Samen.AI.Trace, retention_days: n` (default 30; boot raises outside 1..365).
 - **A provider callback outside the chokepoint is detected.** `Samen.AI.ProviderCallbackBypassProbeTest` scans every app's `lib/`
-  for a `complete/2` or `embed/2` called on a provider variable or a `@behaviour Samen.AI.Provider` module anywhere but
-  `Samen.AI.Chokepoint`.
+  for a `complete/2` or `embed/2` called anywhere but `Samen.AI.Chokepoint` on a variable of any name, a module attribute or
+  expression, a capture, an implementing module (aliases resolved), or through `apply/3`, `Kernel.apply/3` or `:erlang.apply/3`
+  (a literal module that is not a provider passes; a small explicit allowlist holds any other).
 - **`Samen.AI.Trace.cost/2`** prices a call from `config :samen_core, Samen.AI.Trace, prices: %{"model-id" => %{input_per_mtok:,
   cached_input_per_mtok:, output_per_mtok:}}`: `{:ok, Decimal}`, or `:unpriced` for a model with no entry (tokens are kept either way). It never raises: a bad price map is
   `{:error, :invalid_prices}`, a priced call with a nil or negative count is `{:error, :invalid_tokens}`, and a bad
