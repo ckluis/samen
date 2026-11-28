@@ -32,6 +32,14 @@ defmodule Samen.AI.Trace do
   same call id. Unset, `store_configured?/0` is `false`, nothing queries, and nothing claims a
   row was stored.
 
+  ## Retention
+
+  Rows are bounded: `install_retention_specs/1` registers a `:delete` spec on `ai_model_call`'s
+  `inserted_at` in the regular `:retention_specs` registry the daily `Samen.Retention.SweepWorker`
+  sweeps, started from a transient `Samen.Observability` child wherever the store is configured.
+  The window is `config :samen_core, Samen.AI.Trace, retention_days: n` (default
+  30, an integer in 1..365; anything else raises at boot).
+
   ## It can never change a call's result
 
   `span/6` runs the dispatch exactly once and returns its result untouched. Everything the
@@ -179,6 +187,90 @@ defmodule Samen.AI.Trace do
 
   defp elapsed_ms(started),
     do: System.convert_time_unit(System.monotonic_time() - started, :native, :millisecond)
+
+  @default_retention_days 30
+  @max_retention_days 365
+
+  @doc "The default retention window, in days."
+  @spec default_retention_days() :: pos_integer()
+  def default_retention_days, do: @default_retention_days
+
+  @doc "The largest retention window, in days."
+  @spec max_retention_days() :: pos_integer()
+  def max_retention_days, do: @max_retention_days
+
+  @doc """
+  The validated trace configuration: `%{retention_days: n}`. `opts` override
+  `config :samen_core, Samen.AI.Trace` (`retention_days:`, default 30). Raises `ArgumentError`
+  unless the window is an integer in 1..365: an unbounded or zero window is a configuration
+  mistake to refuse at boot, not to guess at.
+  """
+  @spec config!(keyword()) :: %{retention_days: pos_integer()}
+  def config!(opts \\ []) do
+    configured = Application.get_env(:samen_core, __MODULE__, [])
+    days = Keyword.get(opts, :retention_days) || Keyword.get(configured, :retention_days) || @default_retention_days
+
+    unless is_integer(days) and days >= 1 and days <= @max_retention_days do
+      raise ArgumentError,
+            "Samen.AI.Trace: retention_days: #{inspect(days)} — expected an integer in 1..#{@max_retention_days}. " <>
+              "Model-call rows are bounded by design."
+    end
+
+    %{retention_days: days}
+  end
+
+  @doc "The retention spec for `ai_model_call` (a `:delete` on `inserted_at`), for the window `config!/1` gives."
+  @spec retention_specs(keyword()) :: [Samen.Retention.Spec.t()]
+  def retention_specs(opts \\ []) do
+    %{retention_days: days} = config!(opts)
+
+    [
+      %Samen.Retention.Spec{
+        resource: Samen.AI.ModelCall,
+        ttl_seconds: days * 86_400,
+        action: :delete,
+        timestamp_field: :inserted_at
+      }
+    ]
+  end
+
+  @doc """
+  Merge the model-call retention spec into `:samen_core, :retention_specs` (the registry the daily
+  `Samen.Retention.SweepWorker` sweeps). A host entry for the same resource wins only when its window is
+  within the bound; an over-long host entry RAISES (fail-honest). Idempotent.
+  """
+  @spec install_retention_specs(keyword()) :: [Samen.Retention.Spec.t()]
+  def install_retention_specs(opts \\ []) do
+    specs = retention_specs(opts)
+    existing = Application.get_env(:samen_core, :retention_specs, [])
+    ours = MapSet.new(specs, & &1.resource)
+
+    host =
+      Enum.filter(existing, fn spec ->
+        normalized = Samen.Retention.Spec.normalize(spec)
+
+        if MapSet.member?(ours, normalized.resource) do
+          ttl = normalized.ttl_seconds
+
+          unless is_integer(ttl) and ttl > 0 and ttl <= @max_retention_days * 86_400 do
+            raise ArgumentError,
+                  "Samen.AI.Trace: the host's :retention_specs entry for " <>
+                    "#{inspect(normalized.resource)} has ttl_seconds #{inspect(ttl)}, outside " <>
+                    "1..#{@max_retention_days * 86_400}. Model-call rows are bounded by design."
+          end
+
+          true
+        else
+          false
+        end
+      end)
+
+    host_covered = MapSet.new(host, &Samen.Retention.Spec.normalize(&1).resource)
+    added = Enum.reject(specs, &MapSet.member?(host_covered, &1.resource))
+
+    Application.put_env(:samen_core, :retention_specs, existing ++ added)
+    specs
+  end
 
   @doc """
   Is a model-call row store configured (`config :samen_core, :samen_ai_model_call_repo`)? Read at
