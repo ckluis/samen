@@ -1,0 +1,19 @@
+# SABOTAGE: A domain whose resources cannot be listed contributes no tools
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a domain whose resources cannot be listed fails the list
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 01369f48..8300facf 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -188,7 +188,7 @@ defmodule Samen.AI.Mcp.Tools do
+   rescue
+     e ->
+       Failure.report(:mcp_domain_resources, nil, e)
+-      {:error, :unavailable}
++      {:ok, []}
+   end
+ 
+   # The base name, then `_<action>` for every member of a colliding group, then drop what is still not a unique,
