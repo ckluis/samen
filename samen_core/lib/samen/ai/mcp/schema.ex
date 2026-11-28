@@ -182,8 +182,6 @@ defmodule Samen.AI.Mcp.Schema do
       true ->
         scalar(type, constraints)
     end
-  rescue
-    _ -> :error
   end
 
   defp scalar(Ash.Type.String, c), do: {:ok, bounded_string(c)}
