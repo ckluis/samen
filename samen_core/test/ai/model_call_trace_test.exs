@@ -397,6 +397,35 @@ defmodule Samen.AI.ModelCallTraceTest do
       assert [_] = events(:stop)
     end
 
+    test "RED: an exit whose reason embeds a canary reaches the caller unchanged and no event or span carries it" do
+      alias Samen.AI.ModelCallTraceExitProvider, as: Exiter
+      reason = {:timeout, {GenServer, :call, [self(), {:complete, @canary}, 5000]}}
+
+      # CONTROL: the canary IS in the reason the caller gets, so the scans below are not vacuous.
+      assert inspect(reason) =~ @canary
+      assert catch_exit(Chokepoint.complete(Exiter, %{exit: reason}, :complete, ["p"], trace: %{org_id: @org})) == reason
+
+      assert [{:trace, _, _, %{call_id: call_id}}] = events(:start)
+      assert [{:trace, _, m, meta}] = events(:exception)
+      assert meta.call_id == call_id and meta.exception_kind == :exit and meta.kind == :complete
+      assert is_integer(m.duration)
+      refute Map.has_key?(meta, :reason) or Map.has_key?(meta, :stacktrace)
+      assert events(:stop) == []
+
+      [s] = spans()
+      dump = inspect({m, meta, attrs(s), span(s, :events), span(s, :status)}, limit: :infinity)
+      refute dump =~ @canary, "the exit reason reached a trace"
+      assert dump =~ "exception_exit", "non-vacuous: the span says the call raised"
+
+      # A throw is the same, and the embed seam too.
+      assert catch_throw(Chokepoint.complete(Exiter, %{throw: {:thrown, @canary}}, :complete, ["p"], trace: %{org_id: @org})) ==
+               {:thrown, @canary}
+
+      assert [{:trace, _, _, %{exception_kind: :throw}}] = events(:exception)
+      assert catch_exit(Chokepoint.embed(Exiter, %{exit: reason}, ["p"], trace: %{org_id: @org})) == reason
+      assert [{:trace, _, _, %{exception_kind: :exit, kind: :embed}}] = events(:exception)
+    end
+
     test "an error raised by the call itself is re-raised, never swallowed or re-run" do
       counter = :counters.new(1, [])
 

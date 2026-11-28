@@ -274,7 +274,11 @@ the agent label from its own definition. The OpenTelemetry span carries exactly 
 
 **It cannot change a call.** The provider call runs once and its result is returned untouched.
 Trace emission and the row write are guarded: an exception there is reported value-free and the
-call carries on. The guard is around the trace, never around the provider call.
+call carries on. The guard is around the trace, never around the provider call. An error, exit or throw the call
+itself produces propagates unchanged; the `:exception` event's metadata is the start metadata plus `exception_kind`
+(`:error | :exit | :throw`) and carries no reason and no stacktrace, because an exit reason can embed the request (a
+`GenServer.call` timeout names the message it sent). The three events are emitted by hand for that reason, not with
+`:telemetry.span/3`, and the OpenTelemetry span never records the exception.
 
 **Where a call can escape it.** `seal/3` is public, so a module could seal a payload and call an
 adapter itself. `Samen.AI.ProviderCallbackBypassProbeTest` is the AST scan that detects a

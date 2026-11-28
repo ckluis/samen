@@ -511,6 +511,45 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
       refute_vault_token(dump, "a vt_ token reached a model-call trace")
     end
 
+    test "a provider exit whose reason embeds the request reaches the caller unchanged and no trace event or span carries it",
+         %{org_a: org} do
+      test_pid = self()
+      handler = "t72-trace-exit-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach_many(
+        handler,
+        [[:samen, :ai, :model_call, :start], [:samen, :ai, :model_call, :stop], [:samen, :ai, :model_call, :exception]],
+        fn event, m, meta, _c -> if self() == test_pid, do: send(test_pid, {:trace_event, event, m, meta}) end,
+        nil
+      )
+
+      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+
+      on_exit(fn ->
+        :telemetry.detach(handler)
+        :otel_simple_processor.set_exporter(:otel_exporter_pid, :undefined)
+      end)
+
+      canary = AiEvalCorpus.crm_canary_a()
+      reason = {:timeout, {GenServer, :call, [self(), {:complete, canary}, 5000]}}
+      assert inspect(reason) =~ canary, "the control is vacuous: the exit reason carries no canary"
+
+      assert catch_exit(
+               Chokepoint.complete(Samen.AI.ModelCallTraceExitProvider, %{exit: reason}, :complete, ["p"],
+                 trace: %{org_id: org, agent: nil}
+               )
+             ) == reason
+
+      events = collect_trace_events([])
+      assert Enum.any?(events, &match?({:trace_event, [:samen, :ai, :model_call, :exception], _, %{exception_kind: :exit}}, &1))
+
+      spans = collect_spans([])
+      assert length(spans) == 1
+
+      dump = inspect({events, Enum.map(spans, &span_dump/1)}, limit: :infinity)
+      refute dump =~ canary, "a provider exit reason reached a model-call trace"
+    end
+
   end
 
   # ==========================================================================

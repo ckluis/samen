@@ -23,7 +23,8 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
   bounded model-identifier pattern, else `nil`: letters, digits and `. _ : -`, up to four `/`-separated segments such as
   `anthropic/claude-haiku-5-5`, and a trailing `@<8 digits>` or `@latest` pin; an `@` anywhere else, so an email address, is refused), three token counts, the duration, and the closed-set `outcome`, `error_kind` and
   `simulated`. The event adds `Samen.AI.MaskedPayload.summary/1` (counts, never text). A failed call that spent tokens is counted.
-  No prompt, completion, actor id, user id or vault token is ever in a trace (ADR-043 §3.2c).
+  No prompt, completion, actor id, user id or vault token is ever in a trace (ADR-043 §3.2c). A call that raises, exits or throws
+  reaches its caller unchanged; the `:exception` event carries the kind (`exception_kind`) and no reason or stacktrace.
 - **One row per call, where the host mounts it.** `Samen.AI.ModelCall` (table `ai_model_call`, in `Samen.AI.Domain`) holds the same
   fields. It is written after the call returns, best-effort, only when `config :samen_core, :samen_ai_model_call_repo` names the
   host's repo; unset, the telemetry and the span are still emitted and no row exists. A failing write never changes the call's

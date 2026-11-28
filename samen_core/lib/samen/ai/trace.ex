@@ -48,7 +48,10 @@ defmodule Samen.AI.Trace do
 
   ## It can never change a call's result
 
-  `span/6` runs the dispatch exactly once and returns its result untouched. Everything the
+  `span/6` runs the dispatch exactly once and returns its result untouched. A call that raises, exits or throws is
+  re-raised, exited or thrown unchanged; its `[:samen, :ai, :model_call, :exception]` event carries the start metadata
+  plus `exception_kind` (`:error | :exit | :throw`), never the reason or the stacktrace (an exit reason can embed the
+  request), and the OpenTelemetry span closes with a kind-only status, not a recorded exception. Everything the
   trace does around it (building the context, the events, the span) is guarded: an exception
   there is reported value-free (`Samen.Observability.Failure.report_write/3`) and the call
   carries on. The guard is around the TRACE, never around the provider call: an exception the
@@ -187,26 +190,81 @@ defmodule Samen.AI.Trace do
       "samen.ai.tools" => start_meta.payload.tools
     }
 
-    result = Samen.Tracer.with_model_call_span("samen.ai.model_call", compact(start_attrs), fn ->
-      result =
-        :telemetry.span(@event, start_meta, fn ->
-          Process.put(key, :running)
-          started = System.monotonic_time()
-          result = fun.()
-          # The result is the call's from here on: whatever fails below, `span/6` returns it.
-          Process.put(key, {:done, result})
-          out = result |> outcome(provider, requested) |> Map.put(:latency_ms, elapsed_ms(started))
-          Process.put(key, {:done, result, out})
-          {result, out.measurements, Map.merge(start_meta, out.metadata)}
-        end)
+    # The call's own error, exit or throw never travels through the OpenTelemetry span: `:otel_tracer.with_span/4`
+    # records an exception's message and stacktrace on the span, and an exit reason can embed the request.
+    # `event_span/5` hands it back as a value, the span closes with a kind-only status, and it is re-raised below.
+    outcome =
+      Samen.Tracer.with_model_call_span("samen.ai.model_call", compact(start_attrs), fn ->
+        outcome = event_span(key, start_meta, provider, requested, fun)
 
-      {result, compact(end_attrs(Process.get(key)))}
-    end)
+        end_attrs =
+          case outcome do
+            {:raised, kind, _reason, _stacktrace} ->
+              %{"samen.ai.outcome" => "error", "samen.ai.error_kind" => "exception_#{kind}"}
 
-    # After the spans close, so a failing write is never an exception inside them. A failure
-    # here reaches `span/6`'s guard, which returns `result`.
-    with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, ctx, provider_name, out)
-    result
+            {:returned, _result} ->
+              end_attrs(Process.get(key))
+          end
+
+        {outcome, compact(end_attrs)}
+      end)
+
+    case outcome do
+      {:raised, kind, reason, stacktrace} ->
+        :erlang.raise(kind, reason, stacktrace)
+
+      {:returned, result} ->
+        # After the spans close, so a failing write is never an exception inside them. A failure
+        # here reaches `span/6`'s guard, which returns `result`.
+        with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, ctx, provider_name, out)
+        result
+    end
+  end
+
+  # The telemetry start/stop/exception events, emitted by hand instead of `:telemetry.span/3`: its
+  # `:exception` event carries the raw reason and the stacktrace, and an exit reason can embed the request
+  # (a `GenServer.call` timeout names the message it sent). Here the exception event carries the start
+  # metadata plus `exception_kind` (`:error | :exit | :throw`) and nothing the call produced. `event_span/5`
+  # returns `{:returned, result}` or `{:raised, kind, reason, stacktrace}`; the caller re-raises the latter
+  # unchanged, so the caller of `span/6` sees exactly what it would untraced.
+  defp event_span(key, start_meta, provider, requested, fun) do
+    meta = Map.put(start_meta, :telemetry_span_context, make_ref())
+    started = System.monotonic_time()
+    :telemetry.execute(@event ++ [:start], %{monotonic_time: started, system_time: System.system_time()}, meta)
+    Process.put(key, :running)
+
+    try do
+      fun.()
+    catch
+      kind, reason ->
+        stacktrace = __STACKTRACE__
+
+        :telemetry.execute(
+          @event ++ [:exception],
+          %{duration: System.monotonic_time() - started, monotonic_time: System.monotonic_time()},
+          Map.put(meta, :exception_kind, kind)
+        )
+
+        {:raised, kind, reason, stacktrace}
+    else
+      result -> finish(key, meta, provider, requested, started, result)
+    end
+  end
+
+  defp finish(key, meta, provider, requested, started, result) do
+    # The result is the call's from here on: whatever fails below, `span/6` returns it.
+    Process.put(key, {:done, result})
+    out = result |> outcome(provider, requested) |> Map.put(:latency_ms, elapsed_ms(started))
+    Process.put(key, {:done, result, out})
+    now = System.monotonic_time()
+
+    :telemetry.execute(
+      @event ++ [:stop],
+      Map.merge(%{duration: now - started, monotonic_time: now}, out.measurements),
+      Map.merge(meta, out.metadata)
+    )
+
+    {:returned, result}
   end
 
   defp elapsed_ms(started),

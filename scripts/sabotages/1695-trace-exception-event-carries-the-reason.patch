@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call exception event carries the exit reason
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: an exit whose reason embeds a canary reaches the caller unchanged
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 3c778518..4726a13f 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -242,7 +242,7 @@ defmodule Samen.AI.Trace do
+         :telemetry.execute(
+           @event ++ [:exception],
+           %{duration: System.monotonic_time() - started, monotonic_time: System.monotonic_time()},
+-          Map.put(meta, :exception_kind, kind)
++          Map.merge(meta, %{exception_kind: kind, reason: reason})
+         )
+ 
+         {:raised, kind, reason, stacktrace}

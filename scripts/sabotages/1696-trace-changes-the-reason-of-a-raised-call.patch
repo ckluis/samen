@@ -1,0 +1,21 @@
+# SABOTAGE: A call that exits reaches its caller with a different reason
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: an exit whose reason embeds a canary reaches the caller unchanged
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 3c778518..cea69532 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -210,8 +210,8 @@ defmodule Samen.AI.Trace do
+       end)
+ 
+     case outcome do
+-      {:raised, kind, reason, stacktrace} ->
+-        :erlang.raise(kind, reason, stacktrace)
++      {:raised, kind, _reason, stacktrace} ->
++        :erlang.raise(kind, :redacted, stacktrace)
+ 
+       {:returned, result} ->
+         # After the spans close, so a failing write is never an exception inside them. A failure

@@ -25,3 +25,13 @@ defmodule Samen.AI.ModelCallTraceProvider do
 
   def embed(%Samen.AI.MaskedPayload{}, %{return: result}), do: result
 end
+
+defmodule Samen.AI.ModelCallTraceExitProvider do
+  @moduledoc false
+  # A provider whose call exits or throws what its config says (a `GenServer.call` timeout names the message it
+  # sent, so an exit reason can carry the request).
+  @behaviour Samen.AI.Provider
+  def complete(%Samen.AI.MaskedPayload{}, %{exit: reason}), do: exit(reason)
+  def complete(%Samen.AI.MaskedPayload{}, %{throw: value}), do: throw(value)
+  def embed(%Samen.AI.MaskedPayload{}, %{exit: reason}), do: exit(reason)
+end
