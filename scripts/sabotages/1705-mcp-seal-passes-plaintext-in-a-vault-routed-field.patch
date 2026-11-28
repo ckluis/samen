@@ -1,0 +1,19 @@
+# SABOTAGE: An :mcp seal passes a plain binary in a vault-routed field instead of refusing it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/chokepoint_mcp_plaintext_belt_test.exs
+# MUST_FAIL: RED: an :mcp seal refuses it
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index a4442e94..68a5bdb7 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -357,7 +357,7 @@ defmodule Samen.AI.Chokepoint do
+   end
+ 
+   defp plaintext_in_binding?(kind, records, pii_fields) when kind in [:mcp, :embed] do
+-    Enum.any?(records, fn rec -> Enum.any?(pii_fields, fn name -> is_binary(Map.get(rec, name)) end) end)
++    Enum.any?(records, fn rec -> Enum.any?(pii_fields, fn name -> is_binary(Map.get(rec, name)) and false end) end)
+   end
+ 
+   defp plaintext_in_binding?(_kind, _records, _pii_fields), do: false
