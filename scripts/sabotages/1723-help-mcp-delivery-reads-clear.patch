@@ -1,0 +1,19 @@
+# SABOTAGE: Help describes a tenant key's PII as clear for the MCP surface
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: Help.resource with delivery: :mcp reads every PII field masked
+diff --git a/samen_core/lib/samen/api/help.ex b/samen_core/lib/samen/api/help.ex
+index 64dd09c2..3fec28ad 100644
+--- a/samen_core/lib/samen/api/help.ex
++++ b/samen_core/lib/samen/api/help.ex
+@@ -112,7 +112,7 @@ defmodule Samen.Api.Help do
+   # The MCP surface never carries a vault-routed value in clear: whatever the caller's plane says, a PII field is masked.
+   defp mask_pii_delivery(detail) do
+     Map.update!(detail, "fields", fn fields ->
+-      Enum.map(fields, fn field -> if field["pii"], do: Map.put(field, "delivery", "masked"), else: field end)
++      Enum.map(fields, fn field -> if field["pii"] and false, do: Map.put(field, "delivery", "masked"), else: field end)
+     end)
+   end
+ 
