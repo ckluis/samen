@@ -11,6 +11,94 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: loading sample data is an admin's and runs as the person
+
+- **`SampleData.load/3` takes the acting person's scope.** Loading the sample records is an admin's (it writes org-wide through
+  resources whose kernel policy only checks the org): a scope below `:admin` is refused before anything is written, and the
+  seed and its audit line run as that person. The Contacts page offers it to an admin only (`:can_admin`), and the first-run
+  probe (`FirstRun.first_run?/3`) reads with the acting person's scope. **Upgrade note:** a member no longer loads sample
+  data, and host code calling `SampleData.load/2` or `FirstRun.first_run?/2` passes the acting scope as a third argument.
+  Sabotage 1419 (which removed the earlier member check on the Contacts page) now removes this admin check and flips the
+  same test; sabotage 1569 proves it through the page.
+
+### Changed: no write helper hands an admin role to the operator plane
+
+- **The tenant-admin write helpers answer a read-only scope where the elevation is not theirs.** `Billing.Reads.write_scope/3`,
+  `Marketing.Reads.write_scope/3` and `Support.KbReads.write_scope/3` answer `TenantActor.read_only_scope/2` (the plane's actor
+  with the lowest role and `read_only: true`) on an operator-plane mount; `Flags.Reads.write_scope/3` elevates only the
+  operator workspace's own mount (`Samen.Web.Operator.FlagAdminLive`) and answers the read-only scope on every other mount. A
+  tenant page writes with `TenantActor.write_scope/3`. `close_edit`, `dismiss_key` and `dismiss_token` join the read events an
+  operator-plane mount of a tenant page may send (they persist nothing).
+
+### Changed: the settings pages and the onboarding wizard act as the signed-in person
+
+- **The API keys, invitations, reveal approvals and security pages and the onboarding wizard resolve their actor** through
+  `Samen.Web.TenantActor`: no active membership is the denied state (a failed lookup the unavailable state) and reads
+  nothing, an open page re-resolves before every event, and their lists read as that person. The pages
+  are readable by every active member; minting and revoking a key, inviting and revoking an invitation, deciding a reveal
+  request and every write of the onboarding wizard (including its no-JS form posts) are an admin's, checked by the handler
+  against the role resolved for that event and offered to an admin only. The security page reads the person's own account and
+  writes nothing.
+
+### Changed: the automation builder acts as the signed-in person; every write is an admin's
+
+- **The automation builder resolves its actor** through `Samen.Web.TenantActor`: the role comes from the person's active
+  membership, no active membership is the denied state (a failed lookup the unavailable state) and reads nothing, and an open
+  page re-resolves before every event, closing an editor opened under a role the person no longer holds. The workflows are
+  readable by every active member; every write (author, edit, pause or resume, run now, add or remove a condition or an action)
+  is an admin's, checked by the handler itself, offered to an admin only, and run as the person (`TenantActor.write_scope/3`).
+
+### Changed: the file upload and preview pages act as the signed-in person
+
+- **The file upload page and the file preview page resolve their actor** through `Samen.Web.TenantActor`: the role comes from
+  the person's active membership, no active membership is the denied state (a failed lookup the unavailable state) and reads
+  nothing, and an open page re-resolves before every event. Listing and previewing files is a read open to every active
+  member; uploading is a member's, checked by the handler and offered to a member only. The per-plane masking of the filename
+  and the byte gate of the preview are unchanged.
+
+### Changed: the chat inbox and room act as the signed-in person
+
+- **The chat inbox and the chat room resolve their actor** through `Samen.Web.TenantActor`: the role comes from the
+  person's active membership, no active membership is the denied state (a failed lookup the unavailable state) and reads
+  nothing, and an open page re-resolves before every event and before every realtime delivery, so a person suspended while the
+  room is open receives no further message. Reading the inbox and a room is open to every active member; starting a
+  conversation and posting a message are a member's, checked by the handler and offered to a member only; flipping the
+  org-wide identity disclosure is an admin's and `Chat.set_disclosure_setting_as/3` runs it with `TenantActor.write_scope/3`, so
+  the person's own role is what the kernel judges. The operator desk keeps its impersonation gate and masked reads.
+
+### Changed: the feature-flags settings page and the calendar export act as the signed-in person
+
+- **The feature-flags settings page and the `.ics` export resolve their actor** through `Samen.Web.TenantActor`: the role
+  comes from the person's active membership, no active membership is the denied state (an export answers 403, a failed lookup
+  503), and an open page re-resolves before every event. The flags page is readable by every active member; every flag write
+  (enable or disable, ramp, add or remove a rule) is an admin's, checked by the handler itself, offered to an admin only, and
+  run as the person (`TenantActor.write_scope/3`). The export is a read open to every active member and records the role it
+  ran as.
+
+### Changed: the analytics and search pages act as the signed-in person
+
+- **The own-org analytics page and the ⌘K search page resolve their actor** through `Samen.Web.TenantActor`, as the earlier
+  families do: the role comes from the person's active membership; no active membership renders the denied state (a failed
+  lookup the unavailable state) and reads nothing; an open page re-resolves before every event, and a navigation (`?org=`)
+  reloads. Both are reads open to every active member; the analytics read keeps its own rank gate, which now judges the real
+  role and admits an owner (it used to see every signed-in person as a member). The notification inbox unfurls a subject with
+  the recipient's own scope. `TenantActor.user_scope/4` is the scope of a user a page already resolved (the inbox,
+  preferences, profile).
+
+### Changed: a tenant page on the operator plane is read-only
+
+- **A tenant page on the operator plane is read-only; impersonation is the route for acting in a tenant.** An operator who
+  opens a tenant's pages reads them, masked per the plane's masking rules, and offers no write control (`:can_write` and
+  `:can_admin` are false). For a page that calls `TenantActor.assign_actor/2`, the refusal is the default:
+  `TenantActor.recheck_event/3` halts, on an operator-plane mount, every event that is not a read event (the list's own sort,
+  filter, paginate, select and archived toggle, a retry, a tab, a form validation or cancel) and puts the page's own flash on
+  the socket. The onboarding wizard's no-JS POSTs are checked by the handler itself: it refuses a person who is not an admin
+  before `Onboarding.*` is reached. `TenantActor.write_scope/3` on the operator plane returns the plane's actor with the lowest
+  role and `read_only: true`, never an admin elevation. Operator-plane pages proper (`Samen.Web.Operator*`) and the disarmed
+  dev posture are unchanged. Proven by `tenant_actor_operator_read_only_test.exs` (plans toggle and delete, invoice, segment
+  and campaign delete, a ticket status change and a list restore, each with a tenant admin's positive control) and by
+  sabotages 1548 and 1549, the wizard controller's own check by sabotage 1570 and the chat disclosure context by sabotage 1571.
+
 ### Fixed: a form built before a demotion or an organisation switch is never submitted with the authority it was built with
 
 - **A navigation on an open page now follows the person acting, as an event does.** `Samen.Web.TenantActor.assign_actor/2`
