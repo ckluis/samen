@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Tooling: a sabotage refused at build time is killed by that refusal
+
+- **A sabotage whose mutation a named compile-time rule refuses is recorded as killed by that refusal, and only when it
+  is listed.** `scripts/sabotages/BUILD_REFUSED.tsv` lists the patch, the required substring of the compiler output (the
+  rule's own message) and the reason; `scripts/sabotage.sh` reports a listed patch whose build is refused with that
+  message as `KILLED (build refused: …)` and counts it as a pass. Refused without the message, or built successfully (a
+  stale entry), fails; an unlisted patch whose build is refused fails as before; a bad entry fails the preflight.
+  Sabotages 1491 and 1492 (a reveal probe taking a caller-supplied `actor_id`, refused by `Samen.Reveal.ProbeGuard`) are
+  back to their original mutation and listed; 1522-1527 prove the ledger rules.
+
 ### Fixed: flakes and guards round 5 (review of the flakes round, 2026-11-25)
 
 - **Upgrade: rename `config :samen_core, :ash_domains, [...]` to `config :samen_core, :host_domains, [...]`.** samen reused
@@ -165,6 +175,39 @@ All notable changes to Samen are recorded here. The format follows
   the action. **Upgrade note:** a host that wrote Outreach system actions or mailbox rows with a tenant actor, or passed
   `actor_id` to a Mailbox reveal action, gets a forbidden or an unknown-argument error; run those as the system
   (`authorize?: false`) or as the actor that holds the grant. No migration. Sabotages 1486 to 1492.
+
+- **Fixed: every generic `reveal_*` probe action trusted a caller-supplied identity and answered anyone.** The 19 probes
+  ("does that id hold a live reveal grant on this subject?": CRM `reveal_person`, Identity `reveal_user` and
+  `reveal_invitation`, Billing, Marketing, Support (2), Automation, Primitives (2), AI `reveal_agent_run`, Chat (2), the
+  `demo`, `driftwood` and `pawchart` hosts, and the three generator templates) took an `actor_id` argument and were
+  `authorize_if(always())`, so any code path, with any actor or none, could ask about anyone's grants. They are now one
+  implementation, `Samen.Reveal.GrantProbe` (the Mailbox pair uses it too): the grant is checked for the actor that RUNS the
+  action, a missing actor is denied, there is no identity argument, and the policy is `authorize_if(actor_present())`. A
+  declared reveal action (`reveal :name` in `pii do`) now fails the build unless it has exactly this shape:
+  `run({Samen.Reveal.GrantProbe, _})`, arguments exactly `[:subject_id]`, and a `policy action(:name)` whose only check
+  is `authorize_if(actor_present())`; any other `authorize_if` or `authorize_unless` that can apply to it (`always()`,
+  `expr(true)`, a custom check, in a `policy`, a `policy_group` or a `bypass`) and any `bypass` other than AshOban's own
+  interaction are refused. `Samen.Transformers.RevealActions` enforces it at compile time on every resource that
+  declares a reveal action, so hosts and
+  generated apps get it with no CI step (`Samen.Pii.Info.reveal_probes_examined/1` records what it examined). **Upgrade
+  note:** drop `actor_id:` from any call to a reveal probe action (it is now an unknown-argument error) and run it with the
+  actor that is asking; a reveal action of your own that is not of that shape stops compiling,
+  so give it `run({Samen.Reveal.GrantProbe, label: :field})`, the one argument `subject_id`, and `authorize_if(actor_present())`; **re-generate** (or
+  copy) the `vertical.ex` / `--api` / `--live` resource templates. No migration. Sabotages 1508 to 1511 and 1517.
+
+- **Fixed: the Automation and AI-agent system actions were open to every actor.** Workflow `:scan_due` and `:dispatch_due`,
+  Reminder `:due_scan` and `:fire`, Escalation `:due_scan` and `:advance_step`, and the agent Run `:due_scan` and
+  `:resume_due` were `bypass … authorize_if(always())`, and each `due_scan` is a read with no org filter, so any actor could
+  read every org's due rows and run the trigger's write. They are now authorized only for AshOban's own interaction (the
+  triggers keep working) and forbidden to every actor. Workflow `:operator_kill` and `:operator_rearm` were open to every
+  actor too; they are forbidden, and both callers (`Samen.Automation.Health`, after its operator-role gate, and the rate
+  breaker) already run `authorize?: false`. The automation Run log's `:create` and `:update` bypass is forbidden to actors
+  (the kernel pipeline writes it as `authorize?: false`). The agent Run's `:expire_due` (the `:agent_proposal_expiry`
+  trigger) is the scheduler's like its siblings, and every other agent Run write (`:advance`, `:park`, `:cancel`, …) is
+  forbidden to actors: `Samen.AI.Agent` runs them all as `authorize?: false`. Escalation's `:open`, `:refresh`, `:resolve` and `:cancel` were open to every actor with
+  no org check; they are forbidden too (`Samen.Automation.Escalate` runs them as `authorize?: false`). **Upgrade note:** a host that ran these actions, or wrote Run rows,
+  with a tenant actor gets a forbidden error; run them as the system (`authorize?: false`) or let the trigger run them.
+  No migration. Sabotages 1512 to 1516 and 1518 to 1521.
 
 - **Fixed: `Samen.Webhook.deliver/4` raised `FunctionClauseError` on any non-empty endpoint list, discarded the `:multi` it
   was given, and answered `{:ok, 0}` when no `:endpoints` were passed.** It now enqueues one job per active, subscribed
