@@ -1,0 +1,19 @@
+# SABOTAGE: A tool whose input is outside the type table is published with an empty schema
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: an unrepresentable input type omits the tool and is reported once
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 01369f48..dccc28cd 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -155,7 +155,7 @@ defmodule Samen.AI.Mcp.Tools do
+ 
+             :unrepresentable ->
+               Failure.report(:mcp_unrepresentable_input, nil, :unrepresentable_input)
+-              {tools, [cand.name | omitted]}
++              {[Map.put(cand, :input, %{}) | tools], omitted}
+           end
+         end)
+ 
