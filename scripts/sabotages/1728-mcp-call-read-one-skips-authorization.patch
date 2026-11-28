@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP get or related read runs a single-record read with authorization off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: the read under Ash alone agrees with help for every routed type help can describe
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 840c3073..0f3f709b 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -214,7 +214,7 @@ defmodule Samen.AI.Mcp.Call do
+     do: Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
+ 
+   defp read_one(query, actor, spec),
+-    do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
++    do: Ash.read_one(query, actor: actor, authorize?: false, domain: spec.domain, page: false)
+ 
+   # `rows` holds up to `limit + 1` records: the extra one says there is more, and is not returned.
+   defp page(rows, limit, pk, project_fun) do

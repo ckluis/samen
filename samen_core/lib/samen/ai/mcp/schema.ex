@@ -49,17 +49,18 @@ defmodule Samen.AI.Mcp.Schema do
   def page_bounds(_action), do: {@default_limit, @max_limit}
 
   @doc """
-  The input schema of `route` running `action` on `opts[:resource]`, or `:unrepresentable` when any piece of it is
-  outside the type table (a composite primary key, an argument of a type the table does not know, a path parameter
-  other than `:id`).
+  The input schema of `route` running `action` on `opts[:resource]`, or `{:error, reason}` when any piece of it is
+  outside the type table: `:primary_key` (a composite key, or a key type the table does not know), `:argument_type`
+  (an argument of a type the table does not know), `:argument_name` (an argument named like a property the tool
+  adds itself: `id`, `limit`, `after`) or `:path` (a path parameter other than `:id`).
   """
-  @spec input(map(), map(), keyword()) :: {:ok, map()} | :unrepresentable
+  @spec input(map(), map(), keyword()) :: {:ok, map()} | {:error, atom()}
   def input(route, action, opts) do
     resource = Keyword.fetch!(opts, :resource)
 
     with :ok <- path_ok(route),
-         {:ok, pk} <- primary_key(resource),
-         {:ok, arg_props, arg_required} <- arguments(action),
+         {:ok, pk} <- key_property(resource),
+         {:ok, arg_props, arg_required} <- arguments(action, route.type),
          {:ok, id_props} <- id_property(route.type, pk) do
       props =
         arg_props
@@ -70,8 +71,6 @@ defmodule Samen.AI.Mcp.Schema do
 
       schema = %{"type" => "object", "properties" => props, "additionalProperties" => false}
       {:ok, if(required == [], do: schema, else: Map.put(schema, "required", required))}
-    else
-      _ -> :unrepresentable
     end
   end
 
@@ -81,6 +80,14 @@ defmodule Samen.AI.Mcp.Schema do
     case Ash.Resource.Info.primary_key(resource) do
       [name] -> {:ok, Ash.Resource.Info.attribute(resource, name)}
       _ -> :error
+    end
+  end
+
+  defp key_property(resource) do
+    with {:ok, pk} <- primary_key(resource), {:ok, _} <- type_schema(pk.type, pk.constraints || []) do
+      {:ok, pk}
+    else
+      _ -> {:error, :primary_key}
     end
   end
 
@@ -109,7 +116,7 @@ defmodule Samen.AI.Mcp.Schema do
     case {id_route?(route.type), params} do
       {true, [":id"]} -> :ok
       {false, []} -> :ok
-      _ -> :error
+      _ -> {:error, :path}
     end
   end
 
@@ -117,6 +124,8 @@ defmodule Samen.AI.Mcp.Schema do
     if id_route?(route_type) do
       with {:ok, schema} <- type_schema(pk.type, pk.constraints) do
         {:ok, %{"id" => Map.put(schema, "description", "The id of the record.")}}
+      else
+        _ -> {:error, :primary_key}
       end
     else
       {:ok, %{}}
@@ -145,20 +154,26 @@ defmodule Samen.AI.Mcp.Schema do
     end
   end
 
-  defp arguments(action) do
+  defp arguments(action, route_type) do
     args = action |> Map.get(:arguments, []) |> Enum.filter(& &1.public?)
+    reserved = reserved_names(route_type)
 
     Enum.reduce_while(args, {:ok, %{}, []}, fn arg, {:ok, props, required} ->
-      case type_schema(arg.type, arg.constraints || []) do
-        {:ok, schema} ->
-          schema = if arg.description, do: Map.put(schema, "description", arg.description), else: schema
-          required = if arg.allow_nil?, do: required, else: [to_string(arg.name) | required]
-          {:cont, {:ok, Map.put(props, to_string(arg.name), schema), required}}
-
-        :error ->
-          {:halt, :error}
+      with false <- to_string(arg.name) in reserved,
+           {:ok, schema} <- type_schema(arg.type, arg.constraints || []) do
+        schema = if arg.description, do: Map.put(schema, "description", arg.description), else: schema
+        required = if arg.allow_nil?, do: required, else: [to_string(arg.name) | required]
+        {:cont, {:ok, Map.put(props, to_string(arg.name), schema), required}}
+      else
+        true -> {:halt, {:error, :argument_name}}
+        _ -> {:halt, {:error, :argument_type}}
       end
     end)
+  end
+
+  # The properties a tool adds itself: an argument of the action with one of these names would be replaced by it.
+  defp reserved_names(route_type) do
+    if(id_route?(route_type), do: ["id"], else: []) ++ if(list_route?(route_type), do: ["limit", "after"], else: [])
   end
 
   # --- the closed type table -------------------------------------------------------------------------------------

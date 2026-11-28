@@ -6,8 +6,10 @@ defmodule Samen.AI.Mcp.Tools do
   * `vocabulary/1` is router-wide and caller-independent. It names every read route as a tool, so a tool name is
     stable whoever asks. A tool name is `"<type>_<route type>"`, plus `"_<relationship>"` on a relationship route.
     Names that collide get `"_<action>"`; a name that is still not `^[a-z0-9_]{1,64}$` or unique is omitted, as is a
-    route whose input is outside the closed type table (`Samen.AI.Mcp.Schema`). An omitted tool is reported once
-    (`Samen.Observability.Failure`, `:mcp_unrepresentable_input`) and listed by `omitted/1`. A domain whose
+    route whose input is outside the closed type table (`Samen.AI.Mcp.Schema`) and a related route whose destination
+    help can never describe (not served over the JSON:API, or no read action). An omitted tool is reported once
+    (`Samen.Observability.Failure`, `:mcp_unrepresentable_input`, or `:mcp_tool_name` for a name) and listed with its
+    reason by `omitted/1`. A domain whose
     resources cannot be listed makes the vocabulary `{:error, :unavailable}`: the answer is an error, never a
     shorter list.
   * `list/3` is the vocabulary filtered by `Samen.Api.Help.allowed/2`, so a tool is listed exactly when `/api/help`
@@ -45,8 +47,14 @@ defmodule Samen.AI.Mcp.Tools do
     with {:ok, %{tools: tools}} <- build(router), do: {:ok, tools}
   end
 
-  @doc "The names of the routes `vocabulary/1` left out because their input is not representable, sorted."
-  @spec omitted(module()) :: {:ok, [String.t()]} | {:error, :unavailable}
+  @doc """
+  The routes `vocabulary/1` left out, each as `%{name: name, reason: reason}`, sorted by name. The name is the one the
+  tool would have had. `reason` is one of `:name` (not a usable, unique tool name), `:destination` (a related route
+  whose destination is not served over the JSON:API or has no read action), `:primary_key`, `:argument_type`,
+  `:argument_name` (an argument named `id`, `limit` or `after`), `:path`.
+  """
+  @type omission :: %{name: String.t(), reason: atom()}
+  @spec omitted(module()) :: {:ok, [omission()]} | {:error, :unavailable}
   def omitted(router) do
     with {:ok, %{omitted: omitted}} <- build(router), do: {:ok, omitted}
   end
@@ -144,24 +152,48 @@ defmodule Samen.AI.Mcp.Tools do
 
   defp compute(router) do
     with {:ok, candidates} <- candidates(router) do
-      {named, nameless} = candidates |> name_all() |> Enum.split_with(&(&1.name != nil))
-      Enum.each(nameless, fn _ -> Failure.report(:mcp_tool_name, nil, :unusable_name) end)
-
       {tools, omitted} =
-        Enum.reduce(named, {[], []}, fn cand, {tools, omitted} ->
-          case Schema.input(cand.route, cand.action, resource: cand.resource) do
+        candidates
+        |> name_all()
+        |> Enum.reduce({[], []}, fn cand, {tools, omitted} ->
+          case representable(cand) do
             {:ok, input} ->
               {[Map.put(cand, :input, input) | tools], omitted}
 
-            :unrepresentable ->
-              Failure.report(:mcp_unrepresentable_input, nil, :unrepresentable_input)
-              {tools, [cand.name | omitted]}
+            {:error, reason} ->
+              Failure.report(if(reason == :name, do: :mcp_tool_name, else: :mcp_unrepresentable_input), nil, reason)
+              {tools, [%{name: cand.attempt, reason: reason} | omitted]}
           end
         end)
 
-      {:ok, %{tools: Enum.sort_by(tools, & &1.name), omitted: Enum.sort(omitted)}}
+      {:ok, %{tools: Enum.sort_by(tools, & &1.name), omitted: omitted |> Enum.uniq() |> Enum.sort_by(&{&1.name, &1.reason})}}
     end
   end
+
+  # A route is a tool only if it has a usable name, help can ever list it (its destination is served over the JSON:API
+  # and has a read action) and its input is inside the closed type table.
+  defp representable(%{name: nil}), do: {:error, :name}
+
+  defp representable(cand) do
+    with :ok <- destination(cand), do: Schema.input(cand.route, cand.action, resource: cand.resource)
+  end
+
+  # The same conditions `Samen.Api.Help` asks of a route that names a relationship: a tool for a route help can never
+  # list for any caller must not exist.
+  defp destination(%{route: %{relationship: nil}}), do: :ok
+
+  defp destination(%{resource: resource, route: %{relationship: name}}) do
+    with %{destination: dest} = rel <- Ash.Resource.Info.public_relationship(resource, name),
+         true <- ApiKey.json_api_type(dest) != nil,
+         %{type: :read} <- relationship_read(rel, dest) do
+      :ok
+    else
+      _ -> {:error, :destination}
+    end
+  end
+
+  defp relationship_read(%{read_action: nil}, dest), do: Ash.Resource.Info.primary_action(dest, :read)
+  defp relationship_read(%{read_action: name}, dest), do: Ash.Resource.Info.action(dest, name)
 
   defp candidates(router) do
     Enum.reduce_while(router.domains(), {:ok, []}, fn domain, {:ok, acc} ->
@@ -197,6 +229,7 @@ defmodule Samen.AI.Mcp.Tools do
     candidates
     |> Enum.map(&Map.put(&1, :name, base_name(&1)))
     |> disambiguate()
+    |> Enum.map(&Map.put(&1, :attempt, &1.name))
     |> then(fn named ->
       counts = Enum.frequencies_by(named, & &1.name)
       Enum.map(named, fn c -> if counts[c.name] == 1 and c.name =~ @name_format, do: c, else: %{c | name: nil} end)

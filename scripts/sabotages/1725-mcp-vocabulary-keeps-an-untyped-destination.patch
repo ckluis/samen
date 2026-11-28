@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP vocabulary keeps a related route whose destination has no JSON:API type
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: a related route to an untyped destination is not a tool and returns no row
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 29559810..b5ab3e5f 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -175,7 +175,7 @@ defmodule Samen.AI.Mcp.Tools do
+   defp representable(%{name: nil}), do: {:error, :name}
+ 
+   defp representable(cand) do
+-    with :ok <- destination(cand), do: Schema.input(cand.route, cand.action, resource: cand.resource)
++    with :ok <- (fn _ -> :ok end).(destination(cand)), do: Schema.input(cand.route, cand.action, resource: cand.resource)
+   end
+ 
+   # The same conditions `Samen.Api.Help` asks of a route that names a relationship: a tool for a route help can never

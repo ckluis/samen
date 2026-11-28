@@ -4,8 +4,8 @@ defmodule Samen.AI.Mcp.Call do
 
   The read is Ash's, with the key's own actor: the resource's policies, the framework's API-key scope policy and the
   organization scope all answer, exactly as for the JSON:API request this tool mirrors. It never passes
-  `authorize?: false`. A tool name that is in the vocabulary but that the caller may not use is executed all the same
-  and refused by Ash, so what a tool does for a caller is never decided by a second, hand-kept rule.
+  `authorize?: false`. What a caller may call is decided first, by the same source as the list: `Samen.Api.Help.allowed/2`
+  (the gate, see `run/5`); Ash's authorization on the read is the belt behind it.
 
   The query carries the egress read context (`Samen.Api.PiiResolution.egress_context_key/0`): every vault-routed
   field stays masked, a tenant key over its own organization included. The record is then projected to `id` plus the
@@ -34,13 +34,47 @@ defmodule Samen.AI.Mcp.Call do
   @typedoc "A tool error as the wire carries it."
   @type error :: %{String.t() => String.t()}
 
-  @doc "Run the tool `name` with `args` (a map of JSON values) as `actor` over `router`."
+  @doc """
+  Run the tool `name` with `args` (a map of JSON values) as `actor` over `router`.
+
+  The first step, for every name known or not, is the survey of `Samen.Api.Help.allowed/2` for this caller: the answer
+  is the one fixed refusal unless the name is in the vocabulary AND help lists its route for the caller. Only then are
+  the arguments validated and the read run (with Ash's authorization on as well). An unknown name, a hidden tool, a
+  hidden tool with bad arguments and a hidden tool with a bad cursor are one answer, and each did the same survey.
+  """
   @spec run(term(), module(), String.t(), term(), keyword()) :: {:ok, map()} | {:error, error()}
   def run(actor, router, name, args, opts \\ []) do
     help = Keyword.get(opts, :help, @default_help)
+    allowed = survey(actor, router)
 
     case Tools.lookup(router, name) do
-      {:ok, spec} -> execute(actor, router, spec, args || %{}, help)
+      {:ok, spec} ->
+        if Tools.allowed_entry(allowed, spec),
+          do: execute(actor, spec, args || %{}, help),
+          else: failure(:forbidden, actor, help)
+
+      :not_found ->
+        failure(:forbidden, actor, help)
+
+      {:error, :unavailable} ->
+        failure(:service_unavailable, actor, help)
+    end
+  rescue
+    e ->
+      Failure.report(:mcp_call, nil, e)
+      failure(:service_unavailable, actor, Keyword.get(opts, :help, @default_help))
+  end
+
+  @doc false
+  # TEST-ONLY. The call without the help gate: the tool is found in the vocabulary and read under Ash's own
+  # authorization alone. It exists so a test can prove that Ash's answer and help's answer agree for every routed
+  # type (the parity guard); nothing in `run/5` reaches it, and a caller of `run/5` cannot choose it.
+  @spec run_ash_alone_for_test(term(), module(), String.t(), term(), keyword()) :: {:ok, map()} | {:error, error()}
+  def run_ash_alone_for_test(actor, router, name, args, opts \\ []) do
+    help = Keyword.get(opts, :help, @default_help)
+
+    case Tools.lookup(router, name) do
+      {:ok, spec} -> execute(actor, spec, args || %{}, help)
       :not_found -> failure(:forbidden, actor, help)
       {:error, :unavailable} -> failure(:service_unavailable, actor, help)
     end
@@ -50,18 +84,13 @@ defmodule Samen.AI.Mcp.Call do
       failure(:service_unavailable, actor, Keyword.get(opts, :help, @default_help))
   end
 
-  defp execute(actor, router, spec, args, help) do
+  defp survey(actor, router), do: actor |> Help.allowed(router) |> Map.new(&{&1.type, &1.allowed})
+
+  defp execute(actor, spec, args, help) do
     case Schema.validate(spec.input, args) do
       :ok -> read(actor, spec, args, help)
-      {:error, reason} -> invalid(actor, router, spec, reason, help)
+      {:error, reason} -> failure(reason, actor, help)
     end
-  end
-
-  # A caller that may not use the tool gets the answer a hidden tool gets, not a description of the arguments.
-  defp invalid(actor, router, spec, reason, help) do
-    allowed = actor |> Help.allowed(router) |> Map.new(&{&1.type, &1.allowed})
-
-    if Tools.allowed_entry(allowed, spec), do: failure(reason, actor, help), else: failure(:forbidden, actor, help)
   end
 
   # --- the read --------------------------------------------------------------------------------------------------

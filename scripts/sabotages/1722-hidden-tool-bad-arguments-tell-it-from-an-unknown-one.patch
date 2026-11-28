@@ -1,0 +1,23 @@
+# SABOTAGE: A hidden tool given bad arguments answers invalid_argument instead of what an unknown tool 
+#   answers
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a hidden tool name and an unknown one get byte-identical errors
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 840c3073..88c45b55 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -51,7 +51,10 @@ defmodule Samen.AI.Mcp.Call do
+       {:ok, spec} ->
+         if Tools.allowed_entry(allowed, spec),
+           do: execute(actor, spec, args || %{}, help),
+-          else: failure(:forbidden, actor, help)
++          else: (case Schema.validate(spec.input, args || %{}) do
++            {:error, reason} -> failure(reason, actor, help)
++            :ok -> failure(:forbidden, actor, help)
++          end)
+ 
+       :not_found ->
+         failure(:forbidden, actor, help)

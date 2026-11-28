@@ -219,7 +219,7 @@ defmodule Demo.McpToolsTest do
 
       assert {:ok, tools} = Tools.vocabulary(name)
       assert {:ok, _} = Tools.vocabulary(name)
-      assert {:ok, ["odd_index"]} = Tools.omitted(name)
+      assert {:ok, [%{name: "odd_index", reason: :argument_type}]} = Tools.omitted(name)
       refute "odd_index" in Enum.map(tools, & &1.name)
       assert "fine_index" in Enum.map(tools, & &1.name)
 
