@@ -632,13 +632,6 @@ defmodule Samen.AI.Agent do
     |> Keyword.put(:system, Keyword.get(structure, :system, []))
     |> Keyword.put(:turns, Keyword.get(structure, :turns, []))
     |> put_model(Keyword.get(structure, :model))
-    # Plan O1: the model-call trace's agent label — the definition's name, from the STRUCTURE
-    # the loop built. The summarize call has no structure of its own for it, so the loop hands
-    # it through `:trace_agent` after overwriting whatever the caller put there
-    # (`summarize_span/5`). The `Keyword.take/2` above admits no `:trace_agent`, so a caller's
-    # value reaches no other call. `Samen.AI.complete/4` validates the label and keeps the
-    # scope's org beside it.
-    |> put_trace_agent(Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent))
     # Every loop call is bounded below the in-flight watchdog (`provider_call_budget_ms/0`).
     |> Keyword.put(:call_budget_ms, provider_call_budget_ms())
     # LAST, POSITIONALLY, and appended by `++` after a `delete` — not merely last-wins.
@@ -655,8 +648,20 @@ defmodule Samen.AI.Agent do
   defp put_model(opts, model) when is_binary(model), do: Keyword.put(opts, :model, model)
   defp put_model(opts, _model), do: opts
 
-  defp put_trace_agent(opts, agent) when is_binary(agent), do: Keyword.put(opts, :trace_agent, agent)
-  defp put_trace_agent(opts, _agent), do: opts
+  @doc """
+  The model-call trace's agent label for one loop call (plan O1): the definition's name, from the STRUCTURE the loop
+  built. The summarize call has no structure of its own for it, so the loop hands it through `:trace_agent` after
+  overwriting whatever the caller put there (`summarize_span/5`). The label travels as an argument to
+  `Samen.AI.complete_as_agent/5`, never in the options `egress_opts/4` returns (which the public
+  `Samen.AI.complete/4` would ignore): a caller of `complete/4` cannot name it. `Samen.AI.Trace.context/1` validates it.
+  """
+  @spec trace_label(keyword(), keyword()) :: String.t() | nil
+  def trace_label(opts, structure \\ []) do
+    case Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent) do
+      label when is_binary(label) -> label
+      _ -> nil
+    end
+  end
 
   # ADR-048 §5#2 — the summarizer instruction is a COMPILE-TIME LITERAL owned by the loop,
   # exactly as the A6 driftwood goal-prompt ruling has it, and NEVER a tenant-authored
@@ -1353,15 +1358,15 @@ defmodule Samen.AI.Agent do
 
     defs = Tools.defs(tools)
 
+    structure = structure(definition, defs, goal, lines, views, opts)
+
     result =
-      Samen.AI.complete(
+      Samen.AI.complete_as_agent(
         scope,
         [definition.goal_prompt, goal],
         %{},
-        [
-          {:error_usage, true}
-          | egress_opts(opts, lines, defs, structure(definition, defs, goal, lines, views, opts))
-        ]
+        [{:error_usage, true} | egress_opts(opts, lines, defs, structure)],
+        trace_label(opts, structure)
       )
 
     duration_ms = System.monotonic_time(:millisecond) - started

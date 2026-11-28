@@ -268,8 +268,11 @@ tool, an actor or user id, a vault token. Nothing in `Samen.AI.Trace` reads a se
 a plaintext a grant legitimately admitted into a `:complete` payload (§6.1) cannot reach the
 trace by any path. Token counts reveal a prompt's length; §3.2b allows sizes. The trace context
 (`%{org_id:, agent:}`) rides the chokepoint's options, never the sealed payload; `Samen.AI.complete/4`
-and `embed/3` set the org from the scope and ignore a caller-supplied one, and the agent loop sets
-the agent label from its own definition. The OpenTelemetry span carries exactly the attributes
+and `embed/3` set the org from the scope and ignore a caller-supplied one, and ignore a `trace_agent:` option; the
+agent loop sets the agent label from its own definition and hands it to `Samen.AI.complete_as_agent/5` as an
+argument, never as an option. The embeddings plane (`Samen.AI.Embeddings`) traces under the scope's org too: only
+a call with no scope at all (a job re-embedding stored rows, which names the row's org as `:org_id`) uses that
+explicit org, and `Samen.AI.Trace.context/1` accepts it only as a UUID. The OpenTelemetry span carries exactly the attributes
 `Samen.Tracer.model_call_allowed_attrs/0` lists; any other key is stripped, never raised on.
 
 **It cannot change a call.** The provider call runs once and its result is returned untouched.

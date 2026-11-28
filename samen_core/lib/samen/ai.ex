@@ -161,6 +161,21 @@ defmodule Samen.AI do
                output_tokens: non_neg_integer()
              }}
   def complete(scope, prompt_ref, bindings \\ %{}, opts \\ []) do
+    # A caller cannot name the agent a call is traced under: `:trace_agent` is not an option of this function.
+    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), nil)
+  end
+
+  @doc false
+  # The agent loop's entry (`Samen.AI.Agent`, `Samen.AI.Agent.Compaction`): `complete/4` with the model-call trace's
+  # agent label carried as an argument, not as an option. The label is the loop's own (the definition's name, from the
+  # structure it built, via `Samen.AI.Agent.trace_label/2`). Referenced by those two files only: a test scans for it.
+  @spec complete_as_agent(term(), term(), map() | keyword(), keyword(), String.t() | nil) ::
+          {:ok, Samen.AI.Completion.t()} | {:error, term()} | {:error, term(), map()}
+  def complete_as_agent(scope, prompt_ref, bindings, opts, agent) do
+    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), agent)
+  end
+
+  defp do_complete(scope, prompt_ref, bindings, opts, agent) do
     case provider_for(opts, resolved_env(env_reader(opts))) do
       {:error, :not_configured} = err ->
         err
@@ -168,17 +183,15 @@ defmodule Samen.AI do
       {provider, config} ->
         segments = assemble(scope, prompt_ref, bindings)
         {budget, opts} = Keyword.pop(opts, :call_budget_ms)
-        opts = scope |> ensure_grounding(opts) |> model_meta() |> put_trace(scope)
+        opts = scope |> ensure_grounding(opts) |> model_meta() |> put_trace(scope, agent)
         Chokepoint.complete(provider, put_call_budget(config, budget), :complete, segments, opts)
     end
   end
 
-  # The trace context (`Samen.AI.Trace`): the org comes from the SCOPE, never from a caller
-  # option, and the agent label from the loop's own `:trace_agent` (`Samen.AI.Agent.egress_opts/4`
-  # takes it from the definition's structure, never from caller opts). A caller-supplied `:trace`
-  # is replaced, so a forged org or agent cannot reach the trace.
-  defp put_trace(opts, scope) do
-    {agent, opts} = Keyword.pop(opts, :trace_agent)
+  # The trace context (`Samen.AI.Trace`): the org comes from the SCOPE, never from a caller option, and the
+  # agent label from `complete_as_agent/5`'s argument (nil from `complete/4`). A caller-supplied `:trace` is
+  # replaced, so a forged org or agent cannot reach the trace.
+  defp put_trace(opts, scope, agent) do
     Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: The embeddings plane traces under the org option instead of the scope's org
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: traces under the scope's org, ignoring an :org_id option
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index d242fa65..9c16e6f4 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -474,7 +474,7 @@ defmodule Samen.AI.Embeddings do
+   # org, and `Samen.AI.Trace.context/1` accepts it only as a UUID. (The vector's STORED org stays `org_id`.)
+   defp trace_org(scope, org_id) do
+     case extract_org(scope) do
+-      {:ok, scope_org} -> scope_org
++      {:ok, _scope_org} -> org_id
+       {:error, _no_org} -> org_id
+     end
+   end

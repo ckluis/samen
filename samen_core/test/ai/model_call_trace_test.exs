@@ -527,6 +527,22 @@ defmodule Samen.AI.ModelCallTraceTest do
       assert Enum.all?(starts, fn {:trace, _, _, meta} -> meta.org_id == @org and meta.kind == :embed end)
     end
 
+    test "RED: the embeddings plane traces under the scope's org, ignoring an :org_id option; a scope-less job's explicit :org_id is used" do
+      alias SamenCore.Support.EmbeddingsDomain.Article
+      other = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+      id = Ash.UUID.generate()
+      repo = SamenCore.TestRepo
+
+      # With a scope, the scope's org is the trace's whatever `:org_id` says.
+      assert {:ok, _} = Samen.AI.Embeddings.embed_field(scope(@org), Article, id, :body, "some body text", repo: repo, org_id: other)
+      assert [{:trace, _, _, %{org_id: @org, kind: :embed}}] = events(:start)
+
+      # CONTROL: with NO scope (the re-embed job's shape) the explicit org is used. `Trace.context/1` accepts it
+      # only as a UUID (see its own test above); a non-UUID org cannot get this far, the vector's own insert refuses it.
+      assert {:ok, _} = Samen.AI.Embeddings.embed_field(nil, Article, id, :body, "some body text", repo: repo, org_id: other)
+      assert [{:trace, _, _, %{org_id: ^other}}] = events(:start)
+    end
+
     test "the agent loop labels every call with the definition name, from the structure, not caller opts" do
       import Samen.AgentCase
       alias Samen.AI.Provider.Scripted
@@ -548,14 +564,41 @@ defmodule Samen.AI.ModelCallTraceTest do
       end
     end
 
-    test "egress_opts/4 takes the trace label from the structure, which beats a label in the caller's opts" do
-      opts = Samen.AI.Agent.egress_opts([trace_agent: "forged"], [], [], agent: "real.agent")
-      assert Keyword.get(opts, :trace_agent) == "real.agent"
-      assert List.last(opts) == {:grant_egress?, false}
+    test "RED: a caller-supplied trace_agent: on Samen.AI.complete/4 is ignored; CONTROL: the loop's own label reaches the trace" do
+      assert {:ok, _} = Samen.AI.complete(scope(@org), ["hello"], %{}, trace_agent: "forged.label")
+      assert [{:trace, _, _, %{agent: nil, org_id: @org}}] = events(:start)
 
-      # No structure label and no loop hand-off: the allowlist admits no label from the caller.
-      opts = Samen.AI.Agent.egress_opts([provider: {Provider.Fake, %{}}], [], [], [])
+      # Neither does the egress allowlist carry a label, so it cannot travel in the options at all.
+      opts = Samen.AI.Agent.egress_opts([trace_agent: "forged"], [], [], agent: "real.agent")
       refute Keyword.has_key?(opts, :trace_agent)
+
+      # CONTROL: the loop's entry takes the label as an argument and the trace carries it (validated).
+      assert {:ok, _} = Samen.AI.complete_as_agent(scope(@org), ["hello"], %{}, [trace_agent: "forged.label"], "real.agent")
+      assert [{:trace, _, _, %{agent: "real.agent"}}] = events(:start)
+      assert {:ok, _} = Samen.AI.complete_as_agent(scope(@org), ["hello"], %{}, [], "not a valid label!")
+      assert [{:trace, _, _, %{agent: nil}}] = events(:start)
+    end
+
+    test "only the agent loop's two files call Samen.AI.complete_as_agent/5" do
+      root = Path.expand("../../..", __DIR__)
+
+      callers =
+        for app <- ~w(samen_core samen_web samen_anthropic driftwood pawchart demo),
+            dir <- Samen.SourceScan.dirs(root, "#{app}/lib"),
+            path <- Samen.SourceScan.files(dir, [".ex"]),
+            Samen.SourceScan.read!(path) =~ "Samen.AI.complete_as_agent(",
+            do: Path.relative_to(path, root)
+
+      assert Enum.sort(callers) ==
+               Enum.sort(~w(samen_core/lib/samen/ai/agent.ex samen_core/lib/samen/ai/agent/compaction.ex))
+    end
+
+    test "trace_label/2 takes the trace label from the structure, which beats a label in the caller's opts" do
+      assert Samen.AI.Agent.trace_label([trace_agent: "forged"], agent: "real.agent") == "real.agent"
+      # The summarize call has no structure label of its own: the loop's hand-off (set over the caller's) is used.
+      assert Samen.AI.Agent.trace_label([trace_agent: "run.agent"], []) == "run.agent"
+      assert Samen.AI.Agent.trace_label([], []) == nil
+      assert Samen.AI.Agent.trace_label([trace_agent: :atom], []) == nil
     end
 
     test "the summarize call of a folding run is traced under the run's agent, never a caller's label" do

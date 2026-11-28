@@ -18,8 +18,8 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
 
 - **Every model call is traced.** `Samen.AI.Chokepoint` wraps each provider call it dispatches (`:complete` and `:embed`) in a
   `[:samen, :ai, :model_call]` telemetry span (`:start`, `:stop`, `:exception`) and a `samen.ai.model_call` OpenTelemetry span.
-  Both carry one call id, the org (from the scope; `nil` for a call with no scope), the agent definition's name when the agent loop
-  made the call, the provider module's name, the model requested and the model that answered (each only if it matches the
+  Both carry one call id, the org (from the scope, also for embeddings; `nil` for a call with no scope, and a scope-less re-embedding job names its own, accepted only as a UUID), the agent definition's name when the agent loop
+  made the call (a caller of `Samen.AI.complete/4` cannot set it: `trace_agent:` is ignored), the provider module's name, the model requested and the model that answered (each only if it matches the
   bounded model-identifier pattern, else `nil`: letters, digits and `. _ : -`, up to four `/`-separated segments such as
   `anthropic/claude-haiku-5-5`, and a trailing `@<8 digits>` or `@latest` pin; an `@` anywhere else, so an email address, is refused), three token counts, the duration, and the closed-set `outcome`, `error_kind` and
   `simulated`. The event adds `Samen.AI.MaskedPayload.summary/1` (counts, never text). A failed call that spent tokens is counted.

@@ -60,8 +60,10 @@ defmodule Samen.AI.Trace do
   ## The trace context
 
   `context/1` validates what the chokepoint is handed under `:trace`. `Samen.AI.complete/4` and
-  `embed/3` set the org from the scope, never from a caller option; the agent loop sets
-  `:agent` from the definition it is running. The context never enters the sealed payload.
+  `embed/3` set the org from the scope, never from a caller option, and ignore a `trace_agent:` option; the embeddings
+  plane takes the scope's org too (only a call with no scope, a job re-embedding stored rows, uses its explicit `:org_id`,
+  accepted only as a UUID); the agent loop passes its label to `Samen.AI.complete_as_agent/5` as an argument and sets
+  `:agent` from the definition it is running (the definition's name, from the structure it built). The context never enters the sealed payload.
   """
 
   alias Samen.AI.{Completion, MaskedPayload}

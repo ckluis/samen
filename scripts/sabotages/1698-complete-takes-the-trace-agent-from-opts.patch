@@ -1,0 +1,19 @@
+# SABOTAGE: Samen.AI.complete/4 lets a caller name the agent a call is traced under
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a caller-supplied trace_agent: on Samen.AI.complete/4 is ignored
+diff --git a/samen_core/lib/samen/ai.ex b/samen_core/lib/samen/ai.ex
+index 9a8c3e37..57819d5f 100644
+--- a/samen_core/lib/samen/ai.ex
++++ b/samen_core/lib/samen/ai.ex
+@@ -162,7 +162,7 @@ defmodule Samen.AI do
+              }}
+   def complete(scope, prompt_ref, bindings \\ %{}, opts \\ []) do
+     # A caller cannot name the agent a call is traced under: `:trace_agent` is not an option of this function.
+-    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), nil)
++    do_complete(scope, prompt_ref, bindings, opts, Keyword.get(opts, :trace_agent))
+   end
+ 
+   @doc false
