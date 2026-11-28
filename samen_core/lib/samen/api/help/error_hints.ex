@@ -72,6 +72,14 @@ defmodule Samen.Api.Help.ErrorHints do
 
   defp annotate(other, _link, _index, _no_scopes?), do: other
 
+  @doc """
+  The hint sentence for an error `code`, from the fixed table (never built from an error's detail), with `help_path`
+  as the place the caller can read what its key may do. A code the table does not know, and any `invalid_` code, get
+  the fixed generic and invalid sentences. Every surface that turns a failure into a hint uses this one table.
+  """
+  @spec hint_text(String.t() | nil, String.t()) :: String.t()
+  def hint_text(code, help_path), do: text(code, help_path)
+
   defp text(key, index) do
     template =
       cond do

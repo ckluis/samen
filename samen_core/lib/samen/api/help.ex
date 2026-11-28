@@ -25,7 +25,9 @@ defmodule Samen.Api.Help do
     * `resource/4` answers `:not_found` identically for an unknown type and for a type the caller may not use.
 
   Options (`opts`): `:prefix` is where the router is mounted (default `"/api/v1"`), `:help` is where help is mounted
-  (default `"/api/help"`); both only shape the links.
+  (default `"/api/help"`); both only shape the links. `resource/4` also takes `delivery: :mcp`: the description is for
+  the MCP surface, which never carries a vault-routed value in clear, so every PII field reads `"delivery": "masked"`
+  whatever the caller's plane.
   """
 
   alias Samen.Catalog.Meaning
@@ -43,6 +45,16 @@ defmodule Samen.Api.Help do
   @doc "The scope family of a resource (`Samen.Scope.ApiKey.family/1`): the one name a key's scope uses for it."
   @spec family(module()) :: String.t() | nil
   def family(resource), do: ApiKey.family(resource)
+
+  @doc """
+  What the caller may use: one entry per JSON:API type with at least one allowed route, sorted by type. Each entry is
+  `%{resource, domain, type, allowed: [allowed()]}`; an `allowed` route carries the route as AshJsonApi declares it, its
+  Ash action, its class, whether it is `conditional` (Ash answered `:maybe`) and the `{resource, classes}` the key's
+  scopes must cover. This is the one question every description (and every surface generated from it) asks; a route
+  absent here is not listed anywhere.
+  """
+  @spec allowed(term(), module()) :: [%{resource: module(), domain: module(), type: String.t(), allowed: [allowed()]}]
+  def allowed(actor, router), do: survey(actor, router)
 
   @doc "The JSON:API types the caller may use at least one action of, as a `MapSet`."
   @spec visible_types(term(), module()) :: MapSet.t(String.t())
@@ -97,7 +109,7 @@ defmodule Samen.Api.Help do
 
     case Enum.find(entries, &(&1.type == type)) do
       nil -> :not_found
-      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help)}
+      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help, Keyword.get(opts, :delivery))}
     end
   end
 
@@ -273,7 +285,7 @@ defmodule Samen.Api.Help do
 
   # --- one resource --------------------------------------------------------------------------------------------
 
-  defp detail(entry, actor, visible, prefix, help) do
+  defp detail(entry, actor, visible, prefix, help, delivery) do
     resource = entry.resource
     meaning = Meaning.table(resource)
     type = entry.type
@@ -284,7 +296,7 @@ defmodule Samen.Api.Help do
       "description" => meaning.description,
       "synonyms" => meaning.synonyms,
       "family" => family(resource),
-      "fields" => fields(resource, actor, entry.allowed),
+      "fields" => fields(resource, actor, entry.allowed, delivery),
       "actions" => Enum.map(entry.allowed, &action_entry(&1, resource, prefix)),
       "relations" => relations(resource, visible),
       "links" => %{"self" => "#{help}/#{type}", "index" => help}
@@ -334,11 +346,11 @@ defmodule Samen.Api.Help do
     %{scope: scope, also_granted_by: also}
   end
 
-  defp fields(resource, actor, allowed) do
+  defp fields(resource, actor, allowed, surface) do
     shown = shown_attributes(resource)
     meanings = Meaning.fields(resource)
     writable = writable_names(allowed)
-    delivery = delivery(actor)
+    delivery = if surface == :mcp, do: "masked", else: delivery(actor)
 
     for attr <- shown do
       name = to_string(attr.name)
@@ -362,9 +374,13 @@ defmodule Samen.Api.Help do
     end
   end
 
-  # The attributes the serializer emits: those the resource's `show_fields` (or, with none declared, its public
-  # attributes minus `hide_fields`) let through, and only ever a public attribute, whatever `show_fields` names.
-  defp shown_attributes(resource) do
+  @doc """
+  The attributes the serializer emits: those the resource's `show_fields` (or, with none declared, its public
+  attributes minus `hide_fields`) let through, and only ever a public attribute, whatever `show_fields` names. Sorted
+  by name. Every surface that describes or returns a record uses this one list.
+  """
+  @spec shown_attributes(module()) :: [struct()]
+  def shown_attributes(resource) do
     resource
     |> Ash.Resource.Info.attributes()
     |> Enum.filter(&apply(@json_api_info, :show_field?, [resource, &1.name]))
