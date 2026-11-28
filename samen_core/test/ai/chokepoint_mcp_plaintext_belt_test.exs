@@ -63,6 +63,34 @@ defmodule Samen.AI.ChokepointMcpPlaintextBeltTest do
       assert Chokepoint.seal(:embed, [], actor: ctx.op, bindings: [{[ctx.masked], @res}]) == {:error, :pii_egress_refused}
     end
 
+    test "RED: only %Masked{}, %Ash.ForbiddenField{} and nil pass an :mcp seal; every other shape in a vault-routed field is refused", ctx do
+      refused = [
+        {"binary", "plain"},
+        {"atom", :plain},
+        {"charlist", ~c"plain"},
+        {"integer", 42},
+        {"float", 4.2},
+        {"map", %{"value" => "plain"}},
+        {"list", ["plain"]},
+        {"look-alike of a masked value", Map.from_struct(Masked.new(@vt_token, ctx.field))},
+        {"not loaded", %Ash.NotLoaded{field: ctx.field, type: :attribute}}
+      ]
+
+      for {shape, value} <- refused do
+        record = Map.put(ctx.masked, ctx.field, value)
+
+        assert Chokepoint.seal(:mcp, [], actor: ctx.op, bindings: [{[record], @res}]) == {:error, :pii_egress_refused},
+               "a #{shape} in a vault-routed field passed the belt"
+      end
+
+      # CONTROL: the three shapes that do pass
+      for value <- [Masked.new(@vt_token, ctx.field), %Ash.ForbiddenField{field: ctx.field, type: :attribute}, nil] do
+        record = Map.put(ctx.masked, ctx.field, value)
+        assert {:ok, payload} = Chokepoint.seal(:mcp, [], actor: ctx.op, bindings: [{[record], @res}])
+        assert payload.segments == [mask()]
+      end
+    end
+
     test "CONTROL: a granted :complete still admits the plaintext the grant resolved", ctx do
       grant_on = [grant_egress?: true, grant: Samen.AI.BeltAllowGrant, vault: Samen.AI.BeltVault, repo: :fake_repo]
 

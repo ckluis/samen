@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP read does not select the vault-routed attributes, so the seal sees fields that 
+#   were never loaded
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_masking_test.exs
+# MUST_FAIL: RED: the same tenant key's contact_index returns the mask and no canary or vault token
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..760229ef 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -201,7 +201,7 @@ defmodule Samen.AI.Mcp.Call do
+       [pk.name | Enum.map(Help.shown_attributes(resource), & &1.name)] ++
+         Enum.map(Info.pii_attributes(resource), & &1.name)
+ 
+-    Ash.Query.ensure_selected(query, Enum.uniq(names))
++    Ash.Query.ensure_selected(query, Enum.uniq(names) -- Enum.map(Info.pii_attributes(resource), & &1.name))
+   end
+ 
+   # A query that already limits or offsets its rows (a preparation did it when the query was built) cannot be paged by
