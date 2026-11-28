@@ -11,6 +11,59 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Fixed: the broker console acts as the signed-in person
+
+- **Driftwood's `/broker` page resolves who acts through `Samen.Web.TenantActor`.** The console built its actor with a fixed
+  `:member` role (`BrokerLive.broker_scope/1`), so a signed-in viewer wrote like a member. The page now acts with the role of
+  the person's active membership, re-resolved before every event; a viewer's page renders no write control and a crafted
+  write event is answered with a flash and writes nothing; a person with no membership gets the denied state, and an open
+  form is closed when the role changes. `BrokerLive.dispatch_decision/2`, `create_load/2`, `update_load/3` and
+  `delete_load/2` take the acting scope in place of an org id, and `broker_scope/1` is gone. Sabotage 1579 removes the viewer
+  refusal and flips the broker role test.
+
+### Fixed: the clinic page acts as the signed-in person
+
+- **PawChart's clinic page resolves who acts through `Samen.Web.TenantActor`.** The page and `PawChartWeb.ClinicReads` used a
+  synthetic actor with a fixed `:member` role, so a signed-in viewer wrote like a member. The page now acts with the role of the
+  person's active membership, re-resolved before every event; a viewer's page renders no write control and a crafted write
+  event is answered with a flash and writes nothing; a person with no membership in the clinic gets the denied state.
+  `ClinicReads.create_owner/2`, `update_owner/3`, `create_pet/2` and `update_pet/3` take the acting scope in place of an org
+  id, and `ClinicReads.tenant_scope/1` is gone. Sabotage 1578 removes the viewer refusal and flips the clinic role test.
+
+### Fixed: the operator joins read every row
+
+- **Accounts, platform billing and the help desk read their joins to the end.** The tenant-admin, membership, user, customer,
+  subscription, plan, price, invoice, ticket, agent and conversation reads behind the Accounts header, the per-account health
+  rows, platform MRR and the desk used to stop at their first 200 rows, oldest first, so the numbers were wrong from the 201st
+  tenant. `Samen.Web.Operator.Reads` now reads each in keyset pages on `id` until the end (the page bounds a read, not the set)
+  and orders the result in memory where order matters. Sabotage 1577 proves the account count, the platform billing
+  rows and the desk list past one page.
+
+### Fixed: the contact and company pages render on a host without the Work scope
+
+- **The log-activity composer is built only when the host mounts the Work scope.** The contact and company detail pages wrote a
+  logged activity through a Work task form built on every load; on a host with no Work scope that form was built over no
+  resource. They now build no composer there, render without it, and answer a composer event with a flash naming the Work scope.
+  Sabotage 1576 restores the unconditional build and flips the contact-page test.
+
+### Fixed: the fleet kill switch asks before it publishes
+
+- **`FleetDirectivesLive`'s "Kill switch — all products" carries the confirm interlock and a disabled-while-running state.** The
+  button renders `data-confirm` and `phx-disable-with` (and still only for a fleet admin); the handler publishes one directive
+  for an admin and none for a read-only role. Sabotage 1575 removes the interlock and flips the render test.
+
+### Fixed: a `data-confirm` control asks before it acts
+
+- **The served client script confirms every control that carries `data-confirm`.** The kit renders the attribute on each
+  destructive control (delete, workflow kill, agent stop, approve an AI write), and `app.js` now asks the attribute's text with
+  `window.confirm` from a capture-phase `click` and `submit` listener on `document`, so it runs before LiveView's own listeners:
+  on refusal the event is stopped (`preventDefault` and `stopImmediatePropagation`) and no `phx-click`, link or form submit
+  follows. The listeners are delegated, so elements patched in later are covered, and a form is asked once on submit. Hosts and
+  generated apps serve the same file at no authored code. `Samen.Web.ConfirmInterlockTest` runs the file against a DOM stub under
+  node and checks that every layout and host endpoint that serves the LiveView client serves `app.js` with it, and
+  `Samen.EndpointTemplateServesAppJsTest` checks the generator's endpoint template the same way; sabotages 1573, 1574 and 1580
+  prove them.
+
 ### Changed: loading sample data is an admin's and runs as the person
 
 - **`SampleData.load/3` takes the acting person's scope.** Loading the sample records is an admin's (it writes org-wide through
