@@ -203,8 +203,9 @@ defmodule Samen.AI.Mcp.Call do
   defp cursor(value, pk), do: cast_id(value, pk)
 
   defp cast_id(value, pk) do
-    case Ash.Type.cast_input(pk.type, value, pk.constraints || []) do
-      {:ok, id} when not is_nil(id) -> {:ok, id}
+    case Ash.Type.cast_input(pk.type, value, pk.constraints) do
+      {:ok, nil} -> {:error, :invalid_argument}
+      {:ok, id} -> {:ok, id}
       _ -> {:error, :invalid_argument}
     end
   end

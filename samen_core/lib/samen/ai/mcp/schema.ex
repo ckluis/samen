@@ -115,7 +115,7 @@ defmodule Samen.AI.Mcp.Schema do
 
   defp id_property(route_type, pk) do
     if id_route?(route_type) do
-      with {:ok, schema} <- type_schema(pk.type, pk.constraints || []) do
+      with {:ok, schema} <- type_schema(pk.type, pk.constraints) do
         {:ok, %{"id" => Map.put(schema, "description", "The id of the record.")}}
       end
     else
