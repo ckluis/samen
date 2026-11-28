@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/model_call_store_test.exs
 # MUST_FAIL: a plaintext canary in the payload is absent from the row
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index 75f5c430..b6872c55 100644
+index cbed4083..dfb2f2f7 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -173,7 +173,7 @@ defmodule Samen.AI.Trace do
- 
-     # After the spans close, so a failing write is never an exception inside them. A failure
-     # here reaches `span/6`'s guard, which returns `result`.
--    with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, ctx, provider_name, out)
-+    with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, %{ctx | agent: inspect(payload.segments)}, provider_name, out)
-     result
+@@ -218,7 +218,7 @@ defmodule Samen.AI.Trace do
+       {:returned, result} ->
+         # After the spans close, so a failing write is never an exception inside them. A failure
+         # here reaches `span/6`'s guard, which returns `result`.
+-        with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, ctx, provider_name, out)
++        with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, %{ctx | agent: inspect(payload.segments)}, provider_name, out)
+         result
+     end
    end
- 

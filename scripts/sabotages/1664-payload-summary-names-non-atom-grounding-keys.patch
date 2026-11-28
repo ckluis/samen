@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/model_call_trace_test.exs
 # MUST_FAIL: counts only, never text, and Inspect is built from it
 diff --git a/samen_core/lib/samen/ai/masked_payload.ex b/samen_core/lib/samen/ai/masked_payload.ex
-index 2ee5c71e..4879313a 100644
+index 8242f580..df1809af 100644
 --- a/samen_core/lib/samen/ai/masked_payload.ex
 +++ b/samen_core/lib/samen/ai/masked_payload.ex
-@@ -161,7 +161,7 @@ defmodule Samen.AI.MaskedPayload do
-   defp count(_other), do: 1
- 
-   defp grounding_keys(grounding) when is_map(grounding),
--    do: grounding |> Map.keys() |> Enum.filter(&is_atom/1) |> Enum.sort()
-+    do: grounding |> Map.keys() |> Enum.sort()
- 
-   defp grounding_keys(_other), do: []
- 
+@@ -170,7 +170,7 @@ defmodule Samen.AI.MaskedPayload do
+   defp grounding_keys(grounding) when is_map(grounding) do
+     grounding
+     |> Map.keys()
+-    |> Enum.filter(&(is_atom(&1) and Regex.match?(@grounding_key, Atom.to_string(&1))))
++    |> Enum.filter(&(not is_atom(&1) or Regex.match?(@grounding_key, Atom.to_string(&1))))
+     |> Enum.sort()
+     |> Enum.take(@max_grounding_keys)
+   end

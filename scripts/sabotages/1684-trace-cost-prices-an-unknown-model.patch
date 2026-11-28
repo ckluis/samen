@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/model_call_cost_test.exs
 # MUST_FAIL: is :unpriced
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index d03c13ee..4c7feff4 100644
+index cbed4083..8df449b5 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -263,7 +263,7 @@ defmodule Samen.AI.Trace do
-         {:ok, total}
+@@ -345,7 +345,7 @@ defmodule Samen.AI.Trace do
  
-       _ ->
--        :unpriced
-+        {:ok, Decimal.new(0)}
+     with {:ok, prices} <- checked_prices(prices) do
+       case priced_entry(prices, call) do
+-        nil -> :unpriced
++        nil -> {:ok, Decimal.new(0)}
+         entry -> price_call(call, entry)
+       end
      end
-   end
- 

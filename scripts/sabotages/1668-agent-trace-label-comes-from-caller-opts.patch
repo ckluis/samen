@@ -1,20 +1,19 @@
-# SABOTAGE: The agent loop's egress options let a label in the caller's options win over the definition's 
-#   name
+# SABOTAGE: The agent loop's trace label lets a label in the caller's options win over the definition's name
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/ai/model_call_trace_test.exs
 # MUST_FAIL: takes the trace label from the structure, which beats a label in the caller
 diff --git a/samen_core/lib/samen/ai/agent.ex b/samen_core/lib/samen/ai/agent.ex
-index 87d20584..c4c9f788 100644
+index 330b2f70..fdd529fc 100644
 --- a/samen_core/lib/samen/ai/agent.ex
 +++ b/samen_core/lib/samen/ai/agent.ex
-@@ -638,7 +638,7 @@ defmodule Samen.AI.Agent do
-     # (`summarize_span/5`). The `Keyword.take/2` above admits no `:trace_agent`, so a caller's
-     # value reaches no other call. `Samen.AI.complete/4` validates the label and keeps the
-     # scope's org beside it.
--    |> put_trace_agent(Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent))
-+    |> put_trace_agent(Keyword.get(opts, :trace_agent) || Keyword.get(structure, :agent))
-     # Every loop call is bounded below the in-flight watchdog (`provider_call_budget_ms/0`).
-     |> Keyword.put(:call_budget_ms, provider_call_budget_ms())
-     # LAST, POSITIONALLY, and appended by `++` after a `delete` — not merely last-wins.
+@@ -657,7 +657,7 @@ defmodule Samen.AI.Agent do
+   """
+   @spec trace_label(keyword(), keyword()) :: String.t() | nil
+   def trace_label(opts, structure \\ []) do
+-    case Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent) do
++    case Keyword.get(opts, :trace_agent) || Keyword.get(structure, :agent) do
+       label when is_binary(label) -> label
+       _ -> nil
+     end

@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/model_call_store_test.exs
 # MUST_FAIL: no store configured: telemetry still fires, no row is written and no query runs
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index 75f5c430..d99d9a01 100644
+index cbed408..83146f6 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -186,7 +186,7 @@ defmodule Samen.AI.Trace do
+@@ -444,7 +444,7 @@ defmodule Samen.AI.Trace do
    and the span are still emitted.
    """
    @spec store_configured?() :: boolean()
 -  def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
 +  def store_configured?, do: true
  
-   defp record(call_id, kind, ctx, provider_name, out) do
-     if store_configured?() do
+   # The row is written only on a connection that is NOT inside a database transaction: a failed INSERT
+   # inside the caller's transaction aborts it (Postgres has no per-statement recovery without a

@@ -5,10 +5,10 @@
 # TEST_FILES: test/ai/model_call_store_test.exs
 # MUST_FAIL: only an admin of the org reads its rows
 diff --git a/samen_core/lib/samen/ai/model_call.ex b/samen_core/lib/samen/ai/model_call.ex
-index 5cbe2b0f..90e173c4 100644
+index 71c5be7..2d517a3 100644
 --- a/samen_core/lib/samen/ai/model_call.ex
 +++ b/samen_core/lib/samen/ai/model_call.ex
-@@ -157,7 +157,7 @@ defmodule Samen.AI.ModelCall do
+@@ -159,7 +159,7 @@ defmodule Samen.AI.ModelCall do
      end
  
      policy action_type(:read) do
@@ -16,4 +16,4 @@ index 5cbe2b0f..90e173c4 100644
 +      authorize_if(always())
      end
  
-     # Kernel-only writes (the Turn resource's posture): the trace records, the sweep destroys,
+     # Kernel-only writes: the trace records and the sweep destroys, both with no actor. An actor of any

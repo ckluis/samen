@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/model_call_store_test.exs
 # MUST_FAIL: every dispatched completion and embed writes exactly one row
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index 75f5c430..588ffa7b 100644
+index cbed4083..9bad78bb 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -189,7 +189,7 @@ defmodule Samen.AI.Trace do
-   def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
- 
+@@ -453,7 +453,7 @@ defmodule Samen.AI.Trace do
+   # event and span only, and `[:samen, :ai, :model_call, :row_skipped]` counts the row that was not
+   # written. Reasons are a closed set (`:in_transaction`).
    defp record(call_id, kind, ctx, provider_name, out) do
 -    if store_configured?() do
 +    if store_configured?() and kind == :complete do
-       %{measurements: m, metadata: meta} = out
- 
-       Samen.AI.ModelCall
+       if store_repo().in_transaction?() do
+         :telemetry.execute(@row_skipped_event, %{count: 1}, %{call_id: call_id, kind: kind, reason: :in_transaction})
+       else
