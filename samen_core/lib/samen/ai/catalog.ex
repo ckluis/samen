@@ -234,11 +234,7 @@ defmodule Samen.AI.Catalog do
   end
 
   # A malformed entry is not internal: `dict/1` degrades it to an absent table on its own.
-  defp internal?(resource) do
-    Samen.Info.internal?(resource)
-  rescue
-    _ -> false
-  end
+  defp internal?(resource), do: Ash.Resource.Info.resource?(resource) and Samen.Info.internal?(resource)
 
   defp domains(opts) do
     case Keyword.get(opts, :domains) do

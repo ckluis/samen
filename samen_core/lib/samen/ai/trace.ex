@@ -85,7 +85,7 @@ defmodule Samen.AI.Trace do
   def identifier(value), do: if(identifier?(value), do: value)
 
   # A MODEL id has one more shape than the other identifiers: a provider-qualified or path-qualified id
-  # (`anthropic/claude-haiku-5-5`, `publishers/anthropic/models/claude-3-5-sonnet-v2@20241022`) and a pinned
+  # (`vendor/claude-haiku-5-5`, `publishers/vendor/models/claude-3-5-sonnet-v2@20241022`) and a pinned
   # version (`@20241022`, `@latest`). Each segment is the plain identifier alphabet and starts with a letter or
   # digit, so `..`, a leading or doubled `/` and a path escape never match; at most four segments; the `@` is
   # allowed ONLY as the last thing, followed by exactly eight digits or `latest`, so an email address
@@ -352,9 +352,10 @@ defmodule Samen.AI.Trace do
   end
 
   defp configured_prices do
-    :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:prices, %{})
-  rescue
-    _ -> :invalid
+    case Application.get_env(:samen_core, __MODULE__, []) do
+      configured when is_list(configured) -> Keyword.get(configured, :prices, %{})
+      _not_a_keyword_list -> :invalid
+    end
   end
 
   defp checked_prices(prices) do

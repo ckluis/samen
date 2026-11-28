@@ -593,11 +593,7 @@ defmodule Samen.AI.Mcp do
 
   defp browsable(resources), do: Enum.reject(resources, &internal?/1)
 
-  defp internal?(resource) do
-    Samen.Info.internal?(resource)
-  rescue
-    _ -> false
-  end
+  defp internal?(resource), do: Ash.Resource.Info.resource?(resource) and Samen.Info.internal?(resource)
 
   defp domain_resources(domains) do
     Enum.reduce_while(domains, {:ok, []}, fn domain, {:ok, acc} ->
