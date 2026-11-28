@@ -1,0 +1,18 @@
+# SABOTAGE: The payload summary names every grounding atom key, with no count cap
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: grounding_keys names at most 16 snake_case atoms
+diff --git a/samen_core/lib/samen/ai/masked_payload.ex b/samen_core/lib/samen/ai/masked_payload.ex
+index 8242f580..4c7b1b8c 100644
+--- a/samen_core/lib/samen/ai/masked_payload.ex
++++ b/samen_core/lib/samen/ai/masked_payload.ex
+@@ -172,7 +172,6 @@ defmodule Samen.AI.MaskedPayload do
+     |> Map.keys()
+     |> Enum.filter(&(is_atom(&1) and Regex.match?(@grounding_key, Atom.to_string(&1))))
+     |> Enum.sort()
+-    |> Enum.take(@max_grounding_keys)
+   end
+ 
+   defp grounding_keys(_other), do: []

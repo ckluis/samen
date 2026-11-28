@@ -234,7 +234,7 @@ defmodule Samen.AI do
   defp model_meta(opts) do
     case Keyword.pop(opts, :model) do
       {model, opts} when is_binary(model) ->
-        if Samen.AI.Trace.identifier?(model) do
+        if Samen.AI.Trace.model_identifier?(model) do
           Keyword.update(opts, :meta, %{model: model}, &put_model(&1, model))
         else
           opts

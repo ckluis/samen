@@ -131,7 +131,8 @@ defmodule Samen.AI.MaskedPayload do
   The payload's SHAPE, counts only — never a segment, instruction, turn, tool or grounding value
   (EG6, ADR-043 §3.2b). `grounding_keys` names the grounding map's keys when they are atoms
   (the bounded code-constant labels the catalog emits); a key that is not an atom is not a code
-  constant and is never named. This is the one summary both `Inspect` and the model-call trace
+  constant and is never named, nor is an atom longer than 64 bytes or outside `[a-z][a-z0-9_]*`, and at
+  most 16 keys are named (the first 16 in sort order). This is the one summary both `Inspect` and the model-call trace
   (`Samen.AI.Trace`) are built from, so what a log line shows and what a trace carries cannot
   drift apart.
   """
@@ -160,8 +161,19 @@ defmodule Samen.AI.MaskedPayload do
   defp count(list) when is_list(list), do: length(list)
   defp count(_other), do: 1
 
-  defp grounding_keys(grounding) when is_map(grounding),
-    do: grounding |> Map.keys() |> Enum.filter(&is_atom/1) |> Enum.sort()
+  # At most `@max_grounding_keys` names, each a snake_case atom of at most 64 bytes: the labels the catalog
+  # emits are code constants of that shape, and anything else (a long or odd atom a caller built) is not named.
+  # The sort comes first, so the same map always names the same keys.
+  @max_grounding_keys 16
+  @grounding_key ~r/\A[a-z][a-z0-9_]{0,63}\z/
+
+  defp grounding_keys(grounding) when is_map(grounding) do
+    grounding
+    |> Map.keys()
+    |> Enum.filter(&(is_atom(&1) and Regex.match?(@grounding_key, Atom.to_string(&1))))
+    |> Enum.sort()
+    |> Enum.take(@max_grounding_keys)
+  end
 
   defp grounding_keys(_other), do: []
 

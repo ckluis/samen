@@ -255,10 +255,13 @@ Every call `Samen.AI.Chokepoint` dispatches, `:complete` and `:embed` alike, is 
 **What a trace holds.** The org id (a UUID, or `nil` for a call with no scope), the agent
 definition name when the agent loop made the call, the dispatched provider module's name, the
 model requested and the model that answered, each only if it matches the bounded-identifier
-pattern (`[A-Za-z0-9][A-Za-z0-9._:\-]{0,99}`) and `nil` otherwise, three token counts, the
+pattern (`Samen.AI.Trace.model_identifier?/1`: segments of `[A-Za-z0-9][A-Za-z0-9._:\-]*`, up to four joined by `/`, an
+optional final `@<8 digits>` or `@latest`, 100 bytes at most, anchored; provider-qualified and version-pinned ids are real,
+while an `@` anywhere else, so an email address, and a `..` or doubled `/` never match) and `nil` otherwise, three token counts, the
 duration, and the closed-set values `kind`, `outcome`, `error_kind` (`Samen.AI.Agent.safe_error_kind/1`)
 and `simulated`. The event also carries `Samen.AI.MaskedPayload.summary/1`: the counts of
-segments, instruction blocks, turns and tools and the atom keys of the grounding map.
+segments, instruction blocks, turns and tools and the atom keys of the grounding map (at most 16, each a
+snake_case atom of at most 64 bytes, in sort order; any other key is not named).
 
 **What it never holds.** A prompt, a completion, a sealed segment, an instruction, a turn or a
 tool, an actor or user id, a vault token. Nothing in `Samen.AI.Trace` reads a sealed segment, so

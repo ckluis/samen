@@ -15,7 +15,7 @@ defmodule Samen.AI.Trace do
   | `org_id` | the scope's org (a UUID), or `nil` for a system call |
   | `agent` | the agent definition's name, set by the agent loop from its own structure |
   | `provider` | the dispatched module's name, pattern-checked |
-  | `model_requested`, `model` | identifiers matching `identifier?/1`, else `nil` |
+  | `model_requested`, `model` | ids matching `model_identifier?/1` (a plain identifier, a `/`-qualified path of at most four segments, an optional `@<8 digits>` or `@latest` pin), else `nil` |
   | `payload` | `Samen.AI.MaskedPayload.summary/1`: counts and bounded labels, never text |
   | `input_tokens`, `cached_input_tokens`, `output_tokens`, `duration` | integers |
   | `outcome`, `error_kind`, `simulated` | closed sets |
@@ -78,6 +78,23 @@ defmodule Samen.AI.Trace do
   @doc "`value` when it is a bounded identifier, else `nil`."
   @spec identifier(term()) :: String.t() | nil
   def identifier(value), do: if(identifier?(value), do: value)
+
+  # A MODEL id has one more shape than the other identifiers: a provider-qualified or path-qualified id
+  # (`anthropic/claude-haiku-5-5`, `publishers/anthropic/models/claude-3-5-sonnet-v2@20241022`) and a pinned
+  # version (`@20241022`, `@latest`). Each segment is the plain identifier alphabet and starts with a letter or
+  # digit, so `..`, a leading or doubled `/` and a path escape never match; at most four segments; the `@` is
+  # allowed ONLY as the last thing, followed by exactly eight digits or `latest`, so an email address
+  # (`name@example.com`) never matches; 100 bytes at most (the lookahead). Anchored at both ends.
+  @model_identifier ~r/\A(?=[\s\S]{1,100}\z)[A-Za-z0-9][A-Za-z0-9._:\-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:\-]*){0,3}(?:@(?:[0-9]{8}|latest))?\z/
+
+  @doc "Is `value` a bounded model identifier (see the pattern above)?"
+  @spec model_identifier?(term()) :: boolean()
+  def model_identifier?(value) when is_binary(value), do: Regex.match?(@model_identifier, value)
+  def model_identifier?(_other), do: false
+
+  @doc "`value` when it is a bounded model identifier, else `nil`."
+  @spec model_identifier(term()) :: String.t() | nil
+  def model_identifier(value), do: if(model_identifier?(value), do: value)
 
   @doc """
   The validated trace context: `%{org_id: uuid_string | nil, agent: identifier | nil}`.
@@ -145,7 +162,7 @@ defmodule Samen.AI.Trace do
   defp traced(key, provider, kind, payload, config, ctx, fun) do
     ctx = context(ctx)
     call_id = Ash.UUIDv7.generate()
-    requested = identifier(requested_model(payload, config))
+    requested = model_identifier(requested_model(payload, config))
     provider_name = identifier(inspect(provider))
 
     start_meta = %{
@@ -234,7 +251,7 @@ defmodule Samen.AI.Trace do
   defp validate_prices!(prices) when is_map(prices) and not is_struct(prices) do
     Enum.each(prices, fn
       {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
-        unless identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
+        unless model_identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
                  Enum.all?(Map.values(entry), &(match?(%Decimal{coef: coef} when is_integer(coef), &1) and Decimal.compare(&1, 0) != :lt)) do
           bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
         end
@@ -433,7 +450,7 @@ defmodule Samen.AI.Trace do
   # What the raw dispatch result says, BEFORE `error_usage/2` narrows it, so a failed call that
   # spent tokens is counted. Pure; never reads a segment or a completion's text.
   defp outcome({:ok, %Completion{} = completion}, provider, requested),
-    do: done(:ok, nil, completion.usage, identifier(completion.model) || requested, simulated(provider))
+    do: done(:ok, nil, completion.usage, model_identifier(completion.model) || requested, simulated(provider))
 
   defp outcome({:ok, _vectors}, provider, requested),
     do: done(:ok, nil, %{}, requested, simulated(provider))

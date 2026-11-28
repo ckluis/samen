@@ -273,6 +273,55 @@ defmodule Samen.AI.ModelCallTraceTest do
       assert [{:trace, _, _, %{model: "claude-haiku-5-5"}}] = events(:stop)
     end
 
+    test "RED: a provider-qualified or version-pinned model id is accepted; an email, a path escape and an over-long id are refused" do
+      accepted = [
+        "claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "publishers/anthropic/models/claude-3-5-sonnet-v2@20241022",
+        "claude-opus-4@latest",
+        "anthropic.claude-3-sonnet-20240229-v1:0",
+        String.duplicate("a", 100)
+      ]
+
+      refused = [
+        "name@example.com",
+        "canary-trace-3k4j5h@leak.example",
+        "claude@2024",
+        "claude@20241022@20241022",
+        "@20241022",
+        "a/../b",
+        "/absolute",
+        "a//b",
+        "a/",
+        "a/b/c/d/e",
+        "a b",
+        "a\nb",
+        "claude-haiku-5-5\n",
+        String.duplicate("a", 101),
+        String.duplicate("a/", 60) <> "a",
+        "",
+        nil,
+        42
+      ]
+
+      for ok <- accepted, do: assert(Trace.model_identifier?(ok), "#{inspect(ok)} was refused")
+      for bad <- refused, do: refute(Trace.model_identifier?(bad), "#{inspect(bad)} was accepted")
+      assert Trace.model_identifier("anthropic/claude-haiku-5-5") == "anthropic/claude-haiku-5-5"
+      assert Trace.model_identifier("name@example.com") == nil
+
+      # End to end: the stop event carries the qualified id, and nothing for an email.
+      for {model, expected} <- [{"anthropic/claude-haiku-5-5", "anthropic/claude-haiku-5-5"}, {"name@example.com", nil}] do
+        assert {:ok, _} =
+                 Chokepoint.complete(Raw, %{return: {:ok, %Completion{text: "t", model: model}}}, :complete, ["p"], trace: %{org_id: @org})
+
+        assert [{:trace, _, _, %{model: ^expected}}] = events(:stop)
+      end
+
+      # The agent and provider labels keep the narrower pattern: no `@` or `/` there.
+      refute Trace.identifier?("anthropic/claude-haiku-5-5")
+      refute Trace.identifier?("a@20241022")
+    end
+
     test "the requested model falls back to the sealed meta, then to the config" do
       assert {:ok, _} =
                Chokepoint.complete(Raw, %{return: {:ok, %Completion{text: "t"}}, model: "cfg-model"}, :complete, ["p"],
@@ -506,6 +555,23 @@ defmodule Samen.AI.ModelCallTraceTest do
 
   # ---------------------------------------------------------------------------------------
   describe "MaskedPayload.summary/1" do
+    test "RED: grounding_keys names at most 16 snake_case atoms of at most 64 bytes, sorted" do
+      many = for n <- 1..40, into: %{}, do: {String.to_atom("key_#{String.pad_leading(Integer.to_string(n), 2, "0")}"), n}
+      odd = %{String.to_atom(String.duplicate("a", 65)) => 1, :"Has Space" => 1, :"UPPER" => 1, "binary" => 1, 7 => 1}
+      {:ok, payload} = Chokepoint.seal(:complete, ["x"], grounding: Map.merge(many, odd))
+
+      keys = MaskedPayload.summary(payload).grounding_keys
+      assert length(keys) == 16
+      assert keys == Enum.sort(keys)
+      assert keys == for(n <- 1..16, do: String.to_atom("key_#{String.pad_leading(Integer.to_string(n), 2, "0")}"))
+      assert Enum.all?(keys, &(Atom.to_string(&1) =~ ~r/\A[a-z][a-z0-9_]{0,63}\z/))
+
+      # CONTROL: a 64-byte atom is named (the bound is inclusive) and the odd ones above are not.
+      long = String.to_atom(String.duplicate("b", 64))
+      {:ok, payload} = Chokepoint.seal(:complete, ["x"], grounding: %{long => 1, :"Has Space" => 1})
+      assert MaskedPayload.summary(payload).grounding_keys == [long]
+    end
+
     test "counts only, never text, and Inspect is built from it" do
       {:ok, payload} =
         Chokepoint.seal(:complete, ["secret text one", "secret text two"],
