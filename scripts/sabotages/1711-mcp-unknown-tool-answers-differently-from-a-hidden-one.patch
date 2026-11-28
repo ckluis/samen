@@ -1,0 +1,19 @@
+# SABOTAGE: An unknown tool name answers not_found while a hidden one answers forbidden
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a hidden tool name and an unknown one get byte-identical errors
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index f0a75e39..2391e3d1 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -41,7 +41,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     case Tools.lookup(router, name) do
+       {:ok, spec} -> execute(actor, router, spec, args || %{}, help)
+-      :not_found -> failure(:forbidden, actor, help)
++      :not_found -> failure(:not_found, actor, help)
+       {:error, :unavailable} -> failure(:service_unavailable, actor, help)
+     end
+   rescue
