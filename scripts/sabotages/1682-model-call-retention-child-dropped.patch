@@ -1,0 +1,18 @@
+# SABOTAGE: The observability boot starts no model-call retention child
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_retention_test.exs
+# MUST_FAIL: the boot child installs the spec wherever the store is mounted
+diff --git a/samen_core/lib/samen/observability.ex b/samen_core/lib/samen/observability.ex
+index 99926b57..4173eada 100644
+--- a/samen_core/lib/samen/observability.ex
++++ b/samen_core/lib/samen/observability.ex
+@@ -159,7 +159,6 @@ defmodule Samen.Observability do
+ 
+     single_node_specs(otp_app, opts) ++
+       [otel_ecto_spec(otp_app, prefix)] ++
+-      ai_model_call_retention_specs(otp_app) ++
+       metrics_specs(otp_app, prefix, opts) ++
+       request_event_specs(otp_app, opts) ++
+       param_filter_specs(otp_app, opts) ++

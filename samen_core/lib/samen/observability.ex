@@ -88,6 +88,10 @@ defmodule Samen.Observability do
      When `config :samen_core, :samen_replay_repo` names the host's repo, one transient child
      installs the replay retention specs (`replay:`'s `:retention_days`, default 14, max 90)
      into the regular `:retention_specs` registry, whether or not capture is on.
+  5c. **Model-call trace retention — ON wherever the trace table is mounted (ADR-043 §3.2c).**
+     When `config :samen_core, :samen_ai_model_call_repo` names the host's repo, one transient child
+     installs the `ai_model_call` retention spec (`config :samen_core, Samen.AI.Trace, retention_days:`,
+     default 30, boot raises outside 1..365) into the regular `:retention_specs` registry.
   6. **Wide-event sinks** — none by default (matching the reference verticals:
      sinks are a debug surface attached on demand). Opt in with
      `wide_event_sinks: [:in_memory | :file]` or
@@ -155,6 +159,7 @@ defmodule Samen.Observability do
 
     single_node_specs(otp_app, opts) ++
       [otel_ecto_spec(otp_app, prefix)] ++
+      ai_model_call_retention_specs(otp_app) ++
       metrics_specs(otp_app, prefix, opts) ++
       request_event_specs(otp_app, opts) ++
       param_filter_specs(otp_app, opts) ++
@@ -315,6 +320,34 @@ defmodule Samen.Observability do
   @spec install_replay_retention(keyword()) :: :ignore
   def install_replay_retention(opts) do
     _ = Samen.Replay.install_retention_specs(opts)
+    :ignore
+  end
+
+  # Model-call trace retention (plan O1; ADR-052 amendment): wherever the host mounts `ai_model_call`
+  # (`config :samen_core, :samen_ai_model_call_repo`), one transient child installs the retention spec
+  # into the regular `:retention_specs` registry. The window (`config :samen_core, Samen.AI.Trace,
+  # retention_days:`) is validated here, at build time: outside 1..365 raises before the supervisor starts.
+  defp ai_model_call_retention_specs(otp_app) do
+    if Samen.AI.Trace.store_configured?() do
+      %{retention_days: days} = Samen.AI.Trace.config!()
+
+      [
+        %{
+          id: {__MODULE__, :ai_model_call_retention, otp_app},
+          start: {__MODULE__, :install_ai_model_call_retention, [[retention_days: days]]},
+          restart: :transient,
+          type: :worker
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  @doc false
+  @spec install_ai_model_call_retention(keyword()) :: :ignore
+  def install_ai_model_call_retention(opts) do
+    _ = Samen.AI.Trace.install_retention_specs(opts)
     :ignore
   end
 

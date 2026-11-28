@@ -14,6 +14,36 @@ All notable changes to Samen are recorded here. The format follows
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
+### Added: model-call traces
+
+- **Every model call is traced.** `Samen.AI.Chokepoint` wraps each provider call it dispatches (`:complete` and `:embed`) in a
+  `[:samen, :ai, :model_call]` telemetry span (`:start`, `:stop`, `:exception`) and a `samen.ai.model_call` OpenTelemetry span.
+  Both carry one call id, the org (from the scope, also for embeddings, where an `:org_id` option no longer overrides a scope's org; `nil` for a call with no scope, and a scope-less re-embedding job names its own, accepted only as a UUID), the agent definition's name when the agent loop
+  made the call (a caller of `Samen.AI.complete/4` cannot set it: `trace_agent:` is ignored, and the loop uses a private path), the provider module's name, the model requested and the model that answered (each only if it matches the
+  bounded model-identifier pattern, else `nil`: letters, digits and `. _ : -`, up to four `/`-separated segments such as
+  `anthropic/claude-haiku-5-5`, and a trailing `@<8 digits>` or `@latest` pin; an `@` anywhere else, so an email address, is refused), three token counts, the duration, and the closed-set `outcome`, `error_kind` and
+  `simulated`. The event adds `Samen.AI.MaskedPayload.summary/1` (counts, never text). A failed call that spent tokens is counted.
+  No prompt, completion, actor id, user id or vault token is ever in a trace (ADR-043 §3.2c). A call that raises, exits or throws
+  reaches its caller unchanged; the `:exception` event carries the kind (`exception_kind`) and no reason or stacktrace.
+- **One row per call, where the host mounts it.** `Samen.AI.ModelCall` (table `ai_model_call`, in `Samen.AI.Domain`) holds the same
+  fields. It is written after the call returns, best-effort, only when `config :samen_core, :samen_ai_model_call_repo` names the
+  host's repo; unset, the telemetry and the span are still emitted and no row exists. A failing write never changes the call's
+  result, and a call made inside a database transaction is traced by event and span and writes no row
+  (`[:samen, :ai, :model_call, :row_skipped]` counts each one). Reads are org-scoped and need an admin; the
+  resource is declared `internal: true` (`Samen.Info.internal?/1`), so the MCP `browse` tool neither lists nor reads it. Creating or destroying a row is refused for any actor. Rows are deleted by the retention sweep after `config :samen_core,
+  Samen.AI.Trace, retention_days: n` (default 30; boot raises outside 1..365).
+- **A provider callback outside the chokepoint is detected.** `Samen.AI.ProviderCallbackBypassProbeTest` scans every app's `lib/`
+  for a `complete/2` or `embed/2` called anywhere but `Samen.AI.Chokepoint` on a variable of any name, a module attribute or
+  expression, a capture, an implementing module (aliases resolved), or through `apply/3`, `Kernel.apply/3` or `:erlang.apply/3`
+  (a literal module that is not a provider passes; a small explicit allowlist holds any other).
+- **`Samen.AI.Trace.cost/2`** prices a call from `config :samen_core, Samen.AI.Trace, prices: %{"model-id" => %{input_per_mtok:,
+  cached_input_per_mtok:, output_per_mtok:}}`: `{:ok, Decimal}`, or `:unpriced` for a model with no entry (tokens are kept either way). It never raises: a bad price map is
+  `{:error, :invalid_prices}`, a priced call with a nil or negative count is `{:error, :invalid_tokens}`, and a bad
+  `retention_days` is not read at all.
+- **Host action (hosts that mount `Samen.AI.Domain`).** Add the migration (`Samen.AI.ModelCall.Migration`, a two-line delegate) and
+  set `config :samen_core, :samen_ai_model_call_repo, <App>.Repo`. Without them the host still gets the telemetry event and the
+  span. See step C10 of [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md).
+
 ### Fixed: the Automation engine's guards, owner role, schedule scan, escalation advance and webhook delivery ids
 
 - **Loop and depth guards see the cascade.** A write made by a workflow's action (create, update, or the undo of a

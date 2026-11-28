@@ -540,6 +540,12 @@ close — stated plainly so urgency is not overclaimed.
    blobs by **deletion**, not by bringing blob bytes into the DEK envelope (`Local.put/3` writes
    raw bytes). At-rest blob encryption remains a named residual, unchanged by this cluster.
 
+5. **Model-call trace rows (plan O1, 2026-11-28).** `ai_model_call` holds an org id, code-constant keys, a
+   pattern-checked model id, integers and closed-set values, with no content and no actor or user id, so a row is
+   not tied to a person and no per-subject erasure arm is needed. An erased org's rows are removed by the
+   retention sweep within the window (`config :samen_core, Samen.AI.Trace, retention_days:`, default 30, at most
+   365). The completeness gate discovers none of its residue classes on this table.
+
 **Neutral.** The ADR index (`docs/adr/README.md`) ADR-046 row is synced to **Accepted** in the
 same pass (the claim-evidence discipline that governs this repo governs its index).
 

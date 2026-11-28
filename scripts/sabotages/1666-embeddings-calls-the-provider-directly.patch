@@ -1,0 +1,20 @@
+# SABOTAGE: A lib module invokes a provider's embed callback without the chokepoint
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: zero provider callbacks invoked outside the chokepoint under any app
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 0960b40a..6fae0c66 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -471,6 +471,9 @@ defmodule Samen.AI.Embeddings do
+     |> Keyword.put(:trace, %{org_id: org_id, agent: nil})
+   end
+ 
++  @doc false
++  def unsealed_embed(provider, payload, config), do: provider.embed(payload, config)
++
+   # --- ADR-048 §8 P12 / D3: the categorical cross-run write refusal -------------------------
+ 
+   # The write-time refusal `embed_field/6` runs BEFORE it resolves an embedder, so nothing

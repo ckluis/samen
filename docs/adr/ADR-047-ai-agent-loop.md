@@ -819,6 +819,12 @@ token totals. **No prompt text, no tool arg values, no result text, ever.**
 
 ---
 
+> **NOTE 2026-11-28 (plan O1).** The per-turn token log (`Samen.AI.Agent.Turn`, this section) stays the
+> billing source for agent runs. The model-call trace (`Samen.AI.ModelCall`, ADR-043 §3.2c) is a separate
+> record of the same provider calls, made at the chokepoint for every caller and not only the agent loop; it is
+> not deduplicated against the turn log, and it is not usage metering (ADR-051). A turn that retries or folds
+> makes more than one call, so a run's trace rows can outnumber its turn rows.
+
 ## 7 · Proof obligations (design question F)
 
 ### 7.1 · New sabotage patches (nine)

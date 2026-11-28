@@ -127,35 +127,79 @@ defmodule Samen.AI.MaskedPayload do
   def sealed?(%__MODULE__{}), do: true
   def sealed?(_), do: false
 
+  @doc """
+  The payload's SHAPE, counts only — never a segment, instruction, turn, tool or grounding value
+  (EG6, ADR-043 §3.2b). `grounding_keys` names the grounding map's keys when they are atoms
+  (the bounded code-constant labels the catalog emits); a key that is not an atom is not a code
+  constant and is never named, nor is an atom longer than 64 bytes or outside `[a-z][a-z0-9_]*`, and at
+  most 16 keys are named (the first 16 in sort order). This is the one summary both `Inspect` and the model-call trace
+  (`Samen.AI.Trace`) are built from, so what a log line shows and what a trace carries cannot
+  drift apart.
+  """
+  @spec summary(t()) :: %{
+          kind: kind(),
+          segments: non_neg_integer(),
+          system: non_neg_integer(),
+          turns: non_neg_integer(),
+          tools: non_neg_integer(),
+          grounding_keys: [atom()]
+        }
+  def summary(%__MODULE__{} = payload) do
+    # Field-less match + dot access on purpose: the single-mint anti-bypass probe keys on
+    # a field-BEARING `%MaskedPayload{...}` construction literal, which must appear ONLY in
+    # Samen.AI.Chokepoint — never here (this is redaction, not construction).
+    %{
+      kind: payload.kind,
+      segments: count(payload.segments),
+      system: count(payload.system),
+      turns: count(payload.turns),
+      tools: count(payload.tools),
+      grounding_keys: grounding_keys(payload.grounding)
+    }
+  end
+
+  defp count(list) when is_list(list), do: length(list)
+  defp count(_other), do: 1
+
+  # At most `@max_grounding_keys` names, each a snake_case atom of at most 64 bytes: the labels the catalog
+  # emits are code constants of that shape, and anything else (a long or odd atom a caller built) is not named.
+  # The sort comes first, so the same map always names the same keys.
+  @max_grounding_keys 16
+  @grounding_key ~r/\A[a-z][a-z0-9_]{0,63}\z/
+
+  defp grounding_keys(grounding) when is_map(grounding) do
+    grounding
+    |> Map.keys()
+    |> Enum.filter(&(is_atom(&1) and Regex.match?(@grounding_key, Atom.to_string(&1))))
+    |> Enum.sort()
+    |> Enum.take(@max_grounding_keys)
+  end
+
+  defp grounding_keys(_other), do: []
+
   defimpl Inspect do
     import Inspect.Algebra
 
     # NEVER render the sealed segments — only bounded, content-free shape metadata
-    # (EG6, ADR-043 §3.2b). Mirrors %Samen.Masked{}'s `#Masked<••••>` redaction.
+    # (EG6, ADR-043 §3.2b). Mirrors %Samen.Masked{}'s `#Masked<••••>` redaction. The shape is
+    # `Samen.AI.MaskedPayload.summary/1`, the same one the model-call trace carries.
     def inspect(%Samen.AI.MaskedPayload{} = payload, _opts) do
-      # Field-less match + dot access on purpose: the single-mint anti-bypass probe keys on
-      # a field-BEARING `%MaskedPayload{...}` construction literal, which must appear ONLY in
-      # Samen.AI.Chokepoint — never here (this is redaction, not construction).
-      seg_count = if is_list(payload.segments), do: length(payload.segments), else: 1
-      tool_count = if is_list(payload.tools), do: length(payload.tools), else: 1
-      system_count = if is_list(payload.system), do: length(payload.system), else: 1
-      turn_count = if is_list(payload.turns), do: length(payload.turns), else: 1
-      grounding_keys = payload.grounding |> Map.keys() |> Enum.sort()
+      shape = Samen.AI.MaskedPayload.summary(payload)
 
       concat([
         "#Samen.AI.MaskedPayload<",
         "kind: ",
-        Kernel.inspect(payload.kind),
+        Kernel.inspect(shape.kind),
         ", segments: ",
-        Integer.to_string(seg_count),
+        Integer.to_string(shape.segments),
         " sealed, system: ",
-        Integer.to_string(system_count),
+        Integer.to_string(shape.system),
         ", turns: ",
-        Integer.to_string(turn_count),
+        Integer.to_string(shape.turns),
         ", tools: ",
-        Integer.to_string(tool_count),
+        Integer.to_string(shape.tools),
         ", grounding: ",
-        Kernel.inspect(grounding_keys),
+        Kernel.inspect(shape.grounding_keys),
         ">"
       ])
     end

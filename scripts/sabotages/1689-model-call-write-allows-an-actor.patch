@@ -1,0 +1,18 @@
+# SABOTAGE: A tenant actor can create or destroy a model-call row
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: a tenant admin actor cannot create or destroy a row
+diff --git a/samen_core/lib/samen/ai/model_call.ex b/samen_core/lib/samen/ai/model_call.ex
+index 71c5be7d..e4ba576e 100644
+--- a/samen_core/lib/samen/ai/model_call.ex
++++ b/samen_core/lib/samen/ai/model_call.ex
+@@ -165,7 +165,6 @@ defmodule Samen.AI.ModelCall do
+     # Kernel-only writes: the trace records and the sweep destroys, both with no actor. An actor of any
+     # plane or role is refused, so the table is kernel-only by policy, not merely by having no route.
+     policy action_type([:create, :destroy]) do
+-      forbid_if(actor_present())
+       authorize_if(always())
+     end
+   end

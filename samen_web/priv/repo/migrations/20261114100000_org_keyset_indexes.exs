@@ -206,6 +206,8 @@ defmodule Samen.WebTest.Repo.Migrations.OrgKeysetIndexes20261114100000 do
   # Tables whose own creating migration also builds the index: built here when missing,
   # never dropped by this migration's `down`.
   @created_with_table [
+    # Samen.AI.ModelCall
+    {"ai_model_call", ["sam_org_id", "sam_inserted_at", "sam_id"], "ai_model_call_org_inserted_at_id_idx"},
     # Samen.Replay.Frame
     {"replay_frame", ["rpf_org_id", "rpf_id"], "replay_frame_org_id_idx"},
     # Samen.Replay.Session

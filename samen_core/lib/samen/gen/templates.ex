@@ -95,6 +95,8 @@ defmodule Samen.Gen.Templates do
   @m_aud_event File.read!(Path.join(@templates_dir, "m_aud_event.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_replay.eex")
   @m_samen_replay File.read!(Path.join(@templates_dir, "m_samen_replay.eex"))
+  @external_resource Path.join(@templates_dir, "m_samen_ai_model_call.eex")
+  @m_samen_ai_model_call File.read!(Path.join(@templates_dir, "m_samen_ai_model_call.eex"))
   @external_resource Path.join(@templates_dir, "m_catalog.eex")
   @m_catalog File.read!(Path.join(@templates_dir, "m_catalog.eex"))
   @external_resource Path.join(@templates_dir, "m_erasure.eex")
@@ -157,6 +159,29 @@ defmodule Samen.Gen.Templates do
   @vertical_ex File.read!(Path.join(@templates_dir, "vertical_ex.eex"))
   @external_resource Path.join(@templates_dir, "vertical_ex_api.eex")
   @vertical_ex_api File.read!(Path.join(@templates_dir, "vertical_ex_api.eex"))
+
+  # The framework domains a generated web app mounts (`priv/templates/config_exs_web.eex`'s
+  # `ash_domains` / `host_domains` lists name the same ones; `Samen.AI.ModelCallTemplateTest` keeps them equal).
+  @mounted_domains [Samen.Replay.Domain]
+
+  @doc "The framework domains a generated web app mounts."
+  @spec mounted_domains() :: [module()]
+  def mounted_domains, do: @mounted_domains
+
+  @doc """
+  The migration files a generated app needs for the framework domains it MOUNTS, beyond the file sets
+  below (which mount only `Samen.Replay.Domain`). An app that mounts `Samen.AI.Domain` gets the model-call
+  trace table's two-line delegate (`Samen.AI.ModelCall.Migration`, ADR-043 §3.2c); any other list adds nothing.
+  Today no generated app mounts `Samen.AI.Domain`, so no default set carries it.
+  """
+  @spec domain_files([module()]) :: [{String.t(), String.t()}]
+  def domain_files(domains) when is_list(domains) do
+    if Samen.AI.Domain in domains do
+      [{"priv/repo/migrations/20261114090000_samen_ai_model_call.exs", m_samen_ai_model_call()}]
+    else
+      []
+    end
+  end
 
   @doc "The full ordered file set. `web?`/`api?` gate the WS-D D2/D3 emissions (ADR-022)."
   def files(web? \\ false), do: files(web?, web?)
@@ -264,7 +289,7 @@ defmodule Samen.Gen.Templates do
       {"lib/<%= otp_app %>_web/error_html.ex", error_html_ex()}
     ]
 
-    base ++ web_new
+    base ++ web_new ++ domain_files(@mounted_domains)
   end
 
   # The FULL default set (WS-D D3, ADR-022): the web set with the api `[MOD]` templates
@@ -598,6 +623,7 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------ operator migration
   defp m_mount_operator_scopes, do: @m_mount_operator_scopes
   defp m_samen_replay, do: @m_samen_replay
+  defp m_samen_ai_model_call, do: @m_samen_ai_model_call
 
   # ------------------------------------------------------------------ misc (web)
   defp gitignore_web do

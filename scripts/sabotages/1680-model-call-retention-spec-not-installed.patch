@@ -1,0 +1,19 @@
+# SABOTAGE: Installing the model-call retention spec registers nothing, so rows are never swept
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_retention_test.exs
+# MUST_FAIL: a model-call row past the window is swept
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 0e829220..1ba12f03 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -268,7 +268,7 @@ defmodule Samen.AI.Trace do
+     host_covered = MapSet.new(host, &Samen.Retention.Spec.normalize(&1).resource)
+     added = Enum.reject(specs, &MapSet.member?(host_covered, &1.resource))
+ 
+-    Application.put_env(:samen_core, :retention_specs, existing ++ added)
++    Application.put_env(:samen_core, :retention_specs, existing)
+     specs
+   end
+ 

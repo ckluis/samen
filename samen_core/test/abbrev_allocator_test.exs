@@ -261,8 +261,9 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +2 ADR-052 P2 — samen_core host's replay capture pair `rps`/`rpf`
       # (Samen.Replay.{Session,Frame}), growing the file to 21_106 bytes.
       # +1 issue #96 D2 — samen_core host's `sgt` (SignalsFixture.Taxpayer), 21_164 bytes.
-      assert byte_size(committed) == 21164
-      assert map_size(R.load()) == 453
+      # +1 plan O1 — samen_core host's `sam` (Samen.AI.ModelCall), 21_199 bytes.
+      assert byte_size(committed) == 21199
+      assert map_size(R.load()) == 454
     end
   end
 

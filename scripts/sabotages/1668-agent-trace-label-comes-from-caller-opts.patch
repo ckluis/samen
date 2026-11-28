@@ -1,0 +1,19 @@
+# SABOTAGE: The agent loop's trace label lets a label in the caller's options win over the definition's name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: the agent loop labels every call with the definition name, from the structure, not caller opts
+diff --git a/samen_core/lib/samen/ai/agent.ex b/samen_core/lib/samen/ai/agent.ex
+index 37b1340a..5cdf8d1b 100644
+--- a/samen_core/lib/samen/ai/agent.ex
++++ b/samen_core/lib/samen/ai/agent.ex
+@@ -1348,7 +1348,7 @@ defmodule Samen.AI.Agent do
+     # The model-call trace's agent label (plan O1): the definition's name, from the STRUCTURE the loop built, handed to
+     # `Samen.AI.complete/4` on a private path (`Samen.AI.with_trace_agent/2`), never as an option a caller could set.
+     result =
+-      Samen.AI.with_trace_agent(Keyword.get(structure, :agent), fn ->
++      Samen.AI.with_trace_agent(Keyword.get(opts, :trace_agent) || Keyword.get(structure, :agent), fn ->
+         Samen.AI.complete(
+           scope,
+           [definition.goal_prompt, goal],

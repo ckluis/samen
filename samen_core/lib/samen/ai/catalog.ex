@@ -28,7 +28,7 @@ defmodule Samen.AI.Catalog do
       for org A's `org_id` because the query is filtered — the mechanism is
       "correct filter parameter", not "policy enforcement"; `grounding/2` does
       not itself authorize or validate the `org_id` it derives from `scope` (§
-      `org_id_of/1`) — the CALLER is responsible for handing a `scope`/`org_id`
+      `Samen.AI.scope_org_id/1`) — the CALLER is responsible for handing a `scope`/`org_id`
       that is already the actor's own (exactly as every other org-scoped read in
       this codebase requires of its caller). Field definitions already carry a
       declaration-driven `pii` flag (`Samen.CustomFields` rejects PII-shaped
@@ -191,7 +191,8 @@ defmodule Samen.AI.Catalog do
   verifiers gets grounding for free — no new authored line.
 
   Override with `:domains` (a list of domain modules) or `:resources` (resource
-  modules directly) in `opts`.
+  modules directly) in `opts`. `exclude_internal: true` leaves out the resources declared
+  `internal: true` (the MCP `browse` tool passes it).
 
   T66-F4 fix-round (delta-verifier finding): degrades to `%{"tables" => []}`
   rather than raising if RESOLVING the resource list itself fails (a malformed
@@ -222,11 +223,18 @@ defmodule Samen.AI.Catalog do
   end
 
   defp resources(opts) do
-    case Keyword.get(opts, :resources) do
-      list when is_list(list) -> list
-      _ -> opts |> domains() |> Samen.Catalog.resource_modules()
-    end
+    all =
+      case Keyword.get(opts, :resources) do
+        list when is_list(list) -> list
+        _ -> opts |> domains() |> Samen.Catalog.resource_modules()
+      end
+
+    # `exclude_internal: true` (the MCP `browse` tool): leave out the resources declared `internal: true`.
+    if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
   end
+
+  # A malformed entry is not internal: `dict/1` degrades it to an absent table on its own.
+  defp internal?(resource), do: Ash.Resource.Info.resource?(resource) and Samen.Info.internal?(resource)
 
   defp domains(opts) do
     case Keyword.get(opts, :domains) do
@@ -323,7 +331,7 @@ defmodule Samen.AI.Catalog do
     # A half that FAILED is left OUT, not sent as an empty one: `schema: %{"tables" => []}` / `custom_objects: []` tell the
     # model the host has no tables or objects, an absent key says nothing. Grounding stays enrichment and never blocks a
     # completion (the chokepoint's own scrub is the gate), so this is the honest degrade rather than an error.
-    [schema: schema_result(opts), custom_objects: custom_objects_result(org_id_of(scope), opts)]
+    [schema: schema_result(opts), custom_objects: custom_objects_result(Samen.AI.scope_org_id(scope), opts)]
     |> Enum.flat_map(fn
       {key, {:ok, value}} -> [{key, value}]
       {_key, {:error, :unavailable}} -> []
@@ -334,15 +342,6 @@ defmodule Samen.AI.Catalog do
       Samen.Observability.Failure.report(:ai_catalog_grounding, nil, e)
       %{}
   end
-
-  # `scope` is whatever the calling actor threads through `Samen.AI.complete/4` — a
-  # bare atom (test scopes), a `%{plane: ...}` map (chokepoint actor shape), a plain
-  # `%{org_id: ...}` map, or a real `%Samen.Scope{actor: %{org_id: ...}}`. Anything
-  # that does not resolve to a binary org_id yields `nil` — fail-safe, never a guess.
-  defp org_id_of(%Samen.Scope{actor: %{org_id: id}}) when is_binary(id), do: id
-  defp org_id_of(%{actor: %{org_id: id}}) when is_binary(id), do: id
-  defp org_id_of(%{org_id: id}) when is_binary(id), do: id
-  defp org_id_of(_), do: nil
 
   # The set of physical storage column names that are vault-routed PII for this
   # resource, keyed on the `pii do` DECLARATION (not a `pii_` name prefix). A

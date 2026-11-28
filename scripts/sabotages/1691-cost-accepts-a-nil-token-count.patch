@@ -1,0 +1,19 @@
+# SABOTAGE: cost/2 prices a call whose token count is not a non-negative integer
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_cost_test.exs
+# MUST_FAIL: cost/2 never raises
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 827fc3e6..a62a89e0 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -293,7 +293,7 @@ defmodule Samen.AI.Trace do
+   defp price_call(call, %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o}) do
+     counts = [Map.get(call, :input_tokens), Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens)]
+ 
+-    if Enum.all?(counts, &(is_integer(&1) and &1 >= 0)) do
++    if Enum.all?(counts, &(&1 != :none)) do
+       total =
+         counts
+         |> Enum.zip([i, c, o])

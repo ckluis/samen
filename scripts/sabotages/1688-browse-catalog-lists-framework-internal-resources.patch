@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP browse catalogue lists framework-internal resources
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_test.exs
+# MUST_FAIL: a member token's browse cannot see ai_model_call
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index e643e70a..7e934c1a 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -294,7 +294,7 @@ defmodule Samen.AI.Mcp do
+   # org-variant custom-object half. Sealed through the :mcp metadata scrub.
+   defp browse_catalog(scope, opts) do
+     # The framework-internal resources (`Samen.Info.internal?/1`) are not listed, as they are not readable here.
+-    catalog_opts = opts |> Keyword.take([:domains, :resources, :repo]) |> Keyword.put(:exclude_internal, true)
++    catalog_opts = opts |> Keyword.take([:domains, :resources, :repo]) |> Keyword.put(:exclude_internal, false)
+ 
+     # A half of the catalogue that could not be read is an error to the model, never an empty list: `[]` says "this host has
+     # no custom objects" and the model acts on it.

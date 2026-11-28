@@ -1,0 +1,19 @@
+# SABOTAGE: The OpenTelemetry span records the exit reason of a raising call
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: an exit whose reason embeds a canary reaches the caller unchanged
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 3c778518..18454858 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -245,7 +245,7 @@ defmodule Samen.AI.Trace do
+           Map.put(meta, :exception_kind, kind)
+         )
+ 
+-        {:raised, kind, reason, stacktrace}
++        :erlang.raise(kind, reason, stacktrace)
+     else
+       result -> finish(key, meta, provider, requested, started, result)
+     end

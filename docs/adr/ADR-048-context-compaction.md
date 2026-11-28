@@ -414,6 +414,10 @@ degrades to `:unknown`, so each must be added deliberately): `:context_overflow`
 
 ---
 
+> **NOTE 2026-11-28 (plan O1).** Each Level-1 summarize call and each Level-2 retry is a provider call the
+> chokepoint traces (ADR-043 §3.2c), under the run's agent name. The per-turn token log remains the billing
+> source (ADR-047 §6); the trace rows are a separate record and are not deduplicated against it.
+
 ## 7 · Withdrawal propagation on shred — the derived-artifact rule ADR-046 does not have
 
 ADR-046 rules columns, bags and blobs. It has **no rule for a value derived from those things by a

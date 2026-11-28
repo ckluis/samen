@@ -293,7 +293,8 @@ defmodule Samen.AI.Mcp do
   # Catalog navigation — metadata only (never a sample value, §8), org-scoped for the
   # org-variant custom-object half. Sealed through the :mcp metadata scrub.
   defp browse_catalog(scope, opts) do
-    catalog_opts = Keyword.take(opts, [:domains, :resources, :repo])
+    # The framework-internal resources (`Samen.Info.internal?/1`) are not listed, as they are not readable here.
+    catalog_opts = opts |> Keyword.take([:domains, :resources, :repo]) |> Keyword.put(:exclude_internal, true)
 
     # A half of the catalogue that could not be read is an error to the model, never an empty list: `[]` says "this host has
     # no custom objects" and the model acts on it.
@@ -574,18 +575,25 @@ defmodule Samen.AI.Mcp do
 
   # `{:error, :unavailable}` when a domain's resource list could not be READ: "unknown resource" would tell the model the
   # resource does not exist.
+  # Framework-internal resources (`internal: true`: kernel-written, admin-read) are neither listed nor readable
+  # here: this tool reads with authorization off over an org filter, which would hand an admin-only row to any
+  # org token. The property is the resource's own (`Samen.Info.internal?/1`), not a name.
   defp available_resources(opts) do
     cond do
       is_list(opts[:resources]) ->
-        {:ok, opts[:resources]}
+        {:ok, browsable(opts[:resources])}
 
       is_list(opts[:domains]) ->
-        domain_resources(opts[:domains])
+        with {:ok, resources} <- domain_resources(opts[:domains]), do: {:ok, browsable(resources)}
 
       true ->
-        domain_resources(Samen.HostDomains.registry())
+        with {:ok, resources} <- domain_resources(Samen.HostDomains.registry()), do: {:ok, browsable(resources)}
     end
   end
+
+  defp browsable(resources), do: Enum.reject(resources, &internal?/1)
+
+  defp internal?(resource), do: Ash.Resource.Info.resource?(resource) and Samen.Info.internal?(resource)
 
   defp domain_resources(domains) do
     Enum.reduce_while(domains, {:ok, []}, fn domain, {:ok, acc} ->

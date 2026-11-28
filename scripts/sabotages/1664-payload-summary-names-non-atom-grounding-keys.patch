@@ -1,0 +1,19 @@
+# SABOTAGE: The payload summary names every grounding key, including a key a tenant chose
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: counts only, never text, and Inspect is built from it
+diff --git a/samen_core/lib/samen/ai/masked_payload.ex b/samen_core/lib/samen/ai/masked_payload.ex
+index 8242f580..df1809af 100644
+--- a/samen_core/lib/samen/ai/masked_payload.ex
++++ b/samen_core/lib/samen/ai/masked_payload.ex
+@@ -170,7 +170,7 @@ defmodule Samen.AI.MaskedPayload do
+   defp grounding_keys(grounding) when is_map(grounding) do
+     grounding
+     |> Map.keys()
+-    |> Enum.filter(&(is_atom(&1) and Regex.match?(@grounding_key, Atom.to_string(&1))))
++    |> Enum.filter(&(not is_atom(&1) or Regex.match?(@grounding_key, Atom.to_string(&1))))
+     |> Enum.sort()
+     |> Enum.take(@max_grounding_keys)
+   end

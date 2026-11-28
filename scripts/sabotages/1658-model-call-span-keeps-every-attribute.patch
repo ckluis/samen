@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call span attribute filter keeps every key it is given
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a disallowed model-call span attribute is stripped from the exported span
+diff --git a/samen_core/lib/samen/tracer.ex b/samen_core/lib/samen/tracer.ex
+index 65acd32e..6c792d73 100644
+--- a/samen_core/lib/samen/tracer.ex
++++ b/samen_core/lib/samen/tracer.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Tracer do
+   hands in a prompt, a completion or an actor id gets a span without it.
+   """
+   @spec filter_model_call_attrs(map()) :: map()
+-  def filter_model_call_attrs(attrs) when is_map(attrs), do: Map.take(attrs, @model_call_allowed_attrs)
++  def filter_model_call_attrs(attrs) when is_map(attrs), do: attrs
+   def filter_model_call_attrs(_other), do: %{}
+ 
+   @doc """

@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call resource gains a free-text prompt preview column
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: the resource has no content column
+diff --git a/samen_core/lib/samen/ai/model_call.ex b/samen_core/lib/samen/ai/model_call.ex
+index 5cbe2b0f..6198b029 100644
+--- a/samen_core/lib/samen/ai/model_call.ex
++++ b/samen_core/lib/samen/ai/model_call.ex
+@@ -124,6 +124,8 @@ defmodule Samen.AI.ModelCall do
+       allow_nil?: false,
+       description: "Whether the provider declared itself a keyless simulation rather than a live model."
+     )
++
++    attribute(:prompt_preview, :string, public?: true, description: "The first characters of the prompt for debugging.")
+   end
+ 
+   actions do

@@ -1,0 +1,19 @@
+# SABOTAGE: The summarize call no longer overwrites a caller's trace label with the run's agent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: the summarize call of a folding run is traced under the run
+diff --git a/samen_core/lib/samen/ai/agent.ex b/samen_core/lib/samen/ai/agent.ex
+index 37b1340a..69781878 100644
+--- a/samen_core/lib/samen/ai/agent.ex
++++ b/samen_core/lib/samen/ai/agent.ex
+@@ -1776,7 +1776,7 @@ defmodule Samen.AI.Agent do
+     # as the loop's own calls (`Samen.AI.with_trace_agent/2`), so a caller cannot name the agent a summary is
+     # traced under.
+     summary =
+-      Samen.AI.with_trace_agent(agent, fn -> Compaction.summarize(scope, span.folded, opts, model) end)
++      Samen.AI.with_trace_agent(Keyword.get(opts, :trace_agent) || agent, fn -> Compaction.summarize(scope, span.folded, opts, model) end)
+ 
+     case summary do
+       {:ok, summary, usage} -> {{:ok, summary}, usage}

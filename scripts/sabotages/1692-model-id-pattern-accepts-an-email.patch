@@ -1,0 +1,19 @@
+# SABOTAGE: The model id pattern lets an @ suffix of any text through, so an email address is a model id
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a provider-qualified or version-pinned model id is accepted
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index a2dc7d58..4c2634c7 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -85,7 +85,7 @@ defmodule Samen.AI.Trace do
+   # digit, so `..`, a leading or doubled `/` and a path escape never match; at most four segments; the `@` is
+   # allowed ONLY as the last thing, followed by exactly eight digits or `latest`, so an email address
+   # (`name@example.com`) never matches; 100 bytes at most (the lookahead). Anchored at both ends.
+-  @model_identifier ~r/\A(?=[\s\S]{1,100}\z)[A-Za-z0-9][A-Za-z0-9._:\-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:\-]*){0,3}(?:@(?:[0-9]{8}|latest))?\z/
++  @model_identifier ~r/\A(?=[\s\S]{1,100}\z)[A-Za-z0-9][A-Za-z0-9._:\-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:\-]*){0,3}(?:@[A-Za-z0-9.\-]+)?\z/
+ 
+   @doc "Is `value` a bounded model identifier (see the pattern above)?"
+   @spec model_identifier?(term()) :: boolean()

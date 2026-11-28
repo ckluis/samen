@@ -1,0 +1,19 @@
+# SABOTAGE: The embeddings plane lets a caller option name the org of the model-call trace
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: the embeddings plane traces its calls under the org of the vectors
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 0960b40a..3554fb53 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -468,7 +468,7 @@ defmodule Samen.AI.Embeddings do
+     # The model-call trace's context (`Samen.AI.Trace`): `org_id` is `org_id_from/2`'s, which is the scope's org
+     # whenever there is a scope, and only a scope-less job's explicit `:org_id` (validated as a UUID) otherwise. Set
+     # here, never taken from the caller's `:trace`.
+-    |> Keyword.put(:trace, %{org_id: org_id, agent: nil})
++    |> Keyword.put_new(:trace, Keyword.get(opts, :trace, %{org_id: org_id, agent: nil}))
+   end
+ 
+   # --- ADR-048 §8 P12 / D3: the categorical cross-run write refusal -------------------------

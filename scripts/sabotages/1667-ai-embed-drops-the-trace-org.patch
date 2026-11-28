@@ -1,0 +1,18 @@
+# SABOTAGE: Samen.AI.embed hands the chokepoint no trace context, so an embed is traced with no org
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: Samen.AI.embed/3 puts the scope
+diff --git a/samen_core/lib/samen/ai.ex b/samen_core/lib/samen/ai.ex
+index 6d6f098e..2504bd6c 100644
+--- a/samen_core/lib/samen/ai.ex
++++ b/samen_core/lib/samen/ai.ex
+@@ -261,7 +261,6 @@ defmodule Samen.AI do
+         err
+ 
+       {provider, config} ->
+-        opts = Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: nil})
+         Chokepoint.embed(provider, config, List.wrap(source), opts)
+     end
+   end

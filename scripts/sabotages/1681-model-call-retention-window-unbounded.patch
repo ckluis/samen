@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call retention window accepts any positive number of days
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_retention_test.exs
+# MUST_FAIL: retention_days outside 1..365 refuses boot
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 0e829220..e236063a 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -210,7 +210,7 @@ defmodule Samen.AI.Trace do
+     configured = Application.get_env(:samen_core, __MODULE__, [])
+     days = Keyword.get(opts, :retention_days) || Keyword.get(configured, :retention_days) || @default_retention_days
+ 
+-    unless is_integer(days) and days >= 1 and days <= @max_retention_days do
++    unless is_integer(days) and days >= 1 do
+       raise ArgumentError,
+             "Samen.AI.Trace: retention_days: #{inspect(days)} — expected an integer in 1..#{@max_retention_days}. " <>
+               "Model-call rows are bounded by design."

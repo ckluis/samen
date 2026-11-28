@@ -417,6 +417,7 @@ defmodule Samen.AbbrevRegistryTest do
                  # withdrawal walk resolve its targets without decrypting a transcript,
                  # allocator-reserved.
                  "afs" => "Samen.AI.Agent.FoldSource",
+                 "sam" => "Samen.AI.ModelCall",
                  # ADR-052 P2: the replay capture storage (session + frames),
                  # allocator-reserved.
                  "rps" => "Samen.Replay.Session",
@@ -598,7 +599,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +2 ADR-052 P2: samen_core host's replay capture pair `rps`/`rpf`
       # (Samen.Replay.{Session,Frame}), allocator-reserved = 452.
       # +1 issue #96 D2: samen_core host's `sgt` (SignalsFixture.Taxpayer) = 453.
-      assert map_size(Reg.load()) == 453
+      # +1 plan O1 (ADR-043 §3.2c): samen_core host's `sam` (Samen.AI.ModelCall), allocator-reserved = 454.
+      assert map_size(Reg.load()) == 454
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call store claims to be configured when no repo is set, so a call queries the database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: no store configured: telemetry still fires, no row is written and no query runs
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index cbed408..83146f6 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -444,7 +444,7 @@ defmodule Samen.AI.Trace do
+   and the span are still emitted.
+   """
+   @spec store_configured?() :: boolean()
+-  def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
++  def store_configured?, do: true
+ 
+   # The row is written only on a connection that is NOT inside a database transaction: a failed INSERT
+   # inside the caller's transaction aborts it (Postgres has no per-statement recovery without a

@@ -1,0 +1,19 @@
+# SABOTAGE: The provider-callback scan no longer flags a variable receiver
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: a provider callback invoked outside Samen.AI.Chokepoint is detected
+diff --git a/samen_core/test/support/provider_call_scan.ex b/samen_core/test/support/provider_call_scan.ex
+index 66330448..b017d39e 100644
+--- a/samen_core/test/support/provider_call_scan.ex
++++ b/samen_core/test/support/provider_call_scan.ex
+@@ -197,7 +197,7 @@ defmodule Samen.AI.ProviderCallScan do
+     end
+   end
+ 
+-  defp receiver_kind({name, _, c}, _ctx) when is_atom(name) and is_atom(c), do: :provider_var
++  defp receiver_kind({name, _, c}, _ctx) when is_atom(name) and is_atom(c), do: nil
+   defp receiver_kind(_expression, _ctx), do: :non_literal_receiver
+ 
+   defp resolve([first | rest] = parts, ctx) when is_atom(first) do

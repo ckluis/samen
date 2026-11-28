@@ -245,6 +245,92 @@ third-party aggregators), so it carries the same law:
   messages — not only the Fake's provider-side recording (§3.4). A leak the Fake
   cannot see, the log capture does.
 
+### 3.2c · Amendment 2026-11-28 — the model-call trace
+
+Every call `Samen.AI.Chokepoint` dispatches, `:complete` and `:embed` alike, is traced: one
+`[:samen, :ai, :model_call]` telemetry span (`:start`, `:stop`, `:exception`), one
+`samen.ai.model_call` OpenTelemetry span, and, where the host mounts the table, one
+`ai_model_call` row, all under the same call id (`Samen.AI.Trace`, `Samen.AI.ModelCall`).
+
+**What a trace holds.** The org id (a UUID, or `nil` for a call with no scope), the agent
+definition name when the agent loop made the call, the dispatched provider module's name, the
+model requested and the model that answered, each only if it matches the bounded-identifier
+pattern (`Samen.AI.Trace.model_identifier?/1`: segments of `[A-Za-z0-9][A-Za-z0-9._:\-]*`, up to four joined by `/`, an
+optional final `@<8 digits>` or `@latest`, 100 bytes at most, anchored; provider-qualified and version-pinned ids are real,
+while an `@` anywhere else, so an email address, and a `..` or doubled `/` never match) and `nil` otherwise, three token counts, the
+duration, and the closed-set values `kind`, `outcome`, `error_kind` (`Samen.AI.Agent.safe_error_kind/1`)
+and `simulated`. The event also carries `Samen.AI.MaskedPayload.summary/1`: the counts of
+segments, instruction blocks, turns and tools and the atom keys of the grounding map (at most 16, each a
+snake_case atom of at most 64 bytes, in sort order; any other key is not named).
+
+**What it never holds.** A prompt, a completion, a sealed segment, an instruction, a turn or a
+tool, an actor or user id, a vault token. Nothing in `Samen.AI.Trace` reads a sealed segment, so
+a plaintext a grant legitimately admitted into a `:complete` payload (§6.1) cannot reach the
+trace by any path. Token counts reveal a prompt's length; §3.2b allows sizes. The trace context
+(`%{org_id:, agent:}`) rides the chokepoint's options, never the sealed payload; `Samen.AI.complete/4`
+and `embed/3` set the org from the scope and ignore a caller-supplied one, and ignore a `trace_agent:` option; the
+agent loop sets the agent label from its own definition, on a private path (`Samen.AI.with_trace_agent/2`, called
+only by `Samen.AI.Agent` and held in the calling process for the duration of the loop's one call), never as an
+option. The embeddings plane (`Samen.AI.Embeddings`) takes the SCOPE's org, for the vector it stores as well as for
+the trace; only a call with no scope at all (a job re-embedding stored rows, which names the row's org as `:org_id`)
+uses that explicit org, and only as a UUID. An `:org_id` option never overrides a scope's org. The OpenTelemetry span carries exactly the attributes
+`Samen.Tracer.model_call_allowed_attrs/0` lists; any other key is stripped, never raised on.
+
+**It cannot change a call.** The provider call runs once and its result is returned untouched.
+Trace emission and the row write are guarded: an exception there is reported value-free and the
+call carries on. The guard is around the trace, never around the provider call. An error, exit or throw the call
+itself produces propagates unchanged; the `:exception` event's metadata is the start metadata plus `exception_kind`
+(`:error | :exit | :throw`) and carries no reason and no stacktrace, because an exit reason can embed the request (a
+`GenServer.call` timeout names the message it sent). The three events are emitted by hand for that reason, not with
+`:telemetry.span/3`, and the OpenTelemetry span never records the exception.
+
+**Where a call can escape it.** `seal/3` is public, so a module could seal a payload and call an
+adapter itself. `Samen.AI.ProviderCallbackBypassProbeTest` is the AST scan, over every app's `lib/` outside this
+module, that flags any remote call named `complete/2` or `embed/2` (the arities the behaviour declares) unless its
+receiver is a literal module that does not implement `@behaviour Samen.AI.Provider`: so a variable of any name
+(`provider`, `embedder`, `adapter`), a module attribute, an expression (`config.provider`), a capture
+(`&provider.complete/2`), a literal implementing module (also through an `alias ... as:`), and `apply/3`,
+`Kernel.apply/3` and `:erlang.apply/3` with those function names or a non-literal function name on a
+provider-like receiver, with a pipe expanded first. A `complete`/`embed` that is not a provider's is allowed only
+by an explicit, justified allowlist in the test (empty today). The scan reads source text: it does not see a call
+built at run time through `Module.concat/1` plus `apply/3` with every name computed, or one made from a module
+outside the scanned `lib/` directories; the chokepoint's single-mint seal (`seal/3` is the only way to build the
+payload a provider callback takes) is the other half of this guarantee.
+
+**Rows and the other ledgers.** The row is written only when
+`config :samen_core, :samen_ai_model_call_repo` names the host's repo; unset, the telemetry and
+the span are still emitted and no row exists. The per-turn token log (`Samen.AI.Agent.Turn`,
+ADR-047 §6) stays the billing source; a trace row is a separate record of the same call and is
+not deduplicated against it. It is not usage metering (ADR-051).
+
+**Who reads rows.** Reads through the resource's own read action are org-scoped and need an admin
+(`Samen.Policy.RoleAtLeast`). The resource is declared `use Samen.Resource, internal: true` (the `samen` section's
+`internal` option, `Samen.Info.internal?/1`): a framework-internal resource is kernel-written and admin-read, and the
+MCP `browse` tool, which reads with authorization off over an org filter, lists no such resource and reads none.
+Create and destroy are kernel-only by policy: any actor, of any plane or role, is refused.
+
+**A caller's transaction.** The row write never touches a caller's open transaction: a failed INSERT would abort
+it, and a row written in it would vanish with a rollback. When the store repo is in a transaction on the calling
+process (`repo.in_transaction?()`), a call is traced by event and span and writes no row, and
+`[:samen, :ai, :model_call, :row_skipped]` (`count: 1`; `call_id`, `kind`, `reason: :in_transaction`) counts it.
+
+**Fail-honest (ADR-014).** An unset repo means no row, and nothing claims one was stored:
+`Samen.AI.Trace.store_configured?/0` is `false`, no query runs, and the event and the span still fire.
+
+**The new columns and the default-deny classifier (ADR-015).** `agent`, `provider`, `model` and
+`error_kind` are freeform `:string` columns, so `mix samen.verify.pii_classify` flags them as new until
+the host's committed `schema.dict.json` carries them (the way `ai_agent_turn`'s `tool_kind`, `provider` and
+`error_kind` are carried). They stay out of the CDC and aggregate projection, which refuses an uncleared
+freeform column by default; nothing in the analytics tier needs them. `mix samen.verify.no_plaintext_pii`
+reports no violation.
+
+**Cost.** `Samen.AI.Trace.cost/2` prices a call from `config :samen_core, Samen.AI.Trace, prices:
+%{"model-id" => %{input_per_mtok:, cached_input_per_mtok:, output_per_mtok:}}` (non-negative `Decimal`s per
+million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. It never raises: a bad price map is
+`{:error, :invalid_prices}`, a priced call whose counts are not non-negative integers is `{:error, :invalid_tokens}`, and
+only the `prices` key of the configuration is read. A cost roll-up job and a viewer
+are not part of this amendment.
+
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)
 
 The assembling code path **never possesses** unauthorized plaintext: PiiResolution in

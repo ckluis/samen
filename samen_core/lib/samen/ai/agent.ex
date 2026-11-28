@@ -1343,16 +1343,19 @@ defmodule Samen.AI.Agent do
 
     defs = Tools.defs(tools)
 
+    structure = structure(definition, defs, goal, lines, views, opts)
+
+    # The model-call trace's agent label (plan O1): the definition's name, from the STRUCTURE the loop built, handed to
+    # `Samen.AI.complete/4` on a private path (`Samen.AI.with_trace_agent/2`), never as an option a caller could set.
     result =
-      Samen.AI.complete(
-        scope,
-        [definition.goal_prompt, goal],
-        %{},
-        [
-          {:error_usage, true}
-          | egress_opts(opts, lines, defs, structure(definition, defs, goal, lines, views, opts))
-        ]
-      )
+      Samen.AI.with_trace_agent(Keyword.get(structure, :agent), fn ->
+        Samen.AI.complete(
+          scope,
+          [definition.goal_prompt, goal],
+          %{},
+          [{:error_usage, true} | egress_opts(opts, lines, defs, structure)]
+        )
+      end)
 
     duration_ms = System.monotonic_time(:millisecond) - started
     retries = attempt - 1
@@ -1459,7 +1462,8 @@ defmodule Samen.AI.Agent do
           native?: native?,
           tool_names: Enum.map(defs, &Map.get(&1, :name))
         ),
-      model: Map.get(definition, :model)
+      model: Map.get(definition, :model),
+      agent: Map.get(definition, :name)
     ]
   end
 
@@ -1717,7 +1721,7 @@ defmodule Samen.AI.Agent do
     # explaining the run's total.
     # The summarize call is a provider call too: the same lease renewal first.
     run = renew_lease!(run)
-    {result, usage} = summarize_span(scope, span, model, opts)
+    {result, usage} = summarize_span(scope, span, model, opts, run.agent)
     run = bill_summarizer!(run, usage)
     views = Map.put(views, :summarizer_usage, usage)
 
@@ -1767,8 +1771,14 @@ defmodule Samen.AI.Agent do
   # `summarizer_prompt/0` literal. No tool defs are offered — the summarizer selects nothing.
   # The summarizer runs on the agent's own `model:` (the definition's choice is the cost and
   # data-processing decision for EVERY call the run makes), else the adapter's default.
-  defp summarize_span(scope, span, model, opts) do
-    case Compaction.summarize(scope, span.folded, opts, model) do
+  defp summarize_span(scope, span, model, opts, agent) do
+    # The summarize call is labelled with the run's own agent for the model-call trace, on the same private path
+    # as the loop's own calls (`Samen.AI.with_trace_agent/2`), so a caller cannot name the agent a summary is
+    # traced under.
+    summary =
+      Samen.AI.with_trace_agent(agent, fn -> Compaction.summarize(scope, span.folded, opts, model) end)
+
+    case summary do
       {:ok, summary, usage} -> {{:ok, summary}, usage}
       {:error, reason, usage} -> {{:error, reason}, usage}
     end

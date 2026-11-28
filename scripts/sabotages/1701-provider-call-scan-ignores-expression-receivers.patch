@@ -1,0 +1,19 @@
+# SABOTAGE: The provider-callback scan lets a module attribute or an expression receiver pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: a provider callback invoked outside Samen.AI.Chokepoint is detected, in every form
+diff --git a/samen_core/test/support/provider_call_scan.ex b/samen_core/test/support/provider_call_scan.ex
+index 66330448..45da552b 100644
+--- a/samen_core/test/support/provider_call_scan.ex
++++ b/samen_core/test/support/provider_call_scan.ex
+@@ -198,7 +198,7 @@ defmodule Samen.AI.ProviderCallScan do
+   end
+ 
+   defp receiver_kind({name, _, c}, _ctx) when is_atom(name) and is_atom(c), do: :provider_var
+-  defp receiver_kind(_expression, _ctx), do: :non_literal_receiver
++  defp receiver_kind(_expression, _ctx), do: nil
+ 
+   defp resolve([first | rest] = parts, ctx) when is_atom(first) do
+     case Map.fetch(ctx.aliases, first) do

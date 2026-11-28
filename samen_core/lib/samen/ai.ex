@@ -151,6 +151,8 @@ defmodule Samen.AI do
       sets it to bill a failed attempt (ADR-048 §6 Level 2 constraint 1). Default `false`:
       every other caller gets the two-element error.
   """
+  @trace_agent_key {__MODULE__, :trace_agent}
+
   @spec complete(term(), term(), map() | keyword(), keyword()) ::
           {:ok, Samen.AI.Completion.t()}
           | {:error, term()}
@@ -161,6 +163,29 @@ defmodule Samen.AI do
                output_tokens: non_neg_integer()
              }}
   def complete(scope, prompt_ref, bindings \\ %{}, opts \\ []) do
+    # A caller cannot name the agent a call is traced under: `:trace_agent` is not an option of this function. The
+    # label is the agent loop's own, set around its calls by `with_trace_agent/2`.
+    do_complete(scope, prompt_ref, bindings, Keyword.delete(opts, :trace_agent), Process.get(@trace_agent_key))
+  end
+
+  @doc false
+  # The agent loop's private path for the model-call trace's agent label (`Samen.AI.Agent`): run `fun` (the loop's
+  # one `complete/4` call, or the summarize call) with `agent` as the label every call it makes is traced under.
+  # The label lives in the calling process only for the duration of `fun`, is validated by
+  # `Samen.AI.Trace.context/1`, and is restored afterwards. It is not an option, so no caller of `complete/4` can set
+  # it; a test scans that only `Samen.AI.Agent` calls this.
+  @spec with_trace_agent(String.t() | nil, (-> result)) :: result when result: term()
+  def with_trace_agent(agent, fun) when is_function(fun, 0) do
+    previous = Process.put(@trace_agent_key, agent)
+
+    try do
+      fun.()
+    after
+      if is_nil(previous), do: Process.delete(@trace_agent_key), else: Process.put(@trace_agent_key, previous)
+    end
+  end
+
+  defp do_complete(scope, prompt_ref, bindings, opts, agent) do
     case provider_for(opts, resolved_env(env_reader(opts))) do
       {:error, :not_configured} = err ->
         err
@@ -168,10 +193,27 @@ defmodule Samen.AI do
       {provider, config} ->
         segments = assemble(scope, prompt_ref, bindings)
         {budget, opts} = Keyword.pop(opts, :call_budget_ms)
-        opts = scope |> ensure_grounding(opts) |> model_meta()
+        opts = scope |> ensure_grounding(opts) |> model_meta() |> put_trace(scope, agent)
         Chokepoint.complete(provider, put_call_budget(config, budget), :complete, segments, opts)
     end
   end
+
+  # The trace context (`Samen.AI.Trace`): the org comes from the SCOPE, never from a caller option, and the
+  # agent label from `with_trace_agent/2` (nil outside the loop). A caller-supplied `:trace` is
+  # replaced, so a forged org or agent cannot reach the trace.
+  defp put_trace(opts, scope, agent) do
+    Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
+  end
+
+  @doc """
+  The org id a scope (or an actor map) carries, or `nil`. The one reading of "which org is this
+  call for" the AI plane shares: the catalog's custom-object grounding and the model-call trace.
+  """
+  @spec scope_org_id(term()) :: String.t() | nil
+  def scope_org_id(%Samen.Scope{actor: %{org_id: id}}) when is_binary(id), do: id
+  def scope_org_id(%{actor: %{org_id: id}}) when is_binary(id), do: id
+  def scope_org_id(%{org_id: id}) when is_binary(id), do: id
+  def scope_org_id(_other), do: nil
 
   # The caller's budget can only TIGHTEN a host-configured one, never widen it.
   defp put_call_budget(config, budget) when is_integer(budget) and budget > 0 do
@@ -212,12 +254,10 @@ defmodule Samen.AI do
   # the sealed payload's bounded `:meta` — a short identifier, scrubbed like all metadata —
   # and an adapter that honours per-call models reads it there, ahead of its own config.
   # A value that is not a bounded identifier is dropped, never forwarded.
-  @model_pattern ~r/\A[A-Za-z0-9][A-Za-z0-9._:\-]{0,99}\z/
-
   defp model_meta(opts) do
     case Keyword.pop(opts, :model) do
       {model, opts} when is_binary(model) ->
-        if Regex.match?(@model_pattern, model) do
+        if Samen.AI.Trace.model_identifier?(model) do
           Keyword.update(opts, :meta, %{model: model}, &put_model(&1, model))
         else
           opts
@@ -238,12 +278,13 @@ defmodule Samen.AI do
   `complete/4`.
   """
   @spec embed(term(), term(), keyword()) :: {:ok, [[float()]]} | {:error, term()}
-  def embed(_scope, source, opts \\ []) do
+  def embed(scope, source, opts \\ []) do
     case provider_for(opts, resolved_env(env_reader(opts))) do
       {:error, :not_configured} = err ->
         err
 
       {provider, config} ->
+        opts = Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: nil})
         Chokepoint.embed(provider, config, List.wrap(source), opts)
     end
   end

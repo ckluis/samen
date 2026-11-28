@@ -1,0 +1,21 @@
+# SABOTAGE: A refused seal emits a model-call stop event
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a refused seal emits no model-call event
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index a47f8383..5ff74141 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -221,6 +221,10 @@ defmodule Samen.AI.Chokepoint do
+       provider
+       |> traced_dispatch(:complete, payload, config, opts)
+       |> error_usage(Keyword.get(opts, :error_usage, false))
++    else
++      {:error, _} = refused ->
++        :telemetry.execute([:samen, :ai, :model_call, :stop], %{}, %{outcome: :error})
++        refused
+     end
+   end
+ 

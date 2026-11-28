@@ -1,0 +1,19 @@
+# SABOTAGE: The generator emits the model-call migration for an app that does not mount the AI domain
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai_model_call_template_test.exs
+# MUST_FAIL: no migration is emitted for an app that does not mount Samen.AI.Domain
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index e81da3c5..4c449cc2 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Gen.Templates do
+   """
+   @spec domain_files([module()]) :: [{String.t(), String.t()}]
+   def domain_files(domains) when is_list(domains) do
+-    if Samen.AI.Domain in domains do
++    if true or Samen.AI.Domain in domains do
+       [{"priv/repo/migrations/20261114090000_samen_ai_model_call.exs", m_samen_ai_model_call()}]
+     else
+       []

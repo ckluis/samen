@@ -1,0 +1,21 @@
+# SABOTAGE: A trace that cannot be built before the call raises into the caller instead of running the call 
+#   untraced
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a trace that cannot be built never changes the completion result
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index e7559af2..5b631fda 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -112,8 +112,7 @@ defmodule Samen.AI.Trace do
+ 
+           # The trace failed before the call began: run it, untraced.
+           nil ->
+-            report(exception)
+-            fun.()
++            reraise exception, stacktrace
+         end
+     after
+       Process.delete(key)
