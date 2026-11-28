@@ -23,10 +23,21 @@ defmodule Samen.AI.ModelCallStoreTest do
   @canary "canary-trace-3k4j5h@leak.example"
   @vt_token "vt_" <> String.duplicate("c", 32)
 
-  @events [[:samen, :ai, :model_call, :start], [:samen, :ai, :model_call, :stop], [:samen, :ai, :model_call, :exception]]
+  @events [
+    [:samen, :ai, :model_call, :start],
+    [:samen, :ai, :model_call, :stop],
+    [:samen, :ai, :model_call, :exception],
+    [:samen, :ai, :model_call, :row_skipped]
+  ]
 
   setup do
-    Samen.TestSandbox.shared!(TestRepo)
+    # Rows are written only OUTSIDE a database transaction (the sandbox is one), so these tests run
+    # unsandboxed: what they commit is deleted again below.
+    Samen.TestSandbox.auto!(TestRepo)
+    started = DateTime.utc_now()
+
+    # Registered right after `auto!/1`, so it runs while the pool still has unsandboxed connections.
+    on_exit(fn -> TestRepo.query!("DELETE FROM ai_model_call WHERE sam_inserted_at >= $1", [started]) end)
     Provider.Fake.reset()
 
     prev = Application.get_env(:samen_core, :samen_ai_model_call_repo)
@@ -92,6 +103,12 @@ defmodule Samen.AI.ModelCallStoreTest do
     after
       0 -> []
     end
+  end
+
+  # A NOT VALID check constraint refuses every NEW row and leaves existing rows alone. Dropped on exit.
+  defp break_inserts! do
+    TestRepo.query!("ALTER TABLE ai_model_call ADD CONSTRAINT zz_refuse_rows CHECK (false) NOT VALID", [])
+    on_exit(fn -> TestRepo.query!("ALTER TABLE ai_model_call DROP CONSTRAINT IF EXISTS zz_refuse_rows", []) end)
   end
 
   defp usage(i, c, o), do: %{input_tokens: i, cached_input_tokens: c, output_tokens: o}
@@ -206,8 +223,8 @@ defmodule Samen.AI.ModelCallStoreTest do
     test "RED: a failing trace store never changes the completion result", %{org: org} do
       counter = :counters.new(1, [])
 
-      # The table is gone for this test's sandbox transaction: the insert fails.
-      TestRepo.query!("ALTER TABLE ai_model_call RENAME TO ai_model_call_gone", [])
+      # Every insert is refused by the database for this test (a committed constraint, dropped on exit).
+      break_inserts!()
 
       provider_result = {:ok, %Completion{text: "t", model: "m-1", usage: usage(1, 0, 1)}}
 
@@ -250,6 +267,47 @@ defmodule Samen.AI.ModelCallStoreTest do
       assert {:ok, _} = Chokepoint.complete(Provider.Fake, %{}, :complete, ["y"], trace(org))
       assert Enum.any?(drain_queries(), &(&1 =~ "INSERT INTO \"ai_model_call\""))
       assert [_] = rows(org)
+    end
+  end
+
+  describe "a caller's open transaction" do
+    test "RED: a call made inside a real transaction writes no row, poisons nothing and is counted; CONTROL: outside one the row is written",
+         %{org: org} do
+      # The insert would FAIL: before the fix it aborted the caller's transaction, so the statement after the call raised.
+      break_inserts!()
+
+      assert {:ok, :caller_finished} =
+               TestRepo.transaction(fn ->
+                 assert {:ok, _} = Chokepoint.complete(Provider.Fake, %{}, :complete, ["in a txn"], trace(org))
+                 assert %{rows: [[1]]} = TestRepo.query!("SELECT 1", [])
+                 :caller_finished
+               end)
+
+      assert rows(org) == []
+      assert [%{call_id: call_id}] = stop_events()
+
+      assert_received {:trace, [:samen, :ai, :model_call, :row_skipped], %{count: 1},
+                       %{call_id: ^call_id, kind: :complete, reason: :in_transaction} = skipped}
+
+      assert Map.keys(skipped) |> Enum.sort() == [:call_id, :kind, :reason]
+      refute_received {:trace, [:samen, :ai, :model_call, :exception], _, _}
+
+      # CONTROL: the same call outside a transaction writes its row and skips nothing. (Inserts work again.)
+      TestRepo.query!("ALTER TABLE ai_model_call DROP CONSTRAINT zz_refuse_rows", [])
+      assert {:ok, _} = Chokepoint.complete(Provider.Fake, %{}, :complete, ["no txn"], trace(org))
+      assert [_] = rows(org)
+      refute_received {:trace, [:samen, :ai, :model_call, :row_skipped], _, _}
+    end
+
+    test "RED: a rolled-back transaction leaves no row of its call; an embed in a transaction is skipped too", %{org: org} do
+      assert {:error, :caller_rolled_back} =
+               TestRepo.transaction(fn ->
+                 assert {:ok, _} = Chokepoint.embed(Provider.Fake, %{}, ["e"], trace(org))
+                 TestRepo.rollback(:caller_rolled_back)
+               end)
+
+      assert rows(org) == []
+      assert_received {:trace, [:samen, :ai, :model_call, :row_skipped], _, %{kind: :embed, reason: :in_transaction}}
     end
   end
 

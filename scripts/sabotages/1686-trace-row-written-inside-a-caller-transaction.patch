@@ -1,0 +1,19 @@
+# SABOTAGE: A model-call row is written even inside a caller's open transaction
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: a call made inside a real transaction writes no row, poisons nothing
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 932a6eaa..4018a636 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -343,7 +343,7 @@ defmodule Samen.AI.Trace do
+   # written. Reasons are a closed set (`:in_transaction`).
+   defp record(call_id, kind, ctx, provider_name, out) do
+     if store_configured?() do
+-      if store_repo().in_transaction?() do
++      if store_repo().in_transaction?() and false do
+         :telemetry.execute(@row_skipped_event, %{count: 1}, %{call_id: call_id, kind: kind, reason: :in_transaction})
+       else
+         write_row(call_id, kind, ctx, provider_name, out)

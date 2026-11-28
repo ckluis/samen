@@ -435,8 +435,9 @@ a vault token. A host that mounts `Samen.AI.Domain` can also keep one row per ca
    installs the retention spec wherever the repo is set, and the daily sweep deletes rows past the window.
 4. Run `mix ecto.migrate`, then `mix samen.catalog.dump --output schema.dict.json` as in C8, and commit it: the four text columns
    (`agent`, `provider`, `model`, `error_kind`) are flagged by `mix samen.verify.pii_classify` until the dictionary carries them. If
-   your tests make model calls with the repo set, check the sandbox out in those tests (`Samen.TestSandbox.shared!/1`); never switch
-   the write off.
+   your tests make model calls with the repo set, know that the Ecto sandbox is a database transaction: a call made inside one
+   (a sandboxed test, or a write tool run in your own transaction) writes no row and emits `[:samen, :ai, :model_call, :row_skipped]`.
+   A test that asserts a row runs unsandboxed (`Samen.TestSandbox.auto!/1`) and deletes what it wrote; never switch the write off.
 
 What a host gets without the migration and the repo setting: the telemetry event and the span, and no row. Nothing fails, and
 `Samen.AI.Trace.store_configured?/0` returns `false`. A host that does not mount `Samen.AI.Domain` has no table and needs nothing.

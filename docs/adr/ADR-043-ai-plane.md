@@ -284,6 +284,11 @@ the span are still emitted and no row exists. The per-turn token log (`Samen.AI.
 ADR-047 §6) stays the billing source; a trace row is a separate record of the same call and is
 not deduplicated against it. It is not usage metering (ADR-051).
 
+**A caller's transaction.** The row write never touches a caller's open transaction: a failed INSERT would abort
+it, and a row written in it would vanish with a rollback. When the store repo is in a transaction on the calling
+process (`repo.in_transaction?()`), a call is traced by event and span and writes no row, and
+`[:samen, :ai, :model_call, :row_skipped]` (`count: 1`; `call_id`, `kind`, `reason: :in_transaction`) counts it.
+
 **Fail-honest (ADR-014).** An unset repo means no row, and nothing claims one was stored:
 `Samen.AI.Trace.store_configured?/0` is `false`, no query runs, and the event and the span still fire.
 

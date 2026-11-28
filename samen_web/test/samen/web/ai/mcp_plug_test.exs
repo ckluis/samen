@@ -15,8 +15,9 @@ defmodule Samen.Web.AI.McpPlugTest do
   The EG4 masking / org-scope / grant / human-gate invariants are proven at the tool layer in
   `samen_core`'s `Samen.AI.McpTest` (the chokepoint `:mcp` scrub the tools route through).
   """
-  # Not async: a `tools/call` is a model call, and the model-call trace writes a row for it (the samen_web test host
-  # sets `:samen_ai_model_call_repo`), so the test owns the sandbox (`Samen.TestSandbox.shared!/1`).
+  # Not async: a `tools/call` is a model call, and the model-call trace asks the store repo (the samen_web test host sets
+  # `:samen_ai_model_call_repo`) whether it is in a transaction, so the test owns the sandbox (`Samen.TestSandbox.shared!/1`);
+  # under it the row is skipped, never written.
   use ExUnit.Case, async: false
 
   import Plug.Test

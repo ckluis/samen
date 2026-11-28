@@ -32,6 +32,12 @@ defmodule Samen.AI.Trace do
   same call id. Unset, `store_configured?/0` is `false`, nothing queries, and nothing claims a
   row was stored.
 
+  A trace write never touches a caller's open transaction. A call made inside a database
+  transaction (the store repo's `in_transaction?/0` is true on this process) is traced by event
+  and span and writes NO row; `[:samen, :ai, :model_call, :row_skipped]` (measurement `count: 1`,
+  metadata `call_id`, `kind`, `reason: :in_transaction`) counts each one, so a missing row is
+  never silent. (The Ecto sandbox is a transaction, so tests that assert a row run unsandboxed.)
+
   ## Retention
 
   Rows are bounded: `install_retention_specs/1` registers a `:delete` spec on `ai_model_call`'s
@@ -58,6 +64,7 @@ defmodule Samen.AI.Trace do
   alias Samen.AI.{Completion, MaskedPayload}
 
   @event [:samen, :ai, :model_call]
+  @row_skipped_event [:samen, :ai, :model_call, :row_skipped]
 
   # A bounded identifier: the shape a model id, an agent definition name and a provider module
   # name all share. Anything else is recorded as nil, never truncated or escaped.
@@ -328,32 +335,48 @@ defmodule Samen.AI.Trace do
   @spec store_configured?() :: boolean()
   def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
 
+  # The row is written only on a connection that is NOT inside a database transaction: a failed INSERT
+  # inside the caller's transaction aborts it (Postgres has no per-statement recovery without a
+  # savepoint), and a row written in it would vanish with a rollback. So a call made inside a
+  # transaction (a host write tool the agent loop runs in its decision transaction, say) is traced by
+  # event and span only, and `[:samen, :ai, :model_call, :row_skipped]` counts the row that was not
+  # written. Reasons are a closed set (`:in_transaction`).
   defp record(call_id, kind, ctx, provider_name, out) do
     if store_configured?() do
-      %{measurements: m, metadata: meta} = out
-
-      Samen.AI.ModelCall
-      |> Ash.Changeset.for_create(:record, %{
-        id: call_id,
-        org_id: ctx.org_id,
-        kind: kind,
-        agent: ctx.agent,
-        provider: provider_name,
-        model: meta.model,
-        input_tokens: m.input_tokens,
-        cached_input_tokens: m.cached_input_tokens,
-        output_tokens: m.output_tokens,
-        latency_ms: out.latency_ms,
-        outcome: meta.outcome,
-        error_kind: meta.error_kind && Atom.to_string(meta.error_kind),
-        simulated: meta.simulated
-      })
-      # authz-scope: kernel write of a trace row. The writer is the chokepoint, not an actor; the
-      # row names the org the call was made for, and that org is the scope's, never a caller's option.
-      |> Ash.create!(authorize?: false)
+      if store_repo().in_transaction?() do
+        :telemetry.execute(@row_skipped_event, %{count: 1}, %{call_id: call_id, kind: kind, reason: :in_transaction})
+      else
+        write_row(call_id, kind, ctx, provider_name, out)
+      end
     end
 
     :ok
+  end
+
+  defp store_repo, do: AshPostgres.DataLayer.Info.repo(Samen.AI.ModelCall, :mutate)
+
+  defp write_row(call_id, kind, ctx, provider_name, out) do
+    %{measurements: m, metadata: meta} = out
+
+    Samen.AI.ModelCall
+    |> Ash.Changeset.for_create(:record, %{
+      id: call_id,
+      org_id: ctx.org_id,
+      kind: kind,
+      agent: ctx.agent,
+      provider: provider_name,
+      model: meta.model,
+      input_tokens: m.input_tokens,
+      cached_input_tokens: m.cached_input_tokens,
+      output_tokens: m.output_tokens,
+      latency_ms: out.latency_ms,
+      outcome: meta.outcome,
+      error_kind: meta.error_kind && Atom.to_string(meta.error_kind),
+      simulated: meta.simulated
+    })
+    # authz-scope: kernel write of a trace row. The writer is the chokepoint, not an actor; the
+    # row names the org the call was made for, and that org is the scope's, never a caller's option.
+    |> Ash.create!(authorize?: false)
   end
 
   # Telemetry/OTel attribute values must be present: nil entries are dropped, never stored.
