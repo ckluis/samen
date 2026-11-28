@@ -65,12 +65,27 @@ defmodule Samen.Api.PiiResolution do
   def prepare(query, opts, context) do
     actor = context.actor
     resource = query.resource
+    opts = if egress_context?(query), do: Keyword.put(opts, :egress, true), else: opts
 
     Ash.Query.after_action(query, fn _q, records ->
       resolved = resolve(records, resource, actor, resolve_opts(resource, opts))
       {:ok, resolved}
     end)
   end
+
+  @egress_context_key :samen_pii_egress
+
+  @doc """
+  The query context key that puts a read in egress mode: `context: %{samen_pii_egress: true}`. A read that carries it
+  resolves every vault-routed field as the AI egress does (`%Masked{}` on every plane, a tenant key over its own
+  organization included, and no grant ever applies). Only a literal `true` counts. The key lives in Ash's query
+  context, which code that builds the query sets; a client request has no way to set it.
+  """
+  @spec egress_context_key() :: :samen_pii_egress
+  def egress_context_key, do: @egress_context_key
+
+  defp egress_context?(%{context: %{} = context}), do: Map.get(context, @egress_context_key) === true
+  defp egress_context?(_query), do: false
 
   # Resolve the vault repo: explicit `:repo` opt wins; else the resource's own
   # AshPostgres repo; else the configured `:vault_repo`. Fail closed by leaving the

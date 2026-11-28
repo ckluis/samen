@@ -329,7 +329,13 @@ defmodule Samen.AI.Chokepoint do
           @refusal
         else
           resolved = PiiResolution.resolve(records, resource, actor, resolve_opts)
-          {:ok, Enum.flat_map(resolved, fn rec -> render_fields(rec, pii_fields) end)}
+
+          # The belt: for `:mcp` and `:embed` the resolver has masked every `%Masked{}` and no grant ever applies, so a
+          # plain binary left in a vault-routed field is a value that reached the binding already decrypted. Refused
+          # (payload-free), never passed through.
+          if plaintext_in_binding?(kind, resolved, pii_fields),
+            do: @refusal,
+            else: {:ok, Enum.flat_map(resolved, fn rec -> render_fields(rec, pii_fields) end)}
         end
     end
   rescue
@@ -349,6 +355,12 @@ defmodule Samen.AI.Chokepoint do
   defp pii_resource?(resource) do
     not is_nil(resource) and Ash.Resource.Info.resource?(resource)
   end
+
+  defp plaintext_in_binding?(kind, records, pii_fields) when kind in [:mcp, :embed] do
+    Enum.any?(records, fn rec -> Enum.any?(pii_fields, fn name -> is_binary(Map.get(rec, name)) end) end)
+  end
+
+  defp plaintext_in_binding?(_kind, _records, _pii_fields), do: false
 
   # Render each resolved vault field to a wire-safe segment: `%Masked{}` / `%Ash.ForbiddenField{}`
   # → `"••••"`; a grant-resolved plaintext string passes through (the one permitted egress).
