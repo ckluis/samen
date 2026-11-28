@@ -288,6 +288,7 @@ not deduplicated against it. It is not usage metering (ADR-051).
 (`Samen.Policy.RoleAtLeast`). The resource is declared `use Samen.Resource, internal: true` (the `samen` section's
 `internal` option, `Samen.Info.internal?/1`): a framework-internal resource is kernel-written and admin-read, and the
 MCP `browse` tool, which reads with authorization off over an org filter, lists no such resource and reads none.
+Create and destroy are kernel-only by policy: any actor, of any plane or role, is refused.
 
 **A caller's transaction.** The row write never touches a caller's open transaction: a failed INSERT would abort
 it, and a row written in it would vanish with a rollback. When the store repo is in a transaction on the calling

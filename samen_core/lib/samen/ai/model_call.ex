@@ -17,7 +17,7 @@ defmodule Samen.AI.ModelCall do
 
   ## Writes and reads
 
-  Kernel-only writes: `Samen.AI.Trace` creates a row through `:record` after the call returns,
+  Kernel-only writes (any actor is refused by policy): `Samen.AI.Trace` creates a row through `:record` after the call returns,
   best-effort and only when `config :samen_core, :samen_ai_model_call_repo` names the host's
   repo; the daily retention sweep destroys. Reads are org-scoped (`Samen.Policy.OrgScope`) and
   need an admin (`Samen.Policy.RoleAtLeast`). The resource is `internal: true` (`Samen.Info.internal?/1`), so the
@@ -162,9 +162,10 @@ defmodule Samen.AI.ModelCall do
       authorize_if(Samen.Policy.OrgScope)
     end
 
-    # Kernel-only writes (the Turn resource's posture): the trace records, the sweep destroys,
-    # both under no tenant actor.
+    # Kernel-only writes: the trace records and the sweep destroys, both with no actor. An actor of any
+    # plane or role is refused, so the table is kernel-only by policy, not merely by having no route.
     policy action_type([:create, :destroy]) do
+      forbid_if(actor_present())
       authorize_if(always())
     end
   end
