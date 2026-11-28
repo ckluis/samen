@@ -59,6 +59,10 @@ config :samen_core, :samen_ai_agent_turn_repo, Samen.WebTest.Repo
 config :samen_core, :samen_ai_agent_kill_repo, Samen.WebTest.Repo
 config :samen_core, :samen_ai_agent_fold_source_repo, Samen.WebTest.Repo
 
+# Plan O1 (ADR-043 §3.2c): the model-call trace table (`ai_model_call`) lives in samen_web's scratch DB too
+# (migration: the two-line Samen.AI.ModelCall.Migration delegate), so the test host stores a row per model call.
+config :samen_core, :samen_ai_model_call_repo, Samen.WebTest.Repo
+
 # ADR-052 P2: the replay capture tables (Samen.Replay.Session / Frame) live in samen_web's
 # scratch DB too, so the recorder suite persists a REAL captured tenant session and scans the
 # raw JSONB (migration: the two-line Samen.Replay.Migration delegate).

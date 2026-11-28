@@ -1,0 +1,26 @@
+# SABOTAGE: A refused seal writes a model-call row for a call that never dispatched
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: a refused seal writes no row
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index a47f8383..d75e4cbc 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -221,6 +221,15 @@ defmodule Samen.AI.Chokepoint do
+       provider
+       |> traced_dispatch(:complete, payload, config, opts)
+       |> error_usage(Keyword.get(opts, :error_usage, false))
++    else
++      {:error, _} = refused ->
++        %{org_id: org} = Samen.AI.Trace.context(Keyword.get(opts, :trace))
++
++        Samen.AI.ModelCall
++        |> Ash.Changeset.for_create(:record, %{org_id: org, kind: :complete, outcome: :error, latency_ms: 0, simulated: false})
++        |> Ash.create!(authorize?: false)
++
++        refused
+     end
+   end
+ 

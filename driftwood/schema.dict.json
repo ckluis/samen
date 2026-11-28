@@ -566,6 +566,143 @@
       "table_name": "ai_agent_turn"
     },
     {
+      "description": "One row per model call the AI chokepoint dispatched: the org, the call kind, the agent, the provider and model, token counts, latency and the closed-set outcome. No prompt or completion text.",
+      "fields": [
+        {
+          "column_name": "sam_agent",
+          "description": "The agent definition name when the agent loop made the call, else empty.",
+          "label": "Agent",
+          "logical_name": "agent",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "sam_cached_input_tokens",
+          "description": "Input tokens served from the provider prompt cache, zero when none were reported.",
+          "label": "Cached input tokens",
+          "logical_name": "cached_input_tokens",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "column_name": "sam_error_kind",
+          "description": "The closed error kind of a failed call, never an error message.",
+          "label": "Error kind",
+          "logical_name": "error_kind",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "sam_id",
+          "description": "The call id the trace event and span also carry (a time-ordered UUID minted per call).",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "sam_input_tokens",
+          "description": "Input tokens the provider reported for the call, zero when it reported none.",
+          "label": "Input tokens",
+          "logical_name": "input_tokens",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "column_name": "sam_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "allowed_values": [
+            "complete",
+            "embed"
+          ],
+          "column_name": "sam_kind",
+          "description": "Whether the call was a completion or an embedding.",
+          "label": "Kind",
+          "logical_name": "kind",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "sam_latency_ms",
+          "description": "Milliseconds the provider call took, measured around the dispatch alone.",
+          "label": "Latency ms",
+          "logical_name": "latency_ms",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "column_name": "sam_model",
+          "description": "The model that answered, or was asked for, when it is a bounded identifier.",
+          "label": "Model",
+          "logical_name": "model",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "sam_org_id",
+          "description": "The organization the call was made for; empty for a call made with no scope.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "allowed_values": [
+            "ok",
+            "error"
+          ],
+          "column_name": "sam_outcome",
+          "description": "Whether the provider call returned a result or an error.",
+          "label": "Outcome",
+          "logical_name": "outcome",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "sam_output_tokens",
+          "description": "Output tokens the provider reported for the call, zero when it reported none.",
+          "label": "Output tokens",
+          "logical_name": "output_tokens",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "column_name": "sam_provider",
+          "description": "The name of the provider module the call was dispatched to.",
+          "label": "Provider",
+          "logical_name": "provider",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "sam_simulated",
+          "description": "Whether the provider declared itself a keyless simulation rather than a live model.",
+          "label": "Simulated",
+          "logical_name": "simulated",
+          "pii": false,
+          "type": "Boolean"
+        },
+        {
+          "column_name": "sam_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Model call",
+      "relationships": [],
+      "resource": "Samen.AI.ModelCall",
+      "table_name": "ai_model_call"
+    },
+    {
       "description": null,
       "fields": [
         {

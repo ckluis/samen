@@ -1,0 +1,23 @@
+# SABOTAGE: A trace that fails after the call returned raises into the caller instead of returning the 
+#   call's result
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: a failing trace store never changes the completion result
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 75f5c430..6a053b6c 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -109,9 +109,8 @@ defmodule Samen.AI.Trace do
+             report(exception)
+             result
+ 
+-          {:done, result, _outcome} ->
+-            report(exception)
+-            result
++          {:done, _result, _outcome} ->
++            reraise exception, stacktrace
+ 
+           # The CALL raised. Not ours to swallow, and never to run a second time.
+           :running ->

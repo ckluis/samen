@@ -1,0 +1,19 @@
+# SABOTAGE: Only completions get a model-call row; an embed is traced but never stored
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: every dispatched completion and embed writes exactly one row
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 75f5c430..588ffa7b 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -189,7 +189,7 @@ defmodule Samen.AI.Trace do
+   def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
+ 
+   defp record(call_id, kind, ctx, provider_name, out) do
+-    if store_configured?() do
++    if store_configured?() and kind == :complete do
+       %{measurements: m, metadata: meta} = out
+ 
+       Samen.AI.ModelCall

@@ -25,6 +25,13 @@ defmodule Samen.AI.Trace do
   admitted into a payload cannot reach the trace by any path. Token counts reveal a prompt's
   length, which ADR-043 §3.2b allows.
 
+  ## The row
+
+  Where the host mounts `Samen.AI.ModelCall` (`config :samen_core, :samen_ai_model_call_repo`),
+  the call's row is written after the spans close, synchronously and best-effort, under the
+  same call id. Unset, `store_configured?/0` is `false`, nothing queries, and nothing claims a
+  row was stored.
+
   ## It can never change a call's result
 
   `span/6` runs the dispatch exactly once and returns its result untouched. Everything the
@@ -148,20 +155,65 @@ defmodule Samen.AI.Trace do
       "samen.ai.tools" => start_meta.payload.tools
     }
 
-    Samen.Tracer.with_model_call_span("samen.ai.model_call", compact(start_attrs), fn ->
+    result = Samen.Tracer.with_model_call_span("samen.ai.model_call", compact(start_attrs), fn ->
       result =
         :telemetry.span(@event, start_meta, fn ->
           Process.put(key, :running)
+          started = System.monotonic_time()
           result = fun.()
           # The result is the call's from here on: whatever fails below, `span/6` returns it.
           Process.put(key, {:done, result})
-          out = outcome(result, provider, requested)
+          out = result |> outcome(provider, requested) |> Map.put(:latency_ms, elapsed_ms(started))
           Process.put(key, {:done, result, out})
           {result, out.measurements, Map.merge(start_meta, out.metadata)}
         end)
 
       {result, compact(end_attrs(Process.get(key)))}
     end)
+
+    # After the spans close, so a failing write is never an exception inside them. A failure
+    # here reaches `span/6`'s guard, which returns `result`.
+    with {:done, _result, out} <- Process.get(key), do: record(call_id, kind, ctx, provider_name, out)
+    result
+  end
+
+  defp elapsed_ms(started),
+    do: System.convert_time_unit(System.monotonic_time() - started, :native, :millisecond)
+
+  @doc """
+  Is a model-call row store configured (`config :samen_core, :samen_ai_model_call_repo`)? Read at
+  run time. `false` means no row is written and no query is made for a call; the telemetry event
+  and the span are still emitted.
+  """
+  @spec store_configured?() :: boolean()
+  def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
+
+  defp record(call_id, kind, ctx, provider_name, out) do
+    if store_configured?() do
+      %{measurements: m, metadata: meta} = out
+
+      Samen.AI.ModelCall
+      |> Ash.Changeset.for_create(:record, %{
+        id: call_id,
+        org_id: ctx.org_id,
+        kind: kind,
+        agent: ctx.agent,
+        provider: provider_name,
+        model: meta.model,
+        input_tokens: m.input_tokens,
+        cached_input_tokens: m.cached_input_tokens,
+        output_tokens: m.output_tokens,
+        latency_ms: out.latency_ms,
+        outcome: meta.outcome,
+        error_kind: meta.error_kind && Atom.to_string(meta.error_kind),
+        simulated: meta.simulated
+      })
+      # authz-scope: kernel write of a trace row. The writer is the chokepoint, not an actor; the
+      # row names the org the call was made for, and that org is the scope's, never a caller's option.
+      |> Ash.create!(authorize?: false)
+    end
+
+    :ok
   end
 
   # Telemetry/OTel attribute values must be present: nil entries are dropped, never stored.

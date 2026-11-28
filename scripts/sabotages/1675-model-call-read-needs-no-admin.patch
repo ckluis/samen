@@ -1,0 +1,19 @@
+# SABOTAGE: Any member of the org can read its model-call rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: only an admin of the org reads its rows
+diff --git a/samen_core/lib/samen/ai/model_call.ex b/samen_core/lib/samen/ai/model_call.ex
+index 5cbe2b0f..0e226521 100644
+--- a/samen_core/lib/samen/ai/model_call.ex
++++ b/samen_core/lib/samen/ai/model_call.ex
+@@ -153,7 +153,7 @@ defmodule Samen.AI.ModelCall do
+   policies do
+     # Both must pass: the actor's org (`OrgScope` narrows the rows) AND an admin's role.
+     policy action_type(:read) do
+-      authorize_if({Samen.Policy.RoleAtLeast, role: :admin})
++      authorize_if({Samen.Policy.RoleAtLeast, role: :member})
+     end
+ 
+     policy action_type(:read) do

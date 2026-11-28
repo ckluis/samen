@@ -352,6 +352,10 @@ config :samen_core, :samen_ai_agent_fold_source_repo, Driftwood.Repo
 # A5 (ADR-047 §6): the durable per-{org, definition} agent kill switch.
 config :samen_core, :samen_ai_agent_kill_repo, Driftwood.Repo
 
+# Plan O1 (ADR-043 §3.2c): the model-call trace table (`ai_model_call`, `Samen.AI.ModelCall`) persists in this
+# host's repo. Compile-time for the resource; read at run time as the switch that makes the chokepoint write a row.
+config :samen_core, :samen_ai_model_call_repo, Driftwood.Repo
+
 # ADR-052 P2 — the replay capture tables (Samen.Replay.Session / Frame) persist in this host's
 # repo (compile-time; the `samen_ai_*_repo` seam above). Capture itself stays OFF until the host
 # passes `replay:` to `Samen.Observability.child_specs/2` AND an org's `samen.replay` flag is on.

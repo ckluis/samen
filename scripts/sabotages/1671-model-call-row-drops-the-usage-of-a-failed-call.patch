@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call row stores zero input tokens whatever the provider reported
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: a provider error still writes one row with outcome error and its token usage
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 75f5c430..6fc49035 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -200,7 +200,7 @@ defmodule Samen.AI.Trace do
+         agent: ctx.agent,
+         provider: provider_name,
+         model: meta.model,
+-        input_tokens: m.input_tokens,
++        input_tokens: 0 * m.input_tokens,
+         cached_input_tokens: m.cached_input_tokens,
+         output_tokens: m.output_tokens,
+         latency_ms: out.latency_ms,

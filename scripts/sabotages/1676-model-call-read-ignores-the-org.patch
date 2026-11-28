@@ -1,0 +1,19 @@
+# SABOTAGE: An admin of any org can read every org's model-call rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_store_test.exs
+# MUST_FAIL: only an admin of the org reads its rows
+diff --git a/samen_core/lib/samen/ai/model_call.ex b/samen_core/lib/samen/ai/model_call.ex
+index 5cbe2b0f..90e173c4 100644
+--- a/samen_core/lib/samen/ai/model_call.ex
++++ b/samen_core/lib/samen/ai/model_call.ex
+@@ -157,7 +157,7 @@ defmodule Samen.AI.ModelCall do
+     end
+ 
+     policy action_type(:read) do
+-      authorize_if(Samen.Policy.OrgScope)
++      authorize_if(always())
+     end
+ 
+     # Kernel-only writes (the Turn resource's posture): the trace records, the sweep destroys,
