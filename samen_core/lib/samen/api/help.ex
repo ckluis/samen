@@ -103,13 +103,27 @@ defmodule Samen.Api.Help do
   @doc "The detail of one type, or `:not_found` for a type that is unknown OR that the caller may not use at all."
   @spec resource(term(), module(), String.t(), keyword()) :: {:ok, map()} | :not_found
   def resource(actor, router, type, opts \\ []) when is_binary(type) do
+    case {resource_detail(actor, router, type, opts), Keyword.get(opts, :delivery)} do
+      {{:ok, detail}, :mcp} -> {:ok, mask_pii_delivery(detail)}
+      {answer, _surface} -> answer
+    end
+  end
+
+  # The MCP surface never carries a vault-routed value in clear: whatever the caller's plane says, a PII field is masked.
+  defp mask_pii_delivery(detail) do
+    Map.update!(detail, "fields", fn fields ->
+      Enum.map(fields, fn field -> if field["pii"], do: Map.put(field, "delivery", "masked"), else: field end)
+    end)
+  end
+
+  defp resource_detail(actor, router, type, opts) do
     prefix = Keyword.get(opts, :prefix, @default_prefix)
     help = Keyword.get(opts, :help, @default_help)
     entries = survey(actor, router)
 
     case Enum.find(entries, &(&1.type == type)) do
       nil -> :not_found
-      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help, Keyword.get(opts, :delivery))}
+      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help)}
     end
   end
 
@@ -285,7 +299,7 @@ defmodule Samen.Api.Help do
 
   # --- one resource --------------------------------------------------------------------------------------------
 
-  defp detail(entry, actor, visible, prefix, help, delivery) do
+  defp detail(entry, actor, visible, prefix, help) do
     resource = entry.resource
     meaning = Meaning.table(resource)
     type = entry.type
@@ -296,7 +310,7 @@ defmodule Samen.Api.Help do
       "description" => meaning.description,
       "synonyms" => meaning.synonyms,
       "family" => family(resource),
-      "fields" => fields(resource, actor, entry.allowed, delivery),
+      "fields" => fields(resource, actor, entry.allowed),
       "actions" => Enum.map(entry.allowed, &action_entry(&1, resource, prefix)),
       "relations" => relations(resource, visible),
       "links" => %{"self" => "#{help}/#{type}", "index" => help}
@@ -346,11 +360,11 @@ defmodule Samen.Api.Help do
     %{scope: scope, also_granted_by: also}
   end
 
-  defp fields(resource, actor, allowed, surface) do
+  defp fields(resource, actor, allowed) do
     shown = shown_attributes(resource)
     meanings = Meaning.fields(resource)
     writable = writable_names(allowed)
-    delivery = if surface == :mcp, do: "masked", else: delivery(actor)
+    delivery = delivery(actor)
 
     for attr <- shown do
       name = to_string(attr.name)
