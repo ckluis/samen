@@ -1,0 +1,19 @@
+# SABOTAGE: The price config accepts a negative rate
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_cost_test.exs
+# MUST_FAIL: a malformed price entry refuses at config time
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index d03c13ee..04b005d0 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -228,7 +228,7 @@ defmodule Samen.AI.Trace do
+     Enum.each(prices, fn
+       {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
+         unless identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
+-                 Enum.all?(Map.values(entry), &(match?(%Decimal{}, &1) and Decimal.compare(&1, 0) != :lt)) do
++                 Enum.all?(Map.values(entry), &(match?(%Decimal{}, &1) and Decimal.compare(&1, 0) != :eq)) do
+           bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
+         end
+ 

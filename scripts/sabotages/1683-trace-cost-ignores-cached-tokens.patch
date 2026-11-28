@@ -1,0 +1,19 @@
+# SABOTAGE: The call cost leaves out the cached input bucket
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_cost_test.exs
+# MUST_FAIL: prices the three token buckets exactly
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index d03c13ee..2b4a06e4 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -256,7 +256,7 @@ defmodule Samen.AI.Trace do
+     case Map.get(prices, Map.get(call, :model)) do
+       %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o} ->
+         total =
+-          [{call.input_tokens, i}, {call.cached_input_tokens, c}, {call.output_tokens, o}]
++          [{call.input_tokens, i}, {0 * call.cached_input_tokens, c}, {call.output_tokens, o}]
+           |> Enum.map(fn {tokens, rate} -> tokens |> Decimal.new() |> Decimal.mult(rate) |> Decimal.div(1_000_000) end)
+           |> Enum.reduce(&Decimal.add/2)
+ 

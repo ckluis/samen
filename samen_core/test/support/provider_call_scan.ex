@@ -13,8 +13,7 @@ defmodule Samen.AI.ProviderCallScan do
     * either of those handed to `apply/3` (`:apply_provider`).
 
   `implementers_in_source/1` finds the behaviour's implementers (full names) so the caller can
-  hand them to `offenders_in_source/3`. Honest residual: a provider module bound to a variable
-  under another name, or computed at runtime, is beyond static detection.
+  hand them to `offenders_in_source/3`.
   """
 
   @callbacks [:complete, :embed]

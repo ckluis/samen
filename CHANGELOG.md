@@ -14,6 +14,29 @@ All notable changes to Samen are recorded here. The format follows
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
+### Added: model-call traces
+
+- **Every model call is traced.** `Samen.AI.Chokepoint` wraps each provider call it dispatches (`:complete` and `:embed`) in a
+  `[:samen, :ai, :model_call]` telemetry span (`:start`, `:stop`, `:exception`) and a `samen.ai.model_call` OpenTelemetry span.
+  Both carry one call id, the org (from the scope; `nil` for a call with no scope), the agent definition's name when the agent loop
+  made the call, the provider module's name, the model requested and the model that answered (each only if it matches the
+  bounded-identifier pattern, else `nil`), three token counts, the duration, and the closed-set `outcome`, `error_kind` and
+  `simulated`. The event adds `Samen.AI.MaskedPayload.summary/1` (counts, never text). A failed call that spent tokens is counted.
+  No prompt, completion, actor id, user id or vault token is ever in a trace (ADR-043 §3.2c).
+- **One row per call, where the host mounts it.** `Samen.AI.ModelCall` (table `ai_model_call`, in `Samen.AI.Domain`) holds the same
+  fields. It is written after the call returns, best-effort, only when `config :samen_core, :samen_ai_model_call_repo` names the
+  host's repo; unset, the telemetry and the span are still emitted and no row exists. A failing write never changes the call's
+  result. Reads are org-scoped and need an admin. Rows are deleted by the retention sweep after `config :samen_core,
+  Samen.AI.Trace, retention_days: n` (default 30; boot raises outside 1..365).
+- **A provider callback outside the chokepoint is detected.** `Samen.AI.ProviderCallbackBypassProbeTest` scans every app's `lib/`
+  for a `complete/2` or `embed/2` called on a provider variable or a `@behaviour Samen.AI.Provider` module anywhere but
+  `Samen.AI.Chokepoint`.
+- **`Samen.AI.Trace.cost/2`** prices a call from `config :samen_core, Samen.AI.Trace, prices: %{"model-id" => %{input_per_mtok:,
+  cached_input_per_mtok:, output_per_mtok:}}`: `{:ok, Decimal}`, or `:unpriced` for a model with no entry (tokens are kept either way).
+- **Host action (hosts that mount `Samen.AI.Domain`).** Add the migration (`Samen.AI.ModelCall.Migration`, a two-line delegate) and
+  set `config :samen_core, :samen_ai_model_call_repo, <App>.Repo`. Without them the host still gets the telemetry event and the
+  span. See step C10 of [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md).
+
 ### Fixed: the Automation engine's guards, owner role, schedule scan, escalation advance and webhook delivery ids
 
 - **Loop and depth guards see the cascade.** A write made by a workflow's action (create, update, or the undo of a

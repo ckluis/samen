@@ -245,6 +245,60 @@ third-party aggregators), so it carries the same law:
   messages — not only the Fake's provider-side recording (§3.4). A leak the Fake
   cannot see, the log capture does.
 
+### 3.2c · Amendment 2026-11-28 — the model-call trace
+
+Every call `Samen.AI.Chokepoint` dispatches, `:complete` and `:embed` alike, is traced: one
+`[:samen, :ai, :model_call]` telemetry span (`:start`, `:stop`, `:exception`), one
+`samen.ai.model_call` OpenTelemetry span, and, where the host mounts the table, one
+`ai_model_call` row, all under the same call id (`Samen.AI.Trace`, `Samen.AI.ModelCall`).
+
+**What a trace holds.** The org id (a UUID, or `nil` for a call with no scope), the agent
+definition name when the agent loop made the call, the dispatched provider module's name, the
+model requested and the model that answered, each only if it matches the bounded-identifier
+pattern (`[A-Za-z0-9][A-Za-z0-9._:\-]{0,99}`) and `nil` otherwise, three token counts, the
+duration, and the closed-set values `kind`, `outcome`, `error_kind` (`Samen.AI.Agent.safe_error_kind/1`)
+and `simulated`. The event also carries `Samen.AI.MaskedPayload.summary/1`: the counts of
+segments, instruction blocks, turns and tools and the atom keys of the grounding map.
+
+**What it never holds.** A prompt, a completion, a sealed segment, an instruction, a turn or a
+tool, an actor or user id, a vault token. Nothing in `Samen.AI.Trace` reads a sealed segment, so
+a plaintext a grant legitimately admitted into a `:complete` payload (§6.1) cannot reach the
+trace by any path. Token counts reveal a prompt's length; §3.2b allows sizes. The trace context
+(`%{org_id:, agent:}`) rides the chokepoint's options, never the sealed payload; `Samen.AI.complete/4`
+and `embed/3` set the org from the scope and ignore a caller-supplied one, and the agent loop sets
+the agent label from its own definition. The OpenTelemetry span carries exactly the attributes
+`Samen.Tracer.model_call_allowed_attrs/0` lists; any other key is stripped, never raised on.
+
+**It cannot change a call.** The provider call runs once and its result is returned untouched.
+Trace emission and the row write are guarded: an exception there is reported value-free and the
+call carries on. The guard is around the trace, never around the provider call.
+
+**Where a call can escape it.** `seal/3` is public, so a module could seal a payload and call an
+adapter itself. `Samen.AI.ProviderCallbackBypassProbeTest` is the AST scan that detects a
+`complete/2` or `embed/2` invoked on a provider variable or on a module declaring
+`@behaviour Samen.AI.Provider` anywhere outside this module, under every app's `lib/`.
+
+**Rows and the other ledgers.** The row is written only when
+`config :samen_core, :samen_ai_model_call_repo` names the host's repo; unset, the telemetry and
+the span are still emitted and no row exists. The per-turn token log (`Samen.AI.Agent.Turn`,
+ADR-047 §6) stays the billing source; a trace row is a separate record of the same call and is
+not deduplicated against it. It is not usage metering (ADR-051).
+
+**Fail-honest (ADR-014).** An unset repo means no row, and nothing claims one was stored:
+`Samen.AI.Trace.store_configured?/0` is `false`, no query runs, and the event and the span still fire.
+
+**The new columns and the default-deny classifier (ADR-015).** `agent`, `provider`, `model` and
+`error_kind` are freeform `:string` columns, so `mix samen.verify.pii_classify` flags them as new until
+the host's committed `schema.dict.json` carries them (the way `ai_agent_turn`'s `tool_kind`, `provider` and
+`error_kind` are carried). They stay out of the CDC and aggregate projection, which refuses an uncleared
+freeform column by default; nothing in the analytics tier needs them. `mix samen.verify.no_plaintext_pii`
+reports no violation.
+
+**Cost.** `Samen.AI.Trace.cost/2` prices a call from `config :samen_core, Samen.AI.Trace, prices:
+%{"model-id" => %{input_per_mtok:, cached_input_per_mtok:, output_per_mtok:}}` (non-negative `Decimal`s per
+million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. A cost roll-up job and a viewer
+are not part of this amendment.
+
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)
 
 The assembling code path **never possesses** unauthorized plaintext: PiiResolution in

@@ -205,7 +205,7 @@ defmodule Samen.AI.Trace do
   unless the window is an integer in 1..365: an unbounded or zero window is a configuration
   mistake to refuse at boot, not to guess at.
   """
-  @spec config!(keyword()) :: %{retention_days: pos_integer()}
+  @spec config!(keyword()) :: %{retention_days: pos_integer(), prices: map()}
   def config!(opts \\ []) do
     configured = Application.get_env(:samen_core, __MODULE__, [])
     days = Keyword.get(opts, :retention_days) || Keyword.get(configured, :retention_days) || @default_retention_days
@@ -216,7 +216,55 @@ defmodule Samen.AI.Trace do
               "Model-call rows are bounded by design."
     end
 
-    %{retention_days: days}
+    prices = Keyword.get(opts, :prices, Keyword.get(configured, :prices, %{}))
+    validate_prices!(prices)
+
+    %{retention_days: days, prices: prices}
+  end
+
+  @price_keys [:input_per_mtok, :cached_input_per_mtok, :output_per_mtok]
+
+  defp validate_prices!(prices) when is_map(prices) and not is_struct(prices) do
+    Enum.each(prices, fn
+      {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
+        unless identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
+                 Enum.all?(Map.values(entry), &(match?(%Decimal{}, &1) and Decimal.compare(&1, 0) != :lt)) do
+          bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
+        end
+
+      {model, _entry} ->
+        bad_prices!("#{inspect(model)} is not a bounded model id with a price map")
+    end)
+  end
+
+  defp validate_prices!(_other), do: bad_prices!("must be a map of model id => price map")
+
+  defp bad_prices!(why), do: raise(ArgumentError, "Samen.AI.Trace: prices: #{why}.")
+
+  @doc """
+  The cost of one call, from `prices` (default: the configured ones): `{:ok, Decimal}` or `:unpriced`.
+
+  `call` is any map with `:model` and the three token counts (`:input_tokens`, `:cached_input_tokens`,
+  `:output_tokens`), such as an `ai_model_call` row. Each bucket is priced by its own per-million rate and
+  the three are summed exactly with `Decimal`, never a float. A model with no price entry, or no model at
+  all, is `:unpriced`: its tokens are still counted, and no cost is made up.
+  """
+  @spec cost(map(), map() | nil) :: {:ok, Decimal.t()} | :unpriced
+  def cost(call, prices \\ nil) do
+    prices = prices || config!().prices
+
+    case Map.get(prices, Map.get(call, :model)) do
+      %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o} ->
+        total =
+          [{call.input_tokens, i}, {call.cached_input_tokens, c}, {call.output_tokens, o}]
+          |> Enum.map(fn {tokens, rate} -> tokens |> Decimal.new() |> Decimal.mult(rate) |> Decimal.div(1_000_000) end)
+          |> Enum.reduce(&Decimal.add/2)
+
+        {:ok, total}
+
+      _ ->
+        :unpriced
+    end
   end
 
   @doc "The retention spec for `ai_model_call` (a `:delete` on `inserted_at`), for the window `config!/1` gives."

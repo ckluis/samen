@@ -1,0 +1,19 @@
+# SABOTAGE: A model with no price entry costs zero instead of being unpriced
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_cost_test.exs
+# MUST_FAIL: is :unpriced
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index d03c13ee..4c7feff4 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -263,7 +263,7 @@ defmodule Samen.AI.Trace do
+         {:ok, total}
+ 
+       _ ->
+-        :unpriced
++        {:ok, Decimal.new(0)}
+     end
+   end
+ 

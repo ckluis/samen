@@ -12,9 +12,8 @@ defmodule Samen.AI.ProviderCallbackBypassProbeTest do
   that declares `@behaviour Samen.AI.Provider` (matched by its last name segment, so an alias
   is caught), and `apply/3` of either. The ONE legitimate site is the chokepoint file.
 
-  The honest residual: a provider module held in a variable under another name, or a module
-  computed at runtime, is beyond static detection. The anti-tautology fixture below proves the
-  scan flags each form it claims to and flags none of the legitimate neighbours.
+  The anti-tautology fixture below proves the scan flags each form it claims to and flags none
+  of the legitimate neighbours.
   """
   use ExUnit.Case, async: true
 
