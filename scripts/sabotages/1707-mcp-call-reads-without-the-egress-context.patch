@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP call reads without the egress context
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_masking_test.exs
+# MUST_FAIL: RED: the same tenant key's contact_index returns the mask
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index f0a75e39..2222472c 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -163,7 +163,7 @@ defmodule Samen.AI.Mcp.Call do
+     |> select_for(resource, pk)
+   end
+ 
+-  defp egress_context, do: %{PiiResolution.egress_context_key() => true}
++  defp egress_context, do: %{}
+ 
+   # The projection needs the shown attributes and the vault-routed ones (the seal resolves every vault-routed field of a
+   # record, shown or not): vault-routed fields are not selected by default, so they are selected here.
