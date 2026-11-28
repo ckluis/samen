@@ -5,11 +5,11 @@
 # TEST_FILES: test/ai/catalog_runtime_test.exs
 # MUST_FAIL: a grounding half that FAILED is absent
 diff --git a/samen_core/lib/samen/ai/catalog.ex b/samen_core/lib/samen/ai/catalog.ex
-index 8b0122c8..3c2f2304 100644
+index 3b36741..dd64f6c 100644
 --- a/samen_core/lib/samen/ai/catalog.ex
 +++ b/samen_core/lib/samen/ai/catalog.ex
-@@ -294,7 +294,7 @@ defmodule Samen.AI.Catalog do
-     [schema: schema_result(opts), custom_objects: custom_objects_result(org_id_of(scope), opts)]
+@@ -326,7 +326,7 @@ defmodule Samen.AI.Catalog do
+     [schema: schema_result(opts), custom_objects: custom_objects_result(Samen.AI.scope_org_id(scope), opts)]
      |> Enum.flat_map(fn
        {key, {:ok, value}} -> [{key, value}]
 -      {_key, {:error, :unavailable}} -> []

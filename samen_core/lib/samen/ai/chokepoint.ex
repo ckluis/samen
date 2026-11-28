@@ -9,9 +9,14 @@ defmodule Samen.AI.Chokepoint do
     2. **invokes** a `Samen.AI.Provider` callback (`complete/5` / `embed/4` route to
        `provider.complete/2` / `provider.embed/2`).
 
+  Every call it dispatches is traced (`Samen.AI.Trace`: a `[:samen, :ai, :model_call]` telemetry
+  span and a `samen.ai.model_call` OpenTelemetry span; counts and closed-set values, never text).
+
   Both properties are DETECTED at CI (not compile-time-impossible):
   `Samen.AI.ChokepointAntiBypassProbeTest` is an AST scan over every app's `lib/` asserting no
-  module outside this file constructs a `%Samen.AI.MaskedPayload{}` by ANY form. This is a
+  module outside this file constructs a `%Samen.AI.MaskedPayload{}` by ANY form, and
+  `Samen.AI.ProviderCallbackBypassProbeTest` asserts none invokes a provider's `complete/2` or
+  `embed/2` (so no model call escapes the trace). This is a
   detection guarantee (`%MaskedPayload{}` is a plain struct, so it is not type-impossible to
   forge); the honest residual is runtime-computed metaprogramming, beyond static AST detection.
 
@@ -214,7 +219,7 @@ defmodule Samen.AI.Chokepoint do
   def complete(provider, config, kind, segments, opts \\ []) when is_atom(provider) do
     with {:ok, %MaskedPayload{} = payload} <- seal(kind, segments, opts) do
       provider
-      |> dispatch(:complete, payload, config)
+      |> traced_dispatch(:complete, payload, config, opts)
       |> error_usage(Keyword.get(opts, :error_usage, false))
     end
   end
@@ -232,7 +237,7 @@ defmodule Samen.AI.Chokepoint do
           {:ok, [[float()]]} | {:error, term()}
   def embed(provider, config, segments, opts \\ []) when is_atom(provider) do
     with {:ok, %MaskedPayload{} = payload} <- seal(:embed, segments, opts) do
-      dispatch(provider, :embed, payload, config)
+      traced_dispatch(provider, :embed, payload, config, opts)
     end
   end
 
@@ -417,6 +422,16 @@ defmodule Samen.AI.Chokepoint do
 
   # --- the single provider-invocation site -----------------------------------------------
 
+  # Every dispatched call is traced (`Samen.AI.Trace`, plan O1): one telemetry span and one
+  # OpenTelemetry span, counts and closed-set values only. A call that never sealed never gets
+  # here, so a refusal emits nothing. The trace context rides `:trace` in the options, never in
+  # the sealed payload.
+  defp traced_dispatch(provider, kind, %MaskedPayload{} = payload, config, opts) do
+    Samen.AI.Trace.span(provider, kind, payload, config, Keyword.get(opts, :trace), fn ->
+      dispatch(provider, kind, payload, config)
+    end)
+  end
+
   defp dispatch(provider, :complete, %MaskedPayload{} = payload, config) do
     provider.complete(payload, config)
   rescue
@@ -487,7 +502,8 @@ defmodule Samen.AI.Chokepoint do
   # (fail-honest default: only an explicitly-simulated provider is stamped `true`). Wrapped
   # so a provider whose `simulated?/0` raises can never turn a successful completion into a
   # crash — it degrades to `false` (the same EG6-safe posture as the dispatch itself).
-  defp simulated_provider?(provider) do
+  @doc false
+  def simulated_provider?(provider) do
     Code.ensure_loaded?(provider) and function_exported?(provider, :simulated?, 0) and
       provider.simulated?() == true
   rescue

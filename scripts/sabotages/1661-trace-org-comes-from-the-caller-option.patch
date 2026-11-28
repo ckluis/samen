@@ -1,0 +1,19 @@
+# SABOTAGE: A caller-supplied trace context wins over the scope's org
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a caller cannot forge it
+diff --git a/samen_core/lib/samen/ai.ex b/samen_core/lib/samen/ai.ex
+index 6d6f098e..566bc6aa 100644
+--- a/samen_core/lib/samen/ai.ex
++++ b/samen_core/lib/samen/ai.ex
+@@ -179,7 +179,7 @@ defmodule Samen.AI do
+   # is replaced, so a forged org or agent cannot reach the trace.
+   defp put_trace(opts, scope) do
+     {agent, opts} = Keyword.pop(opts, :trace_agent)
+-    Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
++    Keyword.put_new(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
+   end
+ 
+   @doc """

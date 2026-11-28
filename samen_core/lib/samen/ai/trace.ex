@@ -1,0 +1,247 @@
+defmodule Samen.AI.Trace do
+  @moduledoc """
+  The model-call trace (plan O1; ADR-043 §3.2b, ADR-052 amendments): one
+  `[:samen, :ai, :model_call]` telemetry span and one `samen.ai.model_call` OpenTelemetry span
+  around every provider call `Samen.AI.Chokepoint` dispatches, `:complete` and `:embed` alike.
+
+  ## What a trace holds
+
+  An org id, code-constant keys, a pattern-checked model id, integers and closed-set values:
+
+  | field | source |
+  |---|---|
+  | `call_id` | a fresh UUIDv7, the same on the event and the span |
+  | `kind` | `:complete` or `:embed` |
+  | `org_id` | the scope's org (a UUID), or `nil` for a system call |
+  | `agent` | the agent definition's name, set by the agent loop from its own structure |
+  | `provider` | the dispatched module's name, pattern-checked |
+  | `model_requested`, `model` | identifiers matching `identifier?/1`, else `nil` |
+  | `payload` | `Samen.AI.MaskedPayload.summary/1`: counts and bounded labels, never text |
+  | `input_tokens`, `cached_input_tokens`, `output_tokens`, `duration` | integers |
+  | `outcome`, `error_kind`, `simulated` | closed sets |
+
+  NEVER prompt or completion text, an actor or user id, a vault token. Nothing here reads a
+  sealed segment, an instruction, a turn or a tool, so a plaintext a grant legitimately
+  admitted into a payload cannot reach the trace by any path. Token counts reveal a prompt's
+  length, which ADR-043 §3.2b allows.
+
+  ## It can never change a call's result
+
+  `span/6` runs the dispatch exactly once and returns its result untouched. Everything the
+  trace does around it (building the context, the events, the span) is guarded: an exception
+  there is reported value-free (`Samen.Observability.Failure.report_write/3`) and the call
+  carries on. The guard is around the TRACE, never around the provider call: an exception the
+  call itself raises propagates exactly as it would untraced.
+
+  ## The trace context
+
+  `context/1` validates what the chokepoint is handed under `:trace`. `Samen.AI.complete/4` and
+  `embed/3` set the org from the scope, never from a caller option; the agent loop sets
+  `:agent` from the definition it is running. The context never enters the sealed payload.
+  """
+
+  alias Samen.AI.{Completion, MaskedPayload}
+
+  @event [:samen, :ai, :model_call]
+
+  # A bounded identifier: the shape a model id, an agent definition name and a provider module
+  # name all share. Anything else is recorded as nil, never truncated or escaped.
+  @identifier ~r/\A[A-Za-z0-9][A-Za-z0-9._:\-]{0,99}\z/
+
+  @doc "Is `value` a bounded identifier (a model id, an agent name, a provider name)?"
+  @spec identifier?(term()) :: boolean()
+  def identifier?(value) when is_binary(value), do: Regex.match?(@identifier, value)
+  def identifier?(_other), do: false
+
+  @doc "`value` when it is a bounded identifier, else `nil`."
+  @spec identifier(term()) :: String.t() | nil
+  def identifier(value), do: if(identifier?(value), do: value)
+
+  @doc """
+  The validated trace context: `%{org_id: uuid_string | nil, agent: identifier | nil}`.
+  Anything that is not exactly that (a non-UUID org, an agent label outside the identifier
+  pattern, a non-map context) becomes `nil` in its slot.
+  """
+  @spec context(term()) :: %{org_id: String.t() | nil, agent: String.t() | nil}
+  def context(%{} = ctx) do
+    %{org_id: uuid(Map.get(ctx, :org_id)), agent: identifier(Map.get(ctx, :agent))}
+  end
+
+  def context(_other), do: %{org_id: nil, agent: nil}
+
+  defp uuid(value) when is_binary(value) and byte_size(value) == 36 do
+    case Ecto.UUID.cast(value) do
+      {:ok, uuid} -> uuid
+      :error -> nil
+    end
+  end
+
+  defp uuid(_other), do: nil
+
+  @doc """
+  Run `fun` (the one provider dispatch) under the trace and return its result unchanged.
+
+  `kind` is `:complete | :embed`; `payload` the sealed `%MaskedPayload{}`; `config` the
+  provider config; `ctx` the raw trace context (validated here with `context/1`).
+  """
+  @spec span(module(), :complete | :embed, MaskedPayload.t(), map(), term(), (-> result)) :: result
+        when result: term()
+  def span(provider, kind, payload, config, ctx, fun) when is_function(fun, 0) do
+    ref = make_ref()
+    key = {__MODULE__, ref}
+
+    try do
+      traced(key, provider, kind, payload, config, ctx, fun)
+    rescue
+      exception ->
+        stacktrace = __STACKTRACE__
+
+        case Process.get(key) do
+          # The trace failed after the call returned: the result is the call's, untouched.
+          {:done, result} ->
+            report(exception)
+            result
+
+          {:done, result, _outcome} ->
+            report(exception)
+            result
+
+          # The CALL raised. Not ours to swallow, and never to run a second time.
+          :running ->
+            reraise exception, stacktrace
+
+          # The trace failed before the call began: run it, untraced.
+          nil ->
+            report(exception)
+            fun.()
+        end
+    after
+      Process.delete(key)
+    end
+  end
+
+  defp traced(key, provider, kind, payload, config, ctx, fun) do
+    ctx = context(ctx)
+    call_id = Ash.UUIDv7.generate()
+    requested = identifier(requested_model(payload, config))
+    provider_name = identifier(inspect(provider))
+
+    start_meta = %{
+      call_id: call_id,
+      kind: kind,
+      org_id: ctx.org_id,
+      agent: ctx.agent,
+      provider: provider_name,
+      model_requested: requested,
+      payload: MaskedPayload.summary(payload)
+    }
+
+    start_attrs = %{
+      "samen.ai.call_id" => call_id,
+      "samen.ai.kind" => Atom.to_string(kind),
+      "samen.org_id" => ctx.org_id,
+      "samen.ai.agent" => ctx.agent,
+      "gen_ai.system" => provider_name,
+      "gen_ai.request.model" => requested,
+      "samen.ai.segments" => start_meta.payload.segments,
+      "samen.ai.turns" => start_meta.payload.turns,
+      "samen.ai.tools" => start_meta.payload.tools
+    }
+
+    Samen.Tracer.with_model_call_span("samen.ai.model_call", compact(start_attrs), fn ->
+      result =
+        :telemetry.span(@event, start_meta, fn ->
+          Process.put(key, :running)
+          result = fun.()
+          # The result is the call's from here on: whatever fails below, `span/6` returns it.
+          Process.put(key, {:done, result})
+          out = outcome(result, provider, requested)
+          Process.put(key, {:done, result, out})
+          {result, out.measurements, Map.merge(start_meta, out.metadata)}
+        end)
+
+      {result, compact(end_attrs(Process.get(key)))}
+    end)
+  end
+
+  # Telemetry/OTel attribute values must be present: nil entries are dropped, never stored.
+  defp compact(attrs), do: attrs |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> Map.new()
+
+  defp end_attrs({:done, _result, %{measurements: m, metadata: meta}}) do
+    %{
+      "gen_ai.response.model" => meta.model,
+      "gen_ai.usage.input_tokens" => m.input_tokens,
+      "gen_ai.usage.output_tokens" => m.output_tokens,
+      "samen.ai.cached_input_tokens" => m.cached_input_tokens,
+      "samen.ai.outcome" => Atom.to_string(meta.outcome),
+      "samen.ai.error_kind" => meta.error_kind && Atom.to_string(meta.error_kind),
+      "samen.ai.simulated" => meta.simulated
+    }
+  end
+
+  defp end_attrs(_state), do: %{}
+
+  # What the raw dispatch result says, BEFORE `error_usage/2` narrows it, so a failed call that
+  # spent tokens is counted. Pure; never reads a segment or a completion's text.
+  defp outcome({:ok, %Completion{} = completion}, provider, requested),
+    do: done(:ok, nil, completion.usage, identifier(completion.model) || requested, simulated(provider))
+
+  defp outcome({:ok, _vectors}, provider, requested),
+    do: done(:ok, nil, %{}, requested, simulated(provider))
+
+  defp outcome({:error, reason}, provider, requested),
+    do: done(:error, reason, %{}, requested, simulated(provider))
+
+  defp outcome({:error, reason, usage}, provider, requested),
+    do: done(:error, reason, usage, requested, simulated(provider))
+
+  defp outcome(_other, provider, requested),
+    do: done(:error, :unknown, %{}, requested, simulated(provider))
+
+  defp done(outcome, reason, usage, model, simulated) do
+    %{
+      measurements: usage_counts(usage),
+      metadata: %{
+        model: model,
+        outcome: outcome,
+        error_kind: reason && Samen.AI.Agent.safe_error_kind(reason),
+        simulated: simulated
+      }
+    }
+  end
+
+  defp simulated(provider), do: Samen.AI.Chokepoint.simulated_provider?(provider)
+
+  defp usage_counts(usage) when is_map(usage) and not is_struct(usage) do
+    %{
+      input_tokens: count(usage, :input_tokens),
+      cached_input_tokens: count(usage, :cached_input_tokens),
+      output_tokens: count(usage, :output_tokens)
+    }
+  end
+
+  defp usage_counts(_other), do: %{input_tokens: 0, cached_input_tokens: 0, output_tokens: 0}
+
+  defp count(usage, key) do
+    case Map.get(usage, key) do
+      n when is_integer(n) and n >= 0 -> n
+      _ -> 0
+    end
+  end
+
+  # The model recorded: the completion's own, else the one asked for (the sealed meta's, else
+  # the config's); recorded only when it is a bounded identifier.
+  defp requested_model(%MaskedPayload{} = payload, config) do
+    case payload.meta do
+      %{model: model} -> model
+      _ -> config_model(config)
+    end
+  end
+
+  defp config_model(%{model: model}), do: model
+  defp config_model(_config), do: nil
+
+  defp report(exception) do
+    Samen.Observability.Failure.report_write(:ai_model_call_trace, nil, exception)
+  end
+end

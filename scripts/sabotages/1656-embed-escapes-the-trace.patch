@@ -1,0 +1,19 @@
+# SABOTAGE: An embed call is dispatched without a model-call trace
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: every dispatched completion and embed emits exactly one start and one stop
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index a47f8383..57284de8 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -237,7 +237,7 @@ defmodule Samen.AI.Chokepoint do
+           {:ok, [[float()]]} | {:error, term()}
+   def embed(provider, config, segments, opts \\ []) when is_atom(provider) do
+     with {:ok, %MaskedPayload{} = payload} <- seal(:embed, segments, opts) do
+-      traced_dispatch(provider, :embed, payload, config, opts)
++      dispatch(provider, :embed, payload, config)
+     end
+   end
+ 

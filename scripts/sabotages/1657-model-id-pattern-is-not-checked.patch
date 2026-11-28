@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call trace records any binary as a model id
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a model id outside the identifier pattern is stored as nil
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index e7559af2..610a878c 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -50,7 +50,7 @@ defmodule Samen.AI.Trace do
+ 
+   @doc "Is `value` a bounded identifier (a model id, an agent name, a provider name)?"
+   @spec identifier?(term()) :: boolean()
+-  def identifier?(value) when is_binary(value), do: Regex.match?(@identifier, value)
++  def identifier?(value) when is_binary(value), do: true
+   def identifier?(_other), do: false
+ 
+   @doc "`value` when it is a bounded identifier, else `nil`."

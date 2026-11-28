@@ -1,0 +1,19 @@
+# SABOTAGE: The model-call trace ignores the usage a failed provider call reports
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs
+# MUST_FAIL: a provider error still emits one stop event with outcome error and its token usage
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index e7559af2..78234202 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -193,7 +193,7 @@ defmodule Samen.AI.Trace do
+     do: done(:error, reason, %{}, requested, simulated(provider))
+ 
+   defp outcome({:error, reason, usage}, provider, requested),
+-    do: done(:error, reason, usage, requested, simulated(provider))
++    do: done(:error, reason, %{}, requested, simulated(provider))
+ 
+   defp outcome(_other, provider, requested),
+     do: done(:error, :unknown, %{}, requested, simulated(provider))

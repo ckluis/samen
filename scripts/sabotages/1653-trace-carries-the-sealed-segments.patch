@@ -1,0 +1,21 @@
+# SABOTAGE: The model-call trace start event carries the sealed segments, so a plaintext canary reaches the 
+#   trace
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_trace_test.exs test/ai_eval/ai_plane_redteam_test.exs
+# MUST_FAIL: a plaintext canary in the payload is absent from the trace
+# MUST_FAIL: carries no canary or vt_
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index e7559af2..ce798a46 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -133,7 +133,7 @@ defmodule Samen.AI.Trace do
+       agent: ctx.agent,
+       provider: provider_name,
+       model_requested: requested,
+-      payload: MaskedPayload.summary(payload)
++      payload: Map.put(MaskedPayload.summary(payload), :preview, payload.segments)
+     }
+ 
+     start_attrs = %{

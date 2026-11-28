@@ -168,10 +168,29 @@ defmodule Samen.AI do
       {provider, config} ->
         segments = assemble(scope, prompt_ref, bindings)
         {budget, opts} = Keyword.pop(opts, :call_budget_ms)
-        opts = scope |> ensure_grounding(opts) |> model_meta()
+        opts = scope |> ensure_grounding(opts) |> model_meta() |> put_trace(scope)
         Chokepoint.complete(provider, put_call_budget(config, budget), :complete, segments, opts)
     end
   end
+
+  # The trace context (`Samen.AI.Trace`): the org comes from the SCOPE, never from a caller
+  # option, and the agent label from the loop's own `:trace_agent` (`Samen.AI.Agent.egress_opts/4`
+  # takes it from the definition's structure, never from caller opts). A caller-supplied `:trace`
+  # is replaced, so a forged org or agent cannot reach the trace.
+  defp put_trace(opts, scope) do
+    {agent, opts} = Keyword.pop(opts, :trace_agent)
+    Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: agent})
+  end
+
+  @doc """
+  The org id a scope (or an actor map) carries, or `nil`. The one reading of "which org is this
+  call for" the AI plane shares: the catalog's custom-object grounding and the model-call trace.
+  """
+  @spec scope_org_id(term()) :: String.t() | nil
+  def scope_org_id(%Samen.Scope{actor: %{org_id: id}}) when is_binary(id), do: id
+  def scope_org_id(%{actor: %{org_id: id}}) when is_binary(id), do: id
+  def scope_org_id(%{org_id: id}) when is_binary(id), do: id
+  def scope_org_id(_other), do: nil
 
   # The caller's budget can only TIGHTEN a host-configured one, never widen it.
   defp put_call_budget(config, budget) when is_integer(budget) and budget > 0 do
@@ -212,12 +231,10 @@ defmodule Samen.AI do
   # the sealed payload's bounded `:meta` — a short identifier, scrubbed like all metadata —
   # and an adapter that honours per-call models reads it there, ahead of its own config.
   # A value that is not a bounded identifier is dropped, never forwarded.
-  @model_pattern ~r/\A[A-Za-z0-9][A-Za-z0-9._:\-]{0,99}\z/
-
   defp model_meta(opts) do
     case Keyword.pop(opts, :model) do
       {model, opts} when is_binary(model) ->
-        if Regex.match?(@model_pattern, model) do
+        if Samen.AI.Trace.identifier?(model) do
           Keyword.update(opts, :meta, %{model: model}, &put_model(&1, model))
         else
           opts
@@ -238,12 +255,13 @@ defmodule Samen.AI do
   `complete/4`.
   """
   @spec embed(term(), term(), keyword()) :: {:ok, [[float()]]} | {:error, term()}
-  def embed(_scope, source, opts \\ []) do
+  def embed(scope, source, opts \\ []) do
     case provider_for(opts, resolved_env(env_reader(opts))) do
       {:error, :not_configured} = err ->
         err
 
       {provider, config} ->
+        opts = Keyword.put(opts, :trace, %{org_id: scope_org_id(scope), agent: nil})
         Chokepoint.embed(provider, config, List.wrap(source), opts)
     end
   end

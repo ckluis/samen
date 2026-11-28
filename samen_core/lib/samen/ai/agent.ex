@@ -632,6 +632,13 @@ defmodule Samen.AI.Agent do
     |> Keyword.put(:system, Keyword.get(structure, :system, []))
     |> Keyword.put(:turns, Keyword.get(structure, :turns, []))
     |> put_model(Keyword.get(structure, :model))
+    # Plan O1: the model-call trace's agent label — the definition's name, from the STRUCTURE
+    # the loop built. The summarize call has no structure of its own for it, so the loop hands
+    # it through `:trace_agent` after overwriting whatever the caller put there
+    # (`summarize_span/5`). The `Keyword.take/2` above admits no `:trace_agent`, so a caller's
+    # value reaches no other call. `Samen.AI.complete/4` validates the label and keeps the
+    # scope's org beside it.
+    |> put_trace_agent(Keyword.get(structure, :agent) || Keyword.get(opts, :trace_agent))
     # Every loop call is bounded below the in-flight watchdog (`provider_call_budget_ms/0`).
     |> Keyword.put(:call_budget_ms, provider_call_budget_ms())
     # LAST, POSITIONALLY, and appended by `++` after a `delete` — not merely last-wins.
@@ -647,6 +654,9 @@ defmodule Samen.AI.Agent do
 
   defp put_model(opts, model) when is_binary(model), do: Keyword.put(opts, :model, model)
   defp put_model(opts, _model), do: opts
+
+  defp put_trace_agent(opts, agent) when is_binary(agent), do: Keyword.put(opts, :trace_agent, agent)
+  defp put_trace_agent(opts, _agent), do: opts
 
   # ADR-048 §5#2 — the summarizer instruction is a COMPILE-TIME LITERAL owned by the loop,
   # exactly as the A6 driftwood goal-prompt ruling has it, and NEVER a tenant-authored
@@ -1459,7 +1469,8 @@ defmodule Samen.AI.Agent do
           native?: native?,
           tool_names: Enum.map(defs, &Map.get(&1, :name))
         ),
-      model: Map.get(definition, :model)
+      model: Map.get(definition, :model),
+      agent: Map.get(definition, :name)
     ]
   end
 
@@ -1717,7 +1728,7 @@ defmodule Samen.AI.Agent do
     # explaining the run's total.
     # The summarize call is a provider call too: the same lease renewal first.
     run = renew_lease!(run)
-    {result, usage} = summarize_span(scope, span, model, opts)
+    {result, usage} = summarize_span(scope, span, model, opts, run.agent)
     run = bill_summarizer!(run, usage)
     views = Map.put(views, :summarizer_usage, usage)
 
@@ -1767,7 +1778,12 @@ defmodule Samen.AI.Agent do
   # `summarizer_prompt/0` literal. No tool defs are offered — the summarizer selects nothing.
   # The summarizer runs on the agent's own `model:` (the definition's choice is the cost and
   # data-processing decision for EVERY call the run makes), else the adapter's default.
-  defp summarize_span(scope, span, model, opts) do
+  defp summarize_span(scope, span, model, opts, agent) do
+    # The summarize call is labelled with the run's own agent for the model-call trace: set HERE,
+    # over whatever the caller's opts held, so a caller cannot name the agent a summary is traced
+    # under (`egress_opts/4` reads it back below).
+    opts = Keyword.put(opts, :trace_agent, agent)
+
     case Compaction.summarize(scope, span.folded, opts, model) do
       {:ok, summary, usage} -> {{:ok, summary}, usage}
       {:error, reason, usage} -> {{:error, reason}, usage}

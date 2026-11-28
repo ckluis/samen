@@ -1,0 +1,20 @@
+# SABOTAGE: A lib module invokes a provider's embed callback without the chokepoint
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: zero provider callbacks invoked outside the chokepoint under any app
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 6aa8fdcf..5042bc12 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -462,6 +462,9 @@ defmodule Samen.AI.Embeddings do
+ 
+   # Only forward the masking-relevant chokepoint opts (actor/scope/grant plumbing); never the
+   # embeddings-plane opts (:repo, :embedder, :org_id, :limit).
++  @doc false
++  def unsealed_embed(provider, payload, config), do: provider.embed(payload, config)
++
+   defp chokepoint_opts(opts, org_id) do
+     Keyword.take(opts, [:actor, :scope, :grant, :repo, :vault, :grant_egress?, :grounding, :meta])
+     |> Keyword.drop([:repo])

@@ -131,7 +131,7 @@ defmodule Samen.AI.Embeddings do
          :ok <- assert_not_cross_run(opts),
          :ok <- assert_embeddable(resource, field),
          {:ok, {embedder, config}} <- embedder_for(opts),
-         {:ok, [vector]} <- Chokepoint.embed(embedder, config, [text], chokepoint_opts(opts)) do
+         {:ok, [vector]} <- Chokepoint.embed(embedder, config, [text], chokepoint_opts(opts, org_id)) do
       # `text` already passed `assert_embeddable/2` (declared embeddable AND non-vault), so it
       # is non-PII by construction; `snippet_of/1` is the belt (stores only a `vt_`-free
       # binary excerpt, `nil` otherwise) — the Hit is self-describing, masking-safe (T152).
@@ -338,7 +338,7 @@ defmodule Samen.AI.Embeddings do
       # Embed the QUERY through the same chokepoint + embedder as the documents (identical
       # projection ⇒ a self-query lands at distance 0). Free-text query keystrokes are the
       # user's own input (§3.2 step-2 consent boundary); the scrub still refuses a `vt_*` token.
-      case Chokepoint.embed(embedder, config, [normalized], chokepoint_opts(opts)) do
+      case Chokepoint.embed(embedder, config, [normalized], chokepoint_opts(opts, org_id)) do
         {:ok, [qvec]} -> knn(repo_for(opts), org_id, qvec, limit(opts))
         {:error, _} = err -> err
       end
@@ -462,9 +462,12 @@ defmodule Samen.AI.Embeddings do
 
   # Only forward the masking-relevant chokepoint opts (actor/scope/grant plumbing); never the
   # embeddings-plane opts (:repo, :embedder, :org_id, :limit).
-  defp chokepoint_opts(opts) do
+  defp chokepoint_opts(opts, org_id) do
     Keyword.take(opts, [:actor, :scope, :grant, :repo, :vault, :grant_egress?, :grounding, :meta])
     |> Keyword.drop([:repo])
+    # The model-call trace's context (`Samen.AI.Trace`): the org the vectors belong to, set here,
+    # never taken from the caller's opts.
+    |> Keyword.put(:trace, %{org_id: org_id, agent: nil})
   end
 
   # --- ADR-048 §8 P12 / D3: the categorical cross-run write refusal -------------------------

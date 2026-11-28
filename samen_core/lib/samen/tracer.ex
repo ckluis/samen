@@ -65,6 +65,17 @@ defmodule Samen.Tracer do
 
   @reveal_allowed_attrs ~w(subject_id grant_id reason)a
 
+  # The ONLY attributes a `samen.ai.model_call` span may carry (plan O1; ADR-052 amendment): the
+  # call id, closed-set values, a pattern-checked model id, the org and counts. Never prompt or
+  # completion text, an actor or user id, a vault token.
+  @model_call_allowed_attrs ~w(
+    samen.ai.call_id samen.ai.kind samen.org_id samen.ai.agent
+    gen_ai.system gen_ai.request.model gen_ai.response.model
+    gen_ai.usage.input_tokens gen_ai.usage.output_tokens samen.ai.cached_input_tokens
+    samen.ai.outcome samen.ai.error_kind samen.ai.simulated
+    samen.ai.segments samen.ai.turns samen.ai.tools
+  )
+
   # The only headers a job row may carry, and the only propagator that writes/reads them.
   @job_trace_headers ~w(traceparent tracestate)
   @job_propagator :otel_propagator_trace_context
@@ -78,6 +89,44 @@ defmodule Samen.Tracer do
   """
   @spec reveal_allowed_attrs() :: [atom()]
   def reveal_allowed_attrs, do: @reveal_allowed_attrs
+
+  @doc """
+  The allow-list of span attribute keys permitted on a `samen.ai.model_call` span
+  (`with_model_call_span/3`). The single source of truth for the stripping and its test.
+  """
+  @spec model_call_allowed_attrs() :: [String.t()]
+  def model_call_allowed_attrs, do: @model_call_allowed_attrs
+
+  @doc """
+  Keep only the allow-listed keys of `attrs` (a map keyed by string attribute names). Anything
+  else is STRIPPED, never raised on (the `filter_reveal_attrs/1` posture): a caller that
+  hands in a prompt, a completion or an actor id gets a span without it.
+  """
+  @spec filter_model_call_attrs(map()) :: map()
+  def filter_model_call_attrs(attrs) when is_map(attrs), do: Map.take(attrs, @model_call_allowed_attrs)
+  def filter_model_call_attrs(_other), do: %{}
+
+  @doc """
+  Run `fun` inside a span named `name` and return its result. `start_attrs` are filtered through
+  `filter_model_call_attrs/1` before the span opens. `fun` returns `{result, end_attrs}`: the
+  `end_attrs` (the outcome, usage and model known only after the call) are filtered the same way
+  and set on the span before it ends. Without an SDK exporter the span is a no-op.
+  """
+  @spec with_model_call_span(String.t(), map(), (-> {term(), map()})) :: term()
+  def with_model_call_span(name, start_attrs, fun) when is_function(fun, 0) do
+    tracer = :opentelemetry.get_application_tracer(__MODULE__)
+
+    :otel_tracer.with_span(
+      tracer,
+      name,
+      %{attributes: filter_model_call_attrs(start_attrs)},
+      fn span_ctx ->
+        {result, end_attrs} = fun.()
+        :otel_span.set_attributes(span_ctx, filter_model_call_attrs(end_attrs))
+        result
+      end
+    )
+  end
 
   @doc """
   Open a named span and execute `block` within it. Generic wrapper.

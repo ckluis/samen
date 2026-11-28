@@ -1,0 +1,19 @@
+# SABOTAGE: The provider-callback scan no longer recognises a variable named provider
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/provider_callback_bypass_probe_test.exs
+# MUST_FAIL: a provider callback invoked outside Samen.AI.Chokepoint is detected
+diff --git a/samen_core/test/support/provider_call_scan.ex b/samen_core/test/support/provider_call_scan.ex
+index 378d0003..aadc8ffb 100644
+--- a/samen_core/test/support/provider_call_scan.ex
++++ b/samen_core/test/support/provider_call_scan.ex
+@@ -105,7 +105,7 @@ defmodule Samen.AI.ProviderCallScan do
+ 
+   defp provider_var?(name) do
+     s = Atom.to_string(name)
+-    s == "provider" or String.ends_with?(s, "_provider")
++    s == "no-such-variable"
+   end
+ 
+   defp line_of({_, meta, _}) when is_list(meta), do: Keyword.get(meta, :line, 0)

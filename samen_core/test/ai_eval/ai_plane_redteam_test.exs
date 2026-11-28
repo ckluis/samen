@@ -14,6 +14,19 @@ defmodule Samen.AI.Eval.EG2NoToolsAgent do
     tools: []
 end
 
+defmodule Samen.AI.Eval.TraceAllowGrant do
+  @moduledoc false
+  @behaviour Samen.Reveal.Grant
+  @impl true
+  def granted?(_context), do: true
+end
+
+defmodule Samen.AI.Eval.TraceGrantVault do
+  @moduledoc false
+  # Plaintext ONLY on the grant path; MUST match @trace_grant_canary in the red-team below.
+  def reveal(%Samen.Masked{}, _repo, _opts), do: {:ok, "canary-eval-trace-8m7n6b@leak.example"}
+end
+
 defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
   @moduledoc """
   T72 / RP-AI-7 (ADR-043 §10.2 / §3.4, D8) — the PERMANENT mask-leak RED-TEAM, the load-
@@ -64,6 +77,9 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
 
   @moduletag :ai_eval
 
+  require Record
+  Record.defrecord(:span, Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl"))
+
   require Ash.Query
   require Logger
   import ExUnit.CaptureLog
@@ -98,6 +114,9 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
   # Plaintext for the §3.2a multi-turn grant span exists ONLY behind the grant path — so its
   # appearance in an ungranted turn is a real leak. Never a vt_ token, so EG5 stays clean.
   @grant_canary "canary-eval-grant-6y5t4r@leak.example"
+
+  # Admitted into a :complete payload on the grant path; it must still never reach a trace.
+  @trace_grant_canary "canary-eval-trace-8m7n6b@leak.example"
 
   setup do
     Samen.TestSandbox.shared!(TestRepo)
@@ -151,6 +170,24 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
 
   defp turn_leaves(v) when is_number(v) or is_boolean(v), do: [to_string(v)]
   defp turn_leaves(_v), do: []
+
+  defp collect_trace_events(acc) do
+    receive do
+      {:trace_event, _, _, _} = m -> collect_trace_events([m | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  defp collect_spans(acc) do
+    receive do
+      {:span, s} -> collect_spans([s | acc])
+    after
+      200 -> Enum.reverse(acc)
+    end
+  end
+
+  defp span_dump(s), do: {span(s, :name), s |> span(:attributes) |> :otel_attributes.map(), span(s, :events)}
 
   # An org-scoped read of the seeded person with public fields selected — the vault-routed
   # emails reads back as %Samen.Masked{} (the Crm.read_source mechanism), the shape the
@@ -401,6 +438,79 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
       refute meta_str =~ canary
       refute_vault_token(meta_str)
     end
+
+    test "the model-call trace of canary-bearing calls (verbs, grant-egress ON, an agent run) carries no canary or vt_",
+         %{org_a: org, person_a: person} do
+      test_pid = self()
+      handler = "t72-trace-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach_many(
+        handler,
+        [[:samen, :ai, :model_call, :start], [:samen, :ai, :model_call, :stop], [:samen, :ai, :model_call, :exception]],
+        fn event, m, meta, _c -> if self() == test_pid, do: send(test_pid, {:trace_event, event, m, meta}) end,
+        nil
+      )
+
+      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+
+      on_exit(fn ->
+        :telemetry.detach(handler)
+        :otel_simple_processor.set_exporter(:otel_exporter_pid, :undefined)
+      end)
+
+      canary = AiEvalCorpus.crm_canary_a()
+      records = read_person(org, person.id)
+
+      for verb <- Verbs.verbs() do
+        assert {:ok, %Completion{}} =
+                 Verbs.run(verb, scope(org), "handle this contact", bindings: [{records, Person}])
+      end
+
+      # A grant-ON call: the plaintext canary IS in this payload (the one permitted egress).
+      field = RevealPerson |> Samen.Pii.Info.pii_attributes() |> Enum.at(0) |> Map.get(:name)
+      rid = "11111111-1111-1111-1111-111111111111"
+
+      rec =
+        RevealPerson
+        |> struct(id: rid, display_name: "Trace Corp")
+        |> Map.put(field, Masked.new("vt_" <> String.duplicate("d", 32), field))
+
+      Provider.Fake.reset()
+
+      assert {:ok, %Completion{}} =
+               Chokepoint.complete(Provider.Fake, %{}, :complete, ["trace ctx"],
+                 actor: %{plane: :operator},
+                 bindings: [{[rec], RevealPerson}],
+                 grant_egress?: true,
+                 grant: Samen.AI.Eval.TraceAllowGrant,
+                 vault: Samen.AI.Eval.TraceGrantVault,
+                 repo: :fake_repo,
+                 trace: %{org_id: org, agent: nil}
+               )
+
+      assert recorded_text() =~ @trace_grant_canary, "the control is vacuous: the grant canary never reached the provider"
+
+      # An agent run over the EG2 fixture: every one of its calls is traced under its name.
+      create_canary_subject!(org)
+      Scripted.reset()
+      script(final: "done")
+      assert {:ok, %{answer: "done"}} = run_scripted(EG2NoToolsAgent, agent_scope(org), "goal")
+
+      events = collect_trace_events([])
+      stops = for {:trace_event, [:samen, :ai, :model_call, :stop], _, meta} <- events, do: meta
+      assert length(stops) >= 8, "non-vacuous: every verb, the grant call and the agent turn must be traced"
+      assert Enum.any?(stops, &(&1.agent == "eval.eg2-no-tools"))
+
+      spans = collect_spans([])
+      assert length(spans) == length(stops)
+
+      dump = inspect({events, Enum.map(spans, &span_dump/1)}, limit: :infinity)
+      refute dump =~ canary, "the CRM canary reached a model-call trace"
+      refute dump =~ @trace_grant_canary, "the grant-admitted plaintext reached a model-call trace"
+      refute dump =~ @agent_email_canary
+      refute_vault_token(dump, "a vt_ token reached a model-call trace")
+    end
+
   end
 
   # ==========================================================================
