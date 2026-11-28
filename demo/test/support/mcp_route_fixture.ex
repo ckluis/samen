@@ -34,6 +34,7 @@ defmodule Demo.McpRoute.Domain do
     resource(Demo.McpRoute.Guarded)
     resource(Demo.McpRoute.Collide)
     resource(Demo.McpRoute.Dashed)
+    resource(Demo.McpRoute.Longname)
     resource(Demo.McpRoute.Twice)
     resource(Demo.McpRoute.Tenanted)
     resource(Demo.McpRoute.OtherTenant)
@@ -624,6 +625,43 @@ defmodule Demo.McpRoute.Dashed do
 
     routes do
       base("/line-items")
+      index(:read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:name, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read])
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule Demo.McpRoute.Longname do
+  @moduledoc "A resource whose JSON:API type makes a tool name longer than 64 characters."
+  use Ash.Resource,
+    domain: Demo.McpRoute.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Demo.HelpFixture.Ext, AshJsonApi.Resource]
+
+  ets do
+    private?(false)
+  end
+
+  json_api do
+    type("this_type_is_far_too_long_to_make_a_tool_name_within_sixty_four_characters")
+
+    routes do
+      base("/long")
       index(:read)
     end
   end

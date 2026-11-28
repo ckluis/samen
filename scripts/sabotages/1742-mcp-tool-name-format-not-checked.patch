@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP tool name that is not [a-z0-9_]{1,64} is published instead of omitted
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_names_test.exs
+# MUST_FAIL: RED: a name that is not [a-z0-9_]{1,64} is omitted with its reason and reported once
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 4b68537c..bb54d581 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -271,7 +271,7 @@ defmodule Samen.AI.Mcp.Tools do
+     |> Enum.map(&Map.put(&1, :attempt, &1.name))
+     |> then(fn named ->
+       counts = Enum.frequencies_by(named, & &1.name)
+-      Enum.map(named, fn c -> if counts[c.name] == 1 and c.name =~ @name_format, do: c, else: %{c | name: nil} end)
++      Enum.map(named, fn c -> if counts[c.name] == 1, do: c, else: %{c | name: nil} end)
+     end)
+   end
+ 
