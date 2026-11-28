@@ -1,0 +1,19 @@
+# SABOTAGE: A tool error carries the inspected reason as its hint
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a tool error carries the fixed hint, never the reason's detail
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index f0a75e39..33ac8549 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -76,7 +76,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     case result do
+       {:ok, data} -> seal(data, actor, help)
+-      {:error, error} -> failure(classify(error, spec), actor, help)
++      {:error, error} -> {:error, %{"code" => "service_unavailable", "hint" => inspect(error), "help" => help}}
+     end
+   end
+ 
