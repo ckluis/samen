@@ -73,6 +73,43 @@ defmodule Samen.AI.TraceCostTest do
     assert Trace.cost(call("model-a", 1, 1, 1)) == :unpriced
   end
 
+  test "RED: cost/2 never raises: an unrelated bad config value is ignored, a bad price config or a bad token count is a tagged error" do
+    prev = Application.get_env(:samen_core, Samen.AI.Trace)
+    on_exit(fn -> if prev, do: Application.put_env(:samen_core, Samen.AI.Trace, prev), else: Application.delete_env(:samen_core, Samen.AI.Trace) end)
+
+    # A bad retention window is not cost's business: the (valid) prices still price the call.
+    Application.put_env(:samen_core, Samen.AI.Trace, retention_days: 0, prices: @prices)
+    assert_raise ArgumentError, ~r/retention_days/, fn -> Trace.config!() end
+    assert {:ok, cost} = Trace.cost(call("model-a", 1_000_000, 0, 0))
+    assert Decimal.equal?(cost, 4)
+
+    # A bad price config is a tagged result, not a raise.
+    for bad <- ["free", [{"m", 1}], %{"model-a" => %{input_per_mtok: 4}}, %{m: 1}] do
+      Application.put_env(:samen_core, Samen.AI.Trace, prices: bad)
+      assert Trace.cost(call("model-a", 1, 1, 1)) == {:error, :invalid_prices}
+    end
+
+    # The same for prices handed in, including a rate that is not a number the arithmetic can take.
+    assert Trace.cost(call("model-a", 1, 1, 1), "free") == {:error, :invalid_prices}
+    nan = %{"model-a" => %{@prices["model-a"] | input_per_mtok: Decimal.new("NaN")}}
+    assert Trace.cost(call("model-a", 1, 1, 1), nan) == {:error, :invalid_prices}
+    assert Trace.cost(call("model-a", 1, 1, 1), %{"model-a" => %{@prices["model-a"] | input_per_mtok: 4}}) == {:error, :invalid_prices}
+
+    # A token count that is not a non-negative integer (a row with a nil count, say) is a tagged result.
+    for bad <- [nil, -1, 1.5, "7"] do
+      assert Trace.cost(call("model-a", bad, 0, 0), @prices) == {:error, :invalid_tokens}
+      assert Trace.cost(call("model-a", 0, bad, 0), @prices) == {:error, :invalid_tokens}
+      assert Trace.cost(call("model-a", 0, 0, bad), @prices) == {:error, :invalid_tokens}
+    end
+
+    assert Trace.cost(%{model: "model-a"}, @prices) == {:error, :invalid_tokens}
+    assert Trace.cost("junk", @prices) == :unpriced
+
+    # CONTROL: an unpriced model with a nil count is still just :unpriced, and a good call is priced.
+    assert Trace.cost(call("model-zzz", nil, nil, nil), @prices) == :unpriced
+    assert {:ok, _} = Trace.cost(call("model-a", 1, 1, 1), @prices)
+  end
+
   test "RED: a malformed price entry refuses at config time" do
     bad = [
       %{"m" => %{input_per_mtok: 4, cached_input_per_mtok: Decimal.new(1), output_per_mtok: Decimal.new(1)}},

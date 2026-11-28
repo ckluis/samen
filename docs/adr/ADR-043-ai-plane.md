@@ -307,7 +307,9 @@ reports no violation.
 
 **Cost.** `Samen.AI.Trace.cost/2` prices a call from `config :samen_core, Samen.AI.Trace, prices:
 %{"model-id" => %{input_per_mtok:, cached_input_per_mtok:, output_per_mtok:}}` (non-negative `Decimal`s per
-million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. A cost roll-up job and a viewer
+million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. It never raises: a bad price map is
+`{:error, :invalid_prices}`, a priced call whose counts are not non-negative integers is `{:error, :invalid_tokens}`, and
+only the `prices` key of the configuration is read. A cost roll-up job and a viewer
 are not part of this amendment.
 
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)

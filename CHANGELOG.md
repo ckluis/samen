@@ -34,7 +34,9 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
   for a `complete/2` or `embed/2` called on a provider variable or a `@behaviour Samen.AI.Provider` module anywhere but
   `Samen.AI.Chokepoint`.
 - **`Samen.AI.Trace.cost/2`** prices a call from `config :samen_core, Samen.AI.Trace, prices: %{"model-id" => %{input_per_mtok:,
-  cached_input_per_mtok:, output_per_mtok:}}`: `{:ok, Decimal}`, or `:unpriced` for a model with no entry (tokens are kept either way).
+  cached_input_per_mtok:, output_per_mtok:}}`: `{:ok, Decimal}`, or `:unpriced` for a model with no entry (tokens are kept either way). It never raises: a bad price map is
+  `{:error, :invalid_prices}`, a priced call with a nil or negative count is `{:error, :invalid_tokens}`, and a bad
+  `retention_days` is not read at all.
 - **Host action (hosts that mount `Samen.AI.Domain`).** Add the migration (`Samen.AI.ModelCall.Migration`, a two-line delegate) and
   set `config :samen_core, :samen_ai_model_call_repo, <App>.Repo`. Without them the host still gets the telemetry event and the
   span. See step C10 of [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md).

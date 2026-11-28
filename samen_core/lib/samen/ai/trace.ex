@@ -235,7 +235,7 @@ defmodule Samen.AI.Trace do
     Enum.each(prices, fn
       {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
         unless identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
-                 Enum.all?(Map.values(entry), &(match?(%Decimal{}, &1) and Decimal.compare(&1, 0) != :lt)) do
+                 Enum.all?(Map.values(entry), &(match?(%Decimal{coef: coef} when is_integer(coef), &1) and Decimal.compare(&1, 0) != :lt)) do
           bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
         end
 
@@ -249,29 +249,63 @@ defmodule Samen.AI.Trace do
   defp bad_prices!(why), do: raise(ArgumentError, "Samen.AI.Trace: prices: #{why}.")
 
   @doc """
-  The cost of one call, from `prices` (default: the configured ones): `{:ok, Decimal}` or `:unpriced`.
+  The cost of one call, from `prices` (default: the configured ones): `{:ok, Decimal}`, `:unpriced`, or a tagged
+  error. It never raises.
 
   `call` is any map with `:model` and the three token counts (`:input_tokens`, `:cached_input_tokens`,
   `:output_tokens`), such as an `ai_model_call` row. Each bucket is priced by its own per-million rate and
   the three are summed exactly with `Decimal`, never a float. A model with no price entry, or no model at
   all, is `:unpriced`: its tokens are still counted, and no cost is made up.
+
+  `{:error, :invalid_prices}`: the price map (configured or handed in) is not the shape `config!/1` accepts, or a
+  rate cannot be multiplied. `{:error, :invalid_tokens}`: a priced call whose three counts are not all
+  non-negative integers (a row with a nil count). Only the `prices` key of the configuration is read, so an
+  unrelated bad value there (a retention window outside 1..365) never reaches the cost.
   """
-  @spec cost(map(), map() | nil) :: {:ok, Decimal.t()} | :unpriced
+  @spec cost(term(), map() | nil) :: {:ok, Decimal.t()} | :unpriced | {:error, :invalid_prices | :invalid_tokens}
   def cost(call, prices \\ nil) do
-    prices = prices || config!().prices
+    prices = if is_nil(prices), do: configured_prices(), else: prices
 
-    case Map.get(prices, Map.get(call, :model)) do
-      %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o} ->
-        total =
-          [{call.input_tokens, i}, {call.cached_input_tokens, c}, {call.output_tokens, o}]
-          |> Enum.map(fn {tokens, rate} -> tokens |> Decimal.new() |> Decimal.mult(rate) |> Decimal.div(1_000_000) end)
-          |> Enum.reduce(&Decimal.add/2)
-
-        {:ok, total}
-
-      _ ->
-        :unpriced
+    with {:ok, prices} <- checked_prices(prices) do
+      case priced_entry(prices, call) do
+        nil -> :unpriced
+        entry -> price_call(call, entry)
+      end
     end
+  end
+
+  defp configured_prices do
+    :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:prices, %{})
+  rescue
+    _ -> :invalid
+  end
+
+  defp checked_prices(prices) do
+    validate_prices!(prices)
+    {:ok, prices}
+  rescue
+    _ in [ArgumentError, Decimal.Error] -> {:error, :invalid_prices}
+  end
+
+  defp priced_entry(prices, %{} = call), do: Map.get(prices, Map.get(call, :model))
+  defp priced_entry(_prices, _call), do: nil
+
+  defp price_call(call, %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o}) do
+    counts = [Map.get(call, :input_tokens), Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens)]
+
+    if Enum.all?(counts, &(is_integer(&1) and &1 >= 0)) do
+      total =
+        counts
+        |> Enum.zip([i, c, o])
+        |> Enum.map(fn {tokens, rate} -> tokens |> Decimal.new() |> Decimal.mult(rate) |> Decimal.div(1_000_000) end)
+        |> Enum.reduce(&Decimal.add/2)
+
+      {:ok, total}
+    else
+      {:error, :invalid_tokens}
+    end
+  rescue
+    Decimal.Error -> {:error, :invalid_prices}
   end
 
   @doc "The retention spec for `ai_model_call` (a `:delete` on `inserted_at`), for the window `config!/1` gives."

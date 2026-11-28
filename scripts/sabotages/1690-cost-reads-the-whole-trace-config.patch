@@ -1,0 +1,21 @@
+# SABOTAGE: cost/2 validates the whole trace configuration, so an unrelated bad value raises inside it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/model_call_cost_test.exs
+# MUST_FAIL: cost/2 never raises
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 827fc3e6..b51d462f 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -275,9 +275,7 @@ defmodule Samen.AI.Trace do
+   end
+ 
+   defp configured_prices do
+-    :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:prices, %{})
+-  rescue
+-    _ -> :invalid
++    config!().prices
+   end
+ 
+   defp checked_prices(prices) do
