@@ -1,0 +1,20 @@
+# SABOTAGE: A shown string that looks like a vault token is not masked, so the final scrub refuses the 
+#   whole page
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: the field is masked, the event is reported once, value-free, and the rest of the page is served
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..22b1ca3b 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -300,7 +300,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+   # A string carrying the vault sentinel anywhere is masked (a map with such a key, whole); `found` counts them.
+   defp scrub(value) when is_binary(value) do
+-    if VtSentinel.in_string?(value), do: {@mask, 1}, else: {value, 0}
++    if VtSentinel.in_string?(value) and value == :never, do: {@mask, 1}, else: {value, 0}
+   end
+ 
+   defp scrub(list) when is_list(list) do

@@ -51,7 +51,8 @@ defmodule Samen.AI.Mcp.Tools do
   The routes `vocabulary/1` left out, each as `%{name: name, reason: reason}`, sorted by name. The name is the one the
   tool would have had. `reason` is one of `:name` (not a usable, unique tool name), `:destination` (a related route
   whose destination is not served over the JSON:API or has no read action), `:primary_key`, `:argument_type`,
-  `:argument_name` (an argument named `id`, `limit` or `after`), `:page_shape` (a read that limits or offsets its own
+  `:argument_name` (an argument named `id`, `limit` or `after`), `:attribute_type` (a shown attribute no JSON value
+  comes from), `:attribute_name` (a shown attribute named `id` that is not the key), `:page_shape` (a read that limits or offsets its own
   rows, or has no page to serve), `:path`.
   """
   @type omission :: %{name: String.t(), reason: atom()}
@@ -162,7 +163,7 @@ defmodule Samen.AI.Mcp.Tools do
               {[Map.put(cand, :input, input) | tools], omitted}
 
             {:error, reason} ->
-              Failure.report(if(reason == :name, do: :mcp_tool_name, else: :mcp_unrepresentable_input), nil, reason)
+              report_omitted(reason)
               {tools, [%{name: cand.attempt, reason: reason} | omitted]}
           end
         end)
@@ -171,6 +172,9 @@ defmodule Samen.AI.Mcp.Tools do
     end
   end
 
+  defp report_omitted(:name), do: Failure.report(:mcp_tool_name, nil, :name)
+  defp report_omitted(reason), do: Failure.report(:mcp_unrepresentable_input, nil, reason)
+
   # A route is a tool only if it has a usable name, help can ever list it (its destination is served over the JSON:API
   # and has a read action) and its input is inside the closed type table.
   defp representable(%{name: nil}), do: {:error, :name}
@@ -178,6 +182,7 @@ defmodule Samen.AI.Mcp.Tools do
   defp representable(cand) do
     with :ok <- destination(cand),
          :ok <- page_shape(cand),
+         :ok <- projectable(cand),
          do: Schema.input(cand.route, cand.action, resource: cand.resource)
   end
 
@@ -194,6 +199,15 @@ defmodule Samen.AI.Mcp.Tools do
       _ -> {:error, :destination}
     end
   end
+
+  # Every row the tool returns must be representable: the resource it reads (`:rows`), or for a related route the
+  # destination's rows, and for a relationship route the destination's identifiers.
+  defp projectable(%{route: %{type: :relationship}} = cand), do: cand |> destination_resource() |> Schema.projectable(:ids)
+  defp projectable(%{route: %{type: :get_related}} = cand), do: cand |> destination_resource() |> Schema.projectable(:rows)
+  defp projectable(cand), do: Schema.projectable(cand.resource, :rows)
+
+  defp destination_resource(%{resource: resource, route: %{relationship: name}}),
+    do: Ash.Resource.Info.public_relationship(resource, name).destination
 
   # A read that limits or offsets its own rows (a preparation, a `build(limit: …)`) cannot be paged by a keyset cursor
   # without serving other rows than the JSON:API serves: such a tool is not representable. The probe builds the query

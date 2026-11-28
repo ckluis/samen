@@ -1,0 +1,18 @@
+# SABOTAGE: A field the caller may not read is put through the type like a value, so the row call fails
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: a forbidden field is left out of the row, not served as a value
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..8b2b1e2b 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -290,7 +290,6 @@ defmodule Samen.AI.Mcp.Call do
+   end
+ 
+   defp put_clear(acc, hits, _attr, %Ash.NotLoaded{}), do: {acc, hits}
+-  defp put_clear(acc, hits, _attr, %Ash.ForbiddenField{}), do: {acc, hits}
+ 
+   defp put_clear(acc, hits, attr, value) do
+     {:ok, dumped} = Ash.Type.dump_to_embedded(attr.type, value, attr.constraints || [])

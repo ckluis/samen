@@ -1,0 +1,20 @@
+# SABOTAGE: The final metadata scrub of a generated MCP call result scrubs an empty payload instead of the 
+#   result
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: an id that looks like a vault token cannot be served
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..f762ac85 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -337,7 +337,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+   # The assembled result passes the `:mcp` metadata scrub: a stray vault token or struct anywhere refuses it.
+   defp seal(data, actor, help) do
+-    case Chokepoint.seal(:mcp, [], meta: %{payload: data}) do
++    case Chokepoint.seal(:mcp, [], meta: %{payload: %{}}) do
+       {:ok, _sealed} -> {:ok, data}
+       {:error, _} ->
+         Failure.report(:mcp_seal_refused, nil, :scrub)

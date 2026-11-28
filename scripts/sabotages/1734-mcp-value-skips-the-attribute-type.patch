@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP row puts a shown value on the wire without going through its attribute's Ash 
+#   type
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: a case-insensitive string, date, datetime, decimal, atom and list are served as JSON values
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..6b1d1ed0 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -293,7 +293,7 @@ defmodule Samen.AI.Mcp.Call do
+   defp put_clear(acc, hits, _attr, %Ash.ForbiddenField{}), do: {acc, hits}
+ 
+   defp put_clear(acc, hits, attr, value) do
+-    {:ok, dumped} = Ash.Type.dump_to_embedded(attr.type, value, attr.constraints || [])
++    {:ok, dumped} = {:ok, value}
+     {wire, found} = dumped |> native() |> scrub()
+     {Map.put(acc, to_string(attr.name), wire), hits + found}
+   end

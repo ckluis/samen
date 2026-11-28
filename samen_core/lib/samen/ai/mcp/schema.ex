@@ -83,6 +83,37 @@ defmodule Samen.AI.Mcp.Schema do
     end
   end
 
+  @doc """
+  Can a row of `resource` be put on the wire? `:rows` is a record projected to `id` plus its shown attributes
+  (`Samen.Api.Help.shown_attributes/1`): every shown attribute that is not vault-routed must have a type a JSON value
+  comes from (the input type table, or any atom), and none may be named `id` unless it is the primary key. `:ids` is the
+  identifiers of a relationship route: the primary key alone. `{:error, reason}`: `:attribute_type`,
+  `:attribute_name` or `:primary_key`.
+  """
+  @spec projectable(module(), :rows | :ids) :: :ok | {:error, :attribute_type | :attribute_name | :primary_key}
+  def projectable(resource, mode) do
+    with {:ok, _pk} <- key_property(resource), do: shown_ok(resource, mode)
+  end
+
+  defp shown_ok(_resource, :ids), do: :ok
+
+  defp shown_ok(resource, :rows) do
+    {:ok, pk} = primary_key(resource)
+
+    shown =
+      resource |> Samen.Api.Help.shown_attributes() |> Enum.reject(&Samen.Pii.Info.vault_routed?(resource, &1.name))
+
+    cond do
+      Enum.any?(shown, &(&1.name == :id and pk.name != :id)) -> {:error, :attribute_name}
+      Enum.all?(shown, &wire_type?(&1.type, &1.constraints || [])) -> :ok
+      true -> {:error, :attribute_type}
+    end
+  end
+
+  defp wire_type?(type, constraints) do
+    Ash.Type.get_type(type) == Ash.Type.Atom or match?({:ok, _}, type_schema(type, constraints))
+  end
+
   @doc "The single primary key attribute of `resource`, or `:error` (a composite key has no one cursor)."
   @spec primary_key(module()) :: {:ok, struct()} | :error
   def primary_key(resource) do

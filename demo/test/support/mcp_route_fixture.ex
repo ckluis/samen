@@ -819,3 +819,114 @@ defmodule Demo.McpRoute.Router do
   @moduledoc "The JSON:API router over `Demo.McpRoute.Domain`."
   use AshJsonApi.Router, domains: [Demo.McpRoute.Domain], prefix: "/mr"
 end
+
+defmodule Demo.McpToken.Domain do
+  @moduledoc "A domain whose one resource has a string primary key (an id can carry what looks like a vault token)."
+  use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+  resources do
+    resource(Demo.McpToken.Coded)
+  end
+
+  @doc "The scope family of this domain's resources."
+  def samen_api_family, do: "mcptk"
+end
+
+defmodule Demo.McpToken.Coded do
+  @moduledoc "A readable resource keyed by a string: an id that looks like a vault token cannot be masked, so the seal refuses the page."
+  use Ash.Resource,
+    domain: Demo.McpToken.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Demo.HelpFixture.Ext, AshJsonApi.Resource]
+
+  ets do
+    private?(false)
+  end
+
+  json_api do
+    type("coded")
+
+    routes do
+      base("/coded")
+      index(:read)
+    end
+  end
+
+  attributes do
+    attribute(:code, :string, primary_key?: true, allow_nil?: false, public?: true)
+  end
+
+  actions do
+    defaults([:read])
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule Demo.McpToken.Router do
+  @moduledoc "The JSON:API router over `Demo.McpToken.Domain`."
+  use AshJsonApi.Router, domains: [Demo.McpToken.Domain], prefix: "/mt"
+end
+
+defmodule Demo.McpText.Domain do
+  @moduledoc "A domain whose one resource has an action argument whose description carries what looks like a vault token."
+  use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+  resources do
+    resource(Demo.McpText.Described)
+  end
+
+  @doc "The scope family of this domain's resources."
+  def samen_api_family, do: "mctx"
+end
+
+defmodule Demo.McpText.Described do
+  @moduledoc "A read whose argument description is token-shaped: the tool list that would publish it is refused whole."
+  use Ash.Resource,
+    primary_read_warning?: false,
+    domain: Demo.McpText.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Demo.HelpFixture.Ext, AshJsonApi.Resource]
+
+  ets do
+    private?(false)
+  end
+
+  json_api do
+    type("described")
+
+    routes do
+      base("/described")
+      index(:read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:name, :string, public?: true)
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      argument(:q, :string, public?: true, description: "Match this, e.g. vt_0123456789abcdef0123456789abcdef")
+    end
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule Demo.McpText.Router do
+  @moduledoc "The JSON:API router over `Demo.McpText.Domain`."
+  use AshJsonApi.Router, domains: [Demo.McpText.Domain], prefix: "/mx2"
+end

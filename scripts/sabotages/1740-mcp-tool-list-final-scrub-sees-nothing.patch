@@ -1,0 +1,20 @@
+# SABOTAGE: The final metadata scrub of the generated MCP tool list scrubs an empty payload instead of the 
+#   entries
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: a tool list whose entry carries a vault token is refused whole
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 4b68537c..3dcd3d3c 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -88,7 +88,7 @@ defmodule Samen.AI.Mcp.Tools do
+           describe(spec, entry)
+         end
+ 
+-      with {:ok, _sealed} <- Chokepoint.seal(:mcp, [], meta: %{payload: entries}), do: {:ok, entries}
++      with {:ok, _sealed} <- Chokepoint.seal(:mcp, [], meta: %{payload: []}), do: {:ok, entries}
+     end
+   end
+ 

@@ -21,6 +21,7 @@ defmodule Samen.AI.Mcp.Call do
   """
 
   alias Samen.AI.Chokepoint
+  alias Samen.AI.VtSentinel
   alias Samen.AI.Mcp.{Schema, Tools}
   alias Samen.Api.Help
   alias Samen.Api.Help.ErrorHints
@@ -257,14 +258,16 @@ defmodule Samen.AI.Mcp.Call do
 
   defp identifiers(records, resource) do
     {:ok, pk} = Schema.primary_key(resource)
-    {:ok, Enum.map(records, &%{"id" => to_wire(Map.get(&1, pk.name))})}
+    {:ok, Enum.map(records, &%{"id" => native(Map.get(&1, pk.name))})}
   end
 
-  # `id` plus the shown attributes. Vault-routed values come only from the `:mcp` seal; every other value is a plain
-  # JSON value or the call is refused.
+  # `id` (the primary key) plus the shown attributes. Vault-routed values come only from the `:mcp` seal; every other
+  # value goes through its attribute's Ash type to a JSON-safe value. A shown string that looks like a vault token is
+  # replaced by the mask on its own and the event reported once for the page, value-free; the rest of the page is served.
   defp project(records, resource, actor) do
     pii = Enum.map(Info.pii_attributes(resource), & &1.name)
     shown = Help.shown_attributes(resource)
+    {:ok, pk} = Schema.primary_key(resource)
 
     with {:ok, payload} <- Chokepoint.seal(:mcp, [], actor: actor, bindings: [{records, resource}]) do
       sealed =
@@ -272,42 +275,73 @@ defmodule Samen.AI.Mcp.Call do
           do: List.duplicate(%{}, length(records)),
           else: payload.segments |> Enum.chunk_every(length(pii)) |> Enum.map(&Map.new(Enum.zip(pii, &1)))
 
-      rows =
-        for {record, sealed_row} <- Enum.zip(records, sealed) do
-          Enum.reduce(shown, %{"id" => to_wire(Map.get(record, :id))}, fn attr, acc ->
+      {rows, hits} =
+        Enum.map_reduce(Enum.zip(records, sealed), 0, fn {record, sealed_row}, hits ->
+          Enum.reduce(shown, {%{"id" => native(Map.get(record, pk.name))}, hits}, fn attr, {acc, hits} ->
             if Info.vault_routed?(resource, attr.name),
-              do: Map.put(acc, to_string(attr.name), Map.get(sealed_row, attr.name, @mask)),
-              else: put_clear(acc, attr.name, Map.get(record, attr.name))
+              do: {Map.put(acc, to_string(attr.name), Map.get(sealed_row, attr.name, @mask)), hits},
+              else: put_clear(acc, hits, attr, Map.get(record, attr.name))
           end)
-        end
+        end)
 
+      if hits > 0, do: Failure.report(:mcp_vault_token_shown, nil, :token_shaped_value)
       {:ok, rows}
     end
   end
 
-  defp put_clear(acc, _name, %Ash.NotLoaded{}), do: acc
-  defp put_clear(acc, _name, %Ash.ForbiddenField{}), do: acc
-  defp put_clear(acc, name, value), do: Map.put(acc, to_string(name), to_wire(value))
+  defp put_clear(acc, hits, _attr, %Ash.NotLoaded{}), do: {acc, hits}
+  defp put_clear(acc, hits, _attr, %Ash.ForbiddenField{}), do: {acc, hits}
 
-  defp to_wire(%Samen.Masked{}), do: @mask
-  defp to_wire(%Ash.ForbiddenField{}), do: @mask
-  defp to_wire(value) when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value), do: value
-  defp to_wire(value) when is_atom(value), do: Atom.to_string(value)
-  defp to_wire(%Date{} = v), do: Date.to_iso8601(v)
-  defp to_wire(%Time{} = v), do: Time.to_iso8601(v)
-  defp to_wire(%DateTime{} = v), do: DateTime.to_iso8601(v)
-  defp to_wire(%NaiveDateTime{} = v), do: NaiveDateTime.to_iso8601(v)
-  defp to_wire(%Decimal{} = v), do: Decimal.to_string(v)
-  defp to_wire(list) when is_list(list), do: Enum.map(list, &to_wire/1)
-  defp to_wire(%_{} = struct), do: raise(ArgumentError, "unrenderable value #{inspect(struct.__struct__)}")
-  defp to_wire(%{} = map), do: Map.new(map, fn {k, v} -> {to_string(k), to_wire(v)} end)
-  defp to_wire(other), do: raise(ArgumentError, "unrenderable value #{inspect(other)}")
+  defp put_clear(acc, hits, attr, value) do
+    {:ok, dumped} = Ash.Type.dump_to_embedded(attr.type, value, attr.constraints || [])
+    {wire, found} = dumped |> native() |> scrub()
+    {Map.put(acc, to_string(attr.name), wire), hits + found}
+  end
+
+  # A string carrying the vault sentinel anywhere is masked (a map with such a key, whole); `found` counts them.
+  defp scrub(value) when is_binary(value) do
+    if VtSentinel.in_string?(value), do: {@mask, 1}, else: {value, 0}
+  end
+
+  defp scrub(list) when is_list(list) do
+    {items, found} = Enum.map_reduce(list, 0, fn item, n -> with {wire, m} <- scrub(item), do: {wire, n + m} end)
+    {items, found}
+  end
+
+  defp scrub(map) when is_map(map) do
+    if Enum.any?(Map.keys(map), &(is_binary(&1) and VtSentinel.in_string?(&1))) do
+      {@mask, 1}
+    else
+      {pairs, found} = Enum.map_reduce(map, 0, fn {k, v}, n -> with {wire, m} <- scrub(v), do: {{k, wire}, n + m} end)
+      {Map.new(pairs), found}
+    end
+  end
+
+  defp scrub(other), do: {other, 0}
+
+  # A dumped value as plain JSON data. The vocabulary admits only types that dump to these; anything else raises
+  # and the call answers `service_unavailable` (never reached for a published tool).
+  defp native(%Samen.Masked{}), do: @mask
+  defp native(%Ash.ForbiddenField{}), do: @mask
+  defp native(value) when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value), do: value
+  defp native(value) when is_atom(value), do: Atom.to_string(value)
+  defp native(%Date{} = v), do: Date.to_iso8601(v)
+  defp native(%Time{} = v), do: Time.to_iso8601(v)
+  defp native(%DateTime{} = v), do: DateTime.to_iso8601(v)
+  defp native(%NaiveDateTime{} = v), do: NaiveDateTime.to_iso8601(v)
+  defp native(%Decimal{} = v), do: Decimal.to_string(v)
+  defp native(list) when is_list(list), do: Enum.map(list, &native/1)
+  defp native(%_{} = struct), do: raise(ArgumentError, "unrenderable value #{inspect(struct.__struct__)}")
+  defp native(%{} = map), do: Map.new(map, fn {k, v} -> {to_string(k), native(v)} end)
+  defp native(other), do: raise(ArgumentError, "unrenderable value #{inspect(other)}")
 
   # The assembled result passes the `:mcp` metadata scrub: a stray vault token or struct anywhere refuses it.
   defp seal(data, actor, help) do
     case Chokepoint.seal(:mcp, [], meta: %{payload: data}) do
       {:ok, _sealed} -> {:ok, data}
-      {:error, _} -> failure(:generic, actor, help)
+      {:error, _} ->
+        Failure.report(:mcp_seal_refused, nil, :scrub)
+        failure(:generic, actor, help)
     end
   end
 
