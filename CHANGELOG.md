@@ -11,6 +11,51 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: an API key's scopes are enforced, and a key with no scopes is refused
+
+- **A key acts with the lower of its scopes and its role.** Every resource exposed over JSON:API (it carries
+  `AshJsonApi.Resource`) gets a policy added FIRST by `Samen.Transformers.ApiKeyScopePolicy`, so a `bypass` the resource
+  declares cannot skip it: `policy Samen.Policy.ApiKeyScopeRefused do forbid_if always() end`. The condition is true only
+  for a key request whose scopes do not permit the action, so that request is answered with the API's ordinary 403, and for
+  every other request the policy does not apply. It never authorizes: the resource's own policies alone decide whether an
+  action is allowed, an action none of them covers stays forbidden, and a key can do what both its scopes and those policies
+  allow. A resource with `AshJsonApi.Resource` and no `Ash.Policy.Authorizer` no longer compiles. A signed-in person, a system
+  actor and any actor with no `:api_key` are not affected. A host with no JSON:API (pawchart) is unchanged; its MCP endpoint
+  builds an actor with no `api_key` map, so scopes are not enforced there.
+- **The scope grammar.** A scope key is `"all"`, `"<family>"` or `"<family>.<type>"` (atoms or strings), its value a list of
+  `"read"` and `"write"`. The family is the underscored last segment of the resource's domain (`Demo.Crm` is `crm`,
+  `Driftwood.Freight` is `freight`), or what the domain's `samen_api_family/0` returns; the type is the resource's JSON:API
+  type (`contact`, `driver`). A read action needs `read`; a create, update, destroy or generic action needs `write`, and an
+  update or destroy by id reads the row first, so it needs `read` as well. `Samen.Scope.ApiKey.permits?/4` is the predicate.
+  An empty scope map authorizes nothing.
+- **A key that already holds scopes acts within them.** Before, the scopes of a key were stored and never consulted, so it acted
+  on its minter's role alone. The API-keys page used to tick `read` only by default, so a key minted there with that default
+  reads and no longer writes until it is re-minted. A write route that reads the row before it writes
+  (an update or destroy by id) needs both `read` and `write`.
+- **Minting a key with no scopes is refused.** `Samen.Web.Settings.ApiKeys.mint/3` returns `{:error, :no_scopes}` when the
+  requested scopes, after the trim to the minter's role (a viewer's `write` is dropped), leave none, and the API-keys page
+  says "Choose at least one scope". Scopes may now be a family or `family.type`, not only `all`.
+- **The scopes a key is created with are checked.** The `ApiKey` resource's own `:create` refuses an empty scope map and any
+  scope key or value outside the grammar (`Samen.Scope.ApiKey.Grammar`: lowercase names, one optional dot, `read` and
+  `write`). The resource cannot know a host's router, so `Samen.Web.Settings.ApiKeys.mint/3` also refuses a family or
+  `family.type` the app does not expose over JSON:API, returning `{:error, {:invalid_scopes, reason}}` (`known_scopes:`
+  overrides the families it derives from the app's domains). A domain whose `samen_api_family/0` returns a name containing a
+  dot makes its JSON:API resources fail to compile, because `family.type` is split on the dot.
+- **`mix samen.gen.api_key_scopes`** writes the data migration for keys that already exist with empty scopes: an owner,
+  admin or member key gets `{"all": ["read", "write"]}`, a viewer key `{"all": ["read"]}` (what their minter's role already
+  allowed), in batches of 5,000 rows. A key with scopes, or with no known role, is not touched; the statements only match
+  rows that are still empty, so a second run changes nothing and the generator itself skips a table a migration already
+  backfills. Committed for demo, driftwood (both key tables), pawchart and samen_web.
+- **Upgrading a host.** (1) Run `mix samen.gen.api_key_scopes` in the app and commit the migration; (2) run
+  `mix ecto.migrate`, before or with the deploy; (3) re-mint any key that should be narrower or wider than its
+  minter's role allows, including a key minted with the page's former default of `read` only that needs to write; (4) a script or test that creates a key with `%{}` scopes now gets an error: give it
+  `%{"all" => ["read"]}` or the family it uses (`%{"crm" => ["read"]}`); (5) a resource of your own with
+  `extensions: [AshJsonApi.Resource]` needs `authorizers: [Ash.Policy.Authorizer]`.
+- Proven by `api_key_scope_enforcement_test.exs` in demo and driftwood (through the real router and key plug, with a fixture
+  domain for the write route and a `bypass`), the guards `api_key_scope_guard_test.exs` in demo, driftwood, pawchart and
+  samen_core, `scope_api_key_permits_test.exs`, `api_key_scopes_gen_test.exs` (the migration run against a scratch database),
+  and sabotages 1584, 1586 to 1592, 1594 to 1601 and 1603 to 1611. ADR-029 records the amendment.
+
 ### Fixed: the flag-taking mix tasks refuse an unknown flag
 
 - **A guessed or misspelled flag on a generator or verifier is refused, not dropped.** The generated `AGENTS.md` says every
