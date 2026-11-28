@@ -1,0 +1,19 @@
+# SABOTAGE: The keyset cursor carries more than the id
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a keyset cursor carries only the id
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index f0a75e39..489aef08 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -192,7 +192,7 @@ defmodule Samen.AI.Mcp.Call do
+     {shown, rest} = Enum.split(rows, limit)
+ 
+     with {:ok, projected} <- project_fun.(shown) do
+-      next = if rest == [], do: nil, else: shown |> List.last() |> Map.fetch!(pk.name) |> to_string()
++      next = if rest == [], do: nil, else: shown |> List.last() |> Map.fetch!(pk.name) |> to_string() |> Kernel.<>(".vt_" <> String.duplicate("a", 32))
+       {:ok, %{"data" => projected, "page" => %{"more" => rest != [], "next" => next}}}
+     end
+   end
