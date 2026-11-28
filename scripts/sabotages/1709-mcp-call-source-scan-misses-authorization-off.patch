@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP call path reads with authorization off and the source scan flags it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_call_source_scan_test.exs
+# MUST_FAIL: RED: no file of the MCP call path reads with authorize?: false
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index f0a75e39..d7d73523 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -182,7 +182,7 @@ defmodule Samen.AI.Mcp.Call do
+   end
+ 
+   defp read_all(query, actor, spec),
+-    do: Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
++    do: Ash.read(query, actor: actor, authorize?: false, domain: spec.domain, page: false)
+ 
+   defp read_one(query, actor, spec),
+     do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
