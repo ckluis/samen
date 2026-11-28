@@ -27,7 +27,8 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
   fields. It is written after the call returns, best-effort, only when `config :samen_core, :samen_ai_model_call_repo` names the
   host's repo; unset, the telemetry and the span are still emitted and no row exists. A failing write never changes the call's
   result, and a call made inside a database transaction is traced by event and span and writes no row
-  (`[:samen, :ai, :model_call, :row_skipped]` counts each one). Reads are org-scoped and need an admin. Rows are deleted by the retention sweep after `config :samen_core,
+  (`[:samen, :ai, :model_call, :row_skipped]` counts each one). Reads are org-scoped and need an admin; the
+  resource is declared `internal: true` (`Samen.Info.internal?/1`), so the MCP `browse` tool neither lists nor reads it. Rows are deleted by the retention sweep after `config :samen_core,
   Samen.AI.Trace, retention_days: n` (default 30; boot raises outside 1..365).
 - **A provider callback outside the chokepoint is detected.** `Samen.AI.ProviderCallbackBypassProbeTest` scans every app's `lib/`
   for a `complete/2` or `embed/2` called on a provider variable or a `@behaviour Samen.AI.Provider` module anywhere but

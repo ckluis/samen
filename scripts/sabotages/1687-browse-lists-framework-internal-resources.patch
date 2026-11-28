@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP browse tool lists and reads framework-internal resources
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_test.exs
+# MUST_FAIL: a member token's browse cannot see ai_model_call
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index e643e70a..5142081a 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -591,7 +591,7 @@ defmodule Samen.AI.Mcp do
+     end
+   end
+ 
+-  defp browsable(resources), do: Enum.reject(resources, &internal?/1)
++  defp browsable(resources), do: resources
+ 
+   defp internal?(resource) do
+     Samen.Info.internal?(resource)

@@ -121,6 +121,45 @@ defmodule Samen.AI.McpTest do
     end
   end
 
+  describe "browse — framework-internal resources (`internal: true`) are neither listed nor readable" do
+    test "RED: a member token's browse cannot see ai_model_call; CONTROL: an admin reads the row through the resource's own read action" do
+      org = Ash.UUID.generate()
+
+      Samen.AI.ModelCall
+      |> Ash.Changeset.for_create(:record, %{org_id: org, kind: :complete, outcome: :ok, latency_ms: 1, simulated: true})
+      # authz-scope: test setup writes the row the browse tool must not reach.
+      |> Ash.create!(authorize?: false)
+
+      member = scope(org)
+      admin = %{id: Ash.UUID.generate(), org_id: org, role: :admin, plane: :tenant}
+
+      # CONTROL: the row exists and an admin reads it through the resource's read action (policy: admin + org).
+      assert [%{org_id: ^org}] = Ash.read!(Samen.AI.ModelCall, actor: admin)
+      assert {:error, %Ash.Error.Forbidden{}} = Ash.read(Samen.AI.ModelCall, actor: member.actor)
+      assert Samen.Info.internal?(Samen.AI.ModelCall)
+      refute Samen.Info.internal?(Document)
+
+      for browse_opts <- [
+            [resources: [Document, Samen.AI.ModelCall], repo: TestRepo],
+            [domains: [Samen.AI.Domain, SamenCore.Support.ApprovalsFixture], repo: TestRepo]
+          ] do
+        # Records: the table name and the module name both answer unknown_resource.
+        for ref <- ["ai_model_call", "Samen.AI.ModelCall"] do
+          assert {:error, {:unknown_resource, ^ref}} = Mcp.browse(member, %{"resource" => ref}, browse_opts)
+        end
+
+        # Catalog: not listed.
+        assert {:ok, %{"schema" => %{"tables" => tables}}} = Mcp.browse(member, %{}, browse_opts)
+        names = Enum.map(tables, & &1["table_name"])
+        refute "ai_model_call" in names
+        assert "apd_document" in names or "ai_prompt" in names, "non-vacuous: the catalogue listed something"
+      end
+
+      # CONTROL: an ordinary resource of the same domain list is browsable.
+      assert {:ok, %{"kind" => "records"}} = Mcp.browse(member, %{"resource" => "apd_document"}, opts())
+    end
+  end
+
   describe "browse — meaning in the catalogue (ADR-043 §8a)" do
     test "the browse catalogue payload carries the described fixture and is still sealed" do
       mod = SamenCore.Support.MeaningFixture.described!()

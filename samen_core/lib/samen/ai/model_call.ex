@@ -20,7 +20,8 @@ defmodule Samen.AI.ModelCall do
   Kernel-only writes: `Samen.AI.Trace` creates a row through `:record` after the call returns,
   best-effort and only when `config :samen_core, :samen_ai_model_call_repo` names the host's
   repo; the daily retention sweep destroys. Reads are org-scoped (`Samen.Policy.OrgScope`) and
-  need an admin (`Samen.Policy.RoleAtLeast`).
+  need an admin (`Samen.Policy.RoleAtLeast`). The resource is `internal: true` (`Samen.Info.internal?/1`), so the
+  MCP `browse` tool, which reads with authorization off, lists no such resource and reads none.
 
   ## Billing
 
@@ -34,6 +35,7 @@ defmodule Samen.AI.ModelCall do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "sam",
+    internal: true,
     keyset_sort: :inserted_at
 
   resource do

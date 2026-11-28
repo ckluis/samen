@@ -284,6 +284,11 @@ the span are still emitted and no row exists. The per-turn token log (`Samen.AI.
 ADR-047 §6) stays the billing source; a trace row is a separate record of the same call and is
 not deduplicated against it. It is not usage metering (ADR-051).
 
+**Who reads rows.** Reads through the resource's own read action are org-scoped and need an admin
+(`Samen.Policy.RoleAtLeast`). The resource is declared `use Samen.Resource, internal: true` (the `samen` section's
+`internal` option, `Samen.Info.internal?/1`): a framework-internal resource is kernel-written and admin-read, and the
+MCP `browse` tool, which reads with authorization off over an org filter, lists no such resource and reads none.
+
 **A caller's transaction.** The row write never touches a caller's open transaction: a failed INSERT would abort
 it, and a row written in it would vanish with a rollback. When the store repo is in a transaction on the calling
 process (`repo.in_transaction?()`), a call is traced by event and span and writes no row, and

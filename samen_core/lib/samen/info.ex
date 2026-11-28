@@ -71,6 +71,16 @@ defmodule Samen.Info do
   end
 
   @doc """
+  Is the resource framework-internal (`use Samen.Resource, internal: true`)? Such a resource is kernel-written and
+  admin-read through its own policies, so the MCP `browse` tool (which reads with authorization off over an org
+  filter) never lists or reads it. `false` for every other resource.
+  """
+  @spec internal?(Spark.Dsl.t() | module()) :: boolean()
+  def internal?(resource) do
+    Spark.Dsl.Extension.get_opt(resource, [:samen], :internal, false) == true
+  end
+
+  @doc """
   The logical attribute the resource's default keyset list page sorts by, or `nil`
   (`id`-only) — the `samen` section's `keyset_sort` (ARCH-4, `Samen.Indexing`).
   """

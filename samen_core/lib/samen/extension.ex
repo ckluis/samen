@@ -111,6 +111,16 @@ defmodule Samen.Extension do
                 "reconstruction; CMS content, §6.5). `:full_diff` is refused " <>
                 "substrate-wide (it forces `require_atomic? false`)."
           ],
+          internal: [
+            type: :boolean,
+            required: false,
+            default: false,
+            doc:
+              "When true, the resource is framework-internal: the kernel writes it and an admin reads it " <>
+                "through its own read action's policy, so it is never offered to a surface that reads with " <>
+                "authorization off over a plain org filter (the MCP `browse` tool lists no such resource " <>
+                "and reads none). Usually set via `use Samen.Resource, internal: true`."
+          ],
           keyset_sort: [
             type: :atom,
             required: false,

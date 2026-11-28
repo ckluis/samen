@@ -191,7 +191,8 @@ defmodule Samen.AI.Catalog do
   verifiers gets grounding for free — no new authored line.
 
   Override with `:domains` (a list of domain modules) or `:resources` (resource
-  modules directly) in `opts`.
+  modules directly) in `opts`. `exclude_internal: true` leaves out the resources declared
+  `internal: true` (the MCP `browse` tool passes it).
 
   T66-F4 fix-round (delta-verifier finding): degrades to `%{"tables" => []}`
   rather than raising if RESOLVING the resource list itself fails (a malformed
@@ -222,10 +223,21 @@ defmodule Samen.AI.Catalog do
   end
 
   defp resources(opts) do
-    case Keyword.get(opts, :resources) do
-      list when is_list(list) -> list
-      _ -> opts |> domains() |> Samen.Catalog.resource_modules()
-    end
+    all =
+      case Keyword.get(opts, :resources) do
+        list when is_list(list) -> list
+        _ -> opts |> domains() |> Samen.Catalog.resource_modules()
+      end
+
+    # `exclude_internal: true` (the MCP `browse` tool): leave out the resources declared `internal: true`.
+    if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
+  end
+
+  # A malformed entry is not internal: `dict/1` degrades it to an absent table on its own.
+  defp internal?(resource) do
+    Samen.Info.internal?(resource)
+  rescue
+    _ -> false
   end
 
   defp domains(opts) do
