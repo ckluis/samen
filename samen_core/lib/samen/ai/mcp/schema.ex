@@ -7,17 +7,17 @@ defmodule Samen.AI.Mcp.Schema do
 
   | Ash type | JSON Schema |
   |---|---|
-  | string, ci_string | `string` (`maxLength` from a `max_length` constraint) |
+  | string, ci_string | `string` (`maxLength` from a `max_length` constraint, else 1024) |
   | uuid, uuid_v7 | `string`, `format: uuid` |
   | integer | `integer` (`minimum` / `maximum` from constraints) |
   | float | `number` |
-  | decimal | `string` |
+  | decimal | `string` (`maxLength` 1024) |
   | boolean | `boolean` |
   | date | `string`, `format: date` |
   | datetime types | `string`, `format: date-time` |
   | time | `string`, `format: time` |
   | atom with `one_of`, `Ash.Type.Enum` | `string`, `enum` |
-  | `{:array, t}` | `array` of `t` |
+  | `{:array, t}` | `array` of `t` (`maxItems` 100) |
 
   The object it describes has `additionalProperties: false`: `id` (a `get` or relationship route), the public
   arguments of the read action (required when the argument is not nullable), and for a list `limit` and `after`.
@@ -27,6 +27,9 @@ defmodule Samen.AI.Mcp.Schema do
 
   @default_limit 50
   @max_limit 200
+  @default_max_length 1024
+  @default_max_items 100
+  @max_cursor_length 255
   @list_routes [:index, :get_related, :relationship]
   @id_routes [:get, :get_related, :relationship]
 
@@ -191,6 +194,7 @@ defmodule Samen.AI.Mcp.Schema do
         },
         "after" => %{
           "type" => "string",
+          "maxLength" => @max_cursor_length,
           "description" => "The `next` value of the previous page; omit it for the first page."
         }
       }
@@ -225,7 +229,7 @@ defmodule Samen.AI.Mcp.Schema do
 
   defp type_schema({:array, inner}, constraints) do
     with {:ok, items} <- type_schema(inner, Keyword.get(constraints, :items, [])) do
-      {:ok, %{"type" => "array", "items" => items}}
+      {:ok, %{"type" => "array", "items" => items, "maxItems" => @default_max_items}}
     end
   end
 
@@ -250,7 +254,7 @@ defmodule Samen.AI.Mcp.Schema do
   defp scalar(Ash.Type.UUIDv7, _c), do: {:ok, %{"type" => "string", "format" => "uuid"}}
   defp scalar(Ash.Type.Integer, c), do: {:ok, bounded_integer(c)}
   defp scalar(Ash.Type.Float, _c), do: {:ok, %{"type" => "number"}}
-  defp scalar(Ash.Type.Decimal, _c), do: {:ok, %{"type" => "string"}}
+  defp scalar(Ash.Type.Decimal, _c), do: {:ok, %{"type" => "string", "maxLength" => @default_max_length}}
   defp scalar(Ash.Type.Boolean, _c), do: {:ok, %{"type" => "boolean"}}
   defp scalar(Ash.Type.Date, _c), do: {:ok, %{"type" => "string", "format" => "date"}}
   defp scalar(Ash.Type.Time, _c), do: {:ok, %{"type" => "string", "format" => "time"}}
@@ -270,7 +274,7 @@ defmodule Samen.AI.Mcp.Schema do
   defp bounded_string(c) do
     case Keyword.get(c, :max_length) do
       n when is_integer(n) and n > 0 -> %{"type" => "string", "maxLength" => n}
-      _ -> %{"type" => "string"}
+      _ -> %{"type" => "string", "maxLength" => @default_max_length}
     end
   end
 
@@ -301,7 +305,9 @@ defmodule Samen.AI.Mcp.Schema do
 
   defp value_ok?(%{"type" => "number"}, value), do: is_number(value)
   defp value_ok?(%{"type" => "boolean"}, value), do: is_boolean(value)
-  defp value_ok?(%{"type" => "array", "items" => items}, value) when is_list(value), do: Enum.all?(value, &value_ok?(items, &1))
+  defp value_ok?(%{"type" => "array", "items" => items} = schema, value) when is_list(value) do
+    length(value) <= Map.get(schema, "maxItems", length(value)) and Enum.all?(value, &value_ok?(items, &1))
+  end
   defp value_ok?(_schema, _value), do: false
 
   defp positive(n) when is_integer(n) and n > 0, do: n

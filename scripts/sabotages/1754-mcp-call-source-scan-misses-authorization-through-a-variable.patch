@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP read switches authorization off through Keyword.put with a computed value, 
+#   which only the extended scan can see
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_call_source_scan_test.exs
+# MUST_FAIL: RED: no file of the MCP call path reads with authorize?: false
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 81d7a536..5ae0341f 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -236,7 +236,7 @@ defmodule Samen.AI.Mcp.Call do
+   defp read_all(query, actor, spec, limit) do
+     opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
+ 
+-    case Ash.read(query, opts ++ page_option(spec, limit)) do
++    case Ash.read(query, Keyword.put(opts, :authorize?, Keyword.get(opts, :unauthorized, false)) ++ page_option(spec, limit)) do
+       {:ok, %{results: rows}} -> {:ok, rows}
+       other -> other
+     end

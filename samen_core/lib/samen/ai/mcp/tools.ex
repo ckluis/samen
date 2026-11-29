@@ -51,7 +51,8 @@ defmodule Samen.AI.Mcp.Tools do
   The routes `vocabulary/1` left out, each as `%{name: name, reason: reason}`, sorted by name. The name is the one the
   tool would have had. `reason` is one of `:name` (not a usable, unique tool name), `:destination` (a related route
   whose destination is not served over the JSON:API or has no read action), `:primary_key`, `:argument_type`,
-  `:argument_name` (an argument named `id`, `limit` or `after`), `:attribute_type` (a shown attribute no JSON value
+  `:argument_name` (an argument named `id`, `limit` or `after`), `:tenancy` (a tenant other than the organization),
+  `:attribute_type` (a shown attribute no JSON value
   comes from), `:attribute_name` (a shown attribute named `id` that is not the key), `:page_shape` (a read that limits or offsets its own
   rows, or has no page to serve), `:path`.
   """
@@ -133,23 +134,38 @@ defmodule Samen.AI.Mcp.Tools do
 
   # --- the vocabulary --------------------------------------------------------------------------------------------
 
+  # One cached term per router, keyed by a fingerprint of everything the vocabulary is computed from: the router, its
+  # domains, their resources (routes, actions, attributes) and the destinations of their relationships, by module
+  # checksum. A recompiled resource changes the fingerprint, so the term is recomputed and REPLACES the old one.
   defp build(router) do
-    key = {__MODULE__, router, router.module_info(:md5)}
+    key = {__MODULE__, router}
+    fingerprint = fingerprint(router)
 
     case :persistent_term.get(key, nil) do
-      nil ->
+      {^fingerprint, built} ->
+        {:ok, built}
+
+      _stale_or_missing ->
         with {:ok, built} <- compute(router) do
-          :persistent_term.put(key, built)
+          :persistent_term.put(key, {fingerprint, built})
           {:ok, built}
         end
-
-      built ->
-        {:ok, built}
     end
   rescue
     e ->
       Failure.report(:mcp_domain_resources, nil, e)
       {:error, :unavailable}
+  end
+
+  defp fingerprint(router) do
+    domains = router.domains()
+    resources = Enum.flat_map(domains, &Ash.Domain.Info.resources/1)
+
+    destinations =
+      for resource <- resources, rel <- Ash.Resource.Info.public_relationships(resource), do: rel.destination
+
+    modules = Enum.uniq([router | domains ++ resources ++ destinations])
+    :erlang.md5(:erlang.term_to_binary(for m <- modules, do: {m, m.module_info(:md5)}))
   end
 
   defp compute(router) do
@@ -181,6 +197,7 @@ defmodule Samen.AI.Mcp.Tools do
 
   defp representable(cand) do
     with :ok <- destination(cand),
+         :ok <- tenancy(cand),
          :ok <- page_shape(cand),
          :ok <- projectable(cand),
          do: Schema.input(cand.route, cand.action, resource: cand.resource)
@@ -197,6 +214,22 @@ defmodule Samen.AI.Mcp.Tools do
       :ok
     else
       _ -> {:error, :destination}
+    end
+  end
+
+  # A multitenant resource is read for the caller's organization (Call passes the actor's org as the tenant), so only
+  # attribute multitenancy on `org_id` is representable; any other tenant (another attribute, a context) has no value
+  # to pass.
+  defp tenancy(%{resource: resource, route: %{relationship: name}}) do
+    resources = if name, do: [resource, Ash.Resource.Info.public_relationship(resource, name).destination], else: [resource]
+    if Enum.all?(resources, &org_tenancy?/1), do: :ok, else: {:error, :tenancy}
+  end
+
+  defp org_tenancy?(resource) do
+    case Ash.Resource.Info.multitenancy_strategy(resource) do
+      nil -> true
+      :attribute -> Ash.Resource.Info.multitenancy_attribute(resource) == :org_id
+      _context -> false
     end
   end
 

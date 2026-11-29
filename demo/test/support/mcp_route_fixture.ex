@@ -267,6 +267,7 @@ defmodule Demo.McpRoute.Dated do
       primary?(true)
       argument(:on, :date, public?: true)
       argument(:amount, :decimal, public?: true)
+      argument(:tags, {:array, :string}, public?: true)
     end
   end
 

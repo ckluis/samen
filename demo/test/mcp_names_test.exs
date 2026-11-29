@@ -60,7 +60,7 @@ defmodule Demo.McpNamesTest do
       assert %{reason: :argument_name} = Enum.find(omitted, &(&1.name == "collide_index"))
 
       assert {:ok, %{input: %{"properties" => props}}} = Tools.lookup(@route, "dated_index")
-      assert Map.keys(props) |> Enum.sort() == ["after", "amount", "limit", "on"]
+      assert Map.keys(props) |> Enum.sort() == ["after", "amount", "limit", "on", "tags"]
     end
   end
 
@@ -74,6 +74,24 @@ defmodule Demo.McpNamesTest do
       refute "twice_index" in names
       assert "part_index" in names
       assert {:ok, %{action: %{name: :recent}}} = Tools.lookup(@route, "twice_index_recent")
+    end
+  end
+
+  describe "everything left out is accounted for" do
+    test "the fixture's omissions are exactly these, each with its reason" do
+      assert {:ok, omitted} = Tools.omitted(@route)
+
+      assert Enum.map(omitted, &{&1.name, &1.reason}) == [
+               {"collide_index", :argument_name},
+               {"context_tenant_index", :tenancy},
+               {"hub_get_related_untyped_things", :destination},
+               {"hub_relationship_untyped_things", :destination},
+               {"limited_index", :page_shape},
+               {"line-item_index", :name},
+               {"opaque_index", :attribute_type},
+               {"other_tenant_index", :tenancy},
+               {@long, :name}
+             ]
     end
   end
 end

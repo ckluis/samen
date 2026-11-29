@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP string argument has no default maxLength, so an unbounded value reaches Ash
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_hardening_test.exs
+# MUST_FAIL: RED: a value over a default bound is refused before anything is read
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index 54caf6be..9087ed91 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -274,7 +274,7 @@ defmodule Samen.AI.Mcp.Schema do
+   defp bounded_string(c) do
+     case Keyword.get(c, :max_length) do
+       n when is_integer(n) and n > 0 -> %{"type" => "string", "maxLength" => n}
+-      _ -> %{"type" => "string", "maxLength" => @default_max_length}
++      _ -> %{"type" => "string"}
+     end
+   end
+ 

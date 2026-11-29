@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP row takes its id from an attribute named id instead of the primary key
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: an id that looks like a vault token cannot be served
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 81d7a536..3597ec9f 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -294,7 +294,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+       {rows, hits} =
+         Enum.map_reduce(Enum.zip(records, sealed), 0, fn {record, sealed_row}, hits ->
+-          Enum.reduce(shown, {%{"id" => native(Map.get(record, pk.name))}, hits}, fn attr, {acc, hits} ->
++          Enum.reduce(shown, {%{"id" => native(Map.get(record, :id))}, hits}, fn attr, {acc, hits} ->
+             if Info.vault_routed?(resource, attr.name),
+               do: {Map.put(acc, to_string(attr.name), Map.get(sealed_row, attr.name, @mask)), hits},
+               else: put_clear(acc, hits, attr, Map.get(record, attr.name))

@@ -172,7 +172,7 @@ defmodule Samen.AI.Mcp.Call do
     action = rel.read_action || Ash.Resource.Info.primary_action!(dest, :read).name
 
     dest
-    |> Ash.Query.for_read(action, %{}, actor: actor, authorize?: true, context: egress_context())
+    |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
     |> select_for(dest, pk)
     |> order_and_page(pk, cursor, limit)
   end
@@ -188,11 +188,26 @@ defmodule Samen.AI.Mcp.Call do
     {:ok, pk} = Schema.primary_key(resource)
 
     resource
-    |> Ash.Query.for_read(spec.action.name, action_args, actor: actor, authorize?: true, context: egress_context())
+    |> Ash.Query.for_read(spec.action.name, action_args, query_opts(resource, actor))
     |> select_for(resource, pk)
   end
 
   defp egress_context, do: %{PiiResolution.egress_context_key() => true}
+
+  defp query_opts(resource, actor),
+    do: [actor: actor, authorize?: true, context: egress_context(), tenant: tenant(resource, actor)]
+
+  # A resource with attribute multitenancy is read for the caller's organization: the vocabulary admits only a tenant
+  # attribute that is `org_id`, and the tenant is the org the actor (or its key) belongs to.
+  defp tenant(resource, actor) do
+    if Ash.Resource.Info.multitenancy_strategy(resource) == :attribute, do: org_id(actor), else: nil
+  end
+
+  defp org_id(%{} = actor), do: Map.get(actor, :org_id) || actor |> Map.get(:api_key) |> key_org_id()
+  defp org_id(_actor), do: nil
+
+  defp key_org_id(%{} = key), do: Map.get(key, :org_id)
+  defp key_org_id(_key), do: nil
 
   # The projection needs the shown attributes and the vault-routed ones (the seal resolves every vault-routed field of a
   # record, shown or not): vault-routed fields are not selected by default, so they are selected here.
@@ -219,7 +234,9 @@ defmodule Samen.AI.Mcp.Call do
   # An action that paginates is read through its own pagination (a required page is refused without one, and the page
   # is never longer than its largest): one row more than the page, the cursor being the filter and the sort above.
   defp read_all(query, actor, spec, limit) do
-    case Ash.read(query, [actor: actor, authorize?: true, domain: spec.domain] ++ page_option(spec, limit)) do
+    opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
+
+    case Ash.read(query, opts ++ page_option(spec, limit)) do
       {:ok, %{results: rows}} -> {:ok, rows}
       other -> other
     end
@@ -229,7 +246,7 @@ defmodule Samen.AI.Mcp.Call do
   defp page_option(_spec, _limit), do: [page: false]
 
   defp read_one(query, actor, spec),
-    do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
+    do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false, tenant: tenant(spec.resource, actor))
 
   # `rows` holds up to `limit + 1` records: the extra one says there is more, and is not returned.
   defp page(rows, limit, pk, project_fun) do
