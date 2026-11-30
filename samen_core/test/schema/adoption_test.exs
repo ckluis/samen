@@ -14,7 +14,6 @@ defmodule Samen.Schema.AdoptionTest do
   alias Samen.Schema.V01
   alias Samen.SchemaScratch, as: Scratch
 
-  @migrations Path.expand("../../priv/test_repo/migrations", __DIR__)
   @version 20_300_201_000_000
 
   defmodule Delegate do
@@ -35,13 +34,13 @@ defmodule Samen.Schema.AdoptionTest do
     :ok
   end
 
-  setup context do
+  setup do
     Scratch.reset!(catalog?: false)
-    Scratch.migrate(repo(), @migrations)
+    Scratch.migrate_host!()
     # The test host's own `aqb_query_ledger` is an Ecto-DSL variant (`timestamp` columns) that differs from what the demo
-    # and driftwood verticals deployed and the framework defines; its refusal has its own test below. Every other test
-    # starts from the rest of this host's migrations, with the ledger absent, so the group is created.
-    unless context[:keep_ledger], do: q("DROP TABLE aqb_query_ledger")
+    # and driftwood verticals deployed and the framework defines; the delegate converges it (`Samen.Schema.VariantsTest`).
+    # These tests start from the rest of this host's migrations, with the ledger absent, so the group is created.
+    q("DROP TABLE aqb_query_ledger")
     :ok
   end
 
@@ -76,15 +75,6 @@ defmodule Samen.Schema.AdoptionTest do
     assert [["op-1"]] = q("SELECT osp_operator_id FROM osp_operator_suspension")
   end
 
-  @tag :keep_ledger
-  test "the samen_core test host's own aqb_query_ledger (timestamp columns, another index name) is refused, naming the differences" do
-    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
-    assert error.message =~ "aqb_query_ledger column aqb_read_at"
-    assert error.message =~ "timestamp without time zone"
-    assert error.message =~ "aqb_query_ledger index aqb_query_ledger_cohort_idx"
-    refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
-  end
-
   # {label, statement that alters a kernel table, the statement that puts it back, what the message must say}
   @alterations [
     {"an extra column", "ALTER TABLE whk_event ADD COLUMN whk_extra text", "ALTER TABLE whk_event DROP COLUMN whk_extra",
@@ -103,9 +93,6 @@ defmodule Samen.Schema.AdoptionTest do
      ["aud_chain grants"]},
     {"a restored TRUNCATE grant on the audit chain", "GRANT TRUNCATE ON aud_chain TO CURRENT_USER", "REVOKE TRUNCATE ON aud_chain FROM CURRENT_USER",
      ["aud_chain grants", "TRUNCATE"]},
-    {"a missing truncate guard", "DROP TRIGGER aud_chain_truncate_tg ON aud_chain",
-     "CREATE TRIGGER aud_chain_truncate_tg BEFORE TRUNCATE ON aud_chain FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()",
-     ["aud_chain trigger aud_chain_truncate_tg"]},
     {"an UNLOGGED audit chain", "ALTER TABLE aud_chain SET UNLOGGED", "ALTER TABLE aud_chain SET LOGGED", ["aud_chain persistence", "unlogged"]},
     {"row level security switched on", "ALTER TABLE whk_event ENABLE ROW LEVEL SECURITY", "ALTER TABLE whk_event DISABLE ROW LEVEL SECURITY",
      ["whk_event rls"]},

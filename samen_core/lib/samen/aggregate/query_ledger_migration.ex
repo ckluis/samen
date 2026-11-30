@@ -8,7 +8,7 @@ defmodule Samen.Aggregate.QueryLedgerMigration do
   The shape is the one the demo and driftwood verticals deployed (raw SQL, `TIMESTAMPTZ` with `now()` defaults, the
   cohort index `aqb_query_ledger_cohort_idx`, catalog rows in the same transaction), because a database built from
   those migrations must be adoptable without changes. (The samen_core test host's own copy is an Ecto-DSL variant with
-  `timestamp` columns; `Samen.Schema.AdoptionTest` records that it is refused, naming the difference.)
+  `timestamp` columns; the delegate converges it, `Samen.Schema.V01.variants/1`, `Samen.Schema.VariantsTest`.)
   """
 
   @table "aqb_query_ledger"

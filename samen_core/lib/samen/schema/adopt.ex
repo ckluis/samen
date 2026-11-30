@@ -5,6 +5,8 @@ defmodule Samen.Schema.Adopt do
 
     * none of a group's tables exist: run the step's DDL (`create`);
     * all of them exist and match the committed snapshot: change nothing (the caller stamps the version);
+    * all exist and are one of the group's KNOWN VARIANTS (a historical shape a host really deployed): converge them in
+      the migration's transaction, introspect again and require the snapshot exactly;
     * all exist and differ, or only some exist: raise `Samen.Schema.AdoptionError` listing the differences. The
       migration's transaction rolls back, so nothing is changed and nothing is stamped.
 
@@ -15,45 +17,102 @@ defmodule Samen.Schema.Adopt do
 
   @append_only_privileges ["UPDATE", "DELETE", "TRUNCATE"]
 
-  @doc """
-  Apply the rule to `tables` for the step `version` of the snapshot; `create` is a zero-arity function queueing the DDL.
-
-  Returns `{:created, []}` or `{:adopted, notes}`. The notes are the adoption report, plain sentences with no values from
-  the tables: who owns each adopted table and who else holds privileges on it, and, when the app role is the owner or a
-  superuser, that the append-only REVOKE cannot bind that role.
+  @typedoc """
+  A known historical shape of a group: `fingerprint` takes the differences from the snapshot and says whether they are
+  EXACTLY this variant's (nothing more, nothing less), `converge` returns the SQL that brings the group to the snapshot.
   """
-  @spec ensure(Ctx.t(), [String.t()], (-> any())) :: {:created, []} | {:adopted, [String.t()]}
-  def ensure(%Ctx{} = ctx, tables, create) when is_list(tables) and is_function(create, 0) do
+  @type variant :: %{
+          name: String.t(),
+          fingerprint: ([Diff.difference()] -> boolean()),
+          converge: (Ctx.t() -> [String.t()])
+        }
+
+  @type plan ::
+          :create
+          | {:adopt, [String.t()]}
+          | {:converge, variant(), [Diff.difference()], [String.t()]}
+          | {:refuse, String.t(), [Diff.difference()]}
+
+  @doc """
+  What `ensure/4` would do with `tables`, without changing anything (the dry run `mix samen.schema.status` prints).
+  `{:adopt, notes}` carries the adoption report, `{:converge, variant, differences, notes}` the differences the variant
+  will remove, `{:refuse, context, differences}` what stops the migration.
+  """
+  @spec plan(Ctx.t(), [String.t()], [variant()]) :: plan()
+  def plan(%Ctx{} = ctx, tables, variants \\ []) when is_list(tables) do
     present = Enum.filter(tables, &MapSet.member?(ctx.existing, &1))
 
     cond do
       present == [] ->
-        create.()
-        {:created, []}
+        :create
 
       present == tables ->
         expected = Map.take(Snapshot.load!(ctx.version), tables)
         actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
+        differences = Diff.compare(expected, actual) ++ effective_rule(ctx, expected)
 
-        case Diff.compare(expected, actual) ++ effective_rule(ctx, expected) do
-          [] -> {:adopted, report(ctx, expected)}
-          differences -> raise AdoptionError, context: Enum.join(tables, ", "), differences: differences
+        cond do
+          differences == [] -> {:adopt, report(ctx, expected)}
+          variant = Enum.find(variants, & &1.fingerprint.(differences)) -> {:converge, variant, differences, report(ctx, expected)}
+          true -> {:refuse, Enum.join(tables, ", "), differences}
         end
 
       true ->
         differences =
           for table <- tables,
-              do: %{
-                table: table,
-                kind: :table,
-                name: nil,
-                expected: :present,
-                actual: if(table in present, do: :present, else: :absent)
-              }
+              table not in present,
+              do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent}
 
+        {:refuse, Enum.join(tables, ", ") <> " (only some of these tables exist)", differences}
+    end
+  end
+
+  @doc """
+  Apply the rule to `tables` for the step `version` of the snapshot; `create` is a zero-arity function queueing the DDL.
+
+  A group that matches none of the above but is one of the group's KNOWN VARIANTS (`variants`) is converged: the
+  variant's SQL runs in the migration's own transaction, the tables are then introspected AGAIN and must equal the
+  snapshot exactly, or the migration raises and rolls back (nothing is stamped on a convergence that did not arrive).
+  Anything not a known variant is refused.
+
+  Returns `{:created, []}` or `{:adopted, notes}`. The notes are the adoption report, plain sentences with no values from
+  the tables: who owns each adopted table and who else holds privileges on it, the changes a converged variant made, and,
+  when the app role is the owner or a superuser, that the append-only REVOKE cannot bind that role.
+  """
+  @spec ensure(Ctx.t(), [String.t()], (-> any()), [variant()]) :: {:created, []} | {:adopted, [String.t()]}
+  def ensure(%Ctx{} = ctx, tables, create, variants \\ []) when is_list(tables) and is_function(create, 0) do
+    case plan(ctx, tables, variants) do
+      :create ->
+        create.()
+        {:created, []}
+
+      {:adopt, notes} ->
+        {:adopted, notes}
+
+      {:converge, variant, differences, notes} ->
+        converge!(ctx, tables, variant)
+        {:adopted, ["converged the known variant #{variant.name}: " <> Enum.map_join(differences, "; ", &Diff.format/1) | notes]}
+
+      {:refuse, context, differences} ->
+        raise AdoptionError, context: context, differences: differences
+    end
+  end
+
+  defp converge!(ctx, tables, variant) do
+    for sql <- variant.converge.(ctx), do: Ecto.Migration.execute(sql)
+    Ecto.Migration.Runner.flush()
+
+    expected = Map.take(Snapshot.load!(ctx.version), tables)
+    actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
+
+    case Diff.compare(expected, actual) ++ effective_rule(ctx, expected) do
+      [] ->
+        :ok
+
+      remaining ->
         raise AdoptionError,
-          context: Enum.join(tables, ", ") <> " (only some of these tables exist)",
-          differences: Enum.filter(differences, &(&1.actual == :absent))
+          context: Enum.join(tables, ", ") <> " (the known variant #{variant.name} was converged, and the result still differs)",
+          differences: remaining
     end
   end
 
@@ -63,7 +122,7 @@ defmodule Samen.Schema.Adopt do
   defp effective_rule(%Ctx{app_role: nil}, _expected), do: []
 
   defp effective_rule(ctx, expected) do
-    if Introspect.grant_report(ctx.repo, expected |> Map.keys() |> hd(), ctx.app_role).app_role_superuser? do
+    if Introspect.superuser?(ctx.repo, ctx.app_role) do
       []
     else
       for {table, shape} <- Enum.sort(expected),

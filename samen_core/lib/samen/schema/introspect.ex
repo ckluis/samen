@@ -250,9 +250,13 @@ defmodule Samen.Schema.Introspect do
       |> Enum.group_by(fn [_, grantee, _] -> grantee end, fn [_, _, privilege] -> privilege end)
       |> Enum.sort()
 
-    superuser? = role != nil and match?(%{rows: [[true]]}, repo.query!("SELECT rolsuper FROM pg_roles WHERE rolname = $1", [role]))
-    %{owner: owner, grantees: grantees, app_role_owner?: owner == role, app_role_superuser?: superuser?}
+    %{owner: owner, grantees: grantees, app_role_owner?: owner == role, app_role_superuser?: superuser?(repo, role)}
   end
+
+  @doc "Whether `role` is a Postgres superuser (a superuser is bound by no REVOKE)."
+  @spec superuser?(module(), String.t() | nil) :: boolean()
+  def superuser?(_repo, nil), do: false
+  def superuser?(repo, role), do: match?(%{rows: [[true]]}, repo.query!("SELECT rolsuper FROM pg_roles WHERE rolname = $1", [role]))
 
   @doc "The privileges among `privileges` that `role` effectively holds on `name` (through the ACL, PUBLIC and role membership; a superuser holds all)."
   @spec effective_privileges(module(), String.t(), String.t(), [String.t()]) :: [String.t()]

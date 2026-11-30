@@ -18,6 +18,14 @@ defmodule Samen.SchemaScratch do
 
   @prereq_version 20_300_101_000_000
 
+  # The test host's own migrations end with its kernel delegate (ADR-055). The adoption tests build the host WITHOUT it
+  # (what a host looked like before) and then run a delegate of their own.
+  @host_migrations Path.expand("../../priv/test_repo/migrations", __DIR__)
+  @host_delegate_version 20_261_201_100_000
+
+  @doc "Run the test host's copied migrations, stopping before its kernel delegate."
+  def migrate_host!(repo \\ Repo), do: migrate(repo, @host_migrations, :up, to_exclusive: @host_delegate_version)
+
   @doc "The role a delegate's `otp_app: :samen_core` derives: the scratch repo connects as the test repo's user."
   def role, do: Keyword.fetch!(SamenCore.TestRepo.config(), :username)
 
@@ -61,7 +69,8 @@ defmodule Samen.SchemaScratch do
     Code.put_compiler_option(:ignore_module_conflict, true)
 
     try do
-      Ecto.Migrator.run(repo, source, direction, [log: false, migration_lock: false] ++ Keyword.put_new(opts, :all, true))
+      opts = if Keyword.has_key?(opts, :to_exclusive), do: opts, else: Keyword.put_new(opts, :all, true)
+      Ecto.Migrator.run(repo, source, direction, [log: false, migration_lock: false] ++ opts)
     after
       Code.put_compiler_option(:ignore_module_conflict, previous || false)
     end

@@ -43,7 +43,7 @@ defmodule Driftwood.SchemaAdoptionTest do
     previous = Code.get_compiler_option(:ignore_module_conflict)
     Code.put_compiler_option(:ignore_module_conflict, true)
     on_exit(fn -> Code.put_compiler_option(:ignore_module_conflict, previous || false) end)
-    Ecto.Migrator.run(ScratchRepo, @migrations, :up, all: true, log: false, migration_lock: false)
+    Ecto.Migrator.run(ScratchRepo, @migrations, :up, to_exclusive: 20_261_201_100_000, log: false, migration_lock: false)
     :ok
   end
 

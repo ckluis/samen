@@ -14,7 +14,6 @@ defmodule Samen.Schema.RollbackTest do
   alias Samen.Schema.{Introspect, V01}
   alias Samen.SchemaScratch, as: Scratch
 
-  @migrations Path.expand("../../priv/test_repo/migrations", __DIR__)
   @v1 20_300_401_000_000
   @v2 20_300_402_000_000
   @consent "SAMEN_SCHEMA_ALLOW_DATA_LOSS"
@@ -69,7 +68,7 @@ defmodule Samen.Schema.RollbackTest do
   describe "a database the host's own migrations built (every group adopted)" do
     setup do
       Scratch.reset!(catalog?: false)
-      Scratch.migrate(repo(), @migrations)
+      Scratch.migrate_host!()
       q("DROP TABLE aqb_query_ledger")
       :ok
     end

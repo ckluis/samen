@@ -15,7 +15,6 @@ defmodule Samen.Schema.GrantsTest do
   alias Samen.Schema.{AdoptionError, Adopt, Ctx, Introspect}
   alias Samen.SchemaScratch, as: Scratch
 
-  @migrations Path.expand("../../priv/test_repo/migrations", __DIR__)
   @version 20_300_501_000_000
 
   defmodule Delegate do
@@ -31,7 +30,7 @@ defmodule Samen.Schema.GrantsTest do
 
   setup do
     Scratch.reset!(catalog?: false)
-    Scratch.migrate(repo(), @migrations)
+    Scratch.migrate_host!()
     q("DROP TABLE aqb_query_ledger")
     suffix = :rand.uniform(1_000_000)
     roles = for name <- ~w(app reporting), into: %{}, do: {name, "grants_#{name}_#{suffix}"}

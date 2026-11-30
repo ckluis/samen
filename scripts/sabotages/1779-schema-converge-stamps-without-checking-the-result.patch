@@ -1,0 +1,36 @@
+# SABOTAGE: A known-variant converge is not introspected again before the version is stamped, so a converge 
+#   that missed the snapshot is adopted as good
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/variants_test.exs
+# MUST_FAIL: a converge that does not arrive at the snapshot is refused
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index 3a8531ad..5cca0903 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -98,22 +98,10 @@ defmodule Samen.Schema.Adopt do
+     end
+   end
+ 
+-  defp converge!(ctx, tables, variant) do
++  defp converge!(ctx, _tables, variant) do
+     for sql <- variant.converge.(ctx), do: Ecto.Migration.execute(sql)
+     Ecto.Migration.Runner.flush()
+-
+-    expected = Map.take(Snapshot.load!(ctx.version), tables)
+-    actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
+-
+-    case Diff.compare(expected, actual) ++ effective_rule(ctx, expected) do
+-      [] ->
+-        :ok
+-
+-      remaining ->
+-        raise AdoptionError,
+-          context: Enum.join(tables, ", ") <> " (the known variant #{variant.name} was converged, and the result still differs)",
+-          differences: remaining
+-    end
++    :ok
+   end
+ 
+   # The rule itself, asserted directly: where the snapshot withholds UPDATE, DELETE or TRUNCATE from the app role, the

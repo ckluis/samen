@@ -180,31 +180,7 @@ defmodule Samen.OperatorPlane.Migration do
 
     # A row trigger does not fire for TRUNCATE: a statement trigger refuses it (for the owner too), and the privilege
     # is revoked from the app role as well.
-    exec2(
-      """
-      CREATE OR REPLACE FUNCTION aud_chain_refuse_truncate()
-      RETURNS TRIGGER LANGUAGE plpgsql AS $$
-      BEGIN
-        RAISE EXCEPTION 'aud_chain is append-only: TRUNCATE is not permitted';
-      END;
-      $$
-      """,
-      "DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()"
-    )
-
-    exec2(
-      """
-      CREATE TRIGGER aud_chain_truncate_tg
-      BEFORE TRUNCATE ON aud_chain
-      FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()
-      """,
-      "DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain"
-    )
-
-    exec2(
-      "REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM #{role}",
-      "GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}"
-    )
+    for {up, down} <- truncate_guard_statements(role), do: exec2(up, down)
 
     exec2(
       """
@@ -230,6 +206,33 @@ defmodule Samen.OperatorPlane.Migration do
     end
 
     :ok
+  end
+
+  @doc """
+  The `{up, down}` statements of the TRUNCATE guard of `aud_chain`: the refusing function, the BEFORE TRUNCATE statement
+  trigger, and the REVOKE of UPDATE, DELETE and TRUNCATE from `app_role`. The ONE definition: `create_aud_chain/1` runs
+  them with their reverses, and `Samen.Schema.V01` runs the `up` halves to converge a chain built before the guard existed.
+  """
+  @spec truncate_guard_statements(String.t()) :: [{String.t(), String.t()}]
+  def truncate_guard_statements(app_role) when is_binary(app_role) do
+    role = safe_role!(app_role)
+
+    [
+      {"""
+       CREATE OR REPLACE FUNCTION aud_chain_refuse_truncate()
+       RETURNS TRIGGER LANGUAGE plpgsql AS $$
+       BEGIN
+         RAISE EXCEPTION 'aud_chain is append-only: TRUNCATE is not permitted';
+       END;
+       $$
+       """, "DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()"},
+      {"""
+       CREATE TRIGGER aud_chain_truncate_tg
+       BEFORE TRUNCATE ON aud_chain
+       FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()
+       """, "DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain"},
+      {"REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM #{role}", "GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}"}
+    ]
   end
 
   @doc """

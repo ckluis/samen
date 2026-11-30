@@ -19,9 +19,10 @@ defmodule Samen.Schema.V01 do
 
   ## Adoption
 
-  Each group goes through `Samen.Schema.Adopt.ensure/3`: absent -> created; present and equal to the committed
-  snapshot (`priv/samen/schema/v01.json`) -> left alone; present and different, or half present -> the migration
-  raises `Samen.Schema.AdoptionError` listing the differences. The version table is created when absent. Catalog rows
+  Each group goes through `Samen.Schema.Adopt.ensure/4`: absent -> created; present and equal to the committed
+  snapshot (`priv/samen/schema/v01.json`) -> left alone; present and one of the group's KNOWN VARIANTS (`variants/1`) ->
+  converged in the same transaction and re-checked against the snapshot; present and different (or half present) -> the
+  migration raises `Samen.Schema.AdoptionError` listing the differences. The version table is created when absent. Catalog rows
   (`tam_table`/`fld_field`) are written only for the tables this step creates, so it must run after the catalog tables
   exist.
 
@@ -53,6 +54,73 @@ defmodule Samen.Schema.V01 do
   @spec groups() :: keyword([String.t()])
   def groups, do: @groups
 
+  # the index name Ecto derives, cut to Postgres's 63 bytes
+  @ledger_ecto_index "aqb_query_ledger_aqb_resource_aqb_cohort_key_aqb_tenant_scope_aqb_read_at_index" |> binary_part(0, 63)
+  @ledger_ecto_actor %{"type" => "character varying", "null" => true, "default" => nil, "precision" => nil, "max_length" => 255}
+  @ledger_ecto_column %{"type" => "timestamp without time zone", "null" => false, "default" => nil, "precision" => 6, "max_length" => nil}
+
+  @doc """
+  The known historical shapes of a group (`Samen.Schema.Adopt` converges them, then requires the snapshot exactly):
+
+    * `query_ledger`, `ecto_dsl_timestamps`: the ledger as an Ecto-DSL migration lays it (`timestamp` columns, no defaults,
+      `varchar(255)` actor id, the index named by Ecto) - the samen_core test host's copy;
+    * `audit_chain`, `before_truncate_guard`: a chain built before TRUNCATE was guarded (no BEFORE TRUNCATE trigger, TRUNCATE
+      not revoked from the app role).
+  """
+  @spec variants(atom()) :: [Adopt.variant()]
+  def variants(:query_ledger) do
+    [
+      %{
+        name: "ecto_dsl_timestamps",
+        fingerprint: &ledger_ecto_dsl?/1,
+        converge: fn _ctx ->
+          [
+            "ALTER TABLE aqb_query_ledger " <>
+              "ALTER COLUMN aqb_read_at TYPE timestamptz USING aqb_read_at AT TIME ZONE 'UTC', ALTER COLUMN aqb_read_at SET DEFAULT now(), " <>
+              "ALTER COLUMN aqb_inserted_at TYPE timestamptz USING aqb_inserted_at AT TIME ZONE 'UTC', ALTER COLUMN aqb_inserted_at SET DEFAULT now(), " <>
+              "ALTER COLUMN aqb_actor_id TYPE text",
+            "ALTER INDEX #{@ledger_ecto_index} RENAME TO aqb_query_ledger_cohort_idx"
+          ]
+        end
+      }
+    ]
+  end
+
+  def variants(:audit_chain) do
+    [
+      %{
+        name: "before_truncate_guard",
+        fingerprint: &chain_before_truncate_guard?/1,
+        converge: fn ctx -> for {up, _down} <- Samen.OperatorPlane.Migration.truncate_guard_statements(Ctx.app_role!(ctx)), do: up end
+      }
+    ]
+  end
+
+  def variants(_group), do: []
+
+  # EXACTLY the Ecto-DSL ledger: both timestamp columns, the actor id column, and the cohort index under Ecto's name;
+  # nothing else.
+  defp ledger_ecto_dsl?(differences) do
+    by = Map.new(differences, &{{&1.kind, &1.name}, &1})
+
+    Enum.sort(Map.keys(by)) ==
+      Enum.sort([{:column, "aqb_actor_id"}, {:column, "aqb_inserted_at"}, {:column, "aqb_read_at"}, {:index, "aqb_query_ledger_cohort_idx"}, {:index, @ledger_ecto_index}]) and
+      by[{:column, "aqb_actor_id"}].actual == @ledger_ecto_actor and
+      by[{:column, "aqb_inserted_at"}].actual == @ledger_ecto_column and
+      by[{:column, "aqb_read_at"}].actual == @ledger_ecto_column and
+      by[{:index, "aqb_query_ledger_cohort_idx"}].actual == :absent and
+      by[{:index, @ledger_ecto_index}].actual ==
+        "CREATE INDEX #{@ledger_ecto_index} ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)"
+  end
+
+  # EXACTLY a chain without the truncate guard: the trigger absent and, at most, TRUNCATE held by the app role.
+  defp chain_before_truncate_guard?(differences) do
+    {grants, others} = Enum.split_with(differences, &(&1.kind == :grants))
+
+    match?([%{kind: :trigger, name: "aud_chain_truncate_tg", actual: :absent}], others) and
+      Enum.all?(grants, &(&1.actual -- &1.expected == ["TRUNCATE"]))
+  end
+
   @impl true
   def meta, do: %{phase: :expand, reversible: true, notes: ["adopts kernel tables built by the old copied migrations"]}
 
@@ -60,7 +128,7 @@ defmodule Samen.Schema.V01 do
   def up(%Ctx{} = ctx) do
     unless MapSet.member?(ctx.existing, Version.table()), do: Ecto.Migration.execute(Version.create_sql())
 
-    results = for {group, tables} <- @groups, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end)}
+    results = for {group, tables} <- @groups, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end, variants(group))}
     origins = Map.new(results, fn {group, {origin, _notes}} -> {Atom.to_string(group), Atom.to_string(origin)} end)
 
     # which groups THIS component created and which it adopted: rollback drops only the first kind
