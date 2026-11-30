@@ -1,0 +1,20 @@
+# SABOTAGE: The kernel schema skips the operator-suspension table, so the fail-closed suspension check 
+#   denies every reveal even with a live grant
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_reveal_test.exs
+# MUST_FAIL: a reveal is denied before any grant, returns the plaintext after approval, and is denied again after the revoke
+diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
+index 8d400e39..da9d6f9b 100644
+--- a/samen_core/lib/samen/schema/v01.ex
++++ b/samen_core/lib/samen/schema/v01.ex
+@@ -164,7 +164,7 @@ defmodule Samen.Schema.V01 do
+   defp drop(:revenue_rollup, _ctx), do: Samen.Revenue.RollupMigration.down()
+   defp drop(:product_event_rollup, _ctx), do: Samen.Analytics.ProductEventRollupMigration.down()
+ 
+-  defp create(:suspension, _ctx), do: Samen.OperatorPlane.Migration.create_operator_suspension()
++  defp create(:suspension, _ctx), do: :ok
+   defp create(:audit_chain, ctx), do: Samen.OperatorPlane.Migration.create_aud_chain(Ctx.app_role!(ctx))
+   defp create(:query_ledger, _ctx), do: Samen.Aggregate.QueryLedgerMigration.up()
+   defp create(:break_glass, _ctx), do: Samen.BreakGlass.Migration.up()

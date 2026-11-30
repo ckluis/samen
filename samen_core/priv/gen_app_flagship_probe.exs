@@ -469,7 +469,6 @@ try do
     end
   end
   check.("/assets/samen_ui.css", nil)
-  check.("/assets/samen_ui.css", nil)
 
   # --- WS-E `--modules`: the four mounted surface routes serve (dead-render 200) -----------
   check.("/files?org=#{org}", nil)
@@ -660,6 +659,42 @@ try do
     System.halt(1)
   end
 
+  # The denial before any grant must be FOR THE GRANT. `{:error, :denied}` is also what a missing or unreadable suspension
+  # table answers (the check fails closed), so first prove that cause is not in play: the table EXISTS and answers "not
+  # suspended" for this operator (`Suspension.status/1` is `{:error, :unavailable}` when it cannot read the table).
+  %{rows: [[suspension_reg]]} =
+    Ecto.Adapters.SQL.query!(#{module}.Repo, "SELECT to_regclass(current_schema() || '.osp_operator_suspension')::text")
+
+  if suspension_reg == nil do
+    IO.puts("FLAGSHIP FAIL: the generated app has no osp_operator_suspension table (every reveal would be denied for that reason)")
+    System.halt(1)
+  end
+
+  case Samen.OperatorPlane.Suspension.status(real_operator) do
+    {:ok, false} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the suspension check does not answer {:ok, false} for a never-suspended operator: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  # What counts as a "listed event" below: the GRANT LIFECYCLE (`Samen.Reveal.Grants` writes one chain event for the approved
+  # grant and one for the revoke; a successful reveal itself writes none). The chain is counted as a DELTA around this
+  # probe's own actions, so entries other writers made earlier in the same org cannot satisfy it.
+  chain_entries = fn ->
+    case Samen.AuditChain.verify_chain(api_org) do
+      {:ok, %{entries: n}} ->
+        n
+
+      other ->
+        IO.puts("FLAGSHIP FAIL: the generated app's audit chain does not verify: \#{inspect(other)}")
+        System.halt(1)
+    end
+  end
+
+  chain_before = chain_entries.()
+
   case real_reveal.() do
     {:error, :denied} -> :ok
     other ->
@@ -687,13 +722,11 @@ try do
       System.halt(1)
   end
 
-  case Samen.AuditChain.verify_chain(api_org) do
-    {:ok, %{entries: entries}} when entries >= 2 ->
-      :ok
+  chain_after_grant = chain_entries.()
 
-    other ->
-      IO.puts("FLAGSHIP FAIL: the generated app's audit chain does not verify with the grant's entries: \#{inspect(other)}")
-      System.halt(1)
+  if chain_after_grant <= chain_before do
+    IO.puts("FLAGSHIP FAIL: the grant added no entry to the audit chain (before \#{chain_before}, after \#{chain_after_grant})")
+    System.halt(1)
   end
 
   real_events = Samen.AuditChain.reveal_events_for_org(api_org)
@@ -704,6 +737,11 @@ try do
   end
 
   {:ok, _} = Samen.Reveal.Grants.revoke(real_grant.id, %{org_id: api_org})
+
+  if chain_entries.() <= chain_after_grant do
+    IO.puts("FLAGSHIP FAIL: the revoke added no entry to the audit chain (it stayed at \#{chain_after_grant})")
+    System.halt(1)
+  end
 
   case real_reveal.() do
     {:error, :denied} -> :ok
