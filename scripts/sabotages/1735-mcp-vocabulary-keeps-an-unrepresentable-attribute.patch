@@ -5,12 +5,12 @@
 # TEST_FILES: test/mcp_wire_test.exs
 # MUST_FAIL: RED: a shown attribute of a type no JSON value comes from leaves the tool out
 diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
-index 4b68537c..2758a722 100644
+index be15a35..b6a9be5 100644
 --- a/samen_core/lib/samen/ai/mcp/tools.ex
 +++ b/samen_core/lib/samen/ai/mcp/tools.ex
-@@ -182,7 +182,6 @@ defmodule Samen.AI.Mcp.Tools do
-   defp representable(cand) do
+@@ -202,7 +202,6 @@ defmodule Samen.AI.Mcp.Tools do
      with :ok <- destination(cand),
+          :ok <- tenancy(cand),
           :ok <- page_shape(cand),
 -         :ok <- projectable(cand),
           do: Schema.input(cand.route, cand.action, resource: cand.resource)
