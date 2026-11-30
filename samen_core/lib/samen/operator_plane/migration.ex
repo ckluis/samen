@@ -178,9 +178,32 @@ defmodule Samen.OperatorPlane.Migration do
       "DROP TRIGGER IF EXISTS aud_chain_append_only_tg ON aud_chain"
     )
 
+    # A row trigger does not fire for TRUNCATE: a statement trigger refuses it (for the owner too), and the privilege
+    # is revoked from the app role as well.
     exec2(
-      "REVOKE UPDATE, DELETE ON aud_chain FROM #{role}",
-      "GRANT UPDATE, DELETE ON aud_chain TO #{role}"
+      """
+      CREATE OR REPLACE FUNCTION aud_chain_refuse_truncate()
+      RETURNS TRIGGER LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'aud_chain is append-only: TRUNCATE is not permitted';
+      END;
+      $$
+      """,
+      "DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()"
+    )
+
+    exec2(
+      """
+      CREATE TRIGGER aud_chain_truncate_tg
+      BEFORE TRUNCATE ON aud_chain
+      FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()
+      """,
+      "DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain"
+    )
+
+    exec2(
+      "REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM #{role}",
+      "GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}"
     )
 
     exec2(
@@ -228,7 +251,9 @@ defmodule Samen.OperatorPlane.Migration do
     end
 
     exec1("DELETE FROM tam_table WHERE tam_table_name = '#{@table}'")
-    exec1("GRANT UPDATE, DELETE ON aud_chain TO #{role}")
+    exec1("GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}")
+    exec1("DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain")
+    exec1("DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()")
     exec1("DROP TRIGGER IF EXISTS aud_chain_append_only_tg ON aud_chain")
     exec1("DROP FUNCTION IF EXISTS aud_chain_enforce_append_only()")
     exec1("DROP INDEX IF EXISTS aud_chain_org_seq_desc_idx")

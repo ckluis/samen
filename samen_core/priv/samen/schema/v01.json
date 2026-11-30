@@ -78,6 +78,12 @@
         "aqb_query_ledger_cohort_idx": "CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)",
         "aqb_query_ledger_pkey": "CREATE UNIQUE INDEX aqb_query_ledger_pkey ON aqb_query_ledger USING btree (aqb_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {}
     },
     "aud_chain": {
@@ -198,18 +204,29 @@
         "INSERT",
         "REFERENCES",
         "SELECT",
-        "TRIGGER",
-        "TRUNCATE"
+        "TRIGGER"
       ],
       "indexes": {
         "aud_chain_org_seq_desc_idx": "CREATE INDEX aud_chain_org_seq_desc_idx ON aud_chain USING btree (ach_org_id, ach_seq DESC)",
         "aud_chain_org_seq_uidx": "CREATE UNIQUE INDEX aud_chain_org_seq_uidx ON aud_chain USING btree (ach_org_id, ach_seq)",
         "aud_chain_pkey": "CREATE UNIQUE INDEX aud_chain_pkey ON aud_chain USING btree (ach_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {
         "aud_chain_append_only_tg": {
           "definition": "CREATE TRIGGER aud_chain_append_only_tg BEFORE DELETE OR UPDATE ON aud_chain FOR EACH ROW EXECUTE FUNCTION aud_chain_enforce_append_only()",
+          "enabled": "enabled",
           "function_md5": "5de30b3ad0314a019e1a625914f79999"
+        },
+        "aud_chain_truncate_tg": {
+          "definition": "CREATE TRIGGER aud_chain_truncate_tg BEFORE TRUNCATE ON aud_chain FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()",
+          "enabled": "enabled",
+          "function_md5": "d3522529317f367e6c6b1494cd0c98b0"
         }
       }
     },
@@ -291,6 +308,12 @@
         "brc_break_glass_anchor_brc_local_hash_index": "CREATE UNIQUE INDEX brc_break_glass_anchor_brc_local_hash_index ON brc_break_glass_anchor USING btree (brc_local_hash)",
         "brc_break_glass_anchor_pkey": "CREATE UNIQUE INDEX brc_break_glass_anchor_pkey ON brc_break_glass_anchor USING btree (brc_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {}
     },
     "brl_reveal_ledger": {
@@ -349,6 +372,12 @@
       "indexes": {
         "brl_reveal_ledger_brl_operator_id_brl_revealed_at_index": "CREATE INDEX brl_reveal_ledger_brl_operator_id_brl_revealed_at_index ON brl_reveal_ledger USING btree (brl_operator_id, brl_revealed_at)",
         "brl_reveal_ledger_pkey": "CREATE UNIQUE INDEX brl_reveal_ledger_pkey ON brl_reveal_ledger USING btree (brl_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
       },
       "triggers": {}
     },
@@ -445,6 +474,12 @@
         "dlv_email_event_pkey": "CREATE UNIQUE INDEX dlv_email_event_pkey ON dlv_email_event USING btree (dlv_id)",
         "dlv_email_event_provider_event_id_index": "CREATE UNIQUE INDEX dlv_email_event_provider_event_id_index ON dlv_email_event USING btree (dlv_provider, dlv_provider_event_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {}
     },
     "dlv_suppression": {
@@ -510,6 +545,12 @@
       "indexes": {
         "dlv_suppression_org_subscriber_index": "CREATE UNIQUE INDEX dlv_suppression_org_subscriber_index ON dlv_suppression USING btree (dlv_org_id, dlv_subscriber_id)",
         "dlv_suppression_pkey": "CREATE UNIQUE INDEX dlv_suppression_pkey ON dlv_suppression USING btree (dlv_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
       },
       "triggers": {}
     },
@@ -600,6 +641,12 @@
         "imp_impersonation_session_imp_org_id_index": "CREATE INDEX imp_impersonation_session_imp_org_id_index ON imp_impersonation_session USING btree (imp_org_id)",
         "imp_impersonation_session_pkey": "CREATE UNIQUE INDEX imp_impersonation_session_pkey ON imp_impersonation_session USING btree (imp_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {}
     },
     "osp_operator_suspension": {
@@ -673,6 +720,12 @@
         "osp_one_active_per_operator": "CREATE UNIQUE INDEX osp_one_active_per_operator ON osp_operator_suspension USING btree (osp_operator_id) WHERE (osp_cleared_at IS NULL)",
         "osp_operator_suspension_pkey": "CREATE UNIQUE INDEX osp_operator_suspension_pkey ON osp_operator_suspension USING btree (osp_id)"
       },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
       "triggers": {}
     },
     "samen_schema_version": {
@@ -734,6 +787,12 @@
       ],
       "indexes": {
         "samen_schema_version_pkey": "CREATE UNIQUE INDEX samen_schema_version_pkey ON samen_schema_version USING btree (sch_component)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
       },
       "triggers": {}
     },
@@ -850,6 +909,12 @@
         "whk_event_pkey": "CREATE UNIQUE INDEX whk_event_pkey ON whk_event USING btree (whk_id)",
         "whk_event_provider_event_id_index": "CREATE UNIQUE INDEX whk_event_provider_event_id_index ON whk_event USING btree (whk_provider, whk_event_id)",
         "whk_event_status_inserted_at_index": "CREATE INDEX whk_event_status_inserted_at_index ON whk_event USING btree (whk_status, whk_inserted_at DESC)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
       },
       "triggers": {}
     }

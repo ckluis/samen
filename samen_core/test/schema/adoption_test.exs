@@ -101,6 +101,14 @@ defmodule Samen.Schema.AdoptionTest do
      ["aud_chain trigger aud_chain_append_only_tg"]},
     {"a restored UPDATE grant on the audit chain", "GRANT UPDATE ON aud_chain TO CURRENT_USER", "REVOKE UPDATE ON aud_chain FROM CURRENT_USER",
      ["aud_chain grants"]},
+    {"a restored TRUNCATE grant on the audit chain", "GRANT TRUNCATE ON aud_chain TO CURRENT_USER", "REVOKE TRUNCATE ON aud_chain FROM CURRENT_USER",
+     ["aud_chain grants", "TRUNCATE"]},
+    {"a missing truncate guard", "DROP TRIGGER aud_chain_truncate_tg ON aud_chain",
+     "CREATE TRIGGER aud_chain_truncate_tg BEFORE TRUNCATE ON aud_chain FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()",
+     ["aud_chain trigger aud_chain_truncate_tg"]},
+    {"an UNLOGGED audit chain", "ALTER TABLE aud_chain SET UNLOGGED", "ALTER TABLE aud_chain SET LOGGED", ["aud_chain persistence", "unlogged"]},
+    {"row level security switched on", "ALTER TABLE whk_event ENABLE ROW LEVEL SECURITY", "ALTER TABLE whk_event DISABLE ROW LEVEL SECURITY",
+     ["whk_event rls"]},
     {"a dropped unique constraint", "ALTER TABLE brc_break_glass_anchor DROP CONSTRAINT brc_break_glass_anchor_pkey",
      "ALTER TABLE brc_break_glass_anchor ADD CONSTRAINT brc_break_glass_anchor_pkey PRIMARY KEY (brc_id)",
      ["brc_break_glass_anchor constraint brc_break_glass_anchor_pkey"]}
@@ -125,6 +133,20 @@ defmodule Samen.Schema.AdoptionTest do
     end
   end
 
+  test "a disabled append-only trigger is not adopted: it enforces nothing" do
+    q("ALTER TABLE aud_chain DISABLE TRIGGER aud_chain_append_only_tg")
+
+    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
+    assert error.message =~ "aud_chain trigger aud_chain_append_only_tg"
+    assert error.message =~ ~s("disabled")
+    refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
+
+    # POSITIVE CONTROL: enabled again, the same delegate adopts
+    q("ALTER TABLE aud_chain ENABLE TRIGGER aud_chain_append_only_tg")
+    adopt()
+    assert [[1]] = stamps()
+  end
+
   test "a group with only some of its tables is refused, naming the absent one" do
     q("ALTER TABLE brc_break_glass_anchor RENAME TO brc_held")
 
@@ -143,8 +165,8 @@ defmodule Samen.Schema.AdoptionTest do
     assert [[1]] = stamps()
     tables = Samen.Schema.Introspect.table_names(repo())
     assert Enum.all?(V01.tables(), &MapSet.member?(tables, &1))
-    # the new chain is the framework's (append-only trigger); the adopted tables were left as they were
-    assert [[1]] = q("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'aud_chain'::regclass AND NOT tgisinternal")
+    # the new chain is the framework's (append-only and truncate triggers); the adopted tables were left as they were
+    assert [[2]] = q("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'aud_chain'::regclass AND NOT tgisinternal")
     assert Map.take(Scratch.everything(), ["whk_event", "imp_impersonation_session"]) == kept
   end
 end

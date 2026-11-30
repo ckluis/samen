@@ -3,7 +3,7 @@ defmodule Samen.Schema.Diff do
   Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
   `compare(expected, actual)` returns `[]` when they match. Each difference is
   `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
-  `:trigger`, `:grants`, and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  `:trigger`, `:persistence`, `:rls`, `:grants`, and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   a table the snapshot does not know is not this module's business.
   """
 
@@ -30,6 +30,11 @@ defmodule Samen.Schema.Diff do
         %{table: table, kind: kind, name: name, expected: elem(difference, 0), actual: elem(difference, 1)}
       end
 
+    scalars =
+      for {key, kind} <- [{"persistence", :persistence}, {"rls", :rls}],
+          Map.get(expected, key) != Map.get(actual, key),
+          do: %{table: table, kind: kind, name: nil, expected: Map.get(expected, key), actual: Map.get(actual, key)}
+
     # the app role may hold FEWER privileges than the snapshot (the deployment grants what it needs); holding one the
     # snapshot does not list is a weaker table
     extra = Map.get(actual, "grants", []) -- Map.fetch!(expected, "grants")
@@ -39,7 +44,7 @@ defmodule Samen.Schema.Diff do
         do: [],
         else: [%{table: table, kind: :grants, name: nil, expected: expected["grants"], actual: Map.get(actual, "grants")}]
 
-    sections ++ grants
+    sections ++ scalars ++ grants
   end
 
   defp entries(expected, actual) do

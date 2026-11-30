@@ -80,6 +80,17 @@ defmodule Samen.Schema.KernelV01Test do
     assert "UPDATE" in built["whk_event"]["grants"]
   end
 
+  test "TRUNCATE on the audit chain is refused, for its owner too (a row trigger does not stop it)" do
+    apply_v1()
+    q("INSERT INTO aud_chain (ach_org_id, ach_seq, ach_prior_hash, ach_hash, ach_event_type, ach_occurred_at, ach_ciphertext_sha256) VALUES ('o', 1, 'p', 'h', 'x', now(), 's')")
+
+    error = assert_raise Postgrex.Error, fn -> q("TRUNCATE aud_chain") end
+    assert error.postgres.message =~ "append-only"
+    assert [[1]] = q("SELECT count(*) FROM aud_chain")
+    refute "TRUNCATE" in Introspect.table(repo(), "aud_chain", app_role: Scratch.role())["grants"]
+    assert %{"aud_chain_truncate_tg" => _} = Introspect.table(repo(), "aud_chain")["triggers"]
+  end
+
   test "a second run at the installed version changes nothing" do
     apply_v1()
     [[stamp_time]] = q("SELECT sch_updated_at FROM samen_schema_version")

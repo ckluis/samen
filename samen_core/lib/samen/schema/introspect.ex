@@ -6,7 +6,7 @@ defmodule Samen.Schema.Introspect do
 
   Sources: `information_schema.columns` (type, precision, nullability, default), `pg_indexes` (the index definition),
   `pg_constraint` (primary key, unique, check, foreign key, exclusion; the NOT NULL rows Postgres 18 adds are skipped,
-  the columns already carry nullability), `pg_trigger` plus the trigger function's definition hash, and
+  the columns already carry nullability), `pg_trigger` (definition, enabled state, the function's definition hash), `relpersistence`, row-level security, and
   the table's ACL (the app role's privileges; everyone else is only reported, `grant_report/3`).
 
   Normalization, so a snapshot taken in one database matches another's: the current schema's qualifier is removed
@@ -39,7 +39,7 @@ defmodule Samen.Schema.Introspect do
     |> Map.new(&{&1, table(repo, &1, opts)})
   end
 
-  @doc "The shape of one table: `columns`, `indexes`, `constraints`, `triggers`, `grants`."
+  @doc "The shape of one table: `columns`, `indexes`, `constraints`, `triggers`, `persistence`, `rls`, `grants`."
   @spec table(module(), String.t(), keyword()) :: table()
   def table(repo, name, opts \\ []) when is_binary(name) do
     role = Keyword.get(opts, :app_role)
@@ -49,6 +49,8 @@ defmodule Samen.Schema.Introspect do
       "indexes" => indexes(repo, name),
       "constraints" => constraints(repo, name),
       "triggers" => triggers(repo, name),
+      "persistence" => persistence(repo, name),
+      "rls" => rls(repo, name),
       "grants" => grants(repo, name, role)
     }
   end
@@ -104,7 +106,7 @@ defmodule Samen.Schema.Introspect do
     %{rows: rows} =
       repo.query!(
         """
-        SELECT t.tgname, pg_get_triggerdef(t.oid), md5(pg_get_functiondef(t.tgfoid))
+        SELECT t.tgname, pg_get_triggerdef(t.oid), md5(pg_get_functiondef(t.tgfoid)), t.tgenabled::text
         FROM pg_trigger t
         JOIN pg_class c ON c.oid = t.tgrelid
         JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -114,9 +116,55 @@ defmodule Samen.Schema.Introspect do
         [name]
       )
 
-    Map.new(rows, fn [trigger, definition, function_md5] ->
-      {trigger, %{"definition" => strip_schema(repo, definition), "function_md5" => function_md5}}
+    Map.new(rows, fn [trigger, definition, function_md5, enabled] ->
+      {trigger,
+       %{
+         "definition" => strip_schema(repo, definition),
+         "enabled" => enabled(enabled),
+         "function_md5" => function_md5
+       }}
     end)
+  end
+
+  # a disabled trigger enforces nothing: the state is part of the shape
+  defp enabled("O"), do: "enabled"
+  defp enabled("D"), do: "disabled"
+  defp enabled("R"), do: "replica only"
+  defp enabled("A"), do: "always"
+
+  defp persistence(repo, name) do
+    %{rows: [[persistence]]} =
+      repo.query!(
+        "SELECT c.relpersistence::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relname = $1",
+        [name]
+      )
+
+    case persistence do
+      "p" -> "permanent"
+      "u" -> "unlogged"
+      "t" -> "temporary"
+    end
+  end
+
+  # row-level security can hide or deny rows to the app role: whether it is on, forced, and the policies
+  defp rls(repo, name) do
+    %{rows: [[enabled, forced]]} =
+      repo.query!(
+        "SELECT c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relname = $1",
+        [name]
+      )
+
+    %{rows: policies} =
+      repo.query!(
+        "SELECT policyname, cmd, permissive, qual, with_check FROM pg_policies WHERE schemaname = current_schema() AND tablename = $1 ORDER BY policyname",
+        [name]
+      )
+
+    %{
+      "enabled" => enabled,
+      "forced" => forced,
+      "policies" => Map.new(policies, fn [policy | rest] -> {policy, rest} end)
+    }
   end
 
   # The app role's own privileges on the table, from the ACL itself (the owner's implicit rights included when the ACL is
