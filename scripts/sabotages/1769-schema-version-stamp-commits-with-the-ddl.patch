@@ -6,17 +6,21 @@
 # TEST_FILES: test/schema/component_test.exs
 # MUST_FAIL: the stamp commits WITH the DDL
 diff --git a/samen_core/lib/samen/schema/component.ex b/samen_core/lib/samen/schema/component.ex
-index 131b7c31..03392d10 100644
+index dcf25119..9128cbb0 100644
 --- a/samen_core/lib/samen/schema/component.ex
 +++ b/samen_core/lib/samen/schema/component.ex
-@@ -120,7 +120,9 @@ defmodule Samen.Schema.Component do
+@@ -142,7 +142,13 @@ defmodule Samen.Schema.Component do
    end
  
    defp stamp(component, version) do
 -    Ecto.Migration.execute(Version.stamp_sql(component.id(), version, release()))
 +    repo = Ecto.Migration.repo()
 +    sql = Version.stamp_sql(component.id(), version, release())
-+    Task.async(fn -> repo.query!(sql) end) |> Task.await()
++    visible = Task.async(fn -> repo.query!("SELECT to_regclass('samen_schema_version')::text").rows end) |> Task.await()
++
++    if visible == [[nil]],
++      do: Ecto.Migration.execute(sql),
++      else: Task.async(fn -> repo.query!(sql) end) |> Task.await()
    end
  
    defp ctx(component, caller, repo, version, opts) do
