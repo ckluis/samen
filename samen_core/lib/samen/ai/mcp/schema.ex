@@ -132,7 +132,7 @@ defmodule Samen.AI.Mcp.Schema do
   end
 
   defp key_property(resource) do
-    with {:ok, pk} <- primary_key(resource), {:ok, _} <- type_schema(pk.type, pk.constraints || []) do
+    with {:ok, pk} <- primary_key(resource), {:ok, _} <- type_schema(pk.type, pk.constraints) do
       {:ok, pk}
     else
       _ -> {:error, :primary_key}

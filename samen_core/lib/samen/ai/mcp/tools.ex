@@ -259,7 +259,9 @@ defmodule Samen.AI.Mcp.Tools do
 
   defp limits_itself?({resource, action}) do
     query = Ash.Query.for_read(resource, action, %{})
-    query.limit != nil or (query.offset || 0) > 0
+    limit = Map.get(query, :limit)
+    offset = Map.get(query, :offset)
+    is_integer(limit) or (is_integer(offset) and offset > 0)
   rescue
     _ -> false
   end
