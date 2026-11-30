@@ -66,34 +66,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "aqb_query_ledger_cohort_idx": "CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)",
@@ -216,26 +195,11 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ]
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE"
       ],
       "indexes": {
         "aud_chain_org_seq_desc_idx": "CREATE INDEX aud_chain_org_seq_desc_idx ON aud_chain USING btree (ach_org_id, ach_seq DESC)",
@@ -315,34 +279,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "brc_break_glass_anchor_brc_local_hash_index": "CREATE UNIQUE INDEX brc_break_glass_anchor_brc_local_hash_index ON brc_break_glass_anchor USING btree (brc_local_hash)",
@@ -395,34 +338,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "brl_reveal_ledger_brl_operator_id_brl_revealed_at_index": "CREATE INDEX brl_reveal_ledger_brl_operator_id_brl_revealed_at_index ON brl_reveal_ledger USING btree (brl_operator_id, brl_revealed_at)",
@@ -510,34 +432,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "dlv_email_event_org_subscriber_index": "CREATE INDEX dlv_email_event_org_subscriber_index ON dlv_email_event USING btree (dlv_org_id, dlv_subscriber_id)",
@@ -598,34 +499,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "dlv_suppression_org_subscriber_index": "CREATE UNIQUE INDEX dlv_suppression_org_subscriber_index ON dlv_suppression USING btree (dlv_org_id, dlv_subscriber_id)",
@@ -706,34 +586,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "imp_impersonation_session_imp_expires_at_index": "CREATE INDEX imp_impersonation_session_imp_expires_at_index ON imp_impersonation_session USING btree (imp_expires_at)",
@@ -802,34 +661,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "osp_one_active_per_operator": "CREATE UNIQUE INDEX osp_one_active_per_operator ON osp_operator_suspension USING btree (osp_operator_id) WHERE (osp_cleared_at IS NULL)",
@@ -886,34 +724,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "samen_schema_version_pkey": "CREATE UNIQUE INDEX samen_schema_version_pkey ON samen_schema_version USING btree (sch_component)"
@@ -1021,34 +838,13 @@
         }
       },
       "grants": [
-        [
-          "$app_role",
-          "DELETE"
-        ],
-        [
-          "$app_role",
-          "INSERT"
-        ],
-        [
-          "$app_role",
-          "REFERENCES"
-        ],
-        [
-          "$app_role",
-          "SELECT"
-        ],
-        [
-          "$app_role",
-          "TRIGGER"
-        ],
-        [
-          "$app_role",
-          "TRUNCATE"
-        ],
-        [
-          "$app_role",
-          "UPDATE"
-        ]
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
       ],
       "indexes": {
         "whk_event_pkey": "CREATE UNIQUE INDEX whk_event_pkey ON whk_event USING btree (whk_id)",

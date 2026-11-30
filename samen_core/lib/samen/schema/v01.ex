@@ -60,18 +60,14 @@ defmodule Samen.Schema.V01 do
   def up(%Ctx{} = ctx) do
     unless MapSet.member?(ctx.existing, Version.table()), do: Ecto.Migration.execute(Version.create_sql())
 
-    origins =
-      for {group, tables} <- @groups, into: %{} do
-        {Atom.to_string(group), origin(Adopt.ensure(ctx, tables, fn -> create(group, ctx) end))}
-      end
+    results = for {group, tables} <- @groups, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end)}
+    origins = Map.new(results, fn {group, {origin, _notes}} -> {Atom.to_string(group), Atom.to_string(origin)} end)
 
     # which groups THIS component created and which it adopted: rollback drops only the first kind
     Ecto.Migration.execute(Version.record_groups_sql(ctx.component, origins, release()))
-    :ok
+    {:ok, Enum.flat_map(results, fn {_group, {_origin, notes}} -> notes end)}
   end
 
-  defp origin(:created), do: "created"
-  defp origin(:adopted), do: "adopted"
   defp release, do: to_string(Application.spec(:samen_core, :vsn))
 
   @impl true

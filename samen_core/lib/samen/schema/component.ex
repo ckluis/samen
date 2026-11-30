@@ -19,7 +19,9 @@ defmodule Samen.Schema.Component do
 
   It runs the steps after the installed version, up to `version:` (default `current_version/0`), then stamps the
   version in `samen_schema_version`. The stamp is queued in the same migration, so it commits or rolls back WITH the DDL
-  it records. A repeat call at an installed version does nothing. The delegate must run in a DDL transaction (no
+  it records. A repeat call at an installed version does nothing. `up/2` returns `{:ok, %{version: n, notes: [..]}}`: the adoption
+  report (who owns each adopted table, who else holds privileges, and, when the app role is the owner or a superuser,
+  that the append-only REVOKE cannot bind it), which is also logged. The delegate must run in a DDL transaction (no
   `@disable_ddl_transaction true`); `up/2` refuses otherwise.
 
   ## Options
@@ -41,6 +43,8 @@ defmodule Samen.Schema.Component do
   host and is never dropped. A created table that holds rows is dropped only with run-time consent, and a non-empty
   audit chain never (`Samen.Schema.Rollback`).
   """
+
+  require Logger
 
   alias Samen.Schema.{Ctx, Introspect, Version}
 
@@ -83,13 +87,23 @@ defmodule Samen.Schema.Component do
 
     steps = Enum.with_index(component.steps(), 1)
 
-    for {step, version} <- steps, version > installed, version <= target do
-      Ecto.Migration.Runner.flush()
-      step.up(ctx(component, caller, repo, version, opts))
-    end
+    notes =
+      for {step, version} <- steps, version > installed, version <= target, note <- run_up(step, ctx(component, caller, repo, version, opts)) do
+        note
+      end
 
     if target > installed, do: stamp(component, target)
-    :ok
+    Enum.each(notes, &Logger.info("Samen.Schema: " <> &1))
+    {:ok, %{version: target, notes: notes}}
+  end
+
+  defp run_up(step, ctx) do
+    Ecto.Migration.Runner.flush()
+
+    case step.up(ctx) do
+      {:ok, notes} -> notes
+      :ok -> []
+    end
   end
 
   @doc false

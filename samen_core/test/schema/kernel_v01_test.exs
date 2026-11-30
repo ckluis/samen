@@ -74,9 +74,10 @@ defmodule Samen.Schema.KernelV01Test do
     # the snapshot carries the guarantees adoption defends, not only column names
     assert %{"aud_chain_append_only_tg" => _} = built["aud_chain"]["triggers"]
     assert %{"osp_one_active_per_operator" => _} = built["osp_operator_suspension"]["indexes"]
-    refute ["$app_role", "UPDATE"] in built["aud_chain"]["grants"]
-    assert ["$app_role", "SELECT"] in built["aud_chain"]["grants"]
-    assert ["$app_role", "UPDATE"] in built["whk_event"]["grants"]
+    refute "UPDATE" in built["aud_chain"]["grants"]
+    refute "DELETE" in built["aud_chain"]["grants"]
+    assert "SELECT" in built["aud_chain"]["grants"]
+    assert "UPDATE" in built["whk_event"]["grants"]
   end
 
   test "a second run at the installed version changes nothing" do

@@ -7,10 +7,10 @@ defmodule Samen.Schema.Introspect do
   Sources: `information_schema.columns` (type, precision, nullability, default), `pg_indexes` (the index definition),
   `pg_constraint` (primary key, unique, check, foreign key, exclusion; the NOT NULL rows Postgres 18 adds are skipped,
   the columns already carry nullability), `pg_trigger` plus the trigger function's definition hash, and
-  `information_schema.role_table_grants` (who holds which privilege).
+  the table's ACL (the app role's privileges; everyone else is only reported, `grant_report/3`).
 
   Normalization, so a snapshot taken in one database matches another's: the current schema's qualifier is removed
-  from index, constraint and trigger definitions, and the app's Postgres role (`:app_role`) is written `$app_role`.
+  from index, constraint and trigger definitions, and a shape's `grants` are the privileges the app's Postgres role (`:app_role`) holds on the table.
   Reads use the repo's CURRENT connection, so inside a migration they see the migration's own transaction.
   """
 
@@ -119,20 +119,76 @@ defmodule Samen.Schema.Introspect do
     end)
   end
 
+  # The app role's own privileges on the table, from the ACL itself (the owner's implicit rights included when the ACL is
+  # unset). Only the APP ROLE is part of a shape: the owner and every other grantee are reported (`grant_report/3`), never
+  # compared, because who built the table is the deployment's business and the rule is about what the app role can do.
+  defp grants(_repo, _name, nil), do: []
+
   defp grants(repo, name, role) do
     %{rows: rows} =
       repo.query!(
         """
-        SELECT DISTINCT grantee, privilege_type
-        FROM information_schema.role_table_grants
-        WHERE table_schema = current_schema() AND table_name = $1
-        ORDER BY grantee, privilege_type
+        SELECT DISTINCT a.privilege_type
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+        JOIN pg_roles r ON r.oid = a.grantee
+        WHERE n.nspname = current_schema() AND c.relname = $1 AND r.rolname = $2
+        ORDER BY 1
+        """,
+        [name, role]
+      )
+
+    Enum.map(rows, &hd/1)
+  end
+
+  @doc """
+  Who else holds privileges on `name`, for the adoption report: `%{owner:, grantees: [{label, [privilege]}], app_role_owner?:,
+  app_role_superuser?:}`. A grantee is `"PUBLIC"` or a role name; the app role is left out (it is compared, not reported).
+  """
+  @spec grant_report(module(), String.t(), String.t() | nil) :: map()
+  def grant_report(repo, name, role) do
+    %{rows: rows} =
+      repo.query!(
+        """
+        SELECT o.rolname, COALESCE(r.rolname, 'PUBLIC'), a.privilege_type
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_roles o ON o.oid = c.relowner
+        CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+        LEFT JOIN pg_roles r ON r.oid = a.grantee
+        WHERE n.nspname = current_schema() AND c.relname = $1
+        GROUP BY 1, 2, 3
+        ORDER BY 2, 3
         """,
         [name]
       )
 
-    Enum.map(rows, fn [grantee, privilege] -> [if(grantee == role, do: "$app_role", else: grantee), privilege] end)
-    |> Enum.sort()
+    %{rows: [[owner]]} =
+      repo.query!(
+        "SELECT o.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_roles o ON o.oid = c.relowner WHERE n.nspname = current_schema() AND c.relname = $1",
+        [name]
+      )
+
+    grantees =
+      rows
+      |> Enum.reject(fn [_, grantee, _] -> grantee == role end)
+      |> Enum.group_by(fn [_, grantee, _] -> grantee end, fn [_, _, privilege] -> privilege end)
+      |> Enum.sort()
+
+    superuser? = role != nil and match?(%{rows: [[true]]}, repo.query!("SELECT rolsuper FROM pg_roles WHERE rolname = $1", [role]))
+    %{owner: owner, grantees: grantees, app_role_owner?: owner == role, app_role_superuser?: superuser?}
+  end
+
+  @doc "The privileges among `privileges` that `role` effectively holds on `name` (through the ACL, PUBLIC and role membership; a superuser holds all)."
+  @spec effective_privileges(module(), String.t(), String.t(), [String.t()]) :: [String.t()]
+  def effective_privileges(repo, name, role, privileges) do
+    for privilege <- privileges,
+        match?(
+          %{rows: [[true]]},
+          repo.query!("SELECT has_table_privilege($1, format('%I.%I', current_schema(), $2::text), $3)", [role, name, privilege])
+        ),
+        do: privilege
   end
 
   defp strip_schema(repo, definition) do

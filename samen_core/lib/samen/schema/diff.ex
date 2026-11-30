@@ -30,8 +30,12 @@ defmodule Samen.Schema.Diff do
         %{table: table, kind: kind, name: name, expected: elem(difference, 0), actual: elem(difference, 1)}
       end
 
+    # the app role may hold FEWER privileges than the snapshot (the deployment grants what it needs); holding one the
+    # snapshot does not list is a weaker table
+    extra = Map.get(actual, "grants", []) -- Map.fetch!(expected, "grants")
+
     grants =
-      if Map.fetch!(expected, "grants") == Map.get(actual, "grants"),
+      if extra == [],
         do: [],
         else: [%{table: table, kind: :grants, name: nil, expected: expected["grants"], actual: Map.get(actual, "grants")}]
 
@@ -54,7 +58,8 @@ defmodule Samen.Schema.Diff do
   @doc "One line for a difference."
   @spec format(difference()) :: String.t()
   def format(%{table: table, kind: :table}), do: "table #{table}: expected it present, found it absent"
-  def format(%{table: table, kind: :grants, expected: e, actual: a}), do: "#{table} grants: expected #{inspect(e)}, found #{inspect(a)}"
+  def format(%{table: table, kind: :grants, expected: e, actual: a}),
+    do: "#{table} grants: the app role may hold #{inspect(e)}, but holds #{inspect(a)} (extra: #{inspect(a -- e)})"
 
   def format(%{table: table, kind: kind, name: name, expected: e, actual: a}),
     do: "#{table} #{kind} #{name}: expected #{inspect(e)}, found #{inspect(a)}"
