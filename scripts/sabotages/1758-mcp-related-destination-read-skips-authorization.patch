@@ -5,10 +5,10 @@
 # TEST_FILES: test/mcp_related_test.exs
 # MUST_FAIL: RED: another organization's contact is not returned through a related route
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index 9b9272ba..0146e75d 100644
+index e5892b2f..9081a476 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -173,7 +173,7 @@ defmodule Samen.AI.Mcp.Call do
+@@ -194,7 +194,7 @@ defmodule Samen.AI.Mcp.Call do
  
      query =
        dest
@@ -16,4 +16,4 @@ index 9b9272ba..0146e75d 100644
 +      |> Ash.Query.for_read(action, %{}, Keyword.put(query_opts(dest, actor), :authorize?, false))
        |> select_for(dest, pk)
  
-     # A to-one relationship has at most one row: nothing to limit or sort (a per-parent limit needs a lateral join the
+     # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination

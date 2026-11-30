@@ -5,10 +5,10 @@
 # TEST_FILES: test/mcp_call_gate_test.exs
 # MUST_FAIL: RED: unknown, hidden and hidden-with-bad-input calls run the same survey
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index 840c3073..6a460395 100644
+index e5892b2f..36a55ce8 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -45,11 +45,9 @@ defmodule Samen.AI.Mcp.Call do
+@@ -46,11 +46,9 @@ defmodule Samen.AI.Mcp.Call do
    @spec run(term(), module(), String.t(), term(), keyword()) :: {:ok, map()} | {:error, error()}
    def run(actor, router, name, args, opts \\ []) do
      help = Keyword.get(opts, :help, @default_help)
@@ -18,6 +18,6 @@ index 840c3073..6a460395 100644
        {:ok, spec} ->
 -        if Tools.allowed_entry(allowed, spec),
 +        if Tools.allowed_entry(survey(actor, router), spec),
-           do: execute(actor, spec, args || %{}, help),
+           do: execute(actor, router, spec, args || %{}, help),
            else: failure(:forbidden, actor, help)
  

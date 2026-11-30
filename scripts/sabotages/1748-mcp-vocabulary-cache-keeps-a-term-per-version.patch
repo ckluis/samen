@@ -5,10 +5,10 @@
 # TEST_FILES: test/mcp_hardening_test.exs
 # MUST_FAIL: RED: a resource route change recompiled in place invalidates the cache and leaves one term
 diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
-index b4777160..dfc8ae64 100644
+index 06e3ca62..1fcee07f 100644
 --- a/samen_core/lib/samen/ai/mcp/tools.ex
 +++ b/samen_core/lib/samen/ai/mcp/tools.ex
-@@ -138,8 +138,8 @@ defmodule Samen.AI.Mcp.Tools do
+@@ -142,8 +142,8 @@ defmodule Samen.AI.Mcp.Tools do
    # domains, their resources (routes, actions, attributes) and the destinations of their relationships, by module
    # checksum. A recompiled resource changes the fingerprint, so the term is recomputed and REPLACES the old one.
    defp build(router) do
@@ -16,5 +16,5 @@ index b4777160..dfc8ae64 100644
      fingerprint = fingerprint(router)
 +    key = {__MODULE__, router, fingerprint}
  
-     case :persistent_term.get(key, nil) do
-       {^fingerprint, built} ->
+     case {fingerprint, :persistent_term.get(key, nil)} do
+       {:unfingerprintable, _} ->

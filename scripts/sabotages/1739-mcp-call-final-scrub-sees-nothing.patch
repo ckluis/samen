@@ -6,14 +6,14 @@
 # TEST_FILES: test/mcp_wire_test.exs
 # MUST_FAIL: RED: an id that looks like a vault token cannot be served
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index 21133928..f762ac85 100644
+index e5892b2f..2049974a 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -337,7 +337,7 @@ defmodule Samen.AI.Mcp.Call do
+@@ -374,7 +374,7 @@ defmodule Samen.AI.Mcp.Call do
  
    # The assembled result passes the `:mcp` metadata scrub: a stray vault token or struct anywhere refuses it.
    defp seal(data, actor, help) do
--    case Chokepoint.seal(:mcp, [], meta: %{payload: data}) do
+-    case Chokepoint.seal(:mcp, [], meta: %{payload: Scrub.belt(data)}) do
 +    case Chokepoint.seal(:mcp, [], meta: %{payload: %{}}) do
        {:ok, _sealed} -> {:ok, data}
        {:error, _} ->

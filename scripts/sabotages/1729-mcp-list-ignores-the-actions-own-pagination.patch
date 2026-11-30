@@ -5,14 +5,14 @@
 # TEST_FILES: test/mcp_paging_test.exs
 # MUST_FAIL: RED: a list read whose pagination is required is served, paged by id
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index 809ff4cc..b420bc72 100644
+index e5892b2f..25355d01 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -224,7 +224,6 @@ defmodule Samen.AI.Mcp.Call do
+@@ -282,7 +282,6 @@ defmodule Samen.AI.Mcp.Call do
      end
    end
  
--  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1]]
+-  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1, count: false]]
    defp page_option(_spec, _limit), do: [page: false]
  
    defp read_one(query, actor, spec),

@@ -5,13 +5,13 @@
 # TEST_FILES: test/mcp_tools_test.exs
 # MUST_FAIL: RED: a tool error carries the fixed hint, never the reason's detail
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index f0a75e39..33ac8549 100644
+index e5892b2f..eb23e8e5 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -76,7 +76,7 @@ defmodule Samen.AI.Mcp.Call do
- 
+@@ -114,7 +114,7 @@ defmodule Samen.AI.Mcp.Call do
      case result do
        {:ok, data} -> seal(data, actor, help)
+       {:error, :unpageable} -> failure(unpageable(router, spec), actor, help)
 -      {:error, error} -> failure(classify(error, spec), actor, help)
 +      {:error, error} -> {:error, %{"code" => "service_unavailable", "hint" => inspect(error), "help" => help}}
      end
