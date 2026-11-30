@@ -4,8 +4,11 @@ defmodule <%= module %>.Vertical do
 
   Ships ONE authored resource, `<%= module %>.Vertical.Record`, a Tier-3 code
   composition (`use Samen.Resource`, abbrev `<%= abbrev %>`) that inherits the ENTIRE
-  substrate — abbrev storage, vault routing, masking, OrgScope, catalog parity, audit,
-  crypto-shred — with no vertical infrastructure code. It carries a SCALAR pii_ vault
+  substrate — abbrev storage, vault routing, masking, OrgScope, catalog parity, audit
+  (the `aud_event` tier AND its hash chain), reveal grants, crypto-shred — with no vertical
+  infrastructure code. The tables behind the reveal and audit-chain guarantees come from
+  ONE delegate migration into the framework's versioned kernel schema
+  (`priv/repo/migrations/20260705120000_samen_kernel.exs`, ADR-055). It carries a SCALAR pii_ vault
   field (`pii_<%= abbrev %>_secret`) to exercise the vault/mask/reveal path end to end.
 
   WS-D D3 — `AshJsonApi.Domain` makes this domain routable (it generates the
