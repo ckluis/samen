@@ -553,7 +553,7 @@ Find the gap: `psql "$DATABASE_URL" -c "\dt aud_chain osp_operator_suspension"`.
 
 Why: without the suspension table every reveal is denied (the check fails closed); without `aud_chain` an audited write returns
 `{:error, :audit_chain_unavailable}` and `Samen.AuditChain.verify_chain/2` raises; the two rollups feed the operator revenue and
-analytics panes. If skipped: the app refuses to boot. (CHANGELOG: "Changed (breaking): one framework-owned, versioned kernel
+analytics panes. If skipped: those operations fail as described, and an app that ends `start/2` with the boot check refuses to boot. (CHANGELOG: "Changed (breaking): one framework-owned, versioned kernel
 schema (ADR-055)")
 
 ## D. Code changes
