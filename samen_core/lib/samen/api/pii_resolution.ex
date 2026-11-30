@@ -84,8 +84,7 @@ defmodule Samen.Api.PiiResolution do
   @spec egress_context_key() :: :samen_pii_egress
   def egress_context_key, do: @egress_context_key
 
-  defp egress_context?(%{context: %{} = context}), do: Map.get(context, @egress_context_key) === true
-  defp egress_context?(_query), do: false
+  defp egress_context?(query), do: match?(%{context: %{@egress_context_key => true}}, query)
 
   # Resolve the vault repo: explicit `:repo` opt wins; else the resource's own
   # AshPostgres repo; else the configured `:vault_repo`. Fail closed by leaving the
