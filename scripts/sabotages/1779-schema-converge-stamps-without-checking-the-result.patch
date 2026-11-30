@@ -6,7 +6,7 @@
 # TEST_FILES: test/schema/variants_test.exs
 # MUST_FAIL: a converge that does not arrive at the snapshot is refused
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index 3a8531ad..5cca0903 100644
+index b8dfd774..6e2645a5 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
 @@ -98,22 +98,10 @@ defmodule Samen.Schema.Adopt do
@@ -21,7 +21,7 @@ index 3a8531ad..5cca0903 100644
 -    expected = Map.take(Snapshot.load!(ctx.version), tables)
 -    actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
 -
--    case Diff.compare(expected, actual) ++ effective_rule(ctx, expected) do
+-    case found_differences(ctx, tables, expected, actual) do
 -      [] ->
 -        :ok
 -
@@ -33,4 +33,4 @@ index 3a8531ad..5cca0903 100644
 +    :ok
    end
  
-   # The rule itself, asserted directly: where the snapshot withholds UPDATE, DELETE or TRUNCATE from the app role, the
+   defp found_differences(ctx, tables, expected, actual),
