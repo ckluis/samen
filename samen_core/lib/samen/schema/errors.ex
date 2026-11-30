@@ -35,3 +35,15 @@ defmodule Samen.Schema.Irreversible do
     }
   end
 end
+
+defmodule Samen.Schema.RollbackRefused do
+  @moduledoc """
+  Raised when rolling the kernel schema back would destroy rows without run-time consent (ADR-055 §5): a created group
+  holds rows and `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` is not set in the environment of the process running the migration, or
+  the audit chain holds history (never dropped; restore from a backup instead). Nothing was changed.
+  """
+  defexception [:message]
+
+  @impl true
+  def exception(opts), do: %__MODULE__{message: Keyword.fetch!(opts, :message)}
+end

@@ -407,7 +407,9 @@ defmodule Samen.Gen.AppTest do
       assert {:ok, _} = Code.string_to_quoted(out)
       assert out =~ "defmodule Widgetco.Repo.Migrations.SamenKernel do"
       assert out =~ "Samen.Schema.up(__MODULE__, version: #{Samen.Schema.current_version()}, otp_app: :widgetco, repo: Widgetco.Repo)"
-      assert out =~ "Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :widgetco, repo: Widgetco.Repo)"
+      assert out =~ "Samen.Schema.down(__MODULE__, version: 0, otp_app: :widgetco, repo: Widgetco.Repo)"
+      # consent to destroy rows is never in the file
+      refute out =~ "allow_data_loss"
       # a delegate carries no DDL of its own
       refute out =~ "CREATE TABLE"
       refute out =~ "create table"

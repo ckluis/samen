@@ -10,5 +10,5 @@ defmodule Samen.WebTest.Repo.Migrations.SamenKernel do
   def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :samen_web, repo: Samen.WebTest.Repo)
 
   def down,
-    do: Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :samen_web, repo: Samen.WebTest.Repo)
+    do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :samen_web, repo: Samen.WebTest.Repo)
 end

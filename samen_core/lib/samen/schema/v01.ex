@@ -25,11 +25,14 @@ defmodule Samen.Schema.V01 do
   (`tam_table`/`fld_field`) are written only for the tables this step creates, so it must run after the catalog tables
   exist.
 
+  Each group's origin (`created` or `adopted`) is recorded in the version row (`sch_groups`). `down/1` drops only the
+  created groups, never an adopted table, and refuses to drop rows without run-time consent (`Samen.Schema.Rollback`).
+
   Needs `otp_app:` and `repo:` from the delegate (the audit chain's role).
   """
   @behaviour Samen.Schema.Step
 
-  alias Samen.Schema.{Adopt, Ctx, Version}
+  alias Samen.Schema.{Adopt, Ctx, Rollback, Version}
 
   @groups [
     suspension: ["osp_operator_suspension"],
@@ -57,25 +60,39 @@ defmodule Samen.Schema.V01 do
   def up(%Ctx{} = ctx) do
     unless MapSet.member?(ctx.existing, Version.table()), do: Ecto.Migration.execute(Version.create_sql())
 
-    for {group, tables} <- @groups do
-      Adopt.ensure(ctx, tables, fn -> create(group, ctx) end)
-    end
+    origins =
+      for {group, tables} <- @groups, into: %{} do
+        {Atom.to_string(group), origin(Adopt.ensure(ctx, tables, fn -> create(group, ctx) end))}
+      end
 
+    # which groups THIS component created and which it adopted: rollback drops only the first kind
+    Ecto.Migration.execute(Version.record_groups_sql(ctx.component, origins, release()))
     :ok
   end
+
+  defp origin(:created), do: "created"
+  defp origin(:adopted), do: "adopted"
+  defp release, do: to_string(Application.spec(:samen_core, :vsn))
 
   @impl true
   def down(%Ctx{} = ctx) do
-    Samen.Delivery.DeliverabilityMigration.down()
-    Samen.Webhook.EventMigration.down()
-    Samen.Impersonation.Migration.down()
-    Samen.BreakGlass.Migration.down()
-    Samen.Aggregate.QueryLedgerMigration.down()
-    Samen.OperatorPlane.Migration.drop_aud_chain(Ctx.app_role!(ctx))
-    Samen.OperatorPlane.Migration.drop_operator_suspension()
+    # only the groups this component CREATED, and only when `Samen.Schema.Rollback` allows it (rows, the chain)
+    created = Rollback.created!(ctx, @groups)
+
+    for {group, _tables} <- Enum.reverse(created), do: drop(group, ctx)
+
+    Ecto.Migration.execute("DELETE FROM #{Version.table()} WHERE sch_component = '#{ctx.component}'")
     Ecto.Migration.execute("DROP TABLE IF EXISTS #{Version.table()}")
     :ok
   end
+
+  defp drop(:suspension, _ctx), do: Samen.OperatorPlane.Migration.drop_operator_suspension()
+  defp drop(:audit_chain, ctx), do: Samen.OperatorPlane.Migration.drop_aud_chain(Ctx.app_role!(ctx))
+  defp drop(:query_ledger, _ctx), do: Samen.Aggregate.QueryLedgerMigration.down()
+  defp drop(:break_glass, _ctx), do: Samen.BreakGlass.Migration.down()
+  defp drop(:impersonation, _ctx), do: Samen.Impersonation.Migration.down()
+  defp drop(:webhooks, _ctx), do: Samen.Webhook.EventMigration.down()
+  defp drop(:deliverability, _ctx), do: Samen.Delivery.DeliverabilityMigration.down()
 
   defp create(:suspension, _ctx), do: Samen.OperatorPlane.Migration.create_operator_suspension()
   defp create(:audit_chain, ctx), do: Samen.OperatorPlane.Migration.create_aud_chain(Ctx.app_role!(ctx))

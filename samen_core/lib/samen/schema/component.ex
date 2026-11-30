@@ -12,7 +12,7 @@ defmodule Samen.Schema.Component do
       defmodule MyApp.Repo.Migrations.SamenKernel do
         use Ecto.Migration
         def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
-        def down, do: Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :my_app, repo: MyApp.Repo)
+        def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :my_app, repo: MyApp.Repo)
       end
 
   ## What `up/2` does
@@ -29,13 +29,17 @@ defmodule Samen.Schema.Component do
       `:aud_event_app_role` knob, else the username configured for `:repo`)
     * `:repo` - the app's repo, for that role lookup only (queries always use the repo the migration runs against;
       default: that repo too)
-    * `:allow_data_loss` - `down/2` only; required to go to version 0
+    * `:allow_data_loss` - REMOVED. Consent to destroy rows is never in the migration file: it is the environment
+      variable `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` of the process that runs the rollback (`Samen.Schema.Rollback`). Passing
+      the option raises.
 
   ## Down policy
 
   Expand steps are reversible. A step whose `meta/0` says `reversible: false` is never rolled back: `down/2` raises
-  `Samen.Schema.Irreversible` naming it. Rolling the component back to version 0 drops the framework tables and needs
-  `allow_data_loss: true`.
+  `Samen.Schema.Irreversible` naming it. A step's `down/1` drops only the table groups the component CREATED (the
+  version table records created vs adopted per group, `Samen.Schema.Version.groups/2`); an adopted table belongs to the
+  host and is never dropped. A created table that holds rows is dropped only with run-time consent, and a non-empty
+  audit chain never (`Samen.Schema.Rollback`).
   """
 
   alias Samen.Schema.{Ctx, Introspect, Version}
@@ -91,16 +95,11 @@ defmodule Samen.Schema.Component do
   @doc false
   def down(component, caller, opts) do
     Samen.Migration.__guard_ddl_transaction__!(caller)
+    refuse_file_consent!(opts)
     repo = repo!(opts)
     Ecto.Migration.Runner.flush()
     installed = Version.installed(repo, component.id())
     target = target!(component, opts, max(installed - 1, 0))
-
-    if target == 0 and installed > 0 and Keyword.get(opts, :allow_data_loss) != true do
-      raise ArgumentError,
-            "Samen.Schema #{component.id()}: rolling back to version 0 drops the framework tables and their rows; " <>
-              "pass `allow_data_loss: true` to the delegate's down/0 to confirm"
-    end
 
     steps = component.steps() |> Enum.with_index(1) |> Enum.reverse()
 
@@ -119,6 +118,15 @@ defmodule Samen.Schema.Component do
     :ok
   end
 
+  defp refuse_file_consent!(opts) do
+    if Keyword.has_key?(opts, :allow_data_loss) do
+      raise ArgumentError,
+            "Samen.Schema: `allow_data_loss:` is no longer an option. Consent to destroy rows is never written in a " <>
+              "migration file; set #{Samen.Schema.Rollback.consent_variable()}=1 in the environment of the process that runs " <>
+              "the rollback, and remove the option from the delegate"
+    end
+  end
+
   defp stamp(component, version) do
     Ecto.Migration.execute(Version.stamp_sql(component.id(), version, release()))
   end
@@ -130,7 +138,8 @@ defmodule Samen.Schema.Component do
       component: component.id(),
       version: version,
       app_role: app_role(opts, repo),
-      existing: Introspect.table_names(repo)
+      existing: Introspect.table_names(repo),
+      groups: Version.groups(repo, component.id())
     }
   end
 

@@ -5,7 +5,7 @@ defmodule Samen.Schema.ComponentTest do
     * the version stamp is written in the SAME transaction as the DDL it records (a failure after the component ran
       leaves no table and no stamp; the positive control without the failure stamps);
     * a failing step rolls the whole run back; a second run at an installed version changes nothing;
-    * rolling back to version 0 needs `allow_data_loss`; an irreversible step is never rolled back;
+    * rolling back to version 0 runs the steps' `down` (consent to destroy rows is the step's business, never an option); an irreversible step is never rolled back;
     * a version outside the component's range, and a delegate that disables the DDL transaction, are refused.
   """
   use ExUnit.Case, async: false
@@ -71,13 +71,13 @@ defmodule Samen.Schema.ComponentTest do
   defmodule UpGood do
     use Ecto.Migration
     def up, do: Samen.Schema.ComponentTest.Good.up(__MODULE__, repo: Samen.SchemaScratch.Repo)
-    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0, allow_data_loss: true)
+    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0)
   end
 
   defmodule UpOne do
     use Ecto.Migration
     def up, do: Samen.Schema.ComponentTest.Good.up(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 1)
-    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0, allow_data_loss: true)
+    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0)
   end
 
   defmodule UpOneThenFail do
@@ -97,10 +97,10 @@ defmodule Samen.Schema.ComponentTest do
     def down, do: :ok
   end
 
-  defmodule DownNoConsent do
+  defmodule DownWithOption do
     use Ecto.Migration
     def up, do: :ok
-    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0)
+    def down, do: Samen.Schema.ComponentTest.Good.down(__MODULE__, repo: Samen.SchemaScratch.Repo, version: 0, allow_data_loss: true)
   end
 
   defmodule UpContract do
@@ -186,16 +186,23 @@ defmodule Samen.Schema.ComponentTest do
     assert Scratch.everything() == schema
   end
 
-  test "rolling back to version 0 drops everything, and only with allow_data_loss" do
+  test "rolling back to version 0 runs every step's down" do
     Scratch.migrate(repo(), [{@v1, UpGood}])
-    Scratch.migrate(repo(), [{@v2, DownNoConsent}])
-
-    assert_raise ArgumentError, ~r/allow_data_loss: true/, fn -> Scratch.migrate(repo(), [{@v2, DownNoConsent}], :down) end
-    assert MapSet.member?(tables(), "sch_stub_one")
 
     Scratch.migrate(repo(), [{@v1, UpGood}], :down)
     refute MapSet.member?(tables(), "sch_stub_one")
     refute MapSet.member?(tables(), "samen_schema_version")
+  end
+
+  test "allow_data_loss is not an option: consent is never written in the migration file" do
+    Scratch.migrate(repo(), [{@v1, UpGood}])
+    Scratch.migrate(repo(), [{@v2, DownWithOption}])
+
+    assert_raise ArgumentError, ~r/no longer an option.*SAMEN_SCHEMA_ALLOW_DATA_LOSS/s, fn ->
+      Scratch.migrate(repo(), [{@v2, DownWithOption}], :down)
+    end
+
+    assert MapSet.member?(tables(), "sch_stub_one")
   end
 
   test "an irreversible step is never rolled back: down names it and nothing changes" do

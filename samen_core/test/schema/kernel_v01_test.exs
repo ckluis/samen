@@ -6,7 +6,7 @@ defmodule Samen.Schema.KernelV01Test do
     * it creates every kernel table and stamps version 1 (the positive control for the adoption tests);
     * what it builds equals the committed snapshot `priv/samen/schema/v01.json` (adoption compares against that file),
       and the snapshot carries the guarantees, not only column names;
-    * a second run changes nothing; rolling back drops the tables and needs `allow_data_loss`.
+    * a second run changes nothing; rolling back drops what it created (the rollback rules are in `Samen.Schema.RollbackTest`).
 
   The stamp-in-the-same-transaction, failing-step and irreversible-step guarantees are in `Samen.Schema.ComponentTest`.
   """
@@ -24,14 +24,7 @@ defmodule Samen.Schema.KernelV01Test do
     def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
 
     def down,
-      do: Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
-  end
-
-  defmodule DownWithoutConsent do
-    use Ecto.Migration
-
-    def up, do: :ok
-    def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
+      do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
   defmodule NoRole do
@@ -97,12 +90,8 @@ defmodule Samen.Schema.KernelV01Test do
     assert Scratch.everything() == schema
   end
 
-  test "rolling back drops the kernel tables, and only with allow_data_loss" do
+  test "rolling back drops the kernel tables it created" do
     apply_v1()
-    Scratch.migrate(repo(), [{@v2, DownWithoutConsent}])
-
-    assert_raise ArgumentError, ~r/allow_data_loss: true/, fn -> Scratch.migrate(repo(), [{@v2, DownWithoutConsent}], :down) end
-    assert MapSet.member?(tables(), "aud_chain")
 
     Scratch.migrate(repo(), [{@v1, Delegate}], :down)
     refute Enum.any?(V01.tables(), &MapSet.member?(tables(), &1))

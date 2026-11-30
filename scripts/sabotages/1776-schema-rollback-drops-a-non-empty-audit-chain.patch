@@ -1,0 +1,19 @@
+# SABOTAGE: Rolling the kernel schema back drops an audit chain that holds history
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: a created aud_chain holding rows is refused even with the environment variable
+diff --git a/samen_core/lib/samen/schema/rollback.ex b/samen_core/lib/samen/schema/rollback.ex
+index 530ba937..164f9955 100644
+--- a/samen_core/lib/samen/schema/rollback.ex
++++ b/samen_core/lib/samen/schema/rollback.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Schema.Rollback do
+     held = for {_group, tables} <- created, table <- tables, rows?(ctx, table), do: table
+ 
+     cond do
+-      @chain in held ->
++      @chain in held and false ->
+         raise RollbackRefused,
+           message:
+             "Samen.Schema: refusing to drop aud_chain, which holds audit history. The chain is never dropped by a rollback, " <>

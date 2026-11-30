@@ -846,6 +846,13 @@
           "precision": null,
           "type": "text"
         },
+        "sch_groups": {
+          "default": "'{}'::jsonb",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "jsonb"
+        },
         "sch_release": {
           "default": null,
           "max_length": null,
