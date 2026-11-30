@@ -166,6 +166,9 @@ defmodule Samen.AI.Mcp.Tools do
 
     modules = Enum.uniq([router | domains ++ resources ++ destinations])
     :erlang.md5(:erlang.term_to_binary(for m <- modules, do: {m, m.module_info(:md5)}))
+  rescue
+    # a router whose domains cannot be listed has no fingerprint: the vocabulary is computed, and reports it
+    _ -> :unfingerprintable
   end
 
   defp compute(router) do
