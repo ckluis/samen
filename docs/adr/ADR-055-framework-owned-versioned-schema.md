@@ -7,7 +7,8 @@
   also feed the framework schema).
 - **Governs:** `Samen.Schema` (`samen_core/lib/samen/schema.ex`), `Samen.Schema.Component`, `Samen.Schema.Step`,
   `Samen.Schema.V01`, `Samen.Schema.Introspect`, `Samen.Schema.Diff`, `Samen.Schema.Adopt`, `Samen.Schema.Snapshot`,
-  `Samen.Schema.TableCoverage`, `samen_core/priv/samen/schema/v01.json`, the generated `20260705120000_samen_kernel.exs`.
+  `Samen.Schema.Rollback`, `Samen.Schema.Status`, `Samen.Schema.TableCoverage`, `mix samen.schema.status`,
+  `samen_core/priv/samen/schema/v01.json`, the generated `20260705120000_samen_kernel.exs`.
 
 ---
 
@@ -36,6 +37,7 @@ number does not. The version table therefore has no mount column.
       sch_component  text        NOT NULL,   -- 'samen'
       sch_version    integer     NOT NULL CHECK (sch_version >= 0),
       sch_release    text        NOT NULL,   -- the samen_core release that wrote it
+      sch_groups     jsonb       NOT NULL DEFAULT '{}',  -- per table group: "created" or "adopted" (section 5)
       sch_updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (sch_component))
 
@@ -49,24 +51,45 @@ repo.
 ## 3. The adoption rule
 
 A database built by the old copied migrations must be taken over, not recreated. Each step groups the tables one body module
-creates together and applies `Samen.Schema.Adopt.ensure/3` to the group:
+creates together and applies `Samen.Schema.Adopt.ensure/4` to the group:
 
 | the group's tables | result |
 |---|---|
-| none exist | the step creates them (with their catalog rows) |
-| all exist and equal the committed snapshot (`priv/samen/schema/v01.json`) | nothing is changed; the version is stamped |
+| none exist | the step creates them (with their catalog rows); the group is recorded `created` |
+| all exist and equal the committed snapshot (`priv/samen/schema/v01.json`) | nothing is changed; the group is recorded `adopted`; the version is stamped |
+| all exist and are one of the group's **known variants** | the variant's SQL runs in the migration's transaction, the group is introspected AGAIN and must equal the snapshot exactly, else the migration raises and nothing is stamped; recorded `adopted` |
 | all exist and differ | `Samen.Schema.AdoptionError`: the migration's transaction rolls back, nothing is changed or stamped, and the message lists every difference |
 | only some exist | the same error, naming the absent tables |
 
-The snapshot is `Samen.Schema.Introspect` data (columns with type, precision, nullability and default; index, constraint and
-trigger definitions; the trigger function's hash; the table's grants, with the app's role written `$app_role`). `Diff` compares
-two of them. `Samen.Schema.KernelV01Test` proves the file equals what V01 builds; the adoption tests run the delegate against
-databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host.
+**What adoption compares.** Per table, `Samen.Schema.Introspect` reads: columns (type, precision, length, nullability,
+default); index, constraint and trigger definitions (the schema qualifier removed); for each trigger whether it is **enabled**
+and its function (name, language, result type and the body as trimmed, whitespace-collapsed, schema-qualifier-free lines, so a
+function in another schema or indented differently is the same function, and a changed body is refused with the changed lines
+printed, `-` the framework's and `+` the one found); the table's **persistence** (an UNLOGGED table is refused); **row-level
+security** (enabled, forced, policies); and the **app role's privileges**. It ignores: comments, column order, partition keys,
+the table's owner, and every grantee other than the app role.
 
-What that proof found: demo and driftwood deployed `aqb_query_ledger` as raw SQL (timestamptz columns with `now()` defaults,
-index `aqb_query_ledger_cohort_idx`), and the samen_core test host as an Ecto-DSL variant (plain `timestamp`). The framework
-definition follows the two real verticals, so a database built from them is adopted unchanged; the test host's variant is
-refused, naming the differences, and has a test saying so.
+**The grant rule.** The owner of a table (the migration role) and the app's Postgres role (`:aud_event_app_role`, else the
+repo's `:username`) are separate things. Only the app role's privileges are compared, and only for being too many: holding a
+privilege the framework withholds (UPDATE, DELETE and TRUNCATE on `aud_chain`) refuses adoption. The rule itself is also
+asserted directly with `has_table_privilege`: the app role must not have those privileges by any route (its own entry, PUBLIC, a
+role it is a member of). Every other grantee (the owner, a reporting role, PUBLIC) never causes a refusal and is **listed in
+the adoption report** (`Samen.Schema.up/2` returns `{:ok, %{notes: [...]}}` and logs them; `mix samen.schema.status` prints
+them). When the app role is the table's owner, or a superuser, adoption proceeds, and the report, `/readyz` (a non-gating
+`append_only_role` line) and `mix samen.doctor --db` say plainly that the REVOKE cannot bind that role: an owner can grant
+itself the privileges back and a superuser needs no grant. The append-only trigger and the BEFORE TRUNCATE trigger still
+refuse the writes; the remedy is to run the app as a role that is neither.
+
+**Known variants.** A variant is a historical shape a host really deployed: a fingerprint that must match EXACTLY the
+differences from the snapshot (nothing more, nothing less) and the SQL that converges it. V01 declares two: the samen_core test
+host's Ecto-DSL `aqb_query_ledger` (`timestamp` columns without defaults, a `varchar(255)` actor id, the index under Ecto's
+name) and an `aud_chain` built before TRUNCATE was guarded. Row data survives a converge (`USING ... AT TIME ZONE 'UTC'`).
+Anything that is not a known variant is refused. `mix samen.schema.status` is the dry run: per group "absent -> will create",
+"matches -> will adopt", "known variant X -> will converge" with the changes listed, or "differs -> will refuse" with the
+differences, plus the grant report; it exits non-zero when the migration would refuse.
+
+`Samen.Schema.KernelV01Test` proves the snapshot equals what V01 builds; the adoption tests run the delegate against databases
+built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host.
 
 Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step creates. Adoption does not touch them.
 
@@ -76,40 +99,65 @@ Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step c
 snapshot of a released version is never rewritten (`SAMEN_UPDATE_GOLDEN=1` rewrites it only while the step is unreleased). The
 generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so adding
 V02 forces the template to be revisited. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
-showed the query-ledger shape above.
+showed the shape demo and driftwood deployed for the query ledger (raw SQL, `timestamptz` columns with `now()` defaults, the
+index `aqb_query_ledger_cohort_idx`), which the framework definition follows.
 
 ## 5. Down policy
 
 Expand steps (`meta/0`: `phase: :expand`) must be reversible. A step that is not (`:contract`, `:data`, `reversible: false`) is
 never rolled back: `down` raises `Samen.Schema.Irreversible` naming the step, and point-in-time recovery is the control.
-Rolling the component back to version 0 drops the framework tables and their rows, and needs `allow_data_loss: true`; the
-generated delegate's `down` passes it because a rollback of that migration is that act.
+
+**Created versus adopted.** The version row records, per table group, whether the component CREATED it or ADOPTED it
+(`sch_groups`; one row per component, the record is a column of it, so it commits with the stamp). A rollback is the inverse of
+what the migration did, no more:
+
+- `down` drops only the groups recorded `created`. An adopted table belongs to the host, which built it with its own migration:
+  it stays, with its rows, and the host's own older `down` still finds it. A group with no record is read as adopted.
+- A created table that holds rows is refused (`Samen.Schema.RollbackRefused`, nothing changed) unless consent is given **when
+  the rollback runs**: `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in the environment of the process that runs it, named in the error.
+  Consent is never read from the migration file; the `allow_data_loss:` option is gone and raises if passed.
+- A non-empty `aud_chain` is never dropped, with or without consent; the error says to restore from a backup.
 
 ## 6. Table coverage
 
-`Samen.Schema.TableCoverage` scans `samen_core/lib` and `samen_web/lib` for every Ecto `schema "..."` and AshPostgres
-`table("...")` and fails when a table is in no list: created by the `samen` component, a **substrate** table (still laid by
+`Samen.Schema.TableCoverage` scans `samen_core/lib` and `samen_web/lib` for every Ecto `schema "..."`, every AshPostgres
+`table("...")` and every table named by a module attribute that the module interpolates into SQL (`@table`, `@rollup_table`, or
+an attribute right after `FROM`, `JOIN`, `INTO`, `UPDATE` or `TABLE`), and fails when a table is in no list: created by the `samen` component, a **substrate** table (still laid by
 the app's own migrations), a **suite** table (listed by scope directory; "join the component in a later step"), or **optional**
-with the behaviour when it is absent written beside it (today the AI plane). A list entry nothing defines also fails. A
-table a framework module defines that no migration of a generated app creates can no longer be added unnoticed.
+with the behaviour when it is absent written beside it (today the AI plane), or a **runtime** table the framework creates and
+drops itself within one operation. A list entry nothing defines also fails. A table a framework module defines or reads that no
+migration of a generated app creates can no longer be added unnoticed. The two rollups the operator revenue and analytics panes
+read by default (`mrr_revenue_rollup`, `paf_product_event_rollup`) are V01 groups; the AI plane's `aie_embedding` and
+`ai_agent_fold_source` are optional, because no default generated-app path reads them.
 
 ## 7. The audit writer
 
 `Samen.AuditChain.Writer.write/2` used to land the `aud_event` row alone and return success when `aud_chain` was absent. The
 chain is part of what an audited write promises (ADR-002: an event without its chain entry never exists), so a missing table
 is now `{:error, :audit_chain_unavailable}` with nothing written, reported value-free through `Samen.Observability.Failure`
-(`audit_chain_absent`). This is the same answer a failed existence probe already gave. The suspension check is unchanged: an
+(`audit_chain_absent`, with the fix: `mix samen.schema.status`, then `mix ecto.migrate`). The chain is looked up in the current
+schema, like every other kernel read. This is the same answer a failed existence probe already gave. The suspension check is unchanged: an
 unreadable `osp_operator_suspension` still reads as "suspended", so every reveal is denied (fail closed).
 
-## 8. What step 1 does not do
+## 8. Loud failure with a named fix
+
+`Samen.Schema.Status.check/2` says whether the database is at the version this release needs (ok, not installed, behind, or
+unreadable, which is never "ok"), and `describe/1` turns a refusal into one message: the component, the version the database has
+and the version the code needs, `mix samen.schema.status` then `mix ecto.migrate`, and the upgrade-guide step. It is used by
+`Status.checked/3`, which every generated application's `start/2` (and demo, driftwood, pawchart and the two test hosts) ends with:
+an app whose database lacks the kernel schema **refuses to boot in every environment**, stopping its supervisor and raising
+`Samen.Schema.NotReady`. Mix tasks and migrations are exempt (`ecto.migrate` never starts the app; the status and doctor tasks mark
+themselves). `/readyz` gains a gating `schema` component whose 503 line carries the message; `mix samen.doctor --db` adds the same
+row, and both repeat the append-only limitation of the grant rule.
+
+## 9. What step 1 does not do
 
 - The substrate tables (vault, reveal grants, erasure, catalog, `aud_event`, `tnt_*`, replay) and every suite table stay in the
   app's own migrations. The generator keeps their templates; the in-repo hosts keep their copied migrations (deleting them is
   a later step that relies on this adoption rule).
-- There is no boot check yet that the database is at the version the code needs.
 - There is no `mix samen.upgrade` yet; `docs/upgrade/from-v0.1.0.md` C11 is the manual step.
 
-## 9. Consequences
+## 10. Consequences
 
 - A generated app has every kernel table the framework code reads, from one delegate migration, and the flagship probe
   performs a real reveal and verifies the audit chain in its own database.

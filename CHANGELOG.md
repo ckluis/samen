@@ -14,31 +14,66 @@ All notable changes to Samen are recorded here. The format follows
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
-### Added: one framework-owned, versioned kernel schema (ADR-055)
+### Changed (breaking): one framework-owned, versioned kernel schema (ADR-055)
+
+**An app generated before this release must add the kernel delegate migration (the upgrade step,
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) C11) or it will refuse to boot.** Run `mix samen.schema.status` first: it
+is a dry run that reads the database and prints, per group of kernel tables, whether the migration would create, adopt, converge
+or refuse it, and exits non-zero when it would refuse.
+
+What happens on the first `mix ecto.migrate` with the delegate:
+
+- every group of kernel tables is **created** (absent), **adopted** (present and equal to the framework definition) or
+  **converged** (a known historical shape), and the version `samen | 1` is stamped in the same transaction; a table that differs
+  in any other way stops the migration, listing every difference, with nothing changed or stamped;
+- **reveal grants that are already approved, unexpired and not revoked take effect**, because the operator-suspension table the
+  reveal check reads now exists: review them before migrating (the upgrade step has the query);
+- **the audit chain starts from that point**: `aud_chain` is created empty, so events written before have no chain entry.
+
+What changed:
 
 - **A generated app gets every kernel table through one delegate migration.** `mix samen.gen.app` emits
   `priv/repo/migrations/20260705120000_samen_kernel.exs`, two lines calling `Samen.Schema.up/2`, which creates the operator-suspension
   flag (`osp_operator_suspension`), the tamper-evident audit chain (`aud_chain`), the aggregate query ledger (`aqb_query_ledger`),
   the break-glass ledgers (`brl_reveal_ledger`, `brc_break_glass_anchor`), impersonation sessions (`imp_impersonation_session`),
-  the webhook event store (`whk_event`), the deliverability tables (`dlv_email_event`, `dlv_suppression`) and the version table
-  `samen_schema_version`. The version is stamped in the same transaction as the DDL it records.
+  the webhook event store (`whk_event`), the deliverability tables (`dlv_email_event`, `dlv_suppression`), the two rollups the
+  operator revenue and analytics panes read (`mrr_revenue_rollup`, `paf_product_event_rollup`) and the version table
+  `samen_schema_version`, which also records per group whether it was created or adopted.
 - **Reveal and the audit chain work in a generated app.** After a grant is approved `Samen.Reveal.reveal/5` returns the
   plaintext, `Samen.AuditChain.verify_chain/2` verifies the org's chain and `reveal_events_for_org/2` lists the grant. The
-  generated-app flagship probe proves it end to end in the app's own database: a denied reveal before the grant, the plaintext
-  after approve, a verified chain, and a denied reveal again after revoke.
-- **The delegate adopts existing tables.** On a database built by the old copied migrations (demo, driftwood, pawchart and the
-  samen_web and samen_core test hosts are tested) it creates what is missing, leaves equal tables alone and stamps the version,
-  and where a kernel table exists but differs it raises `Samen.Schema.AdoptionError` listing every difference, changing and
-  stamping nothing. A released step is never edited; rolling back to version 0 needs `allow_data_loss: true`.
+  generated-app flagship probe proves it end to end in the app's own database: a denied reveal before the grant (for the grant's
+  reason, with the suspension table present), the plaintext after approve, the chain's entries counted around the probe's own
+  actions, a denied reveal again after revoke, and the operator revenue and analytics panes rendering a data state.
+- **An app whose database lacks the kernel schema refuses to boot**, in every environment, with the component, the version the
+  database has and the version the code needs, `mix samen.schema.status`, `mix ecto.migrate` and the upgrade step. `/readyz` has a
+  gating `schema` component carrying the same message; `mix samen.doctor --db` (config-only without the flag) adds the same row.
+  The audit writer's missing-chain report names the fix, and looks the table up in the current schema.
+- **Adoption compares what makes a table trustworthy**: columns, indexes, constraints, triggers (enabled or not, and the
+  trigger function's normalised body, with the changed lines printed when it differs), persistence (an UNLOGGED chain is refused),
+  row-level security, and the privileges of the app role. The app role's privileges are compared separately from the table owner's:
+  holding UPDATE, DELETE or TRUNCATE on `aud_chain` is refused, every other grantee is listed in the adoption report, and an app
+  role that owns the table or is a superuser is reported as one the append-only REVOKE cannot bind (`/readyz` and the doctor repeat it).
+- **`aud_chain` is guarded against TRUNCATE**: a BEFORE TRUNCATE statement trigger refuses it (for the owner too) and TRUNCATE is
+  revoked from the app role along with UPDATE and DELETE.
+- **Known historical shapes converge instead of being refused**: the samen_core test host's Ecto-DSL `aqb_query_ledger` and an
+  `aud_chain` built before the TRUNCATE guard are converged in the migration's transaction, rows kept, and the result is checked
+  against the definition before the stamp. The delegate adopts databases built by the old copied migrations of demo, driftwood,
+  pawchart and the samen_web and samen_core test hosts, all of which now carry the delegate themselves.
+- **Rolling back drops only what the migration created**: an adopted table, with its rows, stays and the host's own older `down`
+  still works; a created table that holds rows needs `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in the environment of the rollback (never the
+  migration file: the `allow_data_loss:` option is removed), and a non-empty `aud_chain` is never dropped. A released step is never edited.
 - **`Samen.Reveal.reveal/5` uses the configured vault repo** (`config :samen_core, :vault_repo`) when `:repo` is not passed, and
   answers `{:error, :not_configured}` when neither exists.
 - **A missing `aud_chain` is an error from the audit writer**: `Samen.AuditChain.Writer.write/2` returns
   `{:error, :audit_chain_unavailable}`, writes nothing and reports `audit_chain_absent` (value-free), instead of landing an
-  unchained event as a success.
-- **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define is created by the `samen` schema
-  component, or is a substrate table, a suite table (joins the component later) or listed optional with its behaviour when absent.
-- The DDL of the suspension flag, break-glass ledgers, impersonation sessions and query ledger has framework modules
-  (`Samen.BreakGlass.Migration`, `Samen.Impersonation.Migration`, `Samen.Aggregate.QueryLedgerMigration`,
+  unchained event as a success. Operations that audit through the writer are refused on a database without the chain (the
+  boot check above is what stops such an app from running); sample-data load returns `{:error, :audit_unavailable}` and rolls its rows back.
+- **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define or read through a module attribute is
+  created by the `samen` schema component, or is a substrate table, a suite table (joins the component later), a runtime table, or
+  listed optional with its behaviour when absent.
+- The DDL of the suspension flag, break-glass ledgers, impersonation sessions, query ledger and the two rollups has framework
+  modules (`Samen.BreakGlass.Migration`, `Samen.Impersonation.Migration`, `Samen.Aggregate.QueryLedgerMigration`,
+  `Samen.Revenue.RollupMigration`, `Samen.Analytics.ProductEventRollupMigration`,
   `Samen.OperatorPlane.Migration.create_operator_suspension/0`), as the audit chain, webhooks and deliverability already had.
 
 Upgrade: an existing generated app adds the kernel delegate, [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step C11.
