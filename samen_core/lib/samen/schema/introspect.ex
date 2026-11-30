@@ -17,6 +17,8 @@ defmodule Samen.Schema.Introspect do
 
   @type table :: %{String.t() => term()}
 
+  @fixed_privileges ~w(SELECT INSERT UPDATE DELETE TRUNCATE REFERENCES TRIGGER)
+
   @doc "Names of the base tables (including partitioned parents, not partitions) in the current schema."
   @spec table_names(module()) :: MapSet.t(String.t())
   def table_names(repo) do
@@ -213,8 +215,16 @@ defmodule Samen.Schema.Introspect do
         [name, role]
       )
 
-    Enum.map(rows, &hd/1)
+    rows |> Enum.map(&hd/1) |> privileges()
   end
+
+  @doc """
+  The privileges of an ACL as the shape records them: the fixed set (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`,
+  `REFERENCES`, `TRIGGER`), sorted, without duplicates. A privilege a newer Postgres adds to the owner's defaults (`MAINTAIN`,
+  Postgres 17) is not part of a shape, so a snapshot reads the same on every supported server.
+  """
+  @spec privileges([String.t()]) :: [String.t()]
+  def privileges(acl) when is_list(acl), do: acl |> Enum.filter(&(&1 in @fixed_privileges)) |> Enum.uniq() |> Enum.sort()
 
   @doc """
   Who else holds privileges on `name`, for the adoption report: `%{owner:, grantees: [{label, [privilege]}], app_role_owner?:,

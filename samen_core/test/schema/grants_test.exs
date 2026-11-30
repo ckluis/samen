@@ -61,6 +61,19 @@ defmodule Samen.Schema.GrantsTest do
     q("GRANT SELECT, INSERT, UPDATE ON whk_event TO #{app}")
   end
 
+  describe "Introspect.privileges/1 (the ACL as a shape records it)" do
+    test "an ACL carrying MAINTAIN (Postgres 17 adds it to owner defaults) reads as the fixed privilege set" do
+      acl = ["TRIGGER", "MAINTAIN", "SELECT", "DELETE", "INSERT", "UPDATE", "TRUNCATE", "REFERENCES", "SELECT", "MAINTAIN"]
+
+      assert Introspect.privileges(acl) == ~w(DELETE INSERT REFERENCES SELECT TRIGGER TRUNCATE UPDATE)
+    end
+
+    test "a privilege outside the fixed set never enters a shape, and the fixed ones are all kept" do
+      assert Introspect.privileges(["MAINTAIN"]) == []
+      assert Introspect.privileges(~w(SELECT INSERT)) == ~w(INSERT SELECT)
+    end
+  end
+
   test "owner and app role differ: adoption proceeds, the owner's own privileges are not compared", %{roles: %{"app" => app}} do
     grant_app_role(app)
     assert {:adopted, notes} = adopt_chain(app)
