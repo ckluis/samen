@@ -221,12 +221,34 @@
         "aud_chain_append_only_tg": {
           "definition": "CREATE TRIGGER aud_chain_append_only_tg BEFORE DELETE OR UPDATE ON aud_chain FOR EACH ROW EXECUTE FUNCTION aud_chain_enforce_append_only()",
           "enabled": "enabled",
-          "function_md5": "5de30b3ad0314a019e1a625914f79999"
+          "function": {
+            "body": [
+              "BEGIN",
+              "RAISE EXCEPTION 'aud_chain is append-only: UPDATE and DELETE are not permitted. '",
+              "'Chain entry id: %, org: %, seq: %',",
+              "COALESCE(OLD.ach_id::text, '?'),",
+              "COALESCE(OLD.ach_org_id, '?'),",
+              "COALESCE(OLD.ach_seq::text, '?');",
+              "END;"
+            ],
+            "language": "plpgsql",
+            "name": "aud_chain_enforce_append_only",
+            "returns": "trigger"
+          }
         },
         "aud_chain_truncate_tg": {
           "definition": "CREATE TRIGGER aud_chain_truncate_tg BEFORE TRUNCATE ON aud_chain FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()",
           "enabled": "enabled",
-          "function_md5": "d3522529317f367e6c6b1494cd0c98b0"
+          "function": {
+            "body": [
+              "BEGIN",
+              "RAISE EXCEPTION 'aud_chain is append-only: TRUNCATE is not permitted';",
+              "END;"
+            ],
+            "language": "plpgsql",
+            "name": "aud_chain_refuse_truncate",
+            "returns": "trigger"
+          }
         }
       }
     },

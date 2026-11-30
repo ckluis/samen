@@ -66,6 +66,38 @@ defmodule Samen.Schema.Diff do
   def format(%{table: table, kind: :grants, expected: e, actual: a}),
     do: "#{table} grants: the app role may hold #{inspect(e)}, but holds #{inspect(a)} (extra: #{inspect(a -- e)})"
 
+  # a trigger that differs: say WHAT differs (its definition, its enabled state, the function's header) and, for the
+  # function's body, show the changed lines ("-" the framework's, "+" the one found)
+  def format(%{table: table, kind: :trigger, name: name, expected: %{"function" => ef} = e, actual: %{"function" => af} = a}) do
+    scalars =
+      for key <- ["definition", "enabled"],
+          e[key] != a[key],
+          do: "\n    #{key}: expected #{inspect(e[key])}, found #{inspect(a[key])}"
+
+    header =
+      for key <- ["name", "language", "returns"],
+          ef[key] != af[key],
+          do: "\n    function #{key}: expected #{inspect(ef[key])}, found #{inspect(af[key])}"
+
+    body =
+      if ef["body"] == af["body"],
+        do: [],
+        else: ["\n    function body differs:" <> line_diff(ef["body"], af["body"])]
+
+    "#{table} trigger #{name} differs:" <> Enum.join(scalars ++ header ++ body)
+  end
+
   def format(%{table: table, kind: kind, name: name, expected: e, actual: a}),
     do: "#{table} #{kind} #{name}: expected #{inspect(e)}, found #{inspect(a)}"
+
+  defp line_diff(expected, actual) do
+    expected
+    |> List.myers_difference(actual)
+    |> Enum.flat_map(fn
+      {:eq, _} -> []
+      {:del, lines} -> Enum.map(lines, &("\n      - " <> &1))
+      {:ins, lines} -> Enum.map(lines, &("\n      + " <> &1))
+    end)
+    |> Enum.join()
+  end
 end

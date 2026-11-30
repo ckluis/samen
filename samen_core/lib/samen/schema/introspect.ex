@@ -6,7 +6,8 @@ defmodule Samen.Schema.Introspect do
 
   Sources: `information_schema.columns` (type, precision, nullability, default), `pg_indexes` (the index definition),
   `pg_constraint` (primary key, unique, check, foreign key, exclusion; the NOT NULL rows Postgres 18 adds are skipped,
-  the columns already carry nullability), `pg_trigger` (definition, enabled state, the function's definition hash), `relpersistence`, row-level security, and
+  the columns already carry nullability), `pg_trigger` (definition, enabled state, and the trigger function: name, language, result type and its body as
+  normalised lines, independent of the schema the function lives in and of whitespace), `relpersistence`, row-level security, and
   the table's ACL (the app role's privileges; everyone else is only reported, `grant_report/3`).
 
   Normalization, so a snapshot taken in one database matches another's: the current schema's qualifier is removed
@@ -106,25 +107,50 @@ defmodule Samen.Schema.Introspect do
     %{rows: rows} =
       repo.query!(
         """
-        SELECT t.tgname, pg_get_triggerdef(t.oid), md5(pg_get_functiondef(t.tgfoid)), t.tgenabled::text
+        SELECT t.tgname, pg_get_triggerdef(t.oid), t.tgenabled::text,
+               p.proname, l.lanname, pg_get_function_result(p.oid), p.prosrc, pn.nspname
         FROM pg_trigger t
         JOIN pg_class c ON c.oid = t.tgrelid
         JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_proc p ON p.oid = t.tgfoid
+        JOIN pg_namespace pn ON pn.oid = p.pronamespace
+        JOIN pg_language l ON l.oid = p.prolang
         WHERE n.nspname = current_schema() AND c.relname = $1 AND NOT t.tgisinternal
         ORDER BY t.tgname
         """,
         [name]
       )
 
-    Map.new(rows, fn [trigger, definition, function_md5, enabled] ->
+    %{rows: [[schema]]} = repo.query!("SELECT current_schema()")
+
+    Map.new(rows, fn [trigger, definition, enabled, function, language, returns, source, function_schema] ->
       {trigger,
        %{
-         "definition" => strip_schema(repo, definition),
+         "definition" => strip_function_schema(strip_schema(repo, definition)),
          "enabled" => enabled(enabled),
-         "function_md5" => function_md5
+         "function" => %{
+           "name" => function,
+           "language" => language,
+           "returns" => returns,
+           "body" => normalize_body(source, [schema, function_schema])
+         }
        }}
     end)
   end
+
+  # The function's body as comparable lines: trimmed, runs of whitespace collapsed, blank lines gone, and the qualifier
+  # of the schema it lives in (and of the current schema) removed. Where the function lives and how it is indented are
+  # the deployment's business; what it DOES is not.
+  defp normalize_body(source, schemas) do
+    source
+    |> String.split("\n")
+    |> Enum.map(fn line -> line |> String.replace(~r/\s+/, " ") |> String.trim() end)
+    |> Enum.map(fn line -> Enum.reduce(schemas, line, &String.replace(&2, &1 <> ".", "")) end)
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  defp strip_function_schema(definition),
+    do: Regex.replace(~r/(EXECUTE (?:FUNCTION|PROCEDURE) )"?\w+"?\./, definition, "\\1")
 
   # a disabled trigger enforces nothing: the state is part of the shape
   defp enabled("O"), do: "enabled"

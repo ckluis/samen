@@ -147,6 +147,66 @@ defmodule Samen.Schema.AdoptionTest do
     assert [[1]] = stamps()
   end
 
+  # the append-only function as the framework defines it, re-created by hand in `schema` with the given body lines
+  defp redefine_function(schema, body) do
+    q("CREATE SCHEMA IF NOT EXISTS #{schema}")
+
+    q("""
+    CREATE OR REPLACE FUNCTION #{schema}.aud_chain_enforce_append_only()
+    RETURNS TRIGGER LANGUAGE plpgsql AS $$
+    #{body}
+    $$
+    """)
+
+    q("DROP TRIGGER aud_chain_append_only_tg ON aud_chain")
+
+    q("""
+    CREATE TRIGGER aud_chain_append_only_tg BEFORE UPDATE OR DELETE ON aud_chain
+    FOR EACH ROW EXECUTE FUNCTION #{schema}.aud_chain_enforce_append_only()
+    """)
+  end
+
+  @framework_body """
+  BEGIN
+    RAISE EXCEPTION 'aud_chain is append-only: UPDATE and DELETE are not permitted. '
+      'Chain entry id: %, org: %, seq: %',
+      COALESCE(OLD.ach_id::text, '?'),
+      COALESCE(OLD.ach_org_id, '?'),
+      COALESCE(OLD.ach_seq::text, '?');
+  END;
+  """
+
+  test "the append-only function in another schema is the same function" do
+    redefine_function("audit_fns", @framework_body)
+    before = Map.take(Scratch.everything(), ["aud_chain"])
+    adopt()
+    assert [[1]] = stamps()
+    assert Map.take(Scratch.everything(), ["aud_chain"]) == before
+  end
+
+  test "whitespace in the append-only function's body does not matter" do
+    spaced = @framework_body |> String.split("\n") |> Enum.map_join("\n\n", &("      " <> &1 <> "   "))
+    redefine_function("public", spaced)
+    adopt()
+    assert [[1]] = stamps()
+  end
+
+  test "a changed append-only function is refused and the message shows the changed line, not two hashes" do
+    redefine_function("public", String.replace(@framework_body, "UPDATE and DELETE are not permitted", "UPDATE is not permitted"))
+
+    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
+    assert error.message =~ "aud_chain trigger aud_chain_append_only_tg"
+    assert error.message =~ "- RAISE EXCEPTION 'aud_chain is append-only: UPDATE and DELETE are not permitted. '"
+    assert error.message =~ "+ RAISE EXCEPTION 'aud_chain is append-only: UPDATE is not permitted. '"
+    refute error.message =~ ~r/[0-9a-f]{32}/
+    refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
+
+    # POSITIVE CONTROL: the framework's own body adopts
+    redefine_function("public", @framework_body)
+    adopt()
+    assert [[1]] = stamps()
+  end
+
   test "a group with only some of its tables is refused, naming the absent one" do
     q("ALTER TABLE brc_break_glass_anchor RENAME TO brc_held")
 
