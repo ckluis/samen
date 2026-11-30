@@ -1,0 +1,1054 @@
+{
+  "tables": {
+    "aqb_query_ledger": {
+      "columns": {
+        "aqb_actor_id": {
+          "default": null,
+          "max_length": 255,
+          "null": true,
+          "precision": null,
+          "type": "character varying"
+        },
+        "aqb_cell_count": {
+          "default": "1",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "aqb_cohort_key": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "aqb_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "aqb_inserted_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "aqb_read_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "aqb_resource": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "aqb_tenant_scope": {
+          "default": "'__aggregate__'::text",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        }
+      },
+      "constraints": {
+        "aqb_query_ledger_pkey": {
+          "definition": "PRIMARY KEY (aqb_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "aqb_query_ledger_aqb_resource_aqb_cohort_key_aqb_tenant_scope_a": "CREATE INDEX aqb_query_ledger_aqb_resource_aqb_cohort_key_aqb_tenant_scope_a ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)",
+        "aqb_query_ledger_pkey": "CREATE UNIQUE INDEX aqb_query_ledger_pkey ON aqb_query_ledger USING btree (aqb_id)"
+      },
+      "triggers": {}
+    },
+    "aud_chain": {
+      "columns": {
+        "ach_actor_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_aud_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "uuid"
+        },
+        "ach_ciphertext_sha256": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_correlation_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_detail": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_event_type": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_hash": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "ach_inserted_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "ach_occurred_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "ach_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_prior_hash": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "ach_seq": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "bigint"
+        },
+        "ach_subject_ciphertext": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "bytea"
+        },
+        "ach_subject_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        }
+      },
+      "constraints": {
+        "aud_chain_pkey": {
+          "definition": "PRIMARY KEY (ach_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ]
+      ],
+      "indexes": {
+        "aud_chain_org_seq_desc_idx": "CREATE INDEX aud_chain_org_seq_desc_idx ON aud_chain USING btree (ach_org_id, ach_seq DESC)",
+        "aud_chain_org_seq_uidx": "CREATE UNIQUE INDEX aud_chain_org_seq_uidx ON aud_chain USING btree (ach_org_id, ach_seq)",
+        "aud_chain_pkey": "CREATE UNIQUE INDEX aud_chain_pkey ON aud_chain USING btree (ach_id)"
+      },
+      "triggers": {
+        "aud_chain_append_only_tg": {
+          "definition": "CREATE TRIGGER aud_chain_append_only_tg BEFORE DELETE OR UPDATE ON aud_chain FOR EACH ROW EXECUTE FUNCTION aud_chain_enforce_append_only()",
+          "function_md5": "5de30b3ad0314a019e1a625914f79999"
+        }
+      }
+    },
+    "brc_break_glass_anchor": {
+      "columns": {
+        "brc_actor_id": {
+          "default": null,
+          "max_length": 255,
+          "null": true,
+          "precision": null,
+          "type": "character varying"
+        },
+        "brc_anchored_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "brc_correlation_id": {
+          "default": null,
+          "max_length": 255,
+          "null": true,
+          "precision": null,
+          "type": "character varying"
+        },
+        "brc_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "brc_local_hash": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        },
+        "brc_local_seq": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "bigint"
+        },
+        "brc_org_id": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        },
+        "brc_subject_id": {
+          "default": null,
+          "max_length": 255,
+          "null": true,
+          "precision": null,
+          "type": "character varying"
+        }
+      },
+      "constraints": {
+        "brc_break_glass_anchor_pkey": {
+          "definition": "PRIMARY KEY (brc_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "brc_break_glass_anchor_brc_local_hash_index": "CREATE UNIQUE INDEX brc_break_glass_anchor_brc_local_hash_index ON brc_break_glass_anchor USING btree (brc_local_hash)",
+        "brc_break_glass_anchor_pkey": "CREATE UNIQUE INDEX brc_break_glass_anchor_pkey ON brc_break_glass_anchor USING btree (brc_id)"
+      },
+      "triggers": {}
+    },
+    "brl_reveal_ledger": {
+      "columns": {
+        "brl_break_glass": {
+          "default": "false",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "boolean"
+        },
+        "brl_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "brl_operator_id": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        },
+        "brl_revealed_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "brl_subject_id": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        }
+      },
+      "constraints": {
+        "brl_reveal_ledger_pkey": {
+          "definition": "PRIMARY KEY (brl_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "brl_reveal_ledger_brl_operator_id_brl_revealed_at_index": "CREATE INDEX brl_reveal_ledger_brl_operator_id_brl_revealed_at_index ON brl_reveal_ledger USING btree (brl_operator_id, brl_revealed_at)",
+        "brl_reveal_ledger_pkey": "CREATE UNIQUE INDEX brl_reveal_ledger_pkey ON brl_reveal_ledger USING btree (brl_id)"
+      },
+      "triggers": {}
+    },
+    "dlv_email_event": {
+      "columns": {
+        "dlv_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_inserted_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "dlv_kind": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_occurred_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "dlv_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_provider": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_provider_event_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_provider_message_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_send_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_subscriber_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "dlv_email_event_pkey": {
+          "definition": "PRIMARY KEY (dlv_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "dlv_email_event_org_subscriber_index": "CREATE INDEX dlv_email_event_org_subscriber_index ON dlv_email_event USING btree (dlv_org_id, dlv_subscriber_id)",
+        "dlv_email_event_pkey": "CREATE UNIQUE INDEX dlv_email_event_pkey ON dlv_email_event USING btree (dlv_id)",
+        "dlv_email_event_provider_event_id_index": "CREATE UNIQUE INDEX dlv_email_event_provider_event_id_index ON dlv_email_event USING btree (dlv_provider, dlv_provider_event_id)"
+      },
+      "triggers": {}
+    },
+    "dlv_suppression": {
+      "columns": {
+        "dlv_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_inserted_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "dlv_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_reason": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_source_provider": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_subscriber_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "dlv_suppression_pkey": {
+          "definition": "PRIMARY KEY (dlv_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "dlv_suppression_org_subscriber_index": "CREATE UNIQUE INDEX dlv_suppression_org_subscriber_index ON dlv_suppression USING btree (dlv_org_id, dlv_subscriber_id)",
+        "dlv_suppression_pkey": "CREATE UNIQUE INDEX dlv_suppression_pkey ON dlv_suppression USING btree (dlv_id)"
+      },
+      "triggers": {}
+    },
+    "imp_impersonation_session": {
+      "columns": {
+        "imp_close_cause": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "imp_closed_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "imp_expires_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "imp_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "imp_inserted_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "imp_operator_id": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        },
+        "imp_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "imp_reason": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "imp_updated_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        }
+      },
+      "constraints": {
+        "imp_impersonation_session_pkey": {
+          "definition": "PRIMARY KEY (imp_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "imp_impersonation_session_imp_expires_at_index": "CREATE INDEX imp_impersonation_session_imp_expires_at_index ON imp_impersonation_session USING btree (imp_expires_at)",
+        "imp_impersonation_session_imp_operator_id_index": "CREATE INDEX imp_impersonation_session_imp_operator_id_index ON imp_impersonation_session USING btree (imp_operator_id)",
+        "imp_impersonation_session_imp_org_id_index": "CREATE INDEX imp_impersonation_session_imp_org_id_index ON imp_impersonation_session USING btree (imp_org_id)",
+        "imp_impersonation_session_pkey": "CREATE UNIQUE INDEX imp_impersonation_session_pkey ON imp_impersonation_session USING btree (imp_id)"
+      },
+      "triggers": {}
+    },
+    "osp_operator_suspension": {
+      "columns": {
+        "osp_cleared_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "osp_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "osp_inserted_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "osp_operator_id": {
+          "default": null,
+          "max_length": 255,
+          "null": false,
+          "precision": null,
+          "type": "character varying"
+        },
+        "osp_reason": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "osp_suspended_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        },
+        "osp_updated_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp without time zone"
+        }
+      },
+      "constraints": {
+        "osp_operator_suspension_pkey": {
+          "definition": "PRIMARY KEY (osp_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "osp_one_active_per_operator": "CREATE UNIQUE INDEX osp_one_active_per_operator ON osp_operator_suspension USING btree (osp_operator_id) WHERE (osp_cleared_at IS NULL)",
+        "osp_operator_suspension_pkey": "CREATE UNIQUE INDEX osp_operator_suspension_pkey ON osp_operator_suspension USING btree (osp_id)"
+      },
+      "triggers": {}
+    },
+    "samen_schema_version": {
+      "columns": {
+        "sch_component": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "sch_release": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "sch_updated_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "sch_version": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "samen_schema_version_pkey": {
+          "definition": "PRIMARY KEY (sch_component)",
+          "type": "p"
+        },
+        "samen_schema_version_sch_version_check": {
+          "definition": "CHECK ((sch_version >= 0))",
+          "type": "c"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "samen_schema_version_pkey": "CREATE UNIQUE INDEX samen_schema_version_pkey ON samen_schema_version USING btree (sch_component)"
+      },
+      "triggers": {}
+    },
+    "whk_event": {
+      "columns": {
+        "whk_attempt_count": {
+          "default": "0",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "whk_domain": {
+          "default": "'unknown'::text",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "whk_event_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "whk_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "whk_inserted_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "whk_kind": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "whk_last_error": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "whk_occurred_at": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "whk_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "uuid"
+        },
+        "whk_payload": {
+          "default": "'{}'::jsonb",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "jsonb"
+        },
+        "whk_processed_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "whk_provider": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "whk_status": {
+          "default": "'received'::text",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        }
+      },
+      "constraints": {
+        "whk_event_pkey": {
+          "definition": "PRIMARY KEY (whk_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        [
+          "$app_role",
+          "DELETE"
+        ],
+        [
+          "$app_role",
+          "INSERT"
+        ],
+        [
+          "$app_role",
+          "REFERENCES"
+        ],
+        [
+          "$app_role",
+          "SELECT"
+        ],
+        [
+          "$app_role",
+          "TRIGGER"
+        ],
+        [
+          "$app_role",
+          "TRUNCATE"
+        ],
+        [
+          "$app_role",
+          "UPDATE"
+        ]
+      ],
+      "indexes": {
+        "whk_event_pkey": "CREATE UNIQUE INDEX whk_event_pkey ON whk_event USING btree (whk_id)",
+        "whk_event_provider_event_id_index": "CREATE UNIQUE INDEX whk_event_provider_event_id_index ON whk_event USING btree (whk_provider, whk_event_id)",
+        "whk_event_status_inserted_at_index": "CREATE INDEX whk_event_status_inserted_at_index ON whk_event USING btree (whk_status, whk_inserted_at DESC)"
+      },
+      "triggers": {}
+    }
+  }
+}

@@ -61,6 +61,8 @@ defmodule Samen.OperatorPlane.Migration do
   commit or abort together — the fail-closed guarantee.
   """
 
+  import Ecto.Migration, only: [create: 1, create: 2, drop: 1, table: 1, table: 2, add: 2, add: 3, timestamps: 1, unique_index: 3, fragment: 1]
+
   @table "aud_chain"
   @resource "Samen.AuditChain.Entry"
 
@@ -233,6 +235,46 @@ defmodule Samen.OperatorPlane.Migration do
     exec1("DROP INDEX IF EXISTS aud_chain_org_seq_uidx")
     exec1("DROP TABLE IF EXISTS aud_chain")
 
+    :ok
+  end
+
+  @doc """
+  Emit the `osp_operator_suspension` table (T4.4 clause (d), `Samen.OperatorPlane.Suspension`): the per-operator
+  auto-suspend flag. A row with `osp_cleared_at IS NULL` is an ACTIVE suspension and every reveal path denies while one
+  exists; the partial unique index `osp_one_active_per_operator` allows at most one active row per operator.
+
+  This is the ONE definition (it used to be copied into every host's operator-plane migration). Plain Ecto DDL, token
+  columns only, NOT catalogued. Needs the migration runtime, like `create_aud_chain/1`. The suspension check stays
+  FAIL-CLOSED: an unreadable table reads as "suspended" (`Samen.OperatorPlane.Suspension.suspended?/2`), which is why
+  a database without this table denies every reveal.
+  """
+  @spec create_operator_suspension() :: :ok
+  def create_operator_suspension do
+    create table(:osp_operator_suspension, primary_key: false) do
+      add(:osp_id, :uuid, primary_key: true, null: false, default: fragment("gen_random_uuid()"))
+      add(:osp_operator_id, :string, null: false)
+      add(:osp_reason, :text, null: false)
+      add(:osp_suspended_at, :utc_datetime_usec, null: false)
+      # NULL while active; set by clear/2 when the operator is re-enabled.
+      add(:osp_cleared_at, :utc_datetime_usec)
+
+      timestamps(type: :utc_datetime_usec, inserted_at: :osp_inserted_at, updated_at: :osp_updated_at)
+    end
+
+    create(
+      unique_index(:osp_operator_suspension, [:osp_operator_id],
+        where: "osp_cleared_at IS NULL",
+        name: :osp_one_active_per_operator
+      )
+    )
+
+    :ok
+  end
+
+  @doc "Drop what `create_operator_suspension/0` created."
+  @spec drop_operator_suspension() :: :ok
+  def drop_operator_suspension do
+    drop(table(:osp_operator_suspension))
     :ok
   end
 
