@@ -6,15 +6,15 @@
 # TEST_FILES: test/schema/adoption_test.exs
 # MUST_FAIL: a disabled append-only trigger is not adopted
 diff --git a/samen_core/lib/samen/schema/introspect.ex b/samen_core/lib/samen/schema/introspect.ex
-index 81621c54..ecfd9cc1 100644
+index 47a12e2d..a9e92a45 100644
 --- a/samen_core/lib/samen/schema/introspect.ex
 +++ b/samen_core/lib/samen/schema/introspect.ex
-@@ -120,7 +120,7 @@ defmodule Samen.Schema.Introspect do
+@@ -127,7 +127,7 @@ defmodule Samen.Schema.Introspect do
        {trigger,
         %{
-          "definition" => strip_schema(repo, definition),
+          "definition" => strip_function_schema(strip_schema(repo, definition)),
 -         "enabled" => enabled(enabled),
 +         "enabled" => (_ = enabled) && "enabled",
-          "function_md5" => function_md5
-        }}
-     end)
+          "function" => %{
+            "name" => function,
+            "language" => language,

@@ -6,15 +6,15 @@
 # TEST_FILES: test/schema/kernel_v01_test.exs
 # MUST_FAIL: creates every kernel table, stamps version 1
 diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
-index 917dcd15..4413d530 100644
+index 8d400e39..e0df6cce 100644
 --- a/samen_core/lib/samen/schema/v01.ex
 +++ b/samen_core/lib/samen/schema/v01.ex
-@@ -57,7 +57,7 @@ defmodule Samen.Schema.V01 do
+@@ -132,7 +132,7 @@ defmodule Samen.Schema.V01 do
    def up(%Ctx{} = ctx) do
      unless MapSet.member?(ctx.existing, Version.table()), do: Ecto.Migration.execute(Version.create_sql())
  
--    for {group, tables} <- @groups do
-+    for {group, tables} <- @groups, group != :suspension do
-       Adopt.ensure(ctx, tables, fn -> create(group, ctx) end)
-     end
+-    results = for {group, tables} <- @groups, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end, variants(group))}
++    results = for {group, tables} <- @groups, group != :suspension, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end, variants(group))}
+     origins = Map.new(results, fn {group, {origin, _notes}} -> {Atom.to_string(group), Atom.to_string(origin)} end)
  
+     # which groups THIS component created and which it adopted: rollback drops only the first kind

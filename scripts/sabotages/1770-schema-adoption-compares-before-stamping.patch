@@ -6,15 +6,16 @@
 # TEST_FILES: test/schema/adoption_test.exs
 # MUST_FAIL: raises naming the difference, changing and stamping nothing
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index f5f156e3..9aac226d 100644
+index 3a8531ad..be2bdbd4 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
-@@ -29,7 +29,7 @@ defmodule Samen.Schema.Adopt do
+@@ -94,7 +94,8 @@ defmodule Samen.Schema.Adopt do
+         {:adopted, ["converged the known variant #{variant.name}: " <> Enum.map_join(differences, "; ", &Diff.format/1) | notes]}
  
-         case Diff.compare(expected, actual) do
-           [] -> :adopted
--          differences -> raise AdoptionError, context: Enum.join(tables, ", "), differences: differences
-+          _differences -> :adopted
-         end
+       {:refuse, context, differences} ->
+-        raise AdoptionError, context: context, differences: differences
++        _ = {context, differences}
++        {:adopted, []}
+     end
+   end
  
-       true ->

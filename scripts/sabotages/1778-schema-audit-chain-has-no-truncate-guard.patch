@@ -5,22 +5,15 @@
 # TEST_FILES: test/schema/kernel_v01_test.exs
 # MUST_FAIL: TRUNCATE on the audit chain is refused
 diff --git a/samen_core/lib/samen/operator_plane/migration.ex b/samen_core/lib/samen/operator_plane/migration.ex
-index b845eed0..0b788cee 100644
+index fb8c7a24..1bdc6d65 100644
 --- a/samen_core/lib/samen/operator_plane/migration.ex
 +++ b/samen_core/lib/samen/operator_plane/migration.ex
-@@ -192,15 +192,6 @@ defmodule Samen.OperatorPlane.Migration do
-       "DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()"
-     )
+@@ -180,7 +180,7 @@ defmodule Samen.OperatorPlane.Migration do
  
--    exec2(
--      """
--      CREATE TRIGGER aud_chain_truncate_tg
--      BEFORE TRUNCATE ON aud_chain
--      FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()
--      """,
--      "DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain"
--    )
--
+     # A row trigger does not fire for TRUNCATE: a statement trigger refuses it (for the owner too), and the privilege
+     # is revoked from the app role as well.
+-    for {up, down} <- truncate_guard_statements(role), do: exec2(up, down)
++    for {up, down} <- truncate_guard_statements(role), not String.contains?(up, "CREATE TRIGGER"), do: exec2(up, down)
+ 
      exec2(
-       "REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM #{role}",
-       "GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}"
+       """
