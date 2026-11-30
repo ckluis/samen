@@ -1,0 +1,21 @@
+# SABOTAGE: The audit writer treats a missing aud_chain as nothing to do instead of refusing the write and 
+#   reporting it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/honest_kernel_reads_test.exs
+# MUST_FAIL: an ABSENT table is a failure, not a skip
+diff --git a/samen_core/lib/samen/audit_chain/writer.ex b/samen_core/lib/samen/audit_chain/writer.ex
+index 10407f85..37cc9584 100644
+--- a/samen_core/lib/samen/audit_chain/writer.ex
++++ b/samen_core/lib/samen/audit_chain/writer.ex
+@@ -201,8 +201,7 @@ defmodule Samen.AuditChain.Writer do
+     %{rows: [[reg]]} = repo.query!("SELECT to_regclass('public.aud_chain')")
+ 
+     if reg == nil do
+-      Samen.Observability.Failure.report_write(:audit_chain_absent, org_id, :aud_chain_absent)
+-      {:error, :audit_chain_unavailable}
++      :ok
+     else
+       :ok
+     end

@@ -1,0 +1,19 @@
+# SABOTAGE: The table coverage scan skips Ecto schemas, so a kernel table backed by one is never checked
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/table_coverage_test.exs
+# MUST_FAIL: a table no list covers is reported, an Ecto schema as well as an Ash table
+diff --git a/samen_core/lib/samen/schema/table_coverage.ex b/samen_core/lib/samen/schema/table_coverage.ex
+index d6c56225..efb6d4c2 100644
+--- a/samen_core/lib/samen/schema/table_coverage.ex
++++ b/samen_core/lib/samen/schema/table_coverage.ex
+@@ -84,7 +84,7 @@ defmodule Samen.Schema.TableCoverage do
+ 
+     literal =
+       for {file, source} <- sources,
+-          regex <- [~r/^\s*schema\s+"([a-z_0-9]+)"/m, ~r/^\s*table\(\s*"([a-z_0-9]+)"\s*\)/m],
++          regex <- [~r/^\s*table\(\s*"([a-z_0-9]+)"\s*\)/m],
+           [_, name] <- Regex.scan(regex, source),
+           into: %{},
+           do: {name, file}
