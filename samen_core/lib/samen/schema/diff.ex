@@ -1,0 +1,61 @@
+defmodule Samen.Schema.Diff do
+  @moduledoc """
+  Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
+  `compare(expected, actual)` returns `[]` when they match. Each difference is
+  `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
+  `:trigger`, `:grants`, and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  a table the snapshot does not know is not this module's business.
+  """
+
+  @type difference :: %{table: String.t(), kind: atom(), name: String.t() | nil, expected: term(), actual: term()}
+
+  @sections [{"columns", :column}, {"indexes", :index}, {"constraints", :constraint}, {"triggers", :trigger}]
+
+  @spec compare(map(), map()) :: [difference()]
+  def compare(expected, actual) when is_map(expected) and is_map(actual) do
+    expected
+    |> Enum.sort()
+    |> Enum.flat_map(fn {table, shape} ->
+      case Map.fetch(actual, table) do
+        :error -> [%{table: table, kind: :table, name: nil, expected: :present, actual: :absent}]
+        {:ok, found} -> table_differences(table, shape, found)
+      end
+    end)
+  end
+
+  defp table_differences(table, expected, actual) do
+    sections =
+      for {key, kind} <- @sections,
+          {name, difference} <- entries(Map.fetch!(expected, key), Map.get(actual, key, %{})) do
+        %{table: table, kind: kind, name: name, expected: elem(difference, 0), actual: elem(difference, 1)}
+      end
+
+    grants =
+      if Map.fetch!(expected, "grants") == Map.get(actual, "grants"),
+        do: [],
+        else: [%{table: table, kind: :grants, name: nil, expected: expected["grants"], actual: Map.get(actual, "grants")}]
+
+    sections ++ grants
+  end
+
+  defp entries(expected, actual) do
+    expected
+    |> Map.keys()
+    |> Kernel.++(Map.keys(actual))
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.flat_map(fn name ->
+      e = Map.get(expected, name, :absent)
+      a = Map.get(actual, name, :absent)
+      if e == a, do: [], else: [{name, {e, a}}]
+    end)
+  end
+
+  @doc "One line for a difference."
+  @spec format(difference()) :: String.t()
+  def format(%{table: table, kind: :table}), do: "table #{table}: expected it present, found it absent"
+  def format(%{table: table, kind: :grants, expected: e, actual: a}), do: "#{table} grants: expected #{inspect(e)}, found #{inspect(a)}"
+
+  def format(%{table: table, kind: kind, name: name, expected: e, actual: a}),
+    do: "#{table} #{kind} #{name}: expected #{inspect(e)}, found #{inspect(a)}"
+end

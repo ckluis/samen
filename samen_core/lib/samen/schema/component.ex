@@ -1,0 +1,153 @@
+defmodule Samen.Schema.Component do
+  @moduledoc """
+  A framework-owned, versioned schema component (ADR-055): an ordered list of frozen `Samen.Schema.Step`s plus the
+  `up/2`, `down/2`, `current_version/0` and `installed/1` that apply them.
+
+      defmodule Samen.Schema do
+        use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01]
+      end
+
+  An app's delegate migration is two lines and pins the version it was written for:
+
+      defmodule MyApp.Repo.Migrations.SamenKernel do
+        use Ecto.Migration
+        def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
+        def down, do: Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :my_app, repo: MyApp.Repo)
+      end
+
+  ## What `up/2` does
+
+  It runs the steps after the installed version, up to `version:` (default `current_version/0`), then stamps the
+  version in `samen_schema_version`. The stamp is queued in the same migration, so it commits or rolls back WITH the DDL
+  it records. A repeat call at an installed version does nothing. The delegate must run in a DDL transaction (no
+  `@disable_ddl_transaction true`); `up/2` refuses otherwise.
+
+  ## Options
+
+    * `:version` - the target version
+    * `:repo` - the repo (default: the migration's own, `Ecto.Migration.repo/0`)
+    * `:otp_app` - with `:repo`, derives the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`)
+    * `:allow_data_loss` - `down/2` only; required to go to version 0
+
+  ## Down policy
+
+  Expand steps are reversible. A step whose `meta/0` says `reversible: false` is never rolled back: `down/2` raises
+  `Samen.Schema.Irreversible` naming it. Rolling the component back to version 0 drops the framework tables and needs
+  `allow_data_loss: true`.
+  """
+
+  alias Samen.Schema.{Ctx, Introspect, Version}
+
+  defmacro __using__(opts) do
+    id = Keyword.fetch!(opts, :id)
+    steps = Keyword.fetch!(opts, :steps)
+
+    quote do
+      @doc "The component id (the `sch_component` value)."
+      def id, do: unquote(id)
+
+      @doc "The ordered step modules; step `n` is the one that takes the schema to version `n`."
+      def steps, do: unquote(steps)
+
+      @doc "The newest version this release knows."
+      def current_version, do: length(unquote(steps))
+
+      @doc "Apply the steps up to `version:` from a delegate migration's `up/0` (see `Samen.Schema.Component`)."
+      def up(caller, opts \\ []), do: Samen.Schema.Component.up(__MODULE__, caller, opts)
+
+      @doc "Roll the steps back to `version:` from a delegate migration's `down/0` (see `Samen.Schema.Component`)."
+      def down(caller, opts \\ []), do: Samen.Schema.Component.down(__MODULE__, caller, opts)
+
+      @doc "The version `repo` is stamped at (0 when none)."
+      def installed(repo), do: Samen.Schema.Version.installed(repo, unquote(id))
+    end
+  end
+
+  @doc false
+  def up(component, caller, opts) do
+    Samen.Migration.__guard_ddl_transaction__!(caller)
+    repo = repo!(opts)
+    target = target!(component, opts, component.current_version())
+
+    Ecto.Migration.Runner.flush()
+    installed = Version.installed(repo, component.id())
+
+    steps = Enum.with_index(component.steps(), 1)
+
+    for {step, version} <- steps, version > installed, version <= target do
+      Ecto.Migration.Runner.flush()
+      step.up(ctx(component, caller, repo, version, opts))
+    end
+
+    if target > installed, do: stamp(component, target)
+    :ok
+  end
+
+  @doc false
+  def down(component, caller, opts) do
+    Samen.Migration.__guard_ddl_transaction__!(caller)
+    repo = repo!(opts)
+    Ecto.Migration.Runner.flush()
+    installed = Version.installed(repo, component.id())
+    target = target!(component, opts, max(installed - 1, 0))
+
+    if target == 0 and installed > 0 and Keyword.get(opts, :allow_data_loss) != true do
+      raise ArgumentError,
+            "Samen.Schema #{component.id()}: rolling back to version 0 drops the framework tables and their rows; " <>
+              "pass `allow_data_loss: true` to the delegate's down/0 to confirm"
+    end
+
+    steps = component.steps() |> Enum.with_index(1) |> Enum.reverse()
+
+    for {step, version} <- steps, version <= installed, version > target do
+      meta = step.meta()
+
+      unless meta.reversible do
+        raise Samen.Schema.Irreversible, step: step, version: version, phase: meta.phase
+      end
+
+      Ecto.Migration.Runner.flush()
+      step.down(ctx(component, caller, repo, version, opts))
+    end
+
+    if target > 0 and target < installed, do: stamp(component, target)
+    :ok
+  end
+
+  defp stamp(component, version) do
+    Ecto.Migration.execute(Version.stamp_sql(component.id(), version, release()))
+  end
+
+  defp ctx(component, caller, repo, version, opts) do
+    %Ctx{
+      repo: repo,
+      caller: caller,
+      component: component.id(),
+      version: version,
+      app_role: app_role(opts, repo),
+      existing: Introspect.table_names(repo)
+    }
+  end
+
+  defp app_role(opts, repo) do
+    case Keyword.fetch(opts, :otp_app) do
+      {:ok, otp_app} -> Samen.OperatorPlane.Migration.app_role!(otp_app, Keyword.get(opts, :repo, repo))
+      :error -> nil
+    end
+  end
+
+  defp repo!(opts), do: Keyword.get_lazy(opts, :repo, fn -> Ecto.Migration.repo() end)
+
+  defp target!(component, opts, default) do
+    target = Keyword.get(opts, :version, default)
+
+    unless is_integer(target) and target >= 0 and target <= component.current_version() do
+      raise ArgumentError,
+            "Samen.Schema #{component.id()}: version #{inspect(target)} is not between 0 and #{component.current_version()}"
+    end
+
+    target
+  end
+
+  defp release, do: to_string(Application.spec(:samen_core, :vsn))
+end

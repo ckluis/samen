@@ -383,6 +383,7 @@
       "akl": "Samen.AI.Agent.Kill",
       "sfa": "SamenCore.Support.FleetFixture.App",
       "sce": "SamenCore.Support.CalendarFixture.Event",
+      "sch": "Samen.Schema.Version",
       "sll": "SamenCore.Support.LocationsFixture.Location",
       "aes": "SamenCore.Support.AutomationFixture.Escalation",
       "sco": "SamenCore.Support.CrmScopeFixture.Opportunity",
