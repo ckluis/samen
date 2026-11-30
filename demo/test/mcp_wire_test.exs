@@ -6,6 +6,8 @@ defmodule Demo.McpWireTest do
   """
   use Demo.ApiCase, async: false
 
+  import Samen.VaultTokenAssert
+
   alias Samen.AI.Mcp.{Call, Tools}
 
   @route Demo.McpRoute.Router
@@ -87,7 +89,7 @@ defmodule Demo.McpWireTest do
       assert Enum.count(rows, &(&1["note"] == @mask)) == 2
       assert Enum.any?(rows, &(&1["tags"] == ["ok", @mask]))
 
-      refute Jason.encode!(result) =~ "vt_"
+      refute_vault_token(Jason.encode!(result), "a token-shaped value reached the page")
 
       assert_received {:reported, :mcp_vault_token_shown}
       refute_received {:reported, :mcp_vault_token_shown}
@@ -118,7 +120,7 @@ defmodule Demo.McpWireTest do
       report_pid(:mcp_seal_refused)
       Ash.Seed.seed!(Demo.McpToken.Coded, %{code: @token})
       assert {:error, %{"code" => "generic"} = error} = Call.run(a, Demo.McpToken.Router, "coded_index", %{})
-      refute inspect(error) =~ "vt_"
+      refute_vault_token(inspect(error), "the refusal carries the token")
       assert_received {:reported, :mcp_seal_refused}
     end
 

@@ -168,7 +168,9 @@ defmodule Samen.AI.Mcp.Tools do
     :erlang.md5(:erlang.term_to_binary(for m <- modules, do: {m, m.module_info(:md5)}))
   rescue
     # a router whose domains cannot be listed has no fingerprint: the vocabulary is computed, and reports it
-    _ -> :unfingerprintable
+    e ->
+      Failure.report(:mcp_fingerprint, nil, e)
+      :unfingerprintable
   end
 
   defp compute(router) do
@@ -266,7 +268,10 @@ defmodule Samen.AI.Mcp.Tools do
     offset = Map.get(query, :offset)
     is_integer(limit) or (is_integer(offset) and offset > 0)
   rescue
-    _ -> false
+    # a read whose query cannot even be built without its arguments cannot be shown to page safely: not a tool
+    e ->
+      Failure.report(:mcp_page_probe, nil, e)
+      true
   end
 
   defp relationship_read(%{read_action: nil}, dest), do: Ash.Resource.Info.primary_action(dest, :read)
