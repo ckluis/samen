@@ -200,13 +200,18 @@ defmodule Samen.AI.Mcp.Call do
     # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination
     # rows (nothing in the data stops it) reads at most `@to_one_read` of them, the first by primary key, never all. The
     # bound is 2, not 1: Ash drops a limit of exactly 1 for a single parent (its plain read assumes one row), and only a
-    # larger limit becomes the data layer's per-parent limit (a lateral join; a data layer without one reads as before).
-    # The cursor still means "after that row".
-    if rel.cardinality == :one, do: {:ok, to_one(query, pk, cursor)}, else: order_and_page(query, pk, cursor, limit)
+    # larger limit becomes the data layer's per-parent limit (a lateral join). A lateral join is the layer's own, so the
+    # bound is set only when the source and the destination share a data layer (a join across two layers is not
+    # expressible and Ash fails it); across layers the read is as before. The cursor still means "after that row".
+    if rel.cardinality == :one, do: {:ok, to_one(query, rel, pk, cursor)}, else: order_and_page(query, pk, cursor, limit)
   end
 
-  defp to_one(query, pk, cursor) do
-    query |> after_cursor(pk, cursor) |> Ash.Query.sort([{pk.name, :asc}]) |> Ash.Query.limit(@to_one_read)
+  defp to_one(query, rel, pk, cursor) do
+    query = query |> after_cursor(pk, cursor) |> Ash.Query.sort([{pk.name, :asc}])
+
+    if Ash.DataLayer.data_layer(rel.source) == Ash.DataLayer.data_layer(rel.destination),
+      do: Ash.Query.limit(query, @to_one_read),
+      else: query
   end
 
   defp after_cursor(query, _pk, nil), do: query
