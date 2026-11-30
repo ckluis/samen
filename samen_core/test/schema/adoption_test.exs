@@ -23,14 +23,25 @@ defmodule Samen.Schema.AdoptionTest do
     def down, do: :ok
   end
 
+  @deployed_ledger """
+  CREATE TABLE aqb_query_ledger (
+    aqb_id UUID NOT NULL DEFAULT gen_random_uuid(), aqb_resource TEXT NOT NULL, aqb_cohort_key TEXT NOT NULL,
+    aqb_tenant_scope TEXT NOT NULL DEFAULT '__aggregate__', aqb_cell_count INTEGER NOT NULL DEFAULT 1, aqb_actor_id TEXT,
+    aqb_read_at TIMESTAMPTZ NOT NULL DEFAULT now(), aqb_inserted_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (aqb_id))
+  """
+
   setup_all do
     Scratch.start_all!("adopt")
     :ok
   end
 
-  setup do
+  setup context do
     Scratch.reset!(catalog?: false)
     Scratch.migrate(repo(), @migrations)
+    # The test host's own `aqb_query_ledger` is an Ecto-DSL variant (`timestamp` columns) that differs from what the demo
+    # and driftwood verticals deployed and the framework defines; its refusal has its own test below. Every other test
+    # starts from the rest of this host's migrations, with the ledger absent, so the group is created.
+    unless context[:keep_ledger], do: q("DROP TABLE aqb_query_ledger")
     :ok
   end
 
@@ -46,7 +57,10 @@ defmodule Samen.Schema.AdoptionTest do
   end
 
   test "the delegate on a database built by the old copies stamps the version and changes nothing" do
-    # the host built these tables itself: the framework has not been here yet
+    # the host built these tables itself: the framework has not been here yet. The ledger is the shape the demo and
+    # driftwood verticals deployed (the oracle written out here, independent of the framework's own DDL).
+    q(@deployed_ledger)
+    q("CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)")
     refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
     # data the old copies left behind must survive
     q("INSERT INTO osp_operator_suspension (osp_operator_id, osp_reason, osp_suspended_at, osp_inserted_at, osp_updated_at) VALUES ('op-1', 'r', now(), now(), now())")
@@ -62,12 +76,21 @@ defmodule Samen.Schema.AdoptionTest do
     assert [["op-1"]] = q("SELECT osp_operator_id FROM osp_operator_suspension")
   end
 
+  @tag :keep_ledger
+  test "the samen_core test host's own aqb_query_ledger (timestamp columns, another index name) is refused, naming the differences" do
+    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
+    assert error.message =~ "aqb_query_ledger column aqb_read_at"
+    assert error.message =~ "timestamp without time zone"
+    assert error.message =~ "aqb_query_ledger index aqb_query_ledger_cohort_idx"
+    refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
+  end
+
   # {label, statement that alters a kernel table, the statement that puts it back, what the message must say}
   @alterations [
     {"an extra column", "ALTER TABLE whk_event ADD COLUMN whk_extra text", "ALTER TABLE whk_event DROP COLUMN whk_extra",
      ["whk_event column whk_extra", "found"]},
-    {"a changed type", "ALTER TABLE aqb_query_ledger ALTER COLUMN aqb_cell_count TYPE bigint",
-     "ALTER TABLE aqb_query_ledger ALTER COLUMN aqb_cell_count TYPE integer", ["aqb_query_ledger column aqb_cell_count", "bigint"]},
+    {"a changed type", "ALTER TABLE brl_reveal_ledger ALTER COLUMN brl_operator_id TYPE text",
+     "ALTER TABLE brl_reveal_ledger ALTER COLUMN brl_operator_id TYPE varchar(255)", ["brl_reveal_ledger column brl_operator_id", "text"]},
     {"a dropped NOT NULL", "ALTER TABLE imp_impersonation_session ALTER COLUMN imp_reason DROP NOT NULL",
      "ALTER TABLE imp_impersonation_session ALTER COLUMN imp_reason SET NOT NULL", ["imp_impersonation_session column imp_reason"]},
     {"a missing index", "DROP INDEX osp_one_active_per_operator",
@@ -113,7 +136,6 @@ defmodule Samen.Schema.AdoptionTest do
 
   test "a group whose tables are all absent is created while the rest is adopted" do
     q("DROP TABLE aud_chain")
-    q("DROP TABLE aqb_query_ledger")
     kept = Scratch.everything() |> Map.take(["whk_event", "imp_impersonation_session"])
 
     adopt()

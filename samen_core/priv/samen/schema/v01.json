@@ -4,10 +4,10 @@
       "columns": {
         "aqb_actor_id": {
           "default": null,
-          "max_length": 255,
+          "max_length": null,
           "null": true,
           "precision": null,
-          "type": "character varying"
+          "type": "text"
         },
         "aqb_cell_count": {
           "default": "1",
@@ -31,18 +31,18 @@
           "type": "uuid"
         },
         "aqb_inserted_at": {
-          "default": null,
+          "default": "now()",
           "max_length": null,
           "null": false,
           "precision": 6,
-          "type": "timestamp without time zone"
+          "type": "timestamp with time zone"
         },
         "aqb_read_at": {
-          "default": null,
+          "default": "now()",
           "max_length": null,
           "null": false,
           "precision": 6,
-          "type": "timestamp without time zone"
+          "type": "timestamp with time zone"
         },
         "aqb_resource": {
           "default": null,
@@ -96,7 +96,7 @@
         ]
       ],
       "indexes": {
-        "aqb_query_ledger_aqb_resource_aqb_cohort_key_aqb_tenant_scope_a": "CREATE INDEX aqb_query_ledger_aqb_resource_aqb_cohort_key_aqb_tenant_scope_a ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)",
+        "aqb_query_ledger_cohort_idx": "CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger USING btree (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)",
         "aqb_query_ledger_pkey": "CREATE UNIQUE INDEX aqb_query_ledger_pkey ON aqb_query_ledger USING btree (aqb_id)"
       },
       "triggers": {}
