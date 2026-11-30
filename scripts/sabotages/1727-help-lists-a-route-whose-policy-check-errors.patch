@@ -1,0 +1,19 @@
+# SABOTAGE: Help treats a question Ash could not answer as allowed, so the route is listed and callable
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: a route help hides because a policy check errors is not callable
+diff --git a/samen_core/lib/samen/api/help.ex b/samen_core/lib/samen/api/help.ex
+index 64dd09c2..5d35b647 100644
+--- a/samen_core/lib/samen/api/help.ex
++++ b/samen_core/lib/samen/api/help.ex
+@@ -270,7 +270,7 @@ defmodule Samen.Api.Help do
+ 
+   defp report_can(reason) do
+     Failure.report(:api_help_can, nil, reason)
+-    :no
++    :yes
+   end
+ 
+   # --- the caller ----------------------------------------------------------------------------------------------

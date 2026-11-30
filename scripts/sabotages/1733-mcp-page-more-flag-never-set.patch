@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP page never says there is more, though the extra row was read
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_paging_test.exs
+# MUST_FAIL: RED: a list read whose pagination is required is served, paged by id
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 809ff4cc..52d213ed 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -236,7 +236,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     with {:ok, projected} <- project_fun.(shown) do
+       next = if rest == [], do: nil, else: shown |> List.last() |> Map.fetch!(pk.name) |> to_string()
+-      {:ok, %{"data" => projected, "page" => %{"more" => rest != [], "next" => next}}}
++      {:ok, %{"data" => projected, "page" => %{"more" => false, "next" => next}}}
+     end
+   end
+ 

@@ -1,0 +1,20 @@
+# SABOTAGE: The destination read of a generated MCP related route carries no egress context, so the belt is 
+#   the only thing between a tenant key's PII and the wire
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_related_test.exs
+# MUST_FAIL: RED: the destination of a related route is masked on the tenant plane
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index e5892b2f..39a3d2de 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -194,7 +194,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     query =
+       dest
+-      |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
++      |> Ash.Query.for_read(action, %{}, Keyword.delete(query_opts(dest, actor), :context))
+       |> select_for(dest, pk)
+ 
+     # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination

@@ -1,0 +1,18 @@
+# SABOTAGE: A generated MCP call by a key with no scopes answers forbidden instead of key_has_no_scopes
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a key with no scopes lists no tool and every call answers key_has_no_scopes
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..33da5d24 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -375,6 +375,6 @@ defmodule Samen.AI.Mcp.Call do
+     {:error, %{"code" => wire, "hint" => ErrorHints.hint_text(wire, help), "help" => help}}
+   end
+ 
+-  defp no_scopes?(%{api_key: %{} = key}), do: key |> Map.get(:scopes) |> then(&(not is_map(&1) or &1 == %{}))
++  defp no_scopes?(%{api_key: %{} = key}), do: key |> Map.get(:scopes) |> then(&((not is_map(&1) or &1 == %{}) and &1 == :never))
+   defp no_scopes?(_), do: false
+ end

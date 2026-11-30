@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP vocabulary keeps a related route whose destination has no JSON:API type
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: a related route to an untyped destination is not a tool and returns no row
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index be15a352..62661951 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -199,7 +199,7 @@ defmodule Samen.AI.Mcp.Tools do
+   defp representable(%{name: nil}), do: {:error, :name}
+ 
+   defp representable(cand) do
+-    with :ok <- destination(cand),
++    with :ok <- (fn _ -> :ok end).(destination(cand)),
+          :ok <- tenancy(cand),
+          :ok <- page_shape(cand),
+          :ok <- projectable(cand),

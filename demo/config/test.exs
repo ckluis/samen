@@ -25,3 +25,7 @@ config :samen_core, Oban, testing: :manual, plugins: false
 
 # NOTE (Gate-1 F3): the catalog_parity_allow_list moved to config/config.exs
 # (shared) so `bash demo/ci.sh` is green in every env, not only :test.
+
+# The MCP parity guard reads a tool under Ash's authorization alone (`Samen.AI.Mcp.Call.run_ash_alone_for_test/5`);
+# the entry answers the fixed refusal in every other configuration.
+config :samen_core, :mcp_ash_alone_for_test, true

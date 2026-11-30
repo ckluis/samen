@@ -1,0 +1,20 @@
+# SABOTAGE: An action argument named limit, after or id is published and silently replaced by the property 
+#   the tool adds
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_names_test.exs
+# MUST_FAIL: RED: an argument named like a property the tool adds itself makes the tool unrepresentable
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index db2ab49e..b669f25f 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -204,7 +204,7 @@ defmodule Samen.AI.Mcp.Schema do
+     reserved = reserved_names(route_type)
+ 
+     Enum.reduce_while(args, {:ok, %{}, []}, fn arg, {:ok, props, required} ->
+-      with false <- to_string(arg.name) in reserved,
++      with false <- to_string(arg.name) in reserved and reserved == :never,
+            {:ok, schema} <- type_schema(arg.type, arg.constraints || []) do
+         schema = if arg.description, do: Map.put(schema, "description", arg.description), else: schema
+         required = if arg.allow_nil?, do: required, else: [to_string(arg.name) | required]

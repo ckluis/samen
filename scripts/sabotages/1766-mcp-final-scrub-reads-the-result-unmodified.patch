@@ -1,0 +1,19 @@
+# SABOTAGE: The final scrub reads a value that only contains vt_ as the vault's grammar does, not as a token
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: an event id is served as it is and the page is not refused
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 3929c136..c63d3b47 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -369,7 +369,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+   # The assembled result passes the `:mcp` metadata scrub: a stray vault token or struct anywhere refuses it.
+   defp seal(data, actor, help) do
+-    case Chokepoint.seal(:mcp, [], meta: %{payload: Scrub.belt(data)}) do
++    case Chokepoint.seal(:mcp, [], meta: %{payload: data}) do
+       {:ok, _sealed} -> {:ok, data}
+       {:error, _} ->
+         Failure.report(:mcp_seal_refused, nil, :scrub)

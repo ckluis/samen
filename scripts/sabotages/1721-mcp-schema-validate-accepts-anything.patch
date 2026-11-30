@@ -1,0 +1,24 @@
+# SABOTAGE: Argument validation accepts any arguments
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: Schema.validate refuses an unknown key, a missing required key and a value of the wrong type
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index aed95672..2052d292 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -91,10 +91,10 @@ defmodule Samen.AI.Mcp.Schema do
+     required = Map.get(schema, "required", [])
+ 
+     cond do
+-      not Enum.all?(Map.keys(args), &(is_binary(&1) and is_map_key(props, &1))) -> {:error, :invalid_argument}
+-      Enum.any?(required, &(not is_map_key(args, &1) or is_nil(Map.get(args, &1)))) -> {:error, :required}
++      not Enum.all?(Map.keys(args), fn _ -> true end) -> {:error, :invalid_argument}
++      Enum.any?([], &(not is_map_key(args, &1))) -> {:error, :required}
+       Enum.all?(args, fn {key, value} -> value_ok?(Map.fetch!(props, key), value) end) -> :ok
+-      true -> {:error, :invalid_argument}
++      true -> :ok
+     end
+   end
+ 

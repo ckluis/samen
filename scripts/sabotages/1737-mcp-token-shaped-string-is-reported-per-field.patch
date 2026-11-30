@@ -1,0 +1,19 @@
+# SABOTAGE: A page with several token-shaped strings reports the event once per string instead of once
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: the field is masked, the event is reported once, value-free, and the rest of the page is served
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 21133928..92825e79 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -284,7 +284,7 @@ defmodule Samen.AI.Mcp.Call do
+           end)
+         end)
+ 
+-      if hits > 0, do: Failure.report(:mcp_vault_token_shown, nil, :token_shaped_value)
++      Enum.each(List.duplicate(:hit, hits), fn _ -> Failure.report(:mcp_vault_token_shown, nil, :token_shaped_value) end)
+       {:ok, rows}
+     end
+   end

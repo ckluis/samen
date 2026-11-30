@@ -1,0 +1,19 @@
+# SABOTAGE: A paged MCP read never asks Ash for a count the tool does not serve
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_bounds_test.exs
+# MUST_FAIL: RED: a list whose pagination counts by default runs no count query
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 3929c136..c983c6f2 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -277,7 +277,7 @@ defmodule Samen.AI.Mcp.Call do
+     end
+   end
+ 
+-  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1, count: false]]
++  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1]]
+   defp page_option(_spec, _limit), do: [page: false]
+ 
+   defp read_one(query, actor, spec),

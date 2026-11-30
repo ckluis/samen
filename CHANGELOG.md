@@ -14,6 +14,45 @@ All notable changes to Samen are recorded here. The format follows
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
+### Added: the building blocks of MCP tools generated per caller
+
+Nothing is mounted yet: no endpoint, no protocol change and no host serves these tools. The pieces exist and are tested.
+
+- **`Samen.AI.Mcp.Tools`** generates one read-only tool per read route of the JSON:API resources a router serves, from the same
+  source `/api/help` describes. `vocabulary/1` is router-wide and the same for every caller (names are `<type>_<route type>`,
+  for example `contact_index`; a colliding name gets `_<action>`); `list/3` is that vocabulary filtered by
+  `Samen.Api.Help.allowed/2`, so a tool is listed exactly when help lists its route; `lookup/2` finds a tool by name. Write
+  routes produce no tool. A domain whose resources cannot be listed makes the vocabulary an error, never a shorter list. The
+  vocabulary holds only routes help can ever list: a related or relationship route to a destination with no JSON:API type
+  has no tool. It is cached once per router under a fingerprint of the router, its domains, resources and relationship
+  destinations, and a recompiled resource replaces the term.
+- **`Tools.omitted/1`** names every route left out with its reason (`:name`, `:destination`, `:primary_key`,
+  `:argument_type`, `:argument_name`, `:attribute_type`, `:attribute_name`, `:tenancy`, `:page_shape`, `:path`), and each is
+  reported once (`Failure.report(:mcp_unrepresentable_input | :mcp_tool_name, ...)`).
+- **`Samen.AI.Mcp.Schema`** derives each tool's input schema from the action over a closed type table, with default
+  `maxLength` (1024), `maxItems` (100) and cursor (255) bounds that validation enforces. An argument named `id`, `limit` or
+  `after`, a shown attribute no JSON value comes from, or a tenant other than the organization makes the tool unrepresentable. So does a read whose row cap
+  is visible when the tool list is built (a limit or offset its preparations set): it has no tool. A read whose cap appears
+  only at call time answers the fixed `service_unavailable` error (reported once per tool) and is never widened.
+- **`Samen.AI.Mcp.Call.run/5`** first surveys `Samen.Api.Help.allowed/2` for every name, known or not, and answers one fixed
+  refusal unless the name is in the vocabulary and help lists its route for the caller; an unknown name, a hidden tool, and a
+  hidden tool with bad arguments or a bad cursor are one answer and the same work. Only then are the arguments validated and
+  the read run through Ash with the key's own actor, with authorization on and never `authorize?: false`, for the caller's
+  organization as the tenant of an org-tenanted resource. A list pages through the action's own pagination (a required page,
+  a largest page, never asking for a count) with a cursor that is the id and nothing else; a to-one related route reads at most
+  two destination rows and serves one. Values reach the wire through each attribute's Ash type; a shown string that carries a
+  vault token (the vault's own grammar, so an `evt_123` is not one) is masked in its field and reported once while the rest of
+  the page is served.
+  A failure answers `forbidden`, `not_found`, `invalid_argument`, `required`, `service_unavailable`, `key_has_no_scopes` or
+  `generic` with the fixed hint of `Samen.Api.Help.ErrorHints.hint_text/2`, never a reason or client input.
+- **`Samen.AI.Mcp.Parity.report/3`** compares, per read route, whether the tool is listed, help lists the route, a real JSON:API
+  request is refused, the tool call is refused, and the read under Ash's authorization alone is refused; `mismatches/1` returns the rows that disagree.
+- **Vault-routed values are masked on every plane in a tool.** A read whose Ash context carries `samen_pii_egress: true` makes
+  `Samen.Api.PiiResolution` resolve in egress mode (`••••` even for a tenant key over its own organization); a request cannot set
+  it. An `:mcp` or `:embed` seal admits only a mask, a forbidden-field marker or `nil` in a vault-routed field and refuses any
+  other shape. `Samen.Api.Help.resource/4` takes `delivery: :mcp`, which describes every PII field as `"masked"`.
+- `Samen.Api.Help.allowed/2` and `Samen.Api.Help.shown_attributes/1` are public.
+
 ### Added: model-call traces
 
 - **Every model call is traced.** `Samen.AI.Chokepoint` wraps each provider call it dispatches (`:complete` and `:embed`) in a

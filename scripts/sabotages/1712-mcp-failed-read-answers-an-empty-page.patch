@@ -1,0 +1,18 @@
+# SABOTAGE: A failed read answers an empty page
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a read that FAILED answers service_unavailable
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 9b9272ba..e12abe15 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -244,6 +244,7 @@ defmodule Samen.AI.Mcp.Call do
+     opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
+ 
+     case Ash.read(query, opts ++ page_option(spec, limit)) do
++      {:error, _} -> {:ok, []}
+       {:ok, %{results: rows}} -> {:ok, rows}
+       other -> other
+     end

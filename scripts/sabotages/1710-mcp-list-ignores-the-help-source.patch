@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP tool list ignores what help lists for the caller
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a key scoped identity:read is not listed contact_index
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 06e3ca62..cb7df1e4 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -85,7 +85,7 @@ defmodule Samen.AI.Mcp.Tools do
+       allowed = actor |> Help.allowed(router) |> allowed_index()
+ 
+       entries =
+-        for spec <- tools, entry = allowed_entry(allowed, spec), entry != nil do
++        for spec <- tools, entry = allowed_entry(allowed, spec) || %{conditional: false} do
+           describe(spec, entry)
+         end
+ 

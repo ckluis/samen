@@ -1,0 +1,19 @@
+# SABOTAGE: The destination read of a generated MCP related route is built with authorization off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_related_test.exs
+# MUST_FAIL: RED: another organization's contact is not returned through a related route
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index e5892b2f..9081a476 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -194,7 +194,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     query =
+       dest
+-      |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
++      |> Ash.Query.for_read(action, %{}, Keyword.put(query_opts(dest, actor), :authorize?, false))
+       |> select_for(dest, pk)
+ 
+     # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination

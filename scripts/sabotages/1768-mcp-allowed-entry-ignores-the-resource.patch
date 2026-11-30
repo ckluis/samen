@@ -1,0 +1,19 @@
+# SABOTAGE: A tool is allowed by the help entry of its own resource, not of any resource sharing its type
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_allowed_entry_test.exs
+# MUST_FAIL: RED: the help entry of one resource does not allow the tool of another
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 06e3ca62..fdbe01e2 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -100,7 +100,7 @@ defmodule Samen.AI.Mcp.Tools do
+   @doc "Is `spec` one of the routes `/api/help` lists for `actor`, for the same type AND resource? (`nil` when it is not, else the help entry.)"
+   @spec allowed_entry(%{{String.t(), module()} => [Help.allowed()]}, spec()) :: Help.allowed() | nil
+   def allowed_entry(allowed, spec) do
+-    allowed |> Map.get({spec.type, spec.resource}, []) |> Enum.find(&same_route?(&1.route, spec.route))
++    allowed |> Enum.filter(fn {{type, _resource}, _} -> type == spec.type end) |> Enum.flat_map(&elem(&1, 1)) |> Enum.find(&same_route?(&1.route, spec.route))
+   end
+ 
+   defp same_route?(a, b), do: a.type == b.type and a.route == b.route and a.relationship == b.relationship and a.action == b.action

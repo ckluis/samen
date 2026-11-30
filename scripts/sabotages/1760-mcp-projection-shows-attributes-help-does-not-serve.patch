@@ -1,0 +1,29 @@
+# SABOTAGE: A generated MCP read selects and projects every attribute of the resource instead of the shown 
+#   attributes the JSON:API serves
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_related_test.exs
+# MUST_FAIL: RED: a related row projects the destination's shown attributes only
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index e5892b2f..4d5d53dd 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -253,7 +253,7 @@ defmodule Samen.AI.Mcp.Call do
+   # record, shown or not): vault-routed fields are not selected by default, so they are selected here.
+   defp select_for(query, resource, pk) do
+     names =
+-      [pk.name | Enum.map(Help.shown_attributes(resource), & &1.name)] ++
++      [pk.name | Enum.map(Ash.Resource.Info.attributes(resource), & &1.name)] ++
+         Enum.map(Info.pii_attributes(resource), & &1.name)
+ 
+     Ash.Query.ensure_selected(query, Enum.uniq(names))
+@@ -324,7 +324,7 @@ defmodule Samen.AI.Mcp.Call do
+   # the page is served.
+   defp project(records, resource, actor) do
+     pii = Enum.map(Info.pii_attributes(resource), & &1.name)
+-    shown = Help.shown_attributes(resource)
++    shown = Ash.Resource.Info.attributes(resource)
+     {:ok, pk} = Schema.primary_key(resource)
+ 
+     with {:ok, payload} <- Chokepoint.seal(:mcp, [], actor: actor, bindings: [{records, resource}]) do

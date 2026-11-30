@@ -1,0 +1,18 @@
+# SABOTAGE: The parity report finds no mismatch whatever the answers
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_parity_test.exs
+# MUST_FAIL: TWIN: a driver that always allows is caught as a mismatch
+diff --git a/samen_core/lib/samen/ai/mcp/parity.ex b/samen_core/lib/samen/ai/mcp/parity.ex
+index e1377cf..39d8736 100644
+--- a/samen_core/lib/samen/ai/mcp/parity.ex
++++ b/samen_core/lib/samen/ai/mcp/parity.ex
+@@ -57,6 +57,7 @@ defmodule Samen.AI.Mcp.Parity do
+   @doc "The rows where the four answers disagree."
+   @spec mismatches([row()]) :: [row()]
+   def mismatches(rows) do
++    rows = Enum.filter(rows, fn _ -> false end)
+     Enum.reject(rows, fn row ->
+       allowed? = row.request == :allowed
+       row.listed? == row.help? and row.help? == allowed? and allowed? == (row.call == :allowed) and

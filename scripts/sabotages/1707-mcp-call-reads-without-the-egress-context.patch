@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP call reads without the egress context
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_masking_test.exs
+# MUST_FAIL: RED: the same tenant key's contact_index returns the mask
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 9b9272b..f1ff13b 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -199,7 +199,7 @@ defmodule Samen.AI.Mcp.Call do
+     |> select_for(resource, pk)
+   end
+ 
+-  defp egress_context, do: %{PiiResolution.egress_context_key() => true}
++  defp egress_context, do: %{}
+ 
+   defp query_opts(resource, actor),
+     do: [actor: actor, authorize?: true, context: egress_context(), tenant: tenant(resource, actor)]

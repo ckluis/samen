@@ -1,0 +1,20 @@
+# SABOTAGE: A shown string that looks like a vault token is not masked, so the final scrub refuses the 
+#   whole page
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_wire_test.exs
+# MUST_FAIL: RED: the field is masked, the event is reported once, value-free, and the rest of the page is served
+diff --git a/samen_core/lib/samen/ai/mcp/scrub.ex b/samen_core/lib/samen/ai/mcp/scrub.ex
+index 7e4f2e98..061c94f8 100644
+--- a/samen_core/lib/samen/ai/mcp/scrub.ex
++++ b/samen_core/lib/samen/ai/mcp/scrub.ex
+@@ -17,7 +17,7 @@ defmodule Samen.AI.Mcp.Scrub do
+   @doc "The wire value of `value` with every token-carrying string masked, and the number of strings masked."
+   @spec clear(term()) :: {term(), non_neg_integer()}
+   def clear(value) when is_binary(value) do
+-    if token?(value), do: {@mask, 1}, else: {value, 0}
++    if token?(value) and value == :never, do: {@mask, 1}, else: {value, 0}
+   end
+ 
+   def clear(list) when is_list(list), do: Enum.map_reduce(list, 0, fn item, n -> with {wire, m} <- clear(item), do: {wire, n + m} end)

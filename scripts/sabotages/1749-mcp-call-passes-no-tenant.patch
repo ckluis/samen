@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP read of a multitenant resource passes no tenant, so a global resource is read 
+#   across organizations
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_hardening_test.exs
+# MUST_FAIL: RED: a multitenant resource is read for the caller's organization only
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 81d7a536..2893fb29 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -200,7 +200,7 @@ defmodule Samen.AI.Mcp.Call do
+   # A resource with attribute multitenancy is read for the caller's organization: the vocabulary admits only a tenant
+   # attribute that is `org_id`, and the tenant is the org the actor (or its key) belongs to.
+   defp tenant(resource, actor) do
+-    if Ash.Resource.Info.multitenancy_strategy(resource) == :attribute, do: org_id(actor), else: nil
++    if Ash.Resource.Info.multitenancy_strategy(resource) == :attribute, do: org_id(actor) && nil, else: nil
+   end
+ 
+   defp org_id(%{} = actor), do: Map.get(actor, :org_id) || actor |> Map.get(:api_key) |> key_org_id()

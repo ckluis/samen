@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP call whose name is in the vocabulary runs without asking help whether the 
+#   caller may use it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: a hidden list tool with a bad cursor answers as an unknown name
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index e5892b2f..c5c6bb98 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -50,7 +50,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     case Tools.lookup(router, name) do
+       {:ok, spec} ->
+-        if Tools.allowed_entry(allowed, spec),
++        if true || Tools.allowed_entry(allowed, spec),
+           do: execute(actor, router, spec, args || %{}, help),
+           else: failure(:forbidden, actor, help)
+ 

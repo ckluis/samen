@@ -1,0 +1,19 @@
+# SABOTAGE: Argument validation of a generated MCP tool does not enforce maxItems of an array
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_hardening_test.exs
+# MUST_FAIL: Schema.validate enforces maxItems and maxLength itself
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index 54caf6be..880af607 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -306,7 +306,7 @@ defmodule Samen.AI.Mcp.Schema do
+   defp value_ok?(%{"type" => "number"}, value), do: is_number(value)
+   defp value_ok?(%{"type" => "boolean"}, value), do: is_boolean(value)
+   defp value_ok?(%{"type" => "array", "items" => items} = schema, value) when is_list(value) do
+-    length(value) <= Map.get(schema, "maxItems", length(value)) and Enum.all?(value, &value_ok?(items, &1))
++    Enum.all?(value, &value_ok?(items, &1))
+   end
+   defp value_ok?(_schema, _value), do: false
+ 

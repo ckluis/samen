@@ -1,0 +1,19 @@
+# SABOTAGE: A generated MCP list reads with authorization off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: an org-B key's contact_index never returns org-A rows
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 9b9272ba..f77e169b 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -241,7 +241,7 @@ defmodule Samen.AI.Mcp.Call do
+   # An action that paginates is read through its own pagination (a required page is refused without one, and the page
+   # is never longer than its largest): one row more than the page, the cursor being the filter and the sort above.
+   defp read_all(query, actor, spec, limit) do
+-    opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
++    opts = [actor: actor, authorize?: false, domain: spec.domain, tenant: tenant(spec.resource, actor)]
+ 
+     case Ash.read(query, opts ++ page_option(spec, limit)) do
+       {:ok, %{results: rows}} -> {:ok, rows}

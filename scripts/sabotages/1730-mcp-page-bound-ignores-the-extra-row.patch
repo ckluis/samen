@@ -1,0 +1,20 @@
+# SABOTAGE: The largest page of a paginated MCP list is the action's max_page_size, so the read asks Ash 
+#   for one row more than it serves
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_paging_test.exs
+# MUST_FAIL: RED: a largest page smaller than the default limit bounds the tool
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index d5073cbf..1caee45a 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -48,7 +48,7 @@ defmodule Samen.AI.Mcp.Schema do
+     max =
+       case positive(Map.get(pagination, :max_page_size)) do
+         nil -> @max_limit
+-        size -> size - 1
++        size -> size
+       end
+ 
+     {min(positive(Map.get(pagination, :default_limit)) || @default_limit, max), max}

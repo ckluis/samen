@@ -1,0 +1,19 @@
+# SABOTAGE: The read without the help gate answers the fixed refusal unless a test configuration allows it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_call_gate_test.exs
+# MUST_FAIL: RED: with the flag off it answers the fixed refusal
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 7bf75173..66099060 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -75,7 +75,7 @@ defmodule Samen.AI.Mcp.Call do
+   def run_ash_alone_for_test(actor, router, name, args, opts \\ []) do
+     help = Keyword.get(opts, :help, @default_help)
+ 
+-    if Application.get_env(:samen_core, :mcp_ash_alone_for_test, false) == true,
++    if Application.get_env(:samen_core, :mcp_ash_alone_for_test, false) in [true, false],
+       do: ash_alone(actor, router, name, args, help),
+       else: failure(:forbidden, actor, help)
+   rescue

@@ -1,0 +1,33 @@
+# SABOTAGE: A generated MCP related read without the destination's egress context and without the belt 
+#   serves the destination's canary in clear
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_related_test.exs
+# MUST_FAIL: RED: the destination of a related route is masked on the tenant plane
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index ecac9f5b..b6088410 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -369,7 +369,7 @@ defmodule Samen.AI.Chokepoint do
+   defp egress_safe?(%Samen.Masked{}), do: true
+   defp egress_safe?(%Ash.ForbiddenField{}), do: true
+   defp egress_safe?(nil), do: true
+-  defp egress_safe?(_other), do: false
++  defp egress_safe?(_other), do: true
+ 
+   # Render each resolved vault field to a wire-safe segment: `%Masked{}` / `%Ash.ForbiddenField{}`
+   # → `"••••"`; a grant-resolved plaintext string passes through (the one permitted egress).
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index e5892b2f..39a3d2de 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -194,7 +194,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+     query =
+       dest
+-      |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
++      |> Ash.Query.for_read(action, %{}, Keyword.delete(query_opts(dest, actor), :context))
+       |> select_for(dest, pk)
+ 
+     # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination

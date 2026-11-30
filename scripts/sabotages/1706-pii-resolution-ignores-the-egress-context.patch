@@ -1,0 +1,19 @@
+# SABOTAGE: A read carrying the egress context still resolves a tenant key's PII in clear
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_resolution_egress_context_test.exs
+# MUST_FAIL: RED: a read with samen_pii_egress keeps a tenant key's PII masked
+diff --git a/samen_core/lib/samen/api/pii_resolution.ex b/samen_core/lib/samen/api/pii_resolution.ex
+index be2c049c..370d5b64 100644
+--- a/samen_core/lib/samen/api/pii_resolution.ex
++++ b/samen_core/lib/samen/api/pii_resolution.ex
+@@ -84,7 +84,7 @@ defmodule Samen.Api.PiiResolution do
+   @spec egress_context_key() :: :samen_pii_egress
+   def egress_context_key, do: @egress_context_key
+ 
+-  defp egress_context?(query), do: match?(%{context: %{@egress_context_key => true}}, query)
++  defp egress_context?(query), do: match?(%{context: %{@egress_context_key => :never}}, query)
+ 
+   # Resolve the vault repo: explicit `:repo` opt wins; else the resource's own
+   # AshPostgres repo; else the configured `:vault_repo`. Fail closed by leaving the

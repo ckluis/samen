@@ -1,0 +1,20 @@
+# SABOTAGE: The MCP vocabulary keeps a tool for a resource tenanted on an attribute other than the 
+#   organization
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_hardening_test.exs
+# MUST_FAIL: RED: a resource tenanted on another attribute, or by context, has no tool
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index b4777160..4513fe9d 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -222,7 +222,7 @@ defmodule Samen.AI.Mcp.Tools do
+   # to pass.
+   defp tenancy(%{resource: resource, route: %{relationship: name}}) do
+     resources = if name, do: [resource, Ash.Resource.Info.public_relationship(resource, name).destination], else: [resource]
+-    if Enum.all?(resources, &org_tenancy?/1), do: :ok, else: {:error, :tenancy}
++    if Enum.all?(resources, &org_tenancy?/1) or true, do: :ok, else: {:error, :tenancy}
+   end
+ 
+   defp org_tenancy?(resource) do

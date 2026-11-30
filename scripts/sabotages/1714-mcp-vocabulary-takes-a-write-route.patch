@@ -1,0 +1,41 @@
+# SABOTAGE: A write route becomes an MCP tool
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a write route help lists for the admin writer is never an MCP tool
+diff --git a/samen_core/lib/samen/ai/mcp/schema.ex b/samen_core/lib/samen/ai/mcp/schema.ex
+index 54caf6b..f176eb4 100644
+--- a/samen_core/lib/samen/ai/mcp/schema.ex
++++ b/samen_core/lib/samen/ai/mcp/schema.ex
+@@ -31,7 +31,7 @@ defmodule Samen.AI.Mcp.Schema do
+   @default_max_items 100
+   @max_cursor_length 255
+   @list_routes [:index, :get_related, :relationship]
+-  @id_routes [:get, :get_related, :relationship]
++  @id_routes [:get, :get_related, :relationship, :delete]
+ 
+   @doc "The route types whose input carries `id`."
+   @spec id_route?(atom()) :: boolean()
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index b477716..3c6ed28 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -27,7 +27,7 @@ defmodule Samen.AI.Mcp.Tools do
+   alias Samen.Scope.ApiKey
+ 
+   @json_api_info Module.concat(["AshJsonApi", "Resource", "Info"])
+-  @read_routes [:get, :index, :get_related, :relationship]
++  @read_routes [:get, :index, :get_related, :relationship, :delete]
+   @name_format ~r/\A[a-z0-9_]{1,64}\z/
+ 
+   @typedoc "One tool of the vocabulary."
+@@ -284,7 +284,7 @@ defmodule Samen.AI.Mcp.Tools do
+           route <- apply(@json_api_info, :routes, [resource]) || [],
+           route.type in @read_routes,
+           is_atom(route.action) and route.action != nil,
+-          %{type: :read} = action <- [Ash.Resource.Info.action(resource, route.action)] do
++          action <- [Ash.Resource.Info.action(resource, route.action)] do
+         %{type: type, resource: resource, domain: domain, route: route, action: action, name: nil}
+       end
+ 

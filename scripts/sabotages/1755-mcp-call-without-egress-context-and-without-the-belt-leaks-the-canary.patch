@@ -1,0 +1,33 @@
+# SABOTAGE: A generated MCP call without the egress context and without the belt behind it serves the 
+#   canary in clear: the egress context is proven on its own
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_masking_test.exs
+# MUST_FAIL: RED: the same tenant key's contact_index returns the mask and no canary or vault token
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index ecac9f5b..b6088410 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -369,7 +369,7 @@ defmodule Samen.AI.Chokepoint do
+   defp egress_safe?(%Samen.Masked{}), do: true
+   defp egress_safe?(%Ash.ForbiddenField{}), do: true
+   defp egress_safe?(nil), do: true
+-  defp egress_safe?(_other), do: false
++  defp egress_safe?(_other), do: true
+ 
+   # Render each resolved vault field to a wire-safe segment: `%Masked{}` / `%Ash.ForbiddenField{}`
+   # → `"••••"`; a grant-resolved plaintext string passes through (the one permitted egress).
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 81d7a536..4d522339 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -192,7 +192,7 @@ defmodule Samen.AI.Mcp.Call do
+     |> select_for(resource, pk)
+   end
+ 
+-  defp egress_context, do: %{PiiResolution.egress_context_key() => true}
++  defp egress_context, do: %{}
+ 
+   defp query_opts(resource, actor),
+     do: [actor: actor, authorize?: true, context: egress_context(), tenant: tenant(resource, actor)]

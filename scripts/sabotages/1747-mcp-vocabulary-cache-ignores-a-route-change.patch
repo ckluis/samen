@@ -1,0 +1,19 @@
+# SABOTAGE: The cached MCP vocabulary is keyed by nothing that changes when a resource's routes do
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_hardening_test.exs
+# MUST_FAIL: RED: a resource route change recompiled in place invalidates the cache and leaves one term
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 06e3ca62..e9784f98 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -143,7 +143,7 @@ defmodule Samen.AI.Mcp.Tools do
+   # checksum. A recompiled resource changes the fingerprint, so the term is recomputed and REPLACES the old one.
+   defp build(router) do
+     key = {__MODULE__, router}
+-    fingerprint = fingerprint(router)
++    fingerprint = router |> fingerprint() |> then(fn _ -> :constant end)
+ 
+     case {fingerprint, :persistent_term.get(key, nil)} do
+       {:unfingerprintable, _} ->
