@@ -68,6 +68,8 @@ defmodule Samen.AuditChain.Writer do
   belt, not a taint proof.
   """
 
+  require Logger
+
   alias Samen.{AuditEvent, AuditChain}
 
   @doc """
@@ -203,7 +205,9 @@ defmodule Samen.AuditChain.Writer do
     %{rows: [[reg]]} = repo.query!("SELECT to_regclass(current_schema() || '.aud_chain')")
 
     if reg == nil do
-      Samen.Observability.Failure.report(:write, :audit_chain_absent, org_id, :aud_chain_absent, fix: Samen.Schema.Status.fix_hint())
+      Samen.Observability.Failure.report_write(:audit_chain_absent, org_id, :aud_chain_absent)
+      # the symptom above is value-free and says nothing about what to do: this line is the fix (a fixed sentence)
+      Logger.error("[Samen.Core] write failed write=audit_chain_absent fix=\"" <> Samen.Schema.Status.fix_hint() <> "\"")
       {:error, :audit_chain_unavailable}
     else
       :ok

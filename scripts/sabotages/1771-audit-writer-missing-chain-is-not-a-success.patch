@@ -6,14 +6,16 @@
 # TEST_FILES: test/honest_kernel_reads_test.exs
 # MUST_FAIL: an ABSENT table is a failure, not a skip
 diff --git a/samen_core/lib/samen/audit_chain/writer.ex b/samen_core/lib/samen/audit_chain/writer.ex
-index 6a572d5d..a7c1e160 100644
+index f64e0335..5f3ede1f 100644
 --- a/samen_core/lib/samen/audit_chain/writer.ex
 +++ b/samen_core/lib/samen/audit_chain/writer.ex
-@@ -203,8 +203,7 @@ defmodule Samen.AuditChain.Writer do
+@@ -205,10 +205,7 @@ defmodule Samen.AuditChain.Writer do
      %{rows: [[reg]]} = repo.query!("SELECT to_regclass(current_schema() || '.aud_chain')")
  
      if reg == nil do
--      Samen.Observability.Failure.report(:write, :audit_chain_absent, org_id, :aud_chain_absent, fix: Samen.Schema.Status.fix_hint())
+-      Samen.Observability.Failure.report_write(:audit_chain_absent, org_id, :aud_chain_absent)
+-      # the symptom above is value-free and says nothing about what to do: this line is the fix (a fixed sentence)
+-      Logger.error("[Samen.Core] write failed write=audit_chain_absent fix=\"" <> Samen.Schema.Status.fix_hint() <> "\"")
 -      {:error, :audit_chain_unavailable}
 +      :ok
      else

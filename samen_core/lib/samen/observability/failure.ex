@@ -30,8 +30,7 @@ defmodule Samen.Observability.Failure do
   `prefix ++ [kind, :error]`) and `:locate` (`[resource: module, field: atom, record: id]`: where the
   failure sits, so an operator can find the row. It reaches the LOG LINE only, sanitized (a module
   name, an atom, a canonical UUID or an integer, else a fixed placeholder), never telemetry (an id is a
-  forbidden metric dimension) and never a value or token). `:fix` is a fixed sentence written in the code naming what
-  to do about the failure (the log line gets ` fix="..."`; never telemetry); never built from data.
+  forbidden metric dimension) and never a value or token).
   """
   @spec report(:read | :write, atom(), term(), term(), keyword()) :: :ok
   def report(kind, name, scope, reason, opts) when kind in [:read, :write] and is_atom(name) do
@@ -40,7 +39,7 @@ defmodule Samen.Observability.Failure do
 
     Logger.error(
       "#{tag} #{kind} failed #{kind}=#{name} org=#{org_of(scope)} cause=#{Enum.join(causes, ",")}" <>
-        locate(Keyword.get(opts, :locate, [])) <> fix(Keyword.get(opts, :fix))
+        locate(Keyword.get(opts, :locate, []))
     )
 
     emit(Keyword.get(opts, :event_prefix, [:samen, :core]), kind, name, causes)
@@ -105,9 +104,6 @@ defmodule Samen.Observability.Failure do
   defp safe_record(_), do: "invalid"
 
   # Bounded pair `<kind>` + `cause` (no org id — a forbidden metric dimension, see `Samen.Metrics`).
-  defp fix(fix) when is_binary(fix), do: ~s( fix="#{String.replace(fix, ~r/[\r\n"]/, " ")}")
-  defp fix(_), do: ""
-
   defp emit(prefix, kind, name, causes) do
     :telemetry.execute(prefix ++ [kind, :error], %{count: 1}, %{kind => name, cause: List.first(causes)})
   rescue

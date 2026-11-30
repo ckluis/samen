@@ -54,9 +54,13 @@ defmodule Samen.Schema.Status do
   defp read_version(repo, id) do
     {:ok, Version.installed(repo, id)}
   rescue
-    e -> {:error, e.__struct__}
+    e ->
+      Samen.Observability.Failure.report(:schema_status_read, nil, e)
+      {:error, e.__struct__}
   catch
-    :exit, _ -> {:error, :exit}
+    :exit, reason ->
+      Samen.Observability.Failure.report(:schema_status_read, nil, reason)
+      {:error, :exit}
   end
 
   defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
@@ -136,7 +140,10 @@ defmodule Samen.Schema.Status do
         nil
     end
   rescue
-    _ -> nil
+    e ->
+      # not knowing is not "no limitation": it is on record, and the caller shows nothing rather than a guess
+      Samen.Observability.Failure.report(:append_only_limitation, nil, e)
+      nil
   end
 
   @type group_report :: %{group: atom(), tables: [String.t()], action: :create | :adopt | :converge | :refuse, line: String.t(), details: [String.t()]}

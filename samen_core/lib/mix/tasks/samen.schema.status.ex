@@ -67,6 +67,8 @@ defmodule Mix.Tasks.Samen.Schema.Status do
   defp app_role(repo) do
     Samen.OperatorPlane.Migration.app_role!(Application.get_application(repo) || Mix.Project.config()[:app], repo)
   rescue
-    _ -> nil
+    e ->
+      Samen.Observability.Failure.report(:schema_status_app_role, nil, e)
+      nil
   end
 end
