@@ -232,6 +232,7 @@ defmodule Samen.Schema.Introspect do
   """
   @spec grant_report(module(), String.t(), String.t() | nil) :: map()
   def grant_report(repo, name, role) do
+    # an app role that is a MEMBER of the owning role holds the owner's rights too (it inherits the ownership)
     %{rows: rows} =
       repo.query!(
         """
@@ -248,10 +249,15 @@ defmodule Samen.Schema.Introspect do
         [name]
       )
 
-    %{rows: [[owner]]} =
+    %{rows: [[owner, member?]]} =
       repo.query!(
-        "SELECT o.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_roles o ON o.oid = c.relowner WHERE n.nspname = current_schema() AND c.relname = $1",
-        [name]
+        """
+        SELECT o.rolname,
+               CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $2::text) THEN pg_has_role($2::text, c.relowner, 'MEMBER') ELSE false END
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_roles o ON o.oid = c.relowner
+        WHERE n.nspname = current_schema() AND c.relname = $1
+        """,
+        [name, role]
       )
 
     grantees =
@@ -260,7 +266,7 @@ defmodule Samen.Schema.Introspect do
       |> Enum.group_by(fn [_, grantee, _] -> grantee end, fn [_, _, privilege] -> privilege end)
       |> Enum.sort()
 
-    %{owner: owner, grantees: grantees, app_role_owner?: owner == role, app_role_superuser?: superuser?(repo, role)}
+    %{owner: owner, grantees: grantees, app_role_owner?: owner == role or member?, app_role_superuser?: superuser?(repo, role)}
   end
 
   @doc "Whether `role` is a Postgres superuser (a superuser is bound by no REVOKE)."

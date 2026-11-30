@@ -148,11 +148,11 @@ defmodule Samen.Schema.Adopt do
       cond do
         append_only? and facts.app_role_superuser? ->
           ["#{table}: the app role #{ctx.app_role} is a superuser, so the REVOKE of UPDATE, DELETE and TRUNCATE cannot bind it " <>
-             "(the append-only trigger still refuses UPDATE, DELETE and TRUNCATE); run the app as a separate role that is not a superuser"]
+             "(only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers); run the app as such a role"]
 
         append_only? and facts.app_role_owner? ->
           ["#{table}: the app role #{ctx.app_role} owns the table, so the REVOKE of UPDATE, DELETE and TRUNCATE cannot bind it " <>
-             "(an owner can grant itself the privileges back; the append-only trigger still refuses them); run the app as a separate role that does not own the table"]
+             "(an owner can grant itself the privileges back; only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers); run the app as such a role"]
 
         true ->
           []

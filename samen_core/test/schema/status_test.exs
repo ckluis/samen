@@ -6,9 +6,10 @@ defmodule Samen.Schema.StatusTest do
 
     * not installed (no version table, or no row) / behind (a lower version) / ok;
     * an unreadable database is `{:error, {:unreadable, _}}`, never "ok";
-    * `boot_check!/2` raises with that message in every environment (the generated app's application calls it), except
-      under the migration tasks that exist to fix it;
-    * `append_only_limitation/1` says when the role the app runs as is a superuser or owns `aud_chain`.
+    * `boot_check!/2` raises with that message in every environment, with no setting that skips it (the generated app's
+      application calls it; the tasks that fix or report the state never start the application);
+    * `append_only_limitation/1` says when the role the app runs as is a superuser or owns `aud_chain`, and `checked/3`
+      logs it once at boot.
   """
   use ExUnit.Case, async: false
 
@@ -98,14 +99,6 @@ defmodule Samen.Schema.StatusTest do
       migrate()
       assert :ok = Status.boot_check!(repo())
     end
-
-    test "is not applied inside a mix task that marked itself exempt (the status and migration tasks), and only there" do
-      assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
-
-      Status.exempt_boot_check!()
-      on_exit(fn -> Application.delete_env(:samen_core, :schema_boot_check_exempt) end)
-      assert :ok = Status.boot_check!(repo())
-    end
   end
 
   describe "checked/3, the pipe an application's start/2 ends with" do
@@ -128,6 +121,26 @@ defmodule Samen.Schema.StatusTest do
     end
   end
 
+  describe "the boot log" do
+    test "a superuser app role is warned about once at boot, in the log only" do
+      migrate()
+      {:ok, supervisor} = Supervisor.start_link([], strategy: :one_for_one)
+      %{rows: [[role]]} = repo().query!("SELECT current_user")
+
+      log = ExUnit.CaptureLog.capture_log([level: :warning], fn -> assert {:ok, ^supervisor} = Status.checked({:ok, supervisor}, repo(), true) end)
+
+      assert log =~ "[warning]"
+      assert log =~ "the app role #{role} is a superuser"
+      assert 1 == length(Regex.scan(~r/is a superuser/, log))
+    end
+
+    test "nothing is logged when the repo is not started" do
+      {:ok, supervisor} = Supervisor.start_link([], strategy: :one_for_one)
+      log = ExUnit.CaptureLog.capture_log([level: :warning], fn -> Status.checked({:ok, supervisor}, repo(), false) end)
+      refute log =~ "superuser"
+    end
+  end
+
   describe "append_only_limitation/1" do
     test "a superuser app role is named, as the REVOKE cannot bind it" do
       migrate()
@@ -140,6 +153,8 @@ defmodule Samen.Schema.StatusTest do
       role = "status_app_#{:rand.uniform(1_000_000)}"
       repo().query!("CREATE ROLE #{role} NOLOGIN")
       repo().query!("GRANT SELECT ON aud_chain TO #{role}")
+      # without USAGE the role cannot see the schema (current_schema() is NULL), the read fails and a nil would pass for the wrong reason
+      repo().query!("GRANT USAGE ON SCHEMA public TO #{role}")
 
       try do
         assert {:ok, nil} =
@@ -147,6 +162,27 @@ defmodule Samen.Schema.StatusTest do
                    repo().query!("SET LOCAL ROLE #{role}")
                    Status.append_only_limitation(repo())
                  end)
+      after
+        repo().query!("DROP OWNED BY #{role}")
+        repo().query!("DROP ROLE #{role}")
+      end
+    end
+
+    test "a role that inherits the table's ownership through membership is named as an owner" do
+      migrate()
+      %{rows: [[owner]]} = repo().query!("SELECT o.rolname FROM pg_class c JOIN pg_roles o ON o.oid = c.relowner WHERE c.relname = 'aud_chain' AND c.relnamespace = current_schema()::regnamespace")
+      role = "status_member_#{:rand.uniform(1_000_000)}"
+      repo().query!("CREATE ROLE #{role} NOLOGIN")
+      repo().query!(~s(GRANT "#{owner}" TO #{role}))
+
+      try do
+        assert {:ok, limitation} =
+                 repo().transaction(fn ->
+                   repo().query!("SET LOCAL ROLE #{role}")
+                   Status.append_only_limitation(repo())
+                 end)
+
+        assert limitation =~ "the app role #{role} owns aud_chain"
       after
         repo().query!("DROP OWNED BY #{role}")
         repo().query!("DROP ROLE #{role}")

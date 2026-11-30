@@ -20,17 +20,6 @@ defmodule Samen.Web.ReadinessTest do
   end
 
   setup do
-    # This suite runs as the test database's own (super)user: the "app role cannot be bound by the REVOKE" advisory would
-    # be on every body. It has its own tests below, which switch it on.
-    prev_role_advisory = Application.get_env(:samen_web, Samen.Web.Readiness)
-    Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: false)
-
-    on_exit(fn ->
-      if prev_role_advisory,
-        do: Application.put_env(:samen_web, Samen.Web.Readiness, prev_role_advisory),
-        else: Application.delete_env(:samen_web, Samen.Web.Readiness)
-    end)
-
     # Green KMS control: the in-memory adapter auto-starts and answers a read-only attest.
     prev_kms = Application.get_env(:samen_core, :kms_adapter)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
@@ -87,19 +76,15 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "C11"
     end
 
-    test "an app role the append-only REVOKE cannot bind is a non-gating advisory on the body", %{oban: oban} do
-      Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: true)
-      assert {:warn, detail} = Readiness.advisories(repo: Repo)[:append_only_role]
-      assert detail =~ "cannot bind"
+    test "the body never carries the database role or that it is a superuser", %{oban: oban} do
+      %{rows: [[role]]} = Repo.query!("SELECT current_user")
+      assert Samen.Schema.Status.append_only_limitation(Repo) =~ role
 
       assert {200, body} = Readiness.report(repo: Repo, oban: oban)
-      assert body =~ "append_only_role: WARN"
-      assert body =~ "cannot bind"
-
-      # POSITIVE CONTROL: switched off (the suite default), no line
-      Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: false)
+      refute body =~ role
+      refute body =~ "superuser"
+      refute body =~ "append_only_role"
       refute Keyword.has_key?(Readiness.advisories(repo: Repo), :append_only_role)
-      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
   end
 

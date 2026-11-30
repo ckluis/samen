@@ -43,10 +43,6 @@ defmodule Samen.Web.Readiness do
     * `{:unknown, reason}` — the runway could not be computed. NEVER `:ok`: a catalog query that fails is not a
       healthy table.
 
-  The third is `:append_only_role` (ADR-055): the role the app connects as is a superuser, or owns `aud_chain`, so the
-  append-only REVOKE cannot bind it (the trigger still refuses UPDATE, DELETE and TRUNCATE). `{:warn, detail}` or absent.
-  `config :samen_web, Samen.Web.Readiness, append_only_role: false` switches that one line off.
-
   The second advisory is `:single_node` (ADR-054, `Samen.SingleNode.advisory/1`): `:ok` while this instance is alone
   on its database or a rolling deploy's overlap is inside the grace period; `{:critical, detail}` once another
   instance has shared the database longer than that; `{:unknown, reason}` when the lease cannot read it. With
@@ -83,21 +79,10 @@ defmodule Samen.Web.Readiness do
   The non-gating findings: `[partitions: advisory]` (see the moduledoc). Emits the runway as telemetry too
   (`PartitionManager.emit_runway/1`), so the gauge is as fresh as the probe.
   """
-  @spec advisories(keyword()) :: [{:partitions | :single_node | :append_only_role, advisory()}]
+  @spec advisories(keyword()) :: [{:partitions | :single_node, advisory()}]
   def advisories(opts) do
     repo = Keyword.fetch!(opts, :repo)
-    [partitions: partitions_advisory(repo)] ++ role_advisory(repo) ++ single_node_advisory()
-  end
-
-  defp role_advisory(repo) do
-    config = Application.get_env(:samen_web, __MODULE__, [])
-
-    with true <- Keyword.get(config, :append_only_role, true),
-         limitation when is_binary(limitation) <- Samen.Schema.Status.append_only_limitation(repo) do
-      [append_only_role: {:warn, limitation}]
-    else
-      _ -> []
-    end
+    [partitions: partitions_advisory(repo)] ++ single_node_advisory()
   end
 
   # No lease on this node (not serving, or no repo): no line, rather than a line that says nothing.

@@ -24,7 +24,6 @@ defmodule Mix.Tasks.Samen.Schema.Status do
   def run(args) do
     {opts, _rest} = OptionParser.parse!(args, strict: [repo: :string])
     Mix.Task.run("app.config")
-    Samen.Schema.Status.exempt_boot_check!()
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
 

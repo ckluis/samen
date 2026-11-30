@@ -74,7 +74,6 @@ defmodule Mix.Tasks.Samen.Doctor do
     # Config only. Deliberately NEVER `Mix.Task.run("app.start")` — that would boot the
     # supervision tree (Repo/Oban/etc). No process starts here, so no socket can open (only `--db` starts the repo).
     Mix.Task.run("app.config")
-    Samen.Schema.Status.exempt_boot_check!()
 
     if opts[:db] do
       {:ok, _} = Application.ensure_all_started(:ecto_sql)

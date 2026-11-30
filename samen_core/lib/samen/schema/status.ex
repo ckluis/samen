@@ -22,6 +22,8 @@ defmodule Samen.Schema.Status do
   owner or a superuser, which the append-only REVOKE cannot bind). It changes nothing: it reads the catalog only.
   """
 
+  require Logger
+
   alias Samen.Schema.{Adopt, Ctx, Diff, Introspect, Version}
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
@@ -82,18 +84,15 @@ defmodule Samen.Schema.Status do
 
   @doc """
   Called when an app starts, after its repo is up: raises `Samen.Schema.NotReady` (the message is `describe/1`) unless the
-  database is at the needed version. There is no environment in which it is skipped. A mix task that exists to fix or
-  report the state marks itself with `exempt_boot_check!/0`; migrations never start the app.
+  database is at the needed version. There is no environment and no setting in which it is skipped: the tasks that fix or
+  report the state (`mix samen.schema.status`, `mix samen.doctor`, `mix ecto.migrate`, the generated `Release.migrate`)
+  never start the application, so none of them reaches it.
   """
   @spec boot_check!(module(), keyword()) :: :ok
   def boot_check!(repo, opts \\ []) do
-    if Application.get_env(:samen_core, :schema_boot_check_exempt) == true do
-      :ok
-    else
-      case check(repo, opts) do
-        {:ok, _} -> :ok
-        {:error, reason} -> raise Samen.Schema.NotReady, message: describe(reason)
-      end
+    case check(repo, opts) do
+      {:ok, _} -> :ok
+      {:error, reason} -> raise Samen.Schema.NotReady, message: describe(reason)
     end
   end
 
@@ -107,6 +106,7 @@ defmodule Samen.Schema.Status do
 
   def checked({:ok, supervisor} = started, repo, true) do
     boot_check!(repo)
+    log_append_only_limitation(repo)
     started
   rescue
     e in Samen.Schema.NotReady ->
@@ -116,14 +116,17 @@ defmodule Samen.Schema.Status do
 
   def checked(started, _repo, _repo_started?), do: started
 
-  @doc "Mark this VM's mix task as exempt from `boot_check!/2` (the schema status and doctor tasks)."
-  @spec exempt_boot_check!() :: :ok
-  def exempt_boot_check!, do: Application.put_env(:samen_core, :schema_boot_check_exempt, true)
+  # once per boot, at warning level, in the log only: the limitation names the database role, which no HTTP body carries
+  defp log_append_only_limitation(repo) do
+    if limitation = append_only_limitation(repo), do: Logger.warning("[Samen.Schema] " <> limitation)
+    :ok
+  end
 
   @doc """
   When the role this connection runs as cannot be bound by the append-only REVOKE of `aud_chain`, a plain sentence saying
-  so; else `nil`. The role is a superuser, or it owns the table (an owner can grant itself the privileges back; the
-  append-only trigger still refuses the writes). `readiness` and `mix samen.doctor --db` repeat it.
+  so; else `nil`. The role is a superuser, or it owns the table (an owner can grant itself the privileges back, and an owner
+  or superuser can remove the triggers). It is logged once at boot (`checked/3`) and printed by `mix samen.doctor --db` and
+  `mix samen.schema.status`; no HTTP body carries it.
   """
   @spec append_only_limitation(module()) :: String.t() | nil
   def append_only_limitation(repo) do
@@ -131,10 +134,10 @@ defmodule Samen.Schema.Status do
 
     case Introspect.grant_report(repo, "aud_chain", role) do
       %{app_role_superuser?: true} ->
-        "the app role #{role} is a superuser: the append-only REVOKE on aud_chain cannot bind it (the trigger still refuses UPDATE, DELETE and TRUNCATE); run the app as a role that is not a superuser"
+        "the app role #{role} is a superuser: the append-only REVOKE on aud_chain cannot bind it; only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers, so run the app as one"
 
       %{app_role_owner?: true} ->
-        "the app role #{role} owns aud_chain: the append-only REVOKE cannot bind an owner (the trigger still refuses UPDATE, DELETE and TRUNCATE); run the app as a role that does not own it"
+        "the app role #{role} owns aud_chain: the append-only REVOKE cannot bind an owner; only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers, so run the app as one"
 
       _ ->
         nil

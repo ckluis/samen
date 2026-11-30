@@ -150,8 +150,6 @@ defmodule Samen.Schema.VariantsTest do
 
     test "the task prints the report and exits non-zero exactly when the migration would refuse" do
       Application.put_env(:samen_core, :aud_event_app_role, Scratch.role())
-      # the task marks its VM exempt from the boot check; this VM runs other tests
-      on_exit(fn -> Application.delete_env(:samen_core, :schema_boot_check_exempt) end)
 
       out =
         ExUnit.CaptureIO.capture_io(fn ->
