@@ -40,7 +40,7 @@ defmodule Samen.HonestKernelReadsTest do
       assert {:ok, %{aud_event: _, chain: %Samen.AuditChain.Entry{}}} = Writer.write(FaultRepo, attrs(org))
     end
 
-    test "an ABSENT table is still the documented graceful skip (the probe answered 'no')", %{org: org} do
+    test "an ABSENT table is a failure, not a skip: nothing is written and it is reported by name (ADR-055)", %{org: org} do
       defmodule AbsentRepo do
         def query!("SELECT to_regclass" <> _), do: %{rows: [[nil]]}
         def insert(cs, opts \\ []), do: SamenCore.TestRepo.insert(cs, opts)
@@ -49,7 +49,23 @@ defmodule Samen.HonestKernelReadsTest do
         def rollback(v), do: SamenCore.TestRepo.rollback(v)
       end
 
-      assert {:ok, %{chain: :skipped}} = Writer.write(AbsentRepo, attrs(org))
+      subject = "absent-chain-#{System.unique_integer([:positive])}"
+      before = Repo.query!("SELECT count(*) FROM aud_event WHERE aud_subject_id = $1", [subject]).rows
+
+      log =
+        capture_log(fn ->
+          assert {:error, :audit_chain_unavailable} = Writer.write(AbsentRepo, %{attrs(org) | subject_id: subject})
+        end)
+
+      assert log =~ "write=audit_chain_absent"
+      assert log =~ "cause=aud_chain_absent"
+      # value-free: the org id is a canonical UUID or a fixed placeholder, never the subject
+      refute log =~ subject
+      # nothing was written: no event row without its chain entry
+      assert Repo.query!("SELECT count(*) FROM aud_event WHERE aud_subject_id = $1", [subject]).rows == before
+
+      # POSITIVE CONTROL: the same attrs through a repo whose table exists land the event and its chain entry
+      assert {:ok, %{chain: %Samen.AuditChain.Entry{}}} = Writer.write(Repo, %{attrs(org) | subject_id: subject})
     end
   end
 

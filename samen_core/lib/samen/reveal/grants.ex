@@ -1151,9 +1151,10 @@ defmodule Samen.Reveal.Grants do
 
   Both writes share the caller's transaction context where `r` is already in a
   transaction; the `aud_event` insert is a second INSERT in the same connection.
-  If the `aud_event` table does not yet exist (e.g. in tests that have not run
-  the T2.2 migration), the write is skipped gracefully — the `rvl_reveal_audit`
-  row always lands.
+  If the `aud_event` or `aud_chain` table does not exist the chain write returns an
+  error (`Samen.AuditChain.Writer` writes nothing and reports it): `strict: true` callers
+  get it back and roll back, the others keep the `rvl_reveal_audit` row, which always lands,
+  and the failure is reported by name.
 
   The `aud_event` row carries ONLY opaque/token-safe fields:
     * `event_type` — "grant_lifecycle"
@@ -1176,8 +1177,8 @@ defmodule Samen.Reveal.Grants do
     # Also emit to the aud_event tier AND the T4.3 hash chain (grant lifecycle events
     # are mirrored to the append-only event/audit tier carrying tokens only, and sealed
     # into the tamper-evident, tenant-readable chain the operator cannot edit — ADR-002).
-    # The T2.2/T4.3 migrations ensure the tables exist before this code runs; the writer
-    # degrades gracefully (aud_event lands, chain skipped) if aud_chain is not deployed.
+    # The T2.2/T4.3 migrations (the kernel schema's V01 for `aud_chain`) ensure the tables exist before this code runs;
+    # a missing `aud_chain` is an `{:error, :audit_chain_unavailable}` from the writer (nothing written), handled below.
     chain =
       Samen.AuditChain.Writer.write(r, %{
       # Reveal/grant events ride the subject's org chain when the caller supplies an

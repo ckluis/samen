@@ -19,11 +19,17 @@ defmodule Samen.AuditChain.Writer do
         subject_payload: nil           # OPTIONAL: key-destroyable ciphertext (needs subject_id)
       })
 
-  Returns `{:ok, %{aud_event: aud, chain: entry}}` or `{:error, term}`. If the
-  `aud_chain` table is not yet deployed (a host that has not run the T4.3 migration),
-  the chain append is skipped gracefully and only the `aud_event` row lands — the same
-  graceful-degradation posture `Samen.Reveal.Grants.write_audit/2` takes for the
-  `aud_event` tier itself.
+  Returns `{:ok, %{aud_event: aud, chain: entry}}` or `{:error, term}`.
+
+  ## A missing `aud_chain` is a failure, not a skip (ADR-055)
+
+  The chain is part of what an audited write promises: an event with no chain entry is exactly the "unchained event" the
+  chain exists to rule out, and `Samen.AuditChain.verify_chain/2` and `reveal_events_for_org/2` raise on a database without
+  the table. So when `aud_chain` is not deployed the write returns `{:error, :audit_chain_unavailable}`, writes NOTHING
+  (the probe runs before any insert), and reports `audit_chain_absent` through `Samen.Observability.Failure` (a value-free
+  log line and telemetry event naming the operation and the org). It used to land the `aud_event` row alone and return `:ok`
+  with `chain: :skipped`, which let a generated app that never got the table look healthy. The table comes from the
+  framework schema's kernel delegate migration (`Samen.Schema`, step V01).
 
   ## Atomicity and nesting
 
@@ -169,7 +175,7 @@ defmodule Samen.AuditChain.Writer do
       occurred_at: occurred_at
     }
 
-    with {:ok, chain_present?} <- aud_chain_exists?(repo, get(attrs, :org_id)),
+    with :ok <- aud_chain_exists?(repo, get(attrs, :org_id)),
          {:ok, aud} <- AuditEvent.insert(repo, aud_attrs) do
       chain_attrs =
         attrs
@@ -177,28 +183,29 @@ defmodule Samen.AuditChain.Writer do
         |> Map.put_new(:occurred_at, aud.occurred_at)
         |> commit_clamped(clamped?, aud)
 
-      case append_chain(repo, chain_attrs, chain_present?) do
+      case AuditChain.append(chain_attrs, repo: repo) do
         {:ok, entry} -> {:ok, %{aud_event: aud, chain: entry}}
-        {:skip, _} -> {:ok, %{aud_event: aud, chain: :skipped}}
         {:error, reason} -> {:error, reason}
       end
     end
   end
 
-  # Append the chain entry. If the aud_chain table is ABSENT (host not yet migrated), skip gracefully — the
-  # aud_event row still lands. The existence CHECK happens BEFORE any insert (a cheap `to_regclass` probe)
-  # precisely because attempting an INSERT into a missing table inside the caller's transaction would ABORT the
-  # whole transaction (Postgres 25P02) — a rescue cannot un-poison it.
+  # The existence CHECK happens BEFORE any insert (a cheap `to_regclass` probe) precisely because attempting an INSERT
+  # into a missing table inside the caller's transaction would ABORT the whole transaction (Postgres 25P02) — a rescue
+  # cannot un-poison it.
   #
-  # A probe that FAILED (an outage, a dropped connection) is NOT "absent": the old `rescue _ -> false` turned it
-  # into a silent skip, so an audit event landed with no chain entry and the write reported success. It is now an
-  # error the caller sees (reported by name + exception module), and NOTHING is written.
-  defp append_chain(repo, chain_attrs, true), do: AuditChain.append(chain_attrs, repo: repo)
-  defp append_chain(_repo, _chain_attrs, false), do: {:skip, :aud_chain_absent}
-
+  # An ABSENT table and a FAILED probe (an outage, a dropped connection) are both errors the caller sees, reported by
+  # name, and NOTHING is written: neither may look like a successful audited write (the old `rescue _ -> false` and the
+  # old `{:skip, :aud_chain_absent}` both turned them into a silent success).
   defp aud_chain_exists?(repo, org_id) do
     %{rows: [[reg]]} = repo.query!("SELECT to_regclass('public.aud_chain')")
-    {:ok, reg != nil}
+
+    if reg == nil do
+      Samen.Observability.Failure.report_write(:audit_chain_absent, org_id, :aud_chain_absent)
+      {:error, :audit_chain_unavailable}
+    else
+      :ok
+    end
   rescue
     e ->
       Samen.Observability.Failure.report(:audit_chain_probe, org_id, e)
