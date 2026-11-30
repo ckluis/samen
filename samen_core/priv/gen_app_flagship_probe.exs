@@ -432,6 +432,43 @@ try do
 
   check.("/notifications?org=#{org}", nil)
   check.("/operator/accounts", nil)
+
+  # ADR-055: the operator revenue and analytics panes ride the generated router by default and read `mrr_revenue_rollup` and
+  # `paf_product_event_rollup`, which the kernel delegate creates (a rollup starts empty: the host's ledgers fill it). Without
+  # the tables each pane renders its FAILED-read state; here each renders a DATA state (rows or the honest empty state).
+  for table <- ["mrr_revenue_rollup", "paf_product_event_rollup"] do
+    %{rows: [[reg]]} = Ecto.Adapters.SQL.query!(#{module}.Repo, "SELECT to_regclass(current_schema() || '.' || $1)::text", [table])
+
+    if reg == nil do
+      IO.puts("FLAGSHIP FAIL: the generated app has no \#{table} table, which its default operator pane reads")
+      System.halt(1)
+    end
+  end
+
+  for {path, failed_states, data_states} <- [
+        {"/operator/revenue", ["revenue-error", "cohorts-error", "plan-mrr-error"], ["revenue-empty", "<table"]},
+        {"/operator/analytics", ["funnel-error", "retention-error"], ["funnel-empty", "<table"]}
+      ] do
+    {code, body} = get.(path)
+
+    cond do
+      code != 200 ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} → \#{code}")
+        System.halt(1)
+
+      failed = Enum.find(failed_states, &String.contains?(body, &1)) ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} rendered its failed-read state (\#{failed}): the rollup it reads is missing or unreadable")
+        System.halt(1)
+
+      not Enum.any?(data_states, &String.contains?(body, &1)) ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} rendered neither rows nor its empty data state")
+        System.halt(1)
+
+      true ->
+        IO.puts("FLAGSHIP: GET \#{path} → 200, data state (no failed-read state)")
+    end
+  end
+  check.("/assets/samen_ui.css", nil)
   check.("/assets/samen_ui.css", nil)
 
   # --- WS-E `--modules`: the four mounted surface routes serve (dead-render 200) -----------

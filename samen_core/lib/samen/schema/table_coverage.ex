@@ -1,8 +1,10 @@
 defmodule Samen.Schema.TableCoverage do
   @moduledoc """
   Every table a framework module reads is owned by someone (ADR-055). It scans a source tree for the tables the
-  framework defines, every Ecto `schema "..."` and every AshPostgres `table("...")` (a scope blueprint's
-  `table("\#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and says which are in NO list below. A
+  framework defines or reads, every Ecto `schema "..."` and every AshPostgres `table("...")` (a scope blueprint's
+  `table("\#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and every table NAMED BY A MODULE ATTRIBUTE
+  that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM \#{@table}`), and says which are in NO
+  list below. A
   table nobody lists is the defect this exists to stop: a generated app that never gets a table its framework code reads
   (suspension, audit chain, ledgers: nine of them, until the kernel delegate existed).
 
@@ -13,7 +15,8 @@ defmodule Samen.Schema.TableCoverage do
        component in a later step, and today the generator is what puts it in a generated app; or
     3. a **suite** table: a scope blueprint's tables, which join the component in a later step (the list is by scope
        directory); or
-    4. **optional**, with the behaviour when it is absent written next to it.
+    4. **optional**, with the behaviour when it is absent written next to it; or
+    5. **runtime**: a table the framework creates and drops itself inside one operation (no migration lays it).
 
   `scan/1` ignores `@moduledoc`/`@doc` heredocs (an example in a doc is not a table). `uncovered/2` and `stale/2` take the
   lists as an argument so a test can prove the check refutable with a fixture tree; `lists/0` is the real one.
@@ -29,7 +32,8 @@ defmodule Samen.Schema.TableCoverage do
       substrate: substrate(),
       suites: suites(),
       web_suites: web_suites(),
-      optional: optional()
+      optional: optional(),
+      runtime: runtime()
     }
   end
 
@@ -48,6 +52,9 @@ defmodule Samen.Schema.TableCoverage do
       "tnt_field",
       "tnt_object",
       "tnt_record",
+      "samen_migration_meta",
+      # the DEFAULT partition of `aud_event` (a child of the partitioned table the `aud_event` migration lays)
+      "aud_event_default",
       # web apps only (the replay migration is in the web set; a headless app has no capture storage)
       "replay_session",
       "replay_frame"
@@ -64,9 +71,20 @@ defmodule Samen.Schema.TableCoverage do
 
   defp web_suites, do: ~w(chat)
 
+  # RUNTIME: tables the framework creates and drops ITSELF, inside one operation (no migration lays them): the staging
+  # tables of `Samen.AuditEvent.PartitionManager`'s partition move. The value says what creates them.
+  defp runtime do
+    %{
+      "aud_event_move_month" => "staging table `PartitionManager` creates, fills and drops within one partition move",
+      "aud_event_move_default" => "staging table `PartitionManager` creates, fills and drops within one DEFAULT-partition move"
+    }
+  end
+
   # OPTIONAL: tables whose absence a framework module is written to survive. The value is the behaviour when absent.
   defp optional do
     %{
+      "aie_embedding" => "AI plane (`Samen.AI.Embeddings`, the support knowledge base's suggestions, AI search): only the surfaces an app mounts through `samen_ai_routes` / `mix samen.gen.agent` write or read it, and no default generated-app path does; mounted without it those calls fail with a Postgres undefined_table error and nothing else is affected (the generator emits no migration for it, the AI plane's own migrations create it)",
+      "ai_agent_fold_source" => "AI plane (`Samen.AI.Agent.FoldSource`): every read and write checks `to_regclass` first; without the table erasure's provenance-withdrawal arm records `table: :absent` and withdraws nothing, and run-citing lookups answer `[]`, so an app without the AI plane erases exactly as before",
       "ai_agent_kill" => "AI plane (`Samen.AI.Domain`) tables: nothing reads them unless the app mounts the domain; mounted without them the AI actions fail with a Postgres undefined_table error and nothing else is affected",
       "ai_agent_run" => "AI plane: as `ai_agent_kill`",
       "ai_agent_turn" => "AI plane: as `ai_agent_kill`",
@@ -89,6 +107,8 @@ defmodule Samen.Schema.TableCoverage do
           into: %{},
           do: {name, file}
 
+    literal = Map.merge(attribute_tables(sources), literal)
+
     patterns =
       for {file, source} <- sources,
           [_, suffix] <- Regex.scan(~r/table\(\s*"#\{unquote\(abbrev\)\}_([a-z_0-9]+)"\s*\)/, source),
@@ -98,12 +118,30 @@ defmodule Samen.Schema.TableCoverage do
     %{literal: literal, patterns: patterns}
   end
 
+  # A module attribute holding a table name, that the module interpolates into a string (`"... FROM \#{@table} ..."`):
+  # the attribute is what raw SQL reads the table through, and neither `schema` nor `table(...)` names it. Only an
+  # attribute that is interpolated, and whose name says table or rollup, or that sits right after an SQL keyword.
+  defp attribute_tables(sources) do
+    keyword = ~r/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+\#\{@(\w+)\}/i
+
+    for {file, source} <- sources,
+        used = interpolated_attributes(source),
+        sql_used = for([_, name] <- Regex.scan(keyword, source), do: name),
+        [_, name, table] <- Regex.scan(~r/^\s*@(\w+)\s+"([a-z_0-9]+)"/m, source),
+        name in used,
+        name =~ ~r/table|rollup/ or name in sql_used,
+        into: %{},
+        do: {table, file}
+  end
+
+  defp interpolated_attributes(source), do: for([_, name] <- Regex.scan(~r/\#\{@(\w+)\}/, source), uniq: true, do: name)
+
   defp strip_docs(source), do: Regex.replace(~r/@(?:moduledoc|doc)\s+"""\n.*?\n\s*"""/s, source, "")
 
   @doc "What `found` defines that no list covers: literal table names, and `scope/suffix` for a blueprint table."
   @spec uncovered(found(), map()) :: [String.t()]
   def uncovered(%{literal: literal, patterns: patterns}, lists) do
-    owned = MapSet.new(lists.component ++ lists.substrate ++ Map.keys(lists.optional))
+    owned = MapSet.new(lists.component ++ lists.substrate ++ Map.keys(lists.optional) ++ Map.keys(Map.get(lists, :runtime, %{})))
     scopes = MapSet.new(lists.suites ++ lists.web_suites)
 
     missing_literal = for {name, _} <- literal, not MapSet.member?(owned, name), do: name
@@ -113,7 +151,7 @@ defmodule Samen.Schema.TableCoverage do
 
   @doc "List entries (`only:` a subset of the lists) that nothing in `found` defines: a list that has rotted."
   @spec stale(found(), map(), [atom()]) :: [String.t()]
-  def stale(%{literal: literal, patterns: patterns}, lists, keys \\ [:substrate, :suites, :optional]) do
+  def stale(%{literal: literal, patterns: patterns}, lists, keys \\ [:substrate, :suites, :optional, :runtime]) do
     scopes = patterns |> Map.keys() |> MapSet.new(&elem(&1, 0))
 
     Enum.sort(
@@ -122,6 +160,7 @@ defmodule Samen.Schema.TableCoverage do
   end
 
   defp entries(lists, :optional), do: Map.keys(lists.optional)
+  defp entries(lists, :runtime), do: Map.keys(Map.get(lists, :runtime, %{}))
   defp entries(lists, key), do: Map.fetch!(lists, key)
   defp defined?(key, scope, _literal, scopes) when key in [:suites, :web_suites], do: MapSet.member?(scopes, scope)
   defp defined?(_key, table, literal, _scopes), do: Map.has_key?(literal, table)

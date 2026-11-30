@@ -50,7 +50,7 @@ defmodule Samen.Schema.AdoptionTest do
   defp stamps, do: q("SELECT sch_version FROM samen_schema_version WHERE sch_component = 'samen'")
 
   defp rows do
-    for table <- V01.tables() -- ["samen_schema_version"] ++ ["tam_table", "fld_field"], into: %{} do
+    for table <- Enum.filter(V01.tables(), &MapSet.member?(Samen.Schema.Introspect.table_names(repo()), &1)), into: %{} do
       {table, q("SELECT count(*) FROM #{table}")}
     end
   end
@@ -65,13 +65,18 @@ defmodule Samen.Schema.AdoptionTest do
     q("INSERT INTO osp_operator_suspension (osp_operator_id, osp_reason, osp_suspended_at, osp_inserted_at, osp_updated_at) VALUES ('op-1', 'r', now(), now(), now())")
     schema_before = Scratch.everything()
     rows_before = rows()
+    catalogued_before = q("SELECT tam_table_name FROM tam_table ORDER BY 1")
 
     adopt()
 
     assert [[1]] = stamps()
-    assert Map.delete(Scratch.everything(), "samen_schema_version") == schema_before
+    # everything the host built is as it was; the tables it never had (the rollups) were created
+    assert Map.take(Scratch.everything(), Map.keys(schema_before)) == schema_before
     assert Map.has_key?(Scratch.everything(), "samen_schema_version")
-    assert rows() == rows_before
+    assert Map.has_key?(Scratch.everything(), "mrr_revenue_rollup")
+    assert Map.take(rows(), Map.keys(rows_before)) == rows_before
+    # adoption writes no catalog rows for what the host built; only the tables it created are catalogued
+    assert q("SELECT tam_table_name FROM tam_table ORDER BY 1") -- catalogued_before == [["mrr_revenue_rollup"], ["paf_product_event_rollup"]]
     assert [["op-1"]] = q("SELECT osp_operator_id FROM osp_operator_suspension")
   end
 

@@ -75,11 +75,12 @@ defmodule Samen.Schema.RollbackTest do
 
     test "rollback leaves every host table and row in place, drops only the version table, and the host's own down still works" do
       suspension_row()
+      host_tables = Enum.filter(V01.tables(), &MapSet.member?(tables(), &1))
       up()
       assert [["adopted"]] = q("SELECT DISTINCT value FROM samen_schema_version, jsonb_each_text(sch_groups) WHERE value = 'adopted'")
       assert [["created"]] = q("SELECT value FROM samen_schema_version, jsonb_each_text(sch_groups) WHERE key = 'query_ledger'")
 
-      host_tables = V01.tables() -- ["samen_schema_version", "aqb_query_ledger"]
+      host_tables = host_tables -- ["samen_schema_version", "aqb_query_ledger"]
       before = Scratch.everything() |> Map.take(host_tables)
       down()
 

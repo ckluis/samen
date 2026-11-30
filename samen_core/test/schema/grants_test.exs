@@ -106,7 +106,7 @@ defmodule Samen.Schema.GrantsTest do
   end
 
   test "the app role is the owner: adoption proceeds and says the REVOKE cannot bind that role", %{roles: %{"app" => app}} do
-    for table <- Samen.Schema.V01.tables() -- ["samen_schema_version", "aqb_query_ledger"], do: q("ALTER TABLE #{table} OWNER TO #{app}")
+    for table <- Enum.filter(Samen.Schema.V01.tables(), &MapSet.member?(Introspect.table_names(repo()), &1)), do: q("ALTER TABLE #{table} OWNER TO #{app}")
 
     assert {:adopted, _} = adopt_chain(app)
     assert notes(app) =~ "cannot bind"

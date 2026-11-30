@@ -58,7 +58,8 @@ defmodule Samen.Schema.KernelV01Test do
     assert release == to_string(Application.spec(:samen_core, :vsn))
     assert Samen.Schema.installed(repo()) == 1
     assert Samen.Schema.current_version() == 1
-    assert [["aqb_query_ledger"], ["aud_chain"], ["dlv_email_event"], ["dlv_suppression"], ["whk_event"]] = q("SELECT tam_table_name FROM tam_table ORDER BY 1")
+    assert [["aqb_query_ledger"], ["aud_chain"], ["dlv_email_event"], ["dlv_suppression"], ["mrr_revenue_rollup"], ["paf_product_event_rollup"], ["whk_event"]] =
+             q("SELECT tam_table_name FROM tam_table ORDER BY 1")
   end
 
   test "what V01 builds equals the committed snapshot (priv/samen/schema/v01.json)" do

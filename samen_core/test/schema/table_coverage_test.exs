@@ -30,7 +30,7 @@ defmodule Samen.Schema.TableCoverageTest do
     assert map_size(found.literal) > 20 and map_size(found.patterns) > 50, "the scan found suspiciously little: #{inspect(Map.keys(found.literal))}"
 
     assert TableCoverage.uncovered(found, TableCoverage.lists()) == []
-    assert TableCoverage.stale(found, TableCoverage.lists(), [:substrate, :suites, :optional]) == []
+    assert TableCoverage.stale(found, TableCoverage.lists(), [:substrate, :suites, :optional, :runtime]) == []
   end
 
   test "the kernel tables a generated app needs are the component's, none is merely 'optional'" do
@@ -57,6 +57,34 @@ defmodule Samen.Schema.TableCoverageTest do
     # POSITIVE CONTROL: list them and the same tree is clean
     covered = lists(%{component: ["zzz_orphan"], substrate: ["yyy_ash_orphan"], suites: ["newscope"]})
     assert TableCoverage.uncovered(found, covered) == []
+  end
+
+  test "a table named by a module attribute that raw SQL interpolates is a table, and is filed (refutable)" do
+    dir =
+      fixture!(%{
+        "a.ex" => ~s|defmodule A do\n  @table "attr_orphan"\n  @rollup_table "attr_rollup_orphan"\n  @unused_table "never_interpolated_table"\n  @label "not_a_table_at_all"\n  def q, do: "SELECT 1 FROM \#{@table} JOIN \#{@rollup_table} ON true WHERE x = '\#{@label}'"\nend\n|
+      })
+
+    found = TableCoverage.scan([dir])
+    # only the attributes the code actually interpolates into SQL, and only table-like ones
+    assert Enum.sort(Map.keys(found.literal)) == ["attr_orphan", "attr_rollup_orphan"]
+    assert TableCoverage.uncovered(found, lists()) == ["attr_orphan", "attr_rollup_orphan"]
+
+    # POSITIVE CONTROL: list them and the same tree is clean
+    assert TableCoverage.uncovered(found, lists(%{component: ["attr_orphan", "attr_rollup_orphan"]})) == []
+  end
+
+  test "the tables the operator revenue and analytics panes read are created by the component (they ship in a generated app's default routes)" do
+    lists = TableCoverage.lists()
+    assert "mrr_revenue_rollup" in lists.component
+    assert "paf_product_event_rollup" in lists.component
+    refute Map.has_key?(lists.optional, "mrr_revenue_rollup")
+  end
+
+  test "the AI-plane tables read through attributes are optional, each with the behaviour when absent" do
+    optional = TableCoverage.lists().optional
+    assert optional["aie_embedding"] =~ "AI plane"
+    assert optional["ai_agent_fold_source"] =~ "to_regclass"
   end
 
   test "a table in a doc example is not a table; a table in code is" do

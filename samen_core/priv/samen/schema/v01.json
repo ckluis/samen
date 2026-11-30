@@ -671,6 +671,92 @@
       },
       "triggers": {}
     },
+    "mrr_revenue_rollup": {
+      "columns": {
+        "mrr_count": {
+          "default": "0",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "mrr_delta_cents": {
+          "default": "0",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "mrr_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "mrr_kind": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "mrr_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "mrr_period_month": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": 0,
+          "type": "date"
+        },
+        "mrr_refreshed_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "mrr_suppressed": {
+          "default": "false",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "boolean"
+        }
+      },
+      "constraints": {
+        "mrr_revenue_rollup_pkey": {
+          "definition": "PRIMARY KEY (mrr_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "mrr_revenue_rollup_dim_uidx": "CREATE UNIQUE INDEX mrr_revenue_rollup_dim_uidx ON mrr_revenue_rollup USING btree (mrr_org_id, mrr_period_month, mrr_kind)",
+        "mrr_revenue_rollup_pkey": "CREATE UNIQUE INDEX mrr_revenue_rollup_pkey ON mrr_revenue_rollup USING btree (mrr_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    },
     "osp_operator_suspension": {
       "columns": {
         "osp_cleared_at": {
@@ -741,6 +827,99 @@
       "indexes": {
         "osp_one_active_per_operator": "CREATE UNIQUE INDEX osp_one_active_per_operator ON osp_operator_suspension USING btree (osp_operator_id) WHERE (osp_cleared_at IS NULL)",
         "osp_operator_suspension_pkey": "CREATE UNIQUE INDEX osp_operator_suspension_pkey ON osp_operator_suspension USING btree (osp_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    },
+    "paf_product_event_rollup": {
+      "columns": {
+        "paf_actor_count": {
+          "default": "0",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "paf_cohort_week": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 0,
+          "type": "date"
+        },
+        "paf_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "paf_kind": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "paf_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "paf_refreshed_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "paf_stage": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "paf_suppressed": {
+          "default": "false",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "boolean"
+        },
+        "paf_week_offset": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "paf_product_event_rollup_pkey": {
+          "definition": "PRIMARY KEY (paf_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "paf_product_event_rollup_pkey": "CREATE UNIQUE INDEX paf_product_event_rollup_pkey ON paf_product_event_rollup USING btree (paf_id)",
+        "paf_product_event_rollup_read_idx": "CREATE INDEX paf_product_event_rollup_read_idx ON paf_product_event_rollup USING btree (paf_org_id, paf_kind)"
       },
       "persistence": "permanent",
       "rls": {

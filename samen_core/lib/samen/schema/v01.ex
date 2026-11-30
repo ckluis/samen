@@ -16,6 +16,8 @@ defmodule Samen.Schema.V01 do
   | impersonation | `imp_impersonation_session` | `Samen.Impersonation.Migration` |
   | webhooks | `whk_event` | `Samen.Webhook.EventMigration` |
   | deliverability | `dlv_email_event`, `dlv_suppression` | `Samen.Delivery.DeliverabilityMigration` |
+  | revenue rollup | `mrr_revenue_rollup` | `Samen.Revenue.RollupMigration` |
+  | product-event rollup | `paf_product_event_rollup` | `Samen.Analytics.ProductEventRollupMigration` |
 
   ## Adoption
 
@@ -42,7 +44,9 @@ defmodule Samen.Schema.V01 do
     break_glass: ["brl_reveal_ledger", "brc_break_glass_anchor"],
     impersonation: ["imp_impersonation_session"],
     webhooks: ["whk_event"],
-    deliverability: ["dlv_email_event", "dlv_suppression"]
+    deliverability: ["dlv_email_event", "dlv_suppression"],
+    revenue_rollup: ["mrr_revenue_rollup"],
+    product_event_rollup: ["paf_product_event_rollup"]
   ]
 
   @doc "The kernel tables this step owns (the version table first, then each group's)."
@@ -157,6 +161,8 @@ defmodule Samen.Schema.V01 do
   defp drop(:impersonation, _ctx), do: Samen.Impersonation.Migration.down()
   defp drop(:webhooks, _ctx), do: Samen.Webhook.EventMigration.down()
   defp drop(:deliverability, _ctx), do: Samen.Delivery.DeliverabilityMigration.down()
+  defp drop(:revenue_rollup, _ctx), do: Samen.Revenue.RollupMigration.down()
+  defp drop(:product_event_rollup, _ctx), do: Samen.Analytics.ProductEventRollupMigration.down()
 
   defp create(:suspension, _ctx), do: Samen.OperatorPlane.Migration.create_operator_suspension()
   defp create(:audit_chain, ctx), do: Samen.OperatorPlane.Migration.create_aud_chain(Ctx.app_role!(ctx))
@@ -165,4 +171,6 @@ defmodule Samen.Schema.V01 do
   defp create(:impersonation, _ctx), do: Samen.Impersonation.Migration.up()
   defp create(:webhooks, _ctx), do: Samen.Webhook.EventMigration.up()
   defp create(:deliverability, _ctx), do: Samen.Delivery.DeliverabilityMigration.up()
+  defp create(:revenue_rollup, _ctx), do: Samen.Revenue.RollupMigration.up()
+  defp create(:product_event_rollup, _ctx), do: Samen.Analytics.ProductEventRollupMigration.up()
 end
