@@ -66,8 +66,11 @@ default); index, constraint and trigger definitions (the schema qualifier remove
 and its function (name, language, result type and the body as trimmed, whitespace-collapsed, schema-qualifier-free lines, so a
 function in another schema or indented differently is the same function, and a changed body is refused with the changed lines
 printed, `-` the framework's and `+` the one found); the table's **persistence** (an UNLOGGED table is refused); **row-level
-security** (enabled, forced, policies); and the **app role's privileges**. It ignores: comments, column order, partition keys,
-the table's owner, and every grantee other than the app role.
+security** (enabled, forced, policies); and the **app role's privileges**, read as the fixed set SELECT, INSERT, UPDATE, DELETE,
+TRUNCATE, REFERENCES and TRIGGER (a privilege a newer Postgres adds to owner defaults, such as MAINTAIN in Postgres 17, is not
+part of a shape, so one snapshot serves every supported server). Adoption also refuses a table that carries a **rewrite rule**
+(`pg_rules`): a rule can turn a write into nothing with no trigger or privilege to show for it. It ignores: comments, column
+order, partition keys, the table's owner, and every grantee other than the app role.
 
 **The grant rule.** The owner of a table (the migration role) and the app's Postgres role (`:aud_event_app_role`, else the
 repo's `:username`) are separate things. Only the app role's privileges are compared, and only for being too many: holding a
@@ -75,10 +78,11 @@ privilege the framework withholds (UPDATE, DELETE and TRUNCATE on `aud_chain`) r
 asserted directly with `has_table_privilege`: the app role must not have those privileges by any route (its own entry, PUBLIC, a
 role it is a member of). Every other grantee (the owner, a reporting role, PUBLIC) never causes a refusal and is **listed in
 the adoption report** (`Samen.Schema.up/2` returns `{:ok, %{notes: [...]}}` and logs them; `mix samen.schema.status` prints
-them). When the app role is the table's owner, or a superuser, adoption proceeds, and the report, `/readyz` (a non-gating
-`append_only_role` line) and `mix samen.doctor --db` say plainly that the REVOKE cannot bind that role: an owner can grant
-itself the privileges back and a superuser needs no grant. The append-only trigger and the BEFORE TRUNCATE trigger still
-refuse the writes; the remedy is to run the app as a role that is neither.
+them). When the app role is the table's owner (directly or by membership in the owning role), or a superuser, adoption
+proceeds, and the adoption report, a warning logged once at boot, `mix samen.doctor --db` and `mix samen.schema.status` say
+plainly that the REVOKE cannot bind that role: an owner can grant itself the privileges back, a superuser needs no grant, and
+either can remove the triggers. Only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove
+the triggers; the remedy is to run the app as one (upgrade guide C11, sub-step 7). No HTTP response carries the role.
 
 **Known variants.** A variant is a historical shape a host really deployed: a fingerprint that must match EXACTLY the
 differences from the snapshot (nothing more, nothing less) and the SQL that converges it. V01 declares two: the samen_core test
@@ -117,18 +121,28 @@ what the migration did, no more:
   the rollback runs**: `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in the environment of the process that runs it, named in the error.
   Consent is never read from the migration file; the `allow_data_loss:` option is gone and raises if passed.
 - A non-empty `aud_chain` is never dropped, with or without consent; the error says to restore from a backup.
+- The emptiness check locks each table it inspects (`ACCESS EXCLUSIVE`, held to the end of the migration's transaction) and reads
+  it with `row_security = off`, so no row arrives between the check and the drop and a policy that would hide rows from the
+  rolling-back role makes the check fail instead of reading the table as empty. A consented drop logs the tables it removed with
+  their rows.
+- The version table loses only this component's row; the table itself is dropped when no other component's row remains.
 
 ## 6. Table coverage
 
-`Samen.Schema.TableCoverage` scans `samen_core/lib` and `samen_web/lib` for every Ecto `schema "..."`, every AshPostgres
-`table("...")` and every table named by a module attribute that the module interpolates into SQL (`@table`, `@rollup_table`, or
-an attribute right after `FROM`, `JOIN`, `INTO`, `UPDATE` or `TABLE`), and fails when a table is in no list: created by the `samen` component, a **substrate** table (still laid by
-the app's own migrations), a **suite** table (listed by scope directory; "join the component in a later step"), or **optional**
-with the behaviour when it is absent written beside it (today the AI plane), or a **runtime** table the framework creates and
-drops itself within one operation. A list entry nothing defines also fails. A table a framework module defines or reads that no
-migration of a generated app creates can no longer be added unnoticed. The two rollups the operator revenue and analytics panes
-read by default (`mrr_revenue_rollup`, `paf_product_event_rollup`) are V01 groups; the AI plane's `aie_embedding` and
-`ai_agent_fold_source` are optional, because no default generated-app path reads them.
+`Samen.Schema.TableCoverage` scans `samen_core/lib` and `samen_web/lib` (documentation heredocs excluded) for every Ecto
+`schema "..."`, every AshPostgres `table("...")`, every table named by a module attribute that the module interpolates into SQL
+(`@table`, `@rollup_table`, or an attribute right after `FROM`, `JOIN`, `INTO`, `UPDATE` or `TABLE`), every table named as a
+literal in SQL text (`FROM`, `JOIN`, `INTO` or `UPDATE` in capitals, followed by a name made of a 2 to 4 letter abbrev, an underscore
+and the rest) and every Ecto string source (`from(r in "abc_thing")`). Postgres's own catalogs (`pg_*`) are not app tables. It
+fails when a table is in no list: created by the `samen` component, a **substrate** table (still laid by the app's own migrations or
+by the generator: the vault, reveal, erasure, catalog, `aud_event`, replay tables and Oban's `oban_jobs`), a **suite** table (listed
+by scope directory; "join the component in a later step"), or **optional** with the behaviour when it is absent written beside it
+(today the AI plane), or a **runtime** table the framework creates and drops itself within one operation. A list entry nothing
+defines also fails. It does not see a table name built at run time, held in a list (`~w(...)`) or returned by a function, so a
+table reached only that way is not covered by this check. The two rollups the operator revenue and analytics panes read by
+default (`mrr_revenue_rollup`, `paf_product_event_rollup`) are V01 groups; the AI plane's `aie_embedding` and
+`ai_agent_fold_source` are optional: no default generated-app path reads `aie_embedding` while no embedder is configured, and
+`ai_agent_fold_source` is read only after a `to_regclass` check.
 
 ## 7. The audit writer
 
@@ -146,9 +160,11 @@ unreadable, which is never "ok"), and `describe/1` turns a refusal into one mess
 and the version the code needs, `mix samen.schema.status` then `mix ecto.migrate`, and the upgrade-guide step. It is used by
 `Status.checked/3`, which every generated application's `start/2` (and demo, driftwood, pawchart and the two test hosts) ends with:
 an app whose database lacks the kernel schema **refuses to boot in every environment**, stopping its supervisor and raising
-`Samen.Schema.NotReady`. Mix tasks and migrations are exempt (`ecto.migrate` never starts the app; the status and doctor tasks mark
-themselves). `/readyz` gains a gating `schema` component whose 503 line carries the message; `mix samen.doctor --db` adds the same
-row, and both repeat the append-only limitation of the grant rule.
+`Samen.Schema.NotReady`. No setting skips the check: `mix ecto.migrate`, the generated `Release.migrate`, `mix samen.schema.status`
+and `mix samen.doctor` never start the application, so none of them reaches it. A database that does not answer at boot stops the
+app the same way. `/readyz` gains a gating `schema` component whose 503 line carries the message; `mix samen.doctor --db` adds the
+same row. The append-only limitation of the grant rule is logged once at boot and printed by `mix samen.doctor --db`; `/readyz`
+never carries it.
 
 ## 9. What step 1 does not do
 

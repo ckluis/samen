@@ -3,8 +3,10 @@ defmodule Samen.Schema.TableCoverage do
   Every table a framework module reads is owned by someone (ADR-055). It scans a source tree for the tables the
   framework defines or reads, every Ecto `schema "..."` and every AshPostgres `table("...")` (a scope blueprint's
   `table("\#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and every table NAMED BY A MODULE ATTRIBUTE
-  that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM \#{@table}`), and says which are in NO
-  list below. A
+  that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM \#{@table}`), and every table named
+  as a literal in SQL text (`FROM`, `JOIN`, `INTO` or `UPDATE` followed by a `abc_thing` name) or as an Ecto string
+  source (`from(r in "abc_thing")`), and says which are in NO list below. It does not see a table name built at run time,
+  held in a list (`~w(...)`) or returned by a function. A
   table nobody lists is the defect this exists to stop: a generated app that never gets a table its framework code reads
   (suspension, audit chain, ledgers: nine of them, until the kernel delegate existed).
 
@@ -37,8 +39,8 @@ defmodule Samen.Schema.TableCoverage do
     }
   end
 
-  # Laid by the app's own migrations today (generator templates `m_vault`, `m_reveal`, `m_erasure`, `m_aud_event`,
-  # `m_tnt_field`, `m_tnt_object_record`, `m_samen_replay`). They join the component in a later step; until then a
+  # Laid by the app's own migrations today (generator templates `m_catalog`, `m_vault`, `m_reveal`, `m_erasure`,
+  # `m_aud_event`, `m_tnt_field`, `m_tnt_object_record`, `m_samen_replay`, and the Oban migration the generator emits). They join the component in a later step; until then a
   # generated app gets them from those templates, and the three in-repo hosts from copied migrations.
   defp substrate do
     [
@@ -53,6 +55,11 @@ defmodule Samen.Schema.TableCoverage do
       "tnt_object",
       "tnt_record",
       "samen_migration_meta",
+      # the catalog (`m_catalog`): the kernel steps write their catalog rows into these
+      "tam_table",
+      "fld_field",
+      # Oban's own table, laid by the `Oban.Migrations.up()` migration the generator emits (the framework's jobs enqueue into it)
+      "oban_jobs",
       # the DEFAULT partition of `aud_event` (a child of the partitioned table the `aud_event` migration lays)
       "aud_event_default",
       # web apps only (the replay migration is in the web set; a headless app has no capture storage)
@@ -83,7 +90,7 @@ defmodule Samen.Schema.TableCoverage do
   # OPTIONAL: tables whose absence a framework module is written to survive. The value is the behaviour when absent.
   defp optional do
     %{
-      "aie_embedding" => "AI plane (`Samen.AI.Embeddings`, the support knowledge base's suggestions, AI search): only the surfaces an app mounts through `samen_ai_routes` / `mix samen.gen.agent` write or read it, and no default generated-app path does; mounted without it those calls fail with a Postgres undefined_table error and nothing else is affected (the generator emits no migration for it, the AI plane's own migrations create it)",
+      "aie_embedding" => "AI plane (`Samen.AI.Embeddings`, the support knowledge base's suggestions, AI search): only the surfaces an app mounts through `samen_ai_routes` / `mix samen.gen.agent` write or read it, and no default generated-app path does while no embedder is configured (`config :samen_core, Samen.AI, embedder:`; unconfigured outside test the embeddings calls answer `{:error, :not_configured}` before the table is read); with an embedder configured those calls fail without it with a Postgres undefined_table error and nothing else is affected (the generator emits no migration for it, the AI plane's own migrations create it)",
       "ai_agent_fold_source" => "AI plane (`Samen.AI.Agent.FoldSource`): every read and write checks `to_regclass` first; without the table erasure's provenance-withdrawal arm records `table: :absent` and withdraws nothing, and run-citing lookups answer `[]`, so an app without the AI plane erases exactly as before",
       "ai_agent_kill" => "AI plane (`Samen.AI.Domain`) tables: nothing reads them unless the app mounts the domain; mounted without them the AI actions fail with a Postgres undefined_table error and nothing else is affected",
       "ai_agent_run" => "AI plane: as `ai_agent_kill`",
@@ -107,7 +114,7 @@ defmodule Samen.Schema.TableCoverage do
           into: %{},
           do: {name, file}
 
-    literal = Map.merge(attribute_tables(sources), literal)
+    literal = Map.merge(literal_sql_tables(sources), Map.merge(attribute_tables(sources), literal))
 
     patterns =
       for {file, source} <- sources,
@@ -132,6 +139,23 @@ defmodule Samen.Schema.TableCoverage do
         name =~ ~r/table|rollup/ or name in sql_used,
         into: %{},
         do: {table, file}
+  end
+
+  # A table named as a literal where code reads or writes it: in SQL text (`FROM x_thing`, `JOIN`, `INTO`, `UPDATE`
+  # in capitals, followed by a name that starts with a 2 to 4 letter abbrev and an underscore) and as an Ecto string source
+  # (`from(r in "x_thing")`). Postgres's own catalogs (`pg_*`, `information_schema`) are not app tables. What this does not
+  # see: a name built at run time, a name held in a list (`~w(...)`) or returned by a function, and a literal that is not
+  # in one of those two positions.
+  defp literal_sql_tables(sources) do
+    sql = ~r/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z]{2,4}_[a-z_0-9]+)\b/
+    ecto = ~r/\bfrom\(\s*\w+\s+in\s+"([a-z]{2,4}_[a-z_0-9]+)"/
+
+    for {file, source} <- sources,
+        regex <- [sql, ecto],
+        [_, name] <- Regex.scan(regex, source),
+        not String.starts_with?(name, "pg_"),
+        into: %{},
+        do: {name, file}
   end
 
   defp interpolated_attributes(source), do: for([_, name] <- Regex.scan(~r/\#\{@(\w+)\}/, source), uniq: true, do: name)

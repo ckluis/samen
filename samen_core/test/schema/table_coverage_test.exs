@@ -74,6 +74,26 @@ defmodule Samen.Schema.TableCoverageTest do
     assert TableCoverage.uncovered(found, lists(%{component: ["attr_orphan", "attr_rollup_orphan"]})) == []
   end
 
+  test "a table named as a literal in SQL text or as an Ecto string source is a table, and is filed (refutable)" do
+    dir =
+      fixture!(%{
+        "a.ex" =>
+          ~s|defmodule A do\n  def q, do: "SELECT 1 FROM sql_orphan JOIN sql_joined ON true"\n  def w, do: "INSERT INTO sql_into (a) VALUES (1)"\n  def u, do: "UPDATE sql_upd SET a = 1"\n  def e, do: from(r in "src_orphan", select: r.id)\n  def c, do: "SELECT 1 FROM pg_class"\n  def p, do: "from the beginning update_me_later"\nend\n|
+      })
+
+    found = TableCoverage.scan([dir])
+    assert Enum.sort(Map.keys(found.literal)) == ["sql_into", "sql_joined", "sql_orphan", "sql_upd", "src_orphan"]
+    assert TableCoverage.uncovered(found, lists()) == ["sql_into", "sql_joined", "sql_orphan", "sql_upd", "src_orphan"]
+
+    # POSITIVE CONTROL: list them and the same tree is clean
+    assert TableCoverage.uncovered(found, lists(%{component: Map.keys(found.literal)})) == []
+  end
+
+  test "what the scan does not see: a name in a list or built by a function (stated, so the claim stays exactly as wide as the scan)" do
+    dir = fixture!(%{"a.ex" => ~s|defmodule A do\n  def names, do: ~w(lst_one lst_two)\n  def name(x), do: "fn_" <> x\nend\n|})
+    assert TableCoverage.scan([dir]).literal == %{}
+  end
+
   test "the tables the operator revenue and analytics panes read are created by the component (they ship in a generated app's default routes)" do
     lists = TableCoverage.lists()
     assert "mrr_revenue_rollup" in lists.component

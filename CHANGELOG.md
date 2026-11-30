@@ -16,8 +16,9 @@ Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/f
 
 ### Changed (breaking): one framework-owned, versioned kernel schema (ADR-055)
 
-**An app generated before this release must add the kernel delegate migration (the upgrade step,
-[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) C11) or it will refuse to boot.** Run `mix samen.schema.status` first: it
+**An app generated before this release must add the kernel delegate migration and the boot check to its `application.ex` (the upgrade
+step, [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) C11, sub-steps 1 and 2); with both it refuses to boot against a
+database that lacks the kernel schema.** Run `mix samen.schema.status` first: it
 is a dry run that reads the database and prints, per group of kernel tables, whether the migration would create, adopt, converge
 or refuse it, and exits non-zero when it would refuse.
 
@@ -44,7 +45,8 @@ What changed:
   generated-app flagship probe proves it end to end in the app's own database: a denied reveal before the grant (for the grant's
   reason, with the suspension table present), the plaintext after approve, the chain's entries counted around the probe's own
   actions, a denied reveal again after revoke, and the operator revenue and analytics panes rendering a data state.
-- **An app whose database lacks the kernel schema refuses to boot**, in every environment, with the component, the version the
+- **An app whose `start/2` ends with `Samen.Schema.Status.checked/3` (every newly generated app; upgrade step C11 adds it to an older
+  one) refuses to boot when its database lacks the kernel schema**, in every environment and with no setting that skips it, with the component, the version the
   database has and the version the code needs, `mix samen.schema.status`, `mix ecto.migrate` and the upgrade step. `/readyz` has a
   gating `schema` component carrying the same message; `mix samen.doctor --db` (config-only without the flag) adds the same row.
   The audit writer's missing-chain report names the fix, and looks the table up in the current schema.
@@ -52,7 +54,10 @@ What changed:
   trigger function's normalised body, with the changed lines printed when it differs), persistence (an UNLOGGED chain is refused),
   row-level security, and the privileges of the app role. The app role's privileges are compared separately from the table owner's:
   holding UPDATE, DELETE or TRUNCATE on `aud_chain` is refused, every other grantee is listed in the adoption report, and an app
-  role that owns the table or is a superuser is reported as one the append-only REVOKE cannot bind (`/readyz` and the doctor repeat it).
+  role that owns the table (directly or by membership in the owning role) or is a superuser is reported as one the append-only REVOKE
+  cannot bind: the adoption report, a warning logged once at boot and `mix samen.doctor --db` say so, and no HTTP response carries the
+  role. Privileges are read as the fixed set SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, so Postgres 17's MAINTAIN
+  does not change a table's shape; a rewrite rule on a kernel table is refused.
 - **`aud_chain` is guarded against TRUNCATE**: a BEFORE TRUNCATE statement trigger refuses it (for the owner too) and TRUNCATE is
   revoked from the app role along with UPDATE and DELETE.
 - **Known historical shapes converge instead of being refused**: the samen_core test host's Ecto-DSL `aqb_query_ledger` and an
@@ -61,16 +66,21 @@ What changed:
   pawchart and the samen_web and samen_core test hosts, all of which now carry the delegate themselves.
 - **Rolling back drops only what the migration created**: an adopted table, with its rows, stays and the host's own older `down`
   still works; a created table that holds rows needs `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in the environment of the rollback (never the
-  migration file: the `allow_data_loss:` option is removed), and a non-empty `aud_chain` is never dropped. A released step is never edited.
+  migration file: the `allow_data_loss:` option is removed), a non-empty `aud_chain` is never dropped, each table is locked and read
+  with row-level security off while it is checked, the tables a consented drop removes are logged, and the version table keeps
+  other components' rows. A released step is never edited. The app role named for the audit chain's REVOKE is an unquoted lowercase
+  identifier.
 - **`Samen.Reveal.reveal/5` uses the configured vault repo** (`config :samen_core, :vault_repo`) when `:repo` is not passed, and
   answers `{:error, :not_configured}` when neither exists.
 - **A missing `aud_chain` is an error from the audit writer**: `Samen.AuditChain.Writer.write/2` returns
   `{:error, :audit_chain_unavailable}`, writes nothing and reports `audit_chain_absent` (value-free), instead of landing an
   unchained event as a success. Operations that audit through the writer are refused on a database without the chain (the
   boot check above is what stops such an app from running); sample-data load returns `{:error, :audit_unavailable}` and rolls its rows back.
-- **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define or read through a module attribute is
-  created by the `samen` schema component, or is a substrate table, a suite table (joins the component later), a runtime table, or
-  listed optional with its behaviour when absent.
+- **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define (an Ecto `schema`, an AshPostgres
+  `table`), read through a module attribute interpolated into SQL, name as a literal after `FROM`, `JOIN`, `INTO` or `UPDATE`, or
+  name as an Ecto string source (`from(r in "abc_thing")`) is created by the `samen` schema component, or is a substrate table, a
+  suite table (joins the component later), a runtime table, or listed optional with its behaviour when absent. A name built at run
+  time, held in a list or returned by a function is outside the scan.
 - The DDL of the suspension flag, break-glass ledgers, impersonation sessions, query ledger and the two rollups has framework
   modules (`Samen.BreakGlass.Migration`, `Samen.Impersonation.Migration`, `Samen.Aggregate.QueryLedgerMigration`,
   `Samen.Revenue.RollupMigration`, `Samen.Analytics.ProductEventRollupMigration`,
