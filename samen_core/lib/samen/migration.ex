@@ -732,7 +732,7 @@ defmodule Samen.Migration do
   # Migrator uses to decide whether to wrap a transaction).
   # ---------------------------------------------------------------------------
   @doc false
-  def __guard_ddl_transaction__!(caller_module) do
+  def __guard_ddl_transaction__!(caller_module, what \\ :catalog_sync) do
     disabled =
       try do
         caller_module.__migration__()[:disable_ddl_transaction]
@@ -741,18 +741,28 @@ defmodule Samen.Migration do
       end
 
     if disabled == true do
-      raise RuntimeError,
-        message:
-          "catalog_sync/1,2 REFUSES to run under @disable_ddl_transaction true in " <>
-            "#{inspect(caller_module)}. " <>
-            "The catalog INSERT must share the DDL transaction — outside a transaction, " <>
-            "a crash between the DDL and the catalog write leaves a real column with no " <>
-            "catalog row (fail-open). Either (a) remove @disable_ddl_transaction from " <>
-            "this migration, or (b) do not call catalog_sync here and instead rely on " <>
-            "the C1 catalog_parity verifier to detect the drift post-migration."
+      raise RuntimeError, message: ddl_transaction_refusal(what, caller_module)
     end
 
     :ok
+  end
+
+  defp ddl_transaction_refusal(:catalog_sync, caller_module) do
+    "catalog_sync/1,2 REFUSES to run under @disable_ddl_transaction true in " <>
+      "#{inspect(caller_module)}. " <>
+      "The catalog INSERT must share the DDL transaction — outside a transaction, " <>
+      "a crash between the DDL and the catalog write leaves a real column with no " <>
+      "catalog row (fail-open). Either (a) remove @disable_ddl_transaction from " <>
+      "this migration, or (b) do not call catalog_sync here and instead rely on " <>
+      "the C1 catalog_parity verifier to detect the drift post-migration."
+  end
+
+  defp ddl_transaction_refusal(:schema, caller_module) do
+    "Samen.Schema.up/2 and down/2 REFUSES to run under @disable_ddl_transaction true in " <>
+      "#{inspect(caller_module)}. " <>
+      "The version stamp must commit in the same transaction as the DDL it records — outside one, " <>
+      "a crash between the DDL and the stamp leaves tables the version table does not know about " <>
+      "(or a version it has no tables for). Remove @disable_ddl_transaction from this migration."
   end
 
   # Runtime side, invoked from within a migration's change/up. `Ecto.Migration`'s

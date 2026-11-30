@@ -54,5 +54,6 @@ defmodule Driftwood.Application do
 
     opts = [strategy: :one_for_one, name: Driftwood.Supervisor]
     Supervisor.start_link(repo_children ++ web_children, opts)
+    |> Samen.Schema.Status.checked(Driftwood.Repo, Application.get_env(:driftwood, :start_repo?, true))
   end
 end

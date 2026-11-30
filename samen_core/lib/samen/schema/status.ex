@@ -3,6 +3,13 @@ defmodule Samen.Schema.Status do
   What the framework schema (ADR-055) would do to a database, and whether the database is at the version this release
   needs.
 
+  `check/2` answers the second question: `{:ok, %{component, have, need}}`, `{:error, {:not_installed, _}}` (no version
+  table or row), `{:error, {:behind, _}}` (stamped lower than this release needs) or `{:error, {:unreadable, module}}`
+  (the read failed: never "ok"). `describe/1` turns a refusal into the message every surface shows: the component, the
+  version the database has and the version the code needs, the command and the upgrade-guide step. It backs
+  `boot_check!/2` (the generated app and every host call it when they start: an app whose database lacks the kernel
+  schema refuses to boot, in every environment), `/readyz`, and `mix samen.doctor --db`.
+
   `dry_run/2` is the report behind `mix samen.schema.status`: for each table group of the steps the database has not
   applied, whether the delegate migration would
 
@@ -16,6 +23,121 @@ defmodule Samen.Schema.Status do
   """
 
   alias Samen.Schema.{Adopt, Ctx, Diff, Introspect, Version}
+
+  @guide "docs/upgrade/from-v0.1.0.md step C11"
+
+  @type refusal ::
+          {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}} | {:unreadable, module()}
+
+  @doc "The command and guide step that fix a database without the kernel schema."
+  @spec fix_hint() :: String.t()
+  def fix_hint, do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the kernel delegate migration (#{@guide})"
+
+  @doc """
+  Whether `repo` is at the version this release needs (`opts[:component]`: the component module, default `Samen.Schema`).
+  """
+  @spec check(module(), keyword()) :: {:ok, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}} | {:error, refusal()}
+  def check(repo, opts \\ []) do
+    component = Keyword.get(opts, :component, Samen.Schema)
+    id = component.id()
+    need = component.current_version()
+
+    case read_version(repo, id) do
+      {:ok, have} when have >= need -> {:ok, %{component: id, have: have, need: need}}
+      {:ok, 0} -> {:error, {:not_installed, %{component: id, have: 0, need: need}}}
+      {:ok, have} -> {:error, {:behind, %{component: id, have: have, need: need}}}
+      {:error, module} -> {:error, {:unreadable, module}}
+    end
+  end
+
+  # value-free: the module of the failure, never its message (a driver error can quote a value)
+  defp read_version(repo, id) do
+    {:ok, Version.installed(repo, id)}
+  rescue
+    e -> {:error, e.__struct__}
+  catch
+    :exit, _ -> {:error, :exit}
+  end
+
+  defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+
+  @doc "The message for a refusal of `check/2`: component, versions, command and guide step."
+  @spec describe(refusal()) :: String.t()
+  def describe({:not_installed, %{component: component, have: have, need: need}}) do
+    "The #{component} kernel schema is not installed in this database (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+  end
+
+  def describe({:behind, %{component: component, have: have, need: need}}) do
+    "The #{component} kernel schema is behind this release (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+  end
+
+  def describe({:unreadable, _module}) do
+    "The #{Samen.Schema.id()} kernel schema version could not be read from the database, so it cannot be said to be installed. " <>
+      upcase_first(fix_hint()) <> " once the database answers."
+  end
+
+  @doc """
+  Called when an app starts, after its repo is up: raises `Samen.Schema.NotReady` (the message is `describe/1`) unless the
+  database is at the needed version. There is no environment in which it is skipped. A mix task that exists to fix or
+  report the state marks itself with `exempt_boot_check!/0`; migrations never start the app.
+  """
+  @spec boot_check!(module(), keyword()) :: :ok
+  def boot_check!(repo, opts \\ []) do
+    if Application.get_env(:samen_core, :schema_boot_check_exempt) == true do
+      :ok
+    else
+      case check(repo, opts) do
+        {:ok, _} -> :ok
+        {:error, reason} -> raise Samen.Schema.NotReady, message: describe(reason)
+      end
+    end
+  end
+
+  @doc """
+  The pipe an application's `start/2` ends with: `Supervisor.start_link(children, opts) |> Samen.Schema.Status.checked(Repo,
+  repo_started?)`. With the repo running (`repo_started?`), the database must be at the needed version (`boot_check!/2`):
+  when it is not, the supervisor just started is stopped and the app does not boot, the error naming the fix.
+  """
+  @spec checked(term(), module(), boolean()) :: term()
+  def checked(started, repo, repo_started? \\ true)
+
+  def checked({:ok, supervisor} = started, repo, true) do
+    boot_check!(repo)
+    started
+  rescue
+    e in Samen.Schema.NotReady ->
+      Supervisor.stop(supervisor)
+      reraise e, __STACKTRACE__
+  end
+
+  def checked(started, _repo, _repo_started?), do: started
+
+  @doc "Mark this VM's mix task as exempt from `boot_check!/2` (the schema status and doctor tasks)."
+  @spec exempt_boot_check!() :: :ok
+  def exempt_boot_check!, do: Application.put_env(:samen_core, :schema_boot_check_exempt, true)
+
+  @doc """
+  When the role this connection runs as cannot be bound by the append-only REVOKE of `aud_chain`, a plain sentence saying
+  so; else `nil`. The role is a superuser, or it owns the table (an owner can grant itself the privileges back; the
+  append-only trigger still refuses the writes). `readiness` and `mix samen.doctor --db` repeat it.
+  """
+  @spec append_only_limitation(module()) :: String.t() | nil
+  def append_only_limitation(repo) do
+    %{rows: [[role]]} = repo.query!("SELECT current_user")
+
+    case Introspect.grant_report(repo, "aud_chain", role) do
+      %{app_role_superuser?: true} ->
+        "the app role #{role} is a superuser: the append-only REVOKE on aud_chain cannot bind it (the trigger still refuses UPDATE, DELETE and TRUNCATE); run the app as a role that is not a superuser"
+
+      %{app_role_owner?: true} ->
+        "the app role #{role} owns aud_chain: the append-only REVOKE cannot bind an owner (the trigger still refuses UPDATE, DELETE and TRUNCATE); run the app as a role that does not own it"
+
+      _ ->
+        nil
+    end
+  rescue
+    _ -> nil
+  end
 
   @type group_report :: %{group: atom(), tables: [String.t()], action: :create | :adopt | :converge | :refuse, line: String.t(), details: [String.t()]}
 

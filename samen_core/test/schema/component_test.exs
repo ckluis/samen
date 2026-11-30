@@ -222,9 +222,16 @@ defmodule Samen.Schema.ComponentTest do
   end
 
   test "a delegate that disables the DDL transaction is refused (the stamp could not commit with the DDL)" do
-    assert_raise RuntimeError, ~r/REFUSES to run under @disable_ddl_transaction true/, fn ->
-      Scratch.migrate(repo(), [{@v1, NoDdlTransaction}])
-    end
+    error =
+      assert_raise RuntimeError, ~r/REFUSES to run under @disable_ddl_transaction true/, fn ->
+        Scratch.migrate(repo(), [{@v1, NoDdlTransaction}])
+      end
+
+    # the message is about THIS call and its reason (the stamp), not the catalog helper's
+    assert error.message =~ "Samen.Schema.up/2 and down/2"
+    assert error.message =~ "version stamp"
+    refute error.message =~ "catalog_sync"
+    refute error.message =~ "catalog_parity"
 
     refute MapSet.member?(tables(), "sch_stub_one")
   end

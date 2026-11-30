@@ -24,6 +24,9 @@ case Samen.WebTest.Repo.start_link() do
   {:error, {:already_started, _}} -> :ok
 end
 
+# ADR-055: this host goes through the same boot door as every generated app (its kernel delegate migration ran in the setup)
+:ok = Samen.Schema.Status.boot_check!(Samen.WebTest.Repo)
+
 Ecto.Adapters.SQL.Sandbox.mode(Samen.WebTest.Repo, :manual)
 
 # T41 (ADR-039 §7): the `Samen.WebTest.Automation.Escalation` AshOban due-scan

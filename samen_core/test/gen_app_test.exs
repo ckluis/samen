@@ -399,6 +399,14 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
+    test "every generated application refuses to boot against a database without the kernel schema (ADR-055)" do
+      for files <- [Samen.Gen.Templates.files(false, false), Samen.Gen.Templates.files(true, true)] do
+        {_, template} = Enum.find(files, &(elem(&1, 0) == "lib/<%= otp_app %>/application.ex"))
+        out = Gen.render(template, Gen.bindings(spec()))
+        assert out =~ "Samen.Schema.Status.checked(Widgetco.Repo, Application.get_env(:widgetco, :start_repo?, true))"
+      end
+    end
+
     test "the delegate is short, pins the framework's current version, and names this app's repo and otp_app" do
       files = Samen.Gen.Templates.files(true, true)
       {_, template} = Enum.find(files, &(elem(&1, 0) == @kernel_path))

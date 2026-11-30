@@ -24,6 +24,7 @@ defmodule Mix.Tasks.Samen.Schema.Status do
   def run(args) do
     {opts, _rest} = OptionParser.parse!(args, strict: [repo: :string])
     Mix.Task.run("app.config")
+    Samen.Schema.Status.exempt_boot_check!()
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
 
@@ -36,7 +37,8 @@ defmodule Mix.Tasks.Samen.Schema.Status do
     if report.refuses?, do: exit({:shutdown, 1}), else: :ok
   end
 
-  defp resolve_repo(opts) do
+  @doc false
+  def resolve_repo(opts) do
     case Keyword.get(opts, :repo) do
       nil ->
         app = Mix.Project.config()[:app]
@@ -51,7 +53,8 @@ defmodule Mix.Tasks.Samen.Schema.Status do
     end
   end
 
-  defp start_repo!(repo) do
+  @doc false
+  def start_repo!(repo) do
     config = repo.config() |> Keyword.put(:pool, DBConnection.ConnectionPool) |> Keyword.put(:pool_size, 2)
 
     case repo.start_link(config) do

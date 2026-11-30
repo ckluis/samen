@@ -48,6 +48,9 @@ end
 
 Ecto.Migrator.run(TestRepo, :up, all: true)
 
+# ADR-055: this host goes through the same boot door as every generated app (its kernel delegate migration ran above)
+:ok = Samen.Schema.Status.boot_check!(TestRepo)
+
 # The `aud_event` migration creates only the FIXED launch-month (July 2026) partition; the daily
 # `Samen.AuditEvent.PartitionManager` Oban job that rolls partitions forward in production never
 # runs under the test harness. Ensure a partition for EVERY month from the launch month through two

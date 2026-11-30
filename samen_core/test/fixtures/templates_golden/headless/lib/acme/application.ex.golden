@@ -35,6 +35,9 @@ defmodule Acme.Application do
       end
 
     opts = [strategy: :one_for_one, name: Acme.Supervisor]
+    # ADR-055: a database that lacks the kernel schema (the `samen_kernel` delegate migration) refuses to boot, in every
+    # environment, with the component, versions, command and upgrade-guide step in the message.
     Supervisor.start_link(children, opts)
+    |> Samen.Schema.Status.checked(Acme.Repo, Application.get_env(:acme, :start_repo?, true))
   end
 end

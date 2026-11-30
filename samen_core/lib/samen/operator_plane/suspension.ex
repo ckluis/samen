@@ -312,8 +312,9 @@ defmodule Samen.OperatorPlane.Suspension do
   end
 
   # Emit the suspend/clear event to the append-only tier + the T4.3 chain (tokens
-  # only). Best-effort within the caller's connection; a missing aud_event/aud_chain
-  # (unmigrated host) degrades gracefully like the other writers.
+  # only), within the caller's connection. A missing aud_event/aud_chain (an unmigrated host) is NOT a quiet success:
+  # the writer refuses and writes nothing, so this returns `{:error, :audit_unavailable}` (the callers keep the
+  # suspension standing and queue the audit, or fail a clear closed; see their docs).
   defp emit_audit(r, attrs) do
     case Samen.AuditChain.Writer.write(r, %{
            org_id: attrs.org_id,

@@ -20,6 +20,17 @@ defmodule Samen.Web.ReadinessTest do
   end
 
   setup do
+    # This suite runs as the test database's own (super)user: the "app role cannot be bound by the REVOKE" advisory would
+    # be on every body. It has its own tests below, which switch it on.
+    prev_role_advisory = Application.get_env(:samen_web, Samen.Web.Readiness)
+    Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: false)
+
+    on_exit(fn ->
+      if prev_role_advisory,
+        do: Application.put_env(:samen_web, Samen.Web.Readiness, prev_role_advisory),
+        else: Application.delete_env(:samen_web, Samen.Web.Readiness)
+    end)
+
     # Green KMS control: the in-memory adapter auto-starts and answers a read-only attest.
     prev_kms = Application.get_env(:samen_core, :kms_adapter)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
@@ -51,6 +62,44 @@ defmodule Samen.Web.ReadinessTest do
       assert checks[:repo] == :ok
       assert checks[:kms] == :ok
       assert checks[:oban] == :ok
+    end
+  end
+
+  describe "the kernel schema (ADR-055)" do
+    test "a migrated database is ready, and schema is one of the checks", %{oban: oban} do
+      assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:schema] == :ok
+    end
+
+    test "a database without the kernel schema is NOT ready: 503, and the body names the fix; the other components stay :ok", %{oban: oban} do
+      Repo.query!("ALTER TABLE samen_schema_version RENAME TO samen_schema_version_hidden")
+
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert {:error, {:not_installed, %{have: 0, need: 1}}} = checks[:schema]
+      assert checks[:repo] == :ok and checks[:kms] == :ok and checks[:oban] == :ok
+
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "not ready"
+      assert body =~ "schema: FAIL"
+      assert body =~ "have 0"
+      assert body =~ "need 1"
+      assert body =~ "mix ecto.migrate"
+      assert body =~ "C11"
+    end
+
+    test "an app role the append-only REVOKE cannot bind is a non-gating advisory on the body", %{oban: oban} do
+      Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: true)
+      assert {:warn, detail} = Readiness.advisories(repo: Repo)[:append_only_role]
+      assert detail =~ "cannot bind"
+
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "append_only_role: WARN"
+      assert body =~ "cannot bind"
+
+      # POSITIVE CONTROL: switched off (the suite default), no line
+      Application.put_env(:samen_web, Samen.Web.Readiness, append_only_role: false)
+      refute Keyword.has_key?(Readiness.advisories(repo: Repo), :append_only_role)
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
   end
 

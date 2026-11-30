@@ -47,3 +47,12 @@ defmodule Samen.Schema.RollbackRefused do
   @impl true
   def exception(opts), do: %__MODULE__{message: Keyword.fetch!(opts, :message)}
 end
+
+defmodule Samen.Schema.NotReady do
+  @moduledoc """
+  Raised when an app starts against a database that lacks the kernel schema this release needs
+  (`Samen.Schema.Status.boot_check!/2`). The message names the component, the version the database has and the version the
+  code needs, the command to run and the upgrade-guide step.
+  """
+  defexception [:message]
+end

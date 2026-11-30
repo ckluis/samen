@@ -78,7 +78,7 @@ defmodule Samen.Schema.Component do
 
   @doc false
   def up(component, caller, opts) do
-    Samen.Migration.__guard_ddl_transaction__!(caller)
+    Samen.Migration.__guard_ddl_transaction__!(caller, :schema)
     repo = repo!(opts)
     target = target!(component, opts, component.current_version())
 
@@ -108,7 +108,7 @@ defmodule Samen.Schema.Component do
 
   @doc false
   def down(component, caller, opts) do
-    Samen.Migration.__guard_ddl_transaction__!(caller)
+    Samen.Migration.__guard_ddl_transaction__!(caller, :schema)
     refuse_file_consent!(opts)
     repo = repo!(opts)
     Ecto.Migration.Runner.flush()

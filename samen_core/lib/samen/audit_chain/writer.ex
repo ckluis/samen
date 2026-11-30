@@ -27,7 +27,8 @@ defmodule Samen.AuditChain.Writer do
   chain exists to rule out, and `Samen.AuditChain.verify_chain/2` and `reveal_events_for_org/2` raise on a database without
   the table. So when `aud_chain` is not deployed the write returns `{:error, :audit_chain_unavailable}`, writes NOTHING
   (the probe runs before any insert), and reports `audit_chain_absent` through `Samen.Observability.Failure` (a value-free
-  log line and telemetry event naming the operation and the org). It used to land the `aud_event` row alone and return `:ok`
+  log line and telemetry event naming the operation, the org and the fix: `mix samen.schema.status`, then
+  `mix ecto.migrate` with the kernel delegate migration). It used to land the `aud_event` row alone and return `:ok`
   with `chain: :skipped`, which let a generated app that never got the table look healthy. The table comes from the
   framework schema's kernel delegate migration (`Samen.Schema`, step V01).
 
@@ -198,10 +199,11 @@ defmodule Samen.AuditChain.Writer do
   # name, and NOTHING is written: neither may look like a successful audited write (the old `rescue _ -> false` and the
   # old `{:skip, :aud_chain_absent}` both turned them into a silent success).
   defp aud_chain_exists?(repo, org_id) do
-    %{rows: [[reg]]} = repo.query!("SELECT to_regclass('public.aud_chain')")
+    # the current schema, like the version table, the introspection and the append itself (never a hard-coded `public`)
+    %{rows: [[reg]]} = repo.query!("SELECT to_regclass(current_schema() || '.aud_chain')")
 
     if reg == nil do
-      Samen.Observability.Failure.report_write(:audit_chain_absent, org_id, :aud_chain_absent)
+      Samen.Observability.Failure.report(:write, :audit_chain_absent, org_id, :aud_chain_absent, fix: Samen.Schema.Status.fix_hint())
       {:error, :audit_chain_unavailable}
     else
       :ok

@@ -23,6 +23,37 @@ defmodule Samen.HonestKernelReadsTest do
   defp attrs(org),
     do: %{org_id: org, event_type: "impersonation", subject_id: org, actor_id: "op-9", detail: "event=open"}
 
+  describe "AuditChain.Writer — the chain is looked up where every other kernel read looks (the current schema)" do
+    test "a chain in the first schema of the search path is found, and written, though public holds none", %{org: org} do
+      schema = "wr_chain_#{System.unique_integer([:positive])}"
+      Repo.query!("CREATE SCHEMA #{schema}")
+      Repo.query!("CREATE TABLE #{schema}.aud_chain (LIKE public.aud_chain INCLUDING ALL)")
+      Repo.query!("ALTER TABLE public.aud_chain RENAME TO aud_chain_hidden")
+      Repo.query!("SET LOCAL search_path TO #{schema}, public")
+
+      assert {:ok, %{chain: %Samen.AuditChain.Entry{}}} = Writer.write(Repo, attrs(org))
+      assert [[1]] = Repo.query!("SELECT count(*) FROM #{schema}.aud_chain").rows
+    end
+
+    test "POSITIVE CONTROL: with no chain in the current schema either, the write is refused", %{org: org} do
+      schema = "wr_none_#{System.unique_integer([:positive])}"
+      Repo.query!("CREATE SCHEMA #{schema}")
+      Repo.query!("ALTER TABLE public.aud_chain RENAME TO aud_chain_hidden")
+      Repo.query!("SET LOCAL search_path TO #{schema}")
+
+      assert {:error, :audit_chain_unavailable} = capture_result(fn -> Writer.write(Repo, attrs(org)) end)
+    end
+  end
+
+  defp capture_result(fun) do
+    parent = self()
+    capture_log(fn -> send(parent, {:result, fun.()}) end)
+
+    receive do
+      {:result, result} -> result
+    end
+  end
+
   describe "AuditChain.Writer — a failed aud_chain existence probe is not 'chain absent'" do
     test "RED: the probe fails -> the write fails (no silent chainless audit event), reported by name", %{org: org} do
       FaultRepo.fail([:probe])
@@ -59,6 +90,10 @@ defmodule Samen.HonestKernelReadsTest do
 
       assert log =~ "write=audit_chain_absent"
       assert log =~ "cause=aud_chain_absent"
+      # the report names the fix, not only the symptom
+      assert log =~ "mix samen.schema.status"
+      assert log =~ "mix ecto.migrate"
+      assert log =~ "C11"
       # value-free: the org id is a canonical UUID or a fixed placeholder, never the subject
       refute log =~ subject
       # nothing was written: no event row without its chain entry
