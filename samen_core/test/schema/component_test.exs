@@ -18,6 +18,7 @@ defmodule Samen.Schema.ComponentTest do
 
   defmodule One do
     @behaviour Samen.Schema.Step
+    def tables, do: ["samen_schema_version", "sch_stub_one"]
     def meta, do: %{phase: :expand, reversible: true}
 
     def up(ctx) do
@@ -33,6 +34,7 @@ defmodule Samen.Schema.ComponentTest do
 
   defmodule Two do
     @behaviour Samen.Schema.Step
+    def tables, do: ["sch_stub_two"]
     def meta, do: %{phase: :expand, reversible: true}
     def up(_ctx), do: Ecto.Migration.execute("CREATE TABLE sch_stub_two (id int)")
     def down(_ctx), do: Ecto.Migration.execute("DROP TABLE sch_stub_two")
@@ -40,6 +42,7 @@ defmodule Samen.Schema.ComponentTest do
 
   defmodule Boom do
     @behaviour Samen.Schema.Step
+    def tables, do: []
     def meta, do: %{phase: :expand, reversible: true}
     def up(_ctx), do: raise("step two failed")
     def down(_ctx), do: :ok
@@ -47,6 +50,7 @@ defmodule Samen.Schema.ComponentTest do
 
   defmodule Contract do
     @behaviour Samen.Schema.Step
+    def tables, do: ["sch_stub_contract"]
     def meta, do: %{phase: :contract, reversible: false}
     def up(_ctx), do: Ecto.Migration.execute("CREATE TABLE sch_stub_contract (id int)")
     def down(_ctx), do: raise("must never run")
@@ -131,6 +135,11 @@ defmodule Samen.Schema.ComponentTest do
   defp q(sql, params \\ []), do: repo().query!(sql, params).rows
   defp stamped, do: q("SELECT sch_version FROM samen_schema_version WHERE sch_component = 'stub'")
   defp tables, do: Introspect.table_names(repo())
+
+  test "tables/0 is every table the steps own" do
+    assert Good.tables() == ["samen_schema_version", "sch_stub_one", "sch_stub_two"]
+    assert Samen.Schema.tables() == Samen.Schema.V01.tables()
+  end
 
   test "up runs every step and stamps the version; installed/1 reads it back" do
     assert Good.current_version() == 2

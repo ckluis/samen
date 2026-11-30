@@ -42,6 +42,7 @@ defmodule Samen.Schema.V01 do
   ]
 
   @doc "The kernel tables this step owns (the version table first, then each group's)."
+  @impl true
   @spec tables() :: [String.t()]
   def tables, do: [Version.table() | Enum.flat_map(@groups, &elem(&1, 1))]
 

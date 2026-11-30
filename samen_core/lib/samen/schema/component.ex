@@ -60,6 +60,9 @@ defmodule Samen.Schema.Component do
       @doc "Roll the steps back to `version:` from a delegate migration's `down/0` (see `Samen.Schema.Component`)."
       def down(caller, opts \\ []), do: Samen.Schema.Component.down(__MODULE__, caller, opts)
 
+      @doc "Every table the component's steps own."
+      def tables, do: unquote(steps) |> Enum.flat_map(& &1.tables()) |> Enum.uniq()
+
       @doc "The version `repo` is stamped at (0 when none)."
       def installed(repo), do: Samen.Schema.Version.installed(repo, unquote(id))
     end

@@ -16,6 +16,7 @@ defmodule Samen.Schema.Step do
           optional(:notes) => [String.t()]
         }
 
+  @callback tables() :: [String.t()]
   @callback up(Samen.Schema.Ctx.t()) :: :ok
   @callback down(Samen.Schema.Ctx.t()) :: :ok
   @callback meta() :: meta()
