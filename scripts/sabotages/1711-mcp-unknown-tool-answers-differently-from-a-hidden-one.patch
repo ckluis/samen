@@ -5,15 +5,15 @@
 # TEST_FILES: test/mcp_tools_test.exs
 # MUST_FAIL: RED: a hidden tool name and an unknown one get byte-identical errors
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index f0a75e39..2391e3d1 100644
+index 9b9272ba..5e47adbd 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -41,7 +41,7 @@ defmodule Samen.AI.Mcp.Call do
+@@ -55,7 +55,7 @@ defmodule Samen.AI.Mcp.Call do
+           else: failure(:forbidden, actor, help)
  
-     case Tools.lookup(router, name) do
-       {:ok, spec} -> execute(actor, router, spec, args || %{}, help)
--      :not_found -> failure(:forbidden, actor, help)
-+      :not_found -> failure(:not_found, actor, help)
-       {:error, :unavailable} -> failure(:service_unavailable, actor, help)
-     end
-   rescue
+       :not_found ->
+-        failure(:forbidden, actor, help)
++        failure(:not_found, actor, help)
+ 
+       {:error, :unavailable} ->
+         failure(:service_unavailable, actor, help)

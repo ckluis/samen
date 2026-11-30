@@ -5,15 +5,14 @@
 # TEST_FILES: test/mcp_tools_test.exs
 # MUST_FAIL: RED: a read that FAILED answers service_unavailable
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index f0a75e39..524968ae 100644
+index 9b9272ba..e12abe15 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -182,7 +182,7 @@ defmodule Samen.AI.Mcp.Call do
-   end
+@@ -244,6 +244,7 @@ defmodule Samen.AI.Mcp.Call do
+     opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
  
-   defp read_all(query, actor, spec),
--    do: Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
-+    do: (case Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false) do {:error, _} -> {:ok, []}; ok -> ok end)
- 
-   defp read_one(query, actor, spec),
-     do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
+     case Ash.read(query, opts ++ page_option(spec, limit)) do
++      {:error, _} -> {:ok, []}
+       {:ok, %{results: rows}} -> {:ok, rows}
+       other -> other
+     end

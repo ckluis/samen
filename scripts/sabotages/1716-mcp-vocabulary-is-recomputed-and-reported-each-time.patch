@@ -5,15 +5,15 @@
 # TEST_FILES: test/mcp_tools_test.exs
 # MUST_FAIL: RED: an unrepresentable input type omits the tool and is reported once
 diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
-index 01369f48..315d2fba 100644
+index b4777160..9f3fb1f4 100644
 --- a/samen_core/lib/samen/ai/mcp/tools.ex
 +++ b/samen_core/lib/samen/ai/mcp/tools.ex
-@@ -129,7 +129,7 @@ defmodule Samen.AI.Mcp.Tools do
-     case :persistent_term.get(key, nil) do
-       nil ->
+@@ -147,7 +147,7 @@ defmodule Samen.AI.Mcp.Tools do
+ 
+       _stale_or_missing ->
          with {:ok, built} <- compute(router) do
--          :persistent_term.put(key, built)
+-          :persistent_term.put(key, {fingerprint, built})
 +          :ok
            {:ok, built}
          end
- 
+     end

@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/mcp_call_source_scan_test.exs
 # MUST_FAIL: RED: no file of the MCP call path reads with authorize?: false
 diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
-index f0a75e39..d7d73523 100644
+index 9b9272ba..f77e169b 100644
 --- a/samen_core/lib/samen/ai/mcp/call.ex
 +++ b/samen_core/lib/samen/ai/mcp/call.ex
-@@ -182,7 +182,7 @@ defmodule Samen.AI.Mcp.Call do
-   end
+@@ -241,7 +241,7 @@ defmodule Samen.AI.Mcp.Call do
+   # An action that paginates is read through its own pagination (a required page is refused without one, and the page
+   # is never longer than its largest): one row more than the page, the cursor being the filter and the sort above.
+   defp read_all(query, actor, spec, limit) do
+-    opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
++    opts = [actor: actor, authorize?: false, domain: spec.domain, tenant: tenant(spec.resource, actor)]
  
-   defp read_all(query, actor, spec),
--    do: Ash.read(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
-+    do: Ash.read(query, actor: actor, authorize?: false, domain: spec.domain, page: false)
- 
-   defp read_one(query, actor, spec),
-     do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false)
+     case Ash.read(query, opts ++ page_option(spec, limit)) do
+       {:ok, %{results: rows}} -> {:ok, rows}
