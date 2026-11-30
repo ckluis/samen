@@ -5,15 +5,15 @@
 # TEST_FILES: test/mcp_paging_test.exs
 # MUST_FAIL: RED: a preparation that builds its own limit and sort has no tool and is reported
 diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
-index 4970c50c..64c0b255 100644
+index f1b3b0f..553d21f 100644
 --- a/samen_core/lib/samen/ai/mcp/tools.ex
 +++ b/samen_core/lib/samen/ai/mcp/tools.ex
-@@ -261,7 +261,7 @@ defmodule Samen.AI.Mcp.Tools do
+@@ -266,7 +266,7 @@ defmodule Samen.AI.Mcp.Tools do
      query = Ash.Query.for_read(resource, action, %{})
      limit = Map.get(query, :limit)
      offset = Map.get(query, :offset)
 -    is_integer(limit) or (is_integer(offset) and offset > 0)
 +    limit == :never or (is_integer(offset) and offset > 0)
    rescue
-     _ -> false
-   end
+     # a read whose query cannot even be built without its arguments cannot be shown to page safely: not a tool
+     e ->
