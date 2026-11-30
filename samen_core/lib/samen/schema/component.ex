@@ -25,8 +25,10 @@ defmodule Samen.Schema.Component do
   ## Options
 
     * `:version` - the target version
-    * `:repo` - the repo (default: the migration's own, `Ecto.Migration.repo/0`)
-    * `:otp_app` - with `:repo`, derives the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`)
+    * `:otp_app` - derives the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`: the
+      `:aud_event_app_role` knob, else the username configured for `:repo`)
+    * `:repo` - the app's repo, for that role lookup only (queries always use the repo the migration runs against;
+      default: that repo too)
     * `:allow_data_loss` - `down/2` only; required to go to version 0
 
   ## Down policy
@@ -136,7 +138,9 @@ defmodule Samen.Schema.Component do
     end
   end
 
-  defp repo!(opts), do: Keyword.get_lazy(opts, :repo, fn -> Ecto.Migration.repo() end)
+  # Always the repo the migration is RUNNING against (`mix samen.verify.migrations` and `mix ecto.migrate -r` run a
+  # delegate against a scratch or another repo); the `:repo` option only names the app's repo for the role lookup.
+  defp repo!(_opts), do: Ecto.Migration.repo()
 
   defp target!(component, opts, default) do
     target = Keyword.get(opts, :version, default)

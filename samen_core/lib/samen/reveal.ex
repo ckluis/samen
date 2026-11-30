@@ -137,7 +137,8 @@ defmodule Samen.Reveal do
       the vault and the grant is scoped by it
 
   Required options:
-    * `:repo` — the Ecto repo for the vault-row lookup.
+    * `:repo` — the Ecto repo for the vault-row lookup (default: `config :samen_core, :vault_repo`; with neither,
+      `{:error, :not_configured}`).
     * `:subject_id` — the subject (a non-empty string) the token was minted for: the grant is
       checked against it and the vault refuses a token bound to another subject. Also the reveal
       span's `subject_id` attribute.
@@ -162,6 +163,7 @@ defmodule Samen.Reveal do
              | :shredded
              | :unavailable
              | :not_found
+             | :not_configured
              | term}
   def reveal(actor, %Masked{} = masked, action_name, resource, opts \\ []) do
     # ADR-052 §2.1 (R3): the WHOLE gate runs inside ONE reveal span, so a DENIED reveal is as
@@ -273,12 +275,27 @@ defmodule Samen.Reveal do
 
       true ->
         # Both gates passed → the single vault chokepoint.
-        repo = Keyword.fetch!(opts, :repo)
-        # An integer key is the same subject as its decimal string (what the vault stored).
-        vault_opts =
-          opts |> Keyword.take([:subject_id, :field]) |> Keyword.update!(:subject_id, &to_string/1)
+        case vault_repo(opts) do
+          {:ok, repo} ->
+            # An integer key is the same subject as its decimal string (what the vault stored).
+            vault_opts =
+              opts |> Keyword.take([:subject_id, :field]) |> Keyword.update!(:subject_id, &to_string/1)
 
-        vault_mod.reveal(masked, repo, vault_opts)
+            vault_mod.reveal(masked, repo, vault_opts)
+
+          :error ->
+            {:error, :not_configured}
+        end
+    end
+  end
+
+  # `:repo` when the caller passes one, else the repo the app configured for the vault (`config :samen_core,
+  # :vault_repo, MyApp.Repo`, which every generated app sets). Neither: `{:error, :not_configured}`, never a guess
+  # and never a KeyError from inside the gate.
+  defp vault_repo(opts) do
+    case Keyword.get(opts, :repo) || Application.get_env(:samen_core, :vault_repo) do
+      nil -> :error
+      repo -> {:ok, repo}
     end
   end
 

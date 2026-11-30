@@ -595,6 +595,89 @@ try do
             "Grants.request/1, approved -> :approved by Grants.approve/2) — not the pre-T35 " <>
             "inline fallback.")
 
+  # --- ADR-055: a REAL reveal in the generated app's OWN database, built only from its own migrations. Until the
+  #     kernel delegate existed this app had no `osp_operator_suspension` (the suspension check fails CLOSED, so EVERY
+  #     reveal was denied) and no `aud_chain` (events were unchained; `verify_chain` raised). The T37h block above stops at
+  #     request + approve and never revealed, which is how that stayed green. Here: a denied reveal before any grant
+  #     (control), then — after the grant — `Samen.Reveal.reveal/5` returns the seeded plaintext of the vault field
+  #     (no `:repo` passed: the configured `:vault_repo` is used), the org's audit chain verifies and lists the
+  #     grant lifecycle, and after revoke the same reveal is denied again (control).
+  real_subject = to_string(flagship_record.id)
+  real_operator = "flagship-reveal-operator-\#{System.unique_integer([:positive])}"
+
+  %{rows: [[real_token]]} =
+    Ecto.Adapters.SQL.query!(
+      #{module}.Repo,
+      "SELECT pii_#{spec.abbrev}_secret FROM #{spec.resource_table} WHERE #{spec.abbrev}_id = $1",
+      [Ecto.UUID.dump!(flagship_record.id)]
+    )
+
+  real_masked = Samen.Masked.new(real_token, :pii_secret)
+
+  real_reveal = fn ->
+    Samen.Reveal.reveal(real_operator, real_masked, :reveal_#{spec.abbrev}, #{module}.Vertical.Record, subject_id: real_subject)
+  end
+
+  unless String.starts_with?(real_token, "vt_") and real_token != api_secret do
+    IO.puts("FLAGSHIP FAIL: the seeded vault field is not a vault token at rest")
+    System.halt(1)
+  end
+
+  case real_reveal.() do
+    {:error, :denied} -> :ok
+    other ->
+      IO.puts("FLAGSHIP FAIL: a reveal BEFORE any grant was not denied: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  {:ok, real_req} =
+    Samen.Reveal.Grants.request(%{
+      subject_id: real_subject,
+      requestor_id: real_operator,
+      reason: "flagship-real-reveal",
+      org_id: api_org
+    })
+
+  {:ok, real_grant} = Samen.Reveal.Grants.approve(real_req, %{granted_by: "flagship-real-granter", org_id: api_org})
+
+  case real_reveal.() do
+    {:ok, plaintext} when plaintext == api_secret ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: Samen.Reveal.reveal/5 after approval did not return the seeded plaintext " <>
+                "(suspension table / vault / grant): \#{inspect(other, limit: 5)}")
+      System.halt(1)
+  end
+
+  case Samen.AuditChain.verify_chain(api_org) do
+    {:ok, %{entries: entries}} when entries >= 2 ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the generated app's audit chain does not verify with the grant's entries: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  real_events = Samen.AuditChain.reveal_events_for_org(api_org)
+
+  unless Enum.any?(real_events, &(&1.subject_id == real_subject and &1.detail =~ "granted")) do
+    IO.puts("FLAGSHIP FAIL: reveal_events_for_org does not list the grant of the real reveal: \#{inspect(real_events)}")
+    System.halt(1)
+  end
+
+  {:ok, _} = Samen.Reveal.Grants.revoke(real_grant.id, %{org_id: api_org})
+
+  case real_reveal.() do
+    {:error, :denied} -> :ok
+    other ->
+      IO.puts("FLAGSHIP FAIL: a reveal AFTER revoke was not denied: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  IO.puts("FLAGSHIP: ADR-055 a REAL reveal in the generated app returns the seeded plaintext after approve " <>
+            "(denied before the grant and after revoke), the audit chain verifies and lists the grant")
+
   {:ok, api_user} =
     #{module}.Operator.User
     |> Ash.Changeset.for_create(:create, %{

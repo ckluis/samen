@@ -174,4 +174,54 @@ defmodule Samen.RevealTest do
       assert ctx.label == :emails
     end
   end
+
+  describe "the vault repo when :repo is not passed" do
+    defmodule RepoEchoVault do
+      def reveal(_masked, repo, _opts \\ []), do: {:ok, {:repo_was, repo}}
+    end
+
+    setup do
+      previous = Application.fetch_env(:samen_core, :vault_repo)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, v} -> Application.put_env(:samen_core, :vault_repo, v)
+          :error -> Application.delete_env(:samen_core, :vault_repo)
+        end
+      end)
+    end
+
+    defp reveal_without_repo do
+      Reveal.reveal(:actor, @masked, :reveal_email, @resource, subject_id: "subj-1", grant: ApproveAll, vault: RepoEchoVault)
+    end
+
+    test "the configured :vault_repo is used (no KeyError)" do
+      Application.put_env(:samen_core, :vault_repo, SamenCore.TestRepo)
+      assert {:ok, {:repo_was, SamenCore.TestRepo}} = reveal_without_repo()
+    end
+
+    test "an explicit :repo wins over the configured one (positive control: the option is not ignored)" do
+      Application.put_env(:samen_core, :vault_repo, SamenCore.TestRepo)
+
+      assert {:ok, {:repo_was, Some.OtherRepo}} =
+               Reveal.reveal(:actor, @masked, :reveal_email, @resource,
+                 subject_id: "subj-1",
+                 grant: ApproveAll,
+                 vault: RepoEchoVault,
+                 repo: Some.OtherRepo
+               )
+    end
+
+    test "with no repo passed and none configured the answer is {:error, :not_configured}, never a guess or a raise" do
+      Application.delete_env(:samen_core, :vault_repo)
+      assert {:error, :not_configured} = reveal_without_repo()
+    end
+
+    test "a denied reveal is still denied before any repo is looked at" do
+      Application.delete_env(:samen_core, :vault_repo)
+
+      assert {:error, :denied} =
+               Reveal.reveal(:actor, @masked, :reveal_email, @resource, subject_id: "subj-1", vault: RepoEchoVault)
+    end
+  end
 end
