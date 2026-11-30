@@ -231,6 +231,44 @@ defmodule Demo.McpToolsTest do
       assert Tools.omitted(@scope_fixture) == {:ok, []}
     end
 
+    test "RED: a vocabulary computed without a fingerprint is never cached; CONTROL: one with a fingerprint is" do
+      # `domains/0` raises on its odd calls (the fingerprint asks first) and answers on its even ones: the first call
+      # computes the vocabulary of `Demo.McpFixture.Domain`, the next of `Demo.McpRoute.Domain`.
+      broken = Module.concat(__MODULE__, "NoFingerprint#{System.unique_integer([:positive])}")
+      counter = {__MODULE__, broken}
+      :persistent_term.put(counter, :counters.new(1, []))
+
+      Module.create(
+        broken,
+        quote do
+          @doc false
+          def domains do
+            c = :persistent_term.get(unquote(Macro.escape(counter)))
+            :counters.add(c, 1, 1)
+            n = :counters.get(c, 1)
+            cond do
+              rem(n, 2) == 1 -> raise "no domains yet"
+              n == 2 -> [Demo.McpFixture.Domain]
+              true -> [Demo.McpRoute.Domain]
+            end
+          end
+        end,
+        Macro.Env.location(__ENV__)
+      )
+
+      assert {:ok, first} = Tools.vocabulary(broken)
+      assert "fine_index" in Enum.map(first, & &1.name)
+      assert {:ok, second} = Tools.vocabulary(broken)
+      assert "part_index" in Enum.map(second, & &1.name)
+      refute "fine_index" in Enum.map(second, & &1.name)
+
+      stable = Module.concat(__MODULE__, "Stable#{System.unique_integer([:positive])}")
+      Module.create(stable, quote(do: def(domains, do: [Demo.McpFixture.Domain])), Macro.Env.location(__ENV__))
+      assert {:ok, a} = Tools.vocabulary(stable)
+      assert {:ok, ^a} = Tools.vocabulary(stable)
+      assert :persistent_term.get({Tools, stable}, nil) != nil
+    end
+
     test "tool names are unique and well formed, and stable whoever asks" do
       {:ok, vocabulary} = Tools.vocabulary(@router)
       names = Enum.map(vocabulary, & &1.name)

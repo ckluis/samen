@@ -1,0 +1,19 @@
+# SABOTAGE: A to-one related route reads a bounded number of destination rows, not every match
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_bounds_test.exs
+# MUST_FAIL: RED: it reads at most two destination rows and serves one
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 3929c136..3298bfc7 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -206,7 +206,7 @@ defmodule Samen.AI.Mcp.Call do
+   end
+ 
+   defp to_one(query, pk, cursor) do
+-    query |> after_cursor(pk, cursor) |> Ash.Query.sort([{pk.name, :asc}]) |> Ash.Query.limit(@to_one_read)
++    query |> after_cursor(pk, cursor) |> Ash.Query.sort([{pk.name, :asc}]) |> Ash.Query.limit(@to_one_read * 100)
+   end
+ 
+   defp after_cursor(query, _pk, nil), do: query

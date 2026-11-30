@@ -1,0 +1,19 @@
+# SABOTAGE: A read whose row cap appears only at call time is reported once per tool, not on every call
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_bounds_test.exs
+# MUST_FAIL: RED: it is reported once per tool, not once per call
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 3929c136..e92d31e8 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -123,7 +123,7 @@ defmodule Samen.AI.Mcp.Call do
+   defp unpageable(router, spec) do
+     key = {__MODULE__, :unpageable, router, spec.name}
+ 
+-    if :persistent_term.get(key, nil) == nil do
++    if true do
+       :persistent_term.put(key, true)
+       Failure.report(:mcp_call_unpageable, nil, :unpageable)
+     end

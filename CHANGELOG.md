@@ -31,15 +31,18 @@ Nothing is mounted yet: no endpoint, no protocol change and no host serves these
   reported once (`Failure.report(:mcp_unrepresentable_input | :mcp_tool_name, ...)`).
 - **`Samen.AI.Mcp.Schema`** derives each tool's input schema from the action over a closed type table, with default
   `maxLength` (1024), `maxItems` (100) and cursor (255) bounds that validation enforces. An argument named `id`, `limit` or
-  `after`, a shown attribute no JSON value comes from, a tenant other than the organization, or a read that limits or offsets
-  its own rows makes the tool unrepresentable.
+  `after`, a shown attribute no JSON value comes from, or a tenant other than the organization makes the tool unrepresentable. So does a read whose row cap
+  is visible when the tool list is built (a limit or offset its preparations set): it has no tool. A read whose cap appears
+  only at call time answers the fixed `service_unavailable` error (reported once per tool) and is never widened.
 - **`Samen.AI.Mcp.Call.run/5`** first surveys `Samen.Api.Help.allowed/2` for every name, known or not, and answers one fixed
   refusal unless the name is in the vocabulary and help lists its route for the caller; an unknown name, a hidden tool, and a
   hidden tool with bad arguments or a bad cursor are one answer and the same work. Only then are the arguments validated and
   the read run through Ash with the key's own actor, with authorization on and never `authorize?: false`, for the caller's
   organization as the tenant of an org-tenanted resource. A list pages through the action's own pagination (a required page,
-  a largest page) with a cursor that is the id and nothing else. Values reach the wire through each attribute's Ash type; a
-  shown string that looks like a vault token is masked in its field and reported once while the rest of the page is served.
+  a largest page, never asking for a count) with a cursor that is the id and nothing else; a to-one related route reads at most
+  two destination rows and serves one. Values reach the wire through each attribute's Ash type; a shown string that carries a
+  vault token (the vault's own grammar, so an `evt_123` is not one) is masked in its field and reported once while the rest of
+  the page is served.
   A failure answers `forbidden`, `not_found`, `invalid_argument`, `required`, `service_unavailable`, `key_has_no_scopes` or
   `generic` with the fixed hint of `Samen.Api.Help.ErrorHints.hint_text/2`, never a reason or client input.
 - **`Samen.AI.Mcp.Parity.report/3`** compares, per read route, whether the tool is listed, help lists the route, a real JSON:API

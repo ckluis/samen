@@ -96,6 +96,24 @@ defmodule Demo.McpWireTest do
     end
   end
 
+  describe "a shown string that only contains vt_" do
+    test "RED: an event id is served as it is and the page is not refused; CONTROL: a real token in the same page is masked", %{org: org} do
+      report_pid(:mcp_vault_token_shown)
+      Ash.Seed.seed!(Demo.McpRoute.Wire, %{note: "evt_123", tags: ["evt_9"], kind: :alpha})
+      Ash.Seed.seed!(Demo.McpRoute.Wire, %{note: "has #{@token}", kind: :beta})
+
+      assert {:ok, %{"data" => rows} = result} = Call.run(actor_for(org), @route, "wire_index", %{})
+      by_kind = Map.new(rows, &{&1["kind"], &1})
+      assert by_kind["alpha"]["note"] == "evt_123"
+      assert by_kind["alpha"]["tags"] == ["evt_9"]
+      assert by_kind["beta"]["note"] == @mask
+      refute_vault_token(Jason.encode!(result), "a token-shaped value reached the page", boundary: true)
+
+      assert_received {:reported, :mcp_vault_token_shown}
+      refute_received {:reported, :mcp_vault_token_shown}
+    end
+  end
+
   describe "a field the caller may not read" do
     test "RED: a forbidden field is left out of the row, not served as a value; CONTROL: an owner gets it", %{org: org} do
       Ash.Seed.seed!(Demo.McpRoute.Guarded, %{name: "g", owner_note: "owner only"})

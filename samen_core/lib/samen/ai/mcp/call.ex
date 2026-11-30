@@ -21,8 +21,7 @@ defmodule Samen.AI.Mcp.Call do
   """
 
   alias Samen.AI.Chokepoint
-  alias Samen.AI.VtSentinel
-  alias Samen.AI.Mcp.{Schema, Tools}
+    alias Samen.AI.Mcp.{Schema, Scrub, Tools}
   alias Samen.Api.Help
   alias Samen.Api.Help.ErrorHints
   alias Samen.Api.PiiResolution
@@ -31,6 +30,7 @@ defmodule Samen.AI.Mcp.Call do
 
   @mask Samen.Masked.mask()
   @default_help "/api/help"
+  @to_one_read 2
 
   @typedoc "A tool error as the wire carries it."
   @type error :: %{String.t() => String.t()}
@@ -51,7 +51,7 @@ defmodule Samen.AI.Mcp.Call do
     case Tools.lookup(router, name) do
       {:ok, spec} ->
         if Tools.allowed_entry(allowed, spec),
-          do: execute(actor, spec, args || %{}, help),
+          do: execute(actor, router, spec, args || %{}, help),
           else: failure(:forbidden, actor, help)
 
       :not_found ->
@@ -86,24 +86,24 @@ defmodule Samen.AI.Mcp.Call do
 
   defp ash_alone(actor, router, name, args, help) do
     case Tools.lookup(router, name) do
-      {:ok, spec} -> execute(actor, spec, args || %{}, help)
+      {:ok, spec} -> execute(actor, router, spec, args || %{}, help)
       :not_found -> failure(:forbidden, actor, help)
       {:error, :unavailable} -> failure(:service_unavailable, actor, help)
     end
   end
 
-  defp survey(actor, router), do: actor |> Help.allowed(router) |> Map.new(&{&1.type, &1.allowed})
+  defp survey(actor, router), do: actor |> Help.allowed(router) |> Tools.allowed_index()
 
-  defp execute(actor, spec, args, help) do
+  defp execute(actor, router, spec, args, help) do
     case Schema.validate(spec.input, args) do
-      :ok -> read(actor, spec, args, help)
+      :ok -> read(actor, router, spec, args, help)
       {:error, reason} -> failure(reason, actor, help)
     end
   end
 
   # --- the read --------------------------------------------------------------------------------------------------
 
-  defp read(actor, spec, args, help) do
+  defp read(actor, router, spec, args, help) do
     result =
       case spec.route.type do
         :index -> list(actor, spec, args)
@@ -113,8 +113,22 @@ defmodule Samen.AI.Mcp.Call do
 
     case result do
       {:ok, data} -> seal(data, actor, help)
+      {:error, :unpageable} -> failure(unpageable(router, spec), actor, help)
       {:error, error} -> failure(classify(error, spec), actor, help)
     end
+  end
+
+  # A read whose row cap only shows at call time answers the fixed `service_unavailable` and is reported once per tool of
+  # a router (a caller cannot make the log grow by asking again).
+  defp unpageable(router, spec) do
+    key = {__MODULE__, :unpageable, router, spec.name}
+
+    if :persistent_term.get(key, nil) == nil do
+      :persistent_term.put(key, true)
+      Failure.report(:mcp_call_unpageable, nil, :unpageable)
+    end
+
+    :service_unavailable
   end
 
   defp list(actor, spec, args) do
@@ -183,9 +197,16 @@ defmodule Samen.AI.Mcp.Call do
       |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
       |> select_for(dest, pk)
 
-    # A to-one relationship has at most one row: nothing to limit or sort (a per-parent limit needs a lateral join the
-    # destination's data layer may not have); the cursor still means "after that row".
-    if rel.cardinality == :one, do: {:ok, after_cursor(query, pk, cursor)}, else: order_and_page(query, pk, cursor, limit)
+    # A to-one relationship serves one row, and the destination read is bounded: a has_one that matches several destination
+    # rows (nothing in the data stops it) reads at most `@to_one_read` of them, the first by primary key, never all. The
+    # bound is 2, not 1: Ash drops a limit of exactly 1 for a single parent (its plain read assumes one row), and only a
+    # larger limit becomes the data layer's per-parent limit (a lateral join; a data layer without one reads as before).
+    # The cursor still means "after that row".
+    if rel.cardinality == :one, do: {:ok, to_one(query, pk, cursor)}, else: order_and_page(query, pk, cursor, limit)
+  end
+
+  defp to_one(query, pk, cursor) do
+    query |> after_cursor(pk, cursor) |> Ash.Query.sort([{pk.name, :asc}]) |> Ash.Query.limit(@to_one_read)
   end
 
   defp after_cursor(query, _pk, nil), do: query
@@ -256,7 +277,7 @@ defmodule Samen.AI.Mcp.Call do
     end
   end
 
-  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1]]
+  defp page_option(%{action: %{pagination: %{}}}, limit), do: [page: [limit: limit + 1, count: false]]
   defp page_option(_spec, _limit), do: [page: false]
 
   defp read_one(query, actor, spec),
@@ -294,7 +315,8 @@ defmodule Samen.AI.Mcp.Call do
 
   # `id` (the primary key) plus the shown attributes. Vault-routed values come only from the `:mcp` seal; every other
   # value goes through its attribute's Ash type to a JSON-safe value. A shown string that looks like a vault token is
-  # replaced by the mask on its own and the event reported once for the page, value-free; the rest of the page is served.
+  # replaced by the mask on its own (`Samen.AI.Mcp.Scrub`) and the event reported once for the page, value-free; the rest of
+  # the page is served.
   defp project(records, resource, actor) do
     pii = Enum.map(Info.pii_attributes(resource), & &1.name)
     shown = Help.shown_attributes(resource)
@@ -325,30 +347,9 @@ defmodule Samen.AI.Mcp.Call do
 
   defp put_clear(acc, hits, attr, value) do
     {:ok, dumped} = Ash.Type.dump_to_embedded(attr.type, value, attr.constraints || [])
-    {wire, found} = dumped |> native() |> scrub()
+    {wire, found} = dumped |> native() |> Scrub.clear()
     {Map.put(acc, to_string(attr.name), wire), hits + found}
   end
-
-  # A string carrying the vault sentinel anywhere is masked (a map with such a key, whole); `found` counts them.
-  defp scrub(value) when is_binary(value) do
-    if VtSentinel.in_string?(value), do: {@mask, 1}, else: {value, 0}
-  end
-
-  defp scrub(list) when is_list(list) do
-    {items, found} = Enum.map_reduce(list, 0, fn item, n -> with {wire, m} <- scrub(item), do: {wire, n + m} end)
-    {items, found}
-  end
-
-  defp scrub(map) when is_map(map) do
-    if Enum.any?(Map.keys(map), &(is_binary(&1) and VtSentinel.in_string?(&1))) do
-      {@mask, 1}
-    else
-      {pairs, found} = Enum.map_reduce(map, 0, fn {k, v}, n -> with {wire, m} <- scrub(v), do: {{k, wire}, n + m} end)
-      {Map.new(pairs), found}
-    end
-  end
-
-  defp scrub(other), do: {other, 0}
 
   # A dumped value as plain JSON data. The vocabulary admits only types that dump to these; anything else raises
   # and the call answers `service_unavailable` (never reached for a published tool).
@@ -368,7 +369,7 @@ defmodule Samen.AI.Mcp.Call do
 
   # The assembled result passes the `:mcp` metadata scrub: a stray vault token or struct anywhere refuses it.
   defp seal(data, actor, help) do
-    case Chokepoint.seal(:mcp, [], meta: %{payload: data}) do
+    case Chokepoint.seal(:mcp, [], meta: %{payload: Scrub.belt(data)}) do
       {:ok, _sealed} -> {:ok, data}
       {:error, _} ->
         Failure.report(:mcp_seal_refused, nil, :scrub)

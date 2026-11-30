@@ -1,0 +1,19 @@
+# SABOTAGE: A vocabulary computed when the fingerprint could not be computed is not kept
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a vocabulary computed without a fingerprint is never cached
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 06e3ca62..2841f404 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -146,7 +146,7 @@ defmodule Samen.AI.Mcp.Tools do
+     fingerprint = fingerprint(router)
+ 
+     case {fingerprint, :persistent_term.get(key, nil)} do
+-      {:unfingerprintable, _} ->
++      {:never_unfingerprintable, _} ->
+         # nothing says what this term was computed from, so it is never kept: the next call computes it again
+         compute(router)
+ 

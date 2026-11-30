@@ -1,0 +1,19 @@
+# SABOTAGE: A tool masks a value by the vault's token grammar, not by the bare vt_ marker
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_scrub_test.exs
+# MUST_FAIL: RED: a value that only contains vt_ is served as it is
+diff --git a/samen_core/lib/samen/ai/mcp/scrub.ex b/samen_core/lib/samen/ai/mcp/scrub.ex
+index 7e4f2e98..6ae59eff 100644
+--- a/samen_core/lib/samen/ai/mcp/scrub.ex
++++ b/samen_core/lib/samen/ai/mcp/scrub.ex
+@@ -17,7 +17,7 @@ defmodule Samen.AI.Mcp.Scrub do
+   @doc "The wire value of `value` with every token-carrying string masked, and the number of strings masked."
+   @spec clear(term()) :: {term(), non_neg_integer()}
+   def clear(value) when is_binary(value) do
+-    if token?(value), do: {@mask, 1}, else: {value, 0}
++    if String.contains?(value, "vt_"), do: {@mask, 1}, else: {value, 0}
+   end
+ 
+   def clear(list) when is_list(list), do: Enum.map_reduce(list, 0, fn item, n -> with {wire, m} <- clear(item), do: {wire, n + m} end)

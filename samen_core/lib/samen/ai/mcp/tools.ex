@@ -82,7 +82,7 @@ defmodule Samen.AI.Mcp.Tools do
   @spec list(term(), module(), keyword()) :: {:ok, [map()]} | {:error, :unavailable | :pii_egress_refused}
   def list(actor, router, _opts \\ []) do
     with {:ok, tools} <- vocabulary(router) do
-      allowed = actor |> Help.allowed(router) |> Map.new(&{&1.type, &1.allowed})
+      allowed = actor |> Help.allowed(router) |> allowed_index()
 
       entries =
         for spec <- tools, entry = allowed_entry(allowed, spec), entry != nil do
@@ -93,10 +93,14 @@ defmodule Samen.AI.Mcp.Tools do
     end
   end
 
-  @doc "Is `spec` one of the routes `/api/help` lists for `actor`? (`nil` when it is not, else the help entry.)"
-  @spec allowed_entry(%{String.t() => [Help.allowed()]}, spec()) :: Help.allowed() | nil
+  @doc "The allowed routes of `Samen.Api.Help.allowed/2` by `{type, resource}`: two resources that share a JSON:API type are two keys."
+  @spec allowed_index([%{type: String.t(), resource: module(), allowed: [Help.allowed()]}]) :: %{{String.t(), module()} => [Help.allowed()]}
+  def allowed_index(entries), do: Map.new(entries, &{{&1.type, &1.resource}, &1.allowed})
+
+  @doc "Is `spec` one of the routes `/api/help` lists for `actor`, for the same type AND resource? (`nil` when it is not, else the help entry.)"
+  @spec allowed_entry(%{{String.t(), module()} => [Help.allowed()]}, spec()) :: Help.allowed() | nil
   def allowed_entry(allowed, spec) do
-    allowed |> Map.get(spec.type, []) |> Enum.find(&same_route?(&1.route, spec.route))
+    allowed |> Map.get({spec.type, spec.resource}, []) |> Enum.find(&same_route?(&1.route, spec.route))
   end
 
   defp same_route?(a, b), do: a.type == b.type and a.route == b.route and a.relationship == b.relationship and a.action == b.action
@@ -141,8 +145,12 @@ defmodule Samen.AI.Mcp.Tools do
     key = {__MODULE__, router}
     fingerprint = fingerprint(router)
 
-    case :persistent_term.get(key, nil) do
-      {^fingerprint, built} ->
+    case {fingerprint, :persistent_term.get(key, nil)} do
+      {:unfingerprintable, _} ->
+        # nothing says what this term was computed from, so it is never kept: the next call computes it again
+        compute(router)
+
+      {_, {^fingerprint, built}} ->
         {:ok, built}
 
       _stale_or_missing ->
