@@ -43,8 +43,7 @@ Nothing is mounted yet: no endpoint, no protocol change and no host serves these
   A failure answers `forbidden`, `not_found`, `invalid_argument`, `required`, `service_unavailable`, `key_has_no_scopes` or
   `generic` with the fixed hint of `Samen.Api.Help.ErrorHints.hint_text/2`, never a reason or client input.
 - **`Samen.AI.Mcp.Parity.report/3`** compares, per read route, whether the tool is listed, help lists the route, a real JSON:API
-  request is refused, the tool call is refused, and the read under Ash's authorization alone (a test-only entry that skips the
-  help gate) is refused; `mismatches/1` returns the rows that disagree.
+  request is refused, the tool call is refused, and the read under Ash's authorization alone is refused; `mismatches/1` returns the rows that disagree.
 - **Vault-routed values are masked on every plane in a tool.** A read whose Ash context carries `samen_pii_egress: true` makes
   `Samen.Api.PiiResolution` resolve in egress mode (`••••` even for a tenant key over its own organization); a request cannot set
   it. An `:mcp` or `:embed` seal admits only a mask, a forbidden-field marker or `nil` in a vault-routed field and refuses any

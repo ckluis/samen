@@ -153,6 +153,24 @@ defmodule Demo.McpCallGateTest do
     end
   end
 
+  describe "the read without the help gate" do
+    test "RED: with the flag off it answers the fixed refusal and reads nothing; CONTROL: with it on the same call reads the row" do
+      {_org, a} = key(%{"all" => ["read"]})
+      hub = seed(Demo.McpRoute.Hub, %{name: "the hub"})
+      args = %{"id" => hub.id}
+
+      assert {:ok, %{"data" => %{"name" => "the hub"}}} = Call.run_ash_alone_for_test(a, @route, "hub_get", args)
+
+      previous = Application.fetch_env!(:samen_core, :mcp_ash_alone_for_test)
+      Application.put_env(:samen_core, :mcp_ash_alone_for_test, false)
+      on_exit(fn -> Application.put_env(:samen_core, :mcp_ash_alone_for_test, previous) end)
+
+      assert {:error, %{"code" => "forbidden"} = refused} = Call.run_ash_alone_for_test(a, @route, "hub_get", args)
+      assert bytes({:error, refused}) == bytes(Call.run(a, @route, "no_such_tool", args))
+      refute inspect(refused) =~ "the hub"
+    end
+  end
+
   describe "the vocabulary holds only what help can list" do
     test "RED: the read under Ash alone agrees with help for every routed type help can describe; CONTROL: it did read rows" do
       hub = seed(Demo.McpRoute.Hub, %{name: "the hub"})

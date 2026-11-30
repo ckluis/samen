@@ -77,4 +77,37 @@ defmodule Samen.AI.McpCallSourceScanTest do
       assert unauthorized_reads("opts = Elsewhere.read_options()\nAsh.read(query, opts)", "fixture.ex") == []
     end
   end
+
+  describe "the test-only read without the help gate" do
+    @entry :run_ash_alone_for_test
+    @repo Path.expand("../../..", __DIR__)
+    @apps ~w(samen_core samen_web demo driftwood pawchart samen_anthropic)
+
+    # Does the source name the entry anywhere in its syntax tree (a call, a capture, an `apply` atom)?
+    defp mentions?(source, file) do
+      {:ok, ast} = Code.string_to_quoted(source, file: file, columns: false)
+      {_ast, found} = Macro.prewalk(ast, false, fn node, acc -> {node, acc or node == @entry or match?({@entry, _, _}, node)} end)
+      found
+    end
+
+    test "RED: no file under any lib/ calls it, and only its own module names it; CONTROL: the scan sees the definition" do
+      files = for app <- @apps, file <- Path.wildcard(Path.join([@repo, app, "lib", "**", "*.ex"])), do: file
+      assert Enum.any?(files, &String.ends_with?(&1, "ai/mcp/call.ex"))
+
+      named = for file <- files, mentions?(File.read!(file), file), do: Path.relative_to(file, @repo)
+      assert named == ["samen_core/lib/samen/ai/mcp/call.ex"]
+    end
+
+    test "TWIN: the scan finds a call, a capture and an apply atom in a fixture" do
+      for form <- [
+            "Call.run_ash_alone_for_test(a, r, n, args)",
+            "Enum.map(xs, &Call.run_ash_alone_for_test(&1, r, n, a))",
+            "apply(Call, :run_ash_alone_for_test, [a, r, n, args])"
+          ] do
+        assert mentions?(form, "fixture.ex"), "not found: #{form}"
+      end
+
+      refute mentions?("Call.run(a, r, n, args)", "fixture.ex")
+    end
+  end
 end

@@ -68,21 +68,28 @@ defmodule Samen.AI.Mcp.Call do
 
   @doc false
   # TEST-ONLY. The call without the help gate: the tool is found in the vocabulary and read under Ash's own
-  # authorization alone. It exists so a test can prove that Ash's answer and help's answer agree for every routed
-  # type (the parity guard); nothing in `run/5` reaches it, and a caller of `run/5` cannot choose it.
+  # authorization alone, so a test can prove that Ash's answer and help's answer agree for every routed type (the
+  # parity guard). It answers the one fixed refusal unless `config :samen_core, :mcp_ash_alone_for_test, true` is set,
+  # which only a test configuration does; nothing in `run/5` reaches it.
   @spec run_ash_alone_for_test(term(), module(), String.t(), term(), keyword()) :: {:ok, map()} | {:error, error()}
   def run_ash_alone_for_test(actor, router, name, args, opts \\ []) do
     help = Keyword.get(opts, :help, @default_help)
 
+    if Application.get_env(:samen_core, :mcp_ash_alone_for_test, false) == true,
+      do: ash_alone(actor, router, name, args, help),
+      else: failure(:forbidden, actor, help)
+  rescue
+    e ->
+      Failure.report(:mcp_call, nil, e)
+      failure(:service_unavailable, actor, Keyword.get(opts, :help, @default_help))
+  end
+
+  defp ash_alone(actor, router, name, args, help) do
     case Tools.lookup(router, name) do
       {:ok, spec} -> execute(actor, spec, args || %{}, help)
       :not_found -> failure(:forbidden, actor, help)
       {:error, :unavailable} -> failure(:service_unavailable, actor, help)
     end
-  rescue
-    e ->
-      Failure.report(:mcp_call, nil, e)
-      failure(:service_unavailable, actor, Keyword.get(opts, :help, @default_help))
   end
 
   defp survey(actor, router), do: actor |> Help.allowed(router) |> Map.new(&{&1.type, &1.allowed})
