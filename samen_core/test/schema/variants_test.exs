@@ -91,6 +91,24 @@ defmodule Samen.Schema.VariantsTest do
     refute "TRUNCATE" in Introspect.table(repo(), "aud_chain", app_role: Scratch.role())["grants"]
   end
 
+  test "a chain without the truncate guard whose append-only trigger is also disabled is refused, not converged" do
+    q("DROP TRIGGER aud_chain_truncate_tg ON aud_chain")
+    q("DROP FUNCTION aud_chain_refuse_truncate()")
+    q("GRANT TRUNCATE ON aud_chain TO CURRENT_USER")
+    q("ALTER TABLE aud_chain DISABLE TRIGGER aud_chain_append_only_tg")
+    before = Scratch.everything()
+
+    error = assert_raise AdoptionError, fn -> adopt() end
+    assert error.message =~ "aud_chain trigger aud_chain_append_only_tg"
+    assert Scratch.everything() == before
+    refute MapSet.member?(tables(), "samen_schema_version")
+
+    # POSITIVE CONTROL: with the append-only trigger enabled again it is the known variant and converges
+    q("ALTER TABLE aud_chain ENABLE TRIGGER aud_chain_append_only_tg")
+    adopt()
+    assert [[1]] = stamps()
+  end
+
   test "an unknown shape still refuses, naming the differences, and changes nothing" do
     q("ALTER TABLE aqb_query_ledger ADD COLUMN aqb_extra text")
     before = Scratch.everything()

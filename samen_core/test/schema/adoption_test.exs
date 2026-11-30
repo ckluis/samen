@@ -139,6 +139,19 @@ defmodule Samen.Schema.AdoptionTest do
     assert [[1]] = stamps()
   end
 
+  test "a rewrite rule on a kernel table is not adopted: it can turn a write into nothing" do
+    q("CREATE RULE aud_chain_swallow AS ON INSERT TO aud_chain DO INSTEAD NOTHING")
+
+    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
+    assert error.message =~ "aud_chain rule aud_chain_swallow"
+    refute MapSet.member?(Samen.Schema.Introspect.table_names(repo()), "samen_schema_version")
+
+    # POSITIVE CONTROL: the rule dropped, the same delegate adopts
+    q("DROP RULE aud_chain_swallow ON aud_chain")
+    adopt()
+    assert [[1]] = stamps()
+  end
+
   # the append-only function as the framework defines it, re-created by hand in `schema` with the given body lines
   defp redefine_function(schema, body) do
     q("CREATE SCHEMA IF NOT EXISTS #{schema}")

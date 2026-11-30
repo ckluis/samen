@@ -219,6 +219,18 @@ defmodule Samen.Schema.Introspect do
   end
 
   @doc """
+  The rewrite rules defined on `name` (`%{rule name => definition}`, from `pg_rules`). A kernel table has none: a rule can
+  turn a write into nothing or into another statement without any trigger or privilege seeing it.
+  """
+  @spec rules(module(), String.t()) :: %{String.t() => String.t()}
+  def rules(repo, name) do
+    %{rows: rows} =
+      repo.query!("SELECT rulename, definition FROM pg_rules WHERE schemaname = current_schema() AND tablename = $1 ORDER BY rulename", [name])
+
+    Map.new(rows, fn [rule, definition] -> {rule, strip_schema(repo, definition)} end)
+  end
+
+  @doc """
   The privileges of an ACL as the shape records them: the fixed set (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`,
   `REFERENCES`, `TRIGGER`), sorted, without duplicates. A privilege a newer Postgres adds to the owner's defaults (`MAINTAIN`,
   Postgres 17) is not part of a shape, so a snapshot reads the same on every supported server.

@@ -111,7 +111,7 @@ defmodule Samen.OperatorPlane.Migration do
   hosts that split `up/0`/`down/0` should call `drop_aud_chain/1` in `down/0`.
 
   Requires `import Ecto.Migration` in scope (a host migration `use Ecto.Migration`
-  provides it). Raises a clear error if `app_role` is not a plain identifier — an
+  provides it). Raises a clear error if `app_role` is not an unquoted lowercase identifier — an
   interpolated role name is a (developer-controlled) SQL-injection surface we hard
   gate anyway.
   """
@@ -371,18 +371,19 @@ defmodule Samen.OperatorPlane.Migration do
   defp exec1(sql), do: apply(Ecto.Migration, :execute, [sql])
 
   # A Postgres role name is a developer-controlled identifier, never user input,
-  # but it is interpolated into REVOKE/GRANT DDL — so we hard-gate it to a plain
-  # identifier (letters, digits, underscore; optionally double-quoted) and refuse
-  # anything else. Fail closed: an odd role name aborts the migration rather than
-  # emitting injectable DDL.
+  # but it is interpolated into REVOKE/GRANT DDL — so we hard-gate it to an unquoted
+  # lowercase identifier (a-z, digits, underscore) and refuse anything else. Postgres
+  # folds an unquoted name to lowercase, so a mixed-case or quoted name would revoke
+  # from a DIFFERENT role than the one the app connects as. Fail closed: an odd role
+  # name aborts the migration rather than emitting injectable or misdirected DDL.
   defp safe_role!(role) do
-    if Regex.match?(~r/\A"?[a-zA-Z_][a-zA-Z0-9_]*"?\z/, role) do
+    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, role) do
       role
     else
       raise ArgumentError,
             "unsafe Postgres role name for aud_chain REVOKE/GRANT: #{inspect(role)} " <>
-              "(must match /^\"?[a-zA-Z_][a-zA-Z0-9_]*\"?$/). The role is interpolated " <>
-              "into DDL; refusing to emit an injectable migration."
+              "(must match /^[a-z_][a-z0-9_]*$/: lowercase, unquoted). The role is interpolated " <>
+              "into DDL; refusing to emit an injectable or misdirected migration."
     end
   end
 end

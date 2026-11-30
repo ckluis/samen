@@ -3,7 +3,7 @@ defmodule Samen.Schema.Diff do
   Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
   `compare(expected, actual)` returns `[]` when they match. Each difference is
   `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
-  `:trigger`, `:persistence`, `:rls`, `:grants`, and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   a table the snapshot does not know is not this module's business.
   """
 

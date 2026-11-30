@@ -1,0 +1,21 @@
+# SABOTAGE: Rolling the kernel schema back drops the version table although another component still has a 
+#   row in it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: rolling the delegate back removes this component's row and leaves the version table while another component has one
+diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
+index 8d63442f..ba81440d 100644
+--- a/samen_core/lib/samen/schema/v01.ex
++++ b/samen_core/lib/samen/schema/v01.ex
+@@ -150,7 +150,8 @@ defmodule Samen.Schema.V01 do
+     for {group, _tables} <- Enum.reverse(created), do: drop(group, ctx)
+ 
+     # this component's row goes; the table goes only when no other component's row is left in it
+-    for sql <- Version.remove_sql(ctx.component), do: Ecto.Migration.execute(sql)
++    Ecto.Migration.execute("DELETE FROM #{Version.table()} WHERE sch_component = '#{ctx.component}'")
++    Ecto.Migration.execute("DROP TABLE IF EXISTS #{Version.table()}")
+     :ok
+   end
+ 

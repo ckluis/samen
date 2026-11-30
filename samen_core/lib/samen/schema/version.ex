@@ -41,6 +41,18 @@ defmodule Samen.Schema.Version do
     """
   end
 
+  @doc """
+  The statements that take `component` out of the version table: delete its row, then drop the table only when no other
+  component's row remains (a DO block, so the check runs when the statement does).
+  """
+  @spec remove_sql(String.t()) :: [String.t()]
+  def remove_sql(component) when is_binary(component) do
+    [
+      "DELETE FROM #{@table} WHERE sch_component = #{literal(component)}",
+      "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM #{@table}) THEN DROP TABLE #{@table}; END IF; END $$"
+    ]
+  end
+
   @doc "The statement that records `component` at `version` (an upsert; `component` and `release` are quoted literals)."
   @spec stamp_sql(String.t(), non_neg_integer(), String.t()) :: String.t()
   def stamp_sql(component, version, release)

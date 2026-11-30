@@ -113,6 +113,17 @@ defmodule Samen.Schema.RollbackTest do
       :ok
     end
 
+    test "rolling the delegate back removes this component's row and leaves the version table while another component has one" do
+      up()
+      q("INSERT INTO samen_schema_version (sch_component, sch_version, sch_release) VALUES ('other', 3, '9.9.9')")
+
+      down()
+
+      assert MapSet.member?(tables(), "samen_schema_version")
+      assert [["other", 3]] = q("SELECT sch_component, sch_version FROM samen_schema_version")
+      refute Enum.any?(V01.tables() -- ["samen_schema_version"], &MapSet.member?(tables(), &1))
+    end
+
     test "rollback on empty tables drops them all, and the version table" do
       up()
       assert Enum.all?(V01.tables(), &MapSet.member?(tables(), &1))

@@ -49,7 +49,7 @@ defmodule Samen.Schema.Adopt do
       present == tables ->
         expected = Map.take(Snapshot.load!(ctx.version), tables)
         actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
-        differences = Diff.compare(expected, actual) ++ effective_rule(ctx, expected)
+        differences = found_differences(ctx, tables, expected, actual)
 
         cond do
           differences == [] -> {:adopt, report(ctx, expected)}
@@ -105,7 +105,7 @@ defmodule Samen.Schema.Adopt do
     expected = Map.take(Snapshot.load!(ctx.version), tables)
     actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
 
-    case Diff.compare(expected, actual) ++ effective_rule(ctx, expected) do
+    case found_differences(ctx, tables, expected, actual) do
       [] ->
         :ok
 
@@ -113,6 +113,17 @@ defmodule Samen.Schema.Adopt do
         raise AdoptionError,
           context: Enum.join(tables, ", ") <> " (the known variant #{variant.name} was converged, and the result still differs)",
           differences: remaining
+    end
+  end
+
+  defp found_differences(ctx, tables, expected, actual),
+    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+
+  # A kernel table has no rewrite rule: a rule can turn an INSERT, UPDATE or DELETE into nothing (or into another statement)
+  # with no trigger and no privilege to show for it, so any rule on one is refused.
+  defp rewrite_rules(ctx, tables) do
+    for table <- tables, {rule, definition} <- Introspect.rules(ctx.repo, table) do
+      %{table: table, kind: :rule, name: rule, expected: :absent, actual: definition}
     end
   end
 

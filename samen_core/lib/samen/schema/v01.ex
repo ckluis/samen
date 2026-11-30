@@ -149,8 +149,8 @@ defmodule Samen.Schema.V01 do
 
     for {group, _tables} <- Enum.reverse(created), do: drop(group, ctx)
 
-    Ecto.Migration.execute("DELETE FROM #{Version.table()} WHERE sch_component = '#{ctx.component}'")
-    Ecto.Migration.execute("DROP TABLE IF EXISTS #{Version.table()}")
+    # this component's row goes; the table goes only when no other component's row is left in it
+    for sql <- Version.remove_sql(ctx.component), do: Ecto.Migration.execute(sql)
     :ok
   end
 

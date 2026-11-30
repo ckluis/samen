@@ -235,11 +235,18 @@ defmodule Samen.OperatorPlaneMigrationTest do
       end
     end
 
-    test "a plain and a double-quoted role name are accepted by the gate" do
+    test "create_aud_chain REFUSES a role name the DDL would fold to another role (mixed case, double-quoted)" do
+      for role <- ["AppRole", ~s("MixedCaseRole"), ~s("app_role")] do
+        assert_raise ArgumentError, ~r/unsafe Postgres role name/, fn -> OpMig.create_aud_chain(role) end
+        assert_raise ArgumentError, ~r/unsafe Postgres role name/, fn -> OpMig.drop_aud_chain(role) end
+      end
+    end
+
+    test "a plain lowercase role name is accepted by the gate" do
       # These pass the gate but then call Ecto.Migration.execute outside a migration
       # runtime, so they raise a DIFFERENT error (not the ArgumentError). The point
       # is only that the gate itself does NOT reject a legitimate role.
-      for role <- ["clank", "app_role", ~s("MixedCaseRole")] do
+      for role <- ["clank", "app_role", "app_2"] do
         err =
           try do
             OpMig.create_aud_chain(role)
