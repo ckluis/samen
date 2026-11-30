@@ -160,5 +160,71 @@ defmodule Samen.Schema.RollbackTest do
       assert [[1]] = q("SELECT count(*) FROM aud_chain")
       assert [[1]] = q("SELECT sch_version FROM samen_schema_version")
     end
+
+    test "a consented drop of tables that held rows says which tables it removed" do
+      up()
+      suspension_row()
+      System.put_env(@consent, "1")
+
+      log = ExUnit.CaptureLog.capture_log([level: :warning], fn -> down() end)
+
+      assert log =~ "[warning]"
+      assert log =~ "osp_operator_suspension"
+      refute MapSet.member?(tables(), "osp_operator_suspension")
+    end
+
+    test "the emptiness check holds an exclusive lock on each table it inspects, so a row cannot arrive between the check and the drop" do
+      up()
+      groups = [suspension: ["osp_operator_suspension"]]
+
+      assert {:ok, modes} =
+               repo().transaction(fn ->
+                 Samen.Schema.Rollback.created!(created_ctx(), groups)
+
+                 q("SELECT mode FROM pg_locks WHERE relation = 'osp_operator_suspension'::regclass AND pid = pg_backend_pid() AND granted")
+                 |> Enum.map(&hd/1)
+               end)
+
+      assert "AccessExclusiveLock" in modes
+    end
+
+    test "rows that row-level security hides from the rolling-back role are not read as an empty table" do
+      up()
+      suspension_row()
+      role = "rollback_rls_#{:rand.uniform(1_000_000)}"
+      q("CREATE ROLE #{role} NOLOGIN")
+      q("GRANT USAGE ON SCHEMA public TO #{role}")
+      on_exit(fn -> repo().query!("DROP OWNED BY #{role}") && repo().query!("DROP ROLE IF EXISTS #{role}") end)
+      q("ALTER TABLE osp_operator_suspension OWNER TO #{role}")
+      q("ALTER TABLE osp_operator_suspension ENABLE ROW LEVEL SECURITY")
+      q("ALTER TABLE osp_operator_suspension FORCE ROW LEVEL SECURITY")
+      q("CREATE POLICY hide_everything ON osp_operator_suspension USING (false)")
+
+      # POSITIVE CONTROL: as this role the policy hides the row, which is the blind spot
+      assert {:ok, [[false]]} =
+               repo().transaction(fn ->
+                 q("SET LOCAL ROLE #{role}")
+                 q("SELECT EXISTS (SELECT 1 FROM osp_operator_suspension)")
+               end)
+
+      # the check refuses to answer rather than reporting the table empty
+      assert_raise Postgrex.Error, ~r/row-level security/, fn ->
+        repo().transaction(fn ->
+          q("SET LOCAL ROLE #{role}")
+          Samen.Schema.Rollback.created!(created_ctx(), suspension: ["osp_operator_suspension"])
+        end)
+      end
+    end
+  end
+
+  defp created_ctx do
+    %Samen.Schema.Ctx{
+      repo: repo(),
+      caller: __MODULE__,
+      component: "samen",
+      version: 1,
+      existing: tables(),
+      groups: %{"suspension" => "created"}
+    }
   end
 end

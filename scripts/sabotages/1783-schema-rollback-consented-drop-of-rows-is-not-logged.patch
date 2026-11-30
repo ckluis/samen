@@ -1,0 +1,20 @@
+# SABOTAGE: A consented rollback drops tables that held rows and leaves no record of which
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: a consented drop of tables that held rows says which tables it removed
+diff --git a/samen_core/lib/samen/schema/rollback.ex b/samen_core/lib/samen/schema/rollback.ex
+index 8925cf11..6064d63f 100644
+--- a/samen_core/lib/samen/schema/rollback.ex
++++ b/samen_core/lib/samen/schema/rollback.ex
+@@ -47,8 +47,7 @@ defmodule Samen.Schema.Rollback do
+               "(consent is never read from the migration file)."
+ 
+       true ->
+-        if held != [],
+-          do: Logger.warning("[Samen.Schema] rolling back drops tables that held rows (consent: #{@consent}=1): #{Enum.join(held, ", ")}")
++        _ = Logger
+ 
+         created
+     end

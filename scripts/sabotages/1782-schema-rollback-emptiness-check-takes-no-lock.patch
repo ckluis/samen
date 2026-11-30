@@ -1,0 +1,20 @@
+# SABOTAGE: Rolling the kernel schema back checks a table for rows without locking it, so a row can arrive 
+#   before the drop
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: the emptiness check holds an exclusive lock on each table it inspects
+diff --git a/samen_core/lib/samen/schema/rollback.ex b/samen_core/lib/samen/schema/rollback.ex
+index 8925cf11..dd342efd 100644
+--- a/samen_core/lib/samen/schema/rollback.ex
++++ b/samen_core/lib/samen/schema/rollback.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Schema.Rollback do
+ 
+     if tables != [] do
+       ctx.repo.query!("SET LOCAL row_security = off")
+-      for table <- tables, do: ctx.repo.query!("LOCK TABLE #{table} IN ACCESS EXCLUSIVE MODE")
++      _ = tables
+     end
+ 
+     :ok
