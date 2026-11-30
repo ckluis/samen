@@ -23,6 +23,7 @@ defmodule Demo.McpRoute.Domain do
     resource(Demo.McpRoute.Part)
     resource(Demo.McpRoute.Raised)
     resource(Demo.McpRoute.Hub)
+    resource(Demo.McpRoute.Ticket)
     resource(Demo.McpRoute.Counting)
     resource(Demo.McpRoute.Dated)
     resource(Demo.McpRoute.Paged)
@@ -185,6 +186,56 @@ defmodule Demo.McpRoute.Hub do
     has_many(:untyped_things, Demo.McpRoute.Untyped, public?: true, destination_attribute: :hub_id)
     has_many(:raised_things, Demo.McpRoute.Raised, public?: true, destination_attribute: :hub_id)
     has_many(:parts, Demo.McpRoute.Part, public?: true, destination_attribute: :hub_id)
+  end
+
+  actions do
+    defaults([:read])
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule Demo.McpRoute.Ticket do
+  @moduledoc """
+  A resource with a related and a relationship route to `Demo.Crm.Contact`, a real resource with vault-routed fields and
+  an organization scope: the destination path of a generated tool is exercised against PII.
+  """
+  use Ash.Resource,
+    domain: Demo.McpRoute.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Demo.HelpFixture.Ext, AshJsonApi.Resource]
+
+  ets do
+    private?(false)
+  end
+
+  json_api do
+    type("ticket")
+
+    routes do
+      base("/tickets")
+      index(:read)
+      get(:read)
+      related(:contact, :read)
+      relationship(:contact, :read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:name, :string, public?: true)
+  end
+
+  relationships do
+    belongs_to :contact, Demo.Crm.Contact do
+      public?(true)
+      attribute_type(:uuid)
+    end
   end
 
   actions do

@@ -171,11 +171,18 @@ defmodule Samen.AI.Mcp.Call do
   defp dest_query(dest, rel, actor, pk, cursor, limit) do
     action = rel.read_action || Ash.Resource.Info.primary_action!(dest, :read).name
 
-    dest
-    |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
-    |> select_for(dest, pk)
-    |> order_and_page(pk, cursor, limit)
+    query =
+      dest
+      |> Ash.Query.for_read(action, %{}, query_opts(dest, actor))
+      |> select_for(dest, pk)
+
+    # A to-one relationship has at most one row: nothing to limit or sort (a per-parent limit needs a lateral join the
+    # destination's data layer may not have); the cursor still means "after that row".
+    if rel.cardinality == :one, do: {:ok, after_cursor(query, pk, cursor)}, else: order_and_page(query, pk, cursor, limit)
   end
+
+  defp after_cursor(query, _pk, nil), do: query
+  defp after_cursor(query, pk, cursor), do: Ash.Query.do_filter(query, [{pk.name, [greater_than: cursor]}])
 
   defp read_page(actor, spec, args, pk, cursor, limit) do
     with {:ok, query} <- order_and_page(base_query(spec.resource, spec, actor, args), pk, cursor, limit) do

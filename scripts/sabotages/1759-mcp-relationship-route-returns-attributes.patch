@@ -1,0 +1,20 @@
+# SABOTAGE: A generated MCP relationship route returns the destination's attributes instead of identifiers 
+#   only
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_related_test.exs
+# MUST_FAIL: RED: it returns identifiers and nothing else
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 9b9272ba..1d3f14a5 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -159,7 +159,7 @@ defmodule Samen.AI.Mcp.Call do
+ 
+         row ->
+           rows = row |> Map.get(rel.name) |> List.wrap()
+-          project_fun = if spec.route.type == :relationship, do: &identifiers(&1, dest), else: &project(&1, dest, actor)
++          project_fun = if spec.route.type == :relationship_never, do: &identifiers(&1, dest), else: &project(&1, dest, actor)
+           page(rows, limit, dest_pk, project_fun)
+       end
+     else
