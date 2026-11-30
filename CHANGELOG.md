@@ -14,6 +14,35 @@ All notable changes to Samen are recorded here. The format follows
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
+### Added: one framework-owned, versioned kernel schema (ADR-055)
+
+- **A generated app gets every kernel table through one delegate migration.** `mix samen.gen.app` emits
+  `priv/repo/migrations/20260705120000_samen_kernel.exs`, two lines calling `Samen.Schema.up/2`, which creates the operator-suspension
+  flag (`osp_operator_suspension`), the tamper-evident audit chain (`aud_chain`), the aggregate query ledger (`aqb_query_ledger`),
+  the break-glass ledgers (`brl_reveal_ledger`, `brc_break_glass_anchor`), impersonation sessions (`imp_impersonation_session`),
+  the webhook event store (`whk_event`), the deliverability tables (`dlv_email_event`, `dlv_suppression`) and the version table
+  `samen_schema_version`. The version is stamped in the same transaction as the DDL it records.
+- **Reveal and the audit chain work in a generated app.** After a grant is approved `Samen.Reveal.reveal/5` returns the
+  plaintext, `Samen.AuditChain.verify_chain/2` verifies the org's chain and `reveal_events_for_org/2` lists the grant. The
+  generated-app flagship probe proves it end to end in the app's own database: a denied reveal before the grant, the plaintext
+  after approve, a verified chain, and a denied reveal again after revoke.
+- **The delegate adopts existing tables.** On a database built by the old copied migrations (demo, driftwood, pawchart and the
+  samen_web and samen_core test hosts are tested) it creates what is missing, leaves equal tables alone and stamps the version,
+  and where a kernel table exists but differs it raises `Samen.Schema.AdoptionError` listing every difference, changing and
+  stamping nothing. A released step is never edited; rolling back to version 0 needs `allow_data_loss: true`.
+- **`Samen.Reveal.reveal/5` uses the configured vault repo** (`config :samen_core, :vault_repo`) when `:repo` is not passed, and
+  answers `{:error, :not_configured}` when neither exists.
+- **A missing `aud_chain` is an error from the audit writer**: `Samen.AuditChain.Writer.write/2` returns
+  `{:error, :audit_chain_unavailable}`, writes nothing and reports `audit_chain_absent` (value-free), instead of landing an
+  unchained event as a success.
+- **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define is created by the `samen` schema
+  component, or is a substrate table, a suite table (joins the component later) or listed optional with its behaviour when absent.
+- The DDL of the suspension flag, break-glass ledgers, impersonation sessions and query ledger has framework modules
+  (`Samen.BreakGlass.Migration`, `Samen.Impersonation.Migration`, `Samen.Aggregate.QueryLedgerMigration`,
+  `Samen.OperatorPlane.Migration.create_operator_suspension/0`), as the audit chain, webhooks and deliverability already had.
+
+Upgrade: an existing generated app adds the kernel delegate, [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step C11.
+
 ### Added: the building blocks of MCP tools generated per caller
 
 Nothing is mounted yet: no endpoint, no protocol change and no host serves these tools. The pieces exist and are tested.

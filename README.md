@@ -112,7 +112,7 @@ Two apps are the substrate; three are proof; one command spins up new ones.
   call at roughly zero authored LOC.
 
 The full design story lives in [index.html](index.html) (open it in
-a browser) and in the <!--count:adrs-->55<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
+a browser) and in the <!--count:adrs-->56<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
 [docs/adr/README.md](docs/adr/README.md), with each decision's status; the count is generated). New to the
 vocabulary (plane, scope, mount, vault class, catalog, sabotage, …)? Read the
 [glossary](docs/concepts/glossary.md); the full docs map is [docs/README.md](docs/README.md).

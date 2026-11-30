@@ -450,6 +450,40 @@ Find it: `rg -n 'Samen.AI.Domain' config lib`
 Why: the rows are the record of a model call a host keeps after its telemetry sink rotates. If skipped: no row is stored, and nothing
 else changes. (CHANGELOG: "Added: model-call traces")
 
+### C11. The kernel schema delegate (every generated app)
+
+A generated app now gets the kernel tables the framework code reads from one migration that calls the framework's versioned schema
+(ADR-055). An app generated before that has none of `osp_operator_suspension`, `aud_chain`, `aqb_query_ledger`,
+`brl_reveal_ledger`, `brc_break_glass_anchor`, `imp_impersonation_session`, `whk_event`, `dlv_email_event` and `dlv_suppression`
+unless you copied their migrations by hand. Add the delegate. It creates the missing tables, leaves the ones that already match,
+and stops with the differences listed when one exists but differs.
+
+1. Add `priv/repo/migrations/20261201100020_samen_kernel.exs` (a version later than your newest migration; the generator's own
+   file uses `20260705120000`):
+
+       defmodule <App>.Repo.Migrations.SamenKernel do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<app>, repo: <App>.Repo)
+
+         def down,
+           do: Samen.Schema.down(__MODULE__, version: 0, allow_data_loss: true, otp_app: :<app>, repo: <App>.Repo)
+       end
+
+   Do not set `@disable_ddl_transaction true`: the version stamp must commit with the DDL, and the delegate refuses otherwise.
+2. The audit chain's `REVOKE UPDATE, DELETE` names your app's database role. It comes from `config :<app>, :aud_event_app_role,
+   "<role>"` when set, else the repo's configured `:username`; with neither the migration stops. Production sets the knob.
+3. Run `mix ecto.migrate`. A database where a kernel table exists but differs stops with `Samen.Schema.AdoptionError` and a list such as
+   `aqb_query_ledger column aqb_read_at: expected ... found ...`; nothing is changed or stamped. Fix the table to match (or tell
+   us why it differs) and run again. A group of tables of which only some exist is refused the same way, naming the absent ones.
+4. Check: `select sch_component, sch_version, sch_release from samen_schema_version` returns `samen | 1 | <release>`.
+
+Find the gap: `psql "$DATABASE_URL" -c "\dt aud_chain osp_operator_suspension"`.
+
+Why: without the suspension table every reveal is denied (the check fails closed); without `aud_chain` an audited write now returns
+`{:error, :audit_chain_unavailable}` and `Samen.AuditChain.verify_chain/2` raises. If skipped: reveals fail and audited writes are
+refused. (CHANGELOG: "Added: one framework-owned, versioned kernel schema (ADR-055)")
+
 ## D. Code changes
 
 ### D1. Mount `Samen.Web.SecureHeaders`
@@ -972,7 +1006,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed.
+**Not run by the upgrade test:** C11 (the kernel schema delegate) and D18. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
