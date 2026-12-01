@@ -87,6 +87,7 @@ defmodule Demo.McpRoute.Part do
   end
 
   json_api do
+    derive_filter?(false)
     type("part")
 
     routes do
@@ -125,6 +126,7 @@ defmodule Demo.McpRoute.Raised do
   end
 
   json_api do
+    derive_filter?(false)
     type("raised")
 
     routes do
@@ -163,6 +165,7 @@ defmodule Demo.McpRoute.Hub do
   end
 
   json_api do
+    derive_filter?(false)
     type("hub")
 
     routes do
@@ -215,6 +218,7 @@ defmodule Demo.McpRoute.Ticket do
   end
 
   json_api do
+    derive_filter?(false)
     type("ticket")
 
     routes do
@@ -262,6 +266,7 @@ defmodule Demo.McpRoute.Counting do
   end
 
   json_api do
+    derive_filter?(false)
     type("counting")
 
     routes do
@@ -300,6 +305,7 @@ defmodule Demo.McpRoute.Dated do
   end
 
   json_api do
+    derive_filter?(false)
     type("dated")
 
     routes do
@@ -342,6 +348,7 @@ defmodule Demo.McpRoute.Paged do
   end
 
   json_api do
+    derive_filter?(false)
     type("paged")
 
     routes do
@@ -382,6 +389,7 @@ defmodule Demo.McpRoute.Capped do
   end
 
   json_api do
+    derive_filter?(false)
     type("capped")
 
     routes do
@@ -423,6 +431,7 @@ defmodule Demo.McpRoute.Limited do
   end
 
   json_api do
+    derive_filter?(false)
     type("limited")
 
     routes do
@@ -464,6 +473,7 @@ defmodule Demo.McpRoute.Sneaky do
   end
 
   json_api do
+    derive_filter?(false)
     type("sneaky")
 
     routes do
@@ -504,6 +514,7 @@ defmodule Demo.McpRoute.Wire do
   end
 
   json_api do
+    derive_filter?(false)
     type("wire")
 
     routes do
@@ -547,6 +558,7 @@ defmodule Demo.McpRoute.Opaque do
   end
 
   json_api do
+    derive_filter?(false)
     type("opaque")
 
     routes do
@@ -584,6 +596,7 @@ defmodule Demo.McpRoute.Guarded do
   end
 
   json_api do
+    derive_filter?(false)
     type("guarded")
 
     routes do
@@ -633,6 +646,7 @@ defmodule Demo.McpRoute.Collide do
   end
 
   json_api do
+    derive_filter?(false)
     type("collide")
 
     routes do
@@ -673,6 +687,7 @@ defmodule Demo.McpRoute.Dashed do
   end
 
   json_api do
+    derive_filter?(false)
     type("line-item")
 
     routes do
@@ -710,6 +725,7 @@ defmodule Demo.McpRoute.Longname do
   end
 
   json_api do
+    derive_filter?(false)
     type("this_type_is_far_too_long_to_make_a_tool_name_within_sixty_four_characters")
 
     routes do
@@ -747,6 +763,7 @@ defmodule Demo.McpRoute.Twice do
   end
 
   json_api do
+    derive_filter?(false)
     type("twice")
 
     routes do
@@ -789,6 +806,7 @@ defmodule Demo.McpRoute.Tenanted do
   end
 
   json_api do
+    derive_filter?(false)
     type("tenanted")
 
     routes do
@@ -833,6 +851,7 @@ defmodule Demo.McpRoute.OtherTenant do
   end
 
   json_api do
+    derive_filter?(false)
     type("other_tenant")
 
     routes do
@@ -877,6 +896,7 @@ defmodule Demo.McpRoute.ContextTenant do
   end
 
   json_api do
+    derive_filter?(false)
     type("context_tenant")
 
     routes do
@@ -935,11 +955,13 @@ defmodule Demo.McpToken.Coded do
   end
 
   json_api do
+    derive_filter?(false)
     type("coded")
 
     routes do
       base("/coded")
       index(:read)
+      get(:read)
     end
   end
 
@@ -989,6 +1011,7 @@ defmodule Demo.McpText.Described do
   end
 
   json_api do
+    derive_filter?(false)
     type("described")
 
     routes do

@@ -11,6 +11,25 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a vault-routed field is never a sort or filter key
+
+Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter keys.
+Every `pii_attribute` is now `sortable?: false` and `filterable?: false`, so Ash refuses it as a sort key (`Ash.Query.sort/2`,
+`sort_input/2`, `distinct/2`, a relationship-path or expression sort) and as a filter key (`filter/2`, `filter_input/2`, a
+relationship path). On the API a request that names one answers `400` with `code: "invalid_sort"` or `"invalid_filter"` and a
+fixed message that names neither the field nor the value.
+
+- A public aggregate over a vault-routed field, and a public expression calculation that references one, must declare
+  `sortable? false` and `filterable? false` (`Samen.Verifiers.VaultDerivedUnsortable`).
+- A resource exposed over JSON:API must declare `derive_filter?(false)` in its `json_api` block (`Samen.Transformers.ApiKeyScopePolicy`
+  raises otherwise); the Identity mount, the generated app and the reference verticals declare it.
+- `Samen.Api.CursorGuard`, a read preparation added to every JSON:API resource, refuses a page whose pagination cursor holds a
+  `%Samen.Masked{}` or a string in the vault-token grammar, in both cursor formats.
+- `Samen.MaskingCase.refute_token_in_cursors!/1` and `assert_cursor_leak_detected!/1` check the pagination links of a JSON:API body.
+- The generated app's `test/record_api_test.exs` gains the sort and filter tests.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) D19.
+
 ### Fixed: a revoked reveal grant is recorded in its organisation's audit chain
 
 Revoking a reveal grant (`Samen.Reveal.Grants.revoke/2`) and the automatic expiry at the end of its window now write

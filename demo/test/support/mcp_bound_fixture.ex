@@ -31,6 +31,7 @@ defmodule Demo.McpBound.Counted do
   end
 
   json_api do
+    derive_filter?(false)
     type("counted")
 
     routes do
@@ -72,6 +73,7 @@ defmodule Demo.McpBound.Row do
   end
 
   json_api do
+    derive_filter?(false)
     type("bound_row")
 
     routes do
@@ -111,6 +113,7 @@ defmodule Demo.McpBound.Owner do
   end
 
   json_api do
+    derive_filter?(false)
     type("bound_owner")
 
     routes do

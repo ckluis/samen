@@ -11,6 +11,11 @@ defmodule Acme.RecordApiTest do
       ABSENT from every payload, even via `?fields=`; positive controls prove the
       allowlisted fields DO appear (absence is a real omission, not an empty payload).
 
+    * SORT AND FILTER KEYS — lists sort and filter by fields stored in clear; the vault
+      field `secret` is never a sort or filter key (`sortable?: false`, `filterable?: false`),
+      a `?sort=` that names it answers 400 `invalid_sort`, and a `?filter[secret]` never
+      narrows the rows; a field stored in clear sorts.
+
   Anti-tautology posture: the pagination tests seed MORE rows than the probed limit,
   so "bounded"/"clamped" hold over a genuinely larger dataset.
   """
@@ -148,6 +153,48 @@ defmodule Acme.RecordApiTest do
       end
 
       refute conn.resp_body =~ secret, "the vault plaintext leaked via ?fields="
+    end
+  end
+
+  describe "sort and filter keys" do
+    setup do
+      org = mk_org()
+      for name <- ["Charlie", "Alpha", "Bravo"], do: mk_record(org, %{name: name})
+      {raw, _key} = mk_api_key(org, plane: :tenant)
+      {:ok, key: raw}
+    end
+
+    test "the vault field is neither sortable nor filterable, and a field stored in clear is both" do
+      secret = Ash.Resource.Info.attribute(Acme.Vertical.Record, :secret)
+      assert secret.sortable? == false
+      assert secret.filterable? == false
+
+      name = Ash.Resource.Info.attribute(Acme.Vertical.Record, :name)
+      assert name.sortable?
+      assert name.filterable?
+
+      assert Acme.Vertical.Record |> Ash.Query.sort(secret: :asc) |> Map.fetch!(:errors) != []
+    end
+
+    test "a ?sort= that names the vault field answers 400 invalid_sort", %{key: key} do
+      for sort <- ["secret", "-secret", "name,secret"] do
+        conn = api_get("/records?page[limit]=2&sort=#{sort}", key)
+        assert conn.status == 400, "sort=#{sort} answered #{conn.status}"
+        assert %{"errors" => [%{"code" => "invalid_sort"}]} = json(conn)
+        refute Map.has_key?(json(conn), "links")
+      end
+    end
+
+    test "a field stored in clear sorts (positive control)", %{key: key} do
+      conn = api_get("/records?sort=name", key)
+      assert conn.status == 200
+      assert Enum.map(json(conn)["data"], & &1["attributes"]["name"]) == ["Alpha", "Bravo", "Charlie"]
+    end
+
+    test "a ?filter[secret] never narrows the rows", %{key: key} do
+      conn = api_get("/records?filter[secret][is_nil]=true", key)
+      assert conn.status == 200
+      assert length(json(conn)["data"]) == 3
     end
   end
 end

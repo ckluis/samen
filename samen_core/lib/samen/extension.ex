@@ -193,6 +193,9 @@ defmodule Samen.Extension do
       # layer (the TntBoundary precedent: a Spark verifier reliably aborts a
       # `use Samen.Resource` build). Inert unless `embeddable` is non-empty AND names a
       # 🔒 field, so it is a no-op for every existing resource.
-      Samen.Verifiers.EmbeddableNoPii
+      Samen.Verifiers.EmbeddableNoPii,
+      # Lists sort and filter by fields stored in clear: a public aggregate or expression calculation over a vault-routed
+      # field declares `sortable? false` and `filterable? false`, or the resource FAILS COMPILE.
+      Samen.Verifiers.VaultDerivedUnsortable
     ]
 end

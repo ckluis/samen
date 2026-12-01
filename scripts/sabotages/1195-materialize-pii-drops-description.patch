@@ -6,13 +6,13 @@
 # TEST_FILES: test/catalog_meaning_reader_test.exs
 # MUST_FAIL: pii_attribute description reaches the materialized attribute
 diff --git a/samen_core/lib/samen/transformers/materialize_pii.ex b/samen_core/lib/samen/transformers/materialize_pii.ex
-index d3945e4a..c47093e2 100644
+index f97f54c8..79df03dd 100644
 --- a/samen_core/lib/samen/transformers/materialize_pii.ex
 +++ b/samen_core/lib/samen/transformers/materialize_pii.ex
-@@ -146,7 +146,6 @@ defmodule Samen.Transformers.MaterializePii do
-       public?: true,
-       writable?: true,
-       sensitive?: true,
+@@ -150,7 +150,6 @@ defmodule Samen.Transformers.MaterializePii do
+       # never a sort or filter key (Ash refuses it everywhere a sort or filter is built).
+       sortable?: false,
+       filterable?: false,
 -      description: pii_attr.description,
        constraints: []
      }

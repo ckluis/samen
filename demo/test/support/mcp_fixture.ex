@@ -42,6 +42,7 @@ defmodule Demo.McpFixture.Odd do
   end
 
   json_api do
+    derive_filter?(false)
     type("odd")
 
     routes do
@@ -82,6 +83,7 @@ defmodule Demo.McpFixture.Failing do
   end
 
   json_api do
+    derive_filter?(false)
     type("failing")
 
     routes do
@@ -123,6 +125,7 @@ defmodule Demo.McpFixture.Fine do
   end
 
   json_api do
+    derive_filter?(false)
     type("fine")
 
     routes do

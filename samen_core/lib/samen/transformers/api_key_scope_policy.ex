@@ -16,8 +16,14 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
   those policies allow. It is the first policy, so a `bypass` the resource declares after it cannot skip it. A
   resource not exposed over JSON:API is untouched.
 
+  It also adds `Samen.Api.CursorGuard` to such a resource, as a read preparation: a page whose pagination cursor would
+  carry a vault-routed value is refused.
+
   The resource must use `Ash.Policy.Authorizer`: an exposed resource without one would serve a key's request
   with no policy at all, so compilation raises instead.
+
+  The resource must also declare `derive_filter?(false)` in its `json_api` block: lists filter by fields stored in
+  clear, and the filter parameters of its routes are then an explicit choice instead of every public attribute.
   """
   use Spark.Dsl.Transformer
 
@@ -42,6 +48,7 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
               "an API key's scopes are enforced by a policy, and a resource with no policies would serve its requests unchecked"
       end
 
+      check_derive_filter!(dsl_state)
       check_family!(dsl_state)
 
       always = Ash.Policy.Check.Builtins.always()
@@ -56,9 +63,30 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
           policies: [forbid]
         )
 
-      {:ok, Transformer.add_entity(dsl_state, [:policies], policy)}
+      {:ok, guard} = Ash.Resource.Builder.build_preparation(Samen.Api.CursorGuard)
+
+      dsl_state =
+        dsl_state
+        |> Transformer.add_entity([:policies], policy)
+        |> Transformer.add_entity([:preparations], guard)
+
+      {:ok, dsl_state}
     else
       {:ok, dsl_state}
+    end
+  end
+
+  # The filter parameters of a JSON:API route are derived from the resource's public attributes unless the resource turns
+  # that off, so a resource states its choice: a derived filter is never the default.
+  defp check_derive_filter!(dsl_state) do
+    if Transformer.get_option(dsl_state, [:json_api], :derive_filter?, true) != false do
+      raise Spark.Error.DslError,
+        module: Transformer.get_persisted(dsl_state, :module),
+        path: [:json_api, :derive_filter?],
+        message:
+          "a resource exposed over JSON:API must declare `derive_filter?(false)` in its `json_api` block: lists " <>
+            "filter by fields stored in clear, and the filter parameters of its routes are an explicit choice, " <>
+            "not every public attribute"
     end
   end
 

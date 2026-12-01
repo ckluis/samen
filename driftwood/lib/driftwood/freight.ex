@@ -99,6 +99,11 @@ defmodule Driftwood.Freight.Driver do
     # F3.7 — make the FILTER surface match the SERIALIZATION surface: a `?filter[org_id]`
     # side channel over a de-allowlisted field is closed by turning derive_filter? off
     # (cross-org is already defended by OrgScope; this closes the same-org residual).
+    #
+    # Lists sort and filter by fields stored in clear: `cdl_number` and `full_name` appear
+    # in responses (per plane) but are vault-routed, so they are never sort or filter keys
+    # (`sortable?: false`, `filterable?: false` on each attribute); a `?sort=` that names
+    # one answers 400 `invalid_sort`.
     derive_filter?(false)
 
     routes do
@@ -307,6 +312,7 @@ defmodule Driftwood.Freight.DispatchEvent do
   # controls on a freight event WITHOUT any decrypt: `status`, `dispatched_at`, and the
   # FK ids are catalog names; `org_id` and the `custom` bag are ABSENT by omission.
   json_api do
+    derive_filter?(false)
     type("dispatch_event")
     show_fields([:id, :status, :dispatched_at, :driver_id, :load_id])
   end
