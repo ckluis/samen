@@ -167,6 +167,8 @@ defmodule Samen.Jobs do
       reconciliation; anchors operator-node-local deferred break-glass entries back into
       the central chain and emits `[:samen, :break_glass, :unanchored]` — closes the
       honest-residue window on a cadence instead of only by a manual call).
+    - `"*/15 * * * *"` → `Samen.Reveal.ExpirySweepWorker` (revokes every reveal grant that is past
+      `expires_at` and still unrevoked, so the row is reconciled even when its own auto-revoke job was discarded.)
     - `"0 3 * * *"` → `Samen.Retention.SweepWorker` (F3.2 per-scope retention; nightly
       shreds/prunes host-registered data classes past their configured TTL. No-op until a
       host sets `:samen_core, :retention_specs`.)
@@ -192,6 +194,7 @@ defmodule Samen.Jobs do
       {"*/5 * * * *", Samen.Anchor.SealWorker},
       {"*/15 * * * *", Samen.AuditChain.VerifyWorker},
       {"*/10 * * * *", Samen.BreakGlass.ReconcileWorker},
+      {"*/15 * * * *", Samen.Reveal.ExpirySweepWorker},
       {"0 3 * * *", Samen.Retention.SweepWorker},
       {"0 1 * * *", Samen.AuditEvent.PartitionManager},
       {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker}

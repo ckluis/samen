@@ -13,14 +13,14 @@
 # TEST_FILES: test/reveal_grants_test.exs
 # MUST_FAIL: visible on THAT tenant's reveal ledger
 diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
-index 774a20a7..964396a5 100644
+index 2fe360d8..6ae740f8 100644
 --- a/samen_core/lib/samen/reveal/grants.ex
 +++ b/samen_core/lib/samen/reveal/grants.ex
-@@ -150,7 +150,7 @@ defmodule Samen.Reveal.Grants do
-                 # THAT tenant's `Settings.SecurityLive` ledger. Absent an org_id it falls to the
-                 # reserved `__global__` operator chain (`write_audit/2` / ADR-002 §2.1) — the
-                 # pre-PP-11 behavior for callers that have not threaded the target org.
--                org_id: attrs[:org_id]
+@@ -154,7 +154,7 @@ defmodule Samen.Reveal.Grants do
+                 # request's STORED one (canonical UUID), the same value `approve` and `revoke` read back, so
+                 # the three events share one chain however the caller spelled the org. A request with no org
+                 # falls to the reserved `__global__` operator chain (`write_audit/2` / ADR-002 §2.1).
+-                org_id: req.org_id
 +                org_id: nil
                },
                  strict: true

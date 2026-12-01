@@ -11,10 +11,10 @@
 # MUST_FAIL: a self-approval is refused with :self_approval
 # APPLY: git apply scripts/sabotages/187-pp13-reveal-approver-distinct-party-self-approval-policy-drop.patch
 diff --git a/samen_core/lib/samen/approvals.ex b/samen_core/lib/samen/approvals.ex
-index a64ee3cb..5473b96e 100644
+index 69007aa4..492b4652 100644
 --- a/samen_core/lib/samen/approvals.ex
 +++ b/samen_core/lib/samen/approvals.ex
-@@ -202,7 +202,7 @@ defmodule Samen.Approvals do
+@@ -268,7 +268,7 @@ defmodule Samen.Approvals do
  
          # POLICY LAYER (§4.2 layer 1): refuse self-decision before touching the DB, write
          # a refusal audit, leave the approval pending. The DB CHECK (layer 2) is the twin.
@@ -24,11 +24,11 @@ index a64ee3cb..5473b96e 100644
            {:error, :self_approval}
  
 diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
-index 774a20a7..cc624210 100644
+index 2fe360d8..d391d945 100644
 --- a/samen_core/lib/samen/reveal/grants.ex
 +++ b/samen_core/lib/samen/reveal/grants.ex
-@@ -222,7 +222,7 @@ defmodule Samen.Reveal.Grants do
- 
+@@ -411,7 +411,7 @@ defmodule Samen.Reveal.Grants do
+   defp approve_in_org(req, granted_by, opts, r) do
      # POLICY-LAYER distinct-party check (clause (b), layer 1). The DB CHECK is
      # layer 2 and would also reject a self-approval insert.
 -    if granted_by == req.requestor_id do

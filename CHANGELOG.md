@@ -16,12 +16,17 @@ All notable changes to Samen are recorded here. The format follows
 Revoking a reveal grant (`Samen.Reveal.Grants.revoke/2`) and the automatic expiry at the end of its window now write
 their `revoked` / `expired` event into the audit chain of the organisation the grant belongs to, so the organisation's
 "Reveal access" ledger shows the revocation next to the request and the grant, and the chain verifies after request,
-approval and revoke. The organisation is read from the request the grant was approved from, not from the caller; a caller
-that names a different organisation is refused with `{:error, :org_mismatch}` and nothing is written, and a grant whose
-request has no organisation is recorded in the operator chain. The revoke and its audit entry are one transaction: if the
-audit entry cannot be written the grant stays unrevoked and the caller gets the error (the expiry job fails and is
-retried). Revoking a grant that is already revoked returns it and writes nothing. Events written before this change stay
-in the chain where they were written: the chain is append-only and is not rewritten.
+approval and revoke. The organisation is read from the request the grant was approved from, not from the caller, and the
+`requested`, `granted` and `revoked` events of a grant are all written under that one stored organisation, however the
+caller spelled its id. A caller that names a different organisation gets `:not_found` from a revoke and
+`{:error, :org_mismatch}` from an approve, and nothing is written. A grant whose request has no organisation is
+recorded in the operator chain, and says so in the failure report.
+
+Removing access never waits on the audit chain. A revoke or expiry always takes effect; its event is written in the same
+transaction when the chain is available, and otherwise is kept on the local hash chain, carrying the grant's
+organisation, until `Samen.BreakGlass.Reconciliation` anchors it there. A new cron worker,
+`Samen.Reveal.ExpirySweepWorker`, revokes any expired grant that is still unrevoked. Revoking a grant that is already
+revoked returns it and writes nothing, and a revoke that cannot get the grant's row lock answers `{:error, :unavailable}`.
 
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).

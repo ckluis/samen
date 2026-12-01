@@ -5,12 +5,12 @@
 # TEST_FILES: test/audit_writer_callers_test.exs
 # MUST_FAIL: request: audit down → no request row
 diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
-index 3abb46f1..31b051dc 100644
+index 2fe360d..fc7a995 100644
 --- a/samen_core/lib/samen/reveal/grants.ex
 +++ b/samen_core/lib/samen/reveal/grants.ex
-@@ -152,7 +152,7 @@ defmodule Samen.Reveal.Grants do
-                 # pre-PP-11 behavior for callers that have not threaded the target org.
-                 org_id: attrs[:org_id]
+@@ -156,7 +156,7 @@ defmodule Samen.Reveal.Grants do
+                 # falls to the reserved `__global__` operator chain (`write_audit/2` / ADR-002 §2.1).
+                 org_id: req.org_id
                },
 -                strict: true
 +                strict: false
