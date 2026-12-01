@@ -1340,7 +1340,7 @@ da_init() {
   printf '#!/bin/sh\ntouch "%s/mix_was_run"\nexit 99\n' "$B" > "$B/mix"; chmod +x "$B/mix"
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" > "$T/da_port" 2>/dev/null &
   srv=$!; n=0
-  while [[ ! -s "$T/da_port" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  while [[ ! -s "$T/da_port" && $n -lt 600 ]] && kill -0 "$srv" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
   port="$(head -1 "$T/da_port")"
   [[ -n "$port" ]] || { bad "DEPAUDIT: the replay server did not start"; kill "$srv" 2>/dev/null; return 1; }
   git -C "$F" init -q
@@ -1574,11 +1574,11 @@ case_DEPAUDITFLOORS() {
   # server on another port reaches a genuine, clean answer for 1.20.4 (without the redirect guard, it would pass)
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --forge-plug > "$T/da_port2" 2>/dev/null &
   local srv2=$!; n=0
-  while [[ ! -s "$T/da_port2" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  while [[ ! -s "$T/da_port2" && $n -lt 600 ]] && kill -0 "$srv2" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
   local port2; port2="$(head -1 "$T/da_port2")"
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --redirect-plug "$port" > "$T/da_port3" 2>/dev/null &
   local srv3=$!; n=0
-  while [[ ! -s "$T/da_port3" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  while [[ ! -s "$T/da_port3" && $n -lt 600 ]] && kill -0 "$srv3" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
   local port3; port3="$(head -1 "$T/da_port3")"
   local G="$T/depaudit_sig"; rm -rf "$G"; mkdir -p "$G"; git -C "$G" init -q
   mkdir -p "$G/p"; printf 'defmodule P do\n  def project, do: [app: :p, deps: deps()]\n  defp deps do\n    [{:plug, "~> 1.18 and >= 1.20.4"}]\n  end\nend\n' > "$G/p/mix.exs"
