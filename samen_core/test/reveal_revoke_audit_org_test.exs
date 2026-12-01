@@ -304,6 +304,30 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       capture_log(fn -> assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: String.upcase(org)}) end)
     end
 
+    test "an unreadable approvals store is not 'the org holds the approval': refused, request org still NULL, no grant" do
+      req = legacy_request()
+      org = Ecto.UUID.generate()
+      open_approval(req, org)
+
+      log =
+        capture_log(fn ->
+          assert {:error, :org_mismatch} =
+                   Grants.approve(req, %{
+                     granted_by: uniq("appr"),
+                     org_id: org,
+                     approval_resource: SamenCore.Support.UnreadableApproval
+                   })
+        end)
+
+      # the failed read is reported by the approvals read itself, not swallowed
+      assert log =~ "approval_subject_refs"
+      assert @repo.get(RevealRequest, req.id).org_id == nil
+      assert @repo.all(from(g in RevealGrant, where: g.request_id == ^req.id)) == []
+
+      # control: the readable store, same call, approves
+      capture_log(fn -> assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: org}) end)
+    end
+
     test "after the approve the request row carries the org, and granted and revoked share one chain; revoke naming it succeeds" do
       req = legacy_request()
       org = Ecto.UUID.generate()
