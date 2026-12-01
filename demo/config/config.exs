@@ -9,11 +9,6 @@ import Config
 # lets one "character" carry an unbounded number of combining marks.
 config :ash, default_string_length_count: :codepoints
 
-# Keyset cursors (`page[after]` / `page[before]`) are HMAC-signed with this secret, so only a cursor this app issued is
-# accepted (Ash 3.38, EEF-CVE-2026-124283). A fixed value here is a LOCAL DEV/DOGFOOD constant, like the endpoint's
-# `secret_key_base`; a deployed app sets its own in config/runtime.exs, derived from SECRET_KEY_BASE.
-config :ash, keyset_signing_secret: "demo_local_dogfood_keyset_signing_secret_at_least_32_bytes"
-
 config :ash, :known_types, [AshMoney.Types.Money]
 config :ex_money, auto_start_exchange_rate_service: false
 

@@ -29,3 +29,7 @@ config :samen_core, Oban, testing: :manual, plugins: false
 # The MCP parity guard reads a tool under Ash's authorization alone (`Samen.AI.Mcp.Call.run_ash_alone_for_test/5`);
 # the entry answers the fixed refusal in every other configuration.
 config :samen_core, :mcp_ash_alone_for_test, true
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "demo_local_dogfood_keyset_signing_secret_at_least_32_bytes"

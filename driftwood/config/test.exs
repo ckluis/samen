@@ -35,3 +35,7 @@ config :samen_core, Oban, testing: :manual, plugins: false
 # path (`samen_core/config/config.exs`); dependency config is not inherited by a host, so the
 # host takes it too. TEST env only — dev/prod keep Ash's default warning.
 config :ash, :missed_notifications, :ignore
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "driftwood_local_dogfood_keyset_signing_secret_at_least_32_bytes"

@@ -14,3 +14,7 @@ config :acme, start_repo?: false
 
 # In test: manual Oban (job rows visible but not auto-executed) + no plugins.
 config :samen_core, Oban, testing: :manual, plugins: false
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "acme_local_dogfood_keyset_signing_secret_at_least_32_bytes"

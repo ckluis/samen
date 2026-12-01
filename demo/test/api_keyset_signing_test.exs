@@ -1,8 +1,8 @@
 defmodule Demo.ApiKeysetSigningTest do
   @moduledoc """
-  JSON:API keyset cursors (`page[after]`) are signed (`config :ash, :keyset_signing_secret`, Ash 3.38,
-  EEF-CVE-2026-124283): only a cursor this server issued pages; a cursor changed after it was issued, or built by a client from
-  the sort values, is refused with the API's normal client error (4xx), never a server error.
+  JSON:API keyset cursors (`page[after]`) are signed when `config :ash, :keyset_signing_secret` is set (it is, in this app's
+  `config/test.exs`, like the other config of the test environment): only a cursor this server issued pages, and a cursor changed
+  after it was issued, or one without a signature, is refused with the API's normal client error (4xx), never a server error.
 
   ## Anti-tautology posture
 
@@ -58,11 +58,11 @@ defmodule Demo.ApiKeysetSigningTest do
     assert conn.status in 400..499, "a changed cursor answered #{conn.status}: #{String.slice(conn.resp_body, 0, 200)}"
   end
 
-  test "RED: a cursor built from the sort values without the secret is refused with a client error",
+  test "RED: a cursor without a signature is refused with a client error",
        %{key: key, contacts: contacts} do
-    forged = Base.encode64(Jason.encode!([hd(contacts).id]))
+    unsigned = Base.encode64(Jason.encode!([hd(contacts).id]))
 
-    conn = page(key, forged)
-    assert conn.status in 400..499, "an unsigned cursor answered #{conn.status}: #{String.slice(conn.resp_body, 0, 200)}"
+    conn = page(key, unsigned)
+    assert conn.status in 400..499, "a cursor without a signature answered #{conn.status}: #{String.slice(conn.resp_body, 0, 200)}"
   end
 end

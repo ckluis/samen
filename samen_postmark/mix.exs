@@ -60,7 +60,10 @@ defmodule SamenPostmark.MixProject do
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
       {:samen_core, path: "../samen_core"},
       # House HTTP client for adapter packages (ADR-038 §8.2), pinned per the ADR.
-      {:req, "~> 0.5"}
+      {:req, "~> 0.5 and >= 0.6.1"},
+      # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
+      {:mint, "~> 1.0 and >= 1.10.2"},
+      {:hpax, "~> 1.0 and >= 1.0.4"}
     ]
   end
 end

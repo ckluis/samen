@@ -67,12 +67,12 @@ defmodule SamenWeb.MixProject do
       # blueprints. No web dep flows back into it.
       {:samen_core, path: "../samen_core"},
       # Web deps — the reason this lib exists separately from samen_core.
-      {:phoenix, "~> 1.8.17"},
-      {:phoenix_live_view, "~> 1.2.14"},
-      {:phoenix_html, "~> 4.4"},
+      {:phoenix, "~> 1.8.9 and >= 1.8.17"},
+      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.14"},
+      {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # AshPhoenix.Form — the A2 form-primitive contract (ADR-016 §2): `simple_form/1`
       # is `AshPhoenix.Form`-backed (create/edit + inline validation errors).
-      {:ash_phoenix, "~> 2.3"},
+      {:ash_phoenix, "~> 2.3 and >= 2.3.25"},
       {:jason, "~> 1.4"},
       # ADR-035 §5 A6/§7 — the OPTIONAL OIDC module's protocol library (Google the
       # reference IdP). A protocol implementation, NOT a vendor SDK — what
@@ -81,7 +81,7 @@ defmodule SamenWeb.MixProject do
       # resolves the strategy lazily behind `Code.ensure_loaded?/1`, so an app that
       # never enables OIDC (or has not wired a live IdP) simply fail-honests
       # `{:error, :not_configured}` — the module-absent / unconfigured contract.
-      {:assent, "~> 0.3.2"},
+      {:assent, "~> 0.3 and >= 0.3.2"},
       # ADR-035 §5 A7/§7 — the 2FA/TOTP module's protocol library (RFC 6238):
       # secret generation, `otpauth://` provisioning URIs, and time-window code
       # comparison. Pure OTP `:crypto` under the hood, no transitive HTTP/JWT

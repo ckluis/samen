@@ -31,7 +31,7 @@ old one. (Observed in the upgrade test.)
 
 ### A2. Check the toolchain and dependency pins
 
-Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.15"}`. The current
+Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
 pins are Ash `3.38.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.38.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
@@ -86,26 +86,29 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-Set Ash to `{:ash, "== 3.38.1"}` in your `mix.exs`. If you list these packages directly, raise their floors to
-`{:phoenix, "~> 1.8.17"}`, `{:phoenix_live_view, "~> 1.2.14"}`, `{:phoenix_html, "~> 4.4"}`, `{:bandit, "~> 1.15"}`,
-`{:plug, "~> 1.20.4"}` and `{:assent, "~> 0.3.2"}`. Then move the lock. A headless app (no web layer) locks fewer packages than a
-web or API app, so the command differs:
+Set Ash to `{:ash, "== 3.38.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
+and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.17"}`,
+`{:phoenix_live_view, "~> 1.0 and >= 1.2.14"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
+`{:hpax, "~> 1.0 and >= 1.0.4"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
+floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` and `ymlr`, so your lock moves with it. Then move the lock. A
+headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
     # headless app
     mix deps.get
     mix deps.update ash ash_sql db_connection plug phoenix_html
     mix hex.audit
 
-    # app with the web layer and/or the API
+    # app with the web layer (with or without the API)
     mix deps.get
     mix deps.update ash ash_sql db_connection plug phoenix_html phoenix phoenix_live_view assent bandit
     mix hex.audit
 
-`mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does
-not lock ("Unknown dependency"), so leave out any name it reports. The releases Samen itself locks: `ash` 3.38.1, `ash_sql`
-0.8.9, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0, `phoenix_live_view` 1.2.15, `assent`
-0.3.2, `bandit` 1.15.0. Keep `mix hex.audit` in your own gate and run it with network access: a result is only current when it is
-fetched fresh, and it changes when a new advisory is published, not only when your lock changes.
+`mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
+lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
+from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
+itself locks: `ash` 3.38.1, `ash_sql` 0.8.9, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0,
+`phoenix_live_view` 1.2.15, `assent` 0.3.2, `bandit` 1.15.0. Keep `mix hex.audit` in your own gate: its result changes when a new
+advisory is published, not only when your lock changes.
 
 Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
 
@@ -115,30 +118,34 @@ EEF-CVE-2026-128361), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix
 `assent` below 0.3.2 (EEF-CVE-2026-117656) and `bandit` below 1.14.1 (EEF-CVE-2026-116078) have published advisories.
 If skipped: `mix hex.audit` in your app reports them, and nothing else does.
 
-Tested: the commands above were run in apps generated with `--headless`, `--web`, `--api` and `--web --api`, from a lock that
-held the older releases (headless, web) and from a fresh one.
+Tested: the commands above were run in apps generated with `--headless`, with `--web --no-api`, with `--web --api` and with
+`--deploy` (the shapes differ in their dependencies, not in how the commands behave: `--web`, `--api` and `--web --api` generate the same
+app), each from a lock that held the older releases or a fresh one; `mix hex.audit` printed the line above in each.
 
 ### A7. Set the keyset signing secret
 
-Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with keyset pagination, which includes the
-JSON:API index routes) when `config :ash, :keyset_signing_secret` is set. Set it the way you set `secret_key_base`: a fixed
-value for dev and test, and in `config/runtime.exs` for a deployed app a value derived from `SECRET_KEY_BASE`, so that a deploy
-without it refuses to boot:
+With `config :ash, :keyset_signing_secret` set, Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with
+keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. Samen sets it
+the way Ash's installer does:
 
-    # config/config.exs (dev and test constant)
+    # config/dev.exs and config/test.exs
     config :ash, keyset_signing_secret: "<your app>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
 
     # config/runtime.exs, in the prod block, after secret_key_base is read
     config :ash,
       keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
 
-A freshly generated app has both. Cursors issued before the upgrade stop working: a client that holds one gets a client error
-(4xx) and restarts paging from the first page. Rotating `SECRET_KEY_BASE` has the same effect on cursors in flight.
+Which generated apps get what: every generated app has the dev and test setting. Only an app generated with `--deploy` has a
+`config/runtime.exs`, so only it signs cursors in production; a headless app and a web or API app generated without `--deploy` run
+production without a key and issue unsigned cursors. Never put the setting in `config/config.exs` or `config/prod.exs`: production
+builds read both, and a value kept in the repository is not a secret. Cursors issued before you set the key stop working: a client that
+holds one gets a client error (4xx) and restarts paging from the first page. Rotating `SECRET_KEY_BASE` has the same effect on cursors
+in flight.
 
 Find it: `grep -rn 'keyset_signing_secret' config/`
 
-Why: without the secret, Ash 3.38 accepts an unsigned cursor, which a client can build itself; with it, only a cursor this app
-issued is accepted (EEF-CVE-2026-124283). If skipped: `mix test` passes and cursors keep working, unsigned.
+Why: the Ash upgrade in A6 closes EEF-CVE-2026-124283; the key additionally makes Ash refuse a changed cursor. If skipped: cursors keep
+working, unsigned.
 
 ## B. Config, and what stops the app compiling
 

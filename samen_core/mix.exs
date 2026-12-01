@@ -100,15 +100,22 @@ defmodule SamenCore.MixProject do
       # HEEx `<%= @person.email %>` renders "••••" and never raises/leaks
       # (Gate-0 fix task #1, T1.5 acceptance clause (a)). Runtime dep: host apps
       # that render masked values in HEEx need the protocol present.
-      {:phoenix_html, "~> 4.4"},
+      {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # plug: `Samen.Api.Help.Endpoint` and `Samen.Api.Help.ErrorHints` are plugs (`/api/help`, hints on API errors).
       # Every host already locks it through Phoenix; the floor is the one the hosts lock (ADR-033).
-      {:plug, "~> 1.20.4"},
-      # Floors for two packages Samen reaches only through AshPostgres and Postgrex/Ecto SQL: those allow releases that carry a
-      # security advisory (db_connection below 2.10.3) or are retired (ash_sql 0.8.3 to 0.8.5). samen_core is a path dependency of
-      # every host and generated app, so the floors reach all of them; the lockfiles resolve above them (`scripts/dep_audit`).
-      {:ash_sql, "~> 0.8.6"},
-      {:db_connection, "~> 2.10.3"},
+      {:plug, "~> 1.18 and >= 1.20.4"},
+      # Floors for three packages Samen reaches only through AshPostgres, Postgrex/Ecto SQL and Plug: those allow releases that carry a
+      # security advisory (db_connection below 2.10.3, plug_crypto below 2.2.1) or are retired (ash_sql 0.8.3 to 0.8.5). samen_core is a
+      # path dependency of every host and generated app, so the floors reach all of them; `scripts/dep_audit` checks the lockfiles.
+      {:ash_sql, "~> 0.8 and >= 0.8.6"},
+      {:db_connection, "~> 2.9 and >= 2.10.3"},
+      {:plug_crypto, "~> 2.0 and >= 2.2.1"},
+      # Floors for three more packages every host locks through Ash, Ecto and Oban; each had releases with a published advisory
+      # (ecto below 3.14.3, decimal below 3.1.2, ymlr below 5.1.6). `scripts/dep_audit` fails when a package that has an advisory
+      # has no requirement that reaches its first fixed release.
+      {:ecto, "~> 3.14 and >= 3.14.3"},
+      {:decimal, "~> 3.0 and >= 3.1.2"},
+      {:ymlr, "~> 5.0 and >= 5.1.6"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:

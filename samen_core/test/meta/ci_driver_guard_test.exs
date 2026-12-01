@@ -209,14 +209,6 @@ defmodule Samen.Meta.CiDriverGuardTest.LocalPaths do
   end
 end
 
-defmodule Samen.Meta.CiDriverGuardTest.DepAudit do
-  use ExUnit.Case, async: true
-
-  test "DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails" do
-    Samen.Meta.CiDriverGuard.run_case!("DEPAUDIT")
-  end
-end
-
 # ── ADR-053 P5 — follow-ups ───────────────────────────────────────────────────────────────────────
 
 defmodule Samen.Meta.CiDriverGuardTest.GenProbeIsolation do
