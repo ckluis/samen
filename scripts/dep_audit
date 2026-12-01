@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# scripts/dep_audit — every mix project in the repo is free of known security advisories and retired
+# packages, as reported by `mix hex.audit` against that project's own mix.lock. A project this check
+# cannot audit (no mix.lock, `mix` missing, hex.pm unreachable, any tool error) is a FAILURE, never a
+# pass: the only pass is exit 0 AND hex's own "No retired or security advisory packages found" line.
+# Projects = every tracked mix.exs (the repo's apps, adapters and spikes). The advisory feed moves
+# without any change to the repo, so the step that runs this declares no inputs and is never cached.
+#   SAMEN_DEP_AUDIT_REPO  audit this repository instead of the one the script lives in (the self-test)
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="${SAMEN_DEP_AUDIT_REPO:-$(cd "$HERE/.." && pwd)}"
+CLEAN='No retired or security advisory packages found'
+
+mapfile -t PROJECTS < <(git -C "$REPO" ls-files -- 'mix.exs' '*/mix.exs' | sed 's#/\{0,1\}mix\.exs$##' | sort)
+if [[ ${#PROJECTS[@]} -eq 0 ]]; then
+  echo "DEP_AUDIT: FAILED — no tracked mix.exs found under $REPO (nothing to audit is not a pass)"; exit 1
+fi
+
+failed=0; ok=0
+for p in "${PROJECTS[@]}"; do
+  dir="$REPO${p:+/$p}"; name="${p:-.}"
+  if [[ ! -f "$dir/mix.lock" ]]; then
+    # a lock is missing: that is only honest for a project that declares no dependency at all (`mix deps`
+    # prints nothing and succeeds); anything else could not be audited
+    deps="$(cd "$dir" && mix deps 2>&1)"; drc=$?
+    if [[ $drc -eq 0 && -z "${deps//[[:space:]]/}" ]]; then
+      echo "DEP_AUDIT: $name — ok (declares no dependencies)"; ok=$((ok+1))
+    else
+      echo "DEP_AUDIT: $name — FAILED: no mix.lock, so there is nothing to audit"; failed=$((failed+1))
+    fi
+    continue
+  fi
+  out="$(cd "$dir" && mix hex.audit 2>&1)"; rc=$?
+  if [[ $rc -eq 0 ]] && grep -qF -- "$CLEAN" <<<"$out"; then
+    echo "DEP_AUDIT: $name — ok"; ok=$((ok+1))
+  else
+    echo "DEP_AUDIT: $name — FAILED (mix hex.audit exit $rc)"
+    sed 's/^/    /' <<<"$out"
+    failed=$((failed+1))
+  fi
+done
+
+if [[ $failed -gt 0 ]]; then
+  echo "DEP_AUDIT: FAILED — $failed of ${#PROJECTS[@]} mix projects have an advisory, a retired package, or could not be audited"
+  exit 1
+fi
+echo "DEP_AUDIT: OK — $ok mix projects, no advisories, no retired packages"

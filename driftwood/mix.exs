@@ -58,13 +58,13 @@ defmodule Driftwood.MixProject do
       # (Samen.UI components + Samen.Web.{CRM,Billing,Support} via the router macro), so
       # the inherited-80% product surface travels at the framework level like the data.
       {:samen_web, path: "../samen_web"},
-      {:phoenix, "~> 1.8.9"},
-      {:phoenix_live_view, "~> 1.2.9"},
-      {:phoenix_html, "~> 4.1"},
+      {:phoenix, "~> 1.8.17"},
+      {:phoenix_live_view, "~> 1.2.14"},
+      {:phoenix_html, "~> 4.4"},
       # T5.3: Bandit is the HTTP server adapter behind the DriftwoodWeb.Endpoint that
       # serves the tenant + operator LiveView planes over localhost. phoenix_pubsub is
       # pulled transitively by phoenix; declared explicitly for the Endpoint's PubSub.
-      {:bandit, "~> 1.14"},
+      {:bandit, "~> 1.14 and >= 1.14.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.4"},
       {:stream_data, "== 1.3.0"},

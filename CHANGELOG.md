@@ -118,6 +118,21 @@ What changed:
 
 Upgrade: an existing generated app adds the kernel delegate, [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step C11.
 
+### Security: dependency advisories cleared, and the gate now audits them
+
+Every mix project in the repository (the apps, the adapters, the generator templates and the spikes) is free of known
+security advisories and retired packages. Ash moves from 3.37.2 to 3.38.1 (exact pin, in `samen_core`, `samen_web` and every
+generated app's `mix.exs`), `ash_sql` from 0.8.4 to 0.8.9, `db_connection` from 2.10.2 to 2.10.3, `plug` from 1.20.3 to 1.20.4,
+`phoenix` from 1.8.15 to 1.8.17, `phoenix_html` from 4.3.0 to 4.4.0, `phoenix_live_view` from 1.2.12 to 1.2.15, `assent` from
+0.3.1 to 0.3.2 and `bandit` from 1.14.0 to 1.15.0 (the spikes also take `ash_postgres` 2.16.0, `ecto` 3.15.0 and `postgrex`
+0.23.0). The version floors in `samen_core`, `samen_web`, the three verticals and the generator templates are raised to
+match, so an app cannot resolve below them.
+
+A new gate step, `dep_audit` (`scripts/dep_audit`), runs `mix hex.audit` in every mix project on every `quick`, `pr` and
+`full` run and fails on any advisory or retired package. A project it cannot audit is a failure, and the step is never cached,
+because the advisory list changes without any change to the repository. An app built on Samen takes the same releases with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Security: Ecto 3.14.3
 
 Every lockfile moves `ecto` from 3.14.2 to 3.14.3, the release that fixes CVE-2026-118391, and `telemetry` from 1.4.2 to 1.4.3

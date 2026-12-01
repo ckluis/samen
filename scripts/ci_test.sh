@@ -1324,6 +1324,74 @@ case_LOCALPATHS() {
   done
 }
 
+# DEPAUDIT: every mix project is audited with `mix hex.audit` and the step fails honest. The fixture is a tiny git repo of
+# projects whose names say what a stub `mix` (first on PATH) answers: the stub speaks hex.audit's real output and exit codes.
+# Positive control first, so the check can go red AND green; a project that cannot be audited is never a pass.
+case_DEPAUDIT() {
+  local F="$T/depaudit" B="$T/depaudit_bin"
+  rm -rf "$F" "$B"; mkdir -p "$F/scripts" "$B"
+  cp "$ROOT/scripts/dep_audit" "$F/scripts/"
+  cat > "$B/mix" <<'STUB'
+#!/usr/bin/env bash
+n="$(basename "$PWD")"
+case "$1 $n" in
+  "deps nodeps") exit 0 ;;
+  "deps "*) echo "* ash 3.38.1 (Hex package) (mix)"; exit 0 ;;
+  "hex.audit nolock") echo "No retired or security advisory packages found"; exit 0 ;;
+esac
+case "$n" in
+  clean*) echo "No retired or security advisory packages found"; exit 0 ;;
+  advisory*) printf 'Advisories:\n  plug 1.20.3 - EEF-CVE-2026-120287 (MEDIUM)\nFound packages with security advisories\n'; exit 1 ;;
+  retired*) printf 'Retired:\n  ash_sql 0.8.4 - (security) Upgrade to 0.8.6.\nFound retired packages\n'; exit 1 ;;
+  neterror*) echo "** (Mix) Hex.Repo: could not reach hex.pm"; exit 1 ;;
+  silent*) exit 0 ;;
+  nolock|nodeps) exit 0 ;;
+esac
+exit 99
+STUB
+  chmod +x "$B/mix"
+  git -C "$F" init -q
+  local proj
+  for proj in clean_a clean_b nodeps; do mkdir -p "$F/$proj"; : > "$F/$proj/mix.exs"; done
+  : > "$F/clean_a/mix.lock"; : > "$F/clean_b/mix.lock"
+  git -C "$F" add -A
+  local C="env PATH=$B:$PATH SAMEN_DEP_AUDIT_REPO=$F bash $F/scripts/dep_audit"
+  $C > "$T/da0" 2>&1; eq "$?" 0 "DEPAUDIT: positive control — clean projects and a project with no dependencies pass"
+  has "$T/da0" '^DEP_AUDIT: OK — 3 mix projects' "DEPAUDIT: ... and says OK with the project count"
+  has "$T/da0" '^DEP_AUDIT: nodeps — ok \(declares no dependencies\)' "DEPAUDIT: ... a project with no dependency and no lock is named as such"
+  local i=0 bad needle
+  for bad in 'advisory_x|EEF-CVE-2026-120287' 'retired_x|ash_sql 0.8.4' 'neterror_x|could not reach hex.pm' 'silent_x|exit 0' 'nolock|no mix.lock'; do
+    i=$((i+1)); proj="${bad%%|*}"; needle="${bad#*|}"
+    mkdir -p "$F/$proj"; : > "$F/$proj/mix.exs"; [[ "$proj" == nolock ]] || : > "$F/$proj/mix.lock"; git -C "$F" add -A
+    $C > "$T/da$i" 2>&1; eq "$?" 1 "DEPAUDIT: $proj fails the step"
+    has "$T/da$i" "^DEP_AUDIT: $proj — FAILED" "DEPAUDIT: ... naming the project"
+    has "$T/da$i" "$needle" "DEPAUDIT: ... and showing what hex said ($needle)"
+    has "$T/da$i" '^DEP_AUDIT: FAILED — 1 of [0-9]+ mix projects' "DEPAUDIT: ... exactly one project is blamed"
+    git -C "$F" rm -q -r -f "$proj"
+  done
+  # a lock-less project that DOES declare a dependency cannot be audited, so it is a failure, not a pass
+  mkdir -p "$F/deps_nolock"; : > "$F/deps_nolock/mix.exs"; git -C "$F" add -A
+  $C > "$T/da20" 2>&1; eq "$?" 1 "DEPAUDIT: a project with dependencies and no mix.lock fails"
+  has "$T/da20" '^DEP_AUDIT: deps_nolock — FAILED: no mix.lock' "DEPAUDIT: ... naming it"
+  git -C "$F" rm -q -r -f deps_nolock
+  # nothing to audit is not a pass; an UNTRACKED project is not audited (tracked mix.exs only)
+  local E="$T/depaudit_empty"; rm -rf "$E"; mkdir -p "$E/scripts"; git -C "$E" init -q
+  env PATH="$B:$PATH" SAMEN_DEP_AUDIT_REPO="$E" bash "$F/scripts/dep_audit" > "$T/da21" 2>&1; eq "$?" 1 "DEPAUDIT: a repository with no mix.exs fails"
+  has "$T/da21" 'no tracked mix.exs' "DEPAUDIT: ... and says why"
+  # the REAL tree: every tracked mix.exs is a project the script audits, and the step runs in every mode with no cache
+  local real n m
+  real="$(git -C "$ROOT" ls-files -- 'mix.exs' '*/mix.exs' | wc -l | tr -d ' ')"
+  n="$(env PATH="$B:$PATH" SAMEN_DEP_AUDIT_REPO="$ROOT" bash "$ROOT/scripts/dep_audit" 2>&1 | grep -c '^DEP_AUDIT: [a-z][a-z0-9_/.]* — ')"
+  eq "$n" "$real" "DEPAUDIT: the real tree's $real tracked mix.exs files are each reported once"
+  for m in quick pr full; do
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" list "$m" > "$T/da30.$m" 2>&1
+    has "$T/da30.$m" '^dep_audit +' "DEPAUDIT: the dependency audit is a $m step"
+  done
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" explain dep_audit > "$T/da31" 2>&1
+  has "$T/da31" 'cache +NEVER' "DEPAUDIT: the step is never cached (the advisory feed changes without a repo change)"
+  has "$T/da31" 'quick +SELECTED' "DEPAUDIT: ... and quick always selects it"
+}
+
 # GENPROBE (ADR-053 P5): the flagship/post/deploy gen probes run CONCURRENTLY. What made them serial was one shared
 # resource — the committed abbrev registry, which each probe mutated in place and restored from a snapshot (two
 # probes would restore each other's reservations away) — plus a scratch sweep that deleted every probe's working
@@ -2742,7 +2810,7 @@ case_SEAMGUARD() {
   eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

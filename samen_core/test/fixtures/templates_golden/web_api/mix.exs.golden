@@ -45,13 +45,13 @@ defmodule Acme.MixProject do
       {:samen_web, path: "../samen_web"},
       # `mix format`'s `import_deps` needs a DIRECT dep — pinned to the SAME exact
       # versions samen_core/samen_web declare (see `mix_exs/0`).
-      {:ash, "== 3.37.2"},
+      {:ash, "== 3.38.1"},
       {:ash_postgres, "== 2.15.2"},
-      {:phoenix, "~> 1.7"},
-      {:phoenix_live_view, "~> 1.0"},
-      {:phoenix_html, "~> 4.1"},
+      {:phoenix, "~> 1.8.17"},
+      {:phoenix_live_view, "~> 1.2.14"},
+      {:phoenix_html, "~> 4.4"},
       # Bandit: the HTTP adapter behind AcmeWeb.Endpoint.
-      {:bandit, "~> 1.14"},
+      {:bandit, "~> 1.14 and >= 1.14.1"},
       {:phoenix_pubsub, "~> 2.1"},
       # The public JSON:API surface (OD-6 — AshJsonApi ONLY): the generated
       # `/api/v1` router + serializer over the SAME Ash resources the UI uses.

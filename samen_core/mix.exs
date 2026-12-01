@@ -80,7 +80,7 @@ defmodule SamenCore.MixProject do
     [
       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
-      {:ash, "== 3.37.2"},
+      {:ash, "== 3.38.1"},
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
       {:ecto_sql, "== 3.14.0"},
@@ -100,10 +100,10 @@ defmodule SamenCore.MixProject do
       # HEEx `<%= @person.email %>` renders "••••" and never raises/leaks
       # (Gate-0 fix task #1, T1.5 acceptance clause (a)). Runtime dep: host apps
       # that render masked values in HEEx need the protocol present.
-      {:phoenix_html, "~> 4.1"},
+      {:phoenix_html, "~> 4.4"},
       # plug: `Samen.Api.Help.Endpoint` and `Samen.Api.Help.ErrorHints` are plugs (`/api/help`, hints on API errors).
       # Every host already locks it through Phoenix; the floor is the one the hosts lock (ADR-033).
-      {:plug, "~> 1.18"},
+      {:plug, "~> 1.20 and >= 1.20.4"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:

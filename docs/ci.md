@@ -404,6 +404,21 @@ path, a macOS temp dir (`/private/tmp`, `/private/var`) or an agent scratchpad. 
 repo by its GitHub URL (`https://github.com/ckluis/samen/blob/<sha>/<path>`, a commit permalink, or `blob/main/…`);
 name a file that never left a laptop by what it is, not where it was. Placeholders like `/Users/<name>` pass.
 
+### Dependency advisories — `scripts/dep_audit`
+
+The `dep_audit` step (quick/pr/full, ~20 s, every `quick` run) runs `mix hex.audit` in every mix project (each tracked
+`mix.exs`: the apps, the adapters and the spikes) and fails when any locked package has a security advisory or is retired.
+It fails honest: a project it cannot audit (`mix` or hex.pm unreachable, any tool error, a `mix.lock` that is missing in a
+project that declares dependencies) is a failure; the only pass is exit 0 plus hex's own "No retired or security advisory
+packages found". A project that declares no dependency at all (`spikes/s07_pii_reads`) has no lock and passes as such. The
+step declares NO inputs, so it is never cached: the advisory feed moves without any change to the repo, and a cached PASS
+would hide a new advisory. When it goes red, the digest names each project and package with its advisory id; move that
+package to the release the advisory names as fixed (`mix deps.update <package>`, and raise the exact pin in `mix.exs` when
+the package is one of the pinned ones: `ash`, `ash_postgres`, `spark`, `ecto_sql`, `postgrex`), keep every project and
+every generator template (`samen_core/priv/templates/mix_exs*.eex` and their golden files) on the same versions, and
+re-run. Never ignore an advisory to go green: when no fixed release exists, the finding is reported, not suppressed.
+Self-test: case `DEPAUDIT` in `scripts/ci_test.sh`.
+
 ## 10. GitHub Actions
 
 - `.github/workflows/pr.yml` (on `pull_request` to main; `contents: read`; never `pull_request_target`;

@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit accepts silent exit zero
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit b/scripts/dep_audit
+index f2e488a7..55ce811a 100755
+--- a/scripts/dep_audit
++++ b/scripts/dep_audit
+@@ -31,7 +31,7 @@ for p in "${PROJECTS[@]}"; do
+     continue
+   fi
+   out="$(cd "$dir" && mix hex.audit 2>&1)"; rc=$?
+-  if [[ $rc -eq 0 ]] && grep -qF -- "$CLEAN" <<<"$out"; then
++  if [[ $rc -eq 0 ]]; then
+     echo "DEP_AUDIT: $name — ok"; ok=$((ok+1))
+   else
+     echo "DEP_AUDIT: $name — FAILED (mix hex.audit exit $rc)"

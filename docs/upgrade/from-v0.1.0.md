@@ -32,7 +32,7 @@ old one. (Observed in the upgrade test.)
 ### A2. Check the toolchain and dependency pins
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14"}`. The current
-pins are Ash `3.37.2`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact); samen's own `mix.exs` files declare them, so a
+pins are Ash `3.38.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
@@ -83,6 +83,28 @@ its abbrevs are not reserved.
 Why: the CHANGELOG says a template fix reaches an older app only if you re-generate and diff or apply it by hand. If skipped:
 you find every template change by reading the CHANGELOG alone. (CHANGELOG: "Host action required (existing hosts and generated
 apps)"; observed in the upgrade test for the flags.)
+
+### A6. Raise the dependency pins that carry security fixes, then audit
+
+In your `mix.exs` set Ash to `{:ash, "== 3.38.1"}` and raise the floors of the packages you list directly:
+`{:phoenix, "~> 1.8.17"}`, `{:phoenix_live_view, "~> 1.2.14"}`, `{:phoenix_html, "~> 4.4"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`
+(and `{:plug, "~> 1.20 and >= 1.20.4"}` or `{:assent, "~> 0.3.2"}` if you list them). Then move the lock:
+
+    mix deps.get
+    mix deps.update ash ash_sql db_connection plug phoenix phoenix_html phoenix_live_view assent bandit
+    mix hex.audit
+
+The last command must print `No retired or security advisory packages found`. Samen itself moved to these releases: `ash`
+3.38.1, `ash_sql` 0.8.9, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0,
+`phoenix_live_view` 1.2.15, `assent` 0.3.2 and `bandit` 1.15.0. Keep `mix hex.audit` in your own gate; the audit result
+changes when a new advisory is published, not only when your lock changes.
+
+Find it: `rg -n ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
+
+Why: the older releases have published advisories (Ash keyset pagination cursors, Phoenix Presence and channel serializers,
+LiveView `live_session` hooks on join, `db_connection`, Plug multipart limits, assent's OIDC callback handling) and one
+retired release of `ash_sql`. If skipped: `mix hex.audit` in your app reports them, and `mix format`'s `import_deps` and
+the generated gate still pass, so nothing else tells you.
 
 ## B. Config, and what stops the app compiling
 
