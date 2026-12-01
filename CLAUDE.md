@@ -32,8 +32,17 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
 - Never weaken a gate, ledger, ignore-file or test to go green. CI compiles with `--warnings-as-errors`.
 - Sabotages (`scripts/sabotages/*.patch`, header APP / TEST_FILES / MUST_FAIL): add one with `scripts/sabotage
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
-  name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
+  name, never interpolated. Patches follow the code: one that stopped applying is re-anchored (`scripts/sabotage
+  reanchor <n>`) or re-authored by hand and verified (`scripts/sabotage reauthor <n>`) WITHOUT asking, if its header is
+  byte-identical and a replay still turns its named test red. Retire one only together with a replacement proving the
+  same guarantee on the new code (the commit message names old and new numbers); never drop or weaken one.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
+- Two tiers of proof. Tier one = harms that cannot be undone: PII exposure, tenant isolation, authorization, keys,
+  erasure, audit integrity, data loss — a RED-first test + a sabotage per guarantee + the mutation gate. Tier two =
+  everything else (pages, generators, docs, counts, headers, status output): ordinary tests and end-to-end probes, no
+  sabotage per behaviour. Both tiers: never weaken a gate, ledger or test to go green; failures are loud, no silent skips.
+- The `pr` plan has a time budget (`[budget pr]` in `ci/steps.conf`, checked by `scripts/ci list pr` and the driver
+  selftest); slow whole-corpus sweeps run nightly in `full`, not in `pr`.
 - Counts are generated (`scripts/counts --write`, never by hand): <!--count:sabotages-->1772<!--/count--> sabotages
   (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–1545<!--/count-->), watch-list <!--count:watchlist_modules-->23<!--/count-->
   modules / <!--count:watchlist_mutants-->507<!--/count--> mutants, corpus <!--count:corpus_targets-->483<!--/count--> targets /
@@ -61,6 +70,8 @@ names the module needs `# MUTATION_OWNS: <lib path>`). Ends `MUTATION GATE: ALL 
   a `scripts/mutation/ledger.tsv` row (`EQUIVALENT` + proof, or `ACCEPTED_GAP` + `ref=`; rows are content-pinned).
   Never widen a target's owning tests to turn red green. Promotion: `--emit-patches <dir>` → write the test, fill
   `MUST_FAIL`, move the patch into `scripts/sabotages/`.
+- After a tier-one change run the gate over the whole touched watch-list file (`./scripts/mutate.sh --file <path>`,
+  sharded) before `scripts/ci pr`: `--changed` finds survivors one shard at a time.
 
 ## Fail-honest adapter contract (ADR-014, ADR-024, ADR-026)
 An unconfigured/unimplemented adapter NEVER returns `{:ok, _}` for work it did not do —
@@ -111,6 +122,6 @@ Features live in samen_core/samen_web; verticals adopt via one router/macro call
 framework behavior inside demo/driftwood/pawchart — that fails the leverage guard.
 
 ## Agents / process
-Serialized agents: ONE deliverable per agent call, fan-out concurrency 1. Every phase ends
-with an adversarial gate: sabotages flip named tests and revert byte-exact; suites + every
-ci.sh green before/after. Phase commits follow `git log --oneline -5` house style.
+Serialized agents: ONE deliverable per agent call, fan-out concurrency 1. A tier-one phase ends with an adversarial
+gate (sabotages flip named tests and revert byte-exact; mutation gate green); a tier-two phase ends with its tests and
+probes green. Suites + every ci.sh green before/after. Phase commits follow `git log --oneline -5` house style.

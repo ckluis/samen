@@ -24,7 +24,12 @@
 #              R3 (C8) the named test no longer fails under the re-anchored patch · R4 the named test is gone ·
 #              R5 a red baseline · R6 unknown / ambiguous numbers · R7 (C8) a patch outside the corpus
 #
-# Usage: scripts/sabotage_tooling_test.sh [new|reanchor|ledger]    (default: all)    Residue: none (temp dir).
+#   reauthor   A1 a hand re-authored patch whose header is byte-identical, applies and still flips its named test PASSES
+#              (patch and tree untouched) · A2 a header changed by one byte is refused · A3 a mutation that no longer flips
+#              is refused · A4 a patch that does not apply is refused · A5 a patch new on this branch has no header to
+#              compare, says so, and is still proven by its flip
+#
+# Usage: scripts/sabotage_tooling_test.sh [new|reanchor|reauthor|ledger]    (default: all)    Residue: none (temp dir).
 set -uo pipefail
 
 # the fixture must never act on the REAL repo (SAMEN_SABOTAGE_ROOT points sabotage_new.sh at one)
@@ -493,12 +498,86 @@ run_reanchor() {
   eq "$(sha_of "$T/out/2-other.patch")" "$outside" "R7 (C8): ... and it is not rewritten"
 }
 
+run_reauthor() {
+  echo "== reauthor =="
+  prep() {  # the same corpus as run_reanchor: patch 2 = the limit sabotage, committed and applying
+    mkfix; sabotage_limit
+    { printf '# SABOTAGE: limit\n#\n# Flips the named test(s).\n# APP: app1\n# TEST_FILES: test/a_test.exs\n# MUST_FAIL: limit is ten\n'
+      git -C "$F" diff --no-color -- app1/lib/a.ex; } > "$F/scripts/sabotages/2-limit-eleven.patch"
+    git -C "$F" checkout -q -- app1/lib/a.ex
+    git_ add -A; git_ commit -q -m "patch 2"
+    P="$F/scripts/sabotages/2-limit-eleven.patch"
+  }
+  drift() { sed -i.bak 's/  # doc$/  # documented/' "$F/app1/lib/a.ex"; rm -f "$F/app1/lib/a.ex.bak"; git_ commit -q -am "drift"; }
+  # re-author by hand onto the drifted code: the same header, the mutation regenerated from a real edit
+  rewrite() {
+    sabotage_limit
+    { sed -n '1,/^diff --git/p' "$P" | sed '$d'; git -C "$F" diff --no-color -- app1/lib/a.ex; } > "$T/ra.new"
+    git -C "$F" checkout -q -- app1/lib/a.ex; cp "$T/ra.new" "$P"
+  }
+
+  # A1 ─ valid re-author: header identical, applies, flips, restores
+  prep; drift; rewrite
+  ( cd "$F" && git apply --check scripts/sabotages/2-limit-eleven.patch ) && ok "A1: setup — the re-authored patch applies" || bad "A1: setup — it does not apply"
+  before="$(tree_state)"; psum="$(sha_of "$P")"
+  sab "$T/a1" reauthor 2
+  eq "$RC" 0 "A1: a valid re-authored patch passes"
+  says "$T/a1" "REAUTHOR 2-limit-eleven.patch: PASS" "A1: ... on one PASS line"
+  says "$T/a1" "flip confirmed: limit is ten" "A1: ... after the named test was seen to flip"
+  says "$T/a1" "header byte-identical" "A1: ... with the header held to the committed one"
+  eq "$(sha_of "$P")" "$psum" "A1: ... the command never edits the patch"
+  eq "$(tree_state)" "$before" "A1: ... and the tree is byte-exact after the replay"
+
+  # A2 ─ one byte of the header differs
+  prep; drift; rewrite; sed -i.bak 's/^# MUST_FAIL: limit is ten$/# MUST_FAIL: limit is ten /' "$P"; rm -f "$P.bak"
+  psum="$(sha_of "$P")"; before="$(tree_state)"
+  sab "$T/a2" reauthor 2
+  eq "$RC" 1 "A2: a header changed by one byte is refused"
+  says "$T/a2" "REAUTHOR 2-limit-eleven.patch: FAIL" "A2: ... on one FAIL line"
+  says "$T/a2" "the header differs from the one at HEAD" "A2: ... naming the header"
+  eq "$(sha_of "$P")" "$psum" "A2: ... the patch is untouched"
+  eq "$(tree_state)" "$before" "A2: ... and so is the tree"
+  prep; drift; rewrite; sed -i.bak 's/^# Flips the named test(s)\.$/# Flips the named test./' "$P"; rm -f "$P.bak"
+  sab "$T/a2b" reauthor 2
+  eq "$RC" 1 "A2: ... the prose of the header counts too, not only APP/TEST_FILES/MUST_FAIL"
+
+  # A3 ─ the mutation no longer flips the named test
+  prep; drift; rewrite; sed -i.bak 's/def limit, do: 11/def limit, do: 12/' "$P"; rm -f "$P.bak"
+  psum="$(sha_of "$P")"; before="$(tree_state)"
+  sab "$T/a3" reauthor 2
+  eq "$RC" 1 "A3: a mutation that no longer flips its named test is refused"
+  says "$T/a3" "the named tests no longer fail" "A3: ... saying so"
+  silent "$T/a3" "REAUTHOR 2-limit-eleven.patch: PASS" "A3: ... never a PASS"
+  eq "$(sha_of "$P")" "$psum" "A3: ... the patch is untouched"
+  eq "$(tree_state)" "$before" "A3: ... and the tree is as it was"
+
+  # A4 ─ a patch that does not apply (nobody re-authored it)
+  prep; drift
+  sab "$T/a4" reauthor 2
+  eq "$RC" 1 "A4: a patch that does not apply is refused"
+  says "$T/a4" "does not apply to the working tree" "A4: ... saying so"
+
+  # A5 ─ new on this branch: nothing to compare, and it says so; the flip is still required
+  prep; cp "$P" "$F/scripts/sabotages/3-limit-twin.patch"
+  sab "$T/a5" reauthor 3
+  eq "$RC" 0 "A5: a patch new on this branch passes on its flip alone"
+  says "$T/a5" "new on this branch: no committed header to compare" "A5: ... and says it compared nothing"
+  sed -i.bak 's/def limit, do: 11/def limit, do: 12/' "$F/scripts/sabotages/3-limit-twin.patch"; rm -f "$F/scripts/sabotages/3-limit-twin.patch.bak"
+  sab "$T/a5b" reauthor 3
+  eq "$RC" 1 "A5: ... and a new patch that does not flip is refused all the same"
+
+  # A6 ─ usage
+  sab "$T/a6" reauthor
+  eq "$RC" 2 "A6: no patch named is a usage error"
+}
+
 case "$WHICH" in
   new) run_new ;;
+  reauthor) run_reauthor ;;
   reanchor) run_reanchor ;;
   ledger) run_ledger ;;
-  all) run_new; run_reanchor; run_ledger ;;
-  *) echo "usage: sabotage_tooling_test.sh [new|reanchor|ledger]" >&2; exit 2 ;;
+  all) run_new; run_reanchor; run_reauthor; run_ledger ;;
+  *) echo "usage: sabotage_tooling_test.sh [new|reanchor|reauthor|ledger]" >&2; exit 2 ;;
 esac
 
 echo ""

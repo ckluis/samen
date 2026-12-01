@@ -341,7 +341,7 @@ class Manifest(object):
                 cp.read_file(f)
         except configparser.Error as e:
             raise UsageError("manifest %s: %s" % (path, e))
-        self.apps, self.groups, self.steps = {}, {}, []
+        self.apps, self.groups, self.steps, self.budgets = {}, {}, [], {}
         for sec in cp.sections():
             kind, _, name = sec.partition(" ")
             d = dict(cp[sec])
@@ -352,6 +352,16 @@ class Manifest(object):
                 self.groups[name] = {"markers": [l.strip() for l in d.get("marker", "").split("\n") if l.strip()]}
             elif kind == "step":
                 self.steps.append(Step(name, d))
+            elif kind == "budget":
+                # [budget pr] est_s = N — the most a COLD run of that mode's plan may declare (sum of est_s)
+                if name != "pr" or set(d) != {"est_s"}:
+                    raise UsageError("manifest: [budget %s] must be `[budget pr]` with exactly one key, est_s" % name)
+                try:
+                    self.budgets[name] = float(d["est_s"])
+                except ValueError:
+                    raise UsageError("manifest: [budget %s] est_s is not a number: %r" % (name, d["est_s"]))
+                if self.budgets[name] <= 0:
+                    raise UsageError("manifest: [budget %s] est_s must be > 0" % name)
             else:
                 raise UsageError("manifest: unknown section [%s]" % sec)
         ids = [s.id for s in self.steps]
@@ -1610,6 +1620,21 @@ def mode_steps(man, mode, also=()):
     return steps
 
 
+def budget_verdict(man, mode, steps):
+    """-> (line, ok). The declared budget of `mode`'s plan against the sum of its steps' est_s; over budget the
+    line names the largest steps, so the growth is attributable. (None, True) when the mode has no budget."""
+    limit = man.budgets.get(mode)
+    if limit is None:
+        return None, True
+    used = sum(s.est for s in steps)
+    if used <= limit:
+        return "budget %s: %.0fs declared of %.0fs allowed — OK" % (mode, used, limit), True
+    top = sorted(steps, key=lambda s: -s.est)[:5]
+    return ("budget %s: %.0fs declared EXCEEDS the %.0fs allowed by [budget %s] in ci/steps.conf; largest steps: %s. "
+            "Move a step to `full` or shrink it; raising the number is a decision, not a fix"
+            % (mode, used, limit, mode, ", ".join("%s %.0fs" % (s.id, s.est) for s in top))), False
+
+
 def cmd_list(mode, opts):
     man = Manifest(MANIFEST)
     steps = mode_steps(man, mode, opts.get("also"))
@@ -1645,7 +1670,10 @@ def cmd_list(mode, opts):
         out("%-28s %-20s %7.0f %-6s %-12s %s" % (s.id, " ".join(m for m in MODES if m in s.modes), s.est,
                                                   "yes" if s.serial else "", s.group, " ".join(sorted(s.locks))))
     out("%d step(s)%s; est %.0fs if run one at a time" % (len(steps), " in " + mode if mode else "", sum(s.est for s in steps)))
-    return 0
+    line, ok = budget_verdict(man, mode, steps) if not opts.get("also") else (None, True)
+    if line:
+        out(line)
+    return 0 if ok else 1
 
 
 def cmd_explain(sid, opts):
