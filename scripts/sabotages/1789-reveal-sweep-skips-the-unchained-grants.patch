@@ -1,0 +1,19 @@
+# SABOTAGE: The sweep does not chain a revoked grant whose event is missing from the chain.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: the revoke stands, and the sweep chains the event once the chain is back
+diff --git a/samen_core/lib/samen/reveal/expiry_sweep_worker.ex b/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
+index f16a1c86..1d628595 100644
+--- a/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
++++ b/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
+@@ -78,7 +78,7 @@ defmodule Samen.Reveal.ExpirySweepWorker do
+     chain_fun = Keyword.get(opts, :chain_fun, fn id -> Grants.chain_lifecycle_event(id, %{repo: repo}) end)
+ 
+     revoked = each_grant(expired, revoke_fun)
+-    chained = each_grant(unchained, chain_fun)
++    chained = each_grant([], chain_fun)
+     beyond = if Keyword.get(opts, :check_beyond_window, false), do: beyond_window(repo, cutoff), else: 0
+ 
+     %{revoked: revoked.ok, chained: chained.ok, failed: revoked.failed + chained.failed, beyond_window: beyond}

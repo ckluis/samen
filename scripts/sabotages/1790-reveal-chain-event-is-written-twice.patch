@@ -1,0 +1,19 @@
+# SABOTAGE: A second attempt to chain a grant's lifecycle event appends a second entry.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: a second chain attempt and a sweep run write nothing
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 24884893..2ce84c39 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1161,7 +1161,7 @@ defmodule Samen.Reveal.Grants do
+              %RevealAudit{} = row <- revocation_row(r, grant) || :not_revoked do
+           org = request_org_of(r, grant) || Samen.AuditChain.global_org()
+ 
+-          if chained?(r, org, grant, row.event) do
++          if false and chained?(r, org, grant, row.event) do
+             :already
+           else
+             chain_write(r, org, grant, row)
