@@ -10,7 +10,7 @@ defmodule Samen.Reveal.AutoRevokeWorker do
   row — proven by the crash test in `reveal_grant_same_tx_test.exs`.
 
   At `expires_at` the job runs and flips the grant's `revoked_at` to now (if not
-  already revoked), and writes an `expired`/`revoked` audit row. This is
+  already revoked), and writes an `expired` audit row in the grant's own org chain. This is
   belt-and-suspenders with the deny-on-read policy (clause (c)): even if this job
   never ran, `Samen.Reveal.Grants.active?/2` already denies past `expires_at`.
   The job exists so the row is eventually reconciled to `revoked`, not to make
@@ -18,49 +18,18 @@ defmodule Samen.Reveal.AutoRevokeWorker do
   """
   use Oban.Worker, queue: :reveal, max_attempts: 5
 
-  alias Samen.Reveal.RevealGrant
   alias Samen.Reveal.Grants
-
-  import Ecto.Query, only: [from: 2]
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"grant_id" => grant_id}}) do
-    repo = Grants.repo()
-    now = DateTime.utc_now()
-
-    case repo.get(RevealGrant, grant_id) do
-      nil ->
-        # Grant gone (e.g. subject fully erased) — nothing to revoke. Idempotent.
-        :ok
-
-      %RevealGrant{revoked_at: revoked_at} = grant when is_nil(revoked_at) ->
-        # Flip to revoked only if still active. Use an UPDATE that only touches
-        # revoked_at (NOT expires_at — clause (e) no renew-in-place) and only
-        # where revoked_at is still NULL, so concurrent manual revokes are safe.
-        {count, _} =
-          repo.update_all(
-            from(g in RevealGrant,
-              where: g.id == ^grant_id and is_nil(g.revoked_at)
-            ),
-            set: [revoked_at: now, updated_at: now]
-          )
-
-        if count == 1 do
-          Grants.write_audit(repo, %{
-            event: "expired",
-            subject_id: grant.subject_id,
-            actor_id: "system:auto_revoke",
-            request_id: grant.request_id,
-            grant_id: grant.id,
-            detail: "auto-revoked at expires_at=#{DateTime.to_iso8601(grant.expires_at)}"
-          })
-        end
-
-        :ok
-
-      %RevealGrant{} ->
-        # Already revoked (manual revoke won the race) — idempotent no-op.
-        :ok
+    # Idempotent: a grant already revoked (a manual revoke won the race) writes no second event; a grant that is gone
+    # (e.g. subject fully erased) has nothing to revoke. It is the SAME mechanism as `Grants.revoke/2` (the grant's own
+    # org, one transaction, strict audit): when the chain cannot record the expiry the grant is left as it was and the
+    # job fails, so Oban retries it. `expires_at` is never touched (clause (e)).
+    case Grants.auto_revoke(grant_id) do
+      {:ok, _grant} -> :ok
+      {:error, :not_found} -> :ok
+      {:error, _reason} = err -> err
     end
   end
 end

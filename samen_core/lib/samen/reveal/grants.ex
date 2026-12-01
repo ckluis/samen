@@ -531,9 +531,8 @@ defmodule Samen.Reveal.Grants do
       end)
       |> Ecto.Multi.insert(:grant, grant_changeset(grant_attrs))
       # PP-13 (B6 residual close): route the approve-moment `granted` event through
-      # `write_audit/2` with the TENANT `org_id` (like Batch 6 already did for
-      # `requested`/`revoked`), so the approval lands on the tenant's OWN audit chain and
-      # shows on `Settings.SecurityLive`'s "Reveal access" ledger (via
+      # `write_audit/2` with the TENANT `org_id` (like `requested` and `revoked` do), so the approval lands on the
+      # tenant's OWN audit chain and shows on `Settings.SecurityLive`'s "Reveal access" ledger (via
       # `AuditChain.reveal_events_for_org/2`, which filters `grant_lifecycle`). The prior
       # inline `audit_changeset` insert wrote ONLY the `rvl_reveal_audit` row — never the
       # chain — so the moment PII was authorized to unmask was invisible to the tenant.
@@ -1012,37 +1011,85 @@ defmodule Samen.Reveal.Grants do
 
   @doc """
   Manually revoke a grant now. Sets `revoked_at` (NOT `expires_at` — clause (e)).
-  Writes a `revoked` audit row. Idempotent.
+  Writes a `revoked` audit row. Idempotent: an already-revoked grant returns `{:ok, grant}` and writes no second event.
+
+  The `revoked` event is chained under the grant's OWN organisation — the org of the request the grant was approved
+  from (the source of truth; `rvq_org_id`), so it rides the same tenant chain and `Settings.SecurityLive` ledger as the
+  request and the grant. A grant whose request has no org chains under the reserved `__global__` operator chain.
+  `opts[:org_id]`, when given, must name that same org: a different one is refused with `{:error, :org_mismatch}` and
+  nothing is written. The update and the audit write share one transaction and the audit write is strict: if the chain
+  cannot record the revoke, the grant stays unrevoked and the caller gets the error.
   """
   @spec revoke(binary(), map()) :: {:ok, RevealGrant.t()} | {:error, term}
   def revoke(grant_id, opts \\ %{}) do
-    r = Map.get(opts, :repo, repo())
     actor = Map.get(opts, :actor_id, "system:manual_revoke")
+    revoke_and_audit(grant_id, opts, "revoked", actor, fn _grant -> "manual revoke" end)
+  end
+
+  @doc false
+  # The expiry path (`Samen.Reveal.AutoRevokeWorker`): the SAME revoke mechanism as `revoke/2` — org from the grant's
+  # request, one transaction, strict audit — writing an `expired` event.
+  @spec auto_revoke(binary(), map()) :: {:ok, RevealGrant.t()} | {:error, term}
+  def auto_revoke(grant_id, opts \\ %{}) do
+    revoke_and_audit(grant_id, opts, "expired", "system:auto_revoke", fn grant ->
+      "auto-revoked at expires_at=#{DateTime.to_iso8601(grant.expires_at)}"
+    end)
+  end
+
+  defp revoke_and_audit(grant_id, opts, event, actor, detail_fun) do
+    r = Map.get(opts, :repo, repo())
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
-    case r.get(RevealGrant, grant_id) do
-      nil ->
-        {:error, :not_found}
+    r.transaction(fn ->
+      # the grant row is locked, so two concurrent revokes write one event, not two
+      locked = r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE"))
 
-      %RevealGrant{revoked_at: nil} = grant ->
-        {:ok, revoked} =
-          grant
-          |> Ecto.Changeset.change(revoked_at: now, updated_at: now)
-          |> r.update()
+      with %RevealGrant{} = grant <- locked || {:error, :not_found},
+           {:ok, org_id} <- grant_org(r, grant, Map.get(opts, :org_id)) do
+        revoke_locked(r, grant, org_id, now, event, actor, detail_fun)
+      else
+        {:error, reason} -> r.rollback(reason)
+      end
+    end)
+  end
 
-        write_audit(r, %{
-          event: "revoked",
-          subject_id: grant.subject_id,
-          actor_id: actor,
-          request_id: grant.request_id,
-          grant_id: grant.id,
-          detail: "manual revoke"
-        })
+  defp revoke_locked(_r, %RevealGrant{revoked_at: %DateTime{}} = grant, _org_id, _now, _event, _actor, _detail), do: grant
 
-        {:ok, revoked}
+  defp revoke_locked(r, %RevealGrant{} = grant, org_id, now, event, actor, detail_fun) do
+    with {:ok, revoked} <- grant |> Ecto.Changeset.change(revoked_at: now, updated_at: now) |> r.update(),
+         {:ok, _} <-
+           write_audit(
+             r,
+             %{
+               event: event,
+               subject_id: grant.subject_id,
+               actor_id: actor,
+               request_id: grant.request_id,
+               grant_id: grant.id,
+               org_id: org_id,
+               detail: detail_fun.(grant)
+             },
+             strict: true
+           ) do
+      revoked
+    else
+      {:error, reason} -> r.rollback(reason)
+    end
+  end
 
-      %RevealGrant{} = grant ->
-        {:ok, grant}
+  # The org a grant belongs to: its request's `rvq_org_id`, never the caller's word. A caller that names an org must
+  # name that one; a request with no org (or no request row) is the operator `__global__` chain.
+  defp grant_org(r, %RevealGrant{request_id: request_id}, named) do
+    own =
+      case request_id && r.get(RevealRequest, request_id) do
+        %RevealRequest{org_id: org} when is_binary(org) -> org
+        _ -> nil
+      end
+
+    cond do
+      is_nil(named) -> {:ok, own}
+      own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
+      true -> {:error, :org_mismatch}
     end
   end
 
@@ -1194,8 +1241,8 @@ defmodule Samen.Reveal.Grants do
       })
 
     # A chain write that failed is never silent. Callers that GRANT or open access pass `strict: true` and get
-    # the error back (their transaction rolls back); callers that REMOVE access (revoke, expiry, denial) or
-    # whose own contract is the erasure record keep the primary result so they never depend on the chain.
+    # the error back (their transaction rolls back); revoke and expiry pass it too (one transaction with the
+    # update: no revoke without its record). Denial and the erasure record keep the primary result.
     case chain do
       {:ok, _} ->
         result

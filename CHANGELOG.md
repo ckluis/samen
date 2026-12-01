@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Fixed: a revoked reveal grant is recorded in its organisation's audit chain
+
+Revoking a reveal grant (`Samen.Reveal.Grants.revoke/2`) and the automatic expiry at the end of its window now write
+their `revoked` / `expired` event into the audit chain of the organisation the grant belongs to, so the organisation's
+"Reveal access" ledger shows the revocation next to the request and the grant, and the chain verifies after request,
+approval and revoke. The organisation is read from the request the grant was approved from, not from the caller; a caller
+that names a different organisation is refused with `{:error, :org_mismatch}` and nothing is written, and a grant whose
+request has no organisation is recorded in the operator chain. The revoke and its audit entry are one transaction: if the
+audit entry cannot be written the grant stays unrevoked and the caller gets the error (the expiry job fails and is
+retried). Revoking a grant that is already revoked returns it and writes nothing. Events written before this change stay
+in the chain where they were written: the chain is append-only and is not rewritten.
+
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
 
