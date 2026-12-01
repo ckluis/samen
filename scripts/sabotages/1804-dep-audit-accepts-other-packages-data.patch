@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit accepts other packages data
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index f32323d4..5a73bbac 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -137,7 +137,7 @@ def fetch_package(name):
+         d = json.loads(body)
+     except ValueError:
+         return None, "unparseable response"
+-    if not isinstance(d, dict) or d.get("name") != name:
++    if not isinstance(d, dict):
+         return None, "response is not about package %s" % name
+     if not isinstance(d.get("security_advisories"), list) or not isinstance(d.get("retirements"), dict) \
+             or not isinstance(d.get("releases"), list):

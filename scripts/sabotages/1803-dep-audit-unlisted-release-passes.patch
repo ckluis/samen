@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit unlisted release passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index f32323d4..4bedee82 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -147,7 +147,7 @@ def fetch_package(name):
+ 
+ def findings(name, version, data):
+     """Everything wrong with name@version according to `data`; raises on a record it cannot read."""
+-    if version not in {r.get("version") for r in data["releases"] if isinstance(r, dict)}:
++    if False and version not in {r.get("version") for r in data["releases"] if isinstance(r, dict)}:
+         raise ValueError("the registry does not list release %s" % version)
+     out = []
+     for a in data["security_advisories"]:

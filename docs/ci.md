@@ -414,8 +414,13 @@ or is retired. It runs no mix, so a clean checkout with no `deps/` and no `_buil
 It fails honest: any package it cannot get fresh data for (registry unreachable, any HTTP status other than 200 including a
 rate limit, an unparseable body, a body about another package, a registry that does not list the locked release), a lock entry
 it cannot read, a package from another repository, a project with neither a lock nor an empty `deps` list, or no tracked
-`mix.exs` at all, is a failure. Only a public package name and a generic client name are sent. It honours the registry's
-rate-limit window before the next request and never retries a failed one. A project that declares no dependency at all
+`mix.exs` at all, is a failure. Only a public package name and a generic client name are sent.
+Rate limit: hex.pm answers an anonymous client 100 requests a minute per IP and the step makes about 76 (one per locked package
+name). It reads `x-ratelimit-remaining` / `x-ratelimit-reset` from each answer and, when the window is nearly used, WAITS for the
+reset the server announced before sending the next request (at most 65 s, else the step fails). It never retries: any
+answer that is not a 200, a 429 included, fails that package and so the step. Measured on this machine, run alone: 3 s; the
+second of two back-to-back runs: 26 s; the third: 59 s. So a `quick` that follows another `quick` or `ci_selftest` inside a minute
+may spend up to about a minute in this step; `est_s` is the usual 3 s. A project that declares no dependency at all
 (`spikes/s07_pii_reads`) has no lock and passes as such.
 Why not `mix hex.audit`: it loads the project, so it needs every dependency on disk, and it fails open: with hex.pm unreachable
 it prints `Failed to fetch record for <pkg> from registry (using cache instead)` and then `No retired or security advisory packages
@@ -566,7 +571,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `NOT PR-READY: base origin/main is missing` | `git fetch origin main` (or pass `--base`). |
 | `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, regenerate with `sabotage new`. |
 | `counts` red | `scripts/counts --write`, commit the CLAUDE.md change. |
-| `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)` or `could not be audited: <why>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Could not be audited: reach hex.pm (proxy, VPN, rate limit: wait a minute) and re-run. |
+| `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)` or `could not be audited: <why>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Could not be audited: reach hex.pm (proxy, VPN) and re-run; `HTTP 429` means the anonymous limit (100 requests a minute per IP) was exhausted by other clients on the same IP, which is a failure (never a pass): wait a minute and re-run. The step itself waits up to 65 s for the window the server announces, so a slow run is not a hang. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |
 | lane leftovers | lane trees `.git/samen-lanes/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/b` (then `git worktree prune`) and the `*_lane<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_lane[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
