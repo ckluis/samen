@@ -212,6 +212,14 @@ path the step reads, including tree-wide scans of other apps; an undeclared read
 PASS over a real regression (this bit samen_web's lint sweeps once). When unsure use `reads = **`. Add the
 script's own path to `inputs` and to `ci_selftest`'s inputs if it has a self-test.
 
+### PR time budget
+
+The `pr` plan has a declared budget: `[budget pr] est_s` in `ci/steps.conf`, the most the sum of `est_s` over the `pr`
+steps may be on a cold run (the last line of `scripts/ci list pr`). Over it, `scripts/ci list pr` exits 1 and names the
+largest steps, and the driver selftest (case `BUDGET`) fails. The number is the measured cold sum rounded up to the next
+five minutes; a step added to `pr` that crosses it must be offset (move a slow whole-corpus sweep to `full`, which
+Actions runs nightly) — raising the number is a decision, not a fix. The sum is a serial worst case, not wall-clock.
+
 ## 5b. Running one project by hand, and dialyzer
 
 `cd samen_core && mix test` (test_helper owns the DB lifecycle); `cd samen_web && mix test` (an alias sets up
@@ -345,6 +353,39 @@ a case there and proves it with `scripts/sabotage new`. The self-tests that buil
 without a usable temp root, shadows `git` so a fixture command can only act on a repository inside that root (physical
 paths), and re-checks the real repo's HEAD / branch / `origin/main` / staged index on exit (not the working tree: other steps and Python's bytecode cache write there). Never write a fixture builder as
 `cd "$R" && … ; …` — a failed `cd` then runs the rest in the real repo.
+
+### Proof tiers
+
+Two tiers, decided by the harm if the guarantee fails.
+
+- **Tier one — harms that cannot be undone:** PII exposure, tenant isolation, authorization, keys, erasure, audit
+  integrity, data loss. A RED-first test, a sabotage per guarantee (`scripts/sabotage new`) and the mutation gate (§7).
+  After a tier-one change run the gate over the whole touched watch-list file before `scripts/ci pr`, because
+  `--changed` finds survivors one shard at a time: `./scripts/mutate.sh --file <path> --shard 1/3` (then `2/3`, `3/3`;
+  pick `n` so a shard fits one call, `./scripts/mutate.sh --list-targets` shows them).
+- **Tier two — everything else** (pages, generators, docs, counts, headers, status output): ordinary tests and end-to-end
+  probes. No sabotage per behaviour.
+
+Both tiers: never weaken a gate, ledger or test to go green, and a failure is loud — no silent skip.
+
+### Re-authoring a sabotage
+
+Sabotage patches follow the code. A patch that stopped applying (`apply_check` red) is brought back without asking:
+
+1. `scripts/sabotage reanchor <n>` — mechanical: 3-way merge, proof, rewrite (above). If it refuses (a conflict, a
+   moved file), go to 2.
+2. Re-author by hand: edit `scripts/sabotages/<n>-….patch` so the same mutation applies to the new code (regenerate the
+   diff from a real edit; keep every line before the first `diff --git` as it is), then
+   `scripts/sabotage reauthor <n>`. It never edits the patch; it prints one `REAUTHOR <patch>: PASS|FAIL — <reason>` line and
+   exits 0 or 1. It FAILS unless (1) the header is byte-identical to `git show HEAD:<patch>` (and to the merge-base with
+   `origin/main`'s copy when that has one; a patch new on this branch has nothing to compare, and it says so), (2) the
+   patch applies cleanly, and (3) the filtered replay (`scripts/sabotage.sh --range n-n`) turns the named `MUST_FAIL`
+   test red and the working tree comes back byte-exact.
+
+A patch whose guarantee no longer exists is retired only together with a replacement that proves the corresponding
+guarantee on the new code (`scripts/sabotage new`); the commit message names the old and the new numbers. A patch is never
+silently dropped or weakened into a trivial flip. `scripts/sabotage_tooling_test.sh reauthor` (driver case `REAUTHOR`)
+tests the command: a changed header, a mutation that no longer flips and a patch that does not apply are refused.
 
 ## 7. Mutation gate (ADR-049)
 
@@ -536,7 +577,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `role "…" does not exist` | the suites connect as `$USER`/`$PGUSER`: `psql -d postgres -c '\du'` lists roles; export `PGUSER` to one that exists (superuser-capable). Never hardcode a role in a migration or test. |
 | `pgvector not installed` | `brew install pgvector`, then `CREATE EXTENSION vector` works in your server. |
 | `NOT PR-READY: base origin/main is missing` | `git fetch origin main` (or pass `--base`). |
-| `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, regenerate with `sabotage new`. |
+| `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, re-author the patch and `scripts/sabotage reauthor <n>` (§6, Re-authoring a sabotage). |
 | `counts` red | `scripts/counts --write`, commit the CLAUDE.md change. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |

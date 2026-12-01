@@ -517,6 +517,18 @@ Nothing is mounted yet: no endpoint, no protocol change and no host serves these
   reported, the guard ratchet not resolving `alias … TenantActor, as: X`, `toggle_feature` building the form with the held
   scope). No migration.
 
+### Tooling: two tiers of proof, `sabotage reauthor` and a budget for the PR plan
+
+- **The process rules are written down.** Harms that cannot be undone (PII exposure, tenant isolation, authorization,
+  keys, erasure, audit integrity, data loss) keep a red-first test, a sabotage per guarantee and the mutation gate;
+  everything else needs ordinary tests and end-to-end probes. A sabotage patch that stopped applying may be re-anchored or
+  re-authored without asking when its header is unchanged and a replay still flips its named test; a patch is never
+  dropped or weakened. CLAUDE.md and docs/ci.md carry the rules.
+- **`scripts/sabotage reauthor <n>` verifies a hand re-authored patch** (header byte-identical to the committed one,
+  applies, the named test goes red, the tree restores byte-exact) and never edits it; `REAUTHOR` proves it.
+- **The `pr` plan has a declared budget** (`[budget pr]` in `ci/steps.conf`, 1800 s of summed `est_s`): `scripts/ci list pr`
+  fails over it, naming the largest steps (`BUDGET`).
+
 ### Tooling: the driver waits for a killed process group to be gone
 
 - **After SIGKILL the driver waits until the whole group no longer exists before it returns or exits.** It used to reap
