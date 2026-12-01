@@ -1,0 +1,20 @@
+# SABOTAGE: A parked reveal revoke event is kept without the grant's org, so the reconciler chains it under 
+#   the global org.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: audit down: the revoke commits
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 2fe360d8..a4406aec 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1124,7 +1124,7 @@ defmodule Samen.Reveal.Grants do
+ 
+     case Samen.BreakGlass.LocalAudit.append(
+            %{
+-             org_id: attrs.org_id || Samen.AuditChain.global_org(),
++             org_id: Samen.AuditChain.global_org(),
+              subject_id: attrs.subject_id,
+              actor_id: attrs.actor_id,
+              reason: attrs.detail,

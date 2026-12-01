@@ -3,7 +3,9 @@ defmodule Samen.Reveal.RevokeLockTest do
   A revoke takes the grant's row lock (`SELECT … FOR UPDATE`), so two revokes of one grant write one event. Proven with
   TWO real connections (the shared sandbox is one connection, so this module runs the pool in `:auto`).
 
-  A holder transaction takes the lock on a committed grant row and keeps it; a second connection, with a short
+  A holder transaction takes a `FOR KEY SHARE` lock on a committed grant row and keeps it (it does not conflict with the
+  revoke's plain UPDATE of a non-key column, so only the revoke's own `FOR UPDATE` read can be made to wait by it); a
+  second connection, with a short
   `lock_timeout`, tries to revoke it. Without the lock the second connection never waits: it revokes at once. WITH the
   lock it waits and Postgres aborts it (`lock_not_available`), which the kernel answers `{:error, :unavailable}`
   (reported, never retried, never raised) and leaves the grant unrevoked.
@@ -62,7 +64,7 @@ defmodule Samen.Reveal.RevokeLockTest do
     task =
       Task.async(fn ->
         @repo.transaction(fn ->
-          @repo.all(from(g in RevealGrant, where: g.id == ^grant.id, lock: "FOR UPDATE"))
+          @repo.all(from(g in RevealGrant, where: g.id == ^grant.id, lock: "FOR KEY SHARE"))
           send(parent, :locked)
 
           receive do

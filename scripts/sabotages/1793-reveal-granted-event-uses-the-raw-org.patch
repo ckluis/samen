@@ -1,0 +1,20 @@
+# SABOTAGE: The granted event is chained under the caller's spelling of the org, splitting a grant's events 
+#   across chains.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: an upper-case UUID at request and approve
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 2fe360d8..3c2b00fc 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -386,7 +386,7 @@ defmodule Samen.Reveal.Grants do
+     r = Map.get(opts, :repo, repo())
+ 
+     case request_org(req, Map.get(opts, :org_id)) do
+-      {:ok, org_id} -> approve_in_org(req, granted_by, Map.put(opts, :org_id, org_id), r)
++      {:ok, org_id} -> approve_in_org(req, granted_by, opts, r)
+       {:error, _} = refused -> refused
+     end
+   end
