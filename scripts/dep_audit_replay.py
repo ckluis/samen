@@ -17,6 +17,10 @@ of scripts/dep_audit.py refutable:
   swapped       telemetry's genuine, validly signed body served for a request about another package name
   servererror   HTTP 500
   redirect      HTTP 302 to another host
+
+NOT MADE: a validly signed payload that names another REPOSITORY (an organization repo) cannot be produced without hex.pm's private
+key. That branch (scripts/dep_audit.py `identity_problem`, which also holds the package-name half) is covered by a unit test in
+the DEPAUDIT case of scripts/ci_test.sh, on decoded values without a signature.
 """
 import gzip
 import http.server

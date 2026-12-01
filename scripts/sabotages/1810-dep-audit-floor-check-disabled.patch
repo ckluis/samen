@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit floor check disabled
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..eeacf155 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -369,7 +369,7 @@ def floor_problems(projects, locked, data):
+             first_fixed = min(fixed, key=vkey)
+             bounds = [lower_bound(r[pkg]) for r in reqs if pkg in r]
+             lo = max(bounds) if bounds else (0, 0, 0)
+-            if (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
++            if False and (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
+                 out.setdefault(p, []).append(
+                     "%s has advisories up to %s and no requirement in samen_core/mix.exs%s or the project's own mix.exs "
+                     "reaches %s (lowest allowed: %s)" % (pkg, last, "/samen_web/mix.exs" if "samen_web" in src else "",

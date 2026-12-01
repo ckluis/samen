@@ -1459,6 +1459,17 @@ for what, payload in bad.items():
     try: m.decode_package(payload)
     except ValueError: continue
     print("ACCEPTED: " + what); sys.exit(1)
+# The identity check of a verified payload. A validly SIGNED payload for another repository cannot be made without hex.pm's
+# private key, so the repository half (and the name half, which the `swapped` fixture also covers end to end) is proven here on
+# the decoded values, without a signature: this is a unit test of identity_problem, not of the signature path.
+assert m.identity_problem("plug", "hexpm", "plug") is None
+assert m.identity_problem("plug", "hexpm:acme", "plug") == "payload is for hexpm:acme/plug, not hexpm/plug", "repository"
+assert m.identity_problem("telemetry", "hexpm", "plug") == "payload is for hexpm/telemetry, not hexpm/plug", "name"
+# a registry URL that is neither https nor the local replay is refused before any request
+real_registry = m.REGISTRY
+m.REGISTRY = "http://registry.example"
+assert m.fetch_package("plug") == (None, None, "registry URL must be https")
+m.REGISTRY = real_registry
 # no openssl on PATH: the signature cannot be verified, which is a failure, never a pass
 real_which = m.shutil.which
 m.shutil.which = lambda *a, **k: None

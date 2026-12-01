@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit accepts any lock shape
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..55cc4d4e 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -313,7 +313,7 @@ def read_project(p):
+         lines = open(lock, encoding="utf-8").read().split("\n")
+     except (OSError, UnicodeDecodeError) as e:
+         return [], "cannot read mix.lock (%s)" % e
+-    if len(lines) < 3 or lines[0] != "%{" or lines[-2] != "}" or lines[-1] != "":
++    if False:
+         return [], "mix.lock is not in the shape Mix writes (`%{`, one entry per line, `}`), so it cannot be audited"
+     entries, seen = [], set()
+     for ln in lines[1:-2]:

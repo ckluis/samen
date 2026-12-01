@@ -1,0 +1,18 @@
+# SABOTAGE: dep audit unfetched package passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..fe7eaea1 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -399,7 +399,6 @@ def main():
+         for pkg, ver in locked[p]:
+             releases, advisories, why = results[pkg]
+             if why is not None:
+-                msgs.append("%s %s - could not be audited: %s" % (pkg, ver, why))
+                 continue
+             try:
+                 msgs.extend(findings(pkg, ver, releases, advisories))

@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit unlisted release passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..ecb95519 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -248,7 +248,7 @@ def fetch_package(name):
+ 
+ 
+ def findings(name, version, releases, advisories):
+-    if version not in releases:
++    if False and version not in releases:
+         raise ValueError("the registry does not list release %s" % version)
+     retired, idx = releases[version]
+     out = ["%s %s - %s (%s) %s" % (name, version, advisories[i][0], advisories[i][2], advisories[i][1]) for i in idx]

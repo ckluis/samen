@@ -208,6 +208,14 @@ def verify_signature(payload, signature):
         raise ValueError("the registry signature does not verify")
 
 
+def identity_problem(pname, prepo, name):
+    """The payload must be the package asked for, from the hexpm repository (a signed payload of another package or of an
+    organization repository must never be read as this one)."""
+    if (pname, prepo) != (name, "hexpm"):
+        return "payload is for %s/%s, not hexpm/%s" % (prepo, pname, name)
+    return None
+
+
 def fetch_package(name):
     """-> (releases, advisories, None) or (None, None, reason)."""
     url = "%s/packages/%s" % (REGISTRY.rstrip("/"), name)
@@ -231,8 +239,9 @@ def fetch_package(name):
         signature = one(signed, 2, True, "signature")[1]
         verify_signature(payload, signature)
         pname, prepo, releases, advisories = decode_package(payload)
-        if (pname, prepo) != (name, "hexpm"):
-            return None, None, "payload is for %s/%s, not hexpm/%s" % (prepo, pname, name)
+        wrong = identity_problem(pname, prepo, name)
+        if wrong:
+            return None, None, wrong
     except (ValueError, OSError, EOFError) as e:          # gzip.BadGzipFile is an OSError
         return None, None, "registry response rejected: %s" % e
     return releases, advisories, None

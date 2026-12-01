@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit accepts other packages payload
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..1df12aeb 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -211,7 +211,7 @@ def verify_signature(payload, signature):
+ def identity_problem(pname, prepo, name):
+     """The payload must be the package asked for, from the hexpm repository (a signed payload of another package or of an
+     organization repository must never be read as this one)."""
+-    if (pname, prepo) != (name, "hexpm"):
++    if False and (pname, prepo) != (name, "hexpm"):
+         return "payload is for %s/%s, not hexpm/%s" % (prepo, pname, name)
+     return None
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit ignores advisories
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..6200754b 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -251,7 +251,7 @@ def findings(name, version, releases, advisories):
+     if version not in releases:
+         raise ValueError("the registry does not list release %s" % version)
+     retired, idx = releases[version]
+-    out = ["%s %s - %s (%s) %s" % (name, version, advisories[i][0], advisories[i][2], advisories[i][1]) for i in idx]
++    out = []
+     if retired is not None:
+         out.append("%s %s - retired (%s) %s" % (name, version, retired[0], retired[1]))
+     return out

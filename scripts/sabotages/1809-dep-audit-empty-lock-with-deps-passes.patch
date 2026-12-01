@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit empty lock with deps passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..0d423bfb 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -327,7 +327,7 @@ def read_project(p):
+             return [], "mix.lock lists %s twice" % app
+         seen.add(app)
+         entries.append((pkg, ver))
+-    if not entries and not EMPTY_DEPS.search(mix):
++    if False and not entries and not EMPTY_DEPS.search(mix):
+         return [], "mix.lock has no entries but mix.exs declares dependencies"
+     return entries, None
+ 

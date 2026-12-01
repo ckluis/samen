@@ -1,0 +1,19 @@
+# SABOTAGE: dep audit skips signature check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 8ee9d9ac..cc05b3b3 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -237,7 +237,7 @@ def fetch_package(name):
+         signed = fields(gzip.decompress(body))
+         payload = one(signed, 1, True, "signed payload")[1]
+         signature = one(signed, 2, True, "signature")[1]
+-        verify_signature(payload, signature)
++        pass
+         pname, prepo, releases, advisories = decode_package(payload)
+         wrong = identity_problem(pname, prepo, name)
+         if wrong:
