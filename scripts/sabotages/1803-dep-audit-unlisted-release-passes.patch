@@ -1,14 +1,15 @@
-# SABOTAGE: dep audit unlisted release passes
+# SABOTAGE: a locked release that the registry does not list is no longer an error, so a version the audit 
+#   has no data for passes (the DEPAUDIT case sees plug 9.9.9 pass)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..ecb95519 100755
+index 66c9c50b..5c1f06d8 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -248,7 +248,7 @@ def fetch_package(name):
+@@ -256,7 +256,7 @@ def fetch_package_unchecked(name):
  
  
  def findings(name, version, releases, advisories):

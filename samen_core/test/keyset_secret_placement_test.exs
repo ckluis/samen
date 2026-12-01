@@ -1,8 +1,7 @@
 defmodule Samen.KeysetSecretPlacementTest do
   @moduledoc """
-  `config :ash, :keyset_signing_secret` is set in the dev and test configs only, and in `config/runtime.exs` of a `--deploy` app
-  (derived from SECRET_KEY_BASE). Never in `config.exs` or `prod.exs`: those are read by every production build, and a fixed
-  value there would be a key that anyone holding the repository (or only the app name) knows. A production build without
+  No config file that a production build reads sets `config :ash, :keyset_signing_secret`, except `config/runtime.exs` of a
+  `--deploy` app. The dev and test configs carry it, so those environments sign keyset cursors; a production build without
   `runtime.exs` runs without a key.
 
   Checked over the in-repo hosts, the generator templates and the golden files of every generated shape. The control assertions

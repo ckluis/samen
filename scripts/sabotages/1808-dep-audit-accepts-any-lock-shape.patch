@@ -1,14 +1,16 @@
-# SABOTAGE: dep audit accepts any lock shape
+# SABOTAGE: the exact-shape check of mix.lock is disabled, so a lock written as one line or with several 
+#   entries per line is read as whatever the entry pattern finds (the DEPAUDIT case no longer sees 
+#   the shape error)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
-# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+# MUST_FAIL: DEPAUDITLOCKS a lock that is not the file Mix writes, an unlisted mix.exs and a changed git environment are refused
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..55cc4d4e 100755
+index 66c9c50b..22bcc1f1 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -313,7 +313,7 @@ def read_project(p):
+@@ -459,7 +459,7 @@ def read_project(p):
          lines = open(lock, encoding="utf-8").read().split("\n")
      except (OSError, UnicodeDecodeError) as e:
          return [], "cannot read mix.lock (%s)" % e

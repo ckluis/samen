@@ -59,7 +59,6 @@ REGISTRY = os.environ.get("SAMEN_DEP_AUDIT_REGISTRY") or DEFAULT_REGISTRY
 _DEP = r'\{:[A-Za-z0-9_]+, "[^"]*", \[hex: :[A-Za-z0-9_]+, repo: "[^"]*", optional: (?:true|false)\]\}'
 LOCK_ENTRY = re.compile(r'^  "([A-Za-z0-9_]+)": \{:hex, :([A-Za-z0-9_]+), "([^"]+)", "[0-9a-f]+", '
                         r'\[(?::[a-z0-9_]+(?:, :[a-z0-9_]+)*)\], \[(?:' + _DEP + r'(?:, ' + _DEP + r')*)?\], "([^"]+)", "[0-9a-f]+"\},$')
-EMPTY_DEPS = re.compile(r'defp?\s+deps(?:\(\))?\s+do\s*\[\s*\]\s*end')
 RETIREMENT = {0: "other", 1: "invalid", 2: "security", 3: "deprecated", 4: "renamed"}
 SEVERITY = {0: "UNRATED", 1: "LOW", 2: "MEDIUM", 3: "HIGH", 4: "CRITICAL"}
 
@@ -217,7 +216,14 @@ def identity_problem(pname, prepo, name):
 
 
 def fetch_package(name):
-    """-> (releases, advisories, None) or (None, None, reason)."""
+    """-> (releases, advisories, None) or (None, None, reason). Anything unforeseen is a reason, never a traceback."""
+    try:
+        return fetch_package_unchecked(name)
+    except Exception as e:  # the worker boundary: one package must never take the whole step down with a traceback
+        return None, None, "could not be processed (%s: %s)" % (type(e).__name__, e)
+
+
+def fetch_package_unchecked(name):
     url = "%s/packages/%s" % (REGISTRY.rstrip("/"), name)
     if not url.startswith(("https://", "http://127.0.0.1:")):
         return None, None, "registry URL must be https"
@@ -235,8 +241,10 @@ def fetch_package(name):
         return None, None, "registry unreachable (%s)" % (getattr(e, "reason", None) or e)
     try:
         signed = fields(gzip.decompress(body))
-        payload = one(signed, 1, True, "signed payload")[1]
-        signature = one(signed, 2, True, "signature")[1]
+        pw, payload = one(signed, 1, True, "signed payload")
+        sw, signature = one(signed, 2, True, "signature")
+        if pw != 2 or sw != 2:
+            raise ValueError("the signed envelope has the wrong wire type")
         verify_signature(payload, signature)
         pname, prepo, releases, advisories = decode_package(payload)
         wrong = identity_problem(pname, prepo, name)
@@ -273,14 +281,15 @@ def vkey(s):
 
 
 def lower_bound(req):
-    """Lowest version a requirement string can allow (a lower bound is all the floor check needs)."""
+    """Lowest version a requirement string can allow (a lower bound is all the floor check needs). A requirement it cannot bound
+    (a bare version, `!=`, anything else) is an error, never a guess."""
     best_or = None
     for alt in req.split(" or "):
         lo = (0, 0, 0)
         for part in alt.split(" and "):
             m = re.fullmatch(r'\s*(~>|>=|>|==|<=|<)\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-\S+)?\s*', part)
             if not m:
-                raise ValueError("unreadable requirement %r" % req)
+                raise ValueError("requirement %r cannot be bounded by the floor check" % req)
             op, a, b, c = m.groups()
             if op in ("~>", ">=", ">", "=="):
                 lo = max(lo, (int(a), int(b or 0), int(c or 0)))
@@ -289,26 +298,163 @@ def lower_bound(req):
 
 
 # ---- the repository ---------------------------------------------------------------------------------------------------------
+def clean_env():
+    """git must see this repository and nothing a caller exported: every GIT_* variable (GIT_DIR, GIT_INDEX_FILE, ...) is dropped."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(*args, stdin=None):
+    return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True, env=clean_env(), input=stdin)
+
+
 def project_dirs():
-    r = subprocess.run(["git", "-C", ROOT, "ls-files", "--", "mix.exs", "*/mix.exs"], capture_output=True, text=True)
+    """Every tracked mix.exs, cross-checked against the disk: a mix.exs under the repository that git neither tracks nor ignores
+    (deps/, _build/, node_modules/ and .git are not searched) is a project nobody audits, so it fails the step."""
+    r = git("ls-files", "--", "mix.exs", "*/mix.exs")
     if r.returncode != 0:
         print("DEP_AUDIT: FAILED - git ls-files failed: %s" % r.stderr.strip())
         sys.exit(1)
-    return sorted(re.sub(r'/?mix\.exs$', '', p) for p in r.stdout.split())
+    tracked = sorted(re.sub(r'/?mix\.exs$', '', p) for p in r.stdout.split())
+    on_disk = set()
+    for d, dirs, files in os.walk(ROOT):
+        dirs[:] = [x for x in dirs if x not in (".git", "deps", "_build", "node_modules")]
+        if "mix.exs" in files:
+            rel = os.path.relpath(d, ROOT)
+            on_disk.add("" if rel == "." else rel.replace(os.sep, "/"))
+    extra = sorted(on_disk - set(tracked))
+    unlisted = []
+    for x in extra:
+        path = (x + "/mix.exs") if x else "mix.exs"
+        if git("check-ignore", "-q", "--", path).returncode != 0:
+            unlisted.append(path)
+    return tracked, unlisted
+
+
+def strip_comments(src):
+    out = []
+    for line in src.split("\n"):
+        instr, esc, cut = False, False, len(line)
+        for i, ch in enumerate(line):
+            if instr:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    instr = False
+            elif ch == '"':
+                instr = True
+            elif ch == "#":
+                cut = i
+                break
+        out.append(line[:cut])
+    return "\n".join(out)
+
+
+def _match(s, i, open_, close):
+    """index of the bracket closing the one at s[i], skipping strings"""
+    depth, instr, esc = 0, False, False
+    while i < len(s):
+        ch = s[i]
+        if instr:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                instr = False
+        elif ch == '"':
+            instr = True
+        elif ch in "[{(":
+            depth += 1
+        elif ch in "]})":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    raise ValueError("unbalanced brackets in mix.exs")
+
+
+def _split_top(s):
+    parts, depth, instr, esc, cur = [], 0, False, False, ""
+    for ch in s:
+        if instr:
+            cur += ch
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                instr = False
+            continue
+        if ch == '"':
+            instr = True
+        elif ch in "[{(":
+            depth += 1
+        elif ch in "]})":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        parts.append(cur.strip())
+    return parts
+
+
+def parse_deps(src):
+    """The entries of the `deps` function of a mix.exs, comments stripped: [{name, req, counts, override}]. `counts` is False for an
+    entry whose requirement does not reach dependents (only:, targets:, optional: true) and `req` None for a path/git dependency.
+    A deps function this cannot read (not exactly one, not a literal list of tuples) is an error."""
+    s = strip_comments(src)
+    if not re.search(r'\bdeps:\s*deps\(\)', s):
+        raise ValueError("project/0 does not use `deps: deps()`")
+    defs = list(re.finditer(r'\bdefp?\s+deps(?:\(\))?\s+do\b', s))
+    if len(defs) != 1:
+        raise ValueError("expected one `deps` function, found %d" % len(defs))
+    i = defs[0].end()
+    while i < len(s) and s[i].isspace():
+        i += 1
+    if i >= len(s) or s[i] != "[":
+        raise ValueError("the deps function is not a literal list")
+    j = _match(s, i, "[", "]")
+    if not re.match(r'\s*end\b', s[j + 1:]):
+        raise ValueError("the deps function is not only a literal list")
+    entries = []
+    for el in _split_top(s[i + 1:j]):
+        if not (el.startswith("{") and el.endswith("}")):
+            raise ValueError("a deps entry is not a tuple: %s" % el[:40])
+        parts = _split_top(el[1:-1])
+        m = re.fullmatch(r':([a-z_0-9]+)', parts[0]) if parts else None
+        if not m:
+            raise ValueError("a deps entry has no atom name: %s" % el[:40])
+        req = None
+        if len(parts) > 1 and parts[1].startswith('"') and parts[1].endswith('"'):
+            req = parts[1][1:-1]
+        opts = " ".join(parts[2 if req is not None else 1:])
+        counts = req is not None and not re.search(r'\bonly:|\btargets:|\boptional:\s*true', opts)
+        entries.append({"name": m.group(1), "req": req, "counts": counts, "override": bool(re.search(r'\boverride:\s*true', opts))})
+    return entries
+
+
+def read_mix(path):
+    return open(path, encoding="utf-8").read()
 
 
 def read_project(p):
     """-> ([(package, version)], problem or None). The lock must be exactly the file Mix writes."""
     d = os.path.join(ROOT, p)
     try:
-        mix = open(os.path.join(d, "mix.exs"), encoding="utf-8").read()
-    except OSError as e:
-        return [], "cannot read mix.exs (%s)" % e
+        mix = read_mix(os.path.join(d, "mix.exs"))
+        deps = parse_deps(mix)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return [], "mix.exs cannot be read for audit (%s)" % e
     lock = os.path.join(d, "mix.lock")
     if not os.path.isfile(lock):
-        if EMPTY_DEPS.search(mix):
+        if not deps:
             return [], None
-        return [], "no mix.lock, and mix.exs does not declare an empty dependency list: nothing to audit"
+        return [], "no mix.lock, and mix.exs declares dependencies: nothing to audit"
     try:
         lines = open(lock, encoding="utf-8").read().split("\n")
     except (OSError, UnicodeDecodeError) as e:
@@ -327,60 +473,72 @@ def read_project(p):
             return [], "mix.lock lists %s twice" % app
         seen.add(app)
         entries.append((pkg, ver))
-    if not entries and not EMPTY_DEPS.search(mix):
+    if not entries and deps:
         return [], "mix.lock has no entries but mix.exs declares dependencies"
     return entries, None
 
 
-DEP = re.compile(r'\{:([a-z_0-9]+),\s*"([^"]+)"')
-
-
-def declared(path):
-    try:
-        return {m.group(1): m.group(2) for m in DEP.finditer(open(path, encoding="utf-8").read())}
-    except OSError:
-        return {}
-
-
 def floor_problems(projects, locked, data):
-    """For every package that has ANY advisory in the registry and is locked by a project that ships (not a spike), samen_core's,
-    samen_web's (when the project depends on it) or the project's own mix.exs must declare a requirement whose lowest allowed
-    release is at or above the first release after the last affected one that is not retired. Else a host could resolve an
-    affected release the lock happens not to hold today."""
+    """For every package that has ANY advisory in the registry, or a release retired for security, and is locked by a project that
+    ships (not a spike), the requirements that reach that project must keep it above the first release without one: the first
+    non-retired release after the last affected or security-retired release. A requirement reaches a project when it is the project's
+    own (an `override: true` one replaces all others), or one of samen_core's / samen_web's that does not stop at them (`only:`,
+    `targets:`, `optional: true`), the latter two only when the project has a dep tuple for them. Else a host could resolve an
+    affected release that today's lock happens not to hold."""
     out = {}
+    cache = {}
+
+    def deps_of(proj):
+        if proj not in cache:
+            cache[proj] = parse_deps(read_mix(os.path.join(ROOT, proj, "mix.exs")))
+        return cache[proj]
+
     for p in projects:
         if p.startswith("spikes/") or not locked.get(p):
             continue
-        src = open(os.path.join(ROOT, p, "mix.exs"), encoding="utf-8").read()
-        reqs = [declared(os.path.join(ROOT, p, "mix.exs"))]
-        if p != "samen_core":
-            reqs.append(declared(os.path.join(ROOT, "samen_core", "mix.exs")))
-        if "samen_web" in src and p != "samen_web":
-            reqs.append(declared(os.path.join(ROOT, "samen_web", "mix.exs")))
-        for pkg, ver in locked[p]:
-            releases, advisories = data[pkg]
-            affected = [v for v, (_, idx) in releases.items() if idx]
-            if not affected:
-                continue
-            last = max(affected, key=vkey)
-            fixed = [v for v, (ret, _) in releases.items() if vkey(v) > vkey(last) and ret is None]
-            if not fixed:
-                continue
-            first_fixed = min(fixed, key=vkey)
-            bounds = [lower_bound(r[pkg]) for r in reqs if pkg in r]
-            lo = max(bounds) if bounds else (0, 0, 0)
-            if (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
-                out.setdefault(p, []).append(
-                    "%s has advisories up to %s and no requirement in samen_core/mix.exs%s or the project's own mix.exs "
-                    "reaches %s (lowest allowed: %s)" % (pkg, last, "/samen_web/mix.exs" if "samen_web" in src else "",
-                                                       first_fixed, ".".join(map(str, lo))))
+        try:
+            own = deps_of(p)
+            names = {e["name"] for e in own}
+            inherited = []
+            if p != "samen_core" and "samen_core" in names:
+                inherited.append(deps_of("samen_core"))
+            if p != "samen_web" and "samen_web" in names:
+                inherited.append(deps_of("samen_web"))
+            for pkg, ver in locked[p]:
+                releases, advisories = data[pkg]
+                hit = [v for v, (ret, idx) in releases.items() if idx or (ret is not None and ret[0] == "security")]
+                if not hit:
+                    continue
+                last = max(hit, key=vkey)
+                fixed = [v for v, (ret, _) in releases.items() if vkey(v) > vkey(last) and ret is None]
+                if not fixed:
+                    continue
+                first_fixed = min(fixed, key=vkey)
+                mine = [e for e in own if e["name"] == pkg and e["req"] is not None]
+                override = [e for e in mine if e["override"]]
+                if override:
+                    reqs = override
+                else:
+                    reqs = [e for e in mine if e["counts"]] + [e for ds in inherited for e in ds
+                                                                if e["name"] == pkg and e["req"] is not None and e["counts"]
+                                                                and not e["override"]]
+                lo = max([lower_bound(e["req"]) for e in reqs], default=(0, 0, 0))
+                if (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
+                    out.setdefault(p, []).append(
+                        "%s has advisories or security retirements up to %s and no requirement that reaches this project keeps it "
+                        "at or above %s (lowest allowed: %s)" % (pkg, last, first_fixed, ".".join(map(str, lo))))
+        except (ValueError, OSError, UnicodeDecodeError) as e:
+            out.setdefault(p, []).append("the floor check cannot read this project's requirements: %s" % e)
     return out
 
 
 def main():
-    projects = project_dirs()
+    projects, unlisted = project_dirs()
     if not projects:
         print("DEP_AUDIT: FAILED - no tracked mix.exs found under the repository (nothing to audit is not a pass)")
+        return 1
+    if unlisted:
+        print("DEP_AUDIT: FAILED - a mix.exs on disk that git neither tracks nor ignores is not audited: %s" % ", ".join(unlisted))
         return 1
     locked, problems = {}, {}
     for p in projects:

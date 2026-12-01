@@ -1,14 +1,17 @@
-# SABOTAGE: dep audit follows redirects anywhere
+# SABOTAGE: a redirect to another host or port is followed, so a registry that redirects reaches whatever 
+#   answers there (the DEPAUDIT case sees plug 1.20.4 pass through a redirect to another local 
+#   server instead of failing)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..820aff0a 100755
+index 66c9c50b..0233ed91 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -187,7 +187,7 @@ class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
+@@ -186,7 +186,7 @@ class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
  
      def redirect_request(self, req, fp, code, msg, headers, newurl):
          a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)

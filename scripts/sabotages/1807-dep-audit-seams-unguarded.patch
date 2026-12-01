@@ -1,11 +1,13 @@
-# SABOTAGE: dep audit seams unguarded
+# SABOTAGE: the test-only seams SAMEN_DEP_AUDIT_REPO and SAMEN_DEP_AUDIT_REGISTRY are honoured outside the 
+#   self-test, so an exported variable makes the real step audit another tree or registry (the 
+#   DEPAUDIT case sees exit 0 instead of 2)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..7ab06cb2 100755
+index 66c9c50b..649c5982 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
 @@ -48,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))

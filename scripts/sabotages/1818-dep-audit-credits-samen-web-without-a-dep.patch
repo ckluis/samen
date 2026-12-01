@@ -1,0 +1,20 @@
+# SABOTAGE: a project is credited with samen_web's floors without a dep tuple for samen_web (a comment is 
+#   enough), so a floor it does not inherit passes (the DEPAUDIT case sees floor_comment_web pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..f4024317 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -502,7 +502,7 @@ def floor_problems(projects, locked, data):
+             inherited = []
+             if p != "samen_core" and "samen_core" in names:
+                 inherited.append(deps_of("samen_core"))
+-            if p != "samen_web" and "samen_web" in names:
++            if p != "samen_web":
+                 inherited.append(deps_of("samen_web"))
+             for pkg, ver in locked[p]:
+                 releases, advisories = data[pkg]

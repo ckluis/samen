@@ -15,8 +15,14 @@ of scripts/dep_audit.py refutable:
   garbage       HTTP 200 with an HTML body (a captive portal), not gzip
   truncated     plug's gzip body cut in half
   swapped       telemetry's genuine, validly signed body served for a request about another package name
+  badwire       plug's Signed message with its payload field encoded as a varint, not bytes
   servererror   HTTP 500
   redirect      HTTP 302 to another host
+and, when the server is started with an option, for the name `plug` itself (the one the self-test locks):
+  --forge-plug          a well-formed plug record whose release 1.20.3 has lost its advisory indexes, with plug's ORIGINAL signature:
+                        only the signature check can refuse it (with the check removed the audit of plug 1.20.3 passes)
+  --redirect-plug PORT  HTTP 302 to http://127.0.0.1:PORT/packages/plug, a server on another port: a redirect followed anywhere
+                        reaches a genuine, clean answer and passes
 
 NOT MADE: a validly signed payload that names another REPOSITORY (an organization repo) cannot be produced without hex.pm's private
 key. That branch (scripts/dep_audit.py `identity_problem`, which also holds the package-name half) is covered by a unit test in
@@ -28,6 +34,9 @@ import os
 import sys
 
 FIX = sys.argv[1]
+OPTS = sys.argv[2:]
+FORGE = "--forge-plug" in OPTS
+REDIRECT_PLUG = OPTS[OPTS.index("--redirect-plug") + 1] if "--redirect-plug" in OPTS else None
 
 
 def read(name):
@@ -64,11 +73,58 @@ def signed_fields(raw):
     return out
 
 
+def segments(b):
+    """-> [(field number, wire type, raw bytes of the whole field incl. tag, value bytes or int)] of a protobuf message"""
+    i, out = 0, []
+    def rv(j):
+        n = shift = 0
+        while True:
+            x = b[j]
+            j += 1
+            n |= (x & 0x7F) << shift
+            shift += 7
+            if x < 0x80:
+                return n, j
+    while i < len(b):
+        start = i
+        k, i = rv(i)
+        f, w = k >> 3, k & 7
+        if w == 0:
+            v, i = rv(i)
+        elif w == 2:
+            n, i = rv(i)
+            v, i = b[i:i + n], i + n
+        else:
+            raise SystemExit("replay: unsupported wire type %d" % w)
+        out.append((f, w, b[start:i], v))
+    return out
+
+
+def forge_plug(raw):
+    """plug's payload with the advisory indexes (field 6) of release 1.20.3 removed, the original signature kept."""
+    parts = signed_fields(raw)
+    rebuilt = b""
+    for f, w, whole, v in segments(parts[0][1]):
+        if f == 1:
+            inner = segments(v)
+            if any(f2 == 1 and v2 == b"1.20.3" for f2, w2, _, v2 in inner):
+                body = b"".join(whole2 for f2, w2, whole2, _ in inner if f2 != 6)
+                rebuilt += bytes([0x0A]) + varint(len(body)) + body
+                continue
+        rebuilt += whole
+    return encode_signed([(0x0A, rebuilt), parts[1]])
+
+
 def encode_signed(parts):
     return gzip.compress(b"".join(bytes([k]) + varint(len(v)) + v for k, v in parts))
 
 
 def answer(name):
+    if name == "plug" and FORGE:
+        return 200, forge_plug(read("plug.registry"))
+    if name == "badwire":
+        parts = signed_fields(read("plug.registry"))
+        return 200, gzip.compress(bytes([0x08]) + varint(7) + bytes([0x12]) + varint(len(parts[1][1])) + parts[1][1])
     if name in ("plug", "ash_sql", "telemetry", "db_connection"):
         return 200, read(name + ".registry")
     if name == "nosuchpkg":
@@ -95,6 +151,12 @@ def answer(name):
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         name = self.path.rsplit("/", 1)[-1].split("?")[0]
+        if name == "plug" and REDIRECT_PLUG:
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:%s/packages/plug" % REDIRECT_PLUG)
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
         if name == "redirect":
             self.send_response(302)
             self.send_header("Location", "http://example.invalid/packages/plug")

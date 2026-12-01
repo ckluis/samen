@@ -411,7 +411,7 @@ spikes) and, for each locked package, transitive ones included, fetches Hex's si
 (`GET https://repo.hex.pm/packages/<name>`: the data `mix hex.audit` reads). The entry lists the retirement of every release and the
 security advisories that affect it. The step fails when a locked release has an advisory or is retired. It runs no mix, so a clean
 checkout with no `deps/` and no `_build` is audited correctly, on Actions too (job `preflight`, which needs python3, openssl and the
-network), and without racing a step that runs `mix deps.get`. The registry CDN has no per-IP rate limit; the step sends only public
+network), and without racing a step that runs `mix deps.get`. The registry endpoint returned no rate-limit headers when measured, and it is the endpoint Hex itself reads; the step sends only public
 package names and a generic client name, with 8 parallel requests and a 30 s timeout each, and never retries.
 
 It fails honest. Any package it cannot get fresh, verified data for fails the step: registry unreachable, a status other than 200, a
@@ -419,18 +419,23 @@ redirect to another host or scheme, a gunzip or protobuf error, a missing or wro
 -sha512 -verify` against `scripts/dep_audit_hexpm_public_key.pem`; no openssl is a failure), a payload for another package or
 repository, a locked release the registry does not list, an advisory index out of range or a required field missing. So does a lock
 that is not exactly the file Mix writes (`%{`, one `  "app": {:hex, ...},` line per entry, `}`: another shape, a git or path entry
-or a package from another repository cannot be audited), a project with neither a lock nor an empty `deps` list, and a repository
-with no tracked `mix.exs`. A project that declares no dependency at all (`spikes/s07_pii_reads`) has no lock and passes as such.
+or a package from another repository cannot be audited), a project with neither a lock nor an empty `deps` list, a repository
+with no tracked `mix.exs`, and a `mix.exs` on disk that git neither tracks nor ignores (the walk skips `deps/`, `_build/`,
+`node_modules/` and `.git`). Git is run with every `GIT_*` variable removed from its environment, so a caller's `GIT_DIR` or
+`GIT_INDEX_FILE` cannot change which projects are audited. A project's `deps` function is read as code, comments stripped: a project
+passes without a lock only if that list is empty. A project that declares no dependency at all (`spikes/s07_pii_reads`) has no lock
+and passes as such.
 The key is the one inside the Hex 2.5.0 archive (`hex_core:default_config()`) and the one `https://repo.hex.pm/public_key` serves
 (identical, compared on 2026-12-01); the protobuf schema (`Signed`, `Package`, `Release`, `RetirementStatus`, `SecurityAdvisory`)
 is the one bundled in Hex 2.5.0. If hex.pm ever rotates its key, the step fails with "the registry signature does not verify":
-replace the key file after checking it against a current Hex archive.
+replace the key file after checking it against a current Hex archive, and recapture the signed fixtures in `scripts/dep_audit_fixtures/` (they are signed with the old key).
 
-A floor check runs in the same pass: for every package that has any advisory in the registry and is locked by a project that ships
-(the spikes are exempt), samen_core's, samen_web's (when the project uses it) or the project's own `mix.exs` must declare a
-requirement whose lowest allowed release is at or above the first release after the last affected one. Otherwise a host could
-resolve an affected release that today's lock happens not to hold. It found `ecto`, `decimal`, `ymlr`, `hpax`, `mint`, `req` and
-`ash_phoenix` without such a floor; they have one now.
+A floor check runs in the same pass: for every package that has any advisory in the registry, or a release retired for security,
+and is locked by a project that ships (the spikes are exempt), the requirements that reach that project must keep it at or above the
+first non-retired release after the last such release. Reaching a project means: the project's own requirement (an `override: true`
+requirement replaces all others), or one of samen_core's, or samen_web's when the project has a dep tuple for it, that is not limited
+by `only:`, `targets:` or `optional: true`. A requirement the check cannot bound (a bare version, `!=`) is a failure line for that
+project. It found `ecto`, `decimal`, `ymlr`, `hpax`, `mint`, `req` and `ash_phoenix` without such a floor; they have one now.
 
 Why not `mix hex.audit`: it loads the project, so it needs every dependency on disk, and with Hex 2.5.x and earlier it fails open: with
 the registry unreachable it prints `Failed to fetch record for <pkg> from registry (using cache instead)` and then `No retired or

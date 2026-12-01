@@ -1,0 +1,21 @@
+# SABOTAGE: a requirement the floor check cannot bound (a bare version, !=) is skipped instead of reported, 
+#   so a project with such a requirement passes the floor check (the DEPAUDIT case sees floor_bare 
+#   and floor_ne pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..c29c7fba 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -289,7 +289,7 @@ def lower_bound(req):
+         for part in alt.split(" and "):
+             m = re.fullmatch(r'\s*(~>|>=|>|==|<=|<)\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-\S+)?\s*', part)
+             if not m:
+-                raise ValueError("requirement %r cannot be bounded by the floor check" % req)
++                continue
+             op, a, b, c = m.groups()
+             if op in ("~>", ">=", ">", "=="):
+                 lo = max(lo, (int(a), int(b or 0), int(c or 0)))

@@ -1,0 +1,20 @@
+# SABOTAGE: git inherits the caller's GIT_* variables, so GIT_DIR or GIT_INDEX_FILE decides which mix.exs 
+#   files are audited (the DEPAUDIT case sees the audit cover one project of another repository)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITLOCKS a lock that is not the file Mix writes, an unlisted mix.exs and a changed git environment are refused
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..ba3cdffa 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -300,7 +300,7 @@ def lower_bound(req):
+ # ---- the repository ---------------------------------------------------------------------------------------------------------
+ def clean_env():
+     """git must see this repository and nothing a caller exported: every GIT_* variable (GIT_DIR, GIT_INDEX_FILE, ...) is dropped."""
+-    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
++    return dict(os.environ)
+ 
+ 
+ def git(*args, stdin=None):

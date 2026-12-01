@@ -1,0 +1,21 @@
+# SABOTAGE: a project's own override: true requirement no longer replaces the floors of samen_core, so an 
+#   overriding requirement that allows an affected release passes (the DEPAUDIT case sees 
+#   floor_override pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..9ca8d84b 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -516,7 +516,7 @@ def floor_problems(projects, locked, data):
+                 first_fixed = min(fixed, key=vkey)
+                 mine = [e for e in own if e["name"] == pkg and e["req"] is not None]
+                 override = [e for e in mine if e["override"]]
+-                if override:
++                if False and override:
+                     reqs = override
+                 else:
+                     reqs = [e for e in mine if e["counts"]] + [e for ds in inherited for e in ds

@@ -134,9 +134,10 @@ Spark 2.7.6, Ecto SQL 3.14.0, Postgrex 0.22.4, StreamData 1.3.0, Reactor 1.0.7),
 
 Version floors keep every previously allowed range and add the first release without an advisory (`"~> x.y and >= x.y.z"`):
 `samen_core` requires `ash_sql >= 0.8.6`, `db_connection >= 2.10.3`, `plug >= 1.20.4`, `plug_crypto >= 2.2.1`, `phoenix_html >= 4.4.0`,
-`ecto >= 3.14.3`, `decimal >= 3.1.2` and `ymlr >= 5.1.6`; `samen_web`, the verticals and the generator `mix.exs` templates require
-`phoenix >= 1.8.17`, `phoenix_live_view >= 1.2.14`, `phoenix_html >= 4.4.0`, `bandit >= 1.14.1` and `hpax >= 1.0.4`; `samen_web` also
-`assent >= 0.3.2` and `ash_phoenix >= 2.3.25`; the adapters `req >= 0.6.1`, `mint >= 1.10.2` and `hpax >= 1.0.4`. The generators emit
+`ecto >= 3.14.3`, `decimal >= 3.1.2` and `ymlr >= 5.1.6`; `samen_web` requires `phoenix >= 1.8.17`, `phoenix_live_view >= 1.2.14`,
+`phoenix_html >= 4.4.0`, `assent >= 0.3.2` and `ash_phoenix >= 2.3.25`; `demo`, `driftwood` and `pawchart` require `phoenix`,
+`phoenix_live_view` and `phoenix_html` at the same floors; `driftwood`, `pawchart` and the web and API generator `mix.exs` templates
+also require `bandit >= 1.14.1` and `hpax >= 1.0.4`; the five adapters require `req >= 0.6.1`, `mint >= 1.10.2` and `hpax >= 1.0.4`. The generators emit
 no lockfile, so a generated app resolves within those floors and the exact Ash pins. A test keeps the Ash and AshPostgres pins of the
 kernel, `samen_web`, the templates and the golden files equal.
 

@@ -125,8 +125,10 @@ app), each from a lock that held the older releases or a fresh one; `mix hex.aud
 ### A7. Set the keyset signing secret
 
 With `config :ash, :keyset_signing_secret` set, Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with
-keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. Samen sets it
-the way Ash's installer does:
+keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. What Samen does:
+`config/dev.exs` and `config/test.exs` carry a fixed development value; a `--deploy` app takes its value in production from the
+deployment's `SECRET_KEY_BASE` (in `config/runtime.exs`); any other production build runs without one and its cursors are not signed.
+For your app:
 
     # config/dev.exs and config/test.exs
     config :ash, keyset_signing_secret: "<your app>_local_dogfood_keyset_signing_secret_at_least_32_bytes"

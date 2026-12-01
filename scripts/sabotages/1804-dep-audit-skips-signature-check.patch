@@ -1,17 +1,20 @@
-# SABOTAGE: dep audit skips signature check
+# SABOTAGE: the registry signature is no longer verified, so a record changed after hex.pm signed it is 
+#   trusted (the DEPAUDIT case sees a plug record without its advisory indexes pass instead of 
+#   failing on the signature)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..cc05b3b3 100755
+index 66c9c50b..e1177253 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -237,7 +237,7 @@ def fetch_package(name):
-         signed = fields(gzip.decompress(body))
-         payload = one(signed, 1, True, "signed payload")[1]
-         signature = one(signed, 2, True, "signature")[1]
+@@ -245,7 +245,7 @@ def fetch_package_unchecked(name):
+         sw, signature = one(signed, 2, True, "signature")
+         if pw != 2 or sw != 2:
+             raise ValueError("the signed envelope has the wrong wire type")
 -        verify_signature(payload, signature)
 +        pass
          pname, prepo, releases, advisories = decode_package(payload)

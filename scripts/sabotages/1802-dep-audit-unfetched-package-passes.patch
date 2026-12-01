@@ -1,14 +1,16 @@
-# SABOTAGE: dep audit unfetched package passes
+# SABOTAGE: a package whose registry data could not be fetched is skipped instead of reported, so an 
+#   unreachable or failing registry passes the audit (the DEPAUDIT case sees every network failure 
+#   exit 0)
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 8ee9d9ac..fe7eaea1 100755
+index 66c9c50b..cc28accf 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -399,7 +399,6 @@ def main():
+@@ -557,7 +557,6 @@ def main():
          for pkg, ver in locked[p]:
              releases, advisories, why = results[pkg]
              if why is not None:

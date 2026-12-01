@@ -1333,31 +1333,39 @@ case_LOCALPATHS() {
 # disk and, with Hex <= 2.5.x and the registry unreachable, prints "Failed to fetch record ... (using cache instead)" then "No
 # retired or security advisory packages found" with exit 0 (Hex 2.5.0, cold and warm cache); fixed in Hex 2.6.0. Our step needs no
 # dependencies on disk and audits every lockfile in one pass; the case lines that assert unreachable = failure prove it fails honest.
-case_DEPAUDIT() {
-  local F="$T/depaudit" B="$T/depaudit_bin" X="$ROOT/scripts/dep_audit_fixtures"
+da_init() {
+  F="$T/depaudit"; B="$T/depaudit_bin"; X="$ROOT/scripts/dep_audit_fixtures"
   rm -rf "$F" "$B"; mkdir -p "$F" "$B"
   # a `mix` that records being run: the check must need no mix, no deps and no _build
   printf '#!/bin/sh\ntouch "%s/mix_was_run"\nexit 99\n' "$B" > "$B/mix"; chmod +x "$B/mix"
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" > "$T/da_port" 2>/dev/null &
-  local srv=$! n=0
+  srv=$!; n=0
   while [[ ! -s "$T/da_port" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
-  local port; port="$(head -1 "$T/da_port")"
-  [[ -n "$port" ]] || { bad "DEPAUDIT: the replay server did not start"; kill "$srv" 2>/dev/null; return; }
+  port="$(head -1 "$T/da_port")"
+  [[ -n "$port" ]] || { bad "DEPAUDIT: the replay server did not start"; kill "$srv" 2>/dev/null; return 1; }
   git -C "$F" init -q
+  mexs() { # mexs <dir> <deps list body, may be empty> - a canonical mix.exs
+    mkdir -p "$F/$1"; printf 'defmodule P do\n  def project, do: [app: :p, deps: deps()]\n\n  defp deps do\n    [%s]\n  end\nend\n' "$2" > "$F/$1/mix.exs"
+  }
   mk() { # mk <dir> <package> <version> <requirement|-> [repo]  - a project whose canonical lock holds one hex package
-    mkdir -p "$F/$1"
-    if [[ "$4" == "-" ]]; then printf 'defmodule P do\n  defp deps do\n    [{:samen_core, path: "../samen_core"}]\n  end\nend\n' > "$F/$1/mix.exs"
-    else printf 'defmodule P do\n  defp deps do\n    [{:%s, "%s"}]\n  end\nend\n' "$2" "$4" > "$F/$1/mix.exs"; fi
+    if [[ "$4" == "-" ]]; then mexs "$1" ""; else mexs "$1" "{:$2, \"$4\"}"; fi
     printf '%%{\n  "%s": {:hex, :%s, "%s", "00ff", [:mix], [], "%s", "ff00"},\n}\n' "$2" "$2" "$3" "${5:-hexpm}" > "$F/$1/mix.lock"
   }
-  local C="env PATH=$B:$PATH SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO=$F SAMEN_DEP_AUDIT_REGISTRY=http://127.0.0.1:$port bash $ROOT/scripts/dep_audit"
+  C="env PATH=$B:$PATH SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO=$F SAMEN_DEP_AUDIT_REGISTRY=http://127.0.0.1:$port bash $ROOT/scripts/dep_audit"
   mk clean_a telemetry 1.4.3 "~> 1.0"; mk clean_b plug 1.20.4 "~> 1.18 and >= 1.20.4"; mk clean_c db_connection 2.10.3 "~> 2.9 and >= 2.10.3"
   mk clean_d ash_sql 0.8.6 "~> 0.8 and >= 0.8.6"
-  mkdir -p "$F/nodeps"; printf 'defmodule N do\n  defp deps do\n    []\n  end\nend\n' > "$F/nodeps/mix.exs"
-  mkdir -p "$F/emptylock"; cp "$F/nodeps/mix.exs" "$F/emptylock/mix.exs"; printf '%%{\n}\n' > "$F/emptylock/mix.lock"
+  mk samen_core plug 1.20.4 "~> 1.18 and >= 1.20.4"; mk samen_web db_connection 2.10.3 "~> 2.9 and >= 2.10.3"
+  mexs nodeps ""
+  mexs emptylock ""; printf '%%{\n}\n' > "$F/emptylock/mix.lock"
   git -C "$F" add -A
+}
+
+da_end() { kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null; }
+
+case_DEPAUDIT() {
+  da_init || return
   $C > "$T/da0" 2>&1; eq "$?" 0 "DEPAUDIT: positive control - fixed releases with floors, a clean package, no-dependency projects pass"
-  has "$T/da0" '^DEP_AUDIT: OK - 6 mix projects, 4 locked packages, no advisories, no retired packages \(root '"$F"'\)' "DEPAUDIT: ... OK names the root it audited and the counts"
+  has "$T/da0" '^DEP_AUDIT: OK - 8 mix projects, 6 locked packages, no advisories, no retired packages \(root '"$F"'\)' "DEPAUDIT: ... OK names the root it audited and the counts"
   has "$T/da0" '^DEP_AUDIT: nodeps - ok \(declares no dependencies\)' "DEPAUDIT: ... a project with no dependency and no lock is named as such"
   [[ ! -e "$B/mix_was_run" ]]; eq "$?" 0 "DEPAUDIT: the check ran no mix (it needs no deps, no _build)"
   local i=0 bad needle dir name ver req
@@ -1365,14 +1373,15 @@ case_DEPAUDIT() {
   for bad in 'advisory_plug|plug|1.20.3|~> 1.18 and >= 1.20.4|plug 1.20.3 - EEF-CVE-2026-120287 \(MEDIUM\)' \
              'advisory_dbc|db_connection|2.10.2|~> 2.9 and >= 2.10.3|db_connection 2.10.2 - EEF-CVE-2026-133555 \(HIGH\)' \
              'retired_sql|ash_sql|0.8.4|~> 0.8 and >= 0.8.6|ash_sql 0.8.4 - retired \(security\)' \
-             'floor_low|plug|1.20.4|~> 1.18|plug has advisories up to 1.20.3 and no requirement .* reaches 1.20.4 \(lowest allowed: 1.18.0\)' \
-             'floor_none|plug|1.20.4|-|plug has advisories up to 1.20.3 and no requirement .* reaches 1.20.4 \(lowest allowed: 0.0.0\)' \
+             'floor_low|plug|1.20.4|~> 1.18|plug has advisories or security retirements up to 1.20.3 and no requirement that reaches this project keeps it at or above 1.20.4 \(lowest allowed: 1.18.0\)' \
+             'floor_none|plug|1.20.4|-|plug has advisories or security retirements up to 1.20.3 and no requirement that reaches this project keeps it at or above 1.20.4 \(lowest allowed: 0.0.0\)' \
              'unlisted_x|plug|9.9.9|~> 9.0|plug 9.9.9 - could not be audited: the registry does not list release 9.9.9' \
              'tampered|tampered|1.0.0|~> 1.0|tampered 1.0.0 - could not be audited: registry response rejected: the registry signature does not verify' \
              'nosig|nosig|1.0.0|~> 1.0|nosig 1.0.0 - could not be audited: registry response rejected: signature is missing' \
              'garbage|garbage|1.0.0|~> 1.0|garbage 1.0.0 - could not be audited: registry response rejected' \
              'truncated|truncated|1.0.0|~> 1.0|truncated 1.0.0 - could not be audited: registry response rejected' \
              'swapped|swapped|1.0.0|~> 1.0|swapped 1.0.0 - could not be audited: payload is for hexpm/telemetry, not hexpm/swapped' \
+             'badwire|badwire|1.0.0|~> 1.0|badwire 1.0.0 - could not be audited: registry response rejected: the signed envelope has the wrong wire type' \
              'servererror|servererror|1.0.0|~> 1.0|servererror 1.0.0 - could not be audited: HTTP 500 from the registry' \
              'redirect|redirect|1.0.0|~> 1.0|redirect 1.0.0 - could not be audited: registry unreachable .redirect to http://example.invalid refused.' \
              'unknown_x|nosuchpkg|1.0.0|~> 1.0|nosuchpkg 1.0.0 - could not be audited: HTTP 404 from the registry'; do
@@ -1381,38 +1390,14 @@ case_DEPAUDIT() {
     $C > "$T/da$i" 2>&1; eq "$?" 1 "DEPAUDIT: $dir fails the step"
     has "$T/da$i" "^DEP_AUDIT: $dir - FAILED" "DEPAUDIT: ... naming the project"
     has "$T/da$i" "$needle" "DEPAUDIT: ... and what was wrong ($dir)"
-    has "$T/da$i" '^DEP_AUDIT: FAILED - 1 of 7 mix projects' "DEPAUDIT: ... exactly one of the seven projects is blamed"
+    has "$T/da$i" '^DEP_AUDIT: FAILED - 1 of 9 mix projects' "DEPAUDIT: ... exactly one of the nine projects is blamed"
     git -C "$F" rm -q -r -f "$dir"
   done
-  # a non-hexpm package; a lock that is not the file Mix writes (each shape is valid for Mix, none can be audited line by line)
-  local shape j=0 bad2
-  for bad2 in 'private|%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm:acme", "ff00"},\n}\n|comes from repository "hexpm:acme"' \
-              'git|%{\n  "x": {:git, "https://example.invalid/x.git", "abc", []},\n}\n|mix.lock line cannot be audited' \
-              'oneline|%{"plug" => {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"}}\n|not in the shape Mix writes' \
-              'twoperline|%{\n  "plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"}, "mime": {:hex, :mime, "2.0.7", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|mix.lock line cannot be audited' \
-              'unindented|%{\n"plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|mix.lock line cannot be audited' \
-              'nonewline|%{\n  "plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}|not in the shape Mix writes' \
-              'emptyonline|%{}\n|not in the shape Mix writes' \
-              'duplicate|%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|lists plug twice' \
-              'emptywithdeps|%{\n}\n|mix.lock has no entries but mix.exs declares dependencies'; do
-    j=$((j+1)); IFS='|' read -r dir shape needle <<<"$bad2"
-    mkdir -p "$F/$dir"; printf 'defmodule P do\n  defp deps do\n    [{:plug, "~> 1.18 and >= 1.20.4"}]\n  end\nend\n' > "$F/$dir/mix.exs"
-    printf '%b' "$shape" > "$F/$dir/mix.lock"; git -C "$F" add -A
-    $C > "$T/db$j" 2>&1; eq "$?" 1 "DEPAUDIT: lock shape $dir fails the step"
-    has "$T/db$j" "^DEP_AUDIT: $dir - FAILED" "DEPAUDIT: ... naming the project"
-    has "$T/db$j" "$needle" "DEPAUDIT: ... with the reason ($dir)"
-    git -C "$F" rm -q -r -f "$dir"
-  done
-  # a project with dependencies and no lock
-  mkdir -p "$F/deps_nolock"; printf 'defmodule D do\n  defp deps do\n    [{:plug, "~> 1.0"}]\n  end\nend\n' > "$F/deps_nolock/mix.exs"; git -C "$F" add -A
-  $C > "$T/da30" 2>&1; eq "$?" 1 "DEPAUDIT: a lock-less project with dependencies fails"
-  has "$T/da30" 'no mix.lock, and mix.exs does not declare an empty dependency list' "DEPAUDIT: ... with the reason"
-  git -C "$F" rm -q -r -f deps_nolock
   # the registry unreachable (a closed port): a failure for EVERY locked package, never "found nothing"
   env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$F" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:9" \
     bash "$ROOT/scripts/dep_audit" > "$T/da31" 2>&1; eq "$?" 1 "DEPAUDIT: registry unreachable fails the step"
   has "$T/da31" 'telemetry 1.4.3 - could not be audited: registry unreachable' "DEPAUDIT: ... naming the package that could not be audited"
-  has "$T/da31" '^DEP_AUDIT: FAILED - 4 of 6 mix projects' "DEPAUDIT: ... and every project with a locked package (not the dependency-free ones)"
+  has "$T/da31" '^DEP_AUDIT: FAILED - 6 of 8 mix projects' "DEPAUDIT: ... and every project with a locked package (not the dependency-free ones)"
   # nothing to audit is not a pass; both seams are refused outside the self-test
   local E="$T/depaudit_empty"; rm -rf "$E"; mkdir -p "$E"; git -C "$E" init -q
   env SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$E" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/da33" 2>&1
@@ -1495,7 +1480,122 @@ PY
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" explain dep_audit > "$T/da41" 2>&1
   has "$T/da41" 'cache +NEVER' "DEPAUDIT: the step is never cached (the advisory feed changes without a repo change)"
   has "$T/da41" 'quick +SELECTED' "DEPAUDIT: ... and quick always selects it"
-  kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null
+  da_end
+}
+
+case_DEPAUDITLOCKS() {
+  da_init || return
+  local i=0 bad needle dir name ver req
+  # a non-hexpm package; a lock that is not the file Mix writes (each shape is valid for Mix, none can be audited line by line)
+  local shape j=0 bad2
+  for bad2 in 'private|%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm:acme", "ff00"},\n}\n|comes from repository "hexpm:acme"' \
+              'git|%{\n  "x": {:git, "https://example.invalid/x.git", "abc", []},\n}\n|mix.lock line cannot be audited' \
+              'oneline|%{"plug" => {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"}}\n|not in the shape Mix writes' \
+              'twoperline|%{\n  "plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"}, "mime": {:hex, :mime, "2.0.7", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|mix.lock line cannot be audited' \
+              'unindented|%{\n"plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|mix.lock line cannot be audited' \
+              'nonewline|%{\n  "plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}|not in the shape Mix writes' \
+              'emptyonline|%{}\n|not in the shape Mix writes' \
+              'duplicate|%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n|lists plug twice' \
+              'emptywithdeps|%{\n}\n|mix.lock has no entries but mix.exs declares dependencies'; do
+    j=$((j+1)); IFS='|' read -r dir shape needle <<<"$bad2"
+    mexs "$dir" '{:plug, "~> 1.18 and >= 1.20.4"}'
+    printf '%b' "$shape" > "$F/$dir/mix.lock"; git -C "$F" add -A
+    $C > "$T/db$j" 2>&1; eq "$?" 1 "DEPAUDIT: lock shape $dir fails the step"
+    has "$T/db$j" "^DEP_AUDIT: $dir - FAILED" "DEPAUDIT: ... naming the project"
+    has "$T/db$j" "$needle" "DEPAUDIT: ... with the reason ($dir)"
+    git -C "$F" rm -q -r -f "$dir"
+  done
+  mkdir -p "$F/deps_in_comment"
+  printf 'defmodule P do\n  # defp deps do [] end\n  def project, do: [app: :p, deps: deps()]\n\n  defp deps do\n    [{:plug, "1.20.3"}]\n  end\nend\n' > "$F/deps_in_comment/mix.exs"; git -C "$F" add -A
+  $C > "$T/dc_cm" 2>&1; eq "$?" 1 "DEPAUDIT: a lock-less project whose commented text says 'defp deps do [] end' but declares a dependency fails"
+  has "$T/dc_cm" 'no mix.lock, and mix.exs declares dependencies' "DEPAUDIT: ... as one that declares dependencies"
+  git -C "$F" rm -q -r -f deps_in_comment
+  # git is told nothing by the caller's environment: GIT_DIR and GIT_INDEX_FILE point at other repositories and the run still audits THIS one
+  local OG="$T/depaudit_other"; rm -rf "$OG"; mkdir -p "$OG"; git -C "$OG" init -q; mexs_other() { mkdir -p "$OG/x"; : > "$OG/x/mix.exs"; git -C "$OG" add -A; }; mexs_other
+  GIT_DIR="$OG/.git" $C > "$T/dg1" 2>&1; eq "$?" 0 "DEPAUDIT: a GIT_DIR naming another repository does not change what is audited"
+  has "$T/dg1" '^DEP_AUDIT: OK - 8 mix projects' "DEPAUDIT: ... still the eight projects of this repository"
+  GIT_INDEX_FILE="$T/depaudit_index" git -C "$F" add clean_a/mix.exs; GIT_INDEX_FILE="$T/depaudit_index" $C > "$T/dg2" 2>&1
+  eq "$?" 0 "DEPAUDIT: a GIT_INDEX_FILE listing one mix.exs does not change what is audited"
+  has "$T/dg2" '^DEP_AUDIT: OK - 8 mix projects' "DEPAUDIT: ... still the eight projects of this repository"
+  # a mix.exs on disk that git neither tracks nor ignores is a project nobody audits
+  mkdir -p "$F/stray"; : > "$F/stray/mix.exs"
+  $C > "$T/dg3" 2>&1; eq "$?" 1 "DEPAUDIT: an untracked, unignored mix.exs fails the step"
+  has "$T/dg3" 'a mix.exs on disk that git neither tracks nor ignores is not audited: stray/mix.exs' "DEPAUDIT: ... naming it"
+  printf 'ignored_mix/\n' > "$F/.gitignore"; mkdir -p "$F/ignored_mix"; : > "$F/ignored_mix/mix.exs"
+  rm -rf "$F/stray"; git -C "$F" add -A
+  # (created after the add, so git sees them as untracked and NOT ignored: the walk itself must skip deps/ and _build/)
+  mkdir -p "$F/clean_a/deps/x" "$F/clean_a/_build/y"; : > "$F/clean_a/deps/x/mix.exs"; : > "$F/clean_a/_build/y/mix.exs"
+  $C > "$T/dg4" 2>&1; eq "$?" 0 "DEPAUDIT: a git-ignored mix.exs and the ones under deps/ and _build/ are not projects"
+  git -C "$F" rm -q -r -f --cached .gitignore >/dev/null 2>&1; rm -rf "$F/.gitignore" "$F/ignored_mix" "$F/clean_a/deps" "$F/clean_a/_build"; git -C "$F" add -A
+  # a project with dependencies and no lock
+  mexs deps_nolock '{:plug, "~> 1.0"}'; git -C "$F" add -A
+  $C > "$T/da30" 2>&1; eq "$?" 1 "DEPAUDIT: a lock-less project with dependencies fails"
+  has "$T/da30" 'no mix.lock, and mix.exs declares dependencies' "DEPAUDIT: ... with the reason"
+  git -C "$F" rm -q -r -f deps_nolock
+  da_end
+}
+
+case_DEPAUDITFLOORS() {
+  da_init || return
+  local i=0 bad needle dir name ver req
+  # floors (item by item): a security retirement counts, an `override: true` or `only:`/`optional: true` requirement does not
+  # stand in for a floor, samen_web's floors reach only a project with a real dep tuple for it, a deps function is read as
+  # code (comments stripped), and a requirement that cannot be bounded is a clean failure line
+  local fl bad3 fneedle
+  for bad3 in 'floor_retired|ash_sql|0.8.6|{:ash_sql, "~> 0.8"}|ash_sql has advisories or security retirements up to 0.8.5 and no requirement that reaches this project keeps it at or above 0.8.6 \(lowest allowed: 0.8.0\)' \
+              'floor_override|plug|1.20.4|{:samen_core, path: "../samen_core"}, {:plug, "~> 1.18", override: true}|plug has advisories .* \(lowest allowed: 1.18.0\)' \
+              'floor_only|plug|1.20.4|{:plug, "~> 1.18 and >= 1.20.4", only: :test}|plug has advisories .* \(lowest allowed: 0.0.0\)' \
+              'floor_optional|plug|1.20.4|{:plug, "~> 1.18 and >= 1.20.4", optional: true}|plug has advisories .* \(lowest allowed: 0.0.0\)' \
+              'floor_comment_web|db_connection|2.10.3|{:samen_core, path: "../samen_core"}|db_connection has advisories .* \(lowest allowed: 0.0.0\)' \
+              'floor_bare|plug|1.20.4|{:plug, "1.20.4"}|the floor check cannot read this project.s requirements: requirement .1.20.4. cannot be bounded' \
+              'floor_ne|plug|1.20.4|{:plug, "!= 1.20.3"}|the floor check cannot read this project.s requirements: requirement .!= 1.20.3. cannot be bounded'; do
+    IFS='|' read -r dir name ver req fneedle <<<"$bad3"
+    mexs "$dir" "$req"; printf '%%{\n  "%s": {:hex, :%s, "%s", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' "$name" "$name" "$ver" > "$F/$dir/mix.lock"
+    [[ "$dir" != floor_comment_web ]] || printf '# not a dependency: {:samen_web, path: "../samen_web"}\n' >> "$F/$dir/mix.exs"
+    git -C "$F" add -A
+    $C > "$T/dc_$dir" 2>&1; eq "$?" 1 "DEPAUDIT: $dir fails the step"
+    has "$T/dc_$dir" "^DEP_AUDIT: $dir - FAILED" "DEPAUDIT: ... naming the project"
+    has "$T/dc_$dir" "$fneedle" "DEPAUDIT: ... with the reason ($dir)"
+    has "$T/dc_$dir" '^DEP_AUDIT: FAILED - 1 of 9 mix projects' "DEPAUDIT: ... exactly one project is blamed"
+    git -C "$F" rm -q -r -f "$dir"
+  done
+  # positive controls for the same rules: a real samen_web dep tuple credits its floors; a comment in a deps function and an
+  # unused `deps` text do not make a project dependency-free
+  mexs floor_web_real '{:samen_core, path: "../samen_core"}, {:samen_web, path: "../samen_web"}'
+  printf '%%{\n  "db_connection": {:hex, :db_connection, "2.10.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' > "$F/floor_web_real/mix.lock"
+  mkdir -p "$F/deps_commented"
+  printf 'defmodule P do\n  def project, do: [app: :p, deps: deps()]\n  # defp deps do [{:plug, "1.0.0"}] end\n  defp deps do\n    [] # none\n  end\n  defp unused, do: [{:x, "1.0.0"}]\nend\n' > "$F/deps_commented/mix.exs"
+  git -C "$F" add -A
+  $C > "$T/dc_ctl" 2>&1; eq "$?" 0 "DEPAUDIT: control - a real samen_web dep tuple credits its floors, and a commented deps list passes"
+  has "$T/dc_ctl" '^DEP_AUDIT: floor_web_real - ok' "DEPAUDIT: ... the project with the dep tuple is ok"
+  git -C "$F" rm -q -r -f floor_web_real deps_commented
+  # the signature proof: a well-formed plug record whose release 1.20.3 lost its advisory indexes, with the ORIGINAL signature, is
+  # served for `plug` itself. Only the signature check refuses it (without it, plug 1.20.3 would pass); and a redirect for `plug` to a
+  # server on another port reaches a genuine, clean answer for 1.20.4 (without the redirect guard, it would pass)
+  python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --forge-plug > "$T/da_port2" 2>/dev/null &
+  local srv2=$!; n=0
+  while [[ ! -s "$T/da_port2" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  local port2; port2="$(head -1 "$T/da_port2")"
+  python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --redirect-plug "$port" > "$T/da_port3" 2>/dev/null &
+  local srv3=$!; n=0
+  while [[ ! -s "$T/da_port3" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  local port3; port3="$(head -1 "$T/da_port3")"
+  local G="$T/depaudit_sig"; rm -rf "$G"; mkdir -p "$G"; git -C "$G" init -q
+  mkdir -p "$G/p"; printf 'defmodule P do\n  def project, do: [app: :p, deps: deps()]\n  defp deps do\n    [{:plug, "~> 1.18 and >= 1.20.4"}]\n  end\nend\n' > "$G/p/mix.exs"
+  printf '%%{\n  "plug": {:hex, :plug, "1.20.3", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' > "$G/p/mix.lock"; git -C "$G" add -A
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/ds0" 2>&1
+  eq "$?" 1 "DEPAUDIT: control - the genuine record of plug 1.20.3 fails (it has an advisory)"
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port2" bash "$ROOT/scripts/dep_audit" > "$T/ds1" 2>&1
+  eq "$?" 1 "DEPAUDIT: a well-formed plug record without its advisory indexes, with the genuine signature, fails the step"
+  has "$T/ds1" 'plug 1.20.3 - could not be audited: registry response rejected: the registry signature does not verify' "DEPAUDIT: ... on the signature"
+  printf '%%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' > "$G/p/mix.lock"; git -C "$G" add -A
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/ds2" 2>&1
+  eq "$?" 0 "DEPAUDIT: control - plug 1.20.4 read directly passes"
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port3" bash "$ROOT/scripts/dep_audit" > "$T/ds3" 2>&1
+  eq "$?" 1 "DEPAUDIT: plug 1.20.4 behind a redirect to another server fails the step (the redirect is not followed)"
+  has "$T/ds3" 'plug 1.20.4 - could not be audited: registry unreachable .redirect to http://127.0.0.1:[0-9]* refused.' "DEPAUDIT: ... on the redirect"
+  kill "$srv2" "$srv3" 2>/dev/null; wait "$srv2" "$srv3" 2>/dev/null
+  da_end
 }
 
 # GENPROBE (ADR-053 P5): the flagship/post/deploy gen probes run CONCURRENTLY. What made them serial was one shared
@@ -2916,7 +3016,7 @@ case_SEAMGUARD() {
   eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do
