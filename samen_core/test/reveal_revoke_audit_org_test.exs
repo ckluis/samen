@@ -274,6 +274,37 @@ defmodule Samen.RevealRevokeAuditOrgTest do
     end
   end
 
+  describe "a request that already has an org" do
+    test "a different org that holds an approval for the same ref is still refused; nothing is opened or decided in it" do
+      a = Ecto.UUID.generate()
+      b = Ecto.UUID.generate()
+      subject = uniq("sub-two-orgs")
+      {:ok, req} = Grants.request(%{subject_id: subject, requestor_id: uniq("req"), reason: "support case", org_id: a})
+      ref = Samen.Reveal.ApprovalHandler.subject_ref(req)
+
+      {:ok, in_b} =
+        Samen.Approvals.request(%{org_id: b, kind: "pii_reveal", subject_ref: ref, requested_by: req.requestor_id})
+
+      b_before = approvals_in(b, ref)
+
+      assert {:error, :org_mismatch} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: b})
+
+      assert @repo.get(RevealRequest, req.id).org_id == a
+      assert @repo.get(RevealRequest, req.id).status == "pending"
+      assert @repo.all(from(g in RevealGrant, where: g.request_id == ^req.id)) == []
+      assert approvals_in(b, ref) == b_before
+      assert {:ok, %{state: :pending}} = Samen.Approvals.get(in_b.id)
+
+      # control: its own org approves
+      assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: a})
+    end
+
+    defp approvals_in(org, ref) do
+      {:ok, refs} = Samen.Approvals.subject_refs_with_approval(org, "pii_reveal", [ref])
+      {MapSet.member?(refs, ref), @repo.aggregate(from(a in SamenCore.Support.ApprovalsFixture.Approval, where: a.org_id == ^org and a.subject_ref == ^ref), :count)}
+    end
+  end
+
   describe "a request filed with no org (legacy row)" do
     defp legacy_request do
       {:ok, req} = Grants.request(%{subject_id: uniq("sub-legacy"), requestor_id: uniq("req"), reason: "support case"})
@@ -326,6 +357,26 @@ defmodule Samen.RevealRevokeAuditOrgTest do
 
       # control: the readable store, same call, approves
       capture_log(fn -> assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: org}) end)
+    end
+
+    test "adopting an org touches only this request: another legacy request keeps no org" do
+      req = legacy_request()
+      other = legacy_request()
+      org = Ecto.UUID.generate()
+      open_approval(req, org)
+
+      capture_log(fn -> assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: org}) end)
+
+      assert @repo.get(RevealRequest, req.id).org_id == org
+      assert @repo.get(RevealRequest, other.id).org_id == nil
+      assert @repo.get(RevealRequest, other.id).status == "pending"
+    end
+
+    test "a non-UUID org is no org: refused with org_mismatch, nothing raised, no grant" do
+      req = legacy_request()
+      assert {:error, :org_mismatch} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: "not-a-uuid"})
+      assert @repo.get(RevealRequest, req.id).org_id == nil
+      assert @repo.all(from(g in RevealGrant, where: g.request_id == ^req.id)) == []
     end
 
     test "after the approve the request row carries the org, and granted and revoked share one chain; revoke naming it succeeds" do
