@@ -1,0 +1,20 @@
+# SABOTAGE: A request filed with no org is approved in whatever org the caller names, although that org 
+#   holds no approval for it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: an org that holds no approval for the request is refused
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 3dbf3c67..826f7d3b 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -415,7 +415,7 @@ defmodule Samen.Reveal.Grants do
+       own == nil and match?({:ok, _}, Ecto.UUID.cast(named)) ->
+         {:ok, canonical} = Ecto.UUID.cast(named)
+ 
+-        if approval_in_org?(req, canonical, opts) do
++        if true or approval_in_org?(req, canonical, opts) do
+           Samen.Observability.Failure.report_write(:reveal_approve_org, canonical, :request_without_org)
+           {:ok, canonical}
+         else

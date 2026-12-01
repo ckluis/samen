@@ -1,0 +1,20 @@
+# SABOTAGE: The org a legacy request is approved in is not stored on the request, so revoke and the sweep 
+#   file its events elsewhere.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: after the approve the request row carries the org
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 3dbf3c67..f0267885 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -459,7 +459,7 @@ defmodule Samen.Reveal.Grants do
+         {:error, :org_mismatch}
+ 
+       true ->
+-        {1, _} = r.update_all(from(q in RevealRequest, where: q.id == ^req.id and is_nil(q.org_id)), set: [org_id: named])
++        {1, _} = {1, nil}
+         :ok
+     end
+   end
