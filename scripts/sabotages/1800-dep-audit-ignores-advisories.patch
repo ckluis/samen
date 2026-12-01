@@ -1,0 +1,20 @@
+# SABOTAGE: the dependency audit stops reporting security advisories, so a locked package with a published 
+#   advisory passes (the DEPAUDIT case sees plug 1.20.3 pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..95acd9a8 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -259,7 +259,7 @@ def findings(name, version, releases, advisories):
+     if version not in releases:
+         raise ValueError("the registry does not list release %s" % version)
+     retired, idx = releases[version]
+-    out = ["%s %s - %s (%s) %s" % (name, version, advisories[i][0], advisories[i][2], advisories[i][1]) for i in idx]
++    out = []
+     if retired is not None:
+         out.append("%s %s - retired (%s) %s" % (name, version, retired[0], retired[1]))
+     return out

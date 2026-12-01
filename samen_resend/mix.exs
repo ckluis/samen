@@ -70,7 +70,10 @@ defmodule SamenResend.MixProject do
       # ADR. No extra vendor signing dep is needed here (unlike samen_ses's
       # AWS SigV4/aws_signature) — HMAC-SHA256 for the Svix scheme is served
       # natively by Erlang/OTP's built-in :crypto module.
-      {:req, "~> 0.5"}
+      {:req, "~> 0.5 and >= 0.6.1"},
+      # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
+      {:mint, "~> 1.0 and >= 1.10.2"},
+      {:hpax, "~> 1.0 and >= 1.0.4"}
     ]
   end
 end

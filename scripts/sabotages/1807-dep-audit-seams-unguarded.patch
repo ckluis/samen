@@ -1,0 +1,21 @@
+# SABOTAGE: the test-only seams SAMEN_DEP_AUDIT_REPO and SAMEN_DEP_AUDIT_REGISTRY are honoured outside the 
+#   self-test, so an exported variable makes the real step audit another tree or registry (the 
+#   DEPAUDIT case sees exit 0 instead of 2)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..649c5982 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -48,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+ KEY = os.path.join(HERE, "dep_audit_hexpm_public_key.pem")
+ 
+ for _seam in ("SAMEN_DEP_AUDIT_REPO", "SAMEN_DEP_AUDIT_REGISTRY"):
+-    if os.environ.get(_seam) and os.environ.get("SAMEN_CI_SELFTEST") != "ci_test.sh":
++    if False and os.environ.get(_seam) and os.environ.get("SAMEN_CI_SELFTEST") != "ci_test.sh":
+         sys.stderr.write("DEP_AUDIT: %s is a test-only seam of scripts/ci_test.sh and is refused outside it\n" % _seam)
+         sys.exit(2)
+ ROOT = os.environ.get("SAMEN_DEP_AUDIT_REPO") or os.path.abspath(os.path.join(HERE, ".."))

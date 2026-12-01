@@ -1,0 +1,20 @@
+# SABOTAGE: the floor check stops counting releases retired for security, so a requirement that still 
+#   allows ash_sql 0.8.3 to 0.8.5 passes (the DEPAUDIT case sees floor_retired pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..87197ad2 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -506,7 +506,7 @@ def floor_problems(projects, locked, data):
+                 inherited.append(deps_of("samen_web"))
+             for pkg, ver in locked[p]:
+                 releases, advisories = data[pkg]
+-                hit = [v for v, (ret, idx) in releases.items() if idx or (ret is not None and ret[0] == "security")]
++                hit = [v for v, (ret, idx) in releases.items() if idx]
+                 if not hit:
+                     continue
+                 last = max(hit, key=vkey)

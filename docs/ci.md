@@ -404,6 +404,59 @@ path, a macOS temp dir (`/private/tmp`, `/private/var`) or an agent scratchpad. 
 repo by its GitHub URL (`https://github.com/ckluis/samen/blob/<sha>/<path>`, a commit permalink, or `blob/main/…`);
 name a file that never left a laptop by what it is, not where it was. Placeholders like `/Users/<name>` pass.
 
+### Dependency advisories — `scripts/dep_audit`
+
+The `dep_audit` step (quick/pr/full, every `quick` run, about 1 s) reads every tracked `mix.lock` (the apps, the adapters, the
+spikes) and, for each locked package, transitive ones included, fetches Hex's signed registry entry
+(`GET https://repo.hex.pm/packages/<name>`: the data `mix hex.audit` reads). The entry lists the retirement of every release and the
+security advisories that affect it. The step fails when a locked release has an advisory or is retired. It runs no mix, so a clean
+checkout with no `deps/` and no `_build` is audited correctly, on Actions too (job `preflight`, which needs python3, openssl and the
+network), and without racing a step that runs `mix deps.get`. The registry endpoint returned no rate-limit headers when measured, and it is the endpoint Hex itself reads; the step sends only public
+package names and a generic client name, with 8 parallel requests and a 30 s timeout each, and never retries.
+
+It fails honest. Any package it cannot get fresh, verified data for fails the step: registry unreachable, a status other than 200, a
+redirect to another host or scheme, a gunzip or protobuf error, a missing or wrong RSA signature (verified with `openssl dgst
+-sha512 -verify` against `scripts/dep_audit_hexpm_public_key.pem`; no openssl is a failure), a payload for another package or
+repository, a locked release the registry does not list, an advisory index out of range or a required field missing. So does a lock
+that is not exactly the file Mix writes (`%{`, one `  "app": {:hex, ...},` line per entry, `}`: another shape, a git or path entry
+or a package from another repository cannot be audited), a project with neither a lock nor an empty `deps` list, a repository
+with no tracked `mix.exs`, and a `mix.exs` on disk that git neither tracks nor ignores (the walk skips `deps/`, `_build/`,
+`node_modules/` and `.git`). Git is run with every `GIT_*` variable removed from its environment, so a caller's `GIT_DIR` or
+`GIT_INDEX_FILE` cannot change which projects are audited. A project's `deps` function is read as code, comments stripped: a project
+passes without a lock only if that list is empty. A project that declares no dependency at all (`spikes/s07_pii_reads`) has no lock
+and passes as such.
+The key is the one inside the Hex 2.5.0 archive (`hex_core:default_config()`) and the one `https://repo.hex.pm/public_key` serves
+(identical, compared on 2026-12-01); the protobuf schema (`Signed`, `Package`, `Release`, `RetirementStatus`, `SecurityAdvisory`)
+is the one bundled in Hex 2.5.0. If hex.pm ever rotates its key, the step fails with "the registry signature does not verify":
+replace the key file after checking it against a current Hex archive, and recapture the signed fixtures in `scripts/dep_audit_fixtures/` (they are signed with the old key).
+
+A floor check runs in the same pass: for every package that has any advisory in the registry, or a release retired for security,
+and is locked by a project that ships (the spikes are exempt), the requirements that reach that project must keep it at or above the
+first non-retired release after the last such release. Reaching a project means: the project's own requirement (an `override: true`
+requirement replaces all others), or one of samen_core's, or samen_web's when the project has a dep tuple for it, that is not limited
+by `only:`, `targets:` or `optional: true`. A requirement the check cannot bound (a bare version, `!=`) is a failure line for that
+project. It found `ecto`, `decimal`, `ymlr`, `hpax`, `mint`, `req` and `ash_phoenix` without such a floor; they have one now.
+
+Why not `mix hex.audit`: it loads the project, so it needs every dependency on disk, and with Hex 2.5.x and earlier it fails open: with
+the registry unreachable it prints `Failed to fetch record for <pkg> from registry (using cache instead)` and then `No retired or
+security advisory packages found`, exit 0 (reproduced with Hex 2.5.0, cold cache; with a warm cache it reports the stale cache).
+Hex 2.6.0 and later fail when the registry entry cannot be fetched (Hex CHANGELOG v2.6.0). The standing reason for this step is that it
+audits every lockfile in one pass without fetching dependencies, and that it checks the signature itself.
+
+The step declares NO inputs, so it is never cached: the advisory feed moves without any change to the repo, and a cached PASS would
+hide a new advisory. Measured here, run alone: 1.1 to 1.2 s idle, 1.6 to 1.7 s with ten busy processes. The self-test is case
+`DEPAUDIT` in `scripts/ci_test.sh`: it replays registry bytes captured from the real service (`scripts/dep_audit_fixtures/`, served by
+`scripts/dep_audit_replay.py`; the header of that file says which shapes are captured and which are derived by one edit).
+`SAMEN_DEP_AUDIT_REPO` and `SAMEN_DEP_AUDIT_REGISTRY` are test-only seams, refused unless `SAMEN_CI_SELFTEST=ci_test.sh` (the driver strips it
+from every step), so a real run always audits the repository it lives in and the real registry.
+
+When it goes red the digest names each project, package, version and advisory id, or the reason a package could not be audited. For
+an advisory or a retirement, move the package to a release the registry no longer flags (`mix deps.update <package>` in the project,
+or raise the exact pin in `mix.exs` for `ash`, `ash_postgres`, `spark`, `ecto_sql`, `postgrex`), keep every project and every generator
+template (`samen_core/priv/templates/mix_exs*.eex` and their golden files) on the same versions, and re-run. For a missing floor, add a
+requirement in the style `"~> x.y and >= x.y.z"` to samen_core's `mix.exs` (or the project's). Never ignore an advisory to go green:
+when no fixed release exists, the finding is reported, not suppressed.
+
 ## 10. GitHub Actions
 
 - `.github/workflows/pr.yml` (on `pull_request` to main; `contents: read`; never `pull_request_target`;
@@ -538,6 +591,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `NOT PR-READY: base origin/main is missing` | `git fetch origin main` (or pass `--base`). |
 | `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, regenerate with `sabotage new`. |
 | `counts` red | `scripts/counts --write`, commit the CLAUDE.md change. |
+| `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)`, `could not be audited: <why>` or `<package> has advisories up to <v> and no requirement ... reaches <fixed>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Missing floor: add `"~> x.y and >= x.y.z"` to samen_core's `mix.exs`. Could not be audited: reach repo.hex.pm (proxy, VPN), have `openssl` on PATH, and re-run; "the registry signature does not verify" after a hex.pm key rotation means replacing `scripts/dep_audit_hexpm_public_key.pem`. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |
 | lane leftovers | lane trees `.git/samen-lanes/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/b` (then `git worktree prune`) and the `*_lane<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_lane[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |

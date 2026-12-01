@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# scripts/dep_audit — every locked package of every mix project has no known security advisory and is not retired (the
+# registry data `mix hex.audit` reads, fetched fresh; see scripts/dep_audit.py for why this does not run `mix hex.audit`).
+# `exec` on the first command line (like scripts/docs_check): bash never reads this file again. Needs only python3.
+exec python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dep_audit.py" "$@"

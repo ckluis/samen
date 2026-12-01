@@ -132,3 +132,7 @@ config :samen_core, Samen.AI.Agent, approver_membership: Samen.WebTest.Operator.
 # env only, so a test can make one named read fail through the real failure path. Every other
 # env (prod, dev, and the verticals that depend on samen_web) compiles it out.
 config :samen_web, :read_fault_seam, true
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "samen_web_local_dogfood_keyset_signing_secret_at_least_32_bytes"

@@ -1,0 +1,21 @@
+# SABOTAGE: the wire types of the signed envelope are no longer checked, so a payload encoded as a number 
+#   reaches the verifier as an integer (the DEPAUDIT case sees the unexpected-type message instead 
+#   of the wire-type refusal)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDIT every mix project is audited for advisories and retired packages, and one that cannot be audited fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..2c5b36e0 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -243,7 +243,7 @@ def fetch_package_unchecked(name):
+         signed = fields(gzip.decompress(body))
+         pw, payload = one(signed, 1, True, "signed payload")
+         sw, signature = one(signed, 2, True, "signature")
+-        if pw != 2 or sw != 2:
++        if False and (pw != 2 or sw != 2):
+             raise ValueError("the signed envelope has the wrong wire type")
+         verify_signature(payload, signature)
+         pname, prepo, releases, advisories = decode_package(payload)

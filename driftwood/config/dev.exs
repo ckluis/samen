@@ -30,3 +30,7 @@ config :driftwood, Samen.Observability,
       owner_org_id: "0f000000-0000-4000-8000-0000000000aa"
     ]
   ]
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "driftwood_local_dogfood_keyset_signing_secret_at_least_32_bytes"

@@ -428,6 +428,10 @@ defmodule Samen.Gen.Templates do
       pool_size: 10
 
     config :logger, level: :info
+
+    # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+    # production has no key unless config/runtime.exs sets one.
+    config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
     """
   end
 

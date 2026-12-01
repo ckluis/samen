@@ -14,3 +14,7 @@ config :<%= otp_app %>, <%= module %>Web.Endpoint, server: true
 
 # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
+
+# Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+# production has no key unless config/runtime.exs sets one.
+config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"

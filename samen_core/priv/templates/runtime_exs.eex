@@ -74,6 +74,11 @@ if config_env() == :prod do
       "Generate one with `mix phx.gen.secret` (a >=64-byte random string)."
     )
 
+  # Signs keyset cursors (`page[after]` / `page[before]`); a cursor changed after it was issued is refused. The key is derived from
+  # SECRET_KEY_BASE (required above). Rotating SECRET_KEY_BASE invalidates cursors issued before the rotation.
+  config :ash,
+    keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
+
   host =
     fetch_secret!.(
       "PHX_HOST",

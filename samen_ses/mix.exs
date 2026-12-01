@@ -66,7 +66,10 @@ defmodule SamenSes.MixProject do
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
       {:samen_core, path: "../samen_core"},
       # House HTTP client for adapter packages (ADR-038 §8.2), pinned per the ADR.
-      {:req, "~> 0.5"},
+      {:req, "~> 0.5 and >= 0.6.1"},
+      # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
+      {:mint, "~> 1.0 and >= 1.10.2"},
+      {:hpax, "~> 1.0 and >= 1.0.4"},
       # ADR-038 §8.2: "samen_ses may additionally carry an AWS SigV4 signing dep
       # (its own package, allowed — vendor deps live in adapter packages by
       # definition)." Pure-Erlang, zero transitive deps, used to sign the real

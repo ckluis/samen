@@ -1,0 +1,20 @@
+# SABOTAGE: the floor check never reports, so a package with advisories that no requirement keeps above its 
+#   first fixed release passes (the DEPAUDIT case sees floor_low and floor_none pass)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 66c9c50b..2f49e5a2 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -523,7 +523,7 @@ def floor_problems(projects, locked, data):
+                                                                 if e["name"] == pkg and e["req"] is not None and e["counts"]
+                                                                 and not e["override"]]
+                 lo = max([lower_bound(e["req"]) for e in reqs], default=(0, 0, 0))
+-                if (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
++                if False and (lo, (1,)) < (parse_version(first_fixed)[0], (1,)):
+                     out.setdefault(p, []).append(
+                         "%s has advisories or security retirements up to %s and no requirement that reaches this project keeps it "
+                         "at or above %s (lowest allowed: %s)" % (pkg, last, first_fixed, ".".join(map(str, lo))))
