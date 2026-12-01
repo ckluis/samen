@@ -537,8 +537,19 @@ defmodule Samen.Reveal.ApproverTest do
       org_a = org()
       req = file_orphan(org_a)
 
-      # approved with no org_id: the approval lands in the plane-global lane, outside org A's approvals
-      assert {:ok, _grant} = Grants.approve(req.id, %{granted_by: actor(), repo: @repo})
+      # approved in the plane-global lane, outside org A's approvals: `Grants.approve/2` reads its org from the request,
+      # so this state (a decision from before that) is made through the engine directly
+      {:ok, global_approval} =
+        Approvals.request(%{
+          org_id: nil,
+          kind: "pii_reveal",
+          subject_ref: Samen.Reveal.ApprovalHandler.subject_ref(req),
+          requested_by: req.requestor_id
+        })
+
+      assert {:ok, _decided, %{grant_id: _}} =
+               Approvals.approve(global_approval.id, actor(), window_minutes: 5, org_id: nil)
+
       assert approvals_for(org_a, req) == 0
       assert @repo.get!(RevealRequest, req.id).status == "approved"
 

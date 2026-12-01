@@ -1,0 +1,20 @@
+# SABOTAGE: A revoked reveal grant's event is chained under the global org instead of the grant's own 
+#   organisation.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: revoked is in the org's chain and ledger
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 24884893..6306e8b0 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1188,7 +1188,7 @@ defmodule Samen.Reveal.Grants do
+ 
+   defp chain_write(r, org, grant, %RevealAudit{} = row) do
+     case Samen.AuditChain.Writer.write(r, %{
+-           org_id: org,
++           org_id: Samen.AuditChain.global_org(),
+            event_type: "grant_lifecycle",
+            subject_id: grant.subject_id,
+            actor_id: row.actor_id,

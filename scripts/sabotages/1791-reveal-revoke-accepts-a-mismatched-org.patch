@@ -1,0 +1,19 @@
+# SABOTAGE: A revoke naming an organisation other than the grant's is carried out.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: another org: not found
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 24884893..89034122 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1255,7 +1255,7 @@ defmodule Samen.Reveal.Grants do
+     cond do
+       is_nil(named) -> {:ok, own}
+       own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
+-      true -> {:error, :not_found}
++      true -> {:ok, own}
+     end
+   end
+ 

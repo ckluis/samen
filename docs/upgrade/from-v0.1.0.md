@@ -296,6 +296,8 @@ gap in the C1 output:
 | `20261009100000_samen_replay` | replay tables (see B5) | you adopt replay |
 | `20261114090000_samen_ai_model_call` | model-call trace table (see C10) | you mount `Samen.AI.Domain` |
 | `20261114110000_work_task_crm_ref_indexes` | Work `Task` `crm_refs` expression indexes | you mount Work |
+| `20261201200000_reveal_grant_expiry_index` | partial index on unrevoked `rvg_reveal_grant` rows by `rvg_expires_at` | you use reveal grants |
+| `20261201300000_reveal_chain_sweep_indexes` | `rvl_reveal_audit (rvl_grant_id)` and a partial index on revoked `rvg_reveal_grant` rows | you use reveal grants |
 
 Two kinds of gap have no incremental migration to copy; write the migration yourself.
 

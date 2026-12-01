@@ -2,8 +2,8 @@ defmodule Samen.AuditWriterCallersTest do
   @moduledoc """
   `Samen.AuditChain.Writer.write/2` is atomic (an `aud_event` never commits without its chain entry) and returns
   `{:error, _}` when it cannot be. The callers that GRANT or OPEN something propagate that error and fail closed:
-  impersonation open, reveal request, reveal grant, approval request / decide / cancel. Callers that REMOVE access
-  (revoke, expiry, denials) and the best-effort archival sink report it and never depend on it.
+  impersonation open, reveal request, reveal grant, approval request / decide / cancel. Callers that REMOVE access (revoke, expiry, denials) and the
+  best-effort archival sink report it and never depend on it (a revoke or expiry commits without the chain; the sweep chains its event).
 
   Faults are real `DBConnection.ConnectionError`s from `Samen.FaultRepo` (`:probe` = the chain existence probe).
   Every refusal is paired with a positive control through the same call.
@@ -145,18 +145,25 @@ defmodule Samen.AuditWriterCallersTest do
       assert @repo.aggregate(from(g in RevealGrant, where: g.subject_id == ^subject), :count) == 1
     end
 
-    test "revoke REMOVES access: it stands when the audit is down (reported, not undone)" do
+    test "revoke REMOVES access: it stands when the audit is down, and the sweep chains its event once the chain is back" do
       subject = uniq("sub-revoke")
-      {:ok, req} = Grants.request(%{subject_id: subject, requestor_id: uniq("req"), reason: "support case 44"})
-      {:ok, grant} = Grants.do_approve(req, uniq("appr"), %{}, @repo)
+      org = Ecto.UUID.generate()
+
+      {:ok, req} = Grants.request(%{subject_id: subject, requestor_id: uniq("req"), reason: "support case 44", org_id: org})
+      {:ok, grant} = Grants.do_approve(req, uniq("appr"), %{org_id: org}, @repo)
 
       FaultRepo.fail([:probe])
+
       capture_log(fn ->
         assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id, %{repo: FaultRepo})
       end)
 
       FaultRepo.heal()
       assert %RevealGrant{revoked_at: %DateTime{}} = @repo.get(RevealGrant, grant.id)
+      refute Enum.any?(Samen.AuditChain.reveal_events_for_org(org), &(&1.detail =~ "event=revoked"))
+
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert Enum.any?(Samen.AuditChain.reveal_events_for_org(org), &(&1.subject_id == subject and &1.detail =~ "event=revoked"))
     end
   end
 

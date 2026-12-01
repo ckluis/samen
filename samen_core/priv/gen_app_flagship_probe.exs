@@ -679,8 +679,8 @@ try do
       System.halt(1)
   end
 
-  # What counts as a "listed event" below: the GRANT LIFECYCLE event of the approval (`Samen.Reveal.Grants.approve/2` writes it
-  # into the org's chain; a successful reveal itself writes none, and the revoke's event is not asserted here). The chain is
+  # What counts as a "listed event" below: the GRANT LIFECYCLE (`Samen.Reveal.Grants` writes one chain event for the approved
+  # grant and one for the revoke, both into the grant's own org; a successful reveal itself writes none). The chain is
   # counted as a DELTA around this probe's own actions, so entries other writers made earlier in the same org cannot satisfy it.
   chain_entries = fn ->
     case Samen.AuditChain.verify_chain(api_org) do
@@ -738,6 +738,17 @@ try do
 
   {:ok, _} = Samen.Reveal.Grants.revoke(real_grant.id, %{org_id: api_org})
 
+  if chain_entries.() <= chain_after_grant do
+    IO.puts("FLAGSHIP FAIL: the revoke added no entry to the audit chain (it stayed at \#{chain_after_grant})")
+    System.halt(1)
+  end
+
+  real_events_after = Samen.AuditChain.reveal_events_for_org(api_org)
+
+  unless Enum.any?(real_events_after, &(&1.subject_id == real_subject and &1.detail =~ "revoked")) do
+    IO.puts("FLAGSHIP FAIL: reveal_events_for_org does not list the revoke of the real reveal: \#{inspect(real_events_after)}")
+    System.halt(1)
+  end
 
   case real_reveal.() do
     {:error, :denied} -> :ok

@@ -1,0 +1,20 @@
+# SABOTAGE: The granted event of the engine's approve path is chained under the caller's spelling of the 
+#   org.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: the engine's own approve path
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 24884893..96307a65 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -585,7 +585,7 @@ defmodule Samen.Reveal.Grants do
+             actor_id: granted_by,
+             request_id: req.id,
+             grant_id: grant_id,
+-            org_id: req.org_id || canonical_org(Map.get(opts, :org_id)),
++            org_id: Map.get(opts, :org_id),
+             detail: "expires_at=#{DateTime.to_iso8601(expires_at)}"
+           },
+           strict: true

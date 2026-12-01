@@ -1,0 +1,19 @@
+# SABOTAGE: The chain step does not lock the grant row, so two chain attempts can each write the event.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_lock_test.exs
+# MUST_FAIL: with a holder it WAITS, is answered unavailable
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 3dbf3c67..8205fc77 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1199,7 +1199,7 @@ defmodule Samen.Reveal.Grants do
+     result =
+       r.transaction(fn ->
+         with %RevealGrant{revoked_at: %DateTime{}} = grant <-
+-               r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE")) || :not_revoked,
++               r.one(from(g in RevealGrant, where: g.id == ^grant_id)) || :not_revoked,
+              %RevealAudit{} = row <- revocation_row(r, grant) || reconcile_missing_row(r, grant) do
+           org = request_org_of(r, grant) || Samen.AuditChain.global_org()
+ 

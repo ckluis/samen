@@ -1,0 +1,19 @@
+# SABOTAGE: One failing grant aborts the sweep, so the grants after it are not reconciled.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_audit_org_test.exs
+# MUST_FAIL: a failing grant is counted and reported
+diff --git a/samen_core/lib/samen/reveal/expiry_sweep_worker.ex b/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
+index 820d91d2..d792f484 100644
+--- a/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
++++ b/samen_core/lib/samen/reveal/expiry_sweep_worker.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Reveal.ExpirySweepWorker do
+   defp call(fun, id) do
+     fun.(id)
+   rescue
+-    e -> {:error, e}
++    e -> reraise e, __STACKTRACE__
+   end
+ 
+   # Outcomes are counted exactly: a revoke or a written chain event is `ok`, an event already in the chain is

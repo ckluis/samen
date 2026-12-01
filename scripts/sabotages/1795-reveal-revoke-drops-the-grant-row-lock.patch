@@ -1,0 +1,19 @@
+# SABOTAGE: A revoke does not lock the grant row, so two concurrent revokes can each write an event.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_revoke_lock_test.exs
+# MUST_FAIL: a revoke WAITS for a grant another connection holds
+diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
+index 24884893..c6878687 100644
+--- a/samen_core/lib/samen/reveal/grants.ex
++++ b/samen_core/lib/samen/reveal/grants.ex
+@@ -1092,7 +1092,7 @@ defmodule Samen.Reveal.Grants do
+       reporting_lock_abort(Map.get(opts, :org_id), fn ->
+         r.transaction(fn ->
+           # the grant row is locked, so two concurrent revokes write one record, not two
+-          locked = r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE"))
++          locked = r.one(from(g in RevealGrant, where: g.id == ^grant_id))
+ 
+           with %RevealGrant{} = grant <- locked || {:error, :not_found},
+                {:ok, _org_id} <- grant_org(r, grant, Map.get(opts, :org_id)) do
