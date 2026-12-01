@@ -147,7 +147,7 @@ defmodule Samen.BreakGlass.Reconciliation do
   end
 
   # A deferred operator suspension (`Samen.OperatorPlane.Suspension.suspend/1` parks it here when the chain write
-  # failed) anchors as the `operator_suspension` event the live path would have written; a deferred reveal-grant revoke or expiry anchors as `grant_lifecycle`; everything else on the
+  # failed) anchors as the `operator_suspension` event the live path would have written; everything else on the
   # local chain is a break-glass reveal. Keyed on `kind`, a field only `Suspension` writes: a reveal's `action` is
   # caller-supplied, so it must never decide the event type.
   defp central_event(%{kind: "operator_suspension"} = entry) do
@@ -158,20 +158,6 @@ defmodule Samen.BreakGlass.Reconciliation do
       actor_id: entry.actor_id,
       correlation_id: entry.correlation_id,
       detail: "event=operator_suspended deferred-anchor local_seq=#{entry.seq} #{entry.reason}",
-      occurred_at: parse_dt(entry.occurred_at)
-    }
-  end
-
-  # A deferred reveal-grant revoke or expiry (`Samen.Reveal.Grants` parks it here when the chain write failed)
-  # anchors as the `grant_lifecycle` event the live path would have written, under the grant's own org (`entry.org_id`).
-  defp central_event(%{kind: "reveal_grant_lifecycle"} = entry) do
-    %{
-      org_id: entry.org_id,
-      event_type: "grant_lifecycle",
-      subject_id: entry.subject_id,
-      actor_id: entry.actor_id,
-      correlation_id: entry.correlation_id,
-      detail: "event=#{entry.action} deferred-anchor local_seq=#{entry.seq} #{entry.reason}",
       occurred_at: parse_dt(entry.occurred_at)
     }
   end

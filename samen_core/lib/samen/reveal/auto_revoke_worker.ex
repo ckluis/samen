@@ -10,7 +10,7 @@ defmodule Samen.Reveal.AutoRevokeWorker do
   row — proven by the crash test in `reveal_grant_same_tx_test.exs`.
 
   At `expires_at` the job runs and flips the grant's `revoked_at` to now (if not
-  already revoked), and writes an `expired` audit row in the grant's own org chain. This is
+  already revoked), and writes an `expired` event to the grant's own org chain. This is
   belt-and-suspenders with the deny-on-read policy (clause (c)): even if this job
   never ran, `Samen.Reveal.Grants.active?/2` already denies past `expires_at`.
   The job exists so the row is eventually reconciled to `revoked`, not to make
@@ -22,12 +22,12 @@ defmodule Samen.Reveal.AutoRevokeWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"grant_id" => grant_id}}) do
-    # Idempotent: a grant already revoked (a manual revoke won the race) writes no second event; a grant that is gone
+    # Idempotent: a grant already revoked (a manual revoke won the race) writes no second record; a grant that is gone
     # (e.g. subject fully erased) has nothing to revoke. It is the SAME mechanism as `Grants.revoke/2`: the revoke
-    # always commits, the event goes to the grant's own org chain, and when the chain is down it is parked for the
-    # reconciler. A lock timeout is `{:error, :unavailable}`, retried by Oban. `expires_at` is never touched (clause
-    # (e)). A job that is discarded still leaves nothing unreconciled: `Samen.Reveal.ExpirySweepWorker` revokes every
-    # expired grant that is still unrevoked.
+    # commits in a transaction that does not touch the audit chain, and its `expired` event is then written to the
+    # grant's own org chain (an event the chain could not take is chained by `Samen.Reveal.ExpirySweepWorker`). A lock
+    # timeout is `{:error, :unavailable}`, retried by Oban. `expires_at` is never touched (clause (e)). A job that is
+    # discarded leaves nothing unreconciled: the sweep revokes every expired grant that is still unrevoked.
     case Grants.auto_revoke(grant_id) do
       {:ok, _grant} -> :ok
       {:error, :not_found} -> :ok

@@ -403,9 +403,32 @@ defmodule Samen.Reveal.Grants do
   # The org of a decision is the request's own (`rvq_org_id`), never the caller's word: a caller that names one must
   # name that one (`{:error, :org_mismatch}`), and every event of the request then rides the one chain.
   defp request_org(%RevealRequest{org_id: own}, named) do
-    if is_nil(named) or (own != nil and Ecto.UUID.cast(named) == {:ok, own}),
-      do: {:ok, own},
-      else: {:error, :org_mismatch}
+    cond do
+      is_nil(named) ->
+        {:ok, own}
+
+      own != nil and Ecto.UUID.cast(named) == {:ok, own} ->
+        {:ok, own}
+
+      # a request filed with no stored org (a legacy row) is still decided by a caller that names one: the
+      # decision rides that org's canonical chain, and says so
+      own == nil and match?({:ok, _}, Ecto.UUID.cast(named)) ->
+        {:ok, canonical} = Ecto.UUID.cast(named)
+        Samen.Observability.Failure.report_write(:reveal_approve_org, canonical, :request_without_org)
+        {:ok, canonical}
+
+      true ->
+        {:error, :org_mismatch}
+    end
+  end
+
+  defp canonical_org(nil), do: nil
+
+  defp canonical_org(org) do
+    case Ecto.UUID.cast(org) do
+      {:ok, canonical} -> canonical
+      :error -> org
+    end
   end
 
   defp approve_in_org(req, granted_by, opts, r) do
@@ -562,7 +585,7 @@ defmodule Samen.Reveal.Grants do
             actor_id: granted_by,
             request_id: req.id,
             grant_id: grant_id,
-            org_id: Map.get(opts, :org_id),
+            org_id: req.org_id || canonical_org(Map.get(opts, :org_id)),
             detail: "expires_at=#{DateTime.to_iso8601(expires_at)}"
           },
           strict: true
@@ -1025,18 +1048,23 @@ defmodule Samen.Reveal.Grants do
   # ==========================================================================
 
   @doc """
-  Manually revoke a grant now. Sets `revoked_at` (NOT `expires_at` — clause (e)).
-  Writes a `revoked` audit row. Idempotent: an already-revoked grant returns `{:ok, grant}` and writes no second event.
+  Manually revoke a grant now. Sets `revoked_at` (NOT `expires_at` — clause (e)). Idempotent: an already-revoked grant
+  returns `{:ok, grant}` and writes nothing more.
 
-  Removing access never waits on the audit chain: the revoke always commits. The `revoked` event is written, in the
-  same transaction, into the chain of the grant's OWN organisation — the org of the request the grant was approved
-  from (`rvq_org_id`), so it rides the same tenant chain and `Settings.SecurityLive` ledger as the request and the
-  grant. When the chain cannot take the event, it is parked on the local hash chain (`Samen.BreakGlass.LocalAudit`,
-  the mechanism `Samen.OperatorPlane.Suspension` uses) carrying the grant's org, and `Samen.BreakGlass.Reconciliation`
-  anchors it there later. A grant whose request has no org chains under the reserved `__global__` operator chain.
+  The revoke commits in a transaction that does not touch the audit chain: the grant is locked, `revoked_at` is set and
+  the `revoked` row of the reveal audit table is written, together. Its event is then written to the audit chain of the
+  grant's OWN organisation (the org of the request the grant was approved from, `rvq_org_id`, so it rides the same
+  tenant chain and `Settings.SecurityLive` ledger as the request and the grant), in a transaction of its own, exactly
+  once, at once when the chain is available. An event the chain could not take then is chained by
+  `Samen.Reveal.ExpirySweepWorker` (every 15 minutes). A grant whose request has no org chains under the reserved
+  `__global__` operator chain.
 
   `opts[:org_id]`, when given, must name the grant's org: any other answers `{:error, :not_found}`, the same answer as
-  an unknown grant, and nothing is written. `opts[:local_audit_path]` overrides where a parked event is kept.
+  an unknown grant, and nothing is written. A caller that is itself inside a transaction owns the commit: the chain
+  event is then left to the sweep. `chain: :inline` writes it in the caller's transaction anyway, and `chain: :later`
+  leaves it to the sweep whatever the caller is doing.
+  When the grant's row is locked by another transaction and a lock timeout is set, the answer is
+  `{:error, :unavailable}`.
   """
   @spec revoke(binary(), map()) :: {:ok, RevealGrant.t()} | {:error, term}
   def revoke(grant_id, opts \\ %{}) do
@@ -1046,7 +1074,7 @@ defmodule Samen.Reveal.Grants do
 
   @doc false
   # The expiry path (`Samen.Reveal.AutoRevokeWorker`, `Samen.Reveal.ExpirySweepWorker`): the SAME mechanism as
-  # `revoke/2` — the grant's own org, one transaction, a parked event when the chain is down — writing `expired`.
+  # `revoke/2`, writing `expired`.
   @spec auto_revoke(binary(), map()) :: {:ok, RevealGrant.t()} | {:error, term}
   def auto_revoke(grant_id, opts \\ %{}) do
     revoke_and_audit(grant_id, opts, "expired", "system:auto_revoke", fn grant ->
@@ -1057,16 +1085,18 @@ defmodule Samen.Reveal.Grants do
   defp revoke_and_audit(grant_id, opts, event, actor, detail_fun) do
     r = Map.get(opts, :repo, repo())
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+    nested? = r.in_transaction?()
 
+    # Step 1: the revoke and its audit-table row, in one transaction that never touches the audit chain.
     result =
       reporting_lock_abort(Map.get(opts, :org_id), fn ->
         r.transaction(fn ->
-          # the grant row is locked, so two concurrent revokes write one event, not two
+          # the grant row is locked, so two concurrent revokes write one record, not two
           locked = r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE"))
 
           with %RevealGrant{} = grant <- locked || {:error, :not_found},
-               {:ok, org_id} <- grant_org(r, grant, Map.get(opts, :org_id)) do
-            revoke_locked(r, grant, org_id, now, event, actor, detail_fun)
+               {:ok, _org_id} <- grant_org(r, grant, Map.get(opts, :org_id)) do
+            revoke_locked(r, grant, now, event, actor, detail_fun)
           else
             {:error, reason} -> r.rollback(reason)
           end
@@ -1074,12 +1104,10 @@ defmodule Samen.Reveal.Grants do
       end)
 
     case result do
-      {:ok, {grant, nil}} ->
-        {:ok, grant}
-
-      # committed, but the chain could not take the event: park it for the reconciler
-      {:ok, {grant, %{} = parked}} ->
-        defer_event(parked, opts)
+      {:ok, grant} ->
+        # Step 2: the chain event, after the revoke committed, in its own transaction. A caller's own transaction owns
+        # the commit, so there it is left to the sweep (`chain: :inline` writes it in that transaction).
+        if chain_now?(Map.get(opts, :chain), nested?), do: _ = chain_lifecycle_event(grant.id, %{repo: r})
         {:ok, grant}
 
       {:error, _} = err ->
@@ -1087,60 +1115,121 @@ defmodule Samen.Reveal.Grants do
     end
   end
 
-  defp revoke_locked(_r, %RevealGrant{revoked_at: %DateTime{}} = grant, _org_id, _now, _event, _actor, _detail),
-    do: {grant, nil}
+  defp chain_now?(:inline, _nested?), do: true
+  defp chain_now?(:later, _nested?), do: false
+  defp chain_now?(_auto, nested?), do: not nested?
 
-  defp revoke_locked(r, %RevealGrant{} = grant, org_id, now, event, actor, detail_fun) do
-    case grant |> Ecto.Changeset.change(revoked_at: now, updated_at: now) |> r.update() do
-      {:ok, revoked} ->
-        attrs = %{
-          event: event,
-          subject_id: grant.subject_id,
-          actor_id: actor,
-          request_id: grant.request_id,
-          grant_id: grant.id,
-          org_id: org_id,
-          detail: detail_fun.(grant)
-        }
+  defp revoke_locked(_r, %RevealGrant{revoked_at: %DateTime{}} = grant, _now, _event, _actor, _detail), do: grant
 
-        # The chain write is atomic with the update when it succeeds (strict). When it fails (already reported by
-        # `write_audit/3`; the writer undoes its own half to a savepoint, so this transaction stays healthy) the
-        # revoke still stands and the event is parked: removing access never depends on the chain.
-        case write_audit(r, attrs, strict: true) do
-          {:ok, _} -> {revoked, nil}
-          {:error, _} -> {revoked, attrs}
-        end
-
-      {:error, reason} ->
-        r.rollback(reason)
+  defp revoke_locked(r, %RevealGrant{} = grant, now, event, actor, detail_fun) do
+    with {:ok, revoked} <- grant |> Ecto.Changeset.change(revoked_at: now, updated_at: now) |> r.update(),
+         {:ok, _row} <-
+           r.insert(
+             audit_changeset(%{
+               event: event,
+               subject_id: grant.subject_id,
+               actor_id: actor,
+               request_id: grant.request_id,
+               grant_id: grant.id,
+               detail: detail_fun.(grant)
+             })
+           ) do
+      revoked
+    else
+      {:error, reason} -> r.rollback(reason)
     end
   end
 
-  # The parked event (`kind: "reveal_grant_lifecycle"`) carries the grant's org and is anchored by
-  # `Samen.BreakGlass.Reconciliation` as the `grant_lifecycle` event the live write would have made. Even a failed
-  # park leaves the revoke standing, and is reported by name.
-  defp defer_event(attrs, opts) do
-    local_opts = if path = Map.get(opts, :local_audit_path), do: [path: path], else: []
+  @doc """
+  Write a revoked grant's lifecycle event (`revoked` / `expired`) to its organisation's audit chain, exactly once.
 
-    case Samen.BreakGlass.LocalAudit.append(
-           %{
-             org_id: attrs.org_id || Samen.AuditChain.global_org(),
-             subject_id: attrs.subject_id,
-             actor_id: attrs.actor_id,
-             reason: attrs.detail,
-             resource: "reveal_grant",
-             action: attrs.event,
-             kind: "reveal_grant_lifecycle",
-             correlation_id: attrs.grant_id
-           },
-           local_opts
-         ) do
-      {:ok, _entry} ->
-        :ok
+  In ONE transaction: the grant row is locked, its `revoked`/`expired` audit-table row is read, and, when the grant's
+  chain (the request's org, or `__global__`) holds no `grant_lifecycle` entry for this grant and event, the entry is
+  appended. A second call, a concurrent one or a sweep run finds it there and writes nothing (`:already`). Any error
+  or raise is reported by name and answered `{:error, _}`: the revoke it records stands either way.
 
-      {:error, failure} ->
-        Samen.Observability.Failure.report_write(:reveal_audit_deferral, attrs.org_id, failure)
-        :lost
+  Returns `:ok`, `:already`, `:not_revoked` or `{:error, reason}`.
+  """
+  @spec chain_lifecycle_event(binary(), map()) :: :ok | :already | :not_revoked | {:error, term}
+  def chain_lifecycle_event(grant_id, opts \\ %{}) do
+    r = Map.get(opts, :repo, repo())
+
+    result =
+      r.transaction(fn ->
+        with %RevealGrant{revoked_at: %DateTime{}} = grant <-
+               r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE")) || :not_revoked,
+             %RevealAudit{} = row <- revocation_row(r, grant) || :not_revoked do
+          org = request_org_of(r, grant) || Samen.AuditChain.global_org()
+
+          if chained?(r, org, grant, row.event) do
+            :already
+          else
+            chain_write(r, org, grant, row)
+          end
+        else
+          %RevealGrant{} -> :not_revoked
+          :not_revoked -> :not_revoked
+        end
+      end)
+
+    case result do
+      {:ok, outcome} when outcome in [:ok, :already, :not_revoked] ->
+        outcome
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report_write(:reveal_chain_event, nil, reason)
+        {:error, reason}
+    end
+  rescue
+    e ->
+      Samen.Observability.Failure.report_write(:reveal_chain_event, nil, e)
+      {:error, :unavailable}
+  end
+
+  defp chain_write(r, org, grant, %RevealAudit{} = row) do
+    case Samen.AuditChain.Writer.write(r, %{
+           org_id: org,
+           event_type: "grant_lifecycle",
+           subject_id: grant.subject_id,
+           actor_id: row.actor_id,
+           correlation_id: grant.id,
+           detail: "event=#{row.event} " <> String.trim(row.detail || ""),
+           occurred_at: row.recorded_at
+         }) do
+      {:ok, _} -> :ok
+      {:error, reason} -> r.rollback(reason)
+    end
+  end
+
+  defp revocation_row(r, %RevealGrant{id: id}) do
+    r.one(
+      from(a in RevealAudit,
+        where: a.grant_id == ^id and a.event in ["revoked", "expired"],
+        order_by: [asc: a.recorded_at],
+        limit: 1
+      )
+    )
+  end
+
+  defp chained?(r, org, %RevealGrant{id: id}, event) do
+    r.exists?(
+      from(e in Samen.AuditChain.Entry,
+        where:
+          e.org_id == ^org and e.event_type == "grant_lifecycle" and e.correlation_id == ^id and
+            like(e.detail, ^"event=#{event} %")
+      )
+    )
+  end
+
+  # The org a grant belongs to, as the chain files it: its request's stored `rvq_org_id`, or nil.
+  defp request_org_of(r, %RevealGrant{request_id: request_id}) do
+    case r.get(RevealRequest, request_id) do
+      %RevealRequest{org_id: org} ->
+        org
+
+      nil ->
+        Samen.Observability.Failure.report_write(:reveal_chain_event_org, nil, :request_not_found)
+        nil
     end
   end
 
@@ -1318,9 +1407,8 @@ defmodule Samen.Reveal.Grants do
       })
 
     # A chain write that failed is never silent. Callers that GRANT or open access pass `strict: true` and get
-    # the error back (their transaction rolls back); revoke and expiry pass it too, and when it fails they park the
-    # event for the reconciler (removing access never depends on the chain). Denial and the erasure record keep the
-    # primary result.
+    # the error back (their transaction rolls back); the revoke and expiry path does not use it (its chain
+    # event is written by `chain_lifecycle_event/2`). Denial and the erasure record keep the primary result.
     case chain do
       {:ok, _} ->
         result

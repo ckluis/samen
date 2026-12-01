@@ -43,6 +43,8 @@ defmodule <%= module %>.Repo.Migrations.RevealGrants do
     create(index(:rvg_reveal_grant, [:rvg_subject_id]))
     create(index(:rvg_reveal_grant, [:rvg_requestor_id]))
     create(index(:rvg_reveal_grant, [:rvg_request_id]))
+    # the reveal sweep's read: the grants still unrevoked, by expiry
+    create(index(:rvg_reveal_grant, [:rvg_expires_at], name: "rvg_reveal_grant_unrevoked_expiry_idx", where: "rvg_revoked_at IS NULL"))
 
     create table(:rvl_reveal_audit, primary_key: false) do
       add(:rvl_id, :uuid, primary_key: true, null: false, default: fragment("gen_random_uuid()"))

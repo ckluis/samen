@@ -17,16 +17,22 @@ Revoking a reveal grant (`Samen.Reveal.Grants.revoke/2`) and the automatic expir
 their `revoked` / `expired` event into the audit chain of the organisation the grant belongs to, so the organisation's
 "Reveal access" ledger shows the revocation next to the request and the grant, and the chain verifies after request,
 approval and revoke. The organisation is read from the request the grant was approved from, not from the caller, and the
-`requested`, `granted` and `revoked` events of a grant are all written under that one stored organisation, however the
-caller spelled its id. A caller that names a different organisation gets `:not_found` from a revoke and
+`requested`, `granted` and `revoked` events of a grant are all written under that one stored organisation on every path,
+however the caller spelled its id. A caller that names a different organisation gets `:not_found` from a revoke and
 `{:error, :org_mismatch}` from an approve, and nothing is written. A grant whose request has no organisation is
 recorded in the operator chain, and says so in the failure report.
 
-Removing access never waits on the audit chain. A revoke or expiry always takes effect; its event is written in the same
-transaction when the chain is available, and otherwise is kept on the local hash chain, carrying the grant's
-organisation, until `Samen.BreakGlass.Reconciliation` anchors it there. A new cron worker,
-`Samen.Reveal.ExpirySweepWorker`, revokes any expired grant that is still unrevoked. Revoking a grant that is already
-revoked returns it and writes nothing, and a revoke that cannot get the grant's row lock answers `{:error, :unavailable}`.
+The revoke commits in a transaction that does not touch the audit chain (the grant update and its reveal audit row).
+Its event is then written to the grant's organisation's chain in a transaction of its own, exactly once, at once when the
+chain is available; otherwise `Samen.Reveal.ExpirySweepWorker`, a cron worker that runs every 15 minutes, chains every
+revoked grant whose event is missing, and also revokes any expired grant that is still unrevoked. Revoking a grant that
+is already revoked returns it and writes nothing, and when the grant's row is locked by another transaction and a lock
+timeout is set, a revoke answers `{:error, :unavailable}`. `Samen.Reveal.Grants.chain_lifecycle_event/2` is the one call
+that chains the event, and `revoke/2` takes `chain: :inline | :later` for a caller that runs it inside its own transaction.
+
+New apps get a partial index on unrevoked grants' `rvg_expires_at` (`rvg_reveal_grant_unrevoked_expiry_idx`) that the
+sweep reads; an existing app gets it from the migration `20261201200000_reveal_grant_expiry_index.exs`, built
+concurrently.
 
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).
