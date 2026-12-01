@@ -51,6 +51,7 @@ defmodule Samen.Gen.AppTest do
     "priv/repo/migrations/20260705015000_catalog_tables.exs",
     "priv/repo/migrations/20260705020000_aud_event.exs",
     "priv/repo/migrations/20260705110000_migration_meta.exs",
+    "priv/repo/migrations/20260705120000_samen_kernel.exs",
     "priv/repo/migrations/20260706070000_tnt_field.exs",
     "priv/repo/migrations/20260706080000_tnt_object_record.exs",
     "priv/repo/migrations/20260709100000_app_resources.exs",
@@ -377,6 +378,94 @@ defmodule Samen.Gen.AppTest do
   end
 
   # ------------------------------------------------------------------ WS-D D2: --web
+  describe "the kernel delegate migration (ADR-055)" do
+    @kernel_path "priv/repo/migrations/20260705120000_samen_kernel.exs"
+
+    defp migration_paths(files), do: files |> Enum.map(&elem(&1, 0)) |> Enum.filter(&String.contains?(&1, "priv/repo/migrations/"))
+
+    test "every emitted set carries exactly ONE kernel delegate, after the catalog and the audit event tier" do
+      for files <- [
+            Samen.Gen.Templates.files(false, false),
+            Samen.Gen.Templates.files(true, false),
+            Samen.Gen.Templates.files(true, true)
+          ] do
+        paths = migration_paths(files)
+        assert Enum.count(paths, &(&1 == @kernel_path)) == 1
+        # the delegate writes catalog rows, so the catalog tables come first; a nine-table template per kernel table
+        # (the old shape) would be a path of its own
+        assert Enum.sort(paths) == paths
+        assert Enum.find_index(paths, &(&1 == @kernel_path)) > Enum.find_index(paths, &String.ends_with?(&1, "_catalog_tables.exs"))
+        assert Enum.find_index(paths, &(&1 == @kernel_path)) > Enum.find_index(paths, &String.ends_with?(&1, "_aud_event.exs"))
+      end
+    end
+
+    test "every generated application refuses to boot against a database without the kernel schema (ADR-055)" do
+      for files <- [Samen.Gen.Templates.files(false, false), Samen.Gen.Templates.files(true, true)] do
+        {_, template} = Enum.find(files, &(elem(&1, 0) == "lib/<%= otp_app %>/application.ex"))
+        out = Gen.render(template, Gen.bindings(spec()))
+        assert out =~ "Samen.Schema.Status.checked(Widgetco.Repo, Application.get_env(:widgetco, :start_repo?, true))"
+      end
+    end
+
+    test "the delegate is short, pins the framework's current version, and names this app's repo and otp_app" do
+      files = Samen.Gen.Templates.files(true, true)
+      {_, template} = Enum.find(files, &(elem(&1, 0) == @kernel_path))
+      out = Gen.render(template, Gen.bindings(spec()))
+
+      assert {:ok, _} = Code.string_to_quoted(out)
+      assert out =~ "defmodule Widgetco.Repo.Migrations.SamenKernel do"
+      assert out =~ "Samen.Schema.up(__MODULE__, version: #{Samen.Schema.current_version()}, otp_app: :widgetco, repo: Widgetco.Repo)"
+      assert out =~ "Samen.Schema.down(__MODULE__, version: 0, otp_app: :widgetco, repo: Widgetco.Repo)"
+      # consent to destroy rows is never in the file
+      refute out =~ "allow_data_loss"
+      # a delegate carries no DDL of its own
+      refute out =~ "CREATE TABLE"
+      refute out =~ "create table"
+      assert length(String.split(out, "\n")) < 30
+    end
+
+    test "the kernel tables a generated app never had are created by the delegate and by no other emitted migration" do
+      files = Samen.Gen.Templates.files(true, true)
+      b = Gen.bindings(spec())
+
+      owners =
+        for table <- Samen.Schema.V01.tables(), table != "samen_schema_version" do
+          creators =
+            for {path, template} <- files,
+                String.contains?(path, "priv/repo/migrations/"),
+                Gen.render(template, b) =~ ~r/(CREATE TABLE|create table\(:?)\s*#{table}\b/i,
+                do: path
+
+          {table, creators}
+        end
+
+      # the delegate names none of them (the framework body does); no other emitted migration creates them either, which is
+      # exactly why a generated app lacked them before the delegate existed
+      assert Enum.all?(owners, fn {_table, creators} -> creators == [] end)
+
+      # POSITIVE CONTROL: the same scan finds the tables the substrate templates DO create
+      for {table, path} <- [{"rvq_reveal_request", "_reveal_grants.exs"}, {"aud_event", "_aud_event.exs"}] do
+        found =
+          for {p, template} <- files,
+              String.contains?(p, "priv/repo/migrations/"),
+              Gen.render(template, b) =~ ~r/(CREATE TABLE|create table\(:?)\s*#{table}\b/i,
+              do: p
+
+        assert [one] = found
+        assert String.ends_with?(one, path)
+      end
+    end
+
+    test "what the Vertical module claims about the substrate is true: it names the delegate, and the delegate is emitted" do
+      for files <- [Samen.Gen.Templates.files(false, false), Samen.Gen.Templates.files(true, true)] do
+        {_, vertical} = Enum.find(files, &(elem(&1, 0) == "lib/<%= otp_app %>/vertical.ex"))
+        assert vertical =~ "20260705120000_samen_kernel.exs"
+        assert vertical =~ "hash chain"
+        assert @kernel_path in Enum.map(files, &elem(&1, 0))
+      end
+    end
+  end
+
   describe "files/2 conditional emission (ADR-022)" do
     test "headless file set is EXACTLY the original data-only emission (AC-G4-10)" do
       assert Enum.map(Samen.Gen.Templates.files(false, false), &elem(&1, 0)) == @headless_paths

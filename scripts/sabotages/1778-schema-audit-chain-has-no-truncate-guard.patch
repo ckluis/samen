@@ -1,0 +1,19 @@
+# SABOTAGE: The audit chain gets no BEFORE TRUNCATE trigger, so its owner can empty it with one statement
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v01_test.exs
+# MUST_FAIL: TRUNCATE on the audit chain is refused
+diff --git a/samen_core/lib/samen/operator_plane/migration.ex b/samen_core/lib/samen/operator_plane/migration.ex
+index fb8c7a24..1bdc6d65 100644
+--- a/samen_core/lib/samen/operator_plane/migration.ex
++++ b/samen_core/lib/samen/operator_plane/migration.ex
+@@ -180,7 +180,7 @@ defmodule Samen.OperatorPlane.Migration do
+ 
+     # A row trigger does not fire for TRUNCATE: a statement trigger refuses it (for the owner too), and the privilege
+     # is revoked from the app role as well.
+-    for {up, down} <- truncate_guard_statements(role), do: exec2(up, down)
++    for {up, down} <- truncate_guard_statements(role), not String.contains?(up, "CREATE TRIGGER"), do: exec2(up, down)
+ 
+     exec2(
+       """

@@ -1,0 +1,21 @@
+# SABOTAGE: Adoption of an existing kernel table stamps the version without raising when it differs from 
+#   the framework definition
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/adoption_test.exs
+# MUST_FAIL: raises naming the difference, changing and stamping nothing
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index 3a8531ad..be2bdbd4 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -94,7 +94,8 @@ defmodule Samen.Schema.Adopt do
+         {:adopted, ["converged the known variant #{variant.name}: " <> Enum.map_join(differences, "; ", &Diff.format/1) | notes]}
+ 
+       {:refuse, context, differences} ->
+-        raise AdoptionError, context: context, differences: differences
++        _ = {context, differences}
++        {:adopted, []}
+     end
+   end
+ 

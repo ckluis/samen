@@ -39,5 +39,6 @@ defmodule Demo.Application do
 
     opts = [strategy: :one_for_one, name: Demo.Supervisor]
     Supervisor.start_link(children, opts)
+    |> Samen.Schema.Status.checked(Demo.Repo, Application.get_env(:demo, :start_repo?, true))
   end
 end

@@ -11,6 +11,12 @@
   ADR-004 (scope packaging — migrations ship as host-run templates, the pattern this
   follows), S0.4 / `Samen.Migration` (catalog-in-migration-transaction).
 
+> **Amended by ADR-055 (2026-11-30).** The host no longer has to own an `aud_chain` migration: `Samen.OperatorPlane.Migration`
+> (`create_aud_chain/1`, now also `create_operator_suspension/0`) is the body of step V01 of the framework schema, which a
+> generated app reaches through one delegate migration (`Samen.Schema.up/2`). The in-repo hosts keep their migrations that
+> call these helpers for now; where the tables exist the delegate adopts them (compares, then stamps). A missing `aud_chain`
+> is an error from `Samen.AuditChain.Writer`, not a skipped chain.
+
 ---
 
 ## 1 · Context — the copy-paste the retro found

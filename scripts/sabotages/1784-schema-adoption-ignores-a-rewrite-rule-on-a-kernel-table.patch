@@ -1,0 +1,19 @@
+# SABOTAGE: Adoption takes over a kernel table that carries a rewrite rule able to turn a write into nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/adoption_test.exs
+# MUST_FAIL: a rewrite rule on a kernel table is not adopted
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index b8dfd774..53d0f4ae 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Schema.Adopt do
+   end
+ 
+   defp found_differences(ctx, tables, expected, actual),
+-    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
++    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ (rewrite_rules(ctx, tables) -- rewrite_rules(ctx, tables))
+ 
+   # A kernel table has no rewrite rule: a rule can turn an INSERT, UPDATE or DELETE into nothing (or into another statement)
+   # with no trigger and no privilege to show for it, so any rule on one is refused.

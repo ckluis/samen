@@ -20,9 +20,9 @@ defmodule Samen.Archival.Audit do
   def now, do: DateTime.utc_now()
 
   @doc """
-  Emit the archive/restore governance event. A host that has not migrated `aud_chain` degrades gracefully
-  (`Writer.write/2` skips the hash chain; the `aud_event` row still lands). Returns `:ok`, or `{:error,
-  :audit_unavailable}` (reported by name) so the caller's transaction rolls back. The repo is the resource's own
+  Emit the archive/restore governance event. A database without `aud_chain` is NOT a degraded success:
+  `Writer.write/2` writes nothing and the call returns `{:error, :audit_unavailable}` (reported by name, with the fix),
+  so the caller's transaction rolls back. Returns `:ok` otherwise. The repo is the resource's own
   unless `changeset.context[:samen_audit_repo]` names another (the seam the fault tests use).
   """
   @spec write(Ash.Changeset.t(), Ash.Resource.Record.t(), String.t()) :: :ok | {:error, :audit_unavailable}

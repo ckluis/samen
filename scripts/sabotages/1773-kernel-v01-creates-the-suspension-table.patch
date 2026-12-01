@@ -1,0 +1,20 @@
+# SABOTAGE: Kernel step V01 does not create osp_operator_suspension, so every reveal in a generated app is 
+#   denied
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v01_test.exs
+# MUST_FAIL: creates every kernel table, stamps version 1
+diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
+index 8d400e39..e0df6cce 100644
+--- a/samen_core/lib/samen/schema/v01.ex
++++ b/samen_core/lib/samen/schema/v01.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Schema.V01 do
+   def up(%Ctx{} = ctx) do
+     unless MapSet.member?(ctx.existing, Version.table()), do: Ecto.Migration.execute(Version.create_sql())
+ 
+-    results = for {group, tables} <- @groups, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end, variants(group))}
++    results = for {group, tables} <- @groups, group != :suspension, do: {group, Adopt.ensure(ctx, tables, fn -> create(group, ctx) end, variants(group))}
+     origins = Map.new(results, fn {group, {origin, _notes}} -> {Atom.to_string(group), Atom.to_string(origin)} end)
+ 
+     # which groups THIS component created and which it adopted: rollback drops only the first kind

@@ -432,6 +432,42 @@ try do
 
   check.("/notifications?org=#{org}", nil)
   check.("/operator/accounts", nil)
+
+  # ADR-055: the operator revenue and analytics panes ride the generated router by default and read `mrr_revenue_rollup` and
+  # `paf_product_event_rollup`, which the kernel delegate creates (a rollup starts empty: the host's ledgers fill it). Without
+  # the tables each pane renders its FAILED-read state; here each renders a DATA state (rows or the honest empty state).
+  for table <- ["mrr_revenue_rollup", "paf_product_event_rollup"] do
+    %{rows: [[reg]]} = Ecto.Adapters.SQL.query!(#{module}.Repo, "SELECT to_regclass(current_schema() || '.' || $1)::text", [table])
+
+    if reg == nil do
+      IO.puts("FLAGSHIP FAIL: the generated app has no \#{table} table, which its default operator pane reads")
+      System.halt(1)
+    end
+  end
+
+  for {path, failed_states, data_states} <- [
+        {"/operator/revenue", ["revenue-error", "cohorts-error", "plan-mrr-error"], ["revenue-empty", "<table"]},
+        {"/operator/analytics", ["funnel-error", "retention-error"], ["funnel-empty", "<table"]}
+      ] do
+    {code, body} = get.(path)
+
+    cond do
+      code != 200 ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} → \#{code}")
+        System.halt(1)
+
+      failed = Enum.find(failed_states, &String.contains?(body, &1)) ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} rendered its failed-read state (\#{failed}): the rollup it reads is missing or unreadable")
+        System.halt(1)
+
+      not Enum.any?(data_states, &String.contains?(body, &1)) ->
+        IO.puts("FLAGSHIP FAIL: GET \#{path} rendered neither rows nor its empty data state")
+        System.halt(1)
+
+      true ->
+        IO.puts("FLAGSHIP: GET \#{path} → 200, data state (no failed-read state)")
+    end
+  end
   check.("/assets/samen_ui.css", nil)
 
   # --- WS-E `--modules`: the four mounted surface routes serve (dead-render 200) -----------
@@ -594,6 +630,124 @@ try do
   IO.puts("FLAGSHIP: T37h reveal-approve routes THROUGH Samen.Approvals (Approval opened by " <>
             "Grants.request/1, approved -> :approved by Grants.approve/2) — not the pre-T35 " <>
             "inline fallback.")
+
+  # --- ADR-055: a REAL reveal in the generated app's OWN database, built only from its own migrations. Until the
+  #     kernel delegate existed this app had no `osp_operator_suspension` (the suspension check fails CLOSED, so EVERY
+  #     reveal was denied) and no `aud_chain` (events were unchained; `verify_chain` raised). The T37h block above stops at
+  #     request + approve and never revealed, which is how that stayed green. Here: a denied reveal before any grant
+  #     (control), then — after the grant — `Samen.Reveal.reveal/5` returns the seeded plaintext of the vault field
+  #     (no `:repo` passed: the configured `:vault_repo` is used), the org's audit chain verifies and lists the
+  #     grant lifecycle, and after revoke the same reveal is denied again (control).
+  real_subject = to_string(flagship_record.id)
+  real_operator = "flagship-reveal-operator-\#{System.unique_integer([:positive])}"
+
+  %{rows: [[real_token]]} =
+    Ecto.Adapters.SQL.query!(
+      #{module}.Repo,
+      "SELECT pii_#{spec.abbrev}_secret FROM #{spec.resource_table} WHERE #{spec.abbrev}_id = $1",
+      [Ecto.UUID.dump!(flagship_record.id)]
+    )
+
+  real_masked = Samen.Masked.new(real_token, :pii_secret)
+
+  real_reveal = fn ->
+    Samen.Reveal.reveal(real_operator, real_masked, :reveal_#{spec.abbrev}, #{module}.Vertical.Record, subject_id: real_subject)
+  end
+
+  unless String.starts_with?(real_token, "vt_") and real_token != api_secret do
+    IO.puts("FLAGSHIP FAIL: the seeded vault field is not a vault token at rest")
+    System.halt(1)
+  end
+
+  # The denial before any grant must be FOR THE GRANT. `{:error, :denied}` is also what a missing or unreadable suspension
+  # table answers (the check fails closed), so first prove that cause is not in play: the table EXISTS and answers "not
+  # suspended" for this operator (`Suspension.status/1` is `{:error, :unavailable}` when it cannot read the table).
+  %{rows: [[suspension_reg]]} =
+    Ecto.Adapters.SQL.query!(#{module}.Repo, "SELECT to_regclass(current_schema() || '.osp_operator_suspension')::text")
+
+  if suspension_reg == nil do
+    IO.puts("FLAGSHIP FAIL: the generated app has no osp_operator_suspension table (every reveal would be denied for that reason)")
+    System.halt(1)
+  end
+
+  case Samen.OperatorPlane.Suspension.status(real_operator) do
+    {:ok, false} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the suspension check does not answer {:ok, false} for a never-suspended operator: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  # What counts as a "listed event" below: the GRANT LIFECYCLE event of the approval (`Samen.Reveal.Grants.approve/2` writes it
+  # into the org's chain; a successful reveal itself writes none, and the revoke's event is not asserted here). The chain is
+  # counted as a DELTA around this probe's own actions, so entries other writers made earlier in the same org cannot satisfy it.
+  chain_entries = fn ->
+    case Samen.AuditChain.verify_chain(api_org) do
+      {:ok, %{entries: n}} ->
+        n
+
+      other ->
+        IO.puts("FLAGSHIP FAIL: the generated app's audit chain does not verify: \#{inspect(other)}")
+        System.halt(1)
+    end
+  end
+
+  chain_before = chain_entries.()
+
+  case real_reveal.() do
+    {:error, :denied} -> :ok
+    other ->
+      IO.puts("FLAGSHIP FAIL: a reveal BEFORE any grant was not denied: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  {:ok, real_req} =
+    Samen.Reveal.Grants.request(%{
+      subject_id: real_subject,
+      requestor_id: real_operator,
+      reason: "flagship-real-reveal",
+      org_id: api_org
+    })
+
+  {:ok, real_grant} = Samen.Reveal.Grants.approve(real_req, %{granted_by: "flagship-real-granter", org_id: api_org})
+
+  case real_reveal.() do
+    {:ok, plaintext} when plaintext == api_secret ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: Samen.Reveal.reveal/5 after approval did not return the seeded plaintext " <>
+                "(suspension table / vault / grant): \#{inspect(other, limit: 5)}")
+      System.halt(1)
+  end
+
+  chain_after_grant = chain_entries.()
+
+  if chain_after_grant <= chain_before do
+    IO.puts("FLAGSHIP FAIL: the grant added no entry to the audit chain (before \#{chain_before}, after \#{chain_after_grant})")
+    System.halt(1)
+  end
+
+  real_events = Samen.AuditChain.reveal_events_for_org(api_org)
+
+  unless Enum.any?(real_events, &(&1.subject_id == real_subject and &1.detail =~ "granted")) do
+    IO.puts("FLAGSHIP FAIL: reveal_events_for_org does not list the grant of the real reveal: \#{inspect(real_events)}")
+    System.halt(1)
+  end
+
+  {:ok, _} = Samen.Reveal.Grants.revoke(real_grant.id, %{org_id: api_org})
+
+
+  case real_reveal.() do
+    {:error, :denied} -> :ok
+    other ->
+      IO.puts("FLAGSHIP FAIL: a reveal AFTER revoke was not denied: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  IO.puts("FLAGSHIP: ADR-055 a REAL reveal in the generated app returns the seeded plaintext after approve " <>
+            "(denied before the grant and after revoke), the audit chain verifies and lists the grant")
 
   {:ok, api_user} =
     #{module}.Operator.User

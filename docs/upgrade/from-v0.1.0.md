@@ -450,6 +450,112 @@ Find it: `rg -n 'Samen.AI.Domain' config lib`
 Why: the rows are the record of a model call a host keeps after its telemetry sink rotates. If skipped: no row is stored, and nothing
 else changes. (CHANGELOG: "Added: model-call traces")
 
+### C11. The kernel schema delegate (every generated app)
+
+**This step is required.** A generated app now gets the kernel tables the framework code reads from one migration that calls the
+framework's versioned schema (ADR-055), and an app whose `start/2` ends with the boot check (sub-step 2 adds it to an app generated
+before this release) **refuses to boot** (in every environment) when its database does not have them, with a message naming the
+component, the version the database has and the version the code needs, `mix samen.schema.status`, `mix ecto.migrate` and this
+step. The same check stops the app when the database does not answer at boot. An app generated before this release has none of `osp_operator_suspension`, `aud_chain`,
+`aqb_query_ledger`, `brl_reveal_ledger`, `brc_break_glass_anchor`, `imp_impersonation_session`, `whk_event`, `dlv_email_event`,
+`dlv_suppression`, `mrr_revenue_rollup` and `paf_product_event_rollup` unless you copied their migrations by hand. The delegate
+creates what is missing, adopts what already matches, converges the known historical shapes, and stops, listing the
+differences, where a table differs in any other way.
+
+**1. Add the migration.** `priv/repo/migrations/<timestamp>_samen_kernel.exs`:
+
+       defmodule <App>.Repo.Migrations.SamenKernel do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<app>, repo: <App>.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :<app>, repo: <App>.Repo)
+       end
+
+Timestamp: any version later than your newest migration, and not one that exists in another environment's
+`schema_migrations`; if a teammate or another branch also adds one, use a fresh timestamp (the generator's own file uses
+`20260705120000`, which is only right for an app generated from scratch). Do not set `@disable_ddl_transaction true`: the version
+stamp must commit with the DDL, and the delegate refuses otherwise. The `down` carries no consent flag: see "Rolling back" below.
+
+**2. Add the boot check to `lib/<app>/application.ex`.** An app generated after this release already ends `start/2` this way; an app
+generated before it does not, and without the line it starts against a database that lacks the kernel schema. End `start/2` with:
+
+       Supervisor.start_link(children, opts)
+       |> Samen.Schema.Status.checked(<App>.Repo, Application.get_env(:<app>, :start_repo?, true))
+
+(`children` is whatever list your `start/2` passes to `Supervisor.start_link/2`; a web app passes `repo_children ++ web_children`.)
+`checked/3` stops the supervisor it is given and raises `Samen.Schema.NotReady` when the database is not at the version this release
+needs; with `start_repo?` false it checks nothing.
+
+Find it: `rg -n 'Supervisor.start_link' lib/<app>/application.ex`
+
+**3. Run the dry run first, against the database you are about to migrate.**
+
+       mix samen.schema.status
+
+It reads the catalog and changes nothing. One line per group of tables, then the grants, then a verdict. Read each line:
+
+| line | meaning | what to do |
+|---|---|---|
+| `absent -> will create` | the app has none of this group's tables | nothing; the migration creates them (and writes their catalog rows) |
+| `matches the framework definition -> will adopt` | the tables exist and equal the framework's | nothing; they are left alone and recorded as yours |
+| `known variant <name> -> will converge` | a historical shape the framework knows (the samen_core test host's Ecto-DSL `aqb_query_ledger`; an `aud_chain` built before TRUNCATE was guarded) | read the listed changes; the migration applies them in its own transaction, keeps every row, re-checks the result against the definition and only then stamps |
+| `differs ... -> will refuse` | not a known shape; every difference is listed (`<table> column <name>: expected ..., found ...`, `<table> trigger <name> differs:` with the changed lines of its function, `<table> grants: ...`) | change YOUR table to the framework definition (an `ALTER TABLE`, or a trigger or function restored to the framework's body) and run the dry run again; nothing is changed or stamped until it says the migration would succeed. A group of which only some tables exist is refused the same way, naming the absent ones |
+
+The command exits non-zero when the migration would refuse.
+
+**4. Read the grant report.** The audit chain's `REVOKE UPDATE, DELETE, TRUNCATE` names your app's database role: from
+`config :<app>, :aud_event_app_role, "<role>"` when set (production sets it), else the repo's configured `:username`; with
+neither the migration stops. Only that role's privileges are compared with the framework's, and only for holding too many (UPDATE,
+DELETE or TRUNCATE on `aud_chain` refuses). The owner of the tables (the role that runs migrations) and every other grantee (a
+reporting role, PUBLIC) never refuse adoption; they are listed. If the report says the app role **owns** the table (directly or by
+membership in the owning role) or **is a superuser**, the migration still succeeds, but the REVOKE cannot bind that role (an owner
+can grant itself the privileges back, a superuser needs none, and an owner or superuser can remove the triggers). Only a role that
+is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers. The app logs this once at boot at
+warning level, and `mix samen.doctor --db` and `mix samen.schema.status` print it; no HTTP response carries it. Sub-step 7 closes it,
+after the migration.
+
+**5. Review active reveal grants before you migrate.** A reveal checks the operator-suspension table and denies when it cannot
+read it. Once the migration has created that table, reveal grants that are already approved, unexpired and not revoked take effect.
+List them and revoke the ones you do not want live:
+
+       select rvg_requestor_id, rvg_subject_id, rvg_expires_at from rvg_reveal_grant
+        where rvg_revoked_at is null and rvg_expires_at > now();
+
+**6. Migrate.** `mix ecto.migrate` (your release's migrate command). What happens on the first run: each group's tables are
+created or adopted as the dry run said, the version `samen | 1` is stamped in the same transaction (a failure leaves nothing
+changed and nothing stamped), and **the audit chain starts from that point**: `aud_chain` begins empty, so events written before
+this migration have no chain entry. Check: `select sch_component, sch_version, sch_groups from samen_schema_version` returns
+`samen | 1 | {"audit_chain": "created", ...}` (which groups were created and which adopted).
+
+**7. Run the app as a role the REVOKE binds (after the migration).** Do this only after sub-step 6 has succeeded: the delegate's
+`REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain` named the role that `:aud_event_app_role` (or the repo's `:username`) held when the
+migration ran, so the new role gets its own REVOKE below, and the app must not be pointed at the new role before the tables and
+the grants exist. Run these as the owner:
+
+       CREATE ROLE app_user LOGIN PASSWORD '...';
+       GRANT USAGE ON SCHEMA public TO app_user;
+       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
+       GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
+       REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM app_user;
+       ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+       ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_user;
+
+then set `config :<app>, :aud_event_app_role, "app_user"`, point `DATABASE_URL` at `app_user`, and keep the migration connection
+(`release_command`) on the owner. Check: `mix samen.doctor --db` prints no `append_only_role` row.
+
+**Rolling back.** `mix ecto.rollback` of the delegate drops only the table groups the migration CREATED (`sch_groups`); a table it
+adopted, with its rows, stays, and your own older migrations roll back as before. A created table that holds rows is refused
+unless the rollback runs with `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in its environment (the error names it); set it for that one command
+only (`SAMEN_SCHEMA_ALLOW_DATA_LOSS=1 mix ecto.rollback`), never exported in a shell profile, an image or a pipeline. The variable is
+the only consent, never the migration file, and the rollback logs the tables it dropped with rows. A non-empty `aud_chain` is never dropped: restore a backup instead.
+
+Find the gap: `psql "$DATABASE_URL" -c "\dt aud_chain osp_operator_suspension"`.
+
+Why: without the suspension table every reveal is denied (the check fails closed); without `aud_chain` an audited write returns
+`{:error, :audit_chain_unavailable}` and `Samen.AuditChain.verify_chain/2` raises; the two rollups feed the operator revenue and
+analytics panes. If skipped: those operations fail as described, and an app that ends `start/2` with the boot check refuses to boot. (CHANGELOG: "Changed (breaking): one framework-owned, versioned kernel
+schema (ADR-055)")
+
 ## D. Code changes
 
 ### D1. Mount `Samen.Web.SecureHeaders`
@@ -972,7 +1078,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed.
+**Not run by the upgrade test:** C11 (the kernel schema delegate) and D18. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

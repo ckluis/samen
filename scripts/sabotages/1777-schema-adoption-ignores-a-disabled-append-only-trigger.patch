@@ -1,0 +1,20 @@
+# SABOTAGE: Adoption does not read whether a trigger is enabled, so a disabled append-only trigger is 
+#   adopted as good
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/adoption_test.exs
+# MUST_FAIL: a disabled append-only trigger is not adopted
+diff --git a/samen_core/lib/samen/schema/introspect.ex b/samen_core/lib/samen/schema/introspect.ex
+index 47a12e2d..a9e92a45 100644
+--- a/samen_core/lib/samen/schema/introspect.ex
++++ b/samen_core/lib/samen/schema/introspect.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Schema.Introspect do
+       {trigger,
+        %{
+          "definition" => strip_function_schema(strip_schema(repo, definition)),
+-         "enabled" => enabled(enabled),
++         "enabled" => (_ = enabled) && "enabled",
+          "function" => %{
+            "name" => function,
+            "language" => language,

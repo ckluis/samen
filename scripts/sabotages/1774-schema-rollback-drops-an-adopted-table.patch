@@ -1,0 +1,20 @@
+# SABOTAGE: Rolling the kernel schema back drops a table the host built and the component only adopted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: rollback leaves every host table and row in place
+diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
+index c8ffe337..617a7569 100644
+--- a/samen_core/lib/samen/schema/v01.ex
++++ b/samen_core/lib/samen/schema/v01.ex
+@@ -77,7 +77,8 @@ defmodule Samen.Schema.V01 do
+   @impl true
+   def down(%Ctx{} = ctx) do
+     # only the groups this component CREATED, and only when `Samen.Schema.Rollback` allows it (rows, the chain)
+-    created = Rollback.created!(ctx, @groups)
++    created = @groups
++    _ = Rollback
+ 
+     for {group, _tables} <- Enum.reverse(created), do: drop(group, ctx)
+ 

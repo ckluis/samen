@@ -162,11 +162,21 @@ defmodule Samen.Web.SettingsSurfaceTest do
       assert html =~ ~s(id="security-host-managed")
       assert html =~ "Managed by your identity provider"
 
-      # PP-11 (T150) — the framework surface carries the REVEAL-access ledger section. This
-      # host has no aud_chain migration, so the ledger READ genuinely FAILS. O10: a failed
-      # read is now surfaced HONESTLY as "temporarily unavailable", NOT masked as a clean,
-      # empty "no reveal access" ledger (that false all-clear was the O10 defect). The
-      # org-scoped, populated render is proven on driftwood (which HAS aud_chain).
+      # PP-11 (T150) — the framework surface carries the REVEAL-access ledger section. This host now has `aud_chain`
+      # (the kernel delegate, ADR-055), so the ledger reads as an honest EMPTY ledger.
+      assert html =~ ~s(id="security-reveal-table")
+      assert html =~ "No reveal access recorded"
+      refute html =~ ~s(id="security-reveal-unavailable")
+    end
+
+    test "O10: when the ledger READ genuinely fails it is 'temporarily unavailable', never a clean empty ledger" do
+      org_id = Ash.UUID.generate()
+      {user, _} = seed!(org_id)
+
+      # inside the test's sandbox transaction, so the rename is rolled back with it: the read fails for real
+      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE aud_chain RENAME TO aud_chain_held")
+      html = render_live(Samen.Web.Settings.SecurityLive, build_mount(:settings), [org_id, user.id])
+
       assert html =~ ~s(id="security-reveal-table")
       assert html =~ ~s(id="security-reveal-unavailable")
       assert html =~ "Reveal ledger temporarily unavailable"

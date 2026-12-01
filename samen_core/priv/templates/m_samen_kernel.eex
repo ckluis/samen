@@ -1,0 +1,19 @@
+defmodule <%= module %>.Repo.Migrations.SamenKernel do
+  @moduledoc """
+  The kernel tables the framework owns and versions (ADR-055): the operator-suspension flag, the tamper-evident audit
+  chain (`aud_chain`), the aggregate query ledger, the break-glass ledgers, masked-impersonation sessions, the webhook
+  event store, the deliverability tables, and the `samen_schema_version` row that says which framework schema version
+  this database is at. Without them every reveal is denied (the suspension check fails closed) and the audit chain does
+  not exist.
+
+  This migration only calls the framework, pinned to the version it was written for. It creates what is missing,
+  leaves what already matches alone, and raises (listing the differences) when a kernel table exists but differs.
+  Upgrading the framework adds a new delegate for the new version; this file is never edited.
+  """
+  use Ecto.Migration
+
+  def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+
+  def down,
+    do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+end

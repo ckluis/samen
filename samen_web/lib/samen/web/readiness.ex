@@ -8,16 +8,19 @@ defmodule Samen.Web.Readiness do
   `/healthz` behind that gate sends live traffic to a machine whose Postgres, KMS
   wrapped-DEK store, or Oban queue is unreachable — every real request then 500s.
 
-  `check/1` is the readiness signal: it probes the three dependencies a Samen app
+  `check/1` is the readiness signal: it probes the dependencies a Samen app
   cannot serve a governed request without —
 
     * `:repo` — `SELECT 1` round-trips the app Postgres (data + queue + audit + catalog).
+    * `:schema` — the database is at the kernel schema version this release needs (`Samen.Schema.Status.check/1`,
+                ADR-055). Without it every reveal is denied and no audited write can chain; the 503 body says which
+                version the database has, which it needs, and the command and upgrade-guide step that fix it.
     * `:kms`  — the configured `Samen.Kms` adapter answers a cheap, READ-ONLY `attest/1`
                 probe, proving the external wrapped-DEK store is reachable (no store →
                 no vault decrypt → no governed read).
     * `:oban` — the Oban instance is running (durable jobs/cron/workflows are Postgres rows).
 
-  It returns `{:ok, checks}` only when ALL THREE answer; otherwise `{:error, checks}`,
+  It returns `{:ok, checks}` only when ALL of them answer; otherwise `{:error, checks}`,
   where `checks` is a keyword list of `component => :ok | {:error, reason}` so the
   endpoint can report WHICH dependency is down — a 503, never a false 200.
 
@@ -54,7 +57,7 @@ defmodule Samen.Web.Readiness do
   # wrapped-DEK store answered, without minting, unwrapping, or mutating any key.
   @kms_probe_subject "__samen_readiness_probe__"
 
-  @type component :: :repo | :kms | :oban | :single_node
+  @type component :: :repo | :schema | :kms | :oban | :single_node
   @type status :: :ok | {:error, term()}
 
   @spec check(keyword()) ::
@@ -63,7 +66,7 @@ defmodule Samen.Web.Readiness do
     repo = Keyword.fetch!(opts, :repo)
     oban = Keyword.get(opts, :oban, Oban)
 
-    checks = [repo: check_repo(repo), kms: check_kms(), oban: check_oban(oban)] ++ strict_single_node()
+    checks = [repo: check_repo(repo), schema: check_schema(repo), kms: check_kms(), oban: check_oban(oban)] ++ strict_single_node()
 
     if Enum.all?(checks, fn {_component, status} -> status == :ok end),
       do: {:ok, checks},
@@ -219,6 +222,8 @@ defmodule Samen.Web.Readiness do
         lines =
           Enum.map(checks, fn
             {component, :ok} -> "#{component}: ok"
+            # the schema line names the fix (component, versions, command, guide step): a missing table is not a mystery
+            {:schema, {:error, {_, _} = reason}} -> "schema: FAIL " <> Samen.Schema.Status.describe(reason)
             {component, {:error, _reason}} -> "#{component}: FAIL"
           end)
 
@@ -235,6 +240,13 @@ defmodule Samen.Web.Readiness do
     e -> {:error, Exception.message(e)}
   catch
     :exit, reason -> {:error, reason}
+  end
+
+  defp check_schema(repo) do
+    case Samen.Schema.Status.check(repo) do
+      {:ok, _} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp check_kms do

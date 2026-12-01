@@ -1,0 +1,19 @@
+# SABOTAGE: Rolling the kernel schema back drops a table that holds rows without run-time consent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: a created table holding rows is refused without the environment variable
+diff --git a/samen_core/lib/samen/schema/rollback.ex b/samen_core/lib/samen/schema/rollback.ex
+index 530ba937..2347bd4b 100644
+--- a/samen_core/lib/samen/schema/rollback.ex
++++ b/samen_core/lib/samen/schema/rollback.ex
+@@ -35,7 +35,7 @@ defmodule Samen.Schema.Rollback do
+             "Samen.Schema: refusing to drop aud_chain, which holds audit history. The chain is never dropped by a rollback, " <>
+               "with or without consent; restore the database from a backup instead (point-in-time recovery). Nothing was changed."
+ 
+-      held != [] and System.get_env(@consent) != "1" ->
++      held != [] and System.get_env(@consent) != "1" and false ->
+         raise RollbackRefused,
+           message:
+             "Samen.Schema: rolling back would drop tables that hold rows: #{Enum.join(held, ", ")}. Nothing was changed. " <>

@@ -16,8 +16,9 @@ defmodule Samen.Web.SampleData do
       explicitly (RP-G5-3).
     * **Idempotent** — an org that already has core rows gets `{:ok, :already_loaded}`
       and NO new writes (double-click / re-render safe).
-    * **Audited** — a successful load writes an `aud_event` (+ chain entry where the
-      table exists) via `Samen.AuditChain.Writer` — token-only, no PII in `detail`.
+    * **Audited** — a successful load writes an `aud_event` and its `aud_chain` entry via
+      `Samen.AuditChain.Writer` — token-only, no PII in `detail`. A load that cannot be audited (no chain table, a
+      failed write) is `{:error, :audit_unavailable}` and is rolled back: no rows are left behind.
 
   ## Masking (LOAD-BEARING — the MC-2 note in design §3.1)
 
@@ -58,7 +59,7 @@ defmodule Samen.Web.SampleData do
   @doc """
   Load sample records for `org_id` on this mount — guarded, idempotent, audited
   (AC-G5-3). Returns `{:ok, %{...counts}}`, `{:ok, :already_loaded}`, or a refusal:
-  `{:error, :operator_plane | :no_org | :forbidden | :disabled | {:no_sample_data, kind}}`.
+  `{:error, :operator_plane | :no_org | :forbidden | :disabled | :audit_unavailable | {:no_sample_data, kind}}`.
 
   `scope` is the ACTING person's own (`Samen.Web.TenantActor`): loading sample data is an admin's (an org-wide write
   the kernel only checks the org of), so a scope below `:admin` is refused (`:forbidden`) before anything is written, and
@@ -100,6 +101,17 @@ defmodule Samen.Web.SampleData do
   ]
 
   defp seed(:crm, mount, org_id, scope) do
+    mount.repo.transaction(fn -> seed_crm(mount, org_id, scope) end)
+    |> case do
+      {:ok, counts} -> {:ok, counts}
+      {:error, reason} -> {:error, reason}
+    end
+  rescue
+    e -> {:error, e}
+  end
+
+  # One transaction: a load that cannot be audited leaves no rows behind.
+  defp seed_crm(mount, org_id, scope) do
     companies =
       for attrs <- @sample_companies do
         Mount.resource(mount, Company)
@@ -127,27 +139,25 @@ defmodule Samen.Web.SampleData do
       end
 
     counts = %{companies: length(companies), contacts: length(people)}
-    audit(mount, org_id, scope, "kind=crm companies=#{counts.companies} contacts=#{counts.contacts}")
-    {:ok, counts}
-  rescue
-    e -> {:error, e}
+    case audit(mount, org_id, scope, "kind=crm companies=#{counts.companies} contacts=#{counts.contacts}") do
+      :ok -> counts
+      {:error, reason} -> mount.repo.rollback(reason)
+    end
   end
 
-  # Token-only audit line (AC-G5-3 "audited"): event + counts, NO PII. FAIL-HONEST:
-  # a refused/failed audit write raises (the `{:ok, _} =` match) into `seed/3`'s
-  # rescue, so the caller sees `{:error, _}` rather than a silently-unaudited load.
-  # (Where only the aud_chain TABLE is absent, Writer itself degrades gracefully to
-  # the aud_event row — that is a host-migration posture, not a skipped audit.)
+  # Token-only audit line (AC-G5-3 "audited"): event + counts, NO PII. FAIL-HONEST: a refused or failed audit write
+  # (the chain table absent included: `{:error, :audit_chain_unavailable}`) is `{:error, :audit_unavailable}`, and the
+  # caller's transaction rolls the load back, so the caller never sees a silently-unaudited load.
   defp audit(mount, org_id, scope, detail) do
-    {:ok, _} =
-      Samen.AuditChain.Writer.write(mount.repo, %{
-        org_id: org_id,
-        event_type: "system",
-        actor_id: scope.actor.id,
-        detail: "event=sample_data_loaded #{detail}",
-        occurred_at: DateTime.utc_now()
-      })
-
-    :ok
+    case Samen.AuditChain.Writer.write(mount.repo, %{
+           org_id: org_id,
+           event_type: "system",
+           actor_id: scope.actor.id,
+           detail: "event=sample_data_loaded #{detail}",
+           occurred_at: DateTime.utc_now()
+         }) do
+      {:ok, _} -> :ok
+      {:error, _reason} -> {:error, :audit_unavailable}
+    end
   end
 end

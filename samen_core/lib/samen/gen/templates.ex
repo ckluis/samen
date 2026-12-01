@@ -93,6 +93,8 @@ defmodule Samen.Gen.Templates do
   @m_ash_functions File.read!(Path.join(@templates_dir, "m_ash_functions.eex"))
   @external_resource Path.join(@templates_dir, "m_aud_event.eex")
   @m_aud_event File.read!(Path.join(@templates_dir, "m_aud_event.eex"))
+  @external_resource Path.join(@templates_dir, "m_samen_kernel.eex")
+  @m_samen_kernel File.read!(Path.join(@templates_dir, "m_samen_kernel.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_replay.eex")
   @m_samen_replay File.read!(Path.join(@templates_dir, "m_samen_replay.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_ai_model_call.eex")
@@ -234,6 +236,8 @@ defmodule Samen.Gen.Templates do
       {"priv/repo/migrations/20260705015000_catalog_tables.exs", m_catalog()},
       {"priv/repo/migrations/20260705020000_aud_event.exs", m_aud_event()},
       {"priv/repo/migrations/20260705110000_migration_meta.exs", m_migration_meta()},
+      # ADR-055: ONE delegate to the framework-owned kernel schema (reveal, audit chain, suspension, ledgers, ...).
+      {"priv/repo/migrations/20260705120000_samen_kernel.exs", m_samen_kernel()},
       {"priv/repo/migrations/20260706070000_tnt_field.exs", m_tnt_field()},
       {"priv/repo/migrations/20260706080000_tnt_object_record.exs", m_tnt_object_record()},
       {"priv/repo/migrations/20260709100000_app_resources.exs", m_app_resources()},
@@ -623,6 +627,7 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------ operator migration
   defp m_mount_operator_scopes, do: @m_mount_operator_scopes
   defp m_samen_replay, do: @m_samen_replay
+  defp m_samen_kernel, do: @m_samen_kernel
   defp m_samen_ai_model_call, do: @m_samen_ai_model_call
 
   # ------------------------------------------------------------------ misc (web)

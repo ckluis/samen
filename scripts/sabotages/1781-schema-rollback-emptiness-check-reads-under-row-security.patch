@@ -1,0 +1,19 @@
+# SABOTAGE: Rolling the kernel schema back reads a table as empty when row-level security hides its rows 
+#   from the rolling-back role
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/rollback_test.exs
+# MUST_FAIL: rows that row-level security hides from the rolling-back role are not read as an empty table
+diff --git a/samen_core/lib/samen/schema/rollback.ex b/samen_core/lib/samen/schema/rollback.ex
+index 8925cf11..0b730d0d 100644
+--- a/samen_core/lib/samen/schema/rollback.ex
++++ b/samen_core/lib/samen/schema/rollback.ex
+@@ -61,7 +61,6 @@ defmodule Samen.Schema.Rollback do
+     tables = for {_group, tables} <- created, table <- tables, MapSet.member?(ctx.existing, table), do: table
+ 
+     if tables != [] do
+-      ctx.repo.query!("SET LOCAL row_security = off")
+       for table <- tables, do: ctx.repo.query!("LOCK TABLE #{table} IN ACCESS EXCLUSIVE MODE")
+     end
+ 

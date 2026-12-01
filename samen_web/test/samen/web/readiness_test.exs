@@ -54,6 +54,40 @@ defmodule Samen.Web.ReadinessTest do
     end
   end
 
+  describe "the kernel schema (ADR-055)" do
+    test "a migrated database is ready, and schema is one of the checks", %{oban: oban} do
+      assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:schema] == :ok
+    end
+
+    test "a database without the kernel schema is NOT ready: 503, and the body names the fix; the other components stay :ok", %{oban: oban} do
+      Repo.query!("ALTER TABLE samen_schema_version RENAME TO samen_schema_version_hidden")
+
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert {:error, {:not_installed, %{have: 0, need: 1}}} = checks[:schema]
+      assert checks[:repo] == :ok and checks[:kms] == :ok and checks[:oban] == :ok
+
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "not ready"
+      assert body =~ "schema: FAIL"
+      assert body =~ "have 0"
+      assert body =~ "need 1"
+      assert body =~ "mix ecto.migrate"
+      assert body =~ "C11"
+    end
+
+    test "the body never carries the database role or that it is a superuser", %{oban: oban} do
+      %{rows: [[role]]} = Repo.query!("SELECT current_user")
+      assert Samen.Schema.Status.append_only_limitation(Repo) =~ role
+
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      refute body =~ role
+      refute body =~ "superuser"
+      refute body =~ "append_only_role"
+      refute Keyword.has_key?(Readiness.advisories(repo: Repo), :append_only_role)
+    end
+  end
+
   describe "red: Postgres unreachable" do
     test "repo down flips {:ok}→{:error}; kms + oban stay :ok (positive control)", %{oban: oban} do
       # A never-started repo — `Ecto.Adapters.SQL.query/3` raises on lookup; check fails closed.

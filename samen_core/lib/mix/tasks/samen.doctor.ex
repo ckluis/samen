@@ -27,6 +27,14 @@ defmodule Mix.Tasks.Samen.Doctor do
   **behaviour-dispatched, config-only** check — dispatched on the adapter's own declared
   shape, not a hardcoded module denylist, and it never reaches the network.
 
+  ## `--db`: the one row that reads the database (ADR-055)
+
+  `mix samen.doctor --db` additionally starts the app's repo and adds two rows: `kernel_schema` (`ready (version n)` or
+  `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
+  `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
+  append-only REVOKE cannot bind that role). Without `--db` this task stays config-only and prints a note saying the
+  database was not checked.
+
   Explicitly OUT OF SCOPE: the Postgres AI-embeddings extension pre-migration check.
   That belongs to T140 (`backlog.yaml:148`) — this task does not check, mention, or probe
   it in any form; taking that on here would be scope creep onto another item's work.
@@ -60,14 +68,29 @@ defmodule Mix.Tasks.Samen.Doctor do
   use Mix.Task
 
   @impl Mix.Task
-  def run(_args) do
+  def run(args) do
+    {opts, _rest} = OptionParser.parse!(args, strict: [db: :boolean, repo: :string])
+
     # Config only. Deliberately NEVER `Mix.Task.run("app.start")` — that would boot the
-    # supervision tree (Repo/Oban/etc). No process starts here, so no socket can open.
+    # supervision tree (Repo/Oban/etc). No process starts here, so no socket can open (only `--db` starts the repo).
     Mix.Task.run("app.config")
 
-    rows = report()
-    Mix.shell().info(format_table(rows))
+    if opts[:db] do
+      {:ok, _} = Application.ensure_all_started(:ecto_sql)
+      {:ok, _} = Application.ensure_all_started(:postgrex)
+      repo = Mix.Tasks.Samen.Schema.Status.resolve_repo(opts)
+      Mix.Tasks.Samen.Schema.Status.start_repo!(repo)
+      Mix.shell().info(format_table(report(repo: repo)))
+    else
+      Mix.shell().info(format_table(report()))
+      Mix.shell().info(not_checked_note())
+    end
   end
+
+  @doc "The line printed under a config-only table: the database was not read."
+  @spec not_checked_note() :: String.t()
+  def not_checked_note,
+    do: "kernel schema: not checked (this table is config-only); run `mix samen.doctor --db` or `mix samen.schema.status` to read the database."
 
   @typedoc "One row of the readiness table."
   @type row :: %{plane: String.t(), adapter: String.t(), status: String.t()}
@@ -78,14 +101,33 @@ defmodule Mix.Tasks.Samen.Doctor do
   `__kms_skeleton__?/0`) — never a behaviour callback that could touch a vendor or the
   network. Exported (not `defp`) so tests can assert on the data directly.
   """
-  @spec report() :: [row()]
-  def report do
+  @spec report(keyword()) :: [row()]
+  def report(opts \\ []) do
     [
       kms_row(),
       anchor_row(),
       auth_hasher_row(),
       delivery_provider_row()
-    ]
+    ] ++ database_rows(Keyword.get(opts, :repo))
+  end
+
+  # Only with a repo (`--db`): the kernel schema version and the role the append-only REVOKE cannot bind.
+  defp database_rows(nil), do: []
+
+  defp database_rows(repo) do
+    schema =
+      case Samen.Schema.Status.check(repo) do
+        {:ok, %{have: have}} -> %{plane: "kernel_schema", adapter: inspect(repo), status: "ready (version #{have})"}
+        {:error, reason} -> %{plane: "kernel_schema", adapter: inspect(repo), status: "NOT READY: " <> Samen.Schema.Status.describe(reason)}
+      end
+
+    role =
+      case Samen.Schema.Status.append_only_limitation(repo) do
+        nil -> []
+        limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
+      end
+
+    [schema | role]
   end
 
   # --- the adapter-configuration walk -------------------------------------------------

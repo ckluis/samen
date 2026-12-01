@@ -85,6 +85,39 @@ defmodule SamenCore.DoctorTaskTest do
     :ok
   end
 
+  describe "the kernel schema row (--db: the one check that reads the database)" do
+    setup do
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
+      :ok
+    end
+
+    test "without --db the report is config-only: no kernel schema row, and the table says it was not checked" do
+      refute Enum.any?(Mix.Tasks.Samen.Doctor.report(), &(&1.plane == "kernel_schema"))
+      assert Mix.Tasks.Samen.Doctor.not_checked_note() =~ "mix samen.doctor --db"
+    end
+
+    test "with a repo, a migrated database is ready at its version" do
+      rows = Mix.Tasks.Samen.Doctor.report(repo: SamenCore.TestRepo)
+      row = Enum.find(rows, &(&1.plane == "kernel_schema"))
+      assert row.status == "ready (version 1)"
+    end
+
+    test "with a repo whose database lacks the kernel schema the row says NOT READY and names the fix" do
+      Samen.SchemaScratch.start_all!("doctor")
+      Samen.SchemaScratch.reset!()
+
+      row = Mix.Tasks.Samen.Doctor.report(repo: Samen.SchemaScratch.Repo) |> Enum.find(&(&1.plane == "kernel_schema"))
+      assert row.status =~ "NOT READY"
+      assert row.status =~ "have 0"
+      assert row.status =~ "mix ecto.migrate"
+    end
+
+    test "the app role the REVOKE cannot bind is its own row" do
+      row = Mix.Tasks.Samen.Doctor.report(repo: SamenCore.TestRepo) |> Enum.find(&(&1.plane == "append_only_role"))
+      assert row.status =~ "cannot bind"
+    end
+  end
+
   describe "GREEN PATH: adapter-configuration walk + behaviour-dispatched keystore check" do
     test "report/0 returns one row per plane, folding into a single table" do
       rows = Mix.Tasks.Samen.Doctor.report()

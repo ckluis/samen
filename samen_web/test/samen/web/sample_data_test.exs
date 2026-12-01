@@ -105,6 +105,26 @@ defmodule Samen.Web.SampleDataTest do
     assert length(audit_rows(org_id)) == 1
   end
 
+  test "RED PATH: a database without the audit chain refuses the load as :audit_unavailable (no MatchError), and nothing is left behind" do
+    org_id = Ash.UUID.generate()
+    mount = build_mount(:crm)
+    # the sandbox rolls this back with the test
+    Samen.WebTest.Repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_hidden")
+
+    log = ExUnit.CaptureLog.capture_log(fn -> assert {:error, :audit_unavailable} = SampleData.load(mount, org_id, scope_for(mount, org_id)) end)
+    assert log =~ "audit_chain_absent"
+
+    # an unaudited load is not a load: the rows it wrote are gone too
+    assert person_rows(org_id) == []
+    assert company_rows(org_id) == []
+    assert audit_rows(org_id) == []
+
+    # POSITIVE CONTROL: with the chain back the same call loads and audits
+    Samen.WebTest.Repo.query!("ALTER TABLE aud_chain_hidden RENAME TO aud_chain")
+    assert {:ok, %{companies: 2, contacts: 3}} = SampleData.load(mount, org_id, scope_for(mount, org_id))
+    assert [[_]] = audit_rows(org_id)
+  end
+
   # ---------------------------------------------------------------------------
   # MC-2 — seeded PII goes through the VAULT, never a plaintext column write
   # ---------------------------------------------------------------------------

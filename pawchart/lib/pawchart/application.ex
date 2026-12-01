@@ -47,5 +47,6 @@ defmodule PawChart.Application do
 
     opts = [strategy: :one_for_one, name: PawChart.Supervisor]
     Supervisor.start_link(repo_children ++ web_children, opts)
+    |> Samen.Schema.Status.checked(PawChart.Repo, Application.get_env(:pawchart, :start_repo?, true))
   end
 end

@@ -61,6 +61,8 @@ defmodule Samen.OperatorPlane.Migration do
   commit or abort together — the fail-closed guarantee.
   """
 
+  import Ecto.Migration, only: [create: 1, create: 2, drop: 1, table: 1, table: 2, add: 2, add: 3, timestamps: 1, unique_index: 3, fragment: 1]
+
   @table "aud_chain"
   @resource "Samen.AuditChain.Entry"
 
@@ -109,7 +111,7 @@ defmodule Samen.OperatorPlane.Migration do
   hosts that split `up/0`/`down/0` should call `drop_aud_chain/1` in `down/0`.
 
   Requires `import Ecto.Migration` in scope (a host migration `use Ecto.Migration`
-  provides it). Raises a clear error if `app_role` is not a plain identifier — an
+  provides it). Raises a clear error if `app_role` is not an unquoted lowercase identifier — an
   interpolated role name is a (developer-controlled) SQL-injection surface we hard
   gate anyway.
   """
@@ -176,10 +178,9 @@ defmodule Samen.OperatorPlane.Migration do
       "DROP TRIGGER IF EXISTS aud_chain_append_only_tg ON aud_chain"
     )
 
-    exec2(
-      "REVOKE UPDATE, DELETE ON aud_chain FROM #{role}",
-      "GRANT UPDATE, DELETE ON aud_chain TO #{role}"
-    )
+    # A row trigger does not fire for TRUNCATE: a statement trigger refuses it (for the owner too), and the privilege
+    # is revoked from the app role as well.
+    for {up, down} <- truncate_guard_statements(role), do: exec2(up, down)
 
     exec2(
       """
@@ -208,6 +209,33 @@ defmodule Samen.OperatorPlane.Migration do
   end
 
   @doc """
+  The `{up, down}` statements of the TRUNCATE guard of `aud_chain`: the refusing function, the BEFORE TRUNCATE statement
+  trigger, and the REVOKE of UPDATE, DELETE and TRUNCATE from `app_role`. The ONE definition: `create_aud_chain/1` runs
+  them with their reverses, and `Samen.Schema.V01` runs the `up` halves to converge a chain built before the guard existed.
+  """
+  @spec truncate_guard_statements(String.t()) :: [{String.t(), String.t()}]
+  def truncate_guard_statements(app_role) when is_binary(app_role) do
+    role = safe_role!(app_role)
+
+    [
+      {"""
+       CREATE OR REPLACE FUNCTION aud_chain_refuse_truncate()
+       RETURNS TRIGGER LANGUAGE plpgsql AS $$
+       BEGIN
+         RAISE EXCEPTION 'aud_chain is append-only: TRUNCATE is not permitted';
+       END;
+       $$
+       """, "DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()"},
+      {"""
+       CREATE TRIGGER aud_chain_truncate_tg
+       BEFORE TRUNCATE ON aud_chain
+       FOR EACH STATEMENT EXECUTE FUNCTION aud_chain_refuse_truncate()
+       """, "DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain"},
+      {"REVOKE UPDATE, DELETE, TRUNCATE ON aud_chain FROM #{role}", "GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}"}
+    ]
+  end
+
+  @doc """
   Emit the FULL `aud_chain` down-migration (the inverse of `create_aud_chain/1`)
   into the current migration transaction: delete the catalog rows (reverse order),
   the `tam_table` row, re-`GRANT` the role, drop the trigger/function/indexes/table.
@@ -226,13 +254,55 @@ defmodule Samen.OperatorPlane.Migration do
     end
 
     exec1("DELETE FROM tam_table WHERE tam_table_name = '#{@table}'")
-    exec1("GRANT UPDATE, DELETE ON aud_chain TO #{role}")
+    exec1("GRANT UPDATE, DELETE, TRUNCATE ON aud_chain TO #{role}")
+    exec1("DROP TRIGGER IF EXISTS aud_chain_truncate_tg ON aud_chain")
+    exec1("DROP FUNCTION IF EXISTS aud_chain_refuse_truncate()")
     exec1("DROP TRIGGER IF EXISTS aud_chain_append_only_tg ON aud_chain")
     exec1("DROP FUNCTION IF EXISTS aud_chain_enforce_append_only()")
     exec1("DROP INDEX IF EXISTS aud_chain_org_seq_desc_idx")
     exec1("DROP INDEX IF EXISTS aud_chain_org_seq_uidx")
     exec1("DROP TABLE IF EXISTS aud_chain")
 
+    :ok
+  end
+
+  @doc """
+  Emit the `osp_operator_suspension` table (T4.4 clause (d), `Samen.OperatorPlane.Suspension`): the per-operator
+  auto-suspend flag. A row with `osp_cleared_at IS NULL` is an ACTIVE suspension and every reveal path denies while one
+  exists; the partial unique index `osp_one_active_per_operator` allows at most one active row per operator.
+
+  This is the ONE definition (it used to be copied into every host's operator-plane migration). Plain Ecto DDL, token
+  columns only, NOT catalogued. Needs the migration runtime, like `create_aud_chain/1`. The suspension check stays
+  FAIL-CLOSED: an unreadable table reads as "suspended" (`Samen.OperatorPlane.Suspension.suspended?/2`), which is why
+  a database without this table denies every reveal.
+  """
+  @spec create_operator_suspension() :: :ok
+  def create_operator_suspension do
+    create table(:osp_operator_suspension, primary_key: false) do
+      add(:osp_id, :uuid, primary_key: true, null: false, default: fragment("gen_random_uuid()"))
+      add(:osp_operator_id, :string, null: false)
+      add(:osp_reason, :text, null: false)
+      add(:osp_suspended_at, :utc_datetime_usec, null: false)
+      # NULL while active; set by clear/2 when the operator is re-enabled.
+      add(:osp_cleared_at, :utc_datetime_usec)
+
+      timestamps(type: :utc_datetime_usec, inserted_at: :osp_inserted_at, updated_at: :osp_updated_at)
+    end
+
+    create(
+      unique_index(:osp_operator_suspension, [:osp_operator_id],
+        where: "osp_cleared_at IS NULL",
+        name: :osp_one_active_per_operator
+      )
+    )
+
+    :ok
+  end
+
+  @doc "Drop what `create_operator_suspension/0` created."
+  @spec drop_operator_suspension() :: :ok
+  def drop_operator_suspension do
+    drop(table(:osp_operator_suspension))
     :ok
   end
 
@@ -301,18 +371,19 @@ defmodule Samen.OperatorPlane.Migration do
   defp exec1(sql), do: apply(Ecto.Migration, :execute, [sql])
 
   # A Postgres role name is a developer-controlled identifier, never user input,
-  # but it is interpolated into REVOKE/GRANT DDL — so we hard-gate it to a plain
-  # identifier (letters, digits, underscore; optionally double-quoted) and refuse
-  # anything else. Fail closed: an odd role name aborts the migration rather than
-  # emitting injectable DDL.
+  # but it is interpolated into REVOKE/GRANT DDL — so we hard-gate it to an unquoted
+  # lowercase identifier (a-z, digits, underscore) and refuse anything else. Postgres
+  # folds an unquoted name to lowercase, so a mixed-case or quoted name would revoke
+  # from a DIFFERENT role than the one the app connects as. Fail closed: an odd role
+  # name aborts the migration rather than emitting injectable or misdirected DDL.
   defp safe_role!(role) do
-    if Regex.match?(~r/\A"?[a-zA-Z_][a-zA-Z0-9_]*"?\z/, role) do
+    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, role) do
       role
     else
       raise ArgumentError,
             "unsafe Postgres role name for aud_chain REVOKE/GRANT: #{inspect(role)} " <>
-              "(must match /^\"?[a-zA-Z_][a-zA-Z0-9_]*\"?$/). The role is interpolated " <>
-              "into DDL; refusing to emit an injectable migration."
+              "(must match /^[a-z_][a-z0-9_]*$/: lowercase, unquoted). The role is interpolated " <>
+              "into DDL; refusing to emit an injectable or misdirected migration."
     end
   end
 end

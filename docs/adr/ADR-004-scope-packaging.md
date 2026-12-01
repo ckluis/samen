@@ -153,6 +153,12 @@ DDL + `catalog_sync` must execute in the host's repo's migration transaction. Au
 
 ### Migrations: why a copied template, not a mix task (for now)
 
+> **Amended by ADR-055 (2026-11-30).** The kernel tables a generated app needs (suspension, audit chain, ledgers, impersonation,
+> webhook events, deliverability) are no longer copied templates: the app owns ONE short delegate migration that calls the
+> framework's versioned schema (`Samen.Schema.up/2`), which creates what is missing and adopts what exists. Scope tables
+> (this section's Identity migration included) are still copied templates until a later step moves them in; the
+> catalog-in-the-same-transaction reasoning below holds for both.
+
 The catalog-in-migration-transaction guarantee (`Samen.Migration`, ADR-lineage from S0.4) requires the
 DDL and the `catalog_sync` INSERTs to run in **one** transaction in the **host's** repo. Ash's codegen
 cannot interleave the catalog data rows (see `Samen.Migration` moduledoc). We therefore ship the
@@ -190,7 +196,8 @@ resource whose migration forgot `catalog_sync` is caught as a ghost table.
   by keeping each resource's body a plain `use Samen.Resource` (no conditional DSL), and by the demo
   mount being the compile-time proof that the expansion is well-formed.
 - Migrations are copied templates, not fully generated — a documented seam (the `mix samen.gen` task is
-  a follow-up). The host must run the migration; the guide states this explicitly.
+  a follow-up). The host must run the migration; the guide states this explicitly. (ADR-055: the kernel tables are
+  now one framework-owned, versioned delegate; scope tables remain copies.)
 - The abbrev registry is global to `:samen_core`, so two hosts in the same repo cannot both claim
   abbrev `usr` for their own `User`. Accepted: the demo is the single reference host; multi-host abbrev
   namespacing is a Phase-6 generalization concern, noted here as a seam.

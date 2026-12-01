@@ -1,0 +1,249 @@
+defmodule Samen.Schema.Status do
+  @moduledoc """
+  What the framework schema (ADR-055) would do to a database, and whether the database is at the version this release
+  needs.
+
+  `check/2` answers the second question: `{:ok, %{component, have, need}}`, `{:error, {:not_installed, _}}` (no version
+  table or row), `{:error, {:behind, _}}` (stamped lower than this release needs) or `{:error, {:unreadable, module}}`
+  (the read failed: never "ok"). `describe/1` turns a refusal into the message every surface shows: the component, the
+  version the database has and the version the code needs, the command and the upgrade-guide step. It backs
+  `boot_check!/2` (the generated app and every host call it when they start: an app whose database lacks the kernel
+  schema refuses to boot, in every environment), `/readyz`, and `mix samen.doctor --db`.
+
+  `dry_run/2` is the report behind `mix samen.schema.status`: for each table group of the steps the database has not
+  applied, whether the delegate migration would
+
+    * **create** it (the tables are absent),
+    * **adopt** it (they match the framework definition),
+    * **converge** it (a known historical shape: the report lists the changes the converge makes), or
+    * **refuse** it (they differ and are not a known shape: the report lists the differences),
+
+  plus the grant report (who owns each adopted table, who else holds privileges on it, and whether the app role is the
+  owner or a superuser, which the append-only REVOKE cannot bind). It changes nothing: it reads the catalog only.
+  """
+
+  require Logger
+
+  alias Samen.Schema.{Adopt, Ctx, Diff, Introspect, Version}
+
+  @guide "docs/upgrade/from-v0.1.0.md step C11"
+
+  @type refusal ::
+          {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}} | {:unreadable, module()}
+
+  @doc "The command and guide step that fix a database without the kernel schema."
+  @spec fix_hint() :: String.t()
+  def fix_hint, do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the kernel delegate migration (#{@guide})"
+
+  @doc """
+  Whether `repo` is at the version this release needs (`opts[:component]`: the component module, default `Samen.Schema`).
+  """
+  @spec check(module(), keyword()) :: {:ok, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}} | {:error, refusal()}
+  def check(repo, opts \\ []) do
+    component = Keyword.get(opts, :component, Samen.Schema)
+    id = component.id()
+    need = component.current_version()
+
+    case read_version(repo, id) do
+      {:ok, have} when have >= need -> {:ok, %{component: id, have: have, need: need}}
+      {:ok, 0} -> {:error, {:not_installed, %{component: id, have: 0, need: need}}}
+      {:ok, have} -> {:error, {:behind, %{component: id, have: have, need: need}}}
+      {:error, module} -> {:error, {:unreadable, module}}
+    end
+  end
+
+  # value-free: the module of the failure, never its message (a driver error can quote a value)
+  defp read_version(repo, id) do
+    {:ok, Version.installed(repo, id)}
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:schema_status_read, nil, e)
+      {:error, e.__struct__}
+  catch
+    :exit, reason ->
+      Samen.Observability.Failure.report(:schema_status_read, nil, reason)
+      {:error, :exit}
+  end
+
+  defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+
+  @doc "The message for a refusal of `check/2`: component, versions, command and guide step."
+  @spec describe(refusal()) :: String.t()
+  def describe({:not_installed, %{component: component, have: have, need: need}}) do
+    "The #{component} kernel schema is not installed in this database (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+  end
+
+  def describe({:behind, %{component: component, have: have, need: need}}) do
+    "The #{component} kernel schema is behind this release (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+  end
+
+  def describe({:unreadable, _module}) do
+    "The #{Samen.Schema.id()} kernel schema version could not be read from the database, so it cannot be said to be installed. " <>
+      upcase_first(fix_hint()) <> " once the database answers."
+  end
+
+  @doc """
+  Called when an app starts, after its repo is up: raises `Samen.Schema.NotReady` (the message is `describe/1`) unless the
+  database is at the needed version. There is no environment and no setting in which it is skipped: the tasks that fix or
+  report the state (`mix samen.schema.status`, `mix samen.doctor`, `mix ecto.migrate`, the generated `Release.migrate`)
+  never start the application, so none of them reaches it.
+  """
+  @spec boot_check!(module(), keyword()) :: :ok
+  def boot_check!(repo, opts \\ []) do
+    case check(repo, opts) do
+      {:ok, _} -> :ok
+      {:error, reason} -> raise Samen.Schema.NotReady, message: describe(reason)
+    end
+  end
+
+  @doc """
+  The pipe an application's `start/2` ends with: `Supervisor.start_link(children, opts) |> Samen.Schema.Status.checked(Repo,
+  repo_started?)`. With the repo running (`repo_started?`), the database must be at the needed version (`boot_check!/2`):
+  when it is not, the supervisor just started is stopped and the app does not boot, the error naming the fix.
+  """
+  @spec checked(term(), module(), boolean()) :: term()
+  def checked(started, repo, repo_started? \\ true)
+
+  def checked({:ok, supervisor} = started, repo, true) do
+    boot_check!(repo)
+    log_append_only_limitation(repo)
+    started
+  rescue
+    e in Samen.Schema.NotReady ->
+      Supervisor.stop(supervisor)
+      reraise e, __STACKTRACE__
+  end
+
+  def checked(started, _repo, _repo_started?), do: started
+
+  # once per boot, at warning level, in the log only: the limitation names the database role, which no HTTP body carries
+  defp log_append_only_limitation(repo) do
+    if limitation = append_only_limitation(repo), do: Logger.warning("[Samen.Schema] " <> limitation)
+    :ok
+  end
+
+  @doc """
+  When the role this connection runs as cannot be bound by the append-only REVOKE of `aud_chain`, a plain sentence saying
+  so; else `nil`. The role is a superuser, or it owns the table (an owner can grant itself the privileges back, and an owner
+  or superuser can remove the triggers). It is logged once at boot (`checked/3`) and printed by `mix samen.doctor --db` and
+  `mix samen.schema.status`; no HTTP body carries it.
+  """
+  @spec append_only_limitation(module()) :: String.t() | nil
+  def append_only_limitation(repo) do
+    %{rows: [[role]]} = repo.query!("SELECT current_user")
+
+    case Introspect.grant_report(repo, "aud_chain", role) do
+      %{app_role_superuser?: true} ->
+        "the app role #{role} is a superuser: the append-only REVOKE on aud_chain cannot bind it; only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers, so run the app as one"
+
+      %{app_role_owner?: true} ->
+        "the app role #{role} owns aud_chain: the append-only REVOKE cannot bind an owner; only a role that is neither the owner nor a superuser is bound by the REVOKE and cannot remove the triggers, so run the app as one"
+
+      _ ->
+        nil
+    end
+  rescue
+    e ->
+      # not knowing is not "no limitation": it is on record, and the caller shows nothing rather than a guess
+      Samen.Observability.Failure.report(:append_only_limitation, nil, e)
+      nil
+  end
+
+  @type group_report :: %{group: atom(), tables: [String.t()], action: :create | :adopt | :converge | :refuse, line: String.t(), details: [String.t()]}
+
+  @type dry_run :: %{
+          component: String.t(),
+          installed: non_neg_integer(),
+          current: pos_integer(),
+          groups: [group_report()],
+          notes: [String.t()],
+          refuses?: boolean()
+        }
+
+  @doc """
+  The dry run against `repo`. `:app_role` is the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`); without
+  it the grant comparison is skipped and the report says so.
+  """
+  @spec dry_run(module(), keyword()) :: dry_run()
+  def dry_run(repo, opts \\ []) do
+    component = Samen.Schema.id()
+    installed = Version.installed(repo, component)
+    app_role = Keyword.get(opts, :app_role)
+
+    pending =
+      for {step, version} <- Enum.with_index(Samen.Schema.steps(), 1), version > installed, function_exported?(step, :groups, 0) do
+        {step, version}
+      end
+
+    results =
+      for {step, version} <- pending, {group, tables} <- step.groups() do
+        ctx = %Ctx{repo: repo, caller: __MODULE__, component: component, version: version, app_role: app_role, existing: Introspect.table_names(repo)}
+        group_report(group, tables, Adopt.plan(ctx, tables, variants(step, group)))
+      end
+
+    groups = Enum.map(results, &elem(&1, 0))
+    notes = Enum.flat_map(results, &elem(&1, 1))
+
+    notes =
+      if app_role == nil,
+        do: ["the app's Postgres role is unknown (pass otp_app and repo): the grant rule was not checked"] ++ notes,
+        else: notes
+
+    %{
+      component: component,
+      installed: installed,
+      current: Samen.Schema.current_version(),
+      groups: groups,
+      notes: notes,
+      refuses?: Enum.any?(groups, &(&1.action == :refuse))
+    }
+  end
+
+  defp variants(step, group), do: if(function_exported?(step, :variants, 1), do: step.variants(group), else: [])
+
+  defp group_report(group, tables, :create) do
+    {%{group: group, tables: tables, action: :create, line: "#{label(group, tables)}: absent -> will create", details: []}, []}
+  end
+
+  defp group_report(group, tables, {:adopt, notes}) do
+    {%{group: group, tables: tables, action: :adopt, line: "#{label(group, tables)}: matches the framework definition -> will adopt", details: []}, notes}
+  end
+
+  defp group_report(group, tables, {:converge, variant, differences, notes}) do
+    {%{
+       group: group,
+       tables: tables,
+       action: :converge,
+       line: "#{label(group, tables)}: known variant #{variant.name} -> will converge (nothing is lost; the changes follow)",
+       details: Enum.map(differences, &Diff.format/1)
+     }, notes}
+  end
+
+  defp group_report(group, tables, {:refuse, _context, differences}) do
+    {%{
+       group: group,
+       tables: tables,
+       action: :refuse,
+       line: "#{label(group, tables)}: differs from the framework definition and is not a known variant -> will refuse",
+       details: Enum.map(differences, &Diff.format/1)
+     }, []}
+  end
+
+  defp label(group, tables), do: "#{group} (#{Enum.join(tables, ", ")})"
+
+  @doc "The report as printable lines (what `mix samen.schema.status` prints)."
+  @spec format(dry_run()) :: [String.t()]
+  def format(report) do
+    version =
+      cond do
+        report.installed >= report.current -> "samen schema: installed at version #{report.installed}; this release needs #{report.current}: nothing to apply"
+        true -> "samen schema: installed at version #{report.installed}; this release needs #{report.current}: the delegate migration would apply version(s) #{report.installed + 1}..#{report.current}"
+      end
+
+    groups = Enum.flat_map(report.groups, fn g -> ["  " <> g.line | Enum.map(g.details, &("      - " <> &1))] end)
+    notes = if report.notes == [], do: [], else: ["grants:" | Enum.map(report.notes, &("  " <> &1))]
+    verdict = if report.refuses?, do: ["RESULT: the migration would REFUSE (nothing would be changed or stamped)"], else: ["RESULT: the migration would succeed"]
+
+    [version] ++ groups ++ notes ++ verdict
+  end
+end
