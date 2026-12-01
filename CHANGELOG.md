@@ -87,6 +87,11 @@ What changed:
 
 Upgrade: an existing generated app adds the kernel delegate, [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step C11.
 
+### Security: Ecto 3.14.3
+
+Every lockfile moves `ecto` from 3.14.2 to 3.14.3, the release that fixes CVE-2026-118391, and `telemetry` from 1.4.2 to 1.4.3
+with it. An app built on Samen should run `mix deps.update ecto` to take the same release.
+
 ### Added: the building blocks of MCP tools generated per caller
 
 Nothing is mounted yet: no endpoint, no protocol change and no host serves these tools. The pieces exist and are tested.
