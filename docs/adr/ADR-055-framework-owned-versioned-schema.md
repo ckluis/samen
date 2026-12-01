@@ -138,8 +138,7 @@ fails when a table is in no list: created by the `samen` component, a **substrat
 by the generator: the vault, reveal, erasure, catalog, `aud_event`, replay tables and Oban's `oban_jobs`), a **suite** table (listed
 by scope directory; "join the component in a later step"), or **optional** with the behaviour when it is absent written beside it
 (today the AI plane), or a **runtime** table the framework creates and drops itself within one operation. A list entry nothing
-defines also fails. It does not see a table name built at run time, held in a list (`~w(...)`) or returned by a function, so a
-table reached only that way is not covered by this check. The two rollups the operator revenue and analytics panes read by
+defines also fails. Those forms are exactly what it reads. The two rollups the operator revenue and analytics panes read by
 default (`mrr_revenue_rollup`, `paf_product_event_rollup`) are V01 groups; the AI plane's `aie_embedding` and
 `ai_agent_fold_source` are optional: no default generated-app path reads `aie_embedding` while no embedder is configured, and
 `ai_agent_fold_source` is read only after a `to_regclass` check.

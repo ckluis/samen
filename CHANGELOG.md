@@ -79,8 +79,7 @@ What changed:
 - **`Samen.Schema.TableCoverage`**: every table `samen_core/lib` and `samen_web/lib` define (an Ecto `schema`, an AshPostgres
   `table`), read through a module attribute interpolated into SQL, name as a literal after `FROM`, `JOIN`, `INTO` or `UPDATE`, or
   name as an Ecto string source (`from(r in "abc_thing")`) is created by the `samen` schema component, or is a substrate table, a
-  suite table (joins the component later), a runtime table, or listed optional with its behaviour when absent. A name built at run
-  time, held in a list or returned by a function is outside the scan.
+  suite table (joins the component later), a runtime table, or listed optional with its behaviour when absent.
 - The DDL of the suspension flag, break-glass ledgers, impersonation sessions, query ledger and the two rollups has framework
   modules (`Samen.BreakGlass.Migration`, `Samen.Impersonation.Migration`, `Samen.Aggregate.QueryLedgerMigration`,
   `Samen.Revenue.RollupMigration`, `Samen.Analytics.ProductEventRollupMigration`,

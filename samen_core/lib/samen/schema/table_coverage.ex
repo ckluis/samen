@@ -5,8 +5,7 @@ defmodule Samen.Schema.TableCoverage do
   `table("\#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and every table NAMED BY A MODULE ATTRIBUTE
   that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM \#{@table}`), and every table named
   as a literal in SQL text (`FROM`, `JOIN`, `INTO` or `UPDATE` followed by a `abc_thing` name) or as an Ecto string
-  source (`from(r in "abc_thing")`), and says which are in NO list below. It does not see a table name built at run time,
-  held in a list (`~w(...)`) or returned by a function. A
+  source (`from(r in "abc_thing")`), and says which are in NO list below. Those forms are exactly what it reads. A
   table nobody lists is the defect this exists to stop: a generated app that never gets a table its framework code reads
   (suspension, audit chain, ledgers: nine of them, until the kernel delegate existed).
 
