@@ -1078,18 +1078,15 @@ defmodule Samen.Reveal.Grants do
   end
 
   # The org a grant belongs to: its request's `rvq_org_id`, never the caller's word. A caller that names an org must
-  # name that one; a request with no org (or no request row) is the operator `__global__` chain.
+  # name that one; a request with no org is the operator `__global__` chain. A grant whose request cannot be read is
+  # refused (`:request_not_found`), never filed under `__global__` by default.
   defp grant_org(r, %RevealGrant{request_id: request_id}, named) do
-    own =
-      case request_id && r.get(RevealRequest, request_id) do
-        %RevealRequest{org_id: org} when is_binary(org) -> org
-        _ -> nil
+    with %RevealRequest{org_id: own} <- r.get(RevealRequest, request_id) || {:error, :request_not_found} do
+      cond do
+        is_nil(named) -> {:ok, own}
+        own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
+        true -> {:error, :org_mismatch}
       end
-
-    cond do
-      is_nil(named) -> {:ok, own}
-      own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
-      true -> {:error, :org_mismatch}
     end
   end
 
