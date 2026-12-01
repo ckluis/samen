@@ -4,8 +4,8 @@ defmodule Samen.RevealRevokeAuditOrgTest do
   transaction that never touches the chain (the grant update and its audit-table row); the chain event is then written
   in a transaction of its own, exactly once, and the sweep chains any revoked grant whose event is missing.
 
-  `revoke!/2` forces the chain event inline (`chain: :inline`); `chain: :later` runs step 1 only, which is the state a
-  crash between the two steps leaves behind.
+  `chain: :later` runs step 1 only, which is the state a crash between the two steps leaves behind. Outside a
+  transaction of the caller's own (the shared sandbox does not count as one) a revoke chains its event itself.
 
   Every refusal is paired with a positive control through the same call.
   """
@@ -15,7 +15,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
   import ExUnit.CaptureLog
 
   alias Samen.{AuditChain, FaultRepo}
-  alias Samen.Reveal.{Grants, RevealGrant}
+  alias Samen.Reveal.{Grants, RevealGrant, RevealRequest}
 
   @repo SamenCore.TestRepo
 
@@ -25,8 +25,6 @@ defmodule Samen.RevealRevokeAuditOrgTest do
     on_exit(&FaultRepo.heal/0)
     :ok
   end
-
-  defp revoke!(grant_id, opts \\ %{}), do: Grants.revoke(grant_id, Map.put(opts, :chain, :inline))
 
   defp uniq(prefix), do: "#{prefix}-#{System.unique_integer([:positive])}"
 
@@ -66,7 +64,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       assert global_before == []
 
       # the caller does not even name the org: it comes from the grant's own request
-      assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = revoke!(grant.id)
+      assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id)
 
       assert [_] = lifecycle(org, subject, "revoked")
       assert [_] = ledger(org, subject, "revoked")
@@ -78,7 +76,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       {_subject, grant} = granted(org)
       before = chain_count(org)
 
-      assert {:ok, _} = revoke!(grant.id, %{org_id: org})
+      assert {:ok, _} = Grants.revoke(grant.id, %{org_id: org})
 
       assert chain_count(org) == before + 1
       assert {:ok, %{entries: _}} = AuditChain.verify_chain(org)
@@ -86,7 +84,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
 
     test "a grant whose request has no org chains under __global__ (positive control)" do
       {subject, grant} = granted(nil)
-      assert {:ok, _} = revoke!(grant.id)
+      assert {:ok, _} = Grants.revoke(grant.id)
       assert [_] = lifecycle(AuditChain.global_org(), subject, "revoked")
     end
   end
@@ -108,7 +106,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       assert {chain_count(org), chain_count(other), chain_count(AuditChain.global_org())} == {mine, theirs, globals}
       assert lifecycle(org, subject, "revoked") == []
 
-      assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = revoke!(grant.id, %{org_id: org})
+      assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id, %{org_id: org})
     end
 
     test "naming an org for a grant that has none is not found" do
@@ -126,7 +124,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       FaultRepo.fail([:probe])
 
       capture_log(fn ->
-        assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = revoke!(grant.id, %{repo: FaultRepo})
+        assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id, %{repo: FaultRepo})
       end)
 
       FaultRepo.heal()
@@ -135,7 +133,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       assert [_] = Grants.audit_for(subject) |> Enum.filter(&(&1.event == "revoked"))
       assert lifecycle(org, subject, "revoked") == []
 
-      assert %{chained: 1, failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
 
       assert [_] = lifecycle(org, subject, "revoked")
       assert [_] = ledger(org, subject, "revoked")
@@ -151,7 +149,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       assert {:ok, _} = Grants.revoke(grant.id, %{chain: :later})
       assert lifecycle(org, subject, "revoked") == []
 
-      assert %{chained: 1} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
       assert [_] = lifecycle(org, subject, "revoked")
     end
 
@@ -163,7 +161,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
 
       assert %RevealGrant{revoked_at: %DateTime{}} = @repo.get(RevealGrant, grant.id)
       assert [_] = lifecycle(org, subject, "expired")
-      assert %{chained: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
       assert [_] = lifecycle(org, subject, "expired")
       assert lifecycle(AuditChain.global_org(), subject, "expired") == []
     end
@@ -179,12 +177,12 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       count = chain_count(org)
 
       assert :already = Grants.chain_lifecycle_event(grant.id)
-      assert %{chained: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
       assert chain_count(org) == count
       assert [_] = lifecycle(org, subject, "revoked")
     end
 
-    test "two attempts racing from separate processes still write one event" do
+    test "a second attempt from another process (serialised on the one sandbox connection) writes nothing" do
       org = Ecto.UUID.generate()
       {subject, grant} = granted(org)
       {:ok, _} = Grants.revoke(grant.id, %{chain: :later})
@@ -216,7 +214,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       # a legacy grant whose request row no longer exists (`rvg_request_id` carries no foreign key)
       @repo.query!("DELETE FROM rvq_reveal_request WHERE rvq_id = $1", [Ecto.UUID.dump!(grant.request_id)])
 
-      log = capture_log(fn -> assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = revoke!(grant.id) end)
+      log = capture_log(fn -> assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id) end)
 
       assert [_] = lifecycle(AuditChain.global_org(), subject, "revoked")
       assert log =~ "reveal_revoke_org"
@@ -237,7 +235,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       subject = uniq("sub-case")
       {:ok, req} = Grants.request(%{subject_id: subject, requestor_id: uniq("req"), reason: "support case", org_id: upper})
       {:ok, grant} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: upper})
-      {:ok, _} = revoke!(grant.id, %{org_id: upper})
+      {:ok, _} = Grants.revoke(grant.id, %{org_id: upper})
 
       for event <- ["requested", "granted", "revoked"] do
         assert [_] = lifecycle(canonical, subject, event), "#{event} is not in the canonical org chain"
@@ -267,27 +265,77 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       assert lifecycle(upper, subject, "granted") == []
     end
 
-    test "a legacy request with no stored org is still approvable by a caller naming one: it rides that org's canonical chain" do
-      canonical = Ecto.UUID.generate()
-      {:ok, req} = Grants.request(%{subject_id: uniq("sub-legacy"), requestor_id: uniq("req"), reason: "support case"})
-      assert req.org_id == nil
-
-      log =
-        capture_log(fn ->
-          assert {:ok, %RevealGrant{} = grant} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: String.upcase(canonical)})
-          assert [_] = lifecycle(canonical, req.subject_id, "granted")
-          assert grant.request_id == req.id
-        end)
-
-      assert log =~ "reveal_approve_org"
-    end
-
     test "approve refuses a caller org that is not the request's (control: its own org approves)" do
       org = Ecto.UUID.generate()
       {:ok, req} = Grants.request(%{subject_id: uniq("sub-ap"), requestor_id: uniq("req"), reason: "support case", org_id: org})
 
       assert {:error, :org_mismatch} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: Ecto.UUID.generate()})
       assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: org})
+    end
+  end
+
+  describe "a request filed with no org (legacy row)" do
+    defp legacy_request do
+      {:ok, req} = Grants.request(%{subject_id: uniq("sub-legacy"), requestor_id: uniq("req"), reason: "support case"})
+      assert req.org_id == nil
+      req
+    end
+
+    defp open_approval(req, org) do
+      {:ok, _} =
+        Samen.Approvals.request(%{
+          org_id: org,
+          kind: "pii_reveal",
+          subject_ref: Samen.Reveal.ApprovalHandler.subject_ref(req),
+          requested_by: req.requestor_id
+        })
+    end
+
+    test "an org that holds no approval for the request is refused; the org that does approves (control)" do
+      req = legacy_request()
+      other = Ecto.UUID.generate()
+      org = Ecto.UUID.generate()
+      open_approval(req, org)
+
+      assert {:error, :org_mismatch} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: other})
+      assert @repo.get(RevealRequest, req.id).org_id == nil
+      assert @repo.get(RevealRequest, req.id).status == "pending"
+
+      capture_log(fn -> assert {:ok, %RevealGrant{}} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: String.upcase(org)}) end)
+    end
+
+    test "after the approve the request row carries the org, and granted and revoked share one chain; revoke naming it succeeds" do
+      req = legacy_request()
+      org = Ecto.UUID.generate()
+      open_approval(req, org)
+
+      capture_log(fn ->
+        assert {:ok, %RevealGrant{} = grant} = Grants.approve(req, %{granted_by: uniq("appr"), org_id: org})
+        assert @repo.get(RevealRequest, req.id).org_id == org
+        assert {:ok, %RevealGrant{revoked_at: %DateTime{}}} = Grants.revoke(grant.id, %{org_id: org})
+      end)
+
+      assert [_] = lifecycle(org, req.subject_id, "granted")
+      assert [_] = lifecycle(org, req.subject_id, "revoked")
+      assert lifecycle(AuditChain.global_org(), req.subject_id, "revoked") == []
+    end
+  end
+
+  describe "a revoked grant with no audit row (data from before the row was written with the revoke)" do
+    test "the chain step writes the missing row, chains a reconciled event once, and reports it" do
+      org = Ecto.UUID.generate()
+      {subject, grant} = granted(org)
+      {:ok, _} = Grants.revoke(grant.id, %{chain: :later})
+      @repo.query!("DELETE FROM rvl_reveal_audit WHERE rvl_grant_id = $1 AND rvl_event = 'revoked'", [Ecto.UUID.dump!(grant.id)])
+      assert Grants.audit_for(subject) |> Enum.filter(&(&1.event == "revoked")) == []
+
+      log = capture_log(fn -> assert :ok = Grants.chain_lifecycle_event(grant.id) end)
+
+      assert log =~ "reveal_audit_row_reconciled"
+      assert [%{actor_id: "system:reconcile"}] = Grants.audit_for(subject) |> Enum.filter(&(&1.event == "revoked"))
+      assert [detail] = lifecycle(org, subject, "revoked")
+      assert detail =~ "reconciled"
+      assert :already = Grants.chain_lifecycle_event(grant.id)
     end
   end
 
@@ -299,8 +347,8 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       past = DateTime.add(DateTime.utc_now(), -3600, :second) |> DateTime.truncate(:microsecond)
       @repo.query!("UPDATE rvg_reveal_grant SET rvg_expires_at = $1 WHERE rvg_id = $2", [past, Ecto.UUID.dump!(expired.id)])
 
-      assert %{revoked: 1, failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
-      assert %{chained: 0, failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
 
       assert %RevealGrant{revoked_at: %DateTime{}} = @repo.get(RevealGrant, expired.id)
       assert %RevealGrant{revoked_at: nil} = @repo.get(RevealGrant, live.id)
@@ -320,10 +368,58 @@ defmodule Samen.RevealRevokeAuditOrgTest do
         if id == poison, do: raise("boom"), else: Grants.chain_lifecycle_event(id)
       end
 
-      log = capture_log(fn -> assert %{chained: 1, failed: 1} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, chain_fun: chain_fun) end)
+      log = capture_log(fn -> assert %{failed: 1} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, chain_fun: chain_fun) end)
       assert log =~ "reveal_sweep_grant"
       assert lifecycle(org, s1, "revoked") == []
       assert [_] = lifecycle(org, s2, "revoked")
+    end
+
+    test "failing grants at the head do not starve a good one after them, and outcomes are counted exactly" do
+      org = Ecto.UUID.generate()
+      grants = for _ <- 1..4, do: granted(org)
+
+      for {_s, g} <- grants, do: {:ok, _} = Grants.revoke(g.id, %{chain: :later})
+
+      [{s1, g1}, {s2, g2}, {s3, _g3}, {s4, _g4}] = grants
+      base = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+
+      for {{_s, g}, i} <- Enum.with_index(grants) do
+        at = DateTime.add(base, -(10 - i), :minute)
+        @repo.query!("UPDATE rvg_reveal_grant SET rvg_revoked_at = $1 WHERE rvg_id = $2", [at, Ecto.UUID.dump!(g.id)])
+      end
+
+      bad = [g1.id, g2.id]
+
+      chain_fun = fn id -> if id in bad, do: {:error, :boom}, else: Grants.chain_lifecycle_event(id) end
+
+      capture_log(fn ->
+        # a batch of 2 holds the two failing grants at the head; the good ones are in the batches after them
+        assert %{failed: 2, chained: n, already: 0} =
+                 Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, chain_fun: chain_fun, batch_size: 2, max_batches: 4)
+
+        assert n >= 2
+      end)
+
+      assert lifecycle(org, s1, "revoked") == []
+      assert lifecycle(org, s2, "revoked") == []
+      assert [_] = lifecycle(org, s3, "revoked")
+      assert [_] = lifecycle(org, s4, "revoked")
+    end
+
+    test "outcomes are counted exactly: an `:already` answer is `already`, not `chained`; a `:not_revoked` is neither" do
+      org = Ecto.UUID.generate()
+      {_s1, g1} = granted(org)
+      {_s2, g2} = granted(org)
+      {:ok, _} = Grants.revoke(g1.id, %{chain: :later})
+      {:ok, _} = Grants.revoke(g2.id, %{chain: :later})
+
+      answers = %{g1.id => :already, g2.id => :not_revoked}
+      chain_fun = fn id -> Map.get(answers, id, :already) end
+
+      report = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, chain_fun: chain_fun)
+      assert report.chained == 0
+      assert report.already >= 1
+      assert report.failed == 0
     end
 
     test "an unchained grant revoked before the window is reported by name" do
@@ -335,7 +431,7 @@ defmodule Samen.RevealRevokeAuditOrgTest do
 
       log =
         capture_log(fn ->
-          assert %{chained: 0, beyond_window: n} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, check_beyond_window: true)
+          assert %{beyond_window: n} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo, check_beyond_window: true)
           assert n >= 1
         end)
 
@@ -352,11 +448,11 @@ defmodule Samen.RevealRevokeAuditOrgTest do
       org = Ecto.UUID.generate()
       {subject, grant} = granted(org)
 
-      assert {:ok, first} = revoke!(grant.id, %{org_id: org})
+      assert {:ok, first} = Grants.revoke(grant.id, %{org_id: org})
       count = chain_count(org)
       rows = @repo.aggregate(from(a in Samen.Reveal.RevealAudit, where: a.grant_id == ^grant.id), :count)
 
-      assert {:ok, second} = revoke!(grant.id, %{org_id: org})
+      assert {:ok, second} = Grants.revoke(grant.id, %{org_id: org})
 
       assert second.revoked_at == first.revoked_at
       assert chain_count(org) == count

@@ -18,7 +18,7 @@ defmodule Samen.Reveal.RevokeLockTest do
   import Ecto.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Reveal.{Grants, RevealGrant, RevealRequest}
+  alias Samen.Reveal.{Grants, RevealAudit, RevealGrant, RevealRequest}
 
   @repo SamenCore.TestRepo
 
@@ -51,6 +51,7 @@ defmodule Samen.Reveal.RevokeLockTest do
       })
 
     on_exit(fn ->
+      @repo.delete_all(from(a in RevealAudit, where: a.grant_id == ^grant.id))
       @repo.delete_all(from(g in RevealGrant, where: g.id == ^grant.id))
       @repo.delete_all(from(q in RevealRequest, where: q.id == ^req.id))
     end)
@@ -119,5 +120,41 @@ defmodule Samen.Reveal.RevokeLockTest do
 
     release(holder)
     assert %RevealGrant{revoked_at: nil} = @repo.get(RevealGrant, grant.id)
+  end
+
+  describe "the chain step (chain_lifecycle_event/2) takes the same row lock" do
+    setup %{grant: grant} do
+      now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+      @repo.update_all(from(g in RevealGrant, where: g.id == ^grant.id), set: [revoked_at: now])
+
+      @repo.insert!(%RevealAudit{
+        event: "revoked",
+        subject_id: grant.subject_id,
+        actor_id: "revlock-operator",
+        request_id: grant.request_id,
+        grant_id: grant.id,
+        detail: "manual revoke",
+        recorded_at: now
+      })
+
+      :ok
+    end
+
+    test "CONTROL: with no holder the chain step is not made to wait: it chains", %{grant: grant} do
+      assert :ok = contend(fn -> Grants.chain_lifecycle_event(grant.id, %{repo: @repo}) end)
+    end
+
+    test "with a holder it WAITS, is answered unavailable and reported, and writes nothing", %{grant: grant} do
+      holder = hold_lock(grant)
+
+      log =
+        capture_log(fn ->
+          assert {:error, :unavailable} = contend(fn -> Grants.chain_lifecycle_event(grant.id, %{repo: @repo}) end)
+        end)
+
+      assert log =~ "write=reveal_chain_event"
+      release(holder)
+      refute @repo.exists?(from(e in Samen.AuditChain.Entry, where: e.correlation_id == ^grant.id))
+    end
   end
 end

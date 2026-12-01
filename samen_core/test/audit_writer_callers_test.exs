@@ -162,7 +162,7 @@ defmodule Samen.AuditWriterCallersTest do
       assert %RevealGrant{revoked_at: %DateTime{}} = @repo.get(RevealGrant, grant.id)
       refute Enum.any?(Samen.AuditChain.reveal_events_for_org(org), &(&1.detail =~ "event=revoked"))
 
-      assert %{chained: 1} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
+      assert %{failed: 0} = Samen.Reveal.ExpirySweepWorker.sweep(repo: @repo)
       assert Enum.any?(Samen.AuditChain.reveal_events_for_org(org), &(&1.subject_id == subject and &1.detail =~ "event=revoked"))
     end
   end

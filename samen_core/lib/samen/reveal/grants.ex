@@ -385,7 +385,7 @@ defmodule Samen.Reveal.Grants do
     granted_by = fetch!(opts, :granted_by)
     r = Map.get(opts, :repo, repo())
 
-    case request_org(req, Map.get(opts, :org_id)) do
+    case request_org(req, Map.get(opts, :org_id), opts) do
       {:ok, org_id} -> approve_in_org(req, granted_by, Map.put(opts, :org_id, org_id), r)
       {:error, _} = refused -> refused
     end
@@ -402,7 +402,7 @@ defmodule Samen.Reveal.Grants do
 
   # The org of a decision is the request's own (`rvq_org_id`), never the caller's word: a caller that names one must
   # name that one (`{:error, :org_mismatch}`), and every event of the request then rides the one chain.
-  defp request_org(%RevealRequest{org_id: own}, named) do
+  defp request_org(%RevealRequest{org_id: own} = req, named, opts) do
     cond do
       is_nil(named) ->
         {:ok, own}
@@ -410,15 +410,57 @@ defmodule Samen.Reveal.Grants do
       own != nil and Ecto.UUID.cast(named) == {:ok, own} ->
         {:ok, own}
 
-      # a request filed with no stored org (a legacy row) is still decided by a caller that names one: the
-      # decision rides that org's canonical chain, and says so
+      # a request filed with no stored org (a legacy row) can be decided by a caller naming an org only when that
+      # org already holds the engine approval for this very request: the caller's word alone never picks the org
       own == nil and match?({:ok, _}, Ecto.UUID.cast(named)) ->
         {:ok, canonical} = Ecto.UUID.cast(named)
-        Samen.Observability.Failure.report_write(:reveal_approve_org, canonical, :request_without_org)
-        {:ok, canonical}
+
+        if approval_in_org?(req, canonical, opts) do
+          Samen.Observability.Failure.report_write(:reveal_approve_org, canonical, :request_without_org)
+          {:ok, canonical}
+        else
+          {:error, :org_mismatch}
+        end
 
       true ->
         {:error, :org_mismatch}
+    end
+  end
+
+  # Does `org` hold an engine approval (any state) for this request's subject ref? An unwired or unreadable
+  # approvals store answers no: the org is not taken on trust.
+  defp approval_in_org?(%RevealRequest{} = req, org, opts) do
+    ref = Samen.Reveal.ApprovalHandler.subject_ref(req)
+
+    case Samen.Approvals.subject_refs_with_approval(org, "pii_reveal", [ref], wiring_opts(opts)) do
+      {:ok, refs} -> MapSet.member?(refs, ref)
+      {:error, _} -> false
+    end
+  end
+
+  # Under the request's lock, in the decision transaction: a request filed with no org takes the org its approval
+  # was decided in (R4-1: the approval must exist there; the org is then stored on the request so revoke, the sweep
+  # and the chain all read it), and a stored org is never replaced.
+  defp adopt_request_org(r, %RevealRequest{} = req, opts) do
+    named = canonical_org(Map.get(opts, :org_id))
+    stored = r.one(from(q in RevealRequest, where: q.id == ^req.id, select: q.org_id))
+
+    cond do
+      is_nil(named) or named == stored ->
+        :ok
+
+      stored != nil ->
+        {:error, :org_mismatch}
+
+      not match?({:ok, _}, Ecto.UUID.cast(named)) ->
+        {:error, :org_mismatch}
+
+      not approval_in_org?(req, named, opts) ->
+        {:error, :org_mismatch}
+
+      true ->
+        {1, _} = r.update_all(from(q in RevealRequest, where: q.id == ^req.id and is_nil(q.org_id)), set: [org_id: named])
+        :ok
     end
   end
 
@@ -565,6 +607,7 @@ defmodule Samen.Reveal.Grants do
       |> Ecto.Multi.run(:request, fn multi_repo, _changes ->
         with :ok <- lock_pending(multi_repo, req.id),
              :ok <- refuse_existing_grant(multi_repo, req.id),
+             :ok <- adopt_request_org(multi_repo, req, opts),
              do: {:ok, :locked}
       end)
       |> Ecto.Multi.insert(:grant, grant_changeset(grant_attrs))
@@ -1061,8 +1104,7 @@ defmodule Samen.Reveal.Grants do
 
   `opts[:org_id]`, when given, must name the grant's org: any other answers `{:error, :not_found}`, the same answer as
   an unknown grant, and nothing is written. A caller that is itself inside a transaction owns the commit: the chain
-  event is then left to the sweep. `chain: :inline` writes it in the caller's transaction anyway, and `chain: :later`
-  leaves it to the sweep whatever the caller is doing.
+  event is then left to the sweep.
   When the grant's row is locked by another transaction and a lock timeout is set, the answer is
   `{:error, :unavailable}`.
   """
@@ -1106,7 +1148,7 @@ defmodule Samen.Reveal.Grants do
     case result do
       {:ok, grant} ->
         # Step 2: the chain event, after the revoke committed, in its own transaction. A caller's own transaction owns
-        # the commit, so there it is left to the sweep (`chain: :inline` writes it in that transaction).
+        # the commit, so there it is left to the sweep.
         if chain_now?(Map.get(opts, :chain), nested?), do: _ = chain_lifecycle_event(grant.id, %{repo: r})
         {:ok, grant}
 
@@ -1115,7 +1157,7 @@ defmodule Samen.Reveal.Grants do
     end
   end
 
-  defp chain_now?(:inline, _nested?), do: true
+  # `chain: :later` is a test seam: step 1 only, the state a crash between the two steps leaves behind.
   defp chain_now?(:later, _nested?), do: false
   defp chain_now?(_auto, nested?), do: not nested?
 
@@ -1158,7 +1200,7 @@ defmodule Samen.Reveal.Grants do
       r.transaction(fn ->
         with %RevealGrant{revoked_at: %DateTime{}} = grant <-
                r.one(from(g in RevealGrant, where: g.id == ^grant_id, lock: "FOR UPDATE")) || :not_revoked,
-             %RevealAudit{} = row <- revocation_row(r, grant) || :not_revoked do
+             %RevealAudit{} = row <- revocation_row(r, grant) || reconcile_missing_row(r, grant) do
           org = request_org_of(r, grant) || Samen.AuditChain.global_org()
 
           if chained?(r, org, grant, row.event) do
@@ -1186,6 +1228,39 @@ defmodule Samen.Reveal.Grants do
       {:error, :unavailable}
   end
 
+  # A revoked grant with no `revoked`/`expired` audit row (data from before the row was written with the revoke): the
+  # row is written now, in the chaining transaction, from the grant's own `revoked_at`, marked as reconciled, and the
+  # repair is reported by name. The chain then records it like any other revoke.
+  defp reconcile_missing_row(r, %RevealGrant{} = grant) do
+    Samen.Observability.Failure.report_write(:reveal_audit_row_reconciled, nil, :no_audit_row)
+
+    case r.insert(
+           audit_changeset(%{
+             event: "revoked",
+             subject_id: grant.subject_id,
+             actor_id: "system:reconcile",
+             request_id: grant.request_id,
+             grant_id: grant.id,
+             detail: "reconciled: the revoke at #{DateTime.to_iso8601(grant.revoked_at)} had no audit row",
+             recorded_at: grant.revoked_at
+           })
+         ) do
+      {:ok, row} -> row
+      {:error, reason} -> r.rollback(reason)
+    end
+  end
+
+  @doc false
+  # The one place the chain detail's event prefix (`event=<e> `) is built: the chain write, the exactly-once check and
+  # the sweep's anti-join all read it from here.
+  def lifecycle_prefix(event), do: "event=#{event} "
+
+  @doc false
+  # The revoke events a grant's lifecycle can end with, as a POSIX regex over the chain detail (the sweep's anti-join).
+  def lifecycle_regex do
+    "^(" <> Enum.map_join(["revoked", "expired"], "|", &Regex.escape(lifecycle_prefix(&1))) <> ")"
+  end
+
   defp chain_write(r, org, grant, %RevealAudit{} = row) do
     case Samen.AuditChain.Writer.write(r, %{
            org_id: org,
@@ -1193,7 +1268,7 @@ defmodule Samen.Reveal.Grants do
            subject_id: grant.subject_id,
            actor_id: row.actor_id,
            correlation_id: grant.id,
-           detail: "event=#{row.event} " <> String.trim(row.detail || ""),
+           detail: lifecycle_prefix(row.event) <> String.trim(row.detail || ""),
            occurred_at: row.recorded_at
          }) do
       {:ok, _} -> :ok
@@ -1216,7 +1291,7 @@ defmodule Samen.Reveal.Grants do
       from(e in Samen.AuditChain.Entry,
         where:
           e.org_id == ^org and e.event_type == "grant_lifecycle" and e.correlation_id == ^id and
-            like(e.detail, ^"event=#{event} %")
+            like(e.detail, ^(lifecycle_prefix(event) <> "%"))
       )
     )
   end
@@ -1402,7 +1477,7 @@ defmodule Samen.Reveal.Grants do
       actor_id: attrs[:actor_id],
       correlation_id: attrs[:grant_id] || attrs[:request_id],
       detail:
-        "event=#{attrs[:event]} " <> "#{(attrs[:detail] || "") |> String.trim()}",
+        lifecycle_prefix(attrs[:event]) <> "#{(attrs[:detail] || "") |> String.trim()}",
       occurred_at: DateTime.utc_now() |> DateTime.truncate(:microsecond)
       })
 

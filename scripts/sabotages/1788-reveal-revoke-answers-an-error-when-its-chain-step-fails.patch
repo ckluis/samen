@@ -5,13 +5,13 @@
 # TEST_FILES: test/reveal_revoke_audit_org_test.exs
 # MUST_FAIL: chain write RETURNS an error: the revoke stands
 diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
-index 24884893..64539daf 100644
+index 3dbf3c67..f8c7b554 100644
 --- a/samen_core/lib/samen/reveal/grants.ex
 +++ b/samen_core/lib/samen/reveal/grants.ex
-@@ -1107,8 +1107,10 @@ defmodule Samen.Reveal.Grants do
+@@ -1149,8 +1149,10 @@ defmodule Samen.Reveal.Grants do
        {:ok, grant} ->
          # Step 2: the chain event, after the revoke committed, in its own transaction. A caller's own transaction owns
-         # the commit, so there it is left to the sweep (`chain: :inline` writes it in that transaction).
+         # the commit, so there it is left to the sweep.
 -        if chain_now?(Map.get(opts, :chain), nested?), do: _ = chain_lifecycle_event(grant.id, %{repo: r})
 -        {:ok, grant}
 +        case chain_now?(Map.get(opts, :chain), nested?) && chain_lifecycle_event(grant.id, %{repo: r}) do

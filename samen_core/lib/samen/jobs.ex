@@ -168,7 +168,8 @@ defmodule Samen.Jobs do
       the central chain and emits `[:samen, :break_glass, :unanchored]` — closes the
       honest-residue window on a cadence instead of only by a manual call).
     - `"*/15 * * * *"` → `Samen.Reveal.ExpirySweepWorker` (revokes every reveal grant that is past
-      `expires_at` and still unrevoked, so the row is reconciled even when its own auto-revoke job was discarded.)
+      `expires_at` and still unrevoked, so the row is reconciled even when its own auto-revoke job was discarded, and
+      chains the lifecycle event of every revoked grant whose event is missing from its organisation's chain.)
     - `"0 3 * * *"` → `Samen.Retention.SweepWorker` (F3.2 per-scope retention; nightly
       shreds/prunes host-registered data classes past their configured TTL. No-op until a
       host sets `:samen_core, :retention_specs`.)

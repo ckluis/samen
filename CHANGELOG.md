@@ -22,17 +22,25 @@ however the caller spelled its id. A caller that names a different organisation 
 `{:error, :org_mismatch}` from an approve, and nothing is written. A grant whose request has no organisation is
 recorded in the operator chain, and says so in the failure report.
 
-The revoke commits in a transaction that does not touch the audit chain (the grant update and its reveal audit row).
-Its event is then written to the grant's organisation's chain in a transaction of its own, exactly once, at once when the
-chain is available; otherwise `Samen.Reveal.ExpirySweepWorker`, a cron worker that runs every 15 minutes, chains every
-revoked grant whose event is missing, and also revokes any expired grant that is still unrevoked. Revoking a grant that
-is already revoked returns it and writes nothing, and when the grant's row is locked by another transaction and a lock
-timeout is set, a revoke answers `{:error, :unavailable}`. `Samen.Reveal.Grants.chain_lifecycle_event/2` is the one call
-that chains the event, and `revoke/2` takes `chain: :inline | :later` for a caller that runs it inside its own transaction.
+The revoke commits in a transaction that does not touch the audit chain (the grant update and its reveal audit row); it
+changes nothing else on the grant. Its event is then written to the grant's organisation's chain in a transaction of its
+own, exactly once, at once when the chain is available. Otherwise `Samen.Reveal.ExpirySweepWorker`, a cron worker that
+runs every 15 minutes, chains every revoked grant whose event is missing, within `:reveal_chain_sweep_window_days`
+(default 30; older ones are reported), and also revokes any expired grant that is still unrevoked; a failing grant never
+blocks the ones after it. A revoke made inside the caller's own transaction leaves its chain event to the sweep. Revoking
+a grant that is already revoked returns it and writes nothing, and when the grant's row is locked by another transaction
+and a lock timeout is set, a revoke answers `{:error, :unavailable}`. `Samen.Reveal.Grants.chain_lifecycle_event/2` is
+the one call that chains the event.
 
-New apps get a partial index on unrevoked grants' `rvg_expires_at` (`rvg_reveal_grant_unrevoked_expiry_idx`) that the
-sweep reads; an existing app gets it from the migration `20261201200000_reveal_grant_expiry_index.exs`, built
-concurrently.
+A request filed with no organisation (a row from before requests stored one) is approved in the organisation that
+already holds its approval: the caller naming any other organisation gets `{:error, :org_mismatch}`, and the request then
+stores that organisation, so its `granted` and `revoked` events and every later read agree on it.
+
+New apps get three indexes the sweep reads (`rvg_reveal_grant_unrevoked_expiry_idx`, `rvg_reveal_grant_revoked_idx`,
+`rvl_reveal_audit_grant_idx`). An existing app adds them with the migrations `20261201200000_reveal_grant_expiry_index.exs`
+and `20261201300000_reveal_chain_sweep_indexes.exs`, copied from `driftwood/priv/repo/migrations/` (each is built
+concurrently; the table in `docs/upgrade/from-v0.1.0.md` C2 lists them). After upgrading, the sweep records in each
+organisation's chain the revocations of the last `:reveal_chain_sweep_window_days` days.
 
 Upgrading an app built on `v0.1.0`: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md), with a prompt for an AI coding agent in
 [docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md).

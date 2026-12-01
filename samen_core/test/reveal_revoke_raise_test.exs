@@ -69,5 +69,8 @@ defmodule Samen.Reveal.RevokeRaiseTest do
     assert log =~ "write=reveal_chain_event"
     assert %RevealGrant{revoked_at: %DateTime{}} = @repo.get(RevealGrant, grant.id)
     assert [%RevealAudit{event: "revoked"}] = @repo.all(from(a in RevealAudit, where: a.grant_id == ^grant.id))
+
+    # the raise happened before any chain row: nothing for this grant is in the chain
+    refute @repo.exists?(from(e in Samen.AuditChain.Entry, where: e.correlation_id == ^grant.id))
   end
 end

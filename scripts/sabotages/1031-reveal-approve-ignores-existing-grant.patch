@@ -6,14 +6,14 @@
 # TEST_FILES: test/reveal_approver_test.exs
 # MUST_FAIL: a LEGACY request that has a grant but still says pending is refused a second grant
 diff --git a/samen_core/lib/samen/reveal/grants.ex b/samen_core/lib/samen/reveal/grants.ex
-index ae1abc97..3da1397e 100644
+index 3dbf3c67..2c727702 100644
 --- a/samen_core/lib/samen/reveal/grants.ex
 +++ b/samen_core/lib/samen/reveal/grants.ex
-@@ -527,7 +527,6 @@ defmodule Samen.Reveal.Grants do
+@@ -606,7 +606,6 @@ defmodule Samen.Reveal.Grants do
        # everything else. The same lock serialises this against an approval open (`open_engine_approval/4`) and a deny.
        |> Ecto.Multi.run(:request, fn multi_repo, _changes ->
          with :ok <- lock_pending(multi_repo, req.id),
 -             :ok <- refuse_existing_grant(multi_repo, req.id),
+              :ok <- adopt_request_org(multi_repo, req, opts),
               do: {:ok, :locked}
        end)
-       |> Ecto.Multi.insert(:grant, grant_changeset(grant_attrs))
