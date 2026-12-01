@@ -1338,6 +1338,7 @@ da_init() {
   rm -rf "$F" "$B"; mkdir -p "$F" "$B"
   # a `mix` that records being run: the check must need no mix, no deps and no _build
   printf '#!/bin/sh\ntouch "%s/mix_was_run"\nexit 99\n' "$B" > "$B/mix"; chmod +x "$B/mix"
+  : > "$T/da_port"   # truncated HERE: the async redirect below would race a stale port from an earlier case
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" > "$T/da_port" 2>/dev/null &
   srv=$!; n=0
   while [[ ! -s "$T/da_port" && $n -lt 600 ]] && kill -0 "$srv" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
@@ -1572,10 +1573,12 @@ case_DEPAUDITFLOORS() {
   # the signature proof: a well-formed plug record whose release 1.20.3 lost its advisory indexes, with the ORIGINAL signature, is
   # served for `plug` itself. Only the signature check refuses it (without it, plug 1.20.3 would pass); and a redirect for `plug` to a
   # server on another port reaches a genuine, clean answer for 1.20.4 (without the redirect guard, it would pass)
+  : > "$T/da_port2"
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --forge-plug > "$T/da_port2" 2>/dev/null &
   local srv2=$!; n=0
   while [[ ! -s "$T/da_port2" && $n -lt 600 ]] && kill -0 "$srv2" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
   local port2; port2="$(head -1 "$T/da_port2")"
+  : > "$T/da_port3"
   python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --redirect-plug "$port" > "$T/da_port3" 2>/dev/null &
   local srv3=$!; n=0
   while [[ ! -s "$T/da_port3" && $n -lt 600 ]] && kill -0 "$srv3" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
