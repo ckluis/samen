@@ -120,17 +120,36 @@ Upgrade: an existing generated app adds the kernel delegate, [docs/upgrade/from-
 
 ### Security: dependency advisories cleared, and the gate now audits them
 
-Every mix project in the repository (the apps, the adapters, the generator templates and the spikes) is free of known
-security advisories and retired packages. Ash moves from 3.37.2 to 3.38.1 (exact pin, in `samen_core`, `samen_web` and every
-generated app's `mix.exs`), `ash_sql` from 0.8.4 to 0.8.9, `db_connection` from 2.10.2 to 2.10.3, `plug` from 1.20.3 to 1.20.4,
-`phoenix` from 1.8.15 to 1.8.17, `phoenix_html` from 4.3.0 to 4.4.0, `phoenix_live_view` from 1.2.12 to 1.2.15, `assent` from
-0.3.1 to 0.3.2 and `bandit` from 1.14.0 to 1.15.0 (the spikes also take `ash_postgres` 2.16.0, `ecto` 3.15.0 and `postgrex`
-0.23.0). The version floors in `samen_core`, `samen_web`, the three verticals and the generator templates are raised to
-match, so an app cannot resolve below them.
+Every lockfile in the repository (the apps, the adapters and the spikes) holds no package with a published security advisory
+and no retired package. Ash moves from 3.37.2 to 3.38.1 (EEF-CVE-2026-124283, EEF-CVE-2026-120299; the exact pin, in
+`samen_core`, `samen_web`, the three generator `mix.exs` templates and their golden files), `ash_sql` from 0.8.4 to 0.8.9 (0.8.4
+is retired), `db_connection` from 2.10.2 to 2.10.3 (EEF-CVE-2026-133555), `plug` from 1.20.3 to 1.20.4
+(EEF-CVE-2026-120287), `phoenix` from 1.8.15 to 1.8.17 (EEF-CVE-2026-129344, EEF-CVE-2026-128361), `phoenix_html` from 4.3.0 to
+4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` from 1.2.12 to 1.2.15 (EEF-CVE-2026-126334), `assent` from 0.3.1 to 0.3.2
+(EEF-CVE-2026-117656) and `bandit` from 1.14.0 to 1.15.0 (EEF-CVE-2026-116078). Their resolved dependencies moved with them:
+`phoenix_pubsub` 2.4.1 (Phoenix 1.8.17 requires it) and, in the hosts that locked older ones, `reactor`, `crux`, `multigraph`
+and `splode`. The five spikes that locked Ash 3.31.2 now lock the versions the kernel locks (Ash 3.38.1, AshPostgres 2.15.2,
+Spark 2.7.6, Ecto SQL 3.14.0, Postgrex 0.22.4, StreamData 1.3.0), pinned exactly in their `mix.exs`, and set
+`default_string_length_count: :codepoints` as every app does.
 
-A new gate step, `dep_audit` (`scripts/dep_audit`), runs `mix hex.audit` in every mix project on every `quick`, `pr` and
-`full` run and fails on any advisory or retired package. A project it cannot audit is a failure, and the step is never cached,
-because the advisory list changes without any change to the repository. An app built on Samen takes the same releases with
+The version floors exclude the affected releases: `samen_core` requires `ash_sql ~> 0.8.6`, `db_connection ~> 2.10.3`,
+`plug ~> 1.20.4` and `phoenix_html ~> 4.4`; `samen_web`, the three verticals and the generator `mix.exs` templates require
+`phoenix ~> 1.8.17`, `phoenix_live_view ~> 1.2.14`, `phoenix_html ~> 4.4` and `bandit ~> 1.15` (`samen_web`: `assent ~> 0.3.2`).
+The generators emit no lockfile, so a generated app resolves within those floors and the exact Ash pins. A test keeps the Ash
+and AshPostgres pins of the kernel, `samen_web`, the templates and the golden files equal.
+
+Keyset cursors are now signed: `config :ash, :keyset_signing_secret` is set in `samen_core`, `samen_web`, `demo`, `driftwood`,
+`pawchart` and the generated app's `config/config.exs` (a fixed dev and test value, like `secret_key_base`), and the `--deploy`
+template's `config/runtime.exs` derives it from the required `SECRET_KEY_BASE`. Cursors issued before this change stop
+working; a client restarts paging from the first page. An existing app sets it too: step A7 of the upgrade guide. A test over
+the demo's JSON:API `/contacts` route pins that a server-issued cursor pages, and that a cursor changed after it was issued, or
+built by a client without the secret, is refused with a 4xx.
+
+A new gate step, `dep_audit` (`scripts/dep_audit`), reads every `mix.lock` and asks Hex's registry for the advisories and
+retirements of each locked package, on every `quick`, `pr` and `full` run. It fails on any advisory or retired package, and on any
+package it could not get fresh data for (unreachable registry, an error status, a rate limit, an unreadable response). It
+needs no fetched dependencies, and it is never cached, because the list of advisories changes without any change to the
+repository. An app built on Samen takes the same releases with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
 ### Security: Ecto 3.14.3

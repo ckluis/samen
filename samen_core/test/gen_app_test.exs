@@ -505,7 +505,7 @@ defmodule Samen.Gen.AppTest do
       assert mix_exs =~ ~s({:phoenix, "~> 1.8.17"})
       assert mix_exs =~ ~s({:phoenix_live_view, "~> 1.2.14"})
       assert mix_exs =~ ~s({:phoenix_html, "~> 4.4"})
-      assert mix_exs =~ ~s({:bandit, "~> 1.14 and >= 1.14.1"})
+      assert mix_exs =~ ~s({:bandit, "~> 1.15"})
       assert mix_exs =~ ~s({:phoenix_pubsub, "~> 2.1"})
 
       config = rendered["config/config.exs"]

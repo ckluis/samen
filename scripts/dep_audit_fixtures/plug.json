@@ -1,0 +1,199 @@
+{
+ "_captured": "2026-12-01, GET https://hex.pm/api/packages/plug; keys name, releases (version only, trimmed to the versions the self-test locks), security_advisories (references dropped) and retirements kept",
+ "name": "plug",
+ "releases": [
+  {
+   "version": "1.20.4"
+  },
+  {
+   "version": "1.20.3"
+  }
+ ],
+ "security_advisories": [
+  {
+   "id": "EEF-CVE-2026-120287",
+   "aliases": [
+    "CVE-2026-120287",
+    "GHSA-qj4r-jh2r-rw3f"
+   ],
+   "summary": "Multipart `:length` limit not charged for part and header framing in Plug.Parsers.MULTIPART",
+   "cvss_rating": "medium",
+   "affected": [
+    ">= 1.13.0 and < 1.20.4"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-11-17T16:53:38Z"
+  },
+  {
+   "id": "EEF-CVE-2026-105963",
+   "aliases": [
+    "CVE-2026-105963",
+    "GHSA-ffw9-w85g-f2vh"
+   ],
+   "summary": "Secret key base exposed in stack trace arguments on wrong-typed Plug.Crypto arguments",
+   "cvss_rating": "medium",
+   "affected": [
+    ">= 1.6.3 and < 1.7.0"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-10-23T09:56:58Z"
+  },
+  {
+   "id": "GHSA-j43x-5hjq-rgxf",
+   "aliases": [
+    "CVE-2026-54892",
+    "EEF-CVE-2026-54892"
+   ],
+   "summary": " Plug: quadratic-time decoding of nested query/body parameters enables denial of service",
+   "cvss_rating": "high",
+   "affected": [
+    ">= 1.18.0 and < 1.18.3",
+    ">= 1.15.0 and < 1.15.5",
+    ">= 1.16.0 and < 1.16.4",
+    ">= 1.17.0 and < 1.17.2",
+    ">= 1.19.0 and < 1.19.3"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-09-23T14:00:22Z"
+  },
+  {
+   "id": "EEF-CVE-2026-56813",
+   "aliases": [
+    "CVE-2026-56813",
+    "GHSA-wpmj-jh88-rpgm"
+   ],
+   "summary": "Cookie attribute injection in Plug.Conn.Cookies.encode/2",
+   "cvss_rating": "low",
+   "affected": [
+    ">= 1.17.0 and < 1.17.4",
+    ">= 1.20.0 and < 1.20.3",
+    ">= 1.19.0 and < 1.19.5",
+    ">= 1.18.0 and < 1.18.5",
+    ">= 0.1.0 and < 1.16.6"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-07-10T12:51:08Z"
+  },
+  {
+   "id": "EEF-CVE-2026-56814",
+   "aliases": [
+    "CVE-2026-56814",
+    "GHSA-95qv-c9g9-rm63"
+   ],
+   "summary": "Plug: multipart :length limit is not charged for part headers, enabling unbounded temp-file creation (denial of service)",
+   "cvss_rating": "medium",
+   "affected": [
+    ">= 1.20.0 and < 1.20.3",
+    ">= 1.4.0-rc.0 and < 1.16.6",
+    ">= 1.17.0 and < 1.17.4",
+    ">= 1.18.0 and < 1.18.5",
+    ">= 1.19.0 and < 1.19.5"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-07-10T11:14:35Z"
+  },
+  {
+   "id": "EEF-CVE-2026-54892",
+   "aliases": [
+    "CVE-2026-54892",
+    "GHSA-j43x-5hjq-rgxf"
+   ],
+   "summary": "Plug: quadratic-time decoding of nested query/body parameters enables denial of service",
+   "cvss_rating": "high",
+   "affected": [
+    ">= 1.17.0 and < 1.17.2",
+    ">= 1.15.0 and < 1.15.5",
+    ">= 1.16.0 and < 1.16.4",
+    ">= 1.19.0 and < 1.19.3",
+    ">= 1.18.0 and < 1.18.3"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-06-23T12:31:12Z"
+  },
+  {
+   "id": "GHSA-468c-vq7p-gh64",
+   "aliases": [
+    "CVE-2026-8468",
+    "EEF-CVE-2026-8468"
+   ],
+   "summary": "Plug: Unbounded buffer accumulation in multipart header parsing causes denial of service",
+   "cvss_rating": "high",
+   "affected": [
+    ">= 1.4.0 and < 1.15.4",
+    ">= 1.17.0 and < 1.17.1",
+    ">= 1.18.0 and < 1.18.2",
+    ">= 1.19.0 and < 1.19.2",
+    ">= 1.16.0 and < 1.16.3"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-05-20T15:35:13Z"
+  },
+  {
+   "id": "EEF-CVE-2026-8468",
+   "aliases": [
+    "CVE-2026-8468",
+    "GHSA-468c-vq7p-gh64"
+   ],
+   "summary": "Unbounded buffer accumulation in multipart header parsing causes denial of service in plug",
+   "cvss_rating": "high",
+   "affected": [
+    ">= 1.4.0-rc.0 and < 1.15.4",
+    ">= 1.19.0 and < 1.19.2",
+    ">= 1.18.0 and < 1.18.2",
+    ">= 1.17.0 and < 1.17.1",
+    ">= 1.16.0 and < 1.16.3"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2026-05-14T10:29:51Z"
+  },
+  {
+   "id": "GHSA-9h73-w7ch-rh73",
+   "aliases": [
+    "CVE-2018-1000883"
+   ],
+   "summary": "Header Injection",
+   "cvss_rating": "medium",
+   "affected": [
+    ">= 1.2.0 and < 1.2.5",
+    ">= 1.3.0 and < 1.3.5",
+    "< 1.0.6",
+    ">= 1.1.0 and < 1.1.9"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2022-04-12T21:26:27Z"
+  },
+  {
+   "id": "GHSA-5v4m-c73v-c7gq",
+   "aliases": [
+    "CVE-2017-1000053"
+   ],
+   "summary": "Arbitrary Code Execution in Cookie Serialization",
+   "cvss_rating": "high",
+   "affected": [
+    "< 1.0.4",
+    ">= 1.3.0 and < 1.3.2",
+    ">= 1.2.0 and < 1.2.3",
+    ">= 1.1.0 and < 1.1.7"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2022-04-12T21:23:43Z"
+  },
+  {
+   "id": "GHSA-2q6v-32mr-8p8x",
+   "aliases": [
+    "CVE-2017-1000052"
+   ],
+   "summary": "Null Byte Injection in Plug.Static",
+   "cvss_rating": "high",
+   "affected": [
+    ">= 1.3.0 and < 1.3.2",
+    ">= 1.2.0 and < 1.2.3",
+    ">= 1.1.0 and < 1.1.7",
+    "< 1.0.4"
+   ],
+   "withdrawn_at": null,
+   "published_at": "2022-04-12T21:20:20Z"
+  }
+ ],
+ "retirements": {}
+}

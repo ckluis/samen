@@ -74,6 +74,12 @@ if config_env() == :prod do
       "Generate one with `mix phx.gen.secret` (a >=64-byte random string)."
     )
 
+  # Keyset cursors (`page[after]` / `page[before]`) are HMAC-signed (Ash 3.38, EEF-CVE-2026-124283). The key is derived from
+  # SECRET_KEY_BASE, which is required above, so a deploy without it refuses to boot and there is no second secret to manage.
+  # Rotating SECRET_KEY_BASE makes cursors issued before the rotation invalid: a client restarts paging from the first page.
+  config :ash,
+    keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
+
   host =
     fetch_secret!.(
       "PHX_HOST",

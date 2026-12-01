@@ -21,9 +21,12 @@ defmodule SamenSmoke.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ash, "~> 3.0"},
-      {:ash_postgres, "~> 2.0"},
-      {:spark, "~> 2.0"},
+      {:ash, "== 3.38.1"},
+      {:ash_postgres, "== 2.15.2"},
+      {:spark, "== 2.7.6"},
+      {:ecto_sql, "== 3.14.0"},
+      {:postgrex, "== 0.22.4"},
+      {:stream_data, "== 1.3.0"},
       {:oban, "~> 2.0"}
     ]
   end

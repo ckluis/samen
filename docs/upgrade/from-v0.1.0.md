@@ -31,8 +31,8 @@ old one. (Observed in the upgrade test.)
 
 ### A2. Check the toolchain and dependency pins
 
-Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14"}`. The current
-pins are Ash `3.38.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact); samen's own `mix.exs` files declare them, so a
+Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.15"}`. The current
+pins are Ash `3.38.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.38.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
@@ -86,25 +86,59 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-In your `mix.exs` set Ash to `{:ash, "== 3.38.1"}` and raise the floors of the packages you list directly:
-`{:phoenix, "~> 1.8.17"}`, `{:phoenix_live_view, "~> 1.2.14"}`, `{:phoenix_html, "~> 4.4"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`
-(and `{:plug, "~> 1.20 and >= 1.20.4"}` or `{:assent, "~> 0.3.2"}` if you list them). Then move the lock:
+Set Ash to `{:ash, "== 3.38.1"}` in your `mix.exs`. If you list these packages directly, raise their floors to
+`{:phoenix, "~> 1.8.17"}`, `{:phoenix_live_view, "~> 1.2.14"}`, `{:phoenix_html, "~> 4.4"}`, `{:bandit, "~> 1.15"}`,
+`{:plug, "~> 1.20.4"}` and `{:assent, "~> 0.3.2"}`. Then move the lock. A headless app (no web layer) locks fewer packages than a
+web or API app, so the command differs:
 
+    # headless app
     mix deps.get
-    mix deps.update ash ash_sql db_connection plug phoenix phoenix_html phoenix_live_view assent bandit
+    mix deps.update ash ash_sql db_connection plug phoenix_html
     mix hex.audit
 
-The last command must print `No retired or security advisory packages found`. Samen itself moved to these releases: `ash`
-3.38.1, `ash_sql` 0.8.9, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0,
-`phoenix_live_view` 1.2.15, `assent` 0.3.2 and `bandit` 1.15.0. Keep `mix hex.audit` in your own gate; the audit result
-changes when a new advisory is published, not only when your lock changes.
+    # app with the web layer and/or the API
+    mix deps.get
+    mix deps.update ash ash_sql db_connection plug phoenix_html phoenix phoenix_live_view assent bandit
+    mix hex.audit
 
-Find it: `rg -n ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
+`mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does
+not lock ("Unknown dependency"), so leave out any name it reports. The releases Samen itself locks: `ash` 3.38.1, `ash_sql`
+0.8.9, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0, `phoenix_live_view` 1.2.15, `assent`
+0.3.2, `bandit` 1.15.0. Keep `mix hex.audit` in your own gate and run it with network access: a result is only current when it is
+fetched fresh, and it changes when a new advisory is published, not only when your lock changes.
 
-Why: the older releases have published advisories (Ash keyset pagination cursors, Phoenix Presence and channel serializers,
-LiveView `live_session` hooks on join, `db_connection`, Plug multipart limits, assent's OIDC callback handling) and one
-retired release of `ash_sql`. If skipped: `mix hex.audit` in your app reports them, and `mix format`'s `import_deps` and
-the generated gate still pass, so nothing else tells you.
+Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
+
+Why: Ash below 3.38.1 (EEF-CVE-2026-124283, EEF-CVE-2026-120299), `ash_sql` 0.8.3 to 0.8.5 (retired), `db_connection` below 2.10.3
+(EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.17 (EEF-CVE-2026-129344,
+EEF-CVE-2026-128361), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.14 (EEF-CVE-2026-126334),
+`assent` below 0.3.2 (EEF-CVE-2026-117656) and `bandit` below 1.14.1 (EEF-CVE-2026-116078) have published advisories.
+If skipped: `mix hex.audit` in your app reports them, and nothing else does.
+
+Tested: the commands above were run in apps generated with `--headless`, `--web`, `--api` and `--web --api`, from a lock that
+held the older releases (headless, web) and from a fresh one.
+
+### A7. Set the keyset signing secret
+
+Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with keyset pagination, which includes the
+JSON:API index routes) when `config :ash, :keyset_signing_secret` is set. Set it the way you set `secret_key_base`: a fixed
+value for dev and test, and in `config/runtime.exs` for a deployed app a value derived from `SECRET_KEY_BASE`, so that a deploy
+without it refuses to boot:
+
+    # config/config.exs (dev and test constant)
+    config :ash, keyset_signing_secret: "<your app>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
+
+    # config/runtime.exs, in the prod block, after secret_key_base is read
+    config :ash,
+      keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
+
+A freshly generated app has both. Cursors issued before the upgrade stop working: a client that holds one gets a client error
+(4xx) and restarts paging from the first page. Rotating `SECRET_KEY_BASE` has the same effect on cursors in flight.
+
+Find it: `grep -rn 'keyset_signing_secret' config/`
+
+Why: without the secret, Ash 3.38 accepts an unsigned cursor, which a client can build itself; with it, only a cursor this app
+issued is accepted (EEF-CVE-2026-124283). If skipped: `mix test` passes and cursors keep working, unsigned.
 
 ## B. Config, and what stops the app compiling
 

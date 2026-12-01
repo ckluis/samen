@@ -68,6 +68,11 @@ config :samen_core, :samen_replay_repo, SamenCore.TestRepo
 # lets one "character" carry an unbounded number of combining marks.
 config :ash, default_string_length_count: :codepoints
 
+# Keyset cursors (`page[after]` / `page[before]`) are HMAC-signed with this secret, so only a cursor this app issued is
+# accepted (Ash 3.38, EEF-CVE-2026-124283). A fixed value here is a LOCAL DEV/DOGFOOD constant, like the endpoint's
+# `secret_key_base`; a deployed app sets its own in config/runtime.exs, derived from SECRET_KEY_BASE.
+config :ash, keyset_signing_secret: "samen_core_local_dogfood_keyset_signing_secret_at_least_32_bytes"
+
 config :ash, disable_async?: true
 
 # T145: quiet Ash's benign `[warning] Missed N notifications` runtime log noise. The AI

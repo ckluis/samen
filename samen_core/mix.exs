@@ -103,7 +103,12 @@ defmodule SamenCore.MixProject do
       {:phoenix_html, "~> 4.4"},
       # plug: `Samen.Api.Help.Endpoint` and `Samen.Api.Help.ErrorHints` are plugs (`/api/help`, hints on API errors).
       # Every host already locks it through Phoenix; the floor is the one the hosts lock (ADR-033).
-      {:plug, "~> 1.20 and >= 1.20.4"},
+      {:plug, "~> 1.20.4"},
+      # Floors for two packages Samen reaches only through AshPostgres and Postgrex/Ecto SQL: those allow releases that carry a
+      # security advisory (db_connection below 2.10.3) or are retired (ash_sql 0.8.3 to 0.8.5). samen_core is a path dependency of
+      # every host and generated app, so the floors reach all of them; the lockfiles resolve above them (`scripts/dep_audit`).
+      {:ash_sql, "~> 0.8.6"},
+      {:db_connection, "~> 2.10.3"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:

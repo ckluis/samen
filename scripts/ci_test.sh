@@ -1324,65 +1324,84 @@ case_LOCALPATHS() {
   done
 }
 
-# DEPAUDIT: every mix project is audited with `mix hex.audit` and the step fails honest. The fixture is a tiny git repo of
-# projects whose names say what a stub `mix` (first on PATH) answers: the stub speaks hex.audit's real output and exit codes.
-# Positive control first, so the check can go red AND green; a project that cannot be audited is never a pass.
+# DEPAUDIT: every locked package of every mix project is audited against Hex's registry data, and the step fails honest.
+# The registry is replayed by scripts/dep_audit_replay.py from responses captured from the REAL service (hex.pm, 2026-12-01:
+# a clean package, an advisory, a retirement, a 404 and a 429; see the header of that file for the three answers derived by
+# one edit from a captured one). The fixture is a tiny git repo whose lockfiles name those packages; a positive control comes
+# first, so the check can go red AND green. Why not `mix hex.audit`: it needs every dependency on disk and, with hex.pm
+# unreachable, prints "Failed to fetch record ... (using cache instead)" then "No retired or security advisory packages
+# found" with exit 0 (Hex 2.5.0, cold and warm cache); case lines below that assert unreachable = failure prove the contrary here.
 case_DEPAUDIT() {
-  local F="$T/depaudit" B="$T/depaudit_bin"
-  rm -rf "$F" "$B"; mkdir -p "$F/scripts" "$B"
-  cp "$ROOT/scripts/dep_audit" "$F/scripts/"
-  cat > "$B/mix" <<'STUB'
-#!/usr/bin/env bash
-n="$(basename "$PWD")"
-case "$1 $n" in
-  "deps nodeps") exit 0 ;;
-  "deps "*) echo "* ash 3.38.1 (Hex package) (mix)"; exit 0 ;;
-  "hex.audit nolock") echo "No retired or security advisory packages found"; exit 0 ;;
-esac
-case "$n" in
-  clean*) echo "No retired or security advisory packages found"; exit 0 ;;
-  advisory*) printf 'Advisories:\n  plug 1.20.3 - EEF-CVE-2026-120287 (MEDIUM)\nFound packages with security advisories\n'; exit 1 ;;
-  retired*) printf 'Retired:\n  ash_sql 0.8.4 - (security) Upgrade to 0.8.6.\nFound retired packages\n'; exit 1 ;;
-  neterror*) echo "** (Mix) Hex.Repo: could not reach hex.pm"; exit 1 ;;
-  silent*) exit 0 ;;
-  nolock|nodeps) exit 0 ;;
-esac
-exit 99
-STUB
-  chmod +x "$B/mix"
+  local F="$T/depaudit" B="$T/depaudit_bin" X="$ROOT/scripts/dep_audit_fixtures"
+  rm -rf "$F" "$B"; mkdir -p "$F" "$B"
+  # a `mix` that records being run: the check must need no mix, no deps and no _build
+  printf '#!/bin/sh\ntouch "%s/mix_was_run"\nexit 99\n' "$B" > "$B/mix"; chmod +x "$B/mix"
+  python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" > "$T/da_port" 2>/dev/null &
+  local srv=$! n=0
+  while [[ ! -s "$T/da_port" && $n -lt 100 ]]; do sleep 0.1; n=$((n+1)); done
+  local port; port="$(head -1 "$T/da_port")"
+  [[ -n "$port" ]] || { bad "DEPAUDIT: the replay server did not start"; kill "$srv" 2>/dev/null; return; }
   git -C "$F" init -q
-  local proj
-  for proj in clean_a clean_b nodeps; do mkdir -p "$F/$proj"; : > "$F/$proj/mix.exs"; done
-  : > "$F/clean_a/mix.lock"; : > "$F/clean_b/mix.lock"
+  mk() { # mk <dir> <name> <version> [repo]  - a project whose lock holds one hex package
+    mkdir -p "$F/$1"; : > "$F/$1/mix.exs"
+    printf '%%{\n  "%s": {:hex, :%s, "%s", "00ff", [:mix], [{:x, "~> 1.0", [hex: :x, repo: "hexpm", optional: false]}], "%s", "ff00"},\n}\n' \
+      "$2" "$2" "$3" "${4:-hexpm}" > "$F/$1/mix.lock"
+  }
+  local C="env PATH=$B:$PATH SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO=$F SAMEN_DEP_AUDIT_API=http://127.0.0.1:$port bash $ROOT/scripts/dep_audit"
+  mk clean_a telemetry 1.4.3; mk clean_b plug 1.20.4; mk clean_c db_connection 2.10.3; mk clean_d ash_sql 0.8.6
+  mkdir -p "$F/nodeps"; printf 'defmodule N do\n  defp deps do\n    []\n  end\nend\n' > "$F/nodeps/mix.exs"
   git -C "$F" add -A
-  local C="env PATH=$B:$PATH SAMEN_DEP_AUDIT_REPO=$F bash $F/scripts/dep_audit"
-  $C > "$T/da0" 2>&1; eq "$?" 0 "DEPAUDIT: positive control — clean projects and a project with no dependencies pass"
-  has "$T/da0" '^DEP_AUDIT: OK — 3 mix projects' "DEPAUDIT: ... and says OK with the project count"
-  has "$T/da0" '^DEP_AUDIT: nodeps — ok \(declares no dependencies\)' "DEPAUDIT: ... a project with no dependency and no lock is named as such"
-  local i=0 bad needle
-  for bad in 'advisory_x|EEF-CVE-2026-120287' 'retired_x|ash_sql 0.8.4' 'neterror_x|could not reach hex.pm' 'silent_x|exit 0' 'nolock|no mix.lock'; do
-    i=$((i+1)); proj="${bad%%|*}"; needle="${bad#*|}"
-    mkdir -p "$F/$proj"; : > "$F/$proj/mix.exs"; [[ "$proj" == nolock ]] || : > "$F/$proj/mix.lock"; git -C "$F" add -A
-    $C > "$T/da$i" 2>&1; eq "$?" 1 "DEPAUDIT: $proj fails the step"
-    has "$T/da$i" "^DEP_AUDIT: $proj — FAILED" "DEPAUDIT: ... naming the project"
-    has "$T/da$i" "$needle" "DEPAUDIT: ... and showing what hex said ($needle)"
-    has "$T/da$i" '^DEP_AUDIT: FAILED — 1 of [0-9]+ mix projects' "DEPAUDIT: ... exactly one project is blamed"
-    git -C "$F" rm -q -r -f "$proj"
+  $C > "$T/da0" 2>&1; eq "$?" 0 "DEPAUDIT: positive control - fixed releases, a clean package and a project with no dependencies pass"
+  has "$T/da0" '^DEP_AUDIT: OK - 5 mix projects, 4 locked packages' "DEPAUDIT: ... and says OK with the counts"
+  has "$T/da0" '^DEP_AUDIT: nodeps - ok \(declares no dependencies\)' "DEPAUDIT: ... a project with no dependency and no lock is named as such"
+  [[ ! -e "$B/mix_was_run" ]]; eq "$?" 0 "DEPAUDIT: the check ran no mix (it needs no deps, no _build)"
+  local i=0 bad needle dir name ver why
+  # <dir>|<package>|<version>|<what the output must show>
+  for bad in 'advisory_plug|plug|1.20.3|plug 1.20.3 - EEF-CVE-2026-120287 \(MEDIUM\)' \
+             'advisory_dbc|db_connection|2.10.2|db_connection 2.10.2 - EEF-CVE-2026-133555 \(HIGH\)' \
+             'retired_sql|ash_sql|0.8.4|ash_sql 0.8.4 - retired \(security\)' \
+             'ratelimited_x|ratelimited|1.0.0|ratelimited 1.0.0 - could not be audited: HTTP 429' \
+             'unknown_x|nosuchpkg|1.0.0|nosuchpkg 1.0.0 - could not be audited: HTTP 404' \
+             'garbage_x|garbage|1.0.0|garbage 1.0.0 - could not be audited: unparseable response' \
+             'other_x|otherpkg|1.0.0|otherpkg 1.0.0 - could not be audited: response is not about package otherpkg' \
+             'norelease_x|norelease|1.0.0|norelease 1.0.0 - could not be audited: the registry does not list release 1.0.0' \
+             'unlisted_x|plug|9.9.9|plug 9.9.9 - could not be audited: the registry does not list release 9.9.9' \
+             'private_x|plug|1.20.4|comes from repository "hexpm:acme"'; do
+    i=$((i+1)); IFS='|' read -r dir name ver needle <<<"$bad"
+    if [[ "$dir" == private_x ]]; then mk "$dir" "$name" "$ver" "hexpm:acme"; else mk "$dir" "$name" "$ver"; fi
+    git -C "$F" add -A
+    $C > "$T/da$i" 2>&1; eq "$?" 1 "DEPAUDIT: $dir fails the step"
+    has "$T/da$i" "^DEP_AUDIT: $dir - FAILED" "DEPAUDIT: ... naming the project"
+    has "$T/da$i" "$needle" "DEPAUDIT: ... and what was wrong ($dir)"
+    has "$T/da$i" '^DEP_AUDIT: FAILED - 1 of 6 mix projects' "DEPAUDIT: ... exactly one of the six projects is blamed"
+    git -C "$F" rm -q -r -f "$dir"
   done
-  # a lock-less project that DOES declare a dependency cannot be audited, so it is a failure, not a pass
-  mkdir -p "$F/deps_nolock"; : > "$F/deps_nolock/mix.exs"; git -C "$F" add -A
-  $C > "$T/da20" 2>&1; eq "$?" 1 "DEPAUDIT: a project with dependencies and no mix.lock fails"
-  has "$T/da20" '^DEP_AUDIT: deps_nolock — FAILED: no mix.lock' "DEPAUDIT: ... naming it"
-  git -C "$F" rm -q -r -f deps_nolock
-  # nothing to audit is not a pass; an UNTRACKED project is not audited (tracked mix.exs only)
-  local E="$T/depaudit_empty"; rm -rf "$E"; mkdir -p "$E/scripts"; git -C "$E" init -q
-  env PATH="$B:$PATH" SAMEN_DEP_AUDIT_REPO="$E" bash "$F/scripts/dep_audit" > "$T/da21" 2>&1; eq "$?" 1 "DEPAUDIT: a repository with no mix.exs fails"
-  has "$T/da21" 'no tracked mix.exs' "DEPAUDIT: ... and says why"
-  # the REAL tree: every tracked mix.exs is a project the script audits, and the step runs in every mode with no cache
-  local real n m
+  # registry unreachable: a closed port. Failure for EVERY package, never "found nothing".
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$F" SAMEN_DEP_AUDIT_API="http://127.0.0.1:9" \
+    bash "$ROOT/scripts/dep_audit" > "$T/da20" 2>&1; eq "$?" 1 "DEPAUDIT: registry unreachable fails the step"
+  has "$T/da20" 'telemetry 1.4.3 - could not be audited: registry unreachable' "DEPAUDIT: ... naming the package that could not be audited"
+  has "$T/da20" '^DEP_AUDIT: FAILED - 4 of 5 mix projects' "DEPAUDIT: ... and every project with a locked package (not the dependency-free one)"
+  # a lock entry the check cannot read, and a project with dependencies and no lock
+  mkdir -p "$F/git_dep"; : > "$F/git_dep/mix.exs"; printf '%%{\n  "x": {:git, "https://example.invalid/x.git", "abc", []},\n}\n' > "$F/git_dep/mix.lock"
+  mkdir -p "$F/deps_nolock"; printf 'defmodule D do\n  defp deps do\n    [{:plug, "~> 1.0"}]\n  end\nend\n' > "$F/deps_nolock/mix.exs"
+  git -C "$F" add -A
+  $C > "$T/da21" 2>&1; eq "$?" 1 "DEPAUDIT: a git lock entry and a lock-less project with dependencies fail"
+  has "$T/da21" '^DEP_AUDIT: git_dep - FAILED' "DEPAUDIT: ... the unreadable lock entry is named"
+  has "$T/da21" 'mix.lock has 1 entries but 0 are hex packages' "DEPAUDIT: ... with the reason"
+  has "$T/da21" '^DEP_AUDIT: deps_nolock - FAILED' "DEPAUDIT: ... the lock-less project is named"
+  has "$T/da21" 'no mix.lock, and mix.exs does not declare an empty dependency list' "DEPAUDIT: ... with the reason"
+  git -C "$F" rm -q -r -f git_dep deps_nolock
+  # nothing to audit is not a pass; the API seam is refused outside the self-test
+  local E="$T/depaudit_empty"; rm -rf "$E"; mkdir -p "$E"; git -C "$E" init -q
+  env SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$E" SAMEN_DEP_AUDIT_API="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/da22" 2>&1
+  eq "$?" 1 "DEPAUDIT: a repository with no mix.exs fails"; has "$T/da22" 'no tracked mix.exs' "DEPAUDIT: ... and says why"
+  env -u SAMEN_CI_SELFTEST SAMEN_DEP_AUDIT_REPO="$F" SAMEN_DEP_AUDIT_API="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/da23" 2>&1
+  eq "$?" 2 "DEPAUDIT: the registry seam is refused outside the self-test"; has "$T/da23" 'test-only seam' "DEPAUDIT: ... and says so"
+  # the REAL tree: every tracked mix.exs is a project the script reports on (replayed registry, so each is FAILED here)
+  local real m
   real="$(git -C "$ROOT" ls-files -- 'mix.exs' '*/mix.exs' | wc -l | tr -d ' ')"
-  n="$(env PATH="$B:$PATH" SAMEN_DEP_AUDIT_REPO="$ROOT" bash "$ROOT/scripts/dep_audit" 2>&1 | grep -c '^DEP_AUDIT: [a-z][a-z0-9_/.]* — ')"
-  eq "$n" "$real" "DEPAUDIT: the real tree's $real tracked mix.exs files are each reported once"
+  env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_API="http://127.0.0.1:$port" bash "$ROOT/scripts/dep_audit" > "$T/da24" 2>&1
+  eq "$(grep -c '^DEP_AUDIT: [a-z][a-z0-9_/.]* - ' "$T/da24")" "$real" "DEPAUDIT: the real tree's $real tracked mix.exs files are each reported once"
   for m in quick pr full; do
     env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" list "$m" > "$T/da30.$m" 2>&1
     has "$T/da30.$m" '^dep_audit +' "DEPAUDIT: the dependency audit is a $m step"
@@ -1390,6 +1409,7 @@ STUB
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" explain dep_audit > "$T/da31" 2>&1
   has "$T/da31" 'cache +NEVER' "DEPAUDIT: the step is never cached (the advisory feed changes without a repo change)"
   has "$T/da31" 'quick +SELECTED' "DEPAUDIT: ... and quick always selects it"
+  kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null
 }
 
 # GENPROBE (ADR-053 P5): the flagship/post/deploy gen probes run CONCURRENTLY. What made them serial was one shared

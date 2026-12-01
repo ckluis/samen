@@ -1,0 +1,11 @@
+{
+ "_captured": "2026-12-01, GET https://hex.pm/api/packages/telemetry; keys name, releases (version only, trimmed to the versions the self-test locks), security_advisories (references dropped) and retirements kept",
+ "name": "telemetry",
+ "releases": [
+  {
+   "version": "1.4.3"
+  }
+ ],
+ "security_advisories": [],
+ "retirements": {}
+}

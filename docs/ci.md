@@ -406,18 +406,31 @@ name a file that never left a laptop by what it is, not where it was. Placeholde
 
 ### Dependency advisories — `scripts/dep_audit`
 
-The `dep_audit` step (quick/pr/full, ~20 s, every `quick` run) runs `mix hex.audit` in every mix project (each tracked
-`mix.exs`: the apps, the adapters and the spikes) and fails when any locked package has a security advisory or is retired.
-It fails honest: a project it cannot audit (`mix` or hex.pm unreachable, any tool error, a `mix.lock` that is missing in a
-project that declares dependencies) is a failure; the only pass is exit 0 plus hex's own "No retired or security advisory
-packages found". A project that declares no dependency at all (`spikes/s07_pii_reads`) has no lock and passes as such. The
-step declares NO inputs, so it is never cached: the advisory feed moves without any change to the repo, and a cached PASS
-would hide a new advisory. When it goes red, the digest names each project and package with its advisory id; move that
-package to the release the advisory names as fixed (`mix deps.update <package>`, and raise the exact pin in `mix.exs` when
-the package is one of the pinned ones: `ash`, `ash_postgres`, `spark`, `ecto_sql`, `postgrex`), keep every project and
-every generator template (`samen_core/priv/templates/mix_exs*.eex` and their golden files) on the same versions, and
-re-run. Never ignore an advisory to go green: when no fixed release exists, the finding is reported, not suppressed.
-Self-test: case `DEPAUDIT` in `scripts/ci_test.sh`.
+The `dep_audit` step (quick/pr/full, ~3 s, every `quick` run) reads every tracked `mix.lock` (the apps, the adapters, the
+spikes) and asks Hex's registry (`GET https://hex.pm/api/packages/<name>`: the data `mix hex.audit` shows) for the security
+advisories and retirements of each locked package, transitive ones included. It fails when a locked release has an advisory
+or is retired. It runs no mix, so a clean checkout with no `deps/` and no `_build` is audited correctly, on Actions too (job
+`preflight`, which needs only python3 and the network) and without racing a step that runs `mix deps.get`.
+It fails honest: any package it cannot get fresh data for (registry unreachable, any HTTP status other than 200 including a
+rate limit, an unparseable body, a body about another package, a registry that does not list the locked release), a lock entry
+it cannot read, a package from another repository, a project with neither a lock nor an empty `deps` list, or no tracked
+`mix.exs` at all, is a failure. Only a public package name and a generic client name are sent. It honours the registry's
+rate-limit window before the next request and never retries a failed one. A project that declares no dependency at all
+(`spikes/s07_pii_reads`) has no lock and passes as such.
+Why not `mix hex.audit`: it loads the project, so it needs every dependency on disk, and it fails open: with hex.pm unreachable
+it prints `Failed to fetch record for <pkg> from registry (using cache instead)` and then `No retired or security advisory packages
+found`, exit 0 (Hex 2.5.0; cold cache, and with a warm cache it reports the stale cache). The step declares NO inputs, so it
+is never cached: the advisory feed moves without any change to the repo, and a cached PASS would hide a new advisory.
+Self-test: case `DEPAUDIT` in `scripts/ci_test.sh`, which replays responses captured from the real service
+(`scripts/dep_audit_fixtures/`, served by `scripts/dep_audit_replay.py`; `SAMEN_DEP_AUDIT_API` is a test-only seam refused outside it).
+
+When it goes red the digest names each project, package, version and advisory id (or the reason a package could not be audited).
+For an advisory or a retirement, move the package to a release the registry no longer flags (`mix deps.update <package>` in
+the project, or raise the exact pin in `mix.exs` for `ash`, `ash_postgres`, `spark`, `ecto_sql`, `postgrex`), keep every project
+and every generator template (`samen_core/priv/templates/mix_exs*.eex` and their golden files) on the same versions, and re-run.
+Never ignore an advisory to go green: when no fixed release exists, the finding is reported, not suppressed. For "could not be
+audited", check network access to hex.pm and re-run; do not retry in a loop (the rate limit is 100 requests a minute per IP, and the
+step uses about 80).
 
 ## 10. GitHub Actions
 
@@ -553,6 +566,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `NOT PR-READY: base origin/main is missing` | `git fetch origin main` (or pass `--base`). |
 | `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, regenerate with `sabotage new`. |
 | `counts` red | `scripts/counts --write`, commit the CLAUDE.md change. |
+| `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)` or `could not be audited: <why>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Could not be audited: reach hex.pm (proxy, VPN, rate limit: wait a minute) and re-run. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |
 | lane leftovers | lane trees `.git/samen-lanes/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/b` (then `git worktree prune`) and the `*_lane<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_lane[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
