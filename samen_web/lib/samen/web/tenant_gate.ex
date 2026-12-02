@@ -40,8 +40,10 @@ defmodule Samen.Web.TenantGate do
 
   A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses to start without
   one; development and test carry fixed local values. The same guard therefore stops a production boot whose endpoint
-  `secret_key_base` is missing, shorter than 64 bytes, or carries the generator's local marker (`_local_dogfood_`),
-  with a message naming `SECRET_KEY_BASE`. Dev and test are never judged.
+  `secret_key_base` is missing, shorter than 64 bytes, blank after trimming, or carries the generator's local marker
+  (`_local_dogfood_`), with a message naming `SECRET_KEY_BASE`. Dev and test are never judged. The guard judges every endpoint
+  configured under the application it is called for; an endpoint configured under another application is covered by
+  calling the guard for that application too.
   """
 
   @unset :__samen_auth_required_unset__
@@ -149,7 +151,11 @@ defmodule Samen.Web.TenantGate do
     do: "is shorter than #{@min_secret_bytes} bytes"
 
   defp secret_problem(secret) do
-    if String.contains?(secret, @local_marker), do: "is a local development value", else: nil
+    cond do
+      String.trim(secret) == "" -> "is blank"
+      String.contains?(secret, @local_marker) -> "is a local development value"
+      true -> nil
+    end
   end
 
   defp endpoint_secret_error(otp_app, endpoint, problem) do
@@ -157,9 +163,12 @@ defmodule Samen.Web.TenantGate do
     #{inspect(otp_app)} refuses to boot: the secret of #{inspect(endpoint)} #{problem}.
 
     A production build takes its endpoint secret from the environment: set SECRET_KEY_BASE to a random
-    string of at least #{@min_secret_bytes} bytes (`mix phx.gen.secret`) and read it in config/runtime.exs:
+    string of at least #{@min_secret_bytes} bytes (`mix phx.gen.secret`) and read it in the prod block of config/runtime.exs:
 
-        config #{inspect(otp_app)}, #{inspect(endpoint)}, secret_key_base: System.fetch_env!("SECRET_KEY_BASE")
+        if config_env() == :prod do
+          secret_key_base = System.fetch_env!("SECRET_KEY_BASE")
+          config #{inspect(otp_app)}, #{inspect(endpoint)}, secret_key_base: secret_key_base
+        end
 
     Development and test carry fixed local values in config/dev.exs and config/test.exs.
     """

@@ -155,8 +155,6 @@ defmodule Samen.Gen.Templates do
   @seeds_vault_test File.read!(Path.join(@templates_dir, "seeds_vault_test.eex"))
   @external_resource Path.join(@templates_dir, "test_exs.eex")
   @test_exs File.read!(Path.join(@templates_dir, "test_exs.eex"))
-  @external_resource Path.join(@templates_dir, "test_exs_web.eex")
-  @test_exs_web File.read!(Path.join(@templates_dir, "test_exs_web.eex"))
   @external_resource Path.join(@templates_dir, "test_helper.eex")
   @test_helper File.read!(Path.join(@templates_dir, "test_helper.eex"))
   @external_resource Path.join(@templates_dir, "vertical_ex.eex")
@@ -436,13 +434,22 @@ defmodule Samen.Gen.Templates do
     config :logger, level: :info
 
     # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
-    # production has no key unless config/runtime.exs sets one.
+    # in production a web app's config/runtime.exs derives the key from SECRET_KEY_BASE, and a headless app has none.
     config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
     """
   end
 
-  defp test_exs, do: @test_exs
-  defp test_exs_web, do: @test_exs_web
+  # ONE template (`test_exs.eex`): the web layer's endpoint line sits between `@@web-begin@@` / `@@web-end@@` comment
+  # lines; a web app keeps it (marker lines dropped), a headless app drops the region.
+  defp test_exs, do: region(@test_exs, "web", false)
+  defp test_exs_web, do: region(@test_exs, "web", true)
+
+  # A marked region of a template: `keep?` drops only the marker lines, otherwise the whole region goes.
+  defp region(template, name, true),
+    do: String.replace(template, Regex.compile!("^[ ]*# @@#{name}-(?:begin|end)@@\\n", "m"), "")
+
+  defp region(template, name, false),
+    do: String.replace(template, Regex.compile!("^[ ]*# @@#{name}-begin@@\\n.*?^[ ]*# @@#{name}-end@@\\n", "ms"), "")
 
   # ------------------------------------------------------------------ lib
   defp application_ex, do: @application_ex
@@ -775,8 +782,7 @@ defmodule Samen.Gen.Templates do
   # secret and derives the keyset signing key. The deploy layer's own parts (database, host, auth arm, KMS,
   # exporters) sit between `@@deploy-begin@@` / `@@deploy-end@@` comment lines: a `--deploy` app keeps them
   # (the marker lines are dropped), every other web app drops the whole region.
-  defp runtime_exs(true), do: String.replace(@runtime_exs, ~r/^[ ]*# @@deploy-(?:begin|end)@@\n/m, "")
-  defp runtime_exs(false), do: String.replace(@runtime_exs, ~r/^[ ]*# @@deploy-begin@@\n.*?^[ ]*# @@deploy-end@@\n/ms, "")
+  defp runtime_exs(deploy?), do: region(@runtime_exs, "deploy", deploy?)
 
   # ------------------------------------------------------------------ lib/<app>/release.ex
   # The release-safe migrator `fly.toml`'s `release_command` invokes (`<app> eval

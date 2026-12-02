@@ -155,16 +155,12 @@ A production build takes its endpoint secret (`secret_key_base`, which keys the 
 cookie) from the environment, `SECRET_KEY_BASE`, and refuses to start without one; development and test carry fixed local values.
 For a web app (with or without `--deploy`):
 
-1. Put the endpoint's `secret_key_base` in `config/dev.exs` and `config/test.exs` only, as a fixed local value, and remove it from
-   `config/config.exs`:
-
-       # config/dev.exs and config/test.exs
-       config :<app>, <App>Web.Endpoint, secret_key_base: "<app>_local_dogfood_secret_key_base_0000000000000000000000000000000000000"
-
-   (any string of 64 bytes or more; a generated app uses its name padded with zeros to 72 bytes). The `live_view` `signing_salt` and
-   the session salts stay in `config/config.exs` and in the endpoint: salts only separate one use of the secret from another.
+1. The endpoint's `secret_key_base` belongs in `config/dev.exs` and `config/test.exs` (any fixed development string of at least
+   64 bytes); `config/config.exs` and `config/prod.exs` set none. Do this for each endpoint of your app. The `live_view`
+   `signing_salt` and the session salts stay in `config/config.exs` and in the endpoint: salts only separate one use of the
+   secret from another.
 2. Give the app a `config/runtime.exs` with a prod block that requires the variable (an app generated with `--deploy` has it; add the
-   endpoint line there if it is missing). The block is the one a freshly generated app has: the `fetch_secret!` reader from the
+   endpoint line there for each endpoint if it is missing). The block is the one a freshly generated app has: the `fetch_secret!` reader from the
    generated file, and
 
        if config_env() == :prod do
@@ -178,8 +174,9 @@ For a web app (with or without `--deploy`):
 
    If you did A7 by hand, this block replaces its `keyset_signing_secret` line.
 3. Check that `lib/<app>/application.ex` calls `Samen.Web.TenantGate.assert_prod_armed!(:<app>)` first in `start/2` (generated apps and
-   the reference hosts do). That call also checks the endpoint secret: a production start whose secret is missing, shorter than 64
-   bytes or one of the generator's local values stops with a message naming `SECRET_KEY_BASE`.
+   the reference hosts do). That call checks each endpoint configured under your app: a production start whose secret is missing,
+   blank, shorter than 64 bytes or one of the generator's local values stops with a message naming `SECRET_KEY_BASE`. An endpoint
+   configured under another application is covered by calling the guard for that application too.
 4. Set `SECRET_KEY_BASE` in the production environment (`mix phx.gen.secret` makes one; on Fly, `fly secrets set SECRET_KEY_BASE=...`).
 
 Sessions issued before the change end and users sign in again. Keyset cursors issued before it stop working too (their key derives
@@ -187,8 +184,8 @@ from the secret): a client restarts paging from the first page.
 
 Find it: `grep -rn 'secret_key_base' config/`
 
-Why: production sessions and tokens are then keyed on a value that only your deployment holds. If skipped: the start check in
-sub-step 3 stops a production start and names the variable.
+Why: production sessions and tokens are keyed on a value only the deployment holds. If skipped: the start check in sub-step 3
+stops a production start and names the variable.
 
 ## B. Config, and what stops the app compiling
 

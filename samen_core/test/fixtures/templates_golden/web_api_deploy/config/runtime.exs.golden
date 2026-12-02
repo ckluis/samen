@@ -22,6 +22,8 @@ fetch_secret! = fn var, hint ->
 
       The app refuses to boot without it (fail-closed — a vaulted SaaS must never come
       up half-secure). #{hint}
+
+      See docs/runbooks/deploy.md for the full secrets checklist.
       """
 
     "" ->

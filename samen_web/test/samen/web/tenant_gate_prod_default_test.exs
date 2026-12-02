@@ -199,6 +199,51 @@ defmodule Samen.Web.TenantGateProdDefaultTest do
       end
     end
 
+    test "a loaded module that is not an endpoint, with keyword config under the app, is not judged" do
+      # A loaded module with no `__sockets__/0`, such as a Repo configured under the app.
+      assert Code.ensure_loaded?(Samen.Web.Mount)
+      refute function_exported?(Samen.Web.Mount, :__sockets__, 0)
+      Application.put_env(@endpoint_app, Samen.Web.Mount, url: "postgres://x", pool_size: 2)
+      put_secret(@good)
+      assert TenantGate.assert_prod_armed!(@endpoint_app, prod()) == :ok
+    end
+
+    test "an endpoint that is on the code path but not loaded is still judged" do
+      mod = Samen.WebTest.GateUnloadedEndpoint
+      assert Code.ensure_loaded?(mod)
+      on_exit(fn -> Code.ensure_loaded(mod) end)
+
+      :code.purge(mod)
+      :code.delete(mod)
+      :code.purge(mod)
+      refute :code.is_loaded(mod)
+
+      Application.put_env(@endpoint_app, mod, secret_key_base: "short")
+      assert_raise RuntimeError, ~r/SECRET_KEY_BASE/, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+    end
+
+    test "a secret that is blank after trimming stops the prod boot, whatever its length" do
+      for blank <- [String.duplicate(" ", 64), String.duplicate(" ", 80), String.duplicate("\n\t ", 30)] do
+        put_secret(blank)
+        assert byte_size(blank) >= 64
+        err = assert_raise RuntimeError, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+        assert err.message =~ "SECRET_KEY_BASE"
+        assert err.message =~ "is blank"
+      end
+
+      put_secret(String.duplicate(" ", 10) <> String.duplicate("k", 64))
+      assert TenantGate.assert_prod_armed!(@endpoint_app, prod()) == :ok
+    end
+
+    test "the refusal points at the prod block of config/runtime.exs" do
+      put_secret(nil)
+      err = assert_raise RuntimeError, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+      assert err.message =~ "config/runtime.exs"
+      assert err.message =~ "if config_env() == :prod do"
+      assert err.message =~ ~s|System.fetch_env!("SECRET_KEY_BASE")|
+      assert err.message =~ "mix phx.gen.secret"
+    end
+
     test "an app with no endpoint configured, and other keyword config, is not judged" do
       Application.put_env(@endpoint_app, :some_options, secret_key_base: "short")
       Application.put_env(@endpoint_app, SomeRepo, url: "postgres://x")

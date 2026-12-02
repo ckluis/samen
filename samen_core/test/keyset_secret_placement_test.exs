@@ -93,7 +93,7 @@ defmodule Samen.KeysetSecretPlacementTest do
       assert sets_endpoint_secret?(file), "#{file} must set the local endpoint secret"
     end
 
-    for t <- ["dev_exs_web", "test_exs_web"], do: assert(sets_endpoint_secret?("priv/templates/#{t}.eex"), t)
+    for t <- ["dev_exs_web", "test_exs"], do: assert(sets_endpoint_secret?("priv/templates/#{t}.eex"), t)
   end
 
   test "ENDPOINTSECRETRUNTIME every web shape and host has a runtime.exs whose prod block requires SECRET_KEY_BASE" do

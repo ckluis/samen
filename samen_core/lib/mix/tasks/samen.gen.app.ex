@@ -59,10 +59,12 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `:api_read` on the authored resource, the API red-path tests, the `api_contract.v1.json`
       snapshot + ci.sh step). REQUIRES the web layer (the host router forwards `/api/v1`);
       `--no-web --api` fails closed.
+    * Every web app has a `config/runtime.exs` whose prod block requires `SECRET_KEY_BASE` (the
+      endpoint secret and the keyset signing key come from it); dev and test carry fixed local values.
     * `--deploy` (default: OFF, WS-D D10 / ADR-024) — emit the FAIL-HONEST deploy layer:
       `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `lib/<app>/release.ex`, a fail-CLOSED
-      `config/runtime.exs` (RAISES a named error on any missing `DATABASE_URL` /
-      `SECRET_KEY_BASE` / `PHX_HOST` / `SAMEN_KMS_*` secret rather than booting insecurely),
+      `config/runtime.exs` (adds to the block above a named error on any missing `DATABASE_URL` /
+      `PHX_HOST` / `SAMEN_KMS_*` setting rather than booting insecurely),
       and a per-app `docs/runbooks/deploy.md` with an explicit operator-TODO block. These
       artifacts compile/parse but do NOT claim a live deploy — real Fly/Neon/KMS accounts stay
       operator work. REQUIRES the web layer (`--no-web --deploy` fails closed).
