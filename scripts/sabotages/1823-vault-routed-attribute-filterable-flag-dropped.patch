@@ -1,0 +1,19 @@
+# SABOTAGE: the vault-routed column is built without filterable? false; the filter_input test observes that 
+#   Ash accepts the field in a filter
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_fields_unsortable_test.exs
+# MUST_FAIL: filter_input/2
+diff --git a/samen_core/lib/samen/transformers/materialize_pii.ex b/samen_core/lib/samen/transformers/materialize_pii.ex
+index f97f54c8..a059072c 100644
+--- a/samen_core/lib/samen/transformers/materialize_pii.ex
++++ b/samen_core/lib/samen/transformers/materialize_pii.ex
+@@ -149,7 +149,6 @@ defmodule Samen.Transformers.MaterializePii do
+       # Lists sort and filter by fields stored in clear: a vault-routed field appears in responses but is
+       # never a sort or filter key (Ash refuses it everywhere a sort or filter is built).
+       sortable?: false,
+-      filterable?: false,
+       description: pii_attr.description,
+       constraints: []
+     }

@@ -84,8 +84,10 @@ defmodule Acme.Vertical.Record do
     # derives `?filter[…]` from ALL public attributes by default — including one kept
     # OFF `show_fields` (a hit/miss side channel over a de-allowlisted field).
     # Turning `derive_filter?` off closes it; cross-org is already defended by
-    # OrgScope's FilterCheck. (SORT needs no flag: AshJsonApi validates `?sort=`
-    # against `show_field?/2` already.)
+    # OrgScope's FilterCheck. Lists sort and filter by fields stored in clear: a
+    # vault-routed field (`secret`) appears in responses once allowlisted but is
+    # never a sort or filter key (`sortable?: false`, `filterable?: false` on the
+    # attribute), and a `?sort=` that names one answers 400 `invalid_sort`.
     derive_filter?(false)
 
     routes do

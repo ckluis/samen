@@ -1,0 +1,19 @@
+# SABOTAGE: the cursor guard is not added to a resource exposed over JSON:API; the keyset read test 
+#   observes that a derived position holding a token-shaped value is served
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_cursor_positions_test.exs
+# MUST_FAIL: a page sorted by the calculation is refused when a value is token-shaped, naming no value
+diff --git a/samen_core/lib/samen/transformers/api_key_scope_policy.ex b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+index 2c1de5fa..4852643d 100644
+--- a/samen_core/lib/samen/transformers/api_key_scope_policy.ex
++++ b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+@@ -68,7 +68,6 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+       dsl_state =
+         dsl_state
+         |> Transformer.add_entity([:policies], policy)
+-        |> Transformer.add_entity([:preparations], guard)
+ 
+       {:ok, dsl_state}
+     else

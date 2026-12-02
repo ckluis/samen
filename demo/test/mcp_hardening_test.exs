@@ -33,6 +33,8 @@ defmodule Demo.McpHardeningTest do
       use Ash.Resource, domain: Demo.McpCache#{suffix}.Domain, data_layer: Ash.DataLayer.Ets, extensions: [AshJsonApi.Resource]
 
       json_api do
+        show_fields([:id, :name])
+        derive_filter?(false)
         type("item")
         routes do
           base("/items")

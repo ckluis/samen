@@ -1,0 +1,20 @@
+# SABOTAGE: mix samen.verify.vault_declared_parity leaves the values derived from a vault-routed field out 
+#   of its verdict; the relationship tests observe that the gate would pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: when its field is vault-routed on the destination and a flag is missing
+diff --git a/samen_core/lib/mix/tasks/samen.verify.vault_declared_parity.ex b/samen_core/lib/mix/tasks/samen.verify.vault_declared_parity.ex
+index 59c6656a..758506d5 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.vault_declared_parity.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.vault_declared_parity.ex
+@@ -150,7 +150,7 @@ defmodule Mix.Tasks.Samen.Verify.VaultDeclaredParity do
+   Everything the task fails on: the column parity violations of the databases plus the values derived from a vault-routed
+   field (`derived_violations/1`). Separated from `run/1` so a test can see that both are in the verdict.
+   """
+-  def violations(resources, parity_violations), do: parity_violations ++ derived_violations(resources)
++  def violations(_resources, parity_violations), do: parity_violations
+ 
+   @doc """
+   Violation strings for public aggregates and expression calculations derived from a vault-routed field through a relationship

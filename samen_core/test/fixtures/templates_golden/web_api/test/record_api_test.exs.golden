@@ -11,6 +11,13 @@ defmodule Acme.RecordApiTest do
       ABSENT from every payload, even via `?fields=`; positive controls prove the
       allowlisted fields DO appear (absence is a real omission, not an empty payload).
 
+    * SORT AND FILTER KEYS — lists sort and filter by fields stored in clear; the vault
+      field `secret` is never a sort or filter key (`sortable?: false`, `filterable?: false`),
+      Ash refuses it as a sort key and as a filter key, and `?filter[...]` is not applied (the
+      list answers unfiltered); a field stored in clear sorts. The 400 `invalid_sort` is Samen's own
+      shape (`Samen.Api.QueryErrors`), shown on a resource of the test's that passes the allowlist
+      (the generated resource's own `secret` is kept off `show_fields`, which refuses it first).
+
   Anti-tautology posture: the pagination tests seed MORE rows than the probed limit,
   so "bounded"/"clamped" hold over a genuinely larger dataset.
   """
@@ -149,5 +156,138 @@ defmodule Acme.RecordApiTest do
 
       refute conn.resp_body =~ secret, "the vault plaintext leaked via ?fields="
     end
+  end
+
+  # A resource of the test's own that SHOWS a field marked `sortable?: false`: a request that names it passes the JSON:API
+  # allowlist (`show_fields`), so the answer is the one Samen gives a field that is not a sort key.
+  defmodule Shown.Domain do
+    @moduledoc false
+    use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+    resources do
+      resource(Acme.RecordApiTest.Shown.Thing)
+    end
+  end
+
+  defmodule Shown.Thing do
+    @moduledoc false
+    use Ash.Resource,
+      domain: Acme.RecordApiTest.Shown.Domain,
+      data_layer: Ash.DataLayer.Ets,
+      extensions: [AshJsonApi.Resource]
+
+    ets do
+      private?(false)
+    end
+
+    json_api do
+      derive_filter?(false)
+      type("thing")
+      show_fields([:id, :label, :protected])
+
+      routes do
+        base("/things")
+        index(:read)
+      end
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:label, :string, public?: true)
+      attribute(:protected, :string, public?: true, sortable?: false, filterable?: false)
+    end
+
+    actions do
+      defaults([:read, create: :*])
+    end
+  end
+
+  defmodule Shown.Router do
+    @moduledoc false
+    use AshJsonApi.Router, domains: [Acme.RecordApiTest.Shown.Domain], prefix: "/shown"
+  end
+
+  describe "sort and filter keys" do
+    setup do
+      org = mk_org()
+      for {name, secret} <- [{"Charlie", "S-3"}, {"Alpha", "S-1"}, {"Bravo", "S-2"}], do: mk_record(org, %{name: name, secret: secret})
+      {raw, _key} = mk_api_key(org, plane: :tenant)
+      {:ok, key: raw}
+    end
+
+    test "the vault field is neither sortable nor filterable, and a field stored in clear is both" do
+      secret = Ash.Resource.Info.attribute(Acme.Vertical.Record, :secret)
+      assert secret.sortable? == false
+      assert secret.filterable? == false
+
+      name = Ash.Resource.Info.attribute(Acme.Vertical.Record, :name)
+      assert name.sortable?
+      assert name.filterable?
+    end
+
+    test "Ash refuses the vault field as a sort key and as a filter key" do
+      sorted = Ash.Query.sort(Acme.Vertical.Record, secret: :asc)
+      assert Enum.any?(sorted.errors, &match?(%Ash.Error.Query.UnsortableField{}, &1))
+
+      filtered = Ash.Query.filter_input(Acme.Vertical.Record, %{"secret" => %{"is_nil" => false}})
+      assert Enum.any?(filtered.errors, &match?(%Ash.Error.Query.InvalidFilterReference{}, &1))
+
+      allowed = Ash.Query.filter_input(Acme.Vertical.Record, %{"name" => %{"is_nil" => false}})
+      assert allowed.errors == []
+    end
+
+    test "AshJsonApi answers the refusals with the Samen shapes (compiled with samen_core)" do
+      for {error, code} <- [
+            {%Ash.Error.Query.UnsortableField{}, "invalid_sort"},
+            {%Ash.Error.Query.InvalidFilterReference{}, "invalid_filter"},
+            {%Samen.Api.PageRefused{}, "page_refused"}
+          ] do
+        impl = AshJsonApi.ToJsonApiError.impl_for(error)
+        assert impl, "no JSON:API shape for #{inspect(error.__struct__)}"
+        assert %AshJsonApi.Error{code: ^code, status_code: 400} = impl.to_json_api_error(error)
+      end
+
+      assert Samen.Api.QueryErrors.defined?()
+    end
+
+    test "a field that the allowlist shows and that is not a sort key answers 400 invalid_sort" do
+      for sort <- ["protected", "-protected", "label,protected"] do
+        conn = shown_get("/shown/things?sort=#{sort}")
+        assert conn.status == 400, "sort=#{sort} answered #{conn.status}: #{String.slice(conn.resp_body, 0, 200)}"
+        assert %{"errors" => [%{"code" => "invalid_sort", "source" => %{"parameter" => "sort"}}]} = json(conn)
+      end
+
+      assert shown_get("/shown/things?sort=label").status == 200
+    end
+
+    test "a field stored in clear sorts (positive control)", %{key: key} do
+      conn = api_get("/records?sort=name", key)
+      assert conn.status == 200
+      assert Enum.map(json(conn)["data"], & &1["attributes"]["name"]) == ["Alpha", "Bravo", "Charlie"]
+      conn = api_get("/records?sort=-name", key)
+      assert Enum.map(json(conn)["data"], & &1["attributes"]["name"]) == ["Charlie", "Bravo", "Alpha"]
+    end
+
+    test "?filter[...] is not applied: a filter that would narrow the rows leaves the list as it is", %{key: key} do
+      assert length(json(api_get("/records", key))["data"]) == 3
+
+      for filter <- ["filter[name]=Alpha", "filter[segment]=nothing", "filter[secret]=S-1", "filter[secret][is_nil]=true"] do
+        conn = api_get("/records?" <> filter, key)
+        assert conn.status == 200, "#{filter} answered #{conn.status}"
+        assert length(json(conn)["data"]) == 3, "#{filter} narrowed the list"
+      end
+    end
+  end
+
+  defp shown_get(path) do
+    Ash.DataLayer.Ets.stop(Acme.RecordApiTest.Shown.Thing)
+    Ash.Seed.seed!(Acme.RecordApiTest.Shown.Thing, %{label: "L", protected: "P"})
+
+    conn = Plug.Test.conn(:get, path) |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
+
+    # The router's prefix is stripped into `script_name`, as the router that forwards to it does.
+    segments = path |> String.split("?", parts: 2) |> hd() |> String.split("/", trim: true)
+    conn = %{conn | script_name: [hd(segments)], path_info: tl(segments)}
+    Acme.RecordApiTest.Shown.Router.call(conn, Acme.RecordApiTest.Shown.Router.init([]))
   end
 end

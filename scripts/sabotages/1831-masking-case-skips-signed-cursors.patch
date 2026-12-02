@@ -1,0 +1,20 @@
+# SABOTAGE: the cursor scan of Samen.MaskingCase stops decoding signed cursors, so a signed cursor holding 
+#   a vault-shaped value reads as clean
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/masking_case_cursors_test.exs
+# MUST_FAIL: a vault-shaped value in a signed cursor
+diff --git a/samen_core/lib/samen/masking_case.ex b/samen_core/lib/samen/masking_case.ex
+index 2c9c7a7e..69d1e78a 100644
+--- a/samen_core/lib/samen/masking_case.ex
++++ b/samen_core/lib/samen/masking_case.ex
+@@ -216,7 +216,7 @@ defmodule Samen.MaskingCase do
+ 
+   defp decode_cursor!(cursor) do
+     with {:ok, raw} <- Base.decode64(cursor),
+-         {:ok, values} <- decode_json_cursor(raw) || decode_signed_cursor(raw) do
++         {:ok, values} <- decode_json_cursor(raw) || {:ok, []} do
+       [values]
+     else
+       _ -> flunk("a pagination cursor decodes in neither the JSON nor the signed form")

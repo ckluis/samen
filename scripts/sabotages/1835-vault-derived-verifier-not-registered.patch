@@ -1,0 +1,23 @@
+# SABOTAGE: the vault-derived verifier is left out of the base extension, so a derivation through a 
+#   relationship is no longer reported while compiling; the relationship tests observe it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: when its field is vault-routed on the destination and a flag is missing
+diff --git a/samen_core/lib/samen/extension.ex b/samen_core/lib/samen/extension.ex
+index cb8ece44..87b579ad 100644
+--- a/samen_core/lib/samen/extension.ex
++++ b/samen_core/lib/samen/extension.ex
+@@ -197,10 +197,9 @@ defmodule Samen.Extension do
+       # layer (the TntBoundary precedent: a Spark verifier reliably aborts a
+       # `use Samen.Resource` build). Inert unless `embeddable` is non-empty AND names a
+       # 🔒 field, so it is a no-op for every existing resource.
+-      Samen.Verifiers.EmbeddableNoPii,
++      Samen.Verifiers.EmbeddableNoPii
+       # VaultDerivedUnsortable: a public aggregate or calculation derived from a vault-routed field THROUGH A RELATIONSHIP
+       # declares `sortable? false` and `filterable? false` (a warning here, a failed gate in `vault_declared_parity`); the
+       # references to the resource's own attributes are the transformer's build error.
+-      Samen.Verifiers.VaultDerivedUnsortable
+     ]
+ end

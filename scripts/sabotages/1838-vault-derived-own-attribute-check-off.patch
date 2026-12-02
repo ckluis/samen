@@ -1,0 +1,20 @@
+# SABOTAGE: the vault-derived walk finds nothing for a calculation over the resource's own attributes, so 
+#   the build is not stopped; the own-attribute compile test observes it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: unless it declares both flags
+diff --git a/samen_core/lib/samen/vault_derived.ex b/samen_core/lib/samen/vault_derived.ex
+index aa797bf4..8c6614f6 100644
+--- a/samen_core/lib/samen/vault_derived.ex
++++ b/samen_core/lib/samen/vault_derived.ex
+@@ -116,7 +116,7 @@ defmodule Samen.VaultDerived do
+     with {:ok, target} <- target(source, path) do
+       case derived_named(target, name) do
+         nil ->
+-          if vault_attribute?(target, name) and (trail != [] or mode == :own), do: name
++          if vault_attribute?(target, name) and trail != [], do: name
+ 
+         {_kind, entity} ->
+           key = {resource_key(target), entity.name}

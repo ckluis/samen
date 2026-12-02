@@ -148,4 +148,103 @@ defmodule Samen.MaskingCase do
 
     leaked_html
   end
+
+  @cursor_params ["page[after]", "page[before]"]
+
+  @doc """
+  Every vault-routed leaf found in the pagination cursors of a JSON:API `body` (a decoded map): a leaf that is a
+  `%Samen.Masked{}` or shaped like a vault token. `[]` means every cursor in the body's `links` is clean.
+
+  Both cursor formats are decoded here, independently of the framework's own cursor guard: the JSON form (base64 of a
+  JSON list) and the signed form (base64 of a 32-byte MAC followed by an Erlang term, read with `:safe`). A cursor
+  that decodes in neither form is not a clean cursor: the helper fails instead of passing over it.
+  """
+  def cursor_leaks(body) when is_map(body) do
+    body
+    |> link_urls()
+    |> Enum.flat_map(&cursors_in/1)
+    |> Enum.flat_map(&decode_cursor!/1)
+    |> Enum.flat_map(&leaves/1)
+    |> Enum.filter(&vault_leaf?/1)
+  end
+
+  @doc """
+  Refutation half for list pagination: no cursor linked from the JSON:API `body` carries a vault token or a
+  `%Samen.Masked{}` value. Returns the body.
+  """
+  def refute_token_in_cursors!(body) do
+    leaks = cursor_leaks(body)
+
+    assert leaks == [],
+           "a pagination cursor carries vault-routed values: #{length(leaks)} leaf(s) found"
+
+    body
+  end
+
+  @doc """
+  SABOTAGE twin of `refute_token_in_cursors!/1`: a body whose links are built from cursors that DO carry a vault
+  token IS detected, so the refutation above is not a tautology. Returns the body.
+  """
+  def assert_cursor_leak_detected!(leaking_body) do
+    assert cursor_leaks(leaking_body) != [],
+           "the sabotage body was expected to carry a vault token in a cursor (proving the cursor scan is " <>
+             "refutable), but none was found — the sabotage is vacuous"
+
+    leaking_body
+  end
+
+  defp link_urls(term) when is_map(term) do
+    Enum.flat_map(term, fn
+      {"links", %{} = links} -> Enum.flat_map(links, fn {_name, link} -> link_url(link) end) ++ link_urls(links)
+      {_key, value} -> link_urls(value)
+    end)
+  end
+
+  defp link_urls(term) when is_list(term), do: Enum.flat_map(term, &link_urls/1)
+  defp link_urls(_term), do: []
+
+  defp link_url(url) when is_binary(url), do: [url]
+  defp link_url(%{"href" => url}) when is_binary(url), do: [url]
+  defp link_url(_other), do: []
+
+  defp cursors_in(url) do
+    case URI.parse(url).query do
+      nil -> []
+      query -> query |> URI.decode_query() |> Enum.filter(fn {k, _v} -> k in @cursor_params end) |> Enum.map(&elem(&1, 1))
+    end
+  end
+
+  defp decode_cursor!(cursor) do
+    with {:ok, raw} <- Base.decode64(cursor),
+         {:ok, values} <- decode_json_cursor(raw) || decode_signed_cursor(raw) do
+      [values]
+    else
+      _ -> flunk("a pagination cursor decodes in neither the JSON nor the signed form")
+    end
+  end
+
+  defp decode_json_cursor(<<"[", _::binary>> = raw) do
+    case Jason.decode(raw) do
+      {:ok, values} when is_list(values) -> {:ok, values}
+      _ -> nil
+    end
+  end
+
+  defp decode_json_cursor(_raw), do: nil
+
+  defp decode_signed_cursor(<<_mac::binary-size(32), term::binary>>) do
+    {:ok, :erlang.binary_to_term(term, [:safe])}
+  rescue
+    ArgumentError -> :error
+  end
+
+  defp decode_signed_cursor(_raw), do: :error
+
+  defp leaves(value) when is_list(value), do: Enum.flat_map(value, &leaves/1)
+  defp leaves(value) when is_map(value) and not is_struct(value), do: value |> Map.values() |> Enum.flat_map(&leaves/1)
+  defp leaves(value) when is_tuple(value), do: value |> Tuple.to_list() |> Enum.flat_map(&leaves/1)
+  defp leaves(value), do: [value]
+
+  defp vault_leaf?(%Masked{}), do: true
+  defp vault_leaf?(value), do: Samen.Vault.token?(value)
 end

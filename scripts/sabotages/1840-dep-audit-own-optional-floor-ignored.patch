@@ -1,0 +1,20 @@
+# SABOTAGE: scripts/dep_audit.py does not count a project's own optional requirement as a floor for its own 
+#   lockfile; the optional-floor cases of DEPAUDITFLOORS observe it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 15974cdb..b0cc8316 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -523,7 +523,7 @@ def floor_problems(projects, locked, data):
+                 if override:
+                     reqs = override
+                 else:
+-                    reqs = [e for e in mine if e["own_counts"]] + [e for ds in inherited for e in ds
++                    reqs = [e for e in mine if e["counts"]] + [e for ds in inherited for e in ds
+                                                                 if e["name"] == pkg and e["req"] is not None and e["counts"]
+                                                                 and not e["override"]]
+                 lo = max([lower_bound(e["req"]) for e in reqs], default=(0, 0, 0))

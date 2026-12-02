@@ -420,6 +420,7 @@
       "vcv": "SamenCore.Support.Versioning.Contact.Version",
       "sls": "SamenCore.Support.SalesOpsFixture.Lead",
       "sat": "SamenCore.Support.AutomationFixture.Target",
+      "vdu": "SamenCore.Support.VaultDerivedFixture.Subject",
       "atn": "Samen.AI.Agent.Turn",
       "sfe": "SamenCore.Support.FleetFixture.EnrollmentToken"
     },

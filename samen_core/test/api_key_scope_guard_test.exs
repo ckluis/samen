@@ -33,8 +33,9 @@ defmodule Samen.ApiKeyScopeGuardTest do
     end
   end
 
-  # The scope policy a JSON:API resource carries, written out (this app has no ash_json_api, so the transformer that
-  # injects it does not run here); `Samen.ApiKeyScopeGuard.guarded?/1` reads its shape.
+  # The scope policy a JSON:API resource carries, written out: this fixture does not carry the AshJsonApi extension, so the
+  # transformer that injects the policy does not run on it (the injected policy of real JSON:API resources is checked in
+  # demo and driftwood); `Samen.ApiKeyScopeGuard.guarded?/1` reads its shape.
   defmodule Guarded.Crm do
     use Ash.Domain, validate_config_inclusion?: false
     resources do

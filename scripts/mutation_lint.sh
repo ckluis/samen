@@ -13,6 +13,9 @@
 #     · a row that is not exactly 3 tab-separated fields
 #     · a target file that does not exist, or does not parse
 #     · an app directory that does not exist
+#     · an app that a mutation job on Actions does not fetch: the app is not in the `actions_dirs` of every
+#       ci/steps.conf step that runs `scripts/mutate.sh` over the rows (mutation_changed, mutation_watchlist), so the
+#       owning suite has no deps there and reads RED before any mutation — a row that passes here and fails on Actions
 #     · an owning test file that does not exist — the single most dangerous typo
 #       here, because `mix test <missing file>` fails, which the harness would read
 #       as "the baseline is red" (loud) or, worse, a runner that skips it reads as
@@ -43,7 +46,7 @@
 #       what makes the ledger safe to have at all: an exemption cannot outlive the
 #       code it was written about.
 #
-# Usage: scripts/mutation_lint.sh [--targets <file>] [--ledger <file>]
+# Usage: scripts/mutation_lint.sh [--targets <file>] [--ledger <file>] [--steps <file>]
 # Exit:  0 all clean · 1 one or more refusals · 2 usage
 set -uo pipefail
 
@@ -52,6 +55,7 @@ ENGINE="$REPO_ROOT/scripts/mutation/mutate.exs"
 TARGETS_FILE="$REPO_ROOT/scripts/mutation/targets.tsv"
 LEDGER_FILE="$REPO_ROOT/scripts/mutation/ledger.tsv"
 RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"
+STEPS_FILE="$REPO_ROOT/ci/steps.conf"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/samen_mutation_lint.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
@@ -64,6 +68,8 @@ while [[ $# -gt 0 ]]; do
                [[ -n "${RATES_GIVEN:-}" ]] || RATES_FILE="" ;;
     --ledger)  shift; [[ $# -gt 0 ]] || { echo "mutation_lint.sh: --ledger requires a file" >&2; exit 2; }
                LEDGER_FILE="$1"; shift ;;
+    --steps)   shift; [[ $# -gt 0 ]] || { echo "mutation_lint.sh: --steps requires a file" >&2; exit 2; }
+               STEPS_FILE="$1"; shift ;;
     --rates)   shift; [[ $# -gt 0 ]] || { echo "mutation_lint.sh: --rates requires a file" >&2; exit 2; }
                RATES_FILE="$1"; RATES_GIVEN=1; shift ;;
     *) echo "mutation_lint.sh: unknown flag: $1" >&2; exit 2 ;;
@@ -77,6 +83,17 @@ data_rows() { grep -v '^[[:space:]]*#' "$1" 2>/dev/null | grep -v '^[[:space:]]*
 
 # ── targets.tsv ──────────────────────────────────────────────────────────────
 [[ -f "$TARGETS_FILE" ]] || { echo "MUTATION LINT: FAILED — no targets file at $TARGETS_FILE"; exit 1; }
+
+# The apps the mutation jobs fetch on Actions: the `actions_dirs` of every step whose cmd runs scripts/mutate.sh over the
+# rows. Read from the manifest, never listed here. One line per step: "<step> <dir> <dir> …".
+[[ -f "$STEPS_FILE" ]] || { echo "MUTATION LINT: FAILED — no step manifest at $STEPS_FILE"; exit 1; }
+MUT_STEP_DIRS="$(awk '
+  function flush() { if (id != "" && runs) print id, dirs; }
+  /^\[step [^]]+\][[:space:]]*$/ { flush(); id = $2; sub(/\]$/, "", id); runs = 0; dirs = ""; next }
+  /^cmd[[:space:]]*=/ && /scripts\/mutate\.sh/ { runs = 1 }
+  /^actions_dirs[[:space:]]*=/ { sub(/^actions_dirs[[:space:]]*=[[:space:]]*/, ""); dirs = $0 }
+  END { flush() }' "$STEPS_FILE")"
+[[ -n "$MUT_STEP_DIRS" ]] || refuse "$STEPS_FILE: no step runs scripts/mutate.sh, so no Actions job can run a watch-list row"
 
 targets_total=0
 SITES_CACHE="$WORK/sites_all"
@@ -110,6 +127,14 @@ while IFS= read -r row; do
     refuse "$relpath: app directory does not exist: $app"
     continue
   fi
+
+  while IFS= read -r sline; do
+    step="${sline%% *}"
+    case " ${sline#* } " in
+      *" $app "*) ;;
+      *) refuse "$relpath: app $app is not in the actions_dirs of step $step in $(basename "$STEPS_FILE") — the Actions job never fetches its deps, so the owning suite reads RED before any mutation; add $app to that step's actions_dirs" ;;
+    esac
+  done <<<"$MUT_STEP_DIRS"
 
   for tf in $tests; do
     [[ -f "$REPO_ROOT/$app/$tf" ]] \

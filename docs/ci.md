@@ -354,7 +354,7 @@ same file survives its owning tests. `scripts/mutate.sh` (default: the tier-1 wa
 (`scripts/mutation/mutate.exs`: EQ, REL, BOOLOP, BOOLLIT), each run against only that target's owning
 tests = DECLARED (`targets.tsv`, sabotage `TEST_FILES`) ∪ DERIVED (test files in the target's app whose AST names
 one of the target's modules — aliases expanded, exact names, never a submodule — or carrying `# MUTATION_OWNS:
-<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). Flags
+<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
 (repeating one is an error, different ones intersect):
 `--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
@@ -433,8 +433,8 @@ replace the key file after checking it against a current Hex archive, and recapt
 A floor check runs in the same pass: for every package that has any advisory in the registry, or a release retired for security,
 and is locked by a project that ships (the spikes are exempt), the requirements that reach that project must keep it at or above the
 first non-retired release after the last such release. Reaching a project means: the project's own requirement (an `override: true`
-requirement replaces all others), or one of samen_core's, or samen_web's when the project has a dep tuple for it, that is not limited
-by `only:`, `targets:` or `optional: true`. A requirement the check cannot bound (a bare version, `!=`) is a failure line for that
+requirement replaces all others; an `optional: true` one counts, for that project's own lockfile only), or one of samen_core's, or
+samen_web's when the project has a dep tuple for it, that is not limited by `only:`, `targets:` or `optional: true`. A requirement the check cannot bound (a bare version, `!=`) is a failure line for that
 project. It found `ecto`, `decimal`, `ymlr`, `hpax`, `mint`, `req` and `ash_phoenix` without such a floor; they have one now.
 
 Why not `mix hex.audit`: it loads the project, so it needs every dependency on disk, and with Hex 2.5.x and earlier it fails open: with

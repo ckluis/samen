@@ -1,0 +1,27 @@
+# SABOTAGE: the unfilterable-field refusal has no JSON:API shape compiled, so a vault-routed filter key no 
+#   longer answers 400 invalid_filter
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_vault_sort_filter_test.exs
+# MUST_FAIL: the unfilterable-field refusal has the Samen shape
+# MUST_FAIL: a vault-routed field in a filter is refused as invalid_filter, naming neither field nor value
+diff --git a/samen_core/lib/samen/api/query_errors.ex b/samen_core/lib/samen/api/query_errors.ex
+index 58f8999f..868c4e99 100644
+--- a/samen_core/lib/samen/api/query_errors.ex
++++ b/samen_core/lib/samen/api/query_errors.ex
+@@ -68,14 +68,6 @@ defmodule Samen.Api.QueryErrors do
+       end
+     end
+ 
+-    defimpl AshJsonApi.ToJsonApiError, for: Ash.Error.Query.InvalidFilterReference do
+-      @moduledoc false
+-      def to_json_api_error(_error) do
+-        {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(Ash.Error.Query.InvalidFilterReference)
+-        Samen.Api.QueryErrors.answer(code, title, detail, parameter)
+-      end
+-    end
+-
+     defimpl AshJsonApi.ToJsonApiError, for: Samen.Api.PageRefused do
+       @moduledoc false
+       def to_json_api_error(_error) do

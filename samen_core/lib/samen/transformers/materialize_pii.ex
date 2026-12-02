@@ -146,6 +146,10 @@ defmodule Samen.Transformers.MaterializePii do
       public?: true,
       writable?: true,
       sensitive?: true,
+      # Lists sort and filter by fields stored in clear: a vault-routed field appears in responses but is
+      # never a sort or filter key (Ash refuses it everywhere a sort or filter is built).
+      sortable?: false,
+      filterable?: false,
       description: pii_attr.description,
       constraints: []
     }

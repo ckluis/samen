@@ -31,15 +31,15 @@ defmodule Samen.Webhook.PayloadTest do
   bag, `org_id`, `inserted_at`, `updated_at`, and any plaintext-at-rest column — is
   ABSENT by omission.
 
-  `show_fields` is resolved via `AshJsonApi.Resource.Info` — an OPTIONAL dep that only
-  host apps (e.g. `demo`) carry, NOT `samen_core`. So the full show_fields red paths
-  (a public non-PII field absent, the `custom` bag absent, an allowlisted field
-  present, masked PII per plane) run against real Ash resources in
-  `demo/test/webhook_payload_allowlist_test.exs`.
+  `show_fields` is resolved via `AshJsonApi.Resource.Info`, an OPTIONAL dependency of samen_core: samen_core's own build has it
+  (and a host that mounts a JSON:API has it), a host without a JSON:API does not. The full show_fields red paths (a public
+  non-PII field absent, the `custom` bag absent, an allowlisted field present, masked PII per plane) run against real Ash
+  resources in `demo/test/webhook_payload_allowlist_test.exs`. The branch for a build WITHOUT AshJsonApi is reached in
+  samen_web's build, in `samen_web/test/samen/web/webhook_payload_without_json_api_test.exs`.
 
-  Here in samen_core (no AshJsonApi loaded) the allowlist is always empty, so these
-  tests exercise the FAIL-CLOSED path — with no `show_fields`, NOTHING is
-  auto-published — plus the encode + Masked-encoder helpers that are host-independent.
+  Here in samen_core the resources under test are not Ash resources with a JSON:API block, so the allowlist is always empty:
+  these tests exercise the FAIL-CLOSED path (with no `show_fields`, NOTHING is auto-published) plus the encode +
+  Masked-encoder helpers that are host-independent.
   """
   use ExUnit.Case, async: true
 
@@ -59,10 +59,10 @@ defmodule Samen.Webhook.PayloadTest do
     end
   end
 
-  describe "FAIL-CLOSED — no show_fields allowlist (samen_core: no AshJsonApi) → empty data" do
+  describe "FAIL-CLOSED — no show_fields allowlist (a resource with no JSON:API block) → empty data" do
     test "public fields are NOT auto-published without an allowlist" do
       # Every attribute here is public?: true. With no resolvable `show_fields`
-      # (AshJsonApi absent in samen_core), the opt-in allowlist is empty, so the
+      # (a resource with no JSON:API block), the opt-in allowlist is empty, so the
       # data map is EMPTY — nothing is auto-published. This is the inverse of the
       # old opt-OUT-by-pattern behavior Gate-3 F3.6 flagged.
       record = %{
