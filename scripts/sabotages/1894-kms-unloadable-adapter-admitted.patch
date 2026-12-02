@@ -1,0 +1,20 @@
+# SABOTAGE: Admits a configured adapter module that cannot be loaded; the named test observes the boot 
+#   guard refusing it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: a configured adapter that cannot be loaded is refused in production
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index a0126d82..18c95971 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -196,7 +196,7 @@ defmodule Samen.Kms do
+ 
+   defp readiness(adapter, opts) do
+     cond do
+-      not Code.ensure_loaded?(adapter) ->
++      false ->
+         {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} cannot be loaded."}
+ 
+       function_exported?(adapter, :prod_readiness, 1) ->

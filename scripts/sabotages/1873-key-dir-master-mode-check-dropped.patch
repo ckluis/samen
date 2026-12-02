@@ -1,0 +1,19 @@
+# SABOTAGE: Drops the master.key mode check; the named test observes a master.key open to group or others 
+#   being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: master.key open to group or others is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index bdde8433..5ddc2ead 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -348,7 +348,6 @@ defmodule Samen.Kms.KeyDir do
+     with {:ok, stat} <- master_stat(real, path),
+          :ok <- regular(stat, path),
+          :ok <- owned(stat, uid, :master_wrong_owner, "file", path),
+-         :ok <- closed(stat, :master_too_open, "file", path, "0600"),
+          :ok <- sized(stat, real, path) do
+       unwraps(real, path, File.read!(path))
+     end

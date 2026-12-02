@@ -1,0 +1,22 @@
+# SABOTAGE: Reads the real uid instead of the effective uid from the process status; the named test 
+#   observes the effective uid being used.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: the process user is the effective uid of the process status, else id -u, else unknown
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index bdde8433..e11d33cb 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -285,8 +285,8 @@ defmodule Samen.Kms.KeyDir do
+   @spec process_uid(keyword()) :: {:ok, non_neg_integer()} | :unknown
+   def process_uid(opts \\ []) do
+     with {:ok, text} <- File.read(Keyword.get(opts, :proc_status, "/proc/self/status")),
+-         [_, _real, effective] <- Regex.run(~r/^Uid:\s+(\d+)\s+(\d+)/m, text) do
+-      {:ok, String.to_integer(effective)}
++         [_, real, _effective] <- Regex.run(~r/^Uid:\s+(\d+)\s+(\d+)/m, text) do
++      {:ok, String.to_integer(real)}
+     else
+       _ -> id_uid(Keyword.get(opts, :id_command, "/usr/bin/id"))
+     end

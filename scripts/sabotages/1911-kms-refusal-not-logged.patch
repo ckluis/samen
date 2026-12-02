@@ -1,0 +1,19 @@
+# SABOTAGE: Raises the boot refusal without writing it to the log first; the named test observes the full 
+#   text in the log.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: no directory configured is refused with the variable and the create command
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index a0126d82..baa710b9 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -187,7 +187,6 @@ defmodule Samen.Kms do
+   # The refusal is written to the log in full before it is raised, so a release that fails to start shows readable
+   # lines, not an escaped one-line exit reason.
+   defp refuse_boot!(text) do
+-    Logger.error(text)
+     raise text
+   end
+ 

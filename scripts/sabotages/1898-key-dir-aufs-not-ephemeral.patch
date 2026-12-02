@@ -1,0 +1,20 @@
+# SABOTAGE: Removes aufs from the ephemeral mount types; the named test observes a key directory on aufs 
+#   being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: tmpfs, ramfs, overlay and aufs mounts are refused; ext4 and xfs are accepted
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index bdde8433..eb6d2835 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Kms.KeyDir do
+   @type result :: {:ok, String.t()} | {:error, rule(), String.t()}
+ 
+   @max_hops 40
+-  @ephemeral_fs ~w(tmpfs ramfs overlay aufs)
++  @ephemeral_fs ~w(tmpfs ramfs overlay)
+   @fixed_temp_roots ["/tmp", "/var/tmp", "/dev/shm"]
+   # iv(12) <> tag(16) <> a 32-byte DEK (`Samen.Kms.Crypto.wrap/2`)
+   @wrapped_bytes 60

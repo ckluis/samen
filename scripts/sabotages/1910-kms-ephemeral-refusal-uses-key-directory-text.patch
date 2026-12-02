@@ -1,0 +1,20 @@
+# SABOTAGE: Gives the in-memory refusal the key-directory instructions instead of the adapter setting; the 
+#   named test observes the adapter instruction.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: the in-memory adapter is refused in production and admitted elsewhere
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index a0126d82..55d6c7eb 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -221,7 +221,7 @@ defmodule Samen.Kms do
+   @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
+                           "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
+ 
+-  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter],
++  defp refusal(rule, message) when rule in [:invalid_adapter],
+     do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
+ 
+   defp refusal(rule, message) do

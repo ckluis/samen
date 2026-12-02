@@ -1,0 +1,20 @@
+# SABOTAGE: Checks the pinned path instead of the configuration on a second readiness check; the named test 
+#   observes the second check reading the configuration.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: a second readiness check reads the configuration again and is not satisfied by the pin
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index b72098ea..9bd36e29 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -84,7 +84,7 @@ defmodule Samen.Kms.FileBacked do
+   """
+   @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
+   def prod_readiness(opts \\ []) do
+-    case KeyDir.check(configured_key_dir(), opts) do
++    case KeyDir.check(prod_dir(), opts) do
+       {:ok, verified} ->
+         :persistent_term.put(@verified_key, verified)
+         :ok

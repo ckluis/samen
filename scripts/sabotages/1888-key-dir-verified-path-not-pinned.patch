@@ -1,0 +1,19 @@
+# SABOTAGE: Stops pinning the verified key directory; the named test observes the verified path being the 
+#   one used afterwards.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: in production the verified path is pinned and then used
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index b72098ea..d9a476a4 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -86,7 +86,6 @@ defmodule Samen.Kms.FileBacked do
+   def prod_readiness(opts \\ []) do
+     case KeyDir.check(configured_key_dir(), opts) do
+       {:ok, verified} ->
+-        :persistent_term.put(@verified_key, verified)
+         :ok
+ 
+       error ->
