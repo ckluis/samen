@@ -563,6 +563,7 @@ defmodule Samen.KmsKeyDirTest do
       log = capture_log(fn -> assert {:ok, _} = check(dir) end)
       assert log =~ "1 wrapped key file(s)"
       assert log =~ "sys:bidx.dek"
+      refute log =~ "more)"
 
       # a short file next to a well-formed key that opens
       File.write!(Path.join(subjects(dir), "short.dek"), "not a wrapped key")
