@@ -1,0 +1,20 @@
+# SABOTAGE: Leaves sys:bidx.dek out of the sample; the named test observes it being sampled among many 
+#   other keys.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: sys:bidx.dek is always sampled, even among many other well-formed keys
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..0ea09136 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -472,7 +472,7 @@ defmodule Samen.Kms.KeyDir do
+     with {:ok, keys} <- wrapped_keys_or_refusal(real) do
+       {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
+       {scanned, malformed_names, examined} = scan(real, others)
+-      sample = bidx ++ scanned
++      sample = scanned
+ 
+       {well_formed, unreadable} =
+         sample

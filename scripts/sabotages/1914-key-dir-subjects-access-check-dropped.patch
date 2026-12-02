@@ -1,0 +1,19 @@
+# SABOTAGE: Drops the owner-access check on subjects/; the named test observes subjects/ modes 0300, 0100, 
+#   0000 and 0500 being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a subjects/ the owner cannot list, write and search is refused, whatever else is wrong
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..76fef546 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -372,7 +372,6 @@ defmodule Samen.Kms.KeyDir do
+     case File.lstat(path) do
+       {:ok, %File.Stat{type: :directory} = stat} ->
+         with :ok <- closed(stat, :subjects_too_open, "subjects/ directory", path, "0700"),
+-             :ok <- accessible(stat, :subjects_not_accessible, "subjects/ directory", path),
+              {:ok, _entries} <- list_subjects(path, stat) do
+           :ok
+         end

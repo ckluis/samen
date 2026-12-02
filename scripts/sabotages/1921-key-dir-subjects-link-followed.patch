@@ -1,0 +1,20 @@
+# SABOTAGE: Follows a symbolic link in place of subjects/ instead of refusing it; the named test observes 
+#   the link being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a symbolic link in place of subjects/ is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..9e0d3706 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -369,7 +369,7 @@ defmodule Samen.Kms.KeyDir do
+   defp check_subjects(real) do
+     path = Path.join(real, "subjects")
+ 
+-    case File.lstat(path) do
++    case File.stat(path) do
+       {:ok, %File.Stat{type: :directory} = stat} ->
+         with :ok <- closed(stat, :subjects_too_open, "subjects/ directory", path, "0700"),
+              :ok <- accessible(stat, :subjects_not_accessible, "subjects/ directory", path),

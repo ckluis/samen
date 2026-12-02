@@ -1,0 +1,19 @@
+# SABOTAGE: Names every malformed file in the warning; the named test observes the named list being bounded.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: the named list is bounded and the log says how many entries were examined
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..07bbf29a 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -536,7 +536,7 @@ defmodule Samen.Kms.KeyDir do
+   defp report_malformed([], _examined), do: :ok
+ 
+   defp report_malformed(names, examined) do
+-    shown = Enum.take(names, @named_malformed)
++    shown = names
+     more = length(names) - length(shown)
+ 
+     Logger.warning(

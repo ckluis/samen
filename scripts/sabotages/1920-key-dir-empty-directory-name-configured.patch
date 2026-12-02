@@ -1,0 +1,20 @@
+# SABOTAGE: Accepts an empty directory name as configured; the named test observes an empty name being 
+#   refused as not configured.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: an unset or empty directory is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..a5bb629a 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Kms.KeyDir do
+     end
+   end
+ 
+-  defp configured(dir) when is_binary(dir) and dir != "", do: :ok
++  defp configured(dir) when is_binary(dir), do: :ok
+ 
+   defp configured(_),
+     do: refuse(:not_configured, "No key directory is configured. Set SAMEN_KMS_KEY_DIR to an absolute path.")

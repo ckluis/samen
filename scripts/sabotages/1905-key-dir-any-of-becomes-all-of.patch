@@ -1,0 +1,20 @@
+# SABOTAGE: Requires every well-formed sampled key to open instead of one; the named test observes one 
+#   opening key being enough.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: one sampled key that opens is enough: the check passes when any well-formed sampled key opens
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..f0b34870 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -484,7 +484,7 @@ defmodule Samen.Kms.KeyDir do
+ 
+       cond do
+         well_formed == [] -> :ok
+-        Enum.any?(well_formed, fn {:ok, _name, wrapped} -> match?({:ok, _}, Crypto.unwrap(master, wrapped)) end) -> :ok
++        Enum.all?(well_formed, fn {:ok, _name, wrapped} -> match?({:ok, _}, Crypto.unwrap(master, wrapped)) end) -> :ok
+         true -> refuse(:master_mismatch, "No sampled wrapped key in subjects/ opens under #{path}: restore the master.key that belongs to this subjects/ from your backup.")
+       end
+     end

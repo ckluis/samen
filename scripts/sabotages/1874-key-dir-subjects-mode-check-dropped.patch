@@ -1,0 +1,21 @@
+# SABOTAGE: Drops the subjects/ mode check; the named test observes a subjects/ directory open to group or 
+#   others being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a subjects/ open to group or others is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..c34cd84f 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -371,8 +371,7 @@ defmodule Samen.Kms.KeyDir do
+ 
+     case File.lstat(path) do
+       {:ok, %File.Stat{type: :directory} = stat} ->
+-        with :ok <- closed(stat, :subjects_too_open, "subjects/ directory", path, "0700"),
+-             :ok <- accessible(stat, :subjects_not_accessible, "subjects/ directory", path),
++        with :ok <- accessible(stat, :subjects_not_accessible, "subjects/ directory", path),
+              {:ok, _entries} <- list_subjects(path, stat) do
+           :ok
+         end

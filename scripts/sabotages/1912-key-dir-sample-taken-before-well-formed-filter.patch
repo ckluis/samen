@@ -1,0 +1,20 @@
+# SABOTAGE: Takes the sample from the first names before keeping only well-formed ones; the named test 
+#   observes malformed files not using up the sample.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: malformed files do not use up the sample: well-formed keys are still judged
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..d7b3438a 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -471,7 +471,7 @@ defmodule Samen.Kms.KeyDir do
+   defp unwraps(real, path, master) do
+     with {:ok, keys} <- wrapped_keys_or_refusal(real) do
+       {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
+-      {scanned, malformed_names, examined} = scan(real, others)
++      {scanned, malformed_names, examined} = scan(real, Enum.take(others, @sample_others))
+       sample = bidx ++ scanned
+ 
+       {well_formed, unreadable} =

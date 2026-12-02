@@ -1,0 +1,20 @@
+# SABOTAGE: Drops the restore-from-backup advice when the directory holds wrapped keys; the named test 
+#   observes that advice.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a missing master.key is refused; the message says to restore from backup when wrapped keys exist
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..61925851 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -426,7 +426,7 @@ defmodule Samen.Kms.KeyDir do
+ 
+       {:error, _} ->
+         case wrapped_keys(real) do
+-          {:ok, []} ->
++          {:ok, _} ->
+             refuse(:master_missing, "The key directory #{real} has no master.key.")
+ 
+           {:ok, keys} ->

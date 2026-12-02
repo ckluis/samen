@@ -1,0 +1,25 @@
+# SABOTAGE: Accepts a key directory when the process user cannot be determined; the named test observes 
+#   that case being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: an unknown process user is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..d8eeeb62 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -246,12 +246,7 @@ defmodule Samen.Kms.KeyDir do
+   end
+ 
+   defp owned(_stat, :unknown, _rule, _what, _path),
+-    do:
+-      refuse(
+-        :owner_unknown,
+-        "The user the app runs as could not be determined: neither the Uid line of /proc/self/status nor " <>
+-          "`/usr/bin/id -u` answered. Make one of them available to the app's user."
+-      )
++    do: :ok
+ 
+   defp owned(%File.Stat{uid: uid}, uid, _rule, _what, _path) when is_integer(uid), do: :ok
+ 

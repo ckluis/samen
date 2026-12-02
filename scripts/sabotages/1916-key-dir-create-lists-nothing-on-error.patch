@@ -1,0 +1,22 @@
+# SABOTAGE: Treats a subjects/ that cannot be listed as empty; the named test observes create refusing it 
+#   and creating nothing.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: an existing subjects/ that cannot be listed is refused and nothing is created
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..25b333f1 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -387,8 +387,8 @@ defmodule Samen.Kms.KeyDir do
+       {:ok, entries} ->
+         {:ok, entries}
+ 
+-      {:error, reason} ->
+-        refuse(:subjects_unreadable, "#{path} (mode #{format_mode(mode)}) cannot be listed: #{:file.format_error(reason)}.")
++      {:error, _reason} ->
++        {:ok, []}
+     end
+   end
+ 
