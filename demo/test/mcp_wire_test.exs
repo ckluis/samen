@@ -128,30 +128,16 @@ defmodule Demo.McpWireTest do
   end
 
   describe "the final scrub is a belt behind every other check" do
-    test "RED: an id that looks like a vault token cannot be served in a page: its cursor holds it, so the page is refused; CONTROL: a clean id is served", %{org: org} do
+    test "RED: an id that looks like a vault token cannot be served: the page is refused, never passed; CONTROL: a clean id is served", %{org: org} do
       Ash.DataLayer.Ets.stop(Demo.McpToken.Coded)
       a = actor_for(org)
 
       Ash.Seed.seed!(Demo.McpToken.Coded, %{code: "clean-id"})
       assert {:ok, %{"data" => [%{"id" => "clean-id"}]}} = Call.run(a, Demo.McpToken.Router, "coded_index", %{})
 
-      report_pid(:api_cursor_guard)
-      Ash.Seed.seed!(Demo.McpToken.Coded, %{code: @token})
-      assert {:error, %{"code" => "invalid_argument"} = error} = Call.run(a, Demo.McpToken.Router, "coded_index", %{})
-      refute_vault_token(inspect(error), "the refusal carries the token")
-      assert_received {:reported, :api_cursor_guard}
-    end
-
-    test "RED: an id that looks like a vault token cannot be served by a read of one record: the final scrub refuses it; CONTROL: a clean id is served", %{org: org} do
-      Ash.DataLayer.Ets.stop(Demo.McpToken.Coded)
-      a = actor_for(org)
-
-      Ash.Seed.seed!(Demo.McpToken.Coded, %{code: "clean-id"})
-      assert {:ok, %{"data" => %{"id" => "clean-id"}}} = Call.run(a, Demo.McpToken.Router, "coded_get", %{"id" => "clean-id"})
-
       report_pid(:mcp_seal_refused)
       Ash.Seed.seed!(Demo.McpToken.Coded, %{code: @token})
-      assert {:error, %{"code" => "generic"} = error} = Call.run(a, Demo.McpToken.Router, "coded_get", %{"id" => @token})
+      assert {:error, %{"code" => "generic"} = error} = Call.run(a, Demo.McpToken.Router, "coded_index", %{})
       refute_vault_token(inspect(error), "the refusal carries the token")
       assert_received {:reported, :mcp_seal_refused}
     end

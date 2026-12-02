@@ -5,18 +5,26 @@ defmodule Samen.Api.CursorGuard do
 
   Lists sort and filter by fields stored in clear, and a vault-routed field is never a sort key (`sortable?: false` on the
   attribute, set by `Samen.Transformers.MaterializePii`). That is the control. This is a check of the VALUE, a different
-  kind of check: no cursor on a page holds a `%Samen.Masked{}` or a string shaped like a vault token
-  (`Samen.Vault.token?/1`, the exact `"vt_"` + 32 lowercase hex grammar, not the bare prefix).
+  kind of check, made on the page the read produced:
+
+    * a `%Samen.Masked{}` at any depth of a cursor value (a list, a tuple, a map value or key, another struct) is refused;
+    * a string in the exact vault-token grammar (`Samen.Vault.token?/1`, `"vt_"` + 32 lowercase hex, not the bare prefix)
+      is refused at a position of the sort that is not a stored attribute without vault routing: a calculation, an
+      aggregate, a vault-routed attribute or a field the resource does not know. At a stored attribute or a primary key a
+      raw string is plaintext, an ordinary value like any other.
 
   Both cursor formats are read. With `config :ash, :keyset_signing_secret` set the cursor is base64 of a 32-byte MAC
-  followed by an Erlang term (read here with `:safe`); without it, base64 of a JSON list. A cursor that decodes in
-  neither form cannot be shown clean and is refused.
+  followed by an Erlang term (read here with `:safe`); without it, base64 of a JSON list. The values of a cursor are
+  aligned, by position, with the sort of the query the page was read with, which already ends in the stable primary-key
+  tail Ash appends for pagination. A cursor that cannot be aligned (a different number of values than the sort has) or that
+  decodes in neither format cannot be shown clean and is refused.
 
-  A page that fails the check answers `Ash.Error.Query.UnsortableField` (a 400 `invalid_sort` on the API) and is reported
-  through `Samen.Observability.Failure`, which records the operation and the error module and never a value.
+  A refused page answers `Samen.Api.PageRefused` (a 400 `page_refused` on the API) and is reported through
+  `Samen.Observability.Failure`, which records the operation and the error module and never a value.
   """
   use Ash.Resource.Preparation
 
+  alias Samen.Api.PageRefused
   alias Samen.Masked
 
   @mac_bytes 32
@@ -26,8 +34,8 @@ defmodule Samen.Api.CursorGuard do
 
   @impl true
   def prepare(query, _opts, context) do
-    Ash.Query.after_action(query, fn _query, records ->
-      case check(records) do
+    Ash.Query.after_action(query, fn query, records ->
+      case check(query, records) do
         :ok ->
           {:ok, records}
 
@@ -39,35 +47,55 @@ defmodule Samen.Api.CursorGuard do
   end
 
   @doc """
-  `:ok` when no record's keyset holds a vault-routed value, else `{:error, error}` (an `Ash.Error.Query.UnsortableField`
-  that names no field and no value). A keyset that cannot be read in either format cannot be shown clean, so it is
-  refused too.
+  `:ok` when no record's cursor holds a value the rule above refuses, else `{:error, %Samen.Api.PageRefused{}}`.
+  `query` is the query the page was read with (its `sort` is what the cursors are aligned to).
   """
-  @spec check([struct()]) :: :ok | {:error, Exception.t()}
-  def check(records) when is_list(records) do
-    if Enum.any?(records, &leaks?/1) do
-      {:error, Ash.Error.Query.UnsortableField.exception(field: :keyset, resource: resource_of(records))}
-    else
+  @spec check(Ash.Query.t(), [struct()]) :: :ok | {:error, Exception.t()}
+  def check(%{resource: resource, sort: sort}, records) when is_list(records) do
+    positions = Enum.map(List.wrap(sort), &position(resource, &1))
+
+    if Enum.all?(records, &clean?(&1, positions)) do
       :ok
+    else
+      {:error, PageRefused.exception(resource: resource)}
     end
   end
 
-  defp resource_of([%{__struct__: resource} | _]), do: resource
-
-  defp leaks?(%{__metadata__: %{keyset: keyset}}) when is_binary(keyset) do
-    case decode(keyset) do
-      {:ok, values} -> Enum.any?(values, &vault_value?/1)
-      :undecodable -> true
+  # What a sort entry is: `:clear` for a stored attribute without vault routing (a raw string there is plaintext),
+  # `:derived` for anything else.
+  defp position(resource, {field, _direction}) when is_atom(field) or is_binary(field) do
+    case Ash.Resource.Info.attribute(resource, field) do
+      %{type: Samen.Type.VaultField} -> :derived
+      %{name: name} -> if Samen.Pii.Info.vault_routed?(resource, name), do: :derived, else: :clear
+      nil -> :derived
     end
   end
 
-  defp leaks?(_record), do: false
+  defp position(_resource, _entry), do: :derived
 
-  # Every leaf of the cursor's values in either format, or `:undecodable`.
+  defp clean?(%{__metadata__: %{keyset: keyset}}, positions) when is_binary(keyset) do
+    with {:ok, values} <- decode(keyset),
+         true <- length(values) == length(positions) do
+      values
+      |> Enum.zip(positions)
+      |> Enum.all?(fn {value, position} -> value_clean?(value, position) end)
+    else
+      _ -> false
+    end
+  end
+
+  defp clean?(_record, _positions), do: true
+
+  defp value_clean?(value, position) do
+    leaves = leaves(value)
+    not Enum.any?(leaves, &match?(%Masked{}, &1)) and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
+  end
+
+  # The values of the cursor in either format, or `:undecodable`.
   defp decode(keyset) do
     with {:ok, raw} <- Base.decode64(keyset),
-         {:ok, values} <- decode_json(raw) || decode_signed(raw) do
-      {:ok, leaves(values)}
+         {:ok, values} when is_list(values) <- decode_json(raw) || decode_signed(raw) do
+      {:ok, values}
     else
       _ -> :undecodable
     end
@@ -92,13 +120,16 @@ defmodule Samen.Api.CursorGuard do
 
   defp decode_signed(_raw), do: :undecodable
 
-  defp leaves(value) when is_list(value), do: Enum.flat_map(value, &leaves/1)
+  # Every leaf of a value, map keys included; a struct is a leaf itself unless it is a Masked one or carries a Masked field.
   defp leaves(%Masked{} = masked), do: [masked]
-  defp leaves(value) when is_struct(value), do: [value]
-  defp leaves(value) when is_map(value), do: value |> Map.values() |> leaves()
+  defp leaves(value) when is_list(value), do: Enum.flat_map(value, &leaves/1)
   defp leaves(value) when is_tuple(value), do: value |> Tuple.to_list() |> leaves()
-  defp leaves(value), do: [value]
 
-  defp vault_value?(%Masked{}), do: true
-  defp vault_value?(value), do: Samen.Vault.token?(value)
+  defp leaves(%{__struct__: _} = value) do
+    fields = value |> Map.from_struct() |> Enum.flat_map(fn {key, field} -> leaves(key) ++ leaves(field) end)
+    [value | fields]
+  end
+
+  defp leaves(value) when is_map(value), do: Enum.flat_map(value, fn {key, field} -> leaves(key) ++ leaves(field) end)
+  defp leaves(value), do: [value]
 end

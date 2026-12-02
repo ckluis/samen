@@ -942,25 +942,35 @@ Lists sort and filter by fields stored in clear; vault-routed fields appear in r
 `pii_attribute` is now `sortable?: false` and `filterable?: false`, set where the attribute is built, so Ash refuses it wherever a sort or a
 filter is made. What changes for your app:
 
-- A request that names a vault-routed field as a sort key (`?sort=<field>`, `sort_included`) answers `400` with `code: "invalid_sort"` and
-  `source.parameter: "sort"`; one that names it in a filter answers `400` with `code: "invalid_filter"`. Both answers carry fixed text and
-  name neither the field nor the value. A field stored in clear is unchanged.
+- A request that names a vault-routed field as a sort key (`?sort=<field>`) answers `400` with `code: "invalid_sort"` and
+  `source.parameter: "sort"`. The answer is fixed text that names neither the field nor the value. A field stored in clear is unchanged.
 - In host code, `Ash.Query.sort/2`, `sort_input/2`, `distinct/2`, `Ash.Query.filter/2`, `filter_input/2`, a relationship-path sort or filter and
-  an expression sort or filter on a vault-routed attribute return an error. Sort and filter on a field stored in clear instead.
+  an expression sort or filter on a vault-routed attribute return an error (`invalid_filter` is the name `filter_input` errors carry when
+  they are shown through JSON:API). Sort and filter on a field stored in clear instead.
+- API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
+  `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
+  it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
+  as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
+  with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
 - A public aggregate (`first`, `list`, `max`, ...) whose `field` is vault-routed on its destination, and a public expression calculation that
-  references a vault-routed attribute, declare `sortable? false` and `filterable? false` too; a resource that does not fails
-  `samen_core`'s compile check (`Samen.Verifiers.VaultDerivedUnsortable`, a warning that `--warnings-as-errors` turns into a failed build).
-- A resource exposed over JSON:API declares `derive_filter?(false)` in its `json_api` block, so its filter parameters are an explicit choice
-  and not every public attribute; one that leaves the default does not compile. The Identity mount (`json_api: true`) already declares it.
-- Every JSON:API resource also carries a read preparation, `Samen.Api.CursorGuard`: a page whose pagination cursor holds a vault-routed
-  value answers `400` `invalid_sort`. Nothing to do; it is added where the key-scope policy is.
+  references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. A resource that does not fails to compile
+  (`Samen.Transformers.VaultDerivedUnsortable`, a `Spark.Error.DslError`); so does one whose destination resource cannot be compiled first
+  (resources that point at each other): declare both flags on that aggregate or calculation.
+- Every JSON:API resource carries a read preparation, `Samen.Api.CursorGuard`. The pagination cursors of a page hold only values stored in
+  clear: a page whose cursor holds a masked value, or a vault-token-shaped string at a derived position (a calculation or an aggregate),
+  answers `400` `page_refused` (to host code, `Samen.Api.PageRefused`). A string stored in a clear attribute or a primary key is an
+  ordinary value, whatever its shape.
+- The JSON:API shapes of these answers (`Samen.Api.QueryErrors`) are defined when your API endpoint compiles, through the line you already
+  have, `plug(Samen.Api.Help.ErrorHints, router: <App>Web.Api.Router)` (D18). `mix samen.verify.api_contract` fails for a host
+  that lacks them; add that plug line if it does.
 
-Find it: `rg -n 'sort|filter|distinct|keyset_sort|sortable|filter_fields' lib test` and `rg -n 'json_api do' lib test`; then run the suite.
-A failing test names the vault-routed attribute it sorted or filtered on.
+Find it: list your vault-routed fields with `rg -n 'pii_attribute' lib`, then search for each name beside the calls above, for example
+`rg -n '(sort|filter|distinct|sortable|filter_fields|keyset_sort).*(<field name>)' lib test`; and `rg -n 'json_api do' lib test` for resources
+that need `derive_filter?(false)`. Then run the suite: a failing test names the vault-routed attribute it sorted or filtered on.
 
 Why: lists are ordered and filtered by values stored in clear, and a vault-routed field is kept out of them as it is kept out of an
-embedding or a search index. If skipped: the request answers `400` as above, a derived aggregate or calculation fails the compile check, and
+embedding or a search index. If skipped: the request answers `400` as above, a derived aggregate or calculation fails the compile, and
 a JSON:API resource without `derive_filter?(false)` fails to compile with a message naming the option.
 (CHANGELOG: "Changed: a vault-routed field is never a sort or filter key")
 

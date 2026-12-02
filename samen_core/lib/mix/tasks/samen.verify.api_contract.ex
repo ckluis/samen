@@ -118,6 +118,7 @@ defmodule Mix.Tasks.Samen.Verify.ApiContract do
     # X9 floor — BEFORE both branches: --update must never persist an empty
     # snapshot, and diff must never green an empty-vs-empty contract.
     halt_if_empty_contract!(live_snapshot)
+    halt_if_error_shapes_missing!()
 
     if update? do
       write_snapshot!(snapshot_path, live_snapshot)
@@ -170,6 +171,35 @@ defmodule Mix.Tasks.Samen.Verify.ApiContract do
 
       IO.puts("")
       :erlang.halt(1)
+    end
+  end
+
+  @doc """
+  The reason a JSON:API host's refusals of a list have no JSON:API shape, or `nil` when they have it. A host answers an
+  unsortable field, an unfilterable field and a refused page with the fixed 400s of `Samen.Api.QueryErrors`, which the host's
+  API endpoint defines through `plug(Samen.Api.Help.ErrorHints, router: ...)`; without them the answers are generic.
+  """
+  @spec error_shapes_problem() :: String.t() | nil
+  def error_shapes_problem do
+    if Samen.Api.QueryErrors.defined?() do
+      nil
+    else
+      "the JSON:API answers of a list's refusals (Samen.Api.QueryErrors: invalid_sort, invalid_filter, page_refused) are not " <>
+        "defined in this host. Mount `plug(Samen.Api.Help.ErrorHints, router: <your API router>)` in the API endpoint: " <>
+        "compiling the endpoint defines them."
+    end
+  end
+
+  defp halt_if_error_shapes_missing! do
+    case error_shapes_problem() do
+      nil ->
+        :ok
+
+      problem ->
+        IO.puts("")
+        IO.puts("FAIL: #{@task_name}: #{problem}")
+        IO.puts("")
+        :erlang.halt(1)
     end
   end
 

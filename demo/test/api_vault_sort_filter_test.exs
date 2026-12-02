@@ -132,18 +132,21 @@ defmodule Demo.ApiVaultSortFilterTest do
     end
   end
 
-  describe "a page whose cursor holds a vault-shaped value is refused" do
+  describe "a value stored in clear that is shaped like a vault token is an ordinary value" do
     for codec <- [:signed, :json], plane <- @planes do
-      test "sort=display_name answers 400 invalid_sort (#{codec} cursors, #{plane} plane)", %{org: org, keys: keys} do
+      test "sort=display_name pages normally (#{codec} cursors, #{plane} plane)", %{org: org, keys: keys} do
         if unquote(codec) == :json, do: unset_signing_secret()
-        mk_contact(org.id, %{display_name: Samen.Vault.generate_token()})
+        token_shaped = Samen.Vault.generate_token()
+        mk_contact(org.id, %{display_name: token_shaped})
 
-        conn = api_get("/contacts?page[limit]=20&sort=display_name", keys[unquote(plane)])
+        conn = api_get("/contacts?page[limit]=3&sort=display_name", keys[unquote(plane)])
 
-        assert conn.status == 400, "answered #{conn.status}"
-        assert [%{"code" => "invalid_sort", "source" => %{"parameter" => "sort"}}] = errors(conn)
-        refute Map.has_key?(json(conn), "links")
-        Samen.VaultTokenAssert.refute_vault_token(conn.resp_body)
+        assert conn.status == 200, "answered #{conn.status}: #{String.slice(conn.resp_body, 0, 200)}"
+        assert json(conn)["links"]["next"]
+
+        conn = api_get("/contacts?page[limit]=20&sort=-display_name", keys[unquote(plane)])
+        assert conn.status == 200
+        assert hd(json(conn)["data"])["attributes"]["display_name"] == token_shaped
       end
     end
   end
@@ -158,5 +161,31 @@ defmodule Demo.ApiVaultSortFilterTest do
         :error -> Application.delete_env(:ash, :keyset_signing_secret)
       end
     end)
+  end
+end
+
+defmodule Demo.ApiQueryErrorShapesTest do
+  @moduledoc """
+  The JSON:API answers of a list's refusals are defined in this host: AshJsonApi's own error protocol resolves the
+  unsortable-field, unfilterable-field and refused-page errors to the shapes of `Samen.Api.QueryErrors`, and the contract
+  verifier agrees.
+  """
+  use ExUnit.Case, async: true
+
+  for error_module <- [Ash.Error.Query.UnsortableField, Ash.Error.Query.InvalidFilterReference, Samen.Api.PageRefused] do
+    test "#{inspect(error_module)} has the Samen shape" do
+      error_module = unquote(error_module)
+      impl = AshJsonApi.ToJsonApiError.impl_for(struct(error_module))
+      assert impl == Module.concat(AshJsonApi.ToJsonApiError, error_module)
+      {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(error_module)
+
+      assert %AshJsonApi.Error{status_code: 400, code: ^code, title: ^title, detail: ^detail, source_parameter: ^parameter, meta: %{}} =
+               impl.to_json_api_error(struct(error_module))
+    end
+  end
+
+  test "the host's answers are defined and the contract verifier finds no problem" do
+    assert Samen.Api.QueryErrors.defined?()
+    assert Mix.Tasks.Samen.Verify.ApiContract.error_shapes_problem() == nil
   end
 end

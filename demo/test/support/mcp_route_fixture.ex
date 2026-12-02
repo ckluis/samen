@@ -961,7 +961,6 @@ defmodule Demo.McpToken.Coded do
     routes do
       base("/coded")
       index(:read)
-      get(:read)
     end
   end
 

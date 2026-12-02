@@ -103,4 +103,29 @@ defmodule SamenCore.VerifyApiContractTaskTest do
              "The vacuous green banner printed on an empty-vs-empty diff: #{output}"
     end
   end
+
+  describe "the JSON:API answers of a list's refusals" do
+    test "a build without AshJsonApi has none, and the task names the endpoint line that defines them" do
+      refute Samen.Api.QueryErrors.defined?()
+      problem = Mix.Tasks.Samen.Verify.ApiContract.error_shapes_problem()
+      assert problem =~ "Samen.Api.Help.ErrorHints"
+      assert problem =~ "invalid_sort"
+    end
+
+    test "define/0 is a no-op without AshJsonApi" do
+      assert :ok = Samen.Api.QueryErrors.define()
+      refute Samen.Api.QueryErrors.defined?()
+    end
+
+    test "every error module has a shape of the fixed 400 form and the shapes name no field" do
+      for module <- Samen.Api.QueryErrors.error_modules() do
+        assert {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(module)
+        assert is_binary(code) and is_binary(title) and is_binary(detail)
+        assert parameter in ["sort", "filter", nil]
+      end
+
+      assert Samen.Api.QueryErrors.shape(Samen.Api.PageRefused) |> elem(3) == nil
+      assert Samen.Api.QueryErrors.shape(String) == nil
+    end
+  end
 end

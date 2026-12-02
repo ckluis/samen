@@ -38,6 +38,15 @@ defmodule Driftwood.ApiExternalSurfaceTest do
   # =========================================================================
 
   describe "a vault-routed driver field is never a sort key" do
+    test "the JSON:API answers of the refusals are the Samen shapes, defined where the endpoint compiles" do
+      for module <- Samen.Api.QueryErrors.error_modules() do
+        impl = AshJsonApi.ToJsonApiError.impl_for(struct(module))
+        assert impl == Module.concat(AshJsonApi.ToJsonApiError, module)
+      end
+
+      assert Samen.Api.QueryErrors.defined?()
+    end
+
     for plane <- [:tenant, :operator], sort <- ["cdl_number", "-cdl_number", "full_name", "status,cdl_number"] do
       test "sort=#{sort} answers 400 invalid_sort on the #{plane} plane" do
         org = mk_org()
