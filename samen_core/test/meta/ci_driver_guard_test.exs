@@ -322,6 +322,14 @@ defmodule Samen.Meta.CiDriverGuardTest.MutationLintScan do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.MutationLintApps do
+  use ExUnit.Case, async: true
+
+  test "MUTAPPS the mutation lint refuses a watch-list row whose app a mutation job on Actions does not fetch" do
+    Samen.Meta.CiDriverGuard.run_case!("MUTAPPS")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.MutationRunLock do
   use ExUnit.Case, async: true
 

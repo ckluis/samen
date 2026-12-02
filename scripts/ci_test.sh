@@ -99,6 +99,10 @@
 #   MUTLINT  scripts/mutation_lint.sh's MUTATION_OWNS scan reads every file git knows whatever its name (a quote or space in a
 #          path once truncated a `find | xargs` scan silently), ignores gitignored scratch, and fails closed on a file it cannot read.
 #
+#   MUTAPPS  scripts/mutation_lint.sh refuses a targets.tsv row whose app is not in the actions_dirs of every ci/steps.conf step that
+#          runs scripts/mutate.sh (the Actions job would never fetch its deps: the owning suite reads RED before any mutation);
+#          the list is READ from the manifest, a row inside it is not refused, and a step without actions_dirs refuses every row.
+#
 #   MUTLOCK  scripts/mutate.sh refuses to start while another mutate.sh runs in the same checkout (two hand-started `--shard`
 #          runs share the mutated files and one test database): exit 3 before anything is touched, naming the holder; a free
 #          lock, a lock held by ANOTHER checkout and a read-only --list are not refused; a dead holder leaves nothing to clear.
@@ -2627,6 +2631,7 @@ case_MUTLINT() {
   local R="$T/mutlint"
   rm -rf "$R"; mkdir -p "$R/scripts" "$R/app/test" "$R/app/tmp" || { echo "ci_test: MUTLINT: cannot build the fixture" >&2; exit 1; }
   cp "$ROOT/scripts/mutation_lint.sh" "$R/scripts/mutation_lint.sh"
+  mkdir -p "$R/ci" && cp "$ROOT/ci/steps.conf" "$R/ci/steps.conf"   # the lint reads the step manifest
   : > "$R/targets.tsv"
   (
     set -e
@@ -2652,6 +2657,30 @@ case_MUTLINT() {
     has "$T/ml.unread" 'the MUTATION_OWNS scan failed' "MUTLINT: a listed file that cannot be read refuses the lint (fail closed)"
     chmod 644 "$R/app/test/a b's (x)_test.exs"
   fi
+}
+
+# MUTAPPS: the apps a mutation job fetches on Actions are read from the step manifest (ci/steps.conf), never listed in the lint.
+# The fixture is a throwaway directory holding a copy of the lint, one watch-list row per app and a hand-written manifest.
+case_MUTAPPS() {
+  local R="$T/mutapps"
+  rm -rf "$R"; mkdir -p "$R/scripts" "$R/ci" "$R/appa/lib" "$R/appa/test" "$R/appb/test" || { echo "ci_test: MUTAPPS: cannot build the fixture" >&2; exit 1; }
+  cp "$ROOT/scripts/mutation_lint.sh" "$R/scripts/mutation_lint.sh"
+  mkdir -p "$R/scripts/mutation"; cp "$ROOT/scripts/mutation/mutate.exs" "$R/scripts/mutation/mutate.exs"
+  printf 'defmodule A do\n  def f(x), do: x == 1\nend\n' > "$R/appa/lib/a.ex"
+  : > "$R/appa/test/a_test.exs"; : > "$R/appb/test/a_test.exs"
+  printf '%s\n' 'appa/lib/a.ex	appa	test/a_test.exs' > "$R/targets.tsv"
+  printf '# none\n' > "$R/ledger.tsv"
+  lint() { ( cd "$R" && bash scripts/mutation_lint.sh --targets "$R/targets.tsv" --ledger "$R/ledger.tsv" --steps "$R/ci/steps.conf" > "$1" 2>&1 ); }
+  printf '[step mut_a]\ncmd = bash scripts/mutate.sh --changed x\nactions_dirs = appa appb\n\n[step mut_b]\ncmd = bash scripts/mutate.sh\nactions_dirs = appb appa\n\n[step other]\ncmd = mix test\nactions_dirs = appb\n' > "$R/ci/steps.conf"
+  lint "$T/ma.ok"
+  hasnt "$T/ma.ok" 'actions_dirs' "MUTAPPS: positive control — an app in every mutation step's actions_dirs is not refused (a step that never runs mutate.sh does not count)"
+  printf '[step mut_a]\ncmd = bash scripts/mutate.sh --changed x\nactions_dirs = appb\n\n[step mut_b]\ncmd = bash scripts/mutate.sh\nactions_dirs = appa\n' > "$R/ci/steps.conf"
+  lint "$T/ma.one"
+  has "$T/ma.one" 'appa/lib/a\.ex: app appa is not in the actions_dirs of step mut_a ' "MUTAPPS: an app missing from ONE mutation step is refused, naming the row, the app and that step"
+  hasnt "$T/ma.one" 'of step mut_b' "MUTAPPS: ... and the step that does list it is not blamed"
+  printf '[step mut_a]\ncmd = bash scripts/mutate.sh --changed x\n' > "$R/ci/steps.conf"
+  lint "$T/ma.none"
+  has "$T/ma.none" 'app appa is not in the actions_dirs of step mut_a' "MUTAPPS: a mutation step that declares no actions_dirs fetches nothing: every row is refused"
 }
 
 # MUTLOCK: scripts/mutate.sh takes an flock on <checkout>/_ci/mutate.lock before it selects, mutates or runs anything.
@@ -3034,7 +3063,7 @@ case_SEAMGUARD() {
   eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do
