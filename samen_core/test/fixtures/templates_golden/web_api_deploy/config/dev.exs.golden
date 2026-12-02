@@ -9,11 +9,11 @@ config :acme, Acme.Repo,
 
 config :logger, level: :info
 
-# In dev the Endpoint actually serves HTTP (`mix phx.server` → a running product). The secret_key_base is a
-# fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
-config :acme, AcmeWeb.Endpoint,
-  server: true,
-  secret_key_base: "acme_local_dogfood_secret_key_base_0000000000000000000000000000000000000"
+# In dev the Endpoint actually serves HTTP (`mix phx.server` → a running product).
+config :acme, AcmeWeb.Endpoint, server: true
+
+# The Endpoint's secret_key_base is a fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
+config :acme, AcmeWeb.Endpoint, secret_key_base: "acme_local_dogfood_secret_key_base_0000000000000000000000000000000000000"
 
 # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)

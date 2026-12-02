@@ -9,11 +9,11 @@ config :<%= otp_app %>, <%= module %>.Repo,
 
 config :logger, level: :info
 
-# In dev the Endpoint actually serves HTTP (`mix phx.server` → a running product). The secret_key_base is a
-# fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
-config :<%= otp_app %>, <%= module %>Web.Endpoint,
-  server: true,
-  secret_key_base: "<%= secret_key_base %>"
+# In dev the Endpoint actually serves HTTP (`mix phx.server` → a running product).
+config :<%= otp_app %>, <%= module %>Web.Endpoint, server: true
+
+# The Endpoint's secret_key_base is a fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
+config :<%= otp_app %>, <%= module %>Web.Endpoint, secret_key_base: "<%= secret_key_base %>"
 
 # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
