@@ -1,0 +1,19 @@
+# SABOTAGE: The production boot guard judges an endpoint only when its module is already loaded.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_gate_prod_default_test.exs
+# MUST_FAIL: an endpoint that is on the code path but not loaded is still judged
+diff --git a/samen_web/lib/samen/web/tenant_gate.ex b/samen_web/lib/samen/web/tenant_gate.ex
+index 5d31a53f..5ee7946a 100644
+--- a/samen_web/lib/samen/web/tenant_gate.ex
++++ b/samen_web/lib/samen/web/tenant_gate.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Web.TenantGate do
+     :ok
+   end
+ 
+-  defp endpoint?(mod), do: is_atom(mod) and Code.ensure_loaded?(mod) and function_exported?(mod, :__sockets__, 0)
++  defp endpoint?(mod), do: is_atom(mod) and function_exported?(mod, :__sockets__, 0)
+ 
+   defp secret_problem(secret) when not is_binary(secret), do: "is not set"
+ 
