@@ -16,9 +16,6 @@ defmodule Samen.Api.Help.ErrorHints do
   not logged, because a key without scopes meets it on every request. Only the resource the request addressed is asked
   about; no other type is evaluated. An error whose `meta` or `links` is not a map keeps it as it is.
 
-  `init/1` also defines the JSON:API answers of a list's refusals (`Samen.Api.QueryErrors.define/0`): a plug's `init/1` runs
-  when the host's endpoint compiles, where AshJsonApi is present.
-
   (AshJsonApi's per-domain `error_handler` is not used: it sees neither the conn nor the actor, so it cannot tell a
   hidden type from a visible one.)
   """
@@ -40,12 +37,7 @@ defmodule Samen.Api.Help.ErrorHints do
   @generic_hint "The request failed. GET %{help} describes what this key may do."
 
   @impl true
-  def init(opts) do
-    # The endpoint compiles with AshJsonApi in its build, so this is where the JSON:API shapes of a list's refusals are
-    # defined (`Samen.Api.QueryErrors`).
-    Samen.Api.QueryErrors.define()
-    %{router: Keyword.fetch!(opts, :router), help: Keyword.get(opts, :help, "/api/help")}
-  end
+  def init(opts), do: %{router: Keyword.fetch!(opts, :router), help: Keyword.get(opts, :help, "/api/help")}
 
   @impl true
   def call(conn, opts), do: register_before_send(conn, &hint(&1, opts))

@@ -77,3 +77,17 @@ defmodule Demo.CursorFixture.Router do
   @moduledoc "The JSON:API router over `Demo.CursorFixture.Domain`."
   use AshJsonApi.Router, domains: [Demo.CursorFixture.Domain], prefix: "/cursorfx"
 end
+
+defmodule Demo.CursorFixture.EndpointA do
+  @moduledoc "A second API endpoint, beside `Demo.CursorFixture.EndpointB`: two endpoints mount the ErrorHints plug in one build."
+  use Plug.Builder
+  plug(Samen.Api.Help.ErrorHints, router: Demo.CursorFixture.Router)
+  plug(Demo.CursorFixture.Router)
+end
+
+defmodule Demo.CursorFixture.EndpointB do
+  @moduledoc "The other endpoint of the pair: both compile together with the same plug, and neither defines anything."
+  use Plug.Builder
+  plug(Samen.Api.Help.ErrorHints, router: Demo.CursorFixture.Router)
+  plug(Demo.CursorFixture.Router)
+end

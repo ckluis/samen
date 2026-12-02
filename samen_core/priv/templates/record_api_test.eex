@@ -236,7 +236,7 @@ defmodule <%= module %>.RecordApiTest do
       assert allowed.errors == []
     end
 
-    test "AshJsonApi answers the refusals with the Samen shapes (defined where the endpoint compiles)" do
+    test "AshJsonApi answers the refusals with the Samen shapes (compiled with samen_core)" do
       for {error, code} <- [
             {%Ash.Error.Query.UnsortableField{}, "invalid_sort"},
             {%Ash.Error.Query.InvalidFilterReference{}, "invalid_filter"},

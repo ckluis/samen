@@ -8,11 +8,10 @@ defmodule Samen.Api.QueryErrors do
   Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter
   keys. Each answer is fixed text: it names neither the field nor the value the caller sent.
 
-  The shapes are `AshJsonApi.ToJsonApiError` implementations, so they exist only in a host that compiles AshJsonApi.
-  `define/0` defines them, once, and `Samen.Api.Help.ErrorHints` calls it when the host's API endpoint compiles
-  (`plug(Samen.Api.Help.ErrorHints, router: ...)`, the line every JSON:API host already carries), where AshJsonApi is
-  certainly present: `samen_core` has no dependency on it, and no compile order between the two decides the outcome.
-  `mix samen.verify.api_contract` fails for a host whose answers are not these (`defined?/0`).
+  The shapes are `AshJsonApi.ToJsonApiError` implementations, ordinary source below, compiled when AshJsonApi is: `samen_core`
+  lists `ash_json_api` as an optional dependency, which Mix compiles before it in a host that has it, so the implementations
+  are consolidated with the host's protocols. A host without AshJsonApi has no JSON:API surface and no implementations.
+  `defined?/0` asks AshJsonApi's own dispatch, and `mix samen.verify.api_contract` fails for a JSON:API host where it is false.
   """
 
   @protocol AshJsonApi.ToJsonApiError
@@ -40,58 +39,62 @@ defmodule Samen.Api.QueryErrors do
   end
 
   @doc """
-  Defines the shapes that are not defined yet. A no-op when AshJsonApi is not compiled. Returns `:ok`.
+  True when AshJsonApi's own dispatch (`AshJsonApi.ToJsonApiError.impl_for/1`) resolves each of the three errors to the
+  implementation defined here and that implementation answers with the shape above. False when AshJsonApi is not compiled
+  (the question is asked of a JSON:API host) or when one error dispatches elsewhere or nowhere.
   """
-  @spec define() :: :ok
-  def define do
-    if Code.ensure_loaded?(@protocol) do
-      for shape <- @shapes, not impl_loaded?(elem(shape, 0)) do
-        Code.eval_quoted(impl_ast(shape))
-      end
-    end
-
-    :ok
+  @spec defined?(module()) :: boolean()
+  def defined?(protocol \\ @protocol) do
+    Code.ensure_loaded?(protocol) and Enum.all?(@shapes, &dispatches_to_shape?(protocol, &1))
   end
 
-  @doc """
-  True when AshJsonApi answers each of the three errors with the shape defined here, false when one has no implementation
-  or another one. False too when AshJsonApi is not compiled: the question is asked of a JSON:API host.
-  """
-  @spec defined?() :: boolean()
-  def defined? do
-    Code.ensure_loaded?(@protocol) and Enum.all?(@shapes, &answers_with_shape?/1)
-  end
+  defp dispatches_to_shape?(protocol, {error_module, code, _title, detail, parameter}) do
+    expected = Module.concat(protocol, error_module)
+    error = struct(error_module)
 
-  defp impl_module(error_module), do: Module.concat(@protocol, error_module)
-
-  defp impl_loaded?(error_module), do: Code.ensure_loaded?(impl_module(error_module))
-
-  defp answers_with_shape?({error_module, code, _title, detail, parameter}) do
-    impl = impl_module(error_module)
-
-    Code.ensure_loaded?(impl) and
+    protocol.impl_for(error) == expected and
       match?(
         %{status_code: 400, code: ^code, detail: ^detail, source_parameter: ^parameter},
-        impl.to_json_api_error(struct(error_module))
+        protocol.to_json_api_error(error)
       )
   end
 
-  defp impl_ast({error_module, code, title, detail, parameter}) do
-    quote do
-      defimpl unquote(@protocol), for: unquote(error_module) do
-        @moduledoc false
-        def to_json_api_error(_error) do
-          %AshJsonApi.Error{
-            id: Ash.UUID.generate(),
-            status_code: 400,
-            code: unquote(code),
-            title: unquote(title),
-            detail: unquote(detail),
-            source_parameter: unquote(parameter),
-            meta: %{}
-          }
-        end
+  if Code.ensure_loaded?(AshJsonApi.ToJsonApiError) do
+    defimpl AshJsonApi.ToJsonApiError, for: Ash.Error.Query.UnsortableField do
+      @moduledoc false
+      def to_json_api_error(_error) do
+        {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(Ash.Error.Query.UnsortableField)
+        Samen.Api.QueryErrors.answer(code, title, detail, parameter)
       end
+    end
+
+    defimpl AshJsonApi.ToJsonApiError, for: Ash.Error.Query.InvalidFilterReference do
+      @moduledoc false
+      def to_json_api_error(_error) do
+        {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(Ash.Error.Query.InvalidFilterReference)
+        Samen.Api.QueryErrors.answer(code, title, detail, parameter)
+      end
+    end
+
+    defimpl AshJsonApi.ToJsonApiError, for: Samen.Api.PageRefused do
+      @moduledoc false
+      def to_json_api_error(_error) do
+        {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(Samen.Api.PageRefused)
+        Samen.Api.QueryErrors.answer(code, title, detail, parameter)
+      end
+    end
+
+    @doc false
+    def answer(code, title, detail, parameter) do
+      %AshJsonApi.Error{
+        id: Ash.UUID.generate(),
+        status_code: 400,
+        code: code,
+        title: title,
+        detail: detail,
+        source_parameter: parameter,
+        meta: %{}
+      }
     end
   end
 end

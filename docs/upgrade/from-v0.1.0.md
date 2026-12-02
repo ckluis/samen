@@ -954,16 +954,24 @@ filter is made. What changes for your app:
   with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
 - A public aggregate (`first`, `list`, `max`, ...) whose `field` is vault-routed on its destination, and a public expression calculation that
-  references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. A resource that does not fails to compile
-  (`Samen.Transformers.VaultDerivedUnsortable`, a `Spark.Error.DslError`); so does one whose destination resource cannot be compiled first
-  (resources that point at each other): declare both flags on that aggregate or calculation.
+  references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. Two checks run:
+  - at build time, a calculation that references a vault-routed attribute of its OWN resource (`Samen.Transformers.VaultDerivedUnsortable`) stops
+    the compile with a `Spark.Error.DslError`;
+  - after the resources compile, an aggregate over a destination's field, a reference through a relationship (`owner.dob`) and an aggregate
+    written inline in an expression (`first(contacts, field: :dob)`) are reported by `Samen.Verifiers.VaultDerivedUnsortable` (a compile
+    warning, which `--warnings-as-errors` makes a failed build) and fail `mix samen.verify.vault_declared_parity`, which is the check that
+    stops a build that does not use that flag. Resources that point at each other are fine. An aggregate with no field (`count`, `exists`)
+    derives from none and is not a finding.
+- The `custom` field bag is not a `show_fields` entry of a resource exposed over JSON:API (the resource does not compile if it is), so it is
+  not served by the API and is not a sort key there.
 - Every JSON:API resource carries a read preparation, `Samen.Api.CursorGuard`. The pagination cursors of a page hold only values stored in
   clear: a page whose cursor holds a masked value, or a vault-token-shaped string at a derived position (a calculation or an aggregate),
   answers `400` `page_refused` (to host code, `Samen.Api.PageRefused`). A string stored in a clear attribute or a primary key is an
   ordinary value, whatever its shape.
-- The JSON:API shapes of these answers (`Samen.Api.QueryErrors`) are defined when your API endpoint compiles, through the line you already
-  have, `plug(Samen.Api.Help.ErrorHints, router: <App>Web.Api.Router)` (D18). `mix samen.verify.api_contract` fails for a host
-  that lacks them; add that plug line if it does.
+- The JSON:API shapes of these answers (`Samen.Api.QueryErrors`) are compiled with `samen_core` whenever `ash_json_api` is among your app's
+  dependencies, as it is for any app with a JSON:API (`samen_core` lists it, and `phoenix`, as optional dependencies, so Mix compiles yours
+  first). `mix samen.verify.api_contract` fails for a host whose answers are not these; if it does, check that `{:ash_json_api, ...}` is in your
+  `deps` and run `mix deps.compile samen_core --force`.
 
 Find it: list your vault-routed fields with `rg -n 'pii_attribute' lib`, then search for each name beside the calls above, for example
 `rg -n '(sort|filter|distinct|sortable|filter_fields|keyset_sort).*(<field name>)' lib test`; and `rg -n 'json_api do' lib test` for resources

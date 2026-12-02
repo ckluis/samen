@@ -1539,14 +1539,13 @@ case_DEPAUDITLOCKS() {
 case_DEPAUDITFLOORS() {
   da_init || return
   local i=0 bad needle dir name ver req
-  # floors (item by item): a security retirement counts, an `override: true` or `only:`/`optional: true` requirement does not
-  # stand in for a floor, samen_web's floors reach only a project with a real dep tuple for it, a deps function is read as
+  # floors (item by item): a security retirement counts, an `override: true` or `only:` requirement does not
+  # stand in for a floor, an `optional: true` requirement is a floor for the project's own lockfile and never for a dependent, samen_web's floors reach only a project with a real dep tuple for it, a deps function is read as
   # code (comments stripped), and a requirement that cannot be bounded is a clean failure line
   local fl bad3 fneedle
   for bad3 in 'floor_retired|ash_sql|0.8.6|{:ash_sql, "~> 0.8"}|ash_sql has advisories or security retirements up to 0.8.5 and no requirement that reaches this project keeps it at or above 0.8.6 \(lowest allowed: 0.8.0\)' \
               'floor_override|plug|1.20.4|{:samen_core, path: "../samen_core"}, {:plug, "~> 1.18", override: true}|plug has advisories .* \(lowest allowed: 1.18.0\)' \
               'floor_only|plug|1.20.4|{:plug, "~> 1.18 and >= 1.20.4", only: :test}|plug has advisories .* \(lowest allowed: 0.0.0\)' \
-              'floor_optional|plug|1.20.4|{:plug, "~> 1.18 and >= 1.20.4", optional: true}|plug has advisories .* \(lowest allowed: 0.0.0\)' \
               'floor_comment_web|db_connection|2.10.3|{:samen_core, path: "../samen_core"}|db_connection has advisories .* \(lowest allowed: 0.0.0\)' \
               'floor_bare|plug|1.20.4|{:plug, "1.20.4"}|the floor check cannot read this project.s requirements: requirement .1.20.4. cannot be bounded' \
               'floor_ne|plug|1.20.4|{:plug, "!= 1.20.3"}|the floor check cannot read this project.s requirements: requirement .!= 1.20.3. cannot be bounded'; do
@@ -1560,6 +1559,22 @@ case_DEPAUDITFLOORS() {
     has "$T/dc_$dir" '^DEP_AUDIT: FAILED - 1 of 9 mix projects' "DEPAUDIT: ... exactly one project is blamed"
     git -C "$F" rm -q -r -f "$dir"
   done
+  # an `optional: true` requirement bounds the project's OWN lock (control: it passes) and does not reach a dependent: the same
+  # samen_core requirement, now optional, no longer credits a project that depends on samen_core (it fails, samen_core stays ok)
+  mexs own_optional '{:plug, "~> 1.18 and >= 1.20.4", optional: true}'
+  printf '%%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' > "$F/own_optional/mix.lock"
+  mexs samen_core '{:plug, "~> 1.18 and >= 1.20.4", optional: true}'
+  mexs dep_of_optional '{:samen_core, path: "../samen_core"}'
+  printf '%%{\n  "plug": {:hex, :plug, "1.20.4", "00ff", [:mix], [], "hexpm", "ff00"},\n}\n' > "$F/dep_of_optional/mix.lock"
+  git -C "$F" add -A
+  $C > "$T/dc_opt" 2>&1; eq "$?" 1 "DEPAUDIT: an optional requirement of samen_core does not credit a project that depends on it"
+  has "$T/dc_opt" '^DEP_AUDIT: dep_of_optional - FAILED' "DEPAUDIT: ... the dependent is the one blamed"
+  has "$T/dc_opt" 'plug has advisories .* \(lowest allowed: 0.0.0\)' "DEPAUDIT: ... it has no floor of its own"
+  has "$T/dc_opt" '^DEP_AUDIT: own_optional - ok' "DEPAUDIT: control - an optional requirement is the floor of the project's own lock"
+  has "$T/dc_opt" '^DEP_AUDIT: samen_core - ok' "DEPAUDIT: ... and of samen_core's own lock"
+  has "$T/dc_opt" '^DEP_AUDIT: FAILED - 1 of 10 mix projects' "DEPAUDIT: ... exactly one project is blamed"
+  mexs samen_core '{:plug, "~> 1.18 and >= 1.20.4"}'
+  git -C "$F" rm -q -r -f own_optional dep_of_optional; git -C "$F" add -A
   # positive controls for the same rules: a real samen_web dep tuple credits its floors; a comment in a deps function and an
   # unused `deps` text do not make a project dependency-free
   mexs floor_web_real '{:samen_core, path: "../samen_core"}, {:samen_web, path: "../samen_web"}'

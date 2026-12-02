@@ -405,7 +405,8 @@ def _split_top(s):
 
 def parse_deps(src):
     """The entries of the `deps` function of a mix.exs, comments stripped: [{name, req, counts, override}]. `counts` is False for an
-    entry whose requirement does not reach dependents (only:, targets:, optional: true) and `req` None for a path/git dependency.
+    entry whose requirement does not reach dependents (only:, targets:, optional: true), `own_counts` is False for one that does not bound the
+    project's own lock (only:, targets:; an `optional: true` requirement does bound it) and `req` None for a path/git dependency.
     A deps function this cannot read (not exactly one, not a literal list of tuples) is an error."""
     s = strip_comments(src)
     if not re.search(r'\bdeps:\s*deps\(\)', s):
@@ -434,7 +435,9 @@ def parse_deps(src):
             req = parts[1][1:-1]
         opts = " ".join(parts[2 if req is not None else 1:])
         counts = req is not None and not re.search(r'\bonly:|\btargets:|\boptional:\s*true', opts)
-        entries.append({"name": m.group(1), "req": req, "counts": counts, "override": bool(re.search(r'\boverride:\s*true', opts))})
+        own_counts = req is not None and not re.search(r'\bonly:|\btargets:', opts)
+        entries.append({"name": m.group(1), "req": req, "counts": counts, "own_counts": own_counts,
+                        "override": bool(re.search(r'\boverride:\s*true', opts))})
     return entries
 
 
@@ -482,8 +485,9 @@ def floor_problems(projects, locked, data):
     """For every package that has ANY advisory in the registry, or a release retired for security, and is locked by a project that
     ships (not a spike), the requirements that reach that project must keep it above the first release without one: the first
     non-retired release after the last affected or security-retired release. A requirement reaches a project when it is the project's
-    own (an `override: true` one replaces all others), or one of samen_core's / samen_web's that does not stop at them (`only:`,
-    `targets:`, `optional: true`), the latter two only when the project has a dep tuple for them. Else a host could resolve an
+    own (an `override: true` one replaces all others; an `optional: true` one counts, for the project's own lockfile only), or one of
+    samen_core's / samen_web's that does not stop at them (`only:`, `targets:`, `optional: true`), the latter two only when the project
+    has a dep tuple for them. Else a host could resolve an
     affected release that today's lock happens not to hold."""
     out = {}
     cache = {}
@@ -519,7 +523,7 @@ def floor_problems(projects, locked, data):
                 if override:
                     reqs = override
                 else:
-                    reqs = [e for e in mine if e["counts"]] + [e for ds in inherited for e in ds
+                    reqs = [e for e in mine if e["own_counts"]] + [e for ds in inherited for e in ds
                                                                 if e["name"] == pkg and e["req"] is not None and e["counts"]
                                                                 and not e["override"]]
                 lo = max([lower_bound(e["req"]) for e in reqs], default=(0, 0, 0))

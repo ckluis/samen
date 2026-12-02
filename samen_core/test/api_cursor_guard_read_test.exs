@@ -73,15 +73,29 @@ defmodule Samen.Api.CursorGuardReadTest do
     end
   end
 
-  test "a keyset that cannot be read in either format is refused and reported without its content" do
+  test "a keyset that cannot be read in either format is refused and reported once, without its content" do
     garbage = Base.encode64(String.duplicate("z", 64))
     query = %{Ash.Query.new(Item) | sort: [label: :asc, id: :asc]}
     records = [%{__struct__: Item, __metadata__: %{keyset: garbage}}]
 
-    log = capture_log(fn -> send(self(), {:result, CursorGuard.check(query, records)}) end)
+    prepared = CursorGuard.prepare(query, [], %{actor: nil})
+    [hook] = prepared.after_action
+
+    log = capture_log(fn -> send(self(), {:result, hook.(prepared, records)}) end)
     assert_received {:result, {:error, %PageRefused{}}}
-    assert log =~ "read=api_cursor_guard"
-    assert log =~ "cause=ArgumentError"
+    assert length(Regex.scan(~r/read=api_cursor_guard/, log)) == 1
+    assert log =~ "cause=Samen.Api.PageRefused"
     refute log =~ "zzzz"
+  end
+
+  test "a clean page is passed on by the hook unchanged and reports nothing" do
+    query = %{Ash.Query.new(Item) | sort: [label: :asc, id: :asc]}
+    records = [%{__struct__: Item, __metadata__: %{}}]
+    prepared = CursorGuard.prepare(query, [], %{actor: nil})
+    [hook] = prepared.after_action
+
+    log = capture_log(fn -> send(self(), {:result, hook.(prepared, records)}) end)
+    assert_received {:result, {:ok, ^records}}
+    refute log =~ "api_cursor_guard"
   end
 end

@@ -45,7 +45,7 @@ end
 defmodule Demo.ApiExplicitFilterTest do
   @moduledoc """
   A filter on a field stored in clear is offered explicitly: a read action takes the value as an argument, the route accepts
-  it as a query parameter (`query_params`), and `?filter[...]` stays unapplied.
+  it as a query parameter of the route, and `?filter[...]` stays unapplied.
   """
   use ExUnit.Case, async: false
 

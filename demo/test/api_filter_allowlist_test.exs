@@ -8,6 +8,10 @@ defmodule Demo.ApiFilterAllowlistTest do
   use ExUnit.Case, async: false
 
   defp source(json_api_block, extensions) do
+    source(json_api_block, extensions, "")
+  end
+
+  defp source(json_api_block, extensions, extra_attributes) do
     """
     defmodule Demo.ApiFilterAllowlistFixture.Subject do
       use Ash.Resource,
@@ -22,6 +26,7 @@ defmodule Demo.ApiFilterAllowlistTest do
       attributes do
         uuid_primary_key :id
         attribute :name, :string, public?: true
+        #{extra_attributes}
       end
 
       actions do
@@ -46,8 +51,11 @@ defmodule Demo.ApiFilterAllowlistTest do
 
   defp purge do
     module = Demo.ApiFilterAllowlistFixture.Subject
-    :code.purge(module)
-    :code.delete(module)
+
+    for module <- [module, Module.concat(Inspect, module)] do
+      :code.purge(module)
+      :code.delete(module)
+    end
   end
 
   @exposed "[Demo.ScopeFixture.Ext, AshJsonApi.Resource]"
@@ -63,9 +71,30 @@ defmodule Demo.ApiFilterAllowlistTest do
     assert_raise Spark.Error.DslError, ~r/derive_filter\?/, fn -> compile!(source(json_api, @exposed)) end
   end
 
+  test "a resource that carries the JSON:API extension and no json_api block must still declare it" do
+    assert_raise Spark.Error.DslError, ~r/derive_filter\?/, fn -> compile!(source("", @exposed)) end
+  end
+
+  test "the transformer runs before no other transformer" do
+    refute Samen.Transformers.ApiKeyScopePolicy.before?(Samen.Transformers.NoPanColumns)
+    refute Samen.Transformers.ApiKeyScopePolicy.before?(Samen.Transformers.AbbrevStorage)
+  end
+
   test "CONTROL: the same resource with derive_filter? false compiles" do
     json_api = "json_api do\n type \"subject\"\n derive_filter? false\n end"
     modules = compile!(source(json_api, @exposed))
+    assert Enum.any?(modules, fn {module, _} -> module == Demo.ApiFilterAllowlistFixture.Subject end)
+  end
+
+  test "the custom field bag is not a show_fields entry" do
+    json_api = "json_api do\n type \"subject\"\n derive_filter? false\n show_fields [:id, :name, :custom]\n end"
+    error = assert_raise Spark.Error.DslError, fn -> compile!(source(json_api, @exposed, "attribute :custom, :map, public?: true")) end
+    assert Exception.message(error) =~ "custom"
+  end
+
+  test "CONTROL: the same resource without the bag in show_fields compiles" do
+    json_api = "json_api do\n type \"subject\"\n derive_filter? false\n show_fields [:id, :name]\n end"
+    modules = compile!(source(json_api, @exposed, "attribute :custom, :map, public?: true"))
     assert Enum.any?(modules, fn {module, _} -> module == Demo.ApiFilterAllowlistFixture.Subject end)
   end
 

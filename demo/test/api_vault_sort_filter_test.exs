@@ -48,6 +48,14 @@ defmodule Demo.ApiVaultSortFilterTest do
     end
   end
 
+  test "a request that sorts by a vault-routed contact field answers 400 invalid_sort with the Samen shape", %{keys: keys} do
+    conn = api_get("/contacts?page[limit]=2&sort=dob", keys[:tenant])
+    assert conn.status == 400
+    assert [%{"code" => "invalid_sort", "title" => "InvalidSort", "source" => %{"parameter" => "sort"}} = error] = errors(conn)
+    {_code, _title, detail, _parameter} = Samen.Api.QueryErrors.shape(Ash.Error.Query.UnsortableField)
+    assert error["detail"] == detail
+  end
+
   for plane <- @planes do
     test "a vault-routed user field is refused as a sort key on the #{plane} plane", %{keys: keys} do
       conn = api_get("/users?sort=full_name", keys[unquote(plane)])
@@ -166,22 +174,31 @@ end
 
 defmodule Demo.ApiQueryErrorShapesTest do
   @moduledoc """
-  The JSON:API answers of a list's refusals are defined in this host: AshJsonApi's own error protocol resolves the
+  The JSON:API answers of a list's refusals are compiled in this host: AshJsonApi's own error protocol resolves the
   unsortable-field, unfilterable-field and refused-page errors to the shapes of `Samen.Api.QueryErrors`, and the contract
   verifier agrees.
   """
   use ExUnit.Case, async: true
 
-  for error_module <- [Ash.Error.Query.UnsortableField, Ash.Error.Query.InvalidFilterReference, Samen.Api.PageRefused] do
-    test "#{inspect(error_module)} has the Samen shape" do
-      error_module = unquote(error_module)
-      impl = AshJsonApi.ToJsonApiError.impl_for(struct(error_module))
-      assert impl == Module.concat(AshJsonApi.ToJsonApiError, error_module)
-      {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(error_module)
+  defp assert_shape(error_module) do
+    impl = AshJsonApi.ToJsonApiError.impl_for(struct(error_module))
+    assert impl == Module.concat(AshJsonApi.ToJsonApiError, error_module)
+    {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(error_module)
 
-      assert %AshJsonApi.Error{status_code: 400, code: ^code, title: ^title, detail: ^detail, source_parameter: ^parameter, meta: %{}} =
-               impl.to_json_api_error(struct(error_module))
-    end
+    assert %AshJsonApi.Error{status_code: 400, code: ^code, title: ^title, detail: ^detail, source_parameter: ^parameter, meta: %{}} =
+             impl.to_json_api_error(struct(error_module))
+  end
+
+  test "the unsortable-field refusal has the Samen shape" do
+    assert_shape(Ash.Error.Query.UnsortableField)
+  end
+
+  test "the unfilterable-field refusal has the Samen shape" do
+    assert_shape(Ash.Error.Query.InvalidFilterReference)
+  end
+
+  test "the refused-page refusal has the Samen shape" do
+    assert_shape(Samen.Api.PageRefused)
   end
 
   test "the host's answers are defined and the contract verifier finds no problem" do

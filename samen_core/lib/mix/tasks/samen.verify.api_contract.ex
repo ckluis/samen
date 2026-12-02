@@ -176,17 +176,17 @@ defmodule Mix.Tasks.Samen.Verify.ApiContract do
 
   @doc """
   The reason a JSON:API host's refusals of a list have no JSON:API shape, or `nil` when they have it. A host answers an
-  unsortable field, an unfilterable field and a refused page with the fixed 400s of `Samen.Api.QueryErrors`, which the host's
-  API endpoint defines through `plug(Samen.Api.Help.ErrorHints, router: ...)`; without them the answers are generic.
+  unsortable field, an unfilterable field and a refused page with the fixed 400s of `Samen.Api.QueryErrors`, which are
+  compiled with `samen_core` when `ash_json_api` is in the host's build; without them the answers are generic.
   """
-  @spec error_shapes_problem() :: String.t() | nil
-  def error_shapes_problem do
-    if Samen.Api.QueryErrors.defined?() do
+  @spec error_shapes_problem(boolean()) :: String.t() | nil
+  def error_shapes_problem(defined? \\ Samen.Api.QueryErrors.defined?()) do
+    if defined? do
       nil
     else
-      "the JSON:API answers of a list's refusals (Samen.Api.QueryErrors: invalid_sort, invalid_filter, page_refused) are not " <>
-        "defined in this host. Mount `plug(Samen.Api.Help.ErrorHints, router: <your API router>)` in the API endpoint: " <>
-        "compiling the endpoint defines them."
+      "AshJsonApi does not answer a list's refusals (invalid_sort, invalid_filter, page_refused) with the shapes of " <>
+        "Samen.Api.QueryErrors. They are compiled with samen_core when `{:ash_json_api, ...}` is among the host's " <>
+        "dependencies: add it to the host's deps and recompile samen_core (`mix deps.compile samen_core --force`)."
     end
   end
 

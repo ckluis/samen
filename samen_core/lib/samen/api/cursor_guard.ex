@@ -110,12 +110,11 @@ defmodule Samen.Api.CursorGuard do
 
   defp decode_json(_raw), do: nil
 
+  # A term that cannot be read is handed on as the reason: the page is refused and reported once, by `prepare/3`.
   defp decode_signed(<<_mac::binary-size(@mac_bytes), term::binary>>) do
     {:ok, :erlang.binary_to_term(term, [:safe])}
   rescue
-    error ->
-      Samen.Observability.Failure.report(:api_cursor_guard, nil, error)
-      :undecodable
+    error -> {:undecodable, error}
   end
 
   defp decode_signed(_raw), do: :undecodable

@@ -88,4 +88,9 @@ samen_core/lib/samen/audit_chain/canonical.ex	samen_core	test/audit_chain_canoni
 # --- (the transformer), and the pagination cursors of a page hold only values stored in clear (the guard, in both formats).
 samen_core/lib/samen/transformers/materialize_pii.ex	samen_core	test/vault_fields_unsortable_test.exs test/materialize_pii_shape_test.exs
 samen_core/lib/samen/transformers/vault_derived_unsortable.ex	samen_core	test/vault_derived_unsortable_test.exs
+samen_core/lib/samen/vault_derived.ex	samen_core	test/vault_derived_unsortable_test.exs
 samen_core/lib/samen/api/cursor_guard.ex	samen_core	test/api_cursor_guard_test.exs test/api_cursor_guard_read_test.exs
+# --- the JSON:API answers of a list's refusals, and the checks every JSON:API resource passes at compile time: the guard is
+# --- registered, `derive_filter?(false)` is declared, the `custom` bag is not a `show_fields` entry.
+samen_core/lib/samen/api/query_errors.ex	samen_core	test/verify_api_contract_task_test.exs
+samen_core/lib/samen/transformers/api_key_scope_policy.ex	demo	test/api_filter_allowlist_test.exs test/api_cursor_positions_test.exs test/api_key_scope_guard_test.exs test/api_key_scope_mint_validation_test.exs

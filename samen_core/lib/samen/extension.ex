@@ -183,9 +183,9 @@ defmodule Samen.Extension do
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
       Samen.Transformers.ApiKeyScopePolicy,
-      # VaultDerivedUnsortable: lists sort and filter by fields stored in clear. A public aggregate or expression calculation
-      # over a vault-routed field declares `sortable? false` and `filterable? false`, or the resource FAILS COMPILE (a
-      # transformer error aborts the build; a verifier error is only a warning).
+      # VaultDerivedUnsortable: lists sort and filter by fields stored in clear. A public expression calculation over a
+      # vault-routed attribute of its OWN resource declares `sortable? false` and `filterable? false`, or the resource FAILS
+      # COMPILE (a transformer error aborts the build; a verifier error is only a warning).
       Samen.Transformers.VaultDerivedUnsortable
     ],
     verifiers: [
@@ -197,6 +197,10 @@ defmodule Samen.Extension do
       # layer (the TntBoundary precedent: a Spark verifier reliably aborts a
       # `use Samen.Resource` build). Inert unless `embeddable` is non-empty AND names a
       # 🔒 field, so it is a no-op for every existing resource.
-      Samen.Verifiers.EmbeddableNoPii
+      Samen.Verifiers.EmbeddableNoPii,
+      # VaultDerivedUnsortable: a public aggregate or calculation derived from a vault-routed field THROUGH A RELATIONSHIP
+      # declares `sortable? false` and `filterable? false` (a warning here, a failed gate in `vault_declared_parity`); the
+      # references to the resource's own attributes are the transformer's build error.
+      Samen.Verifiers.VaultDerivedUnsortable
     ]
 end
