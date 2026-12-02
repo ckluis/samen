@@ -186,13 +186,25 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
      - **Keep the file-backed key store in a directory you configure** (the supported single-instance
        store until a managed key store is wired). Select it in `config/runtime.exs`
        (`config :samen_core, :kms_adapter, Samen.Kms.FileBacked`) and set `SAMEN_KMS_KEY_DIR` to an
-       absolute path on durable storage: a mounted volume in a container (on Fly: `fly volumes create
-       keys --size 1` and the `[mounts]` block in `fly.toml`), owned by the user the app runs as, mode
-       `0700`. Create the key once in that prepared directory:
-       `bin/<%= otp_app %> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`. The app refuses to start
-       until the directory is ready, and `master.key` is never recreated over existing keys. **Back up
-       `master.key` together with `subjects/` and the database**; erasure of a subject is complete when
-       the backups that hold its key have expired.
+       absolute path on durable storage: a mounted volume in a container, owned by the user the app runs
+       as, mode `0700`. The app refuses to start until the directory is ready, and `master.key` is never
+       recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
+       erasure of a subject is complete when the backups that hold its key have expired.
+       Three operations apply on any container platform: mount the volume; set its owner to the app's
+       numeric uid as root (the image runs as `nobody`); run the create (new deployment) or the copy-in
+       (existing deployment: `docs/upgrade/from-v0.1.0.md`, step A9) as the app user with the volume
+       mounted; then start the app. `bin/<%= otp_app %> eval` does not start the application, so it runs while
+       the boot check would refuse. With Docker (`<uid>` from `docker run --rm --entrypoint id <image> -u`):
+
+           docker volume create <volume>
+           docker run --rm --user root -v <volume>:/data/keys --entrypoint sh <image> \
+             -c 'chown <uid> /data/keys && chmod 700 /data/keys'
+           docker run --rm --user <uid> -v <volume>:/data/keys --entrypoint /app/bin/<%= otp_app %> <image> \
+             eval 'Samen.Kms.KeyDir.create_master_key!("/data/keys")'
+
+       then start the app with the volume mounted at `/data/keys` and `SAMEN_KMS_KEY_DIR=/data/keys`.
+       Creating a key is for a new deployment with no vaulted data; an app that already stores vaulted
+       data copies its existing key directory in instead.
      - **Select a real KMS you operate** (`config :samen_core, :kms_adapter, MyKms` in
        `config/runtime.exs`).
    The in-memory adapter is refused in production; the vault needs a keystore that outlives the process.

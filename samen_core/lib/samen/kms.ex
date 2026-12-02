@@ -51,6 +51,8 @@ defmodule Samen.Kms do
       # Until this is implemented, each decrypt is a live KMS call.
   """
 
+  require Logger
+
   @type subject_id :: String.t()
   @type plaintext :: binary()
   @type ciphertext :: binary()
@@ -139,7 +141,9 @@ defmodule Samen.Kms do
   Configured via `Application.put_env(:samen_core, :kms_adapter, SomeModule)`.
   Defaults to the file-backed adapter (the load-bearing PITR red-path adapter).
   """
-  @spec adapter() :: module()
+  @spec adapter() :: term()
+  # `term()`, not `module()`: the value is whatever the host configured, and the production boot guard refuses a
+  # value that is not a loadable module.
   def adapter do
     Application.get_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
   end
@@ -161,37 +165,64 @@ defmodule Samen.Kms do
   the endpoint accepts a request. `env_reader` is a test-only seam (default `&Mix.env/0`) so a suite can prove the
   prod refusal inside a `:test` run.
   """
-  @spec assert_prod_adapter_ready!((-> atom())) :: :ok
-  def assert_prod_adapter_ready!(env_reader \\ &Mix.env/0) do
+  @spec assert_prod_adapter_ready!((-> atom()), keyword()) :: :ok
+  def assert_prod_adapter_ready!(env_reader \\ &Mix.env/0, opts \\ []) do
     adapter = adapter()
 
     if prod?(env_reader) do
-      if skeleton_adapter?(adapter), do: raise(skeleton_refusal(adapter))
+      if skeleton_adapter?(adapter), do: refuse_boot!(skeleton_refusal(adapter))
 
-      case readiness(adapter) do
-        :ok -> :ok
-        {:error, rule, message} -> raise refusal(rule, message)
+      case readiness(adapter, opts) do
+        :ok ->
+          :ok
+
+        {:error, rule, message} ->
+          refuse_boot!(refusal(rule, message))
       end
     end
 
     :ok
   end
 
-  defp readiness(adapter) when not is_atom(adapter),
-    do: {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} is not a module."}
-
-  defp readiness(adapter) do
-    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :prod_readiness, 0),
-      do: adapter.prod_readiness(),
-      else: :ok
+  # The refusal is written to the log in full before it is raised, so a release that fails to start shows readable
+  # lines, not an escaped one-line exit reason.
+  defp refuse_boot!(text) do
+    Logger.error(text)
+    raise text
   end
 
-  @key_dir_instructions "A production build keeps its master key in a directory you configure. " <>
-                          "Set SAMEN_KMS_KEY_DIR to an absolute path on durable storage (a mounted volume in a " <>
-                          "container), owned by the user the app runs as, mode 0700. For a new deployment, " <>
-                          "create the key once: `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!(\"/path\")'` " <>
-                          "or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. An existing deployment " <>
-                          "restores master.key from its backup."
+  defp readiness(adapter, _opts) when not is_atom(adapter),
+    do: {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} is not a module."}
+
+  defp readiness(adapter, opts) do
+    cond do
+      not Code.ensure_loaded?(adapter) ->
+        {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} cannot be loaded."}
+
+      function_exported?(adapter, :prod_readiness, 1) ->
+        adapter.prod_readiness(opts)
+
+      function_exported?(adapter, :prod_readiness, 0) ->
+        adapter.prod_readiness()
+
+      true ->
+        :ok
+    end
+  end
+
+  @key_dir_instructions "If this app already stores vaulted data, restore or copy its key directory to durable " <>
+                          "storage and point SAMEN_KMS_KEY_DIR at it: restore master.key from its backup " <>
+                          "(docs/upgrade/from-v0.1.0.md, step A9). Only a NEW deployment with no vaulted data creates " <>
+                          "a key, once: `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!(\"/path\")'` or " <>
+                          "`MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. A production build keeps its " <>
+                          "master key in a directory you configure: SAMEN_KMS_KEY_DIR is an absolute path on durable " <>
+                          "storage (a mounted volume in a container), owned by the user the app runs as, mode 0700."
+
+  @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
+                          "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
+
+  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter],
+    do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
 
   defp refusal(rule, message) do
     Enum.join(["Samen.Kms refuses to boot: " <> message, @key_dir_instructions | earlier_directory_hint(rule)], "\n\n")

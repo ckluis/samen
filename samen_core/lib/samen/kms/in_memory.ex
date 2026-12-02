@@ -26,8 +26,8 @@ defmodule Samen.Kms.InMemory do
   use Agent
 
   @doc "Production readiness: this adapter keeps its keys in process memory only, so a production build refuses it."
-  @spec prod_readiness() :: {:error, :ephemeral, String.t()}
-  def prod_readiness do
+  @spec prod_readiness(keyword()) :: {:error, :ephemeral, String.t()}
+  def prod_readiness(_opts \\ []) do
     {:error, :ephemeral,
      "Samen.Kms.InMemory keeps its keys in process memory only and cannot be the keystore of a production build."}
   end

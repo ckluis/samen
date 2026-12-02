@@ -5,7 +5,8 @@ defmodule Samen.Kms.KeyDir do
   A production build keeps its master key in a directory you configure, and refuses to start without it. This module
   states what that directory satisfies and creates the master key once.
 
-  `check/2` returns `:ok` or `{:error, rule, message}`. The rules, in the order they are judged:
+  `check/2` returns `{:ok, resolved_path}` or `{:error, rule, message}`; `resolved_path` is the path that was verified
+  (symbolic links resolved). The rules, in the order they are judged:
 
     * `:not_configured` — a directory is named
     * `:relative` — the path is absolute
@@ -20,33 +21,60 @@ defmodule Samen.Kms.KeyDir do
     * `:master_missing` — `master.key` exists
     * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_wrong_size` — `master.key` is a
       regular file of the app's user, mode 0600, exactly 32 bytes
-    * `:master_mismatch` — a wrapped key in `subjects/` (`sys:bidx` first) opens under `master.key`
+    * `:master_mismatch` — a bounded sample of the wrapped keys in `subjects/` (`sys:bidx` when present, plus a few
+      others) opens under `master.key`: at least one well-formed sampled key must open. A wrapped-key file of the
+      wrong size, or one that cannot be read, is counted as malformed and named in a warning (no key material); the
+      check refuses only when there are well-formed sampled keys and none of them opens.
 
   `create_master_key/2` creates `subjects/` and `master.key` in a prepared directory. The key file is created with
   the exclusive flag, so an existing key is never replaced; a second call returns `:exists`.
 
-  Options (both functions): `:uid` (the user the app runs as; default the process user), `:master_uid` (the owner
+  The user the app runs as is the effective uid: the `Uid:` line of `/proc/self/status` on Linux (the owner of
+  `/proc/self` is root for a non-dumpable process, so it is not used), else `/usr/bin/id -u`.
+
+  Options (both functions; the last four are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
   `master.key` must have; default `:uid`), `:mountinfo` (path of the mount table; default `/proc/self/mountinfo`,
-  skipped when unreadable), `:proc_self` (where the process user is read from; default `/proc/self`).
+  skipped when unreadable), `:proc_status` (default `/proc/self/status`), `:id_command` (default `/usr/bin/id`),
+  `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:trusted_root` (the
+  ancestor walk stops above this directory), `:after_write` (a function called with the key path after the key is
+  written and before it is read back).
   """
 
   import Bitwise
 
+  require Logger
+
   alias Samen.Kms.Crypto
 
   @type rule :: atom()
-  @type result :: :ok | {:error, rule(), String.t()}
+  @type result :: {:ok, String.t()} | {:error, rule(), String.t()}
 
   @max_hops 40
   @ephemeral_fs ~w(tmpfs ramfs overlay aufs)
   @fixed_temp_roots ["/tmp", "/var/tmp", "/dev/shm"]
+  # iv(12) <> tag(16) <> a 32-byte DEK (`Samen.Kms.Crypto.wrap/2`)
+  @wrapped_bytes 60
+  @sample_others 8
+  @named_malformed 5
 
-  @doc "Whether `dir` satisfies every rule of a production key directory."
+  @doc "The fixed temporary roots: `/tmp`, `/var/tmp`, `/dev/shm`."
+  @spec fixed_temp_roots() :: [String.t()]
+  def fixed_temp_roots, do: @fixed_temp_roots
+
+  @doc "The temporary roots named by the environment: the system temp directory, `$TMPDIR`, `$TEMP`, `$TMP`."
+  @spec env_temp_roots() :: [String.t()]
+  def env_temp_roots do
+    env = for var <- ["TMPDIR", "TEMP", "TMP"], v = System.get_env(var), v not in [nil, ""], do: v
+    List.wrap(System.tmp_dir()) ++ env
+  end
+
+  @doc "Whether `dir` satisfies every rule of a production key directory; returns the verified, resolved path."
   @spec check(term(), keyword()) :: result()
   def check(dir, opts \\ []) do
     with {:ok, real} <- check_directory(dir, opts),
-         :ok <- check_subjects(real) do
-      check_master(real, opts)
+         :ok <- check_subjects(real),
+         :ok <- check_master(real, opts) do
+      {:ok, real}
     end
   end
 
@@ -56,11 +84,11 @@ defmodule Samen.Kms.KeyDir do
   Refuses, creating nothing, when the directory fails any of its own rules, when `subjects/` holds files
   (`:holds_wrapped_keys`) or when `master.key` exists (`:exists`).
   """
-  @spec create_master_key(term(), keyword()) :: result()
+  @spec create_master_key(term(), keyword()) :: :ok | {:error, rule(), String.t()}
   def create_master_key(dir, opts \\ []) do
     with {:ok, real} <- check_directory(dir, opts),
          :ok <- ensure_subjects(real) do
-      write_master(real)
+      write_master(real, opts)
     end
   end
 
@@ -107,11 +135,11 @@ defmodule Samen.Kms.KeyDir do
     with :ok <- configured(dir),
          :ok <- absolute(dir),
          {:ok, real} <- resolve(dir),
-         :ok <- not_temporary(real),
-         :ok <- parents_closed(real),
+         :ok <- not_temporary(real, opts),
+         :ok <- parents_closed(real, opts),
          {:ok, stat} <- directory(real),
-         :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory"),
-         :ok <- closed(stat, :too_open, "directory"),
+         :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),
+         :ok <- closed(stat, :too_open, "directory", real, "0700"),
          :ok <- durable(real, opts[:mountinfo] || "/proc/self/mountinfo") do
       {:ok, real}
     end
@@ -135,8 +163,8 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp not_temporary(real) do
-    if Enum.any?(temp_roots(), &under?(real, &1)),
+  defp not_temporary(real, opts) do
+    if Enum.any?(temp_roots(opts), &under?(real, &1)),
       do:
         refuse(
           :temporary,
@@ -146,11 +174,9 @@ defmodule Samen.Kms.KeyDir do
       else: :ok
   end
 
-  defp temp_roots do
-    env = for var <- ["TMPDIR", "TEMP", "TMP"], v = System.get_env(var), v not in [nil, ""], do: v
-    from_system = List.wrap(System.tmp_dir())
-
-    (from_system ++ env ++ @fixed_temp_roots)
+  defp temp_roots(opts) do
+    opts
+    |> Keyword.get_lazy(:temp_roots, fn -> env_temp_roots() ++ @fixed_temp_roots end)
     |> Enum.filter(&(Path.type(&1) == :absolute))
     |> Enum.flat_map(fn root ->
       case realpath(root) do
@@ -164,10 +190,11 @@ defmodule Samen.Kms.KeyDir do
   defp under?(_path, "/"), do: true
   defp under?(path, root), do: path == root or String.starts_with?(path, root <> "/")
 
-  defp parents_closed(real) do
+  defp parents_closed(real, opts) do
     open =
       real
       |> ancestors()
+      |> within(opts[:trusted_root])
       |> Enum.find(fn ancestor ->
         match?({:ok, %File.Stat{mode: mode}} when (mode &&& 0o002) != 0, File.stat(ancestor))
       end)
@@ -185,6 +212,13 @@ defmodule Samen.Kms.KeyDir do
   defp ancestors("/"), do: []
   defp ancestors(path), do: [Path.dirname(path) | ancestors(Path.dirname(path))]
 
+  defp within(ancestors, nil), do: ancestors
+
+  defp within(ancestors, trusted) do
+    {:ok, root} = realpath(trusted)
+    Enum.filter(ancestors, &under?(&1, root))
+  end
+
   defp directory(real) do
     case File.stat(real) do
       {:ok, %File.Stat{type: :directory} = stat} -> {:ok, stat}
@@ -192,18 +226,23 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp owned(_stat, :unknown, _rule, _what),
+  defp owned(_stat, :unknown, _rule, _what, _path),
     do: refuse(:owner_unknown, "The user the app runs as could not be determined.")
 
-  defp owned(%File.Stat{uid: uid}, uid, _rule, _what) when is_integer(uid), do: :ok
+  defp owned(%File.Stat{uid: uid}, uid, _rule, _what, _path) when is_integer(uid), do: :ok
 
-  defp owned(_stat, _uid, rule, what),
-    do: refuse(rule, "The key #{what} must be owned by the user the app runs as.")
+  defp owned(%File.Stat{uid: owner}, uid, rule, what, path),
+    do:
+      refuse(
+        rule,
+        "The key #{what} #{path} is owned by uid #{owner}, but the app runs as uid #{uid}. " <>
+          "Set its owner to uid #{uid}."
+      )
 
   defp run_uid(opts) do
     case opts[:uid] do
       nil ->
-        case process_uid(opts[:proc_self] || "/proc/self") do
+        case process_uid(opts) do
           {:ok, uid} -> uid
           :unknown -> :unknown
         end
@@ -213,11 +252,17 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp closed(%File.Stat{mode: mode}, rule, what) do
+  defp closed(%File.Stat{mode: mode}, rule, what, path, expected) do
     if (mode &&& 0o077) == 0,
       do: :ok,
-      else: refuse(rule, "The key #{what} must be closed to group and others (mode 0700 for a directory, 0600 for a file).")
+      else:
+        refuse(
+          rule,
+          "The key #{what} #{path} has mode #{format_mode(mode)}; it must be #{expected} (closed to group and others)."
+        )
   end
+
+  defp format_mode(mode), do: "0" <> String.pad_leading(Integer.to_string(mode &&& 0o777, 8), 3, "0")
 
   defp durable(real, mountinfo) do
     case mount_fstype(real, mountinfo) do
@@ -233,18 +278,23 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  @doc false
-  @spec process_uid(String.t()) :: {:ok, non_neg_integer()} | :unknown
-  def process_uid(proc_self \\ "/proc/self") do
-    case File.stat(proc_self) do
-      {:ok, %File.Stat{uid: uid}} -> {:ok, uid}
-      {:error, _} -> id_uid()
+  @doc """
+  The user the app runs as: the effective uid from the `Uid:` line of `/proc/self/status` (Linux), else the output of
+  `/usr/bin/id -u`, else `:unknown`. The effective uid is the one the kernel uses for file creation and access checks.
+  """
+  @spec process_uid(keyword()) :: {:ok, non_neg_integer()} | :unknown
+  def process_uid(opts \\ []) do
+    with {:ok, text} <- File.read(Keyword.get(opts, :proc_status, "/proc/self/status")),
+         [_, _real, effective] <- Regex.run(~r/^Uid:\s+(\d+)\s+(\d+)/m, text) do
+      {:ok, String.to_integer(effective)}
+    else
+      _ -> id_uid(Keyword.get(opts, :id_command, "/usr/bin/id"))
     end
   end
 
-  defp id_uid do
-    with exe when is_binary(exe) <- System.find_executable("id"),
-         {out, 0} <- System.cmd(exe, ["-u"]),
+  defp id_uid(command) do
+    with true <- File.exists?(command),
+         {out, 0} <- System.cmd(command, ["-u"]),
          {uid, _} <- Integer.parse(String.trim(out)) do
       {:ok, uid}
     else
@@ -286,7 +336,7 @@ defmodule Samen.Kms.KeyDir do
     path = Path.join(real, "subjects")
 
     case File.lstat(path) do
-      {:ok, %File.Stat{type: :directory} = stat} -> closed(stat, :subjects_too_open, "subjects/ directory")
+      {:ok, %File.Stat{type: :directory} = stat} -> closed(stat, :subjects_too_open, "subjects/ directory", path, "0700")
       _ -> refuse(:subjects_missing, "The key directory #{real} has no subjects/ directory; it has not been initialised.")
     end
   end
@@ -296,11 +346,11 @@ defmodule Samen.Kms.KeyDir do
     uid = opts[:master_uid] || run_uid(opts)
 
     with {:ok, stat} <- master_stat(real, path),
-         :ok <- regular(stat),
-         :ok <- owned(stat, uid, :master_wrong_owner, "file master.key"),
-         :ok <- closed(stat, :master_too_open, "file master.key"),
-         :ok <- sized(stat) do
-      unwraps(real, File.read!(path))
+         :ok <- regular(stat, path),
+         :ok <- owned(stat, uid, :master_wrong_owner, "file", path),
+         :ok <- closed(stat, :master_too_open, "file", path, "0600"),
+         :ok <- sized(stat, real, path) do
+      unwraps(real, path, File.read!(path))
     end
   end
 
@@ -324,34 +374,70 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp regular(%File.Stat{type: :regular}), do: :ok
-  defp regular(_), do: refuse(:master_not_regular, "master.key must be a regular file.")
+  defp regular(%File.Stat{type: :regular}, _path), do: :ok
+  defp regular(_, path), do: refuse(:master_not_regular, "#{path} must be a regular file.")
 
-  defp sized(%File.Stat{size: 32}), do: :ok
-  defp sized(_), do: refuse(:master_wrong_size, "master.key must be exactly 32 bytes.")
+  defp sized(%File.Stat{size: 32}, _real, _path), do: :ok
+
+  defp sized(%File.Stat{size: size}, real, path) do
+    advice =
+      case wrapped_keys(real) do
+        [] -> "subjects/ holds no wrapped keys, so the file may be removed and the key created again."
+        _ -> "subjects/ holds wrapped keys: restore master.key from your backup."
+      end
+
+    refuse(:master_wrong_size, "#{path} has #{size} bytes; it must be exactly 32. #{advice}")
+  end
 
   defp wrapped_keys(real) do
     case File.ls(Path.join(real, "subjects")) do
-      {:ok, entries} -> entries |> Enum.filter(&String.ends_with?(&1, ".dek")) |> Enum.sort()
+      {:ok, entries} -> Enum.filter(entries, &String.ends_with?(&1, ".dek"))
       {:error, _} -> []
     end
   end
 
-  defp unwraps(real, master) do
-    case wrapped_keys(real) do
-      [] ->
-        :ok
+  # A bounded sample: sys:bidx.dek when present, plus a few others.
+  defp unwraps(real, path, master) do
+    keys = wrapped_keys(real)
+    {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
+    sample = bidx ++ Enum.take(others, @sample_others)
 
-      keys ->
-        sample = if "sys:bidx.dek" in keys, do: "sys:bidx.dek", else: hd(keys)
+    {well_formed, malformed} =
+      sample
+      |> Enum.map(&read_wrapped(real, &1))
+      |> Enum.split_with(&match?({:ok, _, _}, &1))
 
-        with {:ok, wrapped} <- File.read(Path.join([real, "subjects", sample])),
-             {:ok, _dek} <- Crypto.unwrap(master, wrapped) do
-          :ok
-        else
-          _ -> refuse(:master_mismatch, "The wrapped key #{sample} in subjects/ does not open under master.key.")
-        end
+    report_malformed(malformed)
+
+    cond do
+      well_formed == [] -> :ok
+      Enum.any?(well_formed, fn {:ok, _name, wrapped} -> match?({:ok, _}, Crypto.unwrap(master, wrapped)) end) -> :ok
+      true -> refuse(:master_mismatch, "No sampled wrapped key in subjects/ opens under #{path}: restore the master.key that belongs to this subjects/ from your backup.")
     end
+  end
+
+  defp read_wrapped(real, name) do
+    file = Path.join([real, "subjects", name])
+
+    with {:ok, %File.Stat{size: @wrapped_bytes}} <- File.stat(file),
+         {:ok, wrapped} <- File.read(file) do
+      {:ok, name, wrapped}
+    else
+      _ -> {:malformed, name}
+    end
+  end
+
+  defp report_malformed([]), do: :ok
+
+  defp report_malformed(malformed) do
+    names = Enum.map(malformed, fn {:malformed, name} -> name end)
+    shown = Enum.take(names, @named_malformed)
+    more = length(names) - length(shown)
+
+    Logger.warning(
+      "[Samen.Kms] #{length(names)} wrapped key file(s) in subjects/ are not #{@wrapped_bytes} bytes or cannot be read: " <>
+        Enum.join(shown, ", ") <> if(more > 0, do: " (and #{more} more)", else: "")
+    )
   end
 
   # --- creation -----------------------------------------------------------------------------
@@ -380,7 +466,7 @@ defmodule Samen.Kms.KeyDir do
   defp chmod_result({:error, reason}, path), do: refuse(:subjects_too_open, "#{path}: #{:file.format_error(reason)}.")
 
   defp nonempty(real, stat) do
-    with :ok <- closed(stat, :subjects_too_open, "subjects/ directory") do
+    with :ok <- closed(stat, :subjects_too_open, "subjects/ directory", Path.join(real, "subjects"), "0700") do
       case File.lstat(Path.join(real, "master.key")) do
         {:ok, _} ->
           refuse(:exists, "master.key already exists in #{real}; it is never replaced.")
@@ -388,14 +474,14 @@ defmodule Samen.Kms.KeyDir do
         {:error, _} ->
           refuse(
             :holds_wrapped_keys,
-            "subjects/ in #{real} holds keys wrapped under an earlier master key; restore that master.key from " <>
-              "your backup instead of creating a new one."
+            "subjects/ in #{real} already holds files from an existing deployment. Restore that deployment's " <>
+              "master.key from your backup; a new deployment starts with an empty subjects/."
           )
       end
     end
   end
 
-  defp write_master(real) do
+  defp write_master(real, opts) do
     path = Path.join(real, "master.key")
     key = :crypto.strong_rand_bytes(32)
 
@@ -409,6 +495,7 @@ defmodule Samen.Kms.KeyDir do
           end
 
         :ok = :file.close(io)
+        if hook = opts[:after_write], do: hook.(path)
 
         with :ok <- result,
              {:ok, ^key} <- File.read(path) do

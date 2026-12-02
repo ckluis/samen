@@ -64,23 +64,29 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
-  defp prod_dir do
-    [:persistent_term.get(@verified_key, nil), Application.get_env(:samen_core, :kms_key_dir), System.get_env(@variable)]
+  defp prod_dir, do: :persistent_term.get(@verified_key, nil) || configured_key_dir()
+
+  @doc """
+  The key directory as configured, ignoring any pinned path: `:kms_key_dir`, else `#{@variable}`; `nil` when neither
+  is set (a blank value counts as unset). The boot guard, `mix samen.kms.create_master_key` and `key_dir/1` all
+  resolve the configuration here.
+  """
+  @spec configured_key_dir() :: String.t() | nil
+  def configured_key_dir do
+    [Application.get_env(:samen_core, :kms_key_dir), System.get_env(@variable)]
     |> Enum.find(&(is_binary(&1) and &1 != ""))
   end
 
   @doc """
-  Production readiness: the configured key directory satisfies `Samen.Kms.KeyDir.check/2`. On success the resolved
-  path is pinned, so the running app keeps using the directory that was verified.
+  Production readiness: the configured key directory satisfies `Samen.Kms.KeyDir.check/2`. The configuration is read
+  afresh on every call (never the pinned path); on success the path that was verified is pinned, so the running app
+  keeps using exactly the directory that was checked.
   """
   @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
   def prod_readiness(opts \\ []) do
-    dir = prod_dir()
-
-    case KeyDir.check(dir, opts) do
-      :ok ->
-        {:ok, real} = KeyDir.realpath(dir)
-        :persistent_term.put(@verified_key, real)
+    case KeyDir.check(configured_key_dir(), opts) do
+      {:ok, verified} ->
+        :persistent_term.put(@verified_key, verified)
         :ok
 
       error ->

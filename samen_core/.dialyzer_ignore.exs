@@ -11,13 +11,11 @@
   #    the deliberate last line for input a caller outside this module's inference can still
   #    send (adapter returns, persisted maps, config). Deleting them would turn a bounded
   #    refusal into a FunctionClauseError at runtime.
-  {"lib/mix/tasks/samen.doctor.ex", :pattern_match_cov},
   {"lib/samen/adapter_conformance_case.ex", :pattern_match_cov},
   {"lib/samen/ai/agent/tool_result.ex", :pattern_match_cov},
   {"lib/samen/analytics.ex", :pattern_match_cov},
   {"lib/samen/approvals.ex", :pattern_match_cov},
   {"lib/samen/erasure.ex", :pattern_match_cov},
-  {"lib/samen/kms.ex", :pattern_match_cov},
   {"lib/samen/mailbox/sync.ex", :pattern_match_cov},
   {"lib/samen/pii/info.ex", :pattern_match_cov},
   {"lib/samen/scopes/marketing/send_worker.ex", :pattern_match_cov},

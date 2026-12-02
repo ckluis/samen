@@ -10,16 +10,26 @@ defmodule Samen.KmsKeyDirTest do
   use ExUnit.Case, async: false
 
   import Bitwise
+  import ExUnit.CaptureLog
 
   alias Samen.Kms.Crypto
   alias Samen.Kms.KeyDir
 
   @base Path.join(Mix.Project.build_path(), "kms_key_dir_test")
 
+  # Positive controls must pass from any checkout location (under a temp root, on an overlay root): the checks that
+  # judge the location are given seams (`temp_roots`, `mountinfo`, `trusted_root`), and the tests of those rules pass
+  # their own. `KeyDir.check/2` called with NO options is tested against real refusals below.
+  defp check(dir, extra \\ []), do: KeyDir.check(dir, Keyword.merge(Process.get(:base_opts), extra))
+  defp create(dir, extra \\ []), do: KeyDir.create_master_key(dir, Keyword.merge(Process.get(:base_opts), extra))
+
   setup do
     parent = Path.join(@base, "t#{System.unique_integer([:positive])}")
     File.mkdir_p!(parent)
     File.chmod!(parent, 0o755)
+    ext4 = Path.join(parent, "mountinfo_ext4")
+    File.write!(ext4, "36 35 98:0 / / rw,noatime - ext4 src rw\n")
+    Process.put(:base_opts, temp_roots: [], mountinfo: ext4, trusted_root: parent)
 
     saved = for k <- ["TMPDIR", "TEMP", "TMP", "PATH"], do: {k, System.get_env(k)}
 
@@ -89,7 +99,7 @@ defmodule Samen.KmsKeyDirTest do
 
   describe "check/2 on a prepared directory" do
     test "a prepared directory with a 32-byte master key is accepted", %{parent: p} do
-      assert :ok = KeyDir.check(prepared(p))
+      assert {:ok, _} = check(prepared(p))
     end
 
     test "a prepared directory whose wrapped keys open under its master key is accepted", %{parent: p} do
@@ -97,30 +107,31 @@ defmodule Samen.KmsKeyDirTest do
       master = File.read!(master_path(dir))
       put_dek(dir, "sys:bidx", master)
       put_dek(dir, "other", master)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
     end
   end
 
   describe "not configured / relative" do
     test "an unset or empty directory is refused", %{parent: p} do
-      assert :ok = KeyDir.check(prepared(p))
-      assert_rule(KeyDir.check(nil), :not_configured)
-      assert_rule(KeyDir.check(""), :not_configured)
+      assert {:ok, _} = check(prepared(p))
+      assert_rule(check(nil), :not_configured)
+      assert_rule(check(""), :not_configured)
     end
 
     test "a relative directory is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
-      assert_rule(KeyDir.check("keys/relative"), :relative)
-      assert_rule(KeyDir.check("./keys"), :relative)
+      assert {:ok, _} = check(dir)
+      assert_rule(check("keys/relative"), :relative)
+      assert_rule(check("./keys"), :relative)
     end
   end
 
   describe "temporary storage" do
     test "directories under the temporary roots are refused, including paths that do not exist yet", %{parent: p} do
-      assert :ok = KeyDir.check(prepared(p))
+      assert {:ok, _} = check(prepared(p))
       unique = "samen_kd_absent_#{System.unique_integer([:positive])}"
 
+      # No options: the default temporary roots, whatever the checkout's own location.
       for root <- [System.tmp_dir!(), "/tmp", "/var/tmp", "/dev/shm"] do
         assert_rule(KeyDir.check(Path.join(root, unique)), :temporary)
       end
@@ -129,56 +140,70 @@ defmodule Samen.KmsKeyDirTest do
       assert_rule(KeyDir.check("/var/tmp/"), :temporary)
     end
 
+    test "each fixed root names a temporary root on its own", %{parent: p} do
+      assert {:ok, _} = check(prepared(p))
+      unique = "samen_kd_fixed_#{System.unique_integer([:positive])}"
+      assert KeyDir.fixed_temp_roots() == ["/tmp", "/var/tmp", "/dev/shm"]
+
+      for root <- KeyDir.fixed_temp_roots() do
+        assert_rule(check(Path.join(root, unique), temp_roots: [root]), :temporary)
+        others = KeyDir.fixed_temp_roots() -- [root]
+        assert_rule(check(Path.join(root, unique), temp_roots: others), :not_directory)
+      end
+    end
+
     test "a path that only shares a prefix with a temporary root is not temporary", %{parent: p} do
       dir = prepared(p)
-      System.put_env("TMPDIR", dir <> "x")
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir, temp_roots: [dir <> "x"])
+      assert_rule(check(dir <> "/subjects/deeper", temp_roots: [dir]), :temporary)
     end
 
     test "TMPDIR, TEMP and TMP each name a temporary root, whether or not the directory exists", %{parent: p} do
       good = prepared(p)
       decoy = prepared(p, master: false)
-      assert :ok = KeyDir.check(good)
+      assert {:ok, _} = check(good)
 
       for var <- ["TMPDIR", "TEMP", "TMP"] do
         for other <- ["TMPDIR", "TEMP", "TMP"], do: System.put_env(other, decoy)
         ghost = Path.join(p, "ghost_#{var}")
         System.put_env(var, ghost)
-        assert_rule(KeyDir.check(Path.join(ghost, "keys")), :temporary)
-        assert :ok = KeyDir.check(good)
+        env_roots = [temp_roots: KeyDir.env_temp_roots()]
+        assert_rule(check(Path.join(ghost, "keys"), env_roots), :temporary)
+        assert {:ok, _} = check(good, env_roots)
         System.put_env(var, p)
-        assert_rule(KeyDir.check(good), :temporary)
+        assert_rule(check(good, temp_roots: KeyDir.env_temp_roots()), :temporary)
       end
     end
 
     test "a TMPDIR of / does not make every directory temporary", %{parent: p} do
       good = prepared(p)
       System.put_env("TMPDIR", "/")
-      assert :ok = KeyDir.check(good)
+      assert {:ok, _} = check(good, temp_roots: KeyDir.env_temp_roots())
     end
 
     test "a symlink into the temporary directory is refused, a symlink elsewhere is followed", %{parent: p} do
       good = prepared(p)
       link = Path.join(p, "to_tmp")
       :ok = File.ln_s(System.tmp_dir!(), link)
-      assert_rule(KeyDir.check(Path.join(link, "keys")), :temporary)
-      assert_rule(KeyDir.check(link), :temporary)
+      tmp = [temp_roots: [System.tmp_dir!()]]
+      assert_rule(check(Path.join(link, "keys"), tmp), :temporary)
+      assert_rule(check(link, tmp), :temporary)
 
       ok_link = Path.join(p, "to_good")
       :ok = File.ln_s(good, ok_link)
-      assert :ok = KeyDir.check(ok_link)
+      assert {:ok, _} = check(ok_link)
     end
 
     test "a chain of symlinks with .. components resolves to the real location", %{parent: p} do
       good = prepared(p)
       hop = Path.join(p, "hop")
       :ok = File.ln_s(Path.join(System.tmp_dir!(), "x"), hop)
-      assert_rule(KeyDir.check(Path.join([hop, "..", "y"])), :temporary)
+      assert_rule(check(Path.join([hop, "..", "y"]), temp_roots: [System.tmp_dir!()]), :temporary)
 
       rel = Path.join(p, "rel")
       :ok = File.ln_s(Path.basename(good), rel)
-      assert :ok = KeyDir.check(rel)
-      assert :ok = KeyDir.check(Path.join([p, "nothing", "..", Path.basename(good)]))
+      assert {:ok, _} = check(rel)
+      assert {:ok, _} = check(Path.join([p, "nothing", "..", Path.basename(good)]))
     end
   end
 
@@ -204,11 +229,11 @@ defmodule Samen.KmsKeyDirTest do
 
       real = prepared(p)
       links = for i <- 0..40, do: Path.join(p, "h#{i}")
-      links |> Enum.zip(tl(links) ++ [real]) |> Enum.each(fn {l, t} -> :ok = File.ln_s(t, l) end)
+      links |> Enum.zip(tl(links) ++ [real]) |> Enum.each(fn {l, t} -> :ok = File.ln_s(Path.basename(t), l) end)
       assert {:error, :eloop} = KeyDir.realpath(hd(links))
-      assert {:ok, _} = KeyDir.realpath(Enum.at(links, 2))
+      assert {:ok, _} = KeyDir.realpath(Enum.at(links, 10))
 
-      assert_rule(KeyDir.check(loop), :not_directory)
+      assert_rule(check(loop), :not_directory)
     end
   end
 
@@ -218,72 +243,98 @@ defmodule Samen.KmsKeyDirTest do
       File.mkdir_p!(holder)
       good = prepared(holder)
       File.chmod!(holder, 0o755)
-      assert :ok = KeyDir.check(good)
+      assert {:ok, _} = check(good)
 
       for m <- [0o777, 0o757, 0o703, 0o1777] do
         File.chmod!(holder, m)
-        assert_rule(KeyDir.check(good), :world_writable_parent)
+        assert_rule(check(good), :world_writable_parent)
       end
 
       File.chmod!(holder, 0o775)
-      assert :ok = KeyDir.check(good)
+      assert {:ok, _} = check(good)
     end
 
     test "the key directory itself is judged by its own mode, not as an ancestor", %{parent: p} do
       dir = prepared(p)
       File.chmod!(dir, 0o703)
-      assert_rule(KeyDir.check(dir), :too_open)
+      assert_rule(check(dir), :too_open)
     end
   end
 
   describe "the directory itself" do
     test "a path that is not a directory is refused", %{parent: p} do
       good = prepared(p)
-      assert :ok = KeyDir.check(good)
+      assert {:ok, _} = check(good)
       file = Path.join(p, "afile")
       File.write!(file, "x")
       File.chmod!(file, 0o700)
-      assert_rule(KeyDir.check(file), :not_directory)
-      assert_rule(KeyDir.check(Path.join(p, "does_not_exist")), :not_directory)
+      assert_rule(check(file), :not_directory)
+      assert_rule(check(Path.join(p, "does_not_exist")), :not_directory)
     end
 
     test "a directory owned by another user is refused; the same directory under its owner is accepted", %{parent: p} do
       dir = prepared(p)
       owner = File.stat!(dir).uid
-      assert :ok = KeyDir.check(dir, uid: owner)
-      assert_rule(KeyDir.check(dir, uid: owner + 1), :wrong_owner)
+      assert {:ok, _} = check(dir, uid: owner)
+      assert_rule(check(dir, uid: owner + 1), :wrong_owner)
     end
 
     test "an unknown process user is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
-      assert_rule(KeyDir.check(dir, uid: :unknown), :owner_unknown)
+      assert {:ok, _} = check(dir)
+      assert_rule(check(dir, uid: :unknown), :owner_unknown)
     end
 
-    test "the process user comes from the process table, else from id -u, else is unknown", %{parent: p} do
+    test "the process user is the effective uid of the process status, else id -u, else unknown", %{parent: p} do
       dir = prepared(p)
       owner = File.stat!(dir).uid
-      assert :ok = KeyDir.check(dir, proc_self: p)
-      assert :ok = KeyDir.check(dir, proc_self: Path.join(p, "no_such_proc"))
-      assert KeyDir.process_uid(p) == {:ok, owner}
-      assert KeyDir.process_uid(Path.join(p, "no_such_proc")) == {:ok, owner}
+      absent = Path.join(p, "no_such_status")
 
-      System.put_env("PATH", "")
-      assert KeyDir.process_uid(Path.join(p, "no_such_proc")) == :unknown
-      assert_rule(KeyDir.check(dir, proc_self: Path.join(p, "no_such_proc")), :owner_unknown)
+      # real uid 1, effective uid = the directory owner: the effective uid is the one the kernel uses for file access
+      status = Path.join(p, "status")
+      File.write!(status, "Name:\tbeam\nUid:\t1\t#{owner}\t#{owner}\t#{owner}\nGid:\t5\t5\t5\t5\n")
+      assert KeyDir.process_uid(proc_status: status) == {:ok, owner}
+      assert {:ok, _} = check(dir, proc_status: status)
+
+      File.write!(status, "Uid:\t#{owner}\t#{owner + 1}\t#{owner}\t#{owner}\n")
+      assert KeyDir.process_uid(proc_status: status) == {:ok, owner + 1}
+      assert_rule(check(dir, proc_status: status), :wrong_owner)
+
+      # no status file: /usr/bin/id -u
+      assert KeyDir.process_uid(proc_status: absent) == {:ok, owner}
+      assert {:ok, _} = check(dir, proc_status: absent)
+
+      # a status file without a Uid line falls back to id as well
+      File.write!(status, "Name:\tbeam\n")
+      assert KeyDir.process_uid(proc_status: status) == {:ok, owner}
+
+      # neither source: unknown
+      none = [proc_status: absent, id_command: Path.join(p, "no_such_id")]
+      assert KeyDir.process_uid(none) == :unknown
+      assert_rule(check(dir, none), :owner_unknown)
+    end
+
+    test "a refusal for the wrong owner names the path and both uids", %{parent: p} do
+      dir = prepared(p)
+      owner = File.stat!(dir).uid
+      {:ok, real} = KeyDir.realpath(dir)
+      message = assert_rule(check(dir, uid: owner + 7), :wrong_owner)
+      assert message =~ real
+      assert message =~ "uid #{owner}"
+      assert message =~ "uid #{owner + 7}"
     end
 
     test "a directory open to group or others is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       for m <- [0o770, 0o750, 0o710, 0o740, 0o707, 0o705, 0o701, 0o704] do
         File.chmod!(dir, m)
-        assert_rule(KeyDir.check(dir), :too_open)
+        assert_rule(check(dir), :too_open)
       end
 
       File.chmod!(dir, 0o500)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
     end
   end
 
@@ -294,12 +345,12 @@ defmodule Samen.KmsKeyDirTest do
 
       for fs <- ["tmpfs", "ramfs", "overlay", "aufs"] do
         info = mountinfo(p, [mount_line("/", "ext4"), mount_line(real, fs)])
-        assert_rule(KeyDir.check(dir, mountinfo: info), :ephemeral_mount)
+        assert_rule(check(dir, mountinfo: info), :ephemeral_mount)
       end
 
       for fs <- ["ext4", "xfs", "nfs4"] do
         info = mountinfo(p, [mount_line("/", "tmpfs"), mount_line(real, fs)])
-        assert :ok = KeyDir.check(dir, mountinfo: info)
+        assert {:ok, _} = check(dir, mountinfo: info)
       end
     end
 
@@ -308,25 +359,25 @@ defmodule Samen.KmsKeyDirTest do
       {:ok, real} = KeyDir.realpath(dir)
       parent = Path.dirname(real)
 
-      assert :ok =
-               KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(real, "ext4"), mount_line(parent, "tmpfs")]))
+      assert {:ok, _} =
+               check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(real, "ext4"), mount_line(parent, "tmpfs")]))
 
-      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line(parent, "tmpfs"), mount_line(real, "ext4")]))
-      assert_rule(KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(parent, "tmpfs")])), :ephemeral_mount)
-      assert_rule(KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line(real, "ext4"), mount_line(real, "tmpfs")])), :ephemeral_mount)
-      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line(real, "tmpfs"), mount_line(real, "ext4")]))
+      assert {:ok, _} = check(dir, mountinfo: mountinfo(p, [mount_line(parent, "tmpfs"), mount_line(real, "ext4")]))
+      assert_rule(check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(parent, "tmpfs")])), :ephemeral_mount)
+      assert_rule(check(dir, mountinfo: mountinfo(p, [mount_line(real, "ext4"), mount_line(real, "tmpfs")])), :ephemeral_mount)
+      assert {:ok, _} = check(dir, mountinfo: mountinfo(p, [mount_line(real, "tmpfs"), mount_line(real, "ext4")]))
     end
 
     test "a mount at the root applies to every directory under it", %{parent: p} do
       dir = prepared(p)
-      assert_rule(KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "overlay")])), :ephemeral_mount)
-      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4")]))
+      assert_rule(check(dir, mountinfo: mountinfo(p, [mount_line("/", "overlay")])), :ephemeral_mount)
+      assert {:ok, _} = check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4")]))
     end
 
     test "a mount point that only shares a name prefix does not apply; escaped spaces decode", %{parent: p} do
       dir = prepared(p)
       {:ok, real} = KeyDir.realpath(dir)
-      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(real <> "2", "tmpfs")]))
+      assert {:ok, _} = check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(real <> "2", "tmpfs")]))
 
       spaced = Path.join(p, "with space")
       File.mkdir_p!(spaced)
@@ -334,33 +385,33 @@ defmodule Samen.KmsKeyDirTest do
       inner = prepared(spaced)
       {:ok, spaced_real} = KeyDir.realpath(spaced)
       escaped = String.replace(spaced_real, " ", "\\040")
-      assert_rule(KeyDir.check(inner, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(escaped, "tmpfs")])), :ephemeral_mount)
+      assert_rule(check(inner, mountinfo: mountinfo(p, [mount_line("/", "ext4"), mount_line(escaped, "tmpfs")])), :ephemeral_mount)
     end
 
     test "an unreadable or malformed mount table is skipped", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir, mountinfo: Path.join(p, "absent"))
-      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, ["garbage", "1 2 3", "a b c d e f g - "]))
+      assert {:ok, _} = check(dir, mountinfo: Path.join(p, "absent"))
+      assert {:ok, _} = check(dir, mountinfo: mountinfo(p, ["garbage", "1 2 3", "a b c d e f g - "]))
     end
   end
 
   describe "subjects/" do
     test "a missing or non-directory subjects/ is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
       File.rm_rf!(subjects(dir))
-      assert_rule(KeyDir.check(dir), :subjects_missing)
+      assert_rule(check(dir), :subjects_missing)
       File.write!(subjects(dir), "x")
-      assert_rule(KeyDir.check(dir), :subjects_missing)
+      assert_rule(check(dir), :subjects_missing)
     end
 
     test "a subjects/ open to group or others is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       for m <- [0o770, 0o750, 0o710, 0o707, 0o705, 0o701, 0o704, 0o740] do
         File.chmod!(subjects(dir), m)
-        assert_rule(KeyDir.check(dir), :subjects_too_open)
+        assert_rule(check(dir), :subjects_too_open)
       end
     end
   end
@@ -368,7 +419,7 @@ defmodule Samen.KmsKeyDirTest do
   describe "master.key" do
     test "a missing master.key is refused; the message says to restore from backup when wrapped keys exist", %{parent: p} do
       empty = prepared(p, master: false)
-      msg = assert_rule(KeyDir.check(empty), :master_missing)
+      msg = assert_rule(check(empty), :master_missing)
       refute msg =~ "backup"
 
       held = prepared(p)
@@ -377,7 +428,7 @@ defmodule Samen.KmsKeyDirTest do
       put_dek(held, "two", master)
       File.write!(Path.join(subjects(held), "gone.tombstone"), "{}")
       File.rm!(master_path(held))
-      msg = assert_rule(KeyDir.check(held), :master_missing)
+      msg = assert_rule(check(held), :master_missing)
       assert msg =~ "restore master.key from"
       assert msg =~ "2 "
     end
@@ -387,63 +438,106 @@ defmodule Samen.KmsKeyDirTest do
       real = File.read!(master_path(dir))
       File.rm!(master_path(dir))
       File.mkdir!(master_path(dir))
-      assert_rule(KeyDir.check(dir), :master_not_regular)
+      assert_rule(check(dir), :master_not_regular)
       File.rm_rf!(master_path(dir))
 
       target = Path.join(dir, "elsewhere.key")
       File.write!(target, real)
       File.chmod!(target, 0o600)
       :ok = File.ln_s(target, master_path(dir))
-      assert_rule(KeyDir.check(dir), :master_not_regular)
+      assert_rule(check(dir), :master_not_regular)
     end
 
     test "master.key owned by another user is refused", %{parent: p} do
       dir = prepared(p)
       owner = File.stat!(dir).uid
-      assert :ok = KeyDir.check(dir, uid: owner, master_uid: owner)
-      assert_rule(KeyDir.check(dir, uid: owner, master_uid: owner + 1), :master_wrong_owner)
+      assert {:ok, _} = check(dir, uid: owner, master_uid: owner)
+      assert_rule(check(dir, uid: owner, master_uid: owner + 1), :master_wrong_owner)
     end
 
     test "master.key open to group or others is refused", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       for m <- [0o640, 0o604, 0o660, 0o606, 0o644, 0o620, 0o602, 0o601, 0o610] do
         File.chmod!(master_path(dir), m)
-        assert_rule(KeyDir.check(dir), :master_too_open)
+        assert_rule(check(dir), :master_too_open)
       end
 
       File.chmod!(master_path(dir), 0o400)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
     end
 
     test "master.key must be exactly 32 bytes", %{parent: p} do
       dir = prepared(p)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       for size <- [0, 1, 31, 33, 64] do
         File.write!(master_path(dir), :crypto.strong_rand_bytes(size))
-        assert_rule(KeyDir.check(dir), :master_wrong_size)
+        assert_rule(check(dir), :master_wrong_size)
       end
     end
 
-    test "a wrapped key must open under master.key; sys:bidx is the one checked when present", %{parent: p} do
+    test "a size refusal names the path, the size and the expected size; with no wrapped keys it may be removed", %{parent: p} do
+      dir = prepared(p)
+      {:ok, real} = KeyDir.realpath(dir)
+      File.write!(master_path(dir), "short")
+      message = assert_rule(check(dir), :master_wrong_size)
+      assert message =~ Path.join(real, "master.key")
+      assert message =~ "5 bytes"
+      assert message =~ "exactly 32"
+      assert message =~ "removed and the key created again"
+      refute message =~ "restore"
+
+      put_dek(dir, "one", :crypto.strong_rand_bytes(32))
+      message = assert_rule(check(dir), :master_wrong_size)
+      assert message =~ "restore master.key from your backup"
+      refute message =~ "removed and the key created again"
+    end
+
+    test "a mode refusal names the path, the mode and the expected mode", %{parent: p} do
+      dir = prepared(p)
+      {:ok, real} = KeyDir.realpath(dir)
+      File.chmod!(dir, 0o750)
+      message = assert_rule(check(dir), :too_open)
+      assert message =~ real
+      assert message =~ "mode 0750"
+      assert message =~ "0700"
+      File.chmod!(dir, 0o700)
+      File.chmod!(master_path(dir), 0o644)
+      message = assert_rule(check(dir), :master_too_open)
+      assert message =~ Path.join(real, "master.key")
+      assert message =~ "mode 0644"
+      assert message =~ "0600"
+    end
+
+    test "the wrapped-key size the check expects is the size Crypto.wrap/2 produces" do
+      assert byte_size(Crypto.wrap(:crypto.strong_rand_bytes(32), Crypto.generate_dek())) == 60
+    end
+
+    test "a wrapped key that opens under master.key passes; none opening is a mismatch", %{parent: p} do
       dir = prepared(p)
       master = File.read!(master_path(dir))
       stranger = :crypto.strong_rand_bytes(32)
 
       put_dek(dir, "sys:bidx", stranger)
-      assert_rule(KeyDir.check(dir), :master_mismatch)
+      message = assert_rule(check(dir), :master_mismatch)
+      assert message =~ "master.key"
 
       put_dek(dir, "sys:bidx", master)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       put_dek(dir, "zzz", stranger)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
+    end
 
+    test "one sampled key that opens is enough: the check passes when any well-formed sampled key opens", %{parent: p} do
+      dir = prepared(p)
+      master = File.read!(master_path(dir))
+      stranger = :crypto.strong_rand_bytes(32)
       put_dek(dir, "sys:bidx", stranger)
       put_dek(dir, "zzz", master)
-      assert_rule(KeyDir.check(dir), :master_mismatch)
+      assert {:ok, _} = check(dir)
     end
 
     test "without sys:bidx any wrapped key stands in; tombstones and other files are not wrapped keys", %{parent: p} do
@@ -451,13 +545,62 @@ defmodule Samen.KmsKeyDirTest do
       master = File.read!(master_path(dir))
       File.write!(Path.join(subjects(dir), "a.tombstone"), "{}")
       File.write!(Path.join(subjects(dir), "note.txt"), "x")
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
       put_dek(dir, "alpha", master)
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
 
-      File.write!(Path.join(subjects(dir), "alpha.dek"), "not a wrapped key")
-      assert_rule(KeyDir.check(dir), :master_mismatch)
+      put_dek(dir, "alpha", :crypto.strong_rand_bytes(32))
+      assert_rule(check(dir), :master_mismatch)
+    end
+
+    test "malformed wrapped keys are counted and named in a warning, never read as a mismatch", %{parent: p} do
+      dir = prepared(p)
+      master = File.read!(master_path(dir))
+
+      # the only sampled key is empty: no well-formed key to judge, so the check passes and says what it saw
+      File.write!(Path.join(subjects(dir), "sys:bidx.dek"), "")
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "1 wrapped key file(s)"
+      assert log =~ "sys:bidx.dek"
+
+      # a short file next to a well-formed key that opens
+      File.write!(Path.join(subjects(dir), "short.dek"), "not a wrapped key")
+      put_dek(dir, "good", master)
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "2 wrapped key file(s)"
+      assert log =~ "short.dek"
+      refute log =~ "good.dek"
+
+      # a malformed file does not hide a well-formed key that does not open
+      File.rm!(Path.join(subjects(dir), "good.dek"))
+      File.write!(Path.join(subjects(dir), "sys:bidx.dek"), Crypto.wrap(:crypto.strong_rand_bytes(32), Crypto.generate_dek()))
+      capture_log(fn -> assert_rule(check(dir), :master_mismatch) end)
+    end
+
+    test "an unreadable wrapped-key file is malformed; the log carries no key material", %{parent: p} do
+      dir = prepared(p)
+      master = File.read!(master_path(dir))
+      put_dek(dir, "good", master)
+      locked = Path.join(subjects(dir), "locked.dek")
+      put_dek(dir, "locked", master)
+      File.chmod!(locked, 0o000)
+      on_exit(fn -> File.chmod(locked, 0o600) end)
+
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "locked.dek"
+      refute log =~ Base.encode64(master)
+      refute log =~ Base.encode16(master)
+    end
+
+    test "the sample is bounded: sys:bidx plus a few others, and the named list is bounded", %{parent: p} do
+      dir = prepared(p)
+      for i <- 1..30, do: File.write!(Path.join(subjects(dir), "n#{String.pad_leading("#{i}", 2, "0")}.dek"), "")
+      File.write!(Path.join(subjects(dir), "sys:bidx.dek"), "")
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "9 wrapped key file(s)"
+      assert log =~ "(and 4 more)"
+      assert log =~ "sys:bidx.dek"
     end
   end
 
@@ -467,82 +610,84 @@ defmodule Samen.KmsKeyDirTest do
       File.mkdir_p!(dir)
       File.chmod!(dir, 0o700)
 
-      assert :ok = KeyDir.create_master_key(dir)
+      assert :ok = create(dir)
       assert byte_size(File.read!(master_path(dir))) == 32
       assert mode(master_path(dir)) == 0o600
       assert mode(subjects(dir)) == 0o700
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
     end
 
     test "a second call refuses and leaves the existing key bytes untouched", %{parent: p} do
       dir = prepared(p, master: false)
-      assert :ok = KeyDir.create_master_key(dir)
+      assert :ok = create(dir)
       before = File.read!(master_path(dir))
-      assert_rule(KeyDir.create_master_key(dir), :exists)
+      assert_rule(create(dir), :exists)
       assert File.read!(master_path(dir)) == before
 
       held = prepared(p)
       keep = File.read!(master_path(held))
-      assert_rule(KeyDir.create_master_key(held), :exists)
+      assert_rule(create(held), :exists)
       assert File.read!(master_path(held)) == keep
       put_dek(held, "one", keep)
-      assert_rule(KeyDir.create_master_key(held), :exists)
+      assert_rule(create(held), :exists)
       assert File.read!(master_path(held)) == keep
     end
 
     test "a directory that holds wrapped keys without a master key is refused and nothing is created", %{parent: p} do
       dir = prepared(p, master: false)
       put_dek(dir, "one", :crypto.strong_rand_bytes(32))
-      assert_rule(KeyDir.create_master_key(dir), :holds_wrapped_keys)
+      assert_rule(create(dir), :holds_wrapped_keys)
       refute File.exists?(master_path(dir))
 
       File.write!(Path.join(subjects(dir), "stray.tombstone"), "{}")
       File.rm!(Path.join(subjects(dir), "one.dek"))
-      assert_rule(KeyDir.create_master_key(dir), :holds_wrapped_keys)
+      message = assert_rule(create(dir), :holds_wrapped_keys)
+      assert message =~ "existing deployment"
+      refute message =~ "wrapped"
       refute File.exists?(master_path(dir))
     end
 
     test "the directory rules apply before anything is created", %{parent: p} do
       good = prepared(p, master: false)
-      assert :ok = KeyDir.create_master_key(good)
+      assert :ok = create(good)
 
       unique = "samen_kd_create_#{System.unique_integer([:positive])}"
       tmp_target = Path.join(System.tmp_dir!(), unique)
       assert_rule(KeyDir.create_master_key(tmp_target), :temporary)
       refute File.exists?(tmp_target)
 
-      assert_rule(KeyDir.create_master_key(nil), :not_configured)
-      assert_rule(KeyDir.create_master_key("rel/dir"), :relative)
-      assert_rule(KeyDir.create_master_key(Path.join(p, "absent")), :not_directory)
+      assert_rule(create(nil), :not_configured)
+      assert_rule(create("rel/dir"), :relative)
+      assert_rule(create(Path.join(p, "absent")), :not_directory)
 
       open = prepared(p, master: false)
       File.chmod!(open, 0o755)
-      assert_rule(KeyDir.create_master_key(open), :too_open)
+      assert_rule(create(open), :too_open)
       refute File.exists?(master_path(open))
 
       owned = prepared(p, master: false)
-      assert_rule(KeyDir.create_master_key(owned, uid: File.stat!(owned).uid + 1), :wrong_owner)
+      assert_rule(create(owned, uid: File.stat!(owned).uid + 1), :wrong_owner)
       refute File.exists?(master_path(owned))
 
       sub_open = prepared(p, master: false)
       put_dek(sub_open, "one", :crypto.strong_rand_bytes(32))
       File.chmod!(subjects(sub_open), 0o755)
-      assert_rule(KeyDir.create_master_key(sub_open), :subjects_too_open)
+      assert_rule(create(sub_open), :subjects_too_open)
       refute File.exists?(master_path(sub_open))
 
       ephemeral = prepared(p, master: false)
       {:ok, real} = KeyDir.realpath(ephemeral)
       info = mountinfo(p, [mount_line(real, "tmpfs")])
-      assert_rule(KeyDir.create_master_key(ephemeral, mountinfo: info), :ephemeral_mount)
+      assert_rule(create(ephemeral, mountinfo: info), :ephemeral_mount)
       refute File.exists?(master_path(ephemeral))
     end
 
     test "an empty subjects/ that is open to others is closed to mode 0700 before the key is created", %{parent: p} do
       dir = prepared(p, master: false)
       File.chmod!(subjects(dir), 0o755)
-      assert :ok = KeyDir.create_master_key(dir)
+      assert :ok = create(dir)
       assert mode(subjects(dir)) == 0o700
-      assert :ok = KeyDir.check(dir)
+      assert {:ok, _} = check(dir)
     end
 
     test "a world-writable ancestor is refused", %{parent: p} do
@@ -550,7 +695,7 @@ defmodule Samen.KmsKeyDirTest do
       File.mkdir_p!(holder)
       dir = prepared(holder, master: false)
       File.chmod!(holder, 0o777)
-      assert_rule(KeyDir.create_master_key(dir), :world_writable_parent)
+      assert_rule(create(dir), :world_writable_parent)
       refute File.exists?(master_path(dir))
     end
 
@@ -559,6 +704,7 @@ defmodule Samen.KmsKeyDirTest do
         dir = prepared(p, master: false)
         File.rm_rf!(subjects(dir))
         parent = self()
+        opts = Process.get(:base_opts)
 
         tasks =
           for _ <- 1..8 do
@@ -566,7 +712,7 @@ defmodule Samen.KmsKeyDirTest do
               send(parent, {:ready, self()})
 
               receive do
-                :go -> KeyDir.create_master_key(dir)
+                :go -> KeyDir.create_master_key(dir, opts)
               end
             end)
           end
@@ -579,14 +725,23 @@ defmodule Samen.KmsKeyDirTest do
         assert Enum.all?(results -- [:ok], &match?({:error, :exists, _}, &1)), inspect(results)
         assert byte_size(File.read!(master_path(dir))) == 32
         assert mode(master_path(dir)) == 0o600
-        assert :ok = KeyDir.check(dir)
+        assert {:ok, _} = check(dir)
       end
+    end
+
+    test "the key is read back after it is written; a key that does not read back is removed and refused", %{parent: p} do
+      dir = prepared(p, master: false)
+      tamper = fn path -> File.write!(path, "short") end
+      assert_rule(create(dir, after_write: tamper), :write_failed)
+      refute File.exists?(master_path(dir))
+      assert :ok = create(dir, after_write: fn path -> assert File.read!(path) |> byte_size() == 32 end)
     end
 
     test "create_master_key!/2 returns :ok and raises the refusal message", %{parent: p} do
       dir = prepared(p, master: false)
-      assert :ok = KeyDir.create_master_key!(dir)
-      err = assert_raise RuntimeError, fn -> KeyDir.create_master_key!(dir) end
+      opts = Process.get(:base_opts)
+      assert :ok = KeyDir.create_master_key!(dir, opts)
+      err = assert_raise RuntimeError, fn -> KeyDir.create_master_key!(dir, opts) end
       assert err.message =~ "master.key"
       assert_raise RuntimeError, fn -> KeyDir.create_master_key!("rel") end
     end

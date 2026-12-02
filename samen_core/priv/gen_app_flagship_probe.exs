@@ -1217,6 +1217,21 @@ try do
 
   IO.puts("FLAGSHIP: prod (b) — the boot guard stops a short value and the local dev value")
 
+  # The prepared key directory lives in the probe's scratch directory (inside the checkout). A checkout under a
+  # temporary root, on an ephemeral mount or below a world-writable directory cannot host a production key directory:
+  # say so plainly instead of failing obscurely further down.
+  key_dir = Path.join(scratch_parent, "prod_keys")
+  File.mkdir_p!(key_dir)
+  File.chmod!(key_dir, 0o700)
+
+  case Samen.Kms.KeyDir.check(key_dir) do
+    {:error, rule, message} when rule in [:temporary, :world_writable_parent, :ephemeral_mount] ->
+      halt.(1, "FAIL (prod): this checkout's location cannot host a production key directory (#{rule}): #{message}")
+
+    _ ->
+      :ok
+  end
+
   # (d) a valid secret and no key directory: the application does not start, naming the variable
   {out_d, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", prod_secret}])
 
@@ -1238,11 +1253,7 @@ try do
 
   IO.puts("FLAGSHIP: prod (e) — a temporary key directory is refused; nothing is created there")
 
-  # (f) a prepared project-local directory (mode 0700) and the create command
-  key_dir = Path.join(scratch_parent, "prod_keys")
-  File.mkdir_p!(key_dir)
-  File.chmod!(key_dir, 0o700)
-
+  # (f) the prepared project-local directory (mode 0700) and the create command
   {out_f, code_f} =
     System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)
 
@@ -1359,7 +1370,7 @@ try do
 
   {out_g2, code_g2} = System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)
 
-  if code_g2 == 0 or File.exists?(master_file) do
+  if code_g2 == 0 or not (out_g2 =~ "existing deployment") or not (out_g2 =~ "master.key") or File.exists?(master_file) do
     IO.puts(out_g2)
     halt.(1, "FAIL (prod g): a create over a directory that holds wrapped keys was not refused.")
   end

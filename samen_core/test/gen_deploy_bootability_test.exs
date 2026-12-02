@@ -65,20 +65,26 @@ defmodule Samen.GenDeployBootabilityTest do
     test "admits a working KMS adapter in prod — positive control (O5)" do
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
 
-      dir = Path.join(Mix.Project.build_path(), "bootability_keys_#{System.unique_integer([:positive])}")
+      parent = Path.join(Mix.Project.build_path(), "bootability_keys_#{System.unique_integer([:positive])}")
+      dir = Path.join(parent, "keys")
       File.mkdir_p!(dir)
       File.chmod!(dir, 0o700)
-      :ok = Samen.Kms.KeyDir.create_master_key(dir)
+      File.chmod!(parent, 0o755)
+      ext4 = Path.join(parent, "mountinfo")
+      File.write!(ext4, "36 35 98:0 / / rw - ext4 src rw\n")
+      # the location rules are proven in kms_key_dir_test.exs; here the checkout's own location must not matter
+      opts = [temp_roots: [], mountinfo: ext4, trusted_root: parent]
+      :ok = Samen.Kms.KeyDir.create_master_key(dir, opts)
       saved_dir = Application.get_env(:samen_core, :kms_key_dir)
       Application.put_env(:samen_core, :kms_key_dir, dir)
 
       on_exit(fn ->
         Samen.Kms.FileBacked.clear_verified_dir()
         if saved_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_dir), else: Application.delete_env(:samen_core, :kms_key_dir)
-        File.rm_rf!(dir)
+        File.rm_rf!(parent)
       end)
 
-      assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end)
+      assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end, opts)
     end
 
     test "refuses a working adapter in prod while its key directory is not prepared (O5)" do
@@ -101,9 +107,18 @@ defmodule Samen.GenDeployBootabilityTest do
       root = Path.expand("../..", __DIR__)
 
       for host <- ["demo", "driftwood", "pawchart"] do
-        src = File.read!(Path.join([root, host, "lib", host, "application.ex"]))
-        assert src =~ "Samen.Kms.assert_prod_adapter_ready!()", "#{host}/application.ex must call the KMS boot guard"
+        {:ok, ast} = root |> Path.join("#{host}/lib/#{host}/application.ex") |> File.read!() |> Code.string_to_quoted()
+        assert start_calls_guard?(ast), "#{host}/application.ex must call the KMS boot guard from start/2"
       end
+    end
+
+    test "the guard-call check reads code, not comments (control)" do
+      {:ok, called} = Code.string_to_quoted("defmodule A do\n def start(_t, _a) do\n Samen.Kms.assert_prod_adapter_ready!()\n :ok\n end\nend")
+      {:ok, commented} = Code.string_to_quoted("defmodule A do\n def start(_t, _a) do\n # Samen.Kms.assert_prod_adapter_ready!()\n :ok\n end\nend")
+      {:ok, elsewhere} = Code.string_to_quoted("defmodule A do\n def other do\n Samen.Kms.assert_prod_adapter_ready!()\n end\n def start(_t, _a), do: :ok\nend")
+      assert start_calls_guard?(called)
+      refute start_calls_guard?(commented)
+      refute start_calls_guard?(elsewhere)
     end
 
     test "is a no-op in dev even with a skeleton adapter selected — env-scope control (O5)" do
@@ -116,6 +131,29 @@ defmodule Samen.GenDeployBootabilityTest do
     test "AwsKmsDynamo declares itself an unimplemented skeleton; FileBacked does not (O5 marker)" do
       assert Samen.Kms.AwsKmsDynamo.__kms_skeleton__?() == true
       refute function_exported?(Samen.Kms.FileBacked, :__kms_skeleton__?, 0)
+    end
+    # The remote call `Samen.Kms.assert_prod_adapter_ready!()` inside the body of `start/2`.
+    defp start_calls_guard?(ast) do
+      {_, found} =
+        Macro.prewalk(ast, false, fn
+          {:def, _, [{:start, _, [_, _]}, [do: body]]} = node, acc ->
+            {node, acc or body_calls_guard?(body)}
+
+          node, acc ->
+            {node, acc}
+        end)
+
+      found
+    end
+
+    defp body_calls_guard?(body) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {{:., _, [{:__aliases__, _, [:Samen, :Kms]}, :assert_prod_adapter_ready!]}, _, _} = node, _acc -> {node, true}
+          node, acc -> {node, acc}
+        end)
+
+      found
     end
   end
 

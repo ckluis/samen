@@ -27,20 +27,35 @@ defmodule Samen.KmsCreateMasterKeyTaskTest do
     dir = Path.join(parent, "keys")
     File.mkdir_p!(dir)
     File.chmod!(dir, 0o700)
+    ext4 = Path.join(parent, "mountinfo_ext4")
+    File.write!(ext4, "36 35 98:0 / / rw - ext4 src rw\n")
+    Process.put(:base_opts, temp_roots: [], mountinfo: ext4, trusted_root: parent)
+    saved_cfg = Application.get_env(:samen_core, :kms_key_dir)
+    Application.delete_env(:samen_core, :kms_key_dir)
+    on_exit(fn -> if saved_cfg, do: Application.put_env(:samen_core, :kms_key_dir, saved_cfg) end)
     {:ok, dir: dir}
   end
 
-  defp run(argv), do: capture_io(fn -> CreateMasterKey.run(argv) end)
+  # The location rules are proven in kms_key_dir_test.exs; the seams keep these tests independent of where the
+  # checkout lives.
+  defp run(argv), do: capture_io(fn -> CreateMasterKey.run(argv, Process.get(:base_opts)) end)
 
   test "creates the master key from --dir", %{dir: dir} do
     out = run(["--dir", dir])
     assert out =~ "master.key"
     assert byte_size(File.read!(Path.join(dir, "master.key"))) == 32
-    assert :ok = Samen.Kms.KeyDir.check(dir)
+    assert {:ok, _} = Samen.Kms.KeyDir.check(dir, Process.get(:base_opts))
   end
 
   test "creates the master key from the variable when --dir is absent", %{dir: dir} do
     System.put_env(@var, dir)
+    run([])
+    assert byte_size(File.read!(Path.join(dir, "master.key"))) == 32
+  end
+
+  test "the configured :kms_key_dir is used when --dir is absent, and wins over the variable", %{dir: dir} do
+    System.put_env(@var, Path.join(dir, "elsewhere"))
+    Application.put_env(:samen_core, :kms_key_dir, dir)
     run([])
     assert byte_size(File.read!(Path.join(dir, "master.key"))) == 32
   end

@@ -191,38 +191,65 @@ stops a production start and names the variable.
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory holds
 `master.key` (32 bytes), `subjects/<id>.dek` (the wrapped data keys) and `subjects/<id>.tombstone` (one per erased subject). This step
-applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app that does not select another adapter. Do it before you
-deploy, with the old release still running:
+applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app that does not select another adapter. Do the steps in
+this order, and do not stop the release until step 3: on a container that is removed when it stops, or a service with a private temp
+directory, stopping the app is what removes the directory.
 
-1. Find the directory the running release uses: `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that `master.key` is
-   there and is 32 bytes, and note how many files `subjects/` holds (`ls <dir>/subjects | wc -l`).
-2. Choose durable storage for the new location: a mounted volume in a container, or a directory on the host that survives a redeploy.
-   It must be an absolute path, not under `/tmp`, `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, and
-   it must have no parent directory that others can write to.
-3. Stop the app. If the directory is inside a container, copy it out first (`docker cp`, `fly ssh sftp get -R`), then copy it to the
-   new place.
-4. Copy it with modes preserved: `cp -a <old> <new>`.
-5. Give it to the user the app runs as and close it: `chown -R <app user> <new>`, `chmod 700 <new> <new>/subjects`,
-   `chmod 600 <new>/master.key`.
-6. Compare: the count of files in `<new>/subjects` equals the count you noted, and `cmp <old>/master.key <new>/master.key` prints nothing.
-7. Set the directory in the production environment, `SAMEN_KMS_KEY_DIR=<new>` (or `config :samen_core, :kms_key_dir, "<new>"` in
-   `config/runtime.exs`).
-8. Check that `lib/<app>/application.ex` calls `Samen.Kms.assert_prod_adapter_ready!()` in `start/2` (generated apps do; add the line to
-   a host that does not, after the tenant-gate call).
-9. Deploy. Read back a vaulted value that existed before the change (open a record that holds a vaulted field and reveal it) and check it
-   decrypts.
-10. When the read-back matches, remove the old copy and keep your backups. From now on back up `master.key` together with `subjects/` and
-    the database; erasure of a subject is complete when the backups that hold its key have expired.
+1. **Find the directory, with the release still running.** `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that
+   `master.key` is there and is 32 bytes, and note how many files `subjects/` holds. A service with a private temp directory (for
+   example a systemd unit with `PrivateTmp=`) has its own `/tmp`: the path the release prints is not the path an operator shell sees.
+   Reach it through the running release, which sees its own view, by writing a copy to a durable path both can see:
+   `bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/path/to/export")'`.
+2. **Copy it out while the release is running.** On a container: `docker cp <container>:<directory>/. ./keys-copy/` (create
+   `keys-copy` first). On a host: `cp -a <directory>/. ./keys-copy/`. Keep this copy until step 9.
+3. **Stop writes, then copy again.** Stop the app without removing its container or its files (`docker stop <container>`, not
+   `docker rm`; or stop the service). Copy again into a second directory and compare with the first (`diff -r`, and `cmp` on
+   `master.key`), so that nothing written since step 2 is missed. Use the second copy from here on.
+4. **Place it in the durable directory.** The durable directory is an absolute path on storage that outlives the host: not `/tmp`,
+   `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, with no parent directory that others can write
+   to. A volume mount point already exists, so copy the contents and do not nest a directory: `cp -a <copy>/. <durable>/`.
+5. **Set the owner and the modes.** The directory belongs to the user the app runs as: `chown -R <app uid> <durable>`,
+   `chmod 700 <durable> <durable>/subjects`, `chmod 600 <durable>/master.key`. The refusal names the uid it found and the uid the
+   app runs as.
+6. **Compare.** The count of files in `<durable>/subjects` equals the count you noted, and `cmp <old copy>/master.key <durable>/master.key`
+   prints nothing.
+7. **Set the directory and deploy.** `SAMEN_KMS_KEY_DIR=<durable>` in the production environment (or
+   `config :samen_core, :kms_key_dir, "<durable>"`). Check that `lib/<app>/application.ex` calls `Samen.Kms.assert_prod_adapter_ready!()`
+   in `start/2` (generated apps do; add the line to a host that does not, after the tenant-gate call). Deploy.
+8. **Read back.** Open a record that held a vaulted field before the change and reveal it: it decrypts.
+9. **Remove the old copy** once the read-back matches, and keep your backups. From now on back up `master.key` together with
+   `subjects/` and the database; erasure of a subject is complete when the backups that hold its key have expired.
+
+Containers. The generated image runs as an unprivileged user (`nobody`) and a new volume's root belongs to root, so three operations
+apply on any container platform: mount the volume; set its owner to the app's numeric uid as root; run the create (new deployment) or the
+copy-in (existing deployment) as the app user with the volume mounted; then start the app. `bin/<app> eval` does not start the
+application, so it runs while the boot check would refuse. With Docker, `<image>` the release image, `<uid>` the app user's numeric uid
+(`docker run --rm --entrypoint id <image> -u`), `<volume>` a named volume, mounted at `/data/keys`:
+
+    docker volume create <volume>
+    docker run --rm --user root -v <volume>:/data/keys --entrypoint sh <image> -c 'chown <uid> /data/keys && chmod 700 /data/keys'
+
+    # existing deployment: copy in as the app user (step 4), then set the modes (step 5)
+    docker run --rm --user <uid> -v <volume>:/data/keys -v "$PWD/keys-copy":/in:ro --entrypoint sh <image> \
+      -c 'cp -a /in/. /data/keys/ && chmod 700 /data/keys/subjects && chmod 600 /data/keys/master.key'
+
+    # new deployment: create the key as the app user
+    docker run --rm --user <uid> -v <volume>:/data/keys --entrypoint /app/bin/<app> <image> eval 'Samen.Kms.KeyDir.create_master_key!("/data/keys")'
+
+    # then start the app with the volume mounted and SAMEN_KMS_KEY_DIR=/data/keys
+
+On another platform the same three operations apply; use that platform's volume, ownership and one-off command facilities.
 
 A new deployment with no earlier directory creates the key once, in a prepared empty directory (mode 0700, owned by the app's user):
 `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. The
-command never replaces an existing `master.key`; a second run refuses.
+command never replaces an existing `master.key`; a second run refuses. Creating a key is for a new deployment with no vaulted data.
 
 What the boot says if the step was skipped: the application does not start. The message begins `Samen.Kms refuses to boot:`, states
-the rule that failed (no directory configured, temporary storage, an open mode, `master.key` missing, and so on), names
-`SAMEN_KMS_KEY_DIR` and gives the create command. When an earlier directory is found under the system temporary directory it names that
-path and points back to this step. A `master.key` that is missing from a directory that holds wrapped keys is never recreated: restore
-it from your backup.
+the rule that failed (no directory configured, temporary storage, an open mode, `master.key` missing, and so on) with the path, the
+value found and the value expected, then says what to do: for an app that already stores vaulted data, restore or copy its key directory
+(this step); for a new deployment, create the key. When an earlier directory is found under the system temporary directory it names
+that path. A `master.key` that is missing from a directory that holds wrapped keys is never recreated: restore it from your backup.
+The text is also written to the log before the start fails.
 
 Find it: `grep -rn 'kms_key_dir\|SAMEN_KMS_KEY_DIR' config/`
 
@@ -1275,7 +1302,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
+**Not run by the upgrade test:** A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the Docker commands were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

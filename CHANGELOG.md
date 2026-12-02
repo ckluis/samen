@@ -22,7 +22,7 @@ key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path` (a rele
 'Samen.Kms.KeyDir.create_master_key!("/path")'`); the key file is created exclusively and never replaced. `Samen.Kms.InMemory` is
 refused in production. `demo`, `driftwood` and `pawchart` call the boot guard like generated apps, the generated `fly.toml` carries a
 commented `[mounts]` example, and the deploy runbook and launch checklist describe the volume, the modes and the backup. Development and
-test are unchanged. Back up `master.key` together with `subjects/` and the database. An existing app takes one step before it deploys:
+test keep working with no configuration. Back up `master.key` together with `subjects/` and the database. An existing app takes one step before it deploys:
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) A9.
 
 ### Changed: a production build takes its endpoint secret from the environment

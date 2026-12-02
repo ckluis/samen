@@ -26,9 +26,9 @@ primary_region = "iad"
   # is the release-safe migrator (config/runtime.exs is loaded; no Mix at runtime).
   release_command = "/app/bin/<%= otp_app %> eval <%= module %>.Release.migrate"
 
-# The file-backed keystore keeps its master key in a directory on a volume (see docs/runbooks/deploy.md). Create the
-# volume (`fly volumes create keys --size 1`), uncomment the mount, set SAMEN_KMS_KEY_DIR to the destination and
-# create the key once. Back up `master.key` together with `subjects/` and the database.
+# The file-backed keystore keeps its master key in a directory on a volume (see docs/runbooks/deploy.md). Create a
+# volume named keys, uncomment the mount, set SAMEN_KMS_KEY_DIR to the destination, set the volume's owner to the app's
+# user and create the key once as that user. Back up `master.key` together with `subjects/` and the database.
 # [mounts]
 #   source = "keys"
 #   destination = "/data/keys"

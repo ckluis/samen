@@ -534,6 +534,15 @@ try do
     prepared_keys = Path.join(scratch_parent, "prepared_keys")
     File.mkdir_p!(prepared_keys)
     File.chmod!(prepared_keys, 0o700)
+
+    case Samen.Kms.KeyDir.check(prepared_keys) do
+      {:error, rule, message} when rule in [:temporary, :world_writable_parent, :ephemeral_mount] ->
+        halt.(1, "FAIL (O5): this checkout's location cannot host a production key directory (#{rule}): #{message}")
+
+      _ ->
+        :ok
+    end
+
     :ok = Samen.Kms.KeyDir.create_master_key!(prepared_keys)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
     Application.put_env(:samen_core, :kms_key_dir, prepared_keys)
