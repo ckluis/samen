@@ -525,6 +525,7 @@ defmodule Samen.KmsKeyDirTest do
       refute File.exists?(master_path(owned))
 
       sub_open = prepared(p, master: false)
+      put_dek(sub_open, "one", :crypto.strong_rand_bytes(32))
       File.chmod!(subjects(sub_open), 0o755)
       assert_rule(KeyDir.create_master_key(sub_open), :subjects_too_open)
       refute File.exists?(master_path(sub_open))
@@ -534,6 +535,14 @@ defmodule Samen.KmsKeyDirTest do
       info = mountinfo(p, [mount_line(real, "tmpfs")])
       assert_rule(KeyDir.create_master_key(ephemeral, mountinfo: info), :ephemeral_mount)
       refute File.exists?(master_path(ephemeral))
+    end
+
+    test "an empty subjects/ that is open to others is closed to mode 0700 before the key is created", %{parent: p} do
+      dir = prepared(p, master: false)
+      File.chmod!(subjects(dir), 0o755)
+      assert :ok = KeyDir.create_master_key(dir)
+      assert mode(subjects(dir)) == 0o700
+      assert :ok = KeyDir.check(dir)
     end
 
     test "a world-writable ancestor is refused", %{parent: p} do
@@ -546,30 +555,32 @@ defmodule Samen.KmsKeyDirTest do
     end
 
     test "eight concurrent creators: exactly one succeeds, the key is 32 bytes with mode 0600", %{parent: p} do
-      dir = prepared(p, master: false)
-      File.rm_rf!(subjects(dir))
-      parent = self()
+      for _round <- 1..10 do
+        dir = prepared(p, master: false)
+        File.rm_rf!(subjects(dir))
+        parent = self()
 
-      tasks =
-        for _ <- 1..8 do
-          Task.async(fn ->
-            send(parent, {:ready, self()})
+        tasks =
+          for _ <- 1..8 do
+            Task.async(fn ->
+              send(parent, {:ready, self()})
 
-            receive do
-              :go -> KeyDir.create_master_key(dir)
-            end
-          end)
-        end
+              receive do
+                :go -> KeyDir.create_master_key(dir)
+              end
+            end)
+          end
 
-      for _ <- 1..8, do: assert_receive({:ready, _})
-      for t <- tasks, do: send(t.pid, :go)
-      results = Enum.map(tasks, &Task.await(&1, 30_000))
+        for _ <- 1..8, do: assert_receive({:ready, _})
+        for t <- tasks, do: send(t.pid, :go)
+        results = Enum.map(tasks, &Task.await(&1, 30_000))
 
-      assert Enum.count(results, &(&1 == :ok)) == 1
-      assert Enum.all?(results -- [:ok], &match?({:error, :exists, _}, &1))
-      assert byte_size(File.read!(master_path(dir))) == 32
-      assert mode(master_path(dir)) == 0o600
-      assert :ok = KeyDir.check(dir)
+        assert Enum.count(results, &(&1 == :ok)) == 1
+        assert Enum.all?(results -- [:ok], &match?({:error, :exists, _}, &1)), inspect(results)
+        assert byte_size(File.read!(master_path(dir))) == 32
+        assert mode(master_path(dir)) == 0o600
+        assert :ok = KeyDir.check(dir)
+      end
     end
 
     test "create_master_key!/2 returns :ok and raises the refusal message", %{parent: p} do

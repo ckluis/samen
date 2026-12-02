@@ -361,11 +361,9 @@ defmodule Samen.Kms.KeyDir do
 
     case File.lstat(path) do
       {:ok, %File.Stat{type: :directory} = stat} ->
-        with :ok <- closed(stat, :subjects_too_open, "subjects/ directory") do
-          if File.ls!(path) == [],
-            do: :ok,
-            else: nonempty(real)
-        end
+        if File.ls!(path) == [],
+          do: chmod_result(File.chmod(path, 0o700), path),
+          else: nonempty(real, stat)
 
       {:ok, _} ->
         refuse(:subjects_missing, "#{path} is not a directory.")
@@ -381,17 +379,19 @@ defmodule Samen.Kms.KeyDir do
   defp chmod_result(:ok, _path), do: :ok
   defp chmod_result({:error, reason}, path), do: refuse(:subjects_too_open, "#{path}: #{:file.format_error(reason)}.")
 
-  defp nonempty(real) do
-    case File.lstat(Path.join(real, "master.key")) do
-      {:ok, _} ->
-        refuse(:exists, "master.key already exists in #{real}; it is never replaced.")
+  defp nonempty(real, stat) do
+    with :ok <- closed(stat, :subjects_too_open, "subjects/ directory") do
+      case File.lstat(Path.join(real, "master.key")) do
+        {:ok, _} ->
+          refuse(:exists, "master.key already exists in #{real}; it is never replaced.")
 
-      {:error, _} ->
-        refuse(
-          :holds_wrapped_keys,
-          "subjects/ in #{real} holds keys wrapped under an earlier master key; restore that master.key from " <>
-            "your backup instead of creating a new one."
-        )
+        {:error, _} ->
+          refuse(
+            :holds_wrapped_keys,
+            "subjects/ in #{real} holds keys wrapped under an earlier master key; restore that master.key from " <>
+              "your backup instead of creating a new one."
+          )
+      end
     end
   end
 
