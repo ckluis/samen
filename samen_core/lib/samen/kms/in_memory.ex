@@ -25,6 +25,13 @@ defmodule Samen.Kms.InMemory do
 
   use Agent
 
+  @doc "Production readiness: this adapter keeps its keys in process memory only, so a production build refuses it."
+  @spec prod_readiness() :: {:error, :ephemeral, String.t()}
+  def prod_readiness do
+    {:error, :ephemeral,
+     "Samen.Kms.InMemory keeps its keys in process memory only and cannot be the keystore of a production build."}
+  end
+
   def start_link(opts \\ []) do
     name = Keyword.get(opts, :name, __MODULE__)
     Agent.start_link(fn -> %{master: Crypto.generate_dek(), store: %{}} end, name: name)

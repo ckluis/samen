@@ -65,7 +65,45 @@ defmodule Samen.GenDeployBootabilityTest do
     test "admits a working KMS adapter in prod — positive control (O5)" do
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
 
+      dir = Path.join(Mix.Project.build_path(), "bootability_keys_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      File.chmod!(dir, 0o700)
+      :ok = Samen.Kms.KeyDir.create_master_key(dir)
+      saved_dir = Application.get_env(:samen_core, :kms_key_dir)
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+
+      on_exit(fn ->
+        Samen.Kms.FileBacked.clear_verified_dir()
+        if saved_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_dir), else: Application.delete_env(:samen_core, :kms_key_dir)
+        File.rm_rf!(dir)
+      end)
+
       assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end)
+    end
+
+    test "refuses a working adapter in prod while its key directory is not prepared (O5)" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
+      saved_dir = Application.get_env(:samen_core, :kms_key_dir)
+      Application.delete_env(:samen_core, :kms_key_dir)
+      saved_var = System.get_env("SAMEN_KMS_KEY_DIR")
+      System.delete_env("SAMEN_KMS_KEY_DIR")
+
+      on_exit(fn ->
+        if saved_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_dir)
+        if saved_var, do: System.put_env("SAMEN_KMS_KEY_DIR", saved_var)
+      end)
+
+      err = assert_raise RuntimeError, fn -> Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end) end
+      assert err.message =~ "SAMEN_KMS_KEY_DIR"
+    end
+
+    test "the three in-repo hosts call the KMS boot guard from their application module (O5)" do
+      root = Path.expand("../..", __DIR__)
+
+      for host <- ["demo", "driftwood", "pawchart"] do
+        src = File.read!(Path.join([root, host, "lib", host, "application.ex"]))
+        assert src =~ "Samen.Kms.assert_prod_adapter_ready!()", "#{host}/application.ex must call the KMS boot guard"
+      end
     end
 
     test "is a no-op in dev even with a skeleton adapter selected — env-scope control (O5)" do

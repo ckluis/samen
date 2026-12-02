@@ -95,3 +95,5 @@ samen_core/lib/samen/api/cursor_guard.ex	samen_core	test/api_cursor_guard_test.e
 samen_core/lib/samen/api/query_errors.ex	samen_core	test/verify_api_contract_task_test.exs
 samen_core/lib/samen/transformers/api_key_scope_policy.ex	demo	test/api_filter_allowlist_test.exs test/api_cursor_positions_test.exs test/api_key_scope_guard_test.exs test/api_key_scope_mint_validation_test.exs
 samen_web/lib/samen/web/tenant_gate.ex	samen_web	test/samen/web/tenant_gate_prod_default_test.exs
+samen_core/lib/samen/kms/key_dir.ex	samen_core	test/kms_key_dir_test.exs
+samen_core/lib/samen/kms.ex	samen_core	test/kms_prod_guard_test.exs test/gen_deploy_bootability_test.exs

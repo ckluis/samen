@@ -5,6 +5,11 @@ Billing scope AS-IS, authors one vertical resource (`<%= module %>.Vertical.Reco
 `<%= abbrev %>`) with a scalar `pii_<%= abbrev %>_secret` vault field, and defines a
 token-blind aggregate projection.
 
+A production build (`MIX_ENV=prod`) keeps its master key in a directory you configure, and refuses to start without it:
+set `SAMEN_KMS_KEY_DIR` to an absolute path on durable storage (a mounted volume in a container), owned by the user the
+app runs as, mode 0700, and create the key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up
+`master.key` together with `subjects/` and the database.
+
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh

@@ -372,6 +372,13 @@ Everything in the `--deploy` scaffold that a *boot* would find and no test does.
 > note only — no sabotage/verifier semantics change; each patch still applies → flips → reverts byte-exact,
 > just concurrently.
 
+> **Amendment (O5, file-backed store).** A production build keeps its master key in a directory you configure
+> (`SAMEN_KMS_KEY_DIR`, or `config :samen_core, :kms_key_dir`) and refuses to start without it. The boot guard checks the
+> directory (`Samen.Kms.KeyDir.check/2`: absolute, durable storage, owned by the app's user, mode 0700, `master.key` of 32
+> bytes that opens a wrapped key) and `Samen.Kms.KeyDir.create_master_key/2` creates the key once, exclusively. The file store on a
+> durable volume is the supported single-instance production store until a managed key store is wired; the directory is backed up
+> together with the database, and erasure completes when the backups holding the key have expired.
+
 | ID | Sev | One-line | Disposition | Fix sketch |
 |---|---|---|---|---|
 | **O4** | HIGH | Every generated prod migration emits `REVOKE UPDATE, DELETE ON aud_chain FROM clank` — **a developer's local Postgres role** — because `priv/templates/m_aud_event.eex:5` defaults `@app_role` to `"clank"`; the first prod `release_command` aborts, and the deploy runbook never mentions the knob | **CLOSED — `2a03dc0` (P2-A)** | The generated `aud_event` migration now derives the DB app role from the `:aud_event_app_role` config knob (falling back to the repo's connection role), never a hardcoded literal — asserted by `gen_deploy_bootability_test.exs` ("must not ship a hardcoded 'clank' laptop role"); the runbook documents the knob. Independent verifier `_orch/verify/premerge-p2a-deploy-bootability-verdict.json` → **PASS**. Related: **O7 — CLOSED (`98125e5`, G3):** pawchart's aud-chain wiring was corrected alongside adding its `aud_chain` table (O2), so its own audit-role config key is now reachable. **P2-C fold:** `Samen.OperatorPlane.Migration.app_role!/2` was extracted and all 6 vertical `aud_event`/`aud_chain` migrations repointed to it (no literal `"clank"` remains in migration source; `936a874`). **RESIDUAL:** the generated `m_aud_event.eex` template keeps its intentional self-contained `app_role` copy — the shared helper is the single source of truth for **in-repo** migrations only |

@@ -22,8 +22,10 @@ config :driftwood, secure_session_cookie: true
 config :driftwood, auth_required?: true
 
 # --- KMS keystore posture (ADR-045 §4.2, O5) ------------------------------------------------
-# Driftwood's `config/runtime.exs` sets the endpoint secret and the keyset key, not a `:kms_adapter`,
-# so the vault falls back to `Samen.Kms.FileBacked` — a REAL adapter (the boot guard
-# `Samen.Kms.assert_prod_adapter_ready!/0` admits it), but NOT durable across an ephemeral release
-# filesystem. Before running a real production deploy, add to `config/runtime.exs` a selection of a
+# A production build keeps its master key in a directory you configure, and refuses to start without it. Set
+# SAMEN_KMS_KEY_DIR (or `config :samen_core, :kms_key_dir`) to an absolute path on durable storage (a mounted
+# volume in a container), owned by the user the app runs as, mode 0700, and create the key once:
+# `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up `master.key` together with `subjects/` and the
+# database. `Samen.Kms.assert_prod_adapter_ready!/0` (wired in `driftwood/lib/driftwood/application.ex`)
+# checks the directory at boot. A deployment on a managed keystore instead adds to `config/runtime.exs` a selection of a
 # real KMS you operate (see the generated deploy runbook for the pattern).

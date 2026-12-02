@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a production build keeps its master key in a directory you configure
+
+A production build keeps its master key in a directory you configure, and refuses to start without it. The directory is
+`config :samen_core, :kms_key_dir`, else the `SAMEN_KMS_KEY_DIR` environment variable. `Samen.Kms.assert_prod_adapter_ready!/1`
+checks it at boot (`Samen.Kms.KeyDir.check/2`): an absolute path on durable storage (not the system temporary directory, not a
+tmpfs, ramfs, overlay or aufs mount, no world-writable parent), owned by the user the app runs as, mode 0700, with `subjects/` and a
+32-byte `master.key` (mode 0600) that opens the wrapped keys it holds. A production start creates nothing in that directory: create the
+key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path` (a release: `bin/<app> eval
+'Samen.Kms.KeyDir.create_master_key!("/path")'`); the key file is created exclusively and never replaced. `Samen.Kms.InMemory` is
+refused in production. `demo`, `driftwood` and `pawchart` call the boot guard like generated apps, the generated `fly.toml` carries a
+commented `[mounts]` example, and the deploy runbook and launch checklist describe the volume, the modes and the backup. Development and
+test are unchanged. Back up `master.key` together with `subjects/` and the database. An existing app takes one step before it deploys:
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) A9.
+
 ### Changed: a production build takes its endpoint secret from the environment
 
 A production build takes its endpoint secret (`SECRET_KEY_BASE`) from the environment and refuses to start without one;

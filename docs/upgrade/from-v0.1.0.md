@@ -187,6 +187,48 @@ Find it: `grep -rn 'secret_key_base' config/`
 Why: production sessions and tokens are keyed on a value only the deployment holds. If skipped: the start check in sub-step 3
 stops a production start and names the variable.
 
+### A9. Keep the key store in a directory you configure — before you deploy this release
+
+A production build keeps its master key in a directory you configure, and refuses to start without it. The directory holds
+`master.key` (32 bytes), `subjects/<id>.dek` (the wrapped data keys) and `subjects/<id>.tombstone` (one per erased subject). This step
+applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app that does not select another adapter. Do it before you
+deploy, with the old release still running:
+
+1. Find the directory the running release uses: `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that `master.key` is
+   there and is 32 bytes, and note how many files `subjects/` holds (`ls <dir>/subjects | wc -l`).
+2. Choose durable storage for the new location: a mounted volume in a container, or a directory on the host that survives a redeploy.
+   It must be an absolute path, not under `/tmp`, `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, and
+   it must have no parent directory that others can write to.
+3. Stop the app. If the directory is inside a container, copy it out first (`docker cp`, `fly ssh sftp get -R`), then copy it to the
+   new place.
+4. Copy it with modes preserved: `cp -a <old> <new>`.
+5. Give it to the user the app runs as and close it: `chown -R <app user> <new>`, `chmod 700 <new> <new>/subjects`,
+   `chmod 600 <new>/master.key`.
+6. Compare: the count of files in `<new>/subjects` equals the count you noted, and `cmp <old>/master.key <new>/master.key` prints nothing.
+7. Set the directory in the production environment, `SAMEN_KMS_KEY_DIR=<new>` (or `config :samen_core, :kms_key_dir, "<new>"` in
+   `config/runtime.exs`).
+8. Check that `lib/<app>/application.ex` calls `Samen.Kms.assert_prod_adapter_ready!()` in `start/2` (generated apps do; add the line to
+   a host that does not, after the tenant-gate call).
+9. Deploy. Read back a vaulted value that existed before the change (open a record that holds a vaulted field and reveal it) and check it
+   decrypts.
+10. When the read-back matches, remove the old copy and keep your backups. From now on back up `master.key` together with `subjects/` and
+    the database; erasure of a subject is complete when the backups that hold its key have expired.
+
+A new deployment with no earlier directory creates the key once, in a prepared empty directory (mode 0700, owned by the app's user):
+`bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. The
+command never replaces an existing `master.key`; a second run refuses.
+
+What the boot says if the step was skipped: the application does not start. The message begins `Samen.Kms refuses to boot:`, states
+the rule that failed (no directory configured, temporary storage, an open mode, `master.key` missing, and so on), names
+`SAMEN_KMS_KEY_DIR` and gives the create command. When an earlier directory is found under the system temporary directory it names that
+path and points back to this step. A `master.key` that is missing from a directory that holds wrapped keys is never recreated: restore
+it from your backup.
+
+Find it: `grep -rn 'kms_key_dir\|SAMEN_KMS_KEY_DIR' config/`
+
+Why: the keys that open your vaulted data live in this directory, and a production build only starts on a directory that was prepared for
+them. If skipped: the boot message above.
+
 ## B. Config, and what stops the app compiling
 
 ### B1. Rename `:ash_domains` to `:host_domains` for `:samen_core`
@@ -1233,7 +1275,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
+**Not run by the upgrade test:** A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

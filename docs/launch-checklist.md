@@ -69,19 +69,24 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 ## 4 · Secrets & KMS — real key material **[BLOCKER]**
 
-- [ ] **KMS.** Dev uses a file-backed keystore (`priv/dev_keystore/`, gitignored). Production
-      MUST inject AWS KMS (+ DynamoDB wrapped-DEK store + S3 Object-Lock) via the deploy runtime.
-      The generated `config/runtime.exs` RAISES on missing `SAMEN_KMS_*` (ADR-024) — it will not
-      boot half-configured.
-      **Scope: production key management is bring-your-own until `Samen.Kms.AwsKmsDynamo` is
-      implemented.** That module declares itself a skeleton (`__kms_skeleton__?/0`), and its real AWS
-      KMS and DynamoDB calls are not wired. The fail-honest behaviour: `Samen.Kms.assert_prod_adapter_ready!/1`,
-      called at a mount-bearing host's `Application.start/2`, refuses to boot a production host whose
-      `config :samen_core, :kms_adapter` is a skeleton, with an error naming the adapter, instead of
-      booting and failing every vault operation. Supply a `Samen.Kms` behaviour implementation that meets
+- [ ] **KMS.** Dev uses a file-backed keystore (`priv/dev_keystore/`, gitignored). A production build keeps
+      its master key in a directory you configure, and refuses to start without it: set `SAMEN_KMS_KEY_DIR`
+      to an absolute path on durable storage (a mounted volume in a container), owned by the user the app
+      runs as, mode 0700, and create the key once with
+      `MIX_ENV=prod mix samen.kms.create_master_key --dir /path` (a release:
+      `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`). **Back up `master.key` together with
+      `subjects/` and the database**; erasure of a subject is complete when the backups that hold its key
+      have expired. An existing deployment moves its directory as described in
+      [docs/upgrade/from-v0.1.0.md](upgrade/from-v0.1.0.md), step A9. The file store on a durable volume is
+      the supported single-instance store; a deployment generated with `--deploy` selects the AWS skeleton
+      (`Samen.Kms.AwsKmsDynamo`), which is refused until it is implemented, so production key management
+      there is bring-your-own.
+      **Scope: `Samen.Kms.AwsKmsDynamo` is a skeleton.** It declares itself one (`__kms_skeleton__?/0`), and its
+      real AWS KMS and DynamoDB calls are not wired. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
+      host's `Application.start/2`, refuses to boot a production host whose `config :samen_core, :kms_adapter`
+      is a skeleton, with an error naming the adapter. Supply a `Samen.Kms` behaviour implementation that meets
       the ADR-001 §8.2 obligations (listed in the `AwsKmsDynamo` moduledoc) and select it with
-      `config :samen_core, :kms_adapter, YourAdapter`. The file-backed adapter is real but is not
-      durable on an ephemeral release filesystem.
+      `config :samen_core, :kms_adapter, YourAdapter`.
 - [ ] **`SECRET_KEY_BASE` / `DATABASE_URL` / `PHX_HOST`.** Injected from the environment by the
       deploy runtime (it raises naming any missing secret). Never commit them.
 - [ ] Confirm `/readyz` returns 200 only when Postgres + the KMS wrapped-DEK store + Oban all
