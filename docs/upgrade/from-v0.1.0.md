@@ -194,7 +194,8 @@ A production build keeps its master key in a directory you configure, and refuse
 applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app that does not select another adapter.
 
 Take the first copy while the release is running: a stopped container or service may no longer hold the directory. The copies have
-fixed names below, and every command after step 3 uses `keys-final`. `<source>` is the directory the running release uses.
+fixed names below, and every command after step 3 uses `keys-final`. `<source>` is the directory the running release uses. Each copy
+goes into a path that does not exist yet, so a copy never writes over an earlier one.
 
 1. **Find the directory, with the release running.** `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that
    `master.key` is there and is 32 bytes. A service with a private temp directory (for example a systemd unit with `PrivateTmp=`) has
@@ -213,8 +214,8 @@ fixed names below, and every command after step 3 uses `keys-final`. `<source>` 
      switch of its own for this). Export again through the running release into a fresh path `keys-final`
      (`bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/path/to/keys-final")'`). Compare `keys-running` with `keys-final`:
      the same number of files in `subjects/`, `cmp keys-running/master.key keys-final/master.key` prints nothing, and
-     `diff -rq keys-running keys-final` shows no `.dek` that is only in `keys-final`. If a new `.dek` appeared, the release was still
-     writing: repeat this step. Only when the two exports agree, stop the app.
+     `diff -rq keys-running keys-final` shows no file that is only in `keys-final`. If a new file appeared, the release was still
+     writing: repeat this step with a new first copy. Only when the two exports agree, stop the app.
 4. **Place it in the durable directory.** The durable directory is an absolute path on storage that outlives the host: not `/tmp`,
    `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, with no parent directory that others can write
    to. A volume mount point already exists, so copy the contents and do not nest a directory: `cp -a keys-final/. <durable>/`.
