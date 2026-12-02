@@ -1,0 +1,20 @@
+# SABOTAGE: The runtime.exs prod block derives the keyset signing key from a fixed string instead of 
+#   SECRET_KEY_BASE.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: ENDPOINTSECRETENV in prod the endpoint secret is the environment value
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 90a10ae6..69701510 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -43,7 +43,7 @@ if config_env() == :prod do
+   # Signs keyset cursors (`page[after]` / `page[before]`); a cursor changed after it was issued is refused. The key is derived from
+   # SECRET_KEY_BASE (required above). Rotating SECRET_KEY_BASE invalidates cursors issued before the rotation.
+   config :ash,
+-    keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
++    keyset_signing_secret: :crypto.mac(:hmac, :sha256, "local", "ash keyset signing")
+ 
+   config :<%= otp_app %>, <%= module %>Web.Endpoint, secret_key_base: secret_key_base
+ @@deploy_layer@@end

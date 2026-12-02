@@ -1,0 +1,19 @@
+# SABOTAGE: A generated web app without --deploy gets no config/runtime.exs, so its production build has no 
+#   prod block requiring SECRET_KEY_BASE.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index 8f3aa332..6772a345 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -282,7 +282,6 @@ defmodule Samen.Gen.Templates do
+     web_new = [
+       # The prod block of every web app: SECRET_KEY_BASE from the environment (the one template;
+       # `--deploy` adds its database/host/KMS parts to it, see `runtime_exs/1`).
+-      {"config/runtime.exs", runtime_exs(false)},
+       # Data-layer mounts the web surfaces read (Primitives → notifications/flags;
+       # Operator → the ADR-010 control-plane workspace) + their catalog-in-tx migrations.
+       {"lib/<%= otp_app %>/primitives.ex", primitives_ex()},
