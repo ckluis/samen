@@ -190,21 +190,17 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
        as, mode `0700`. The app refuses to start until the directory is ready, and `master.key` is never
        recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
        erasure of a subject is complete when the backups that hold its key have expired.
-       Three operations apply on any container platform: mount the volume; set its owner to the app's
-       numeric uid as root (the image runs as `nobody`); run the create (new deployment) or the copy-in
-       (existing deployment: `docs/upgrade/from-v0.1.0.md`, step A9) as the app user with the volume
-       mounted; then start the app. `bin/acme eval` does not start the application, so it runs while
-       the boot check would refuse. With Docker (`<uid>` from `docker run --rm --entrypoint id <image> -u`):
-
-           docker volume create <volume>
-           docker run --rm --user root -v <volume>:/data/keys --entrypoint sh <image> \
-             -c 'chown <uid> /data/keys && chmod 700 /data/keys'
-           docker run --rm --user <uid> -v <volume>:/data/keys --entrypoint /app/bin/acme <image> \
-             eval 'Samen.Kms.KeyDir.create_master_key!("/data/keys")'
-
-       then start the app with the volume mounted at `/data/keys` and `SAMEN_KMS_KEY_DIR=/data/keys`.
-       Creating a key is for a new deployment with no vaulted data; an app that already stores vaulted
-       data copies its existing key directory in instead.
+       On a container platform the operations and their requirements are: the volume is mounted at the key
+       directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
+       the copy-in of an existing deployment (`docs/upgrade/from-v0.1.0.md`, step A9) is done by root and
+       followed by a recursive owner change to that uid, with mode `0700` for the directory and `subjects/`
+       and mode `0600` for `master.key`; the create for a NEW deployment
+       (`bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`) runs as the app user with the
+       volume mounted and with the same environment the release needs to evaluate `config/runtime.exs`
+       (`eval` evaluates it, so the required production variables must be set); then the release starts.
+       Platform commands are not given here because they depend on the platform. Creating a key is for a new
+       deployment with no vaulted data; an app that already stores vaulted data copies its existing key
+       directory in instead.
      - **Select a real KMS you operate** (`config :samen_core, :kms_adapter, MyKms` in
        `config/runtime.exs`).
    The in-memory adapter is refused in production; the vault needs a keystore that outlives the process.
