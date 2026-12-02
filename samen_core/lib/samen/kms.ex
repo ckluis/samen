@@ -255,7 +255,7 @@ defmodule Samen.Kms do
   # boot — treat an unknowable environment as :prod (fail-SECURE: the guard ARMS rather than
   # silently admitting an unimplemented adapter).
   defp resolved_env(env_reader) do
-    if Code.ensure_loaded?(Mix) do
+    if Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0) do
       env_reader.()
     else
       :prod
