@@ -135,13 +135,17 @@ defmodule Samen.KmsKeyDirTest do
       assert :ok = KeyDir.check(dir)
     end
 
-    test "TMPDIR, TEMP and TMP each name a temporary root", %{parent: p} do
+    test "TMPDIR, TEMP and TMP each name a temporary root, whether or not the directory exists", %{parent: p} do
       good = prepared(p)
       decoy = prepared(p, master: false)
       assert :ok = KeyDir.check(good)
 
       for var <- ["TMPDIR", "TEMP", "TMP"] do
         for other <- ["TMPDIR", "TEMP", "TMP"], do: System.put_env(other, decoy)
+        ghost = Path.join(p, "ghost_#{var}")
+        System.put_env(var, ghost)
+        assert_rule(KeyDir.check(Path.join(ghost, "keys")), :temporary)
+        assert :ok = KeyDir.check(good)
         System.put_env(var, p)
         assert_rule(KeyDir.check(good), :temporary)
       end
