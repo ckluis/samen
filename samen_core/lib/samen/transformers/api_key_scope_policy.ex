@@ -22,7 +22,8 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
   The resource must use `Ash.Policy.Authorizer`: an exposed resource without one would serve a key's request
   with no policy at all, so compilation raises instead.
 
-  The resource's `show_fields` may not name the `custom` field bag (organization-defined values, some declared as personal data).
+  The resource declares its `show_fields` (AshJsonApi serves every public field of a resource that does not), and they may not
+  name the `custom` field bag (organization-defined values, some declared as personal data).
 
   The resource must also declare `derive_filter?(false)` in its `json_api` block: lists filter by fields stored in
   clear, and the filter parameters of its routes are then an explicit choice instead of every public attribute.
@@ -93,16 +94,31 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
     end
   end
 
-  # The `custom` field bag holds organization-defined values, some declared as personal data, and lists sort and filter by fields
-  # stored in clear: the bag is not offered as a `show_fields` entry, so it is neither served by the API nor a sort key there.
+  # A resource exposed over JSON:API declares its `show_fields`: AshJsonApi serves every public field of a resource that does
+  # not (the `custom` field bag, a public attribute, included), so the allowlist is a declaration, never a default. Lists sort
+  # and filter by fields stored in clear, and the `custom` bag holds organization-defined values, some declared as personal
+  # data: the bag is not a `show_fields` entry, so it is neither served by the API nor a sort key there.
   defp check_show_fields!(dsl_state) do
-    if :custom in List.wrap(Transformer.get_option(dsl_state, [:json_api], :show_fields, [])) do
-      raise Spark.Error.DslError,
-        module: Transformer.get_persisted(dsl_state, :module),
-        path: [:json_api, :show_fields],
-        message:
-          "the `custom` field bag is not a `show_fields` entry of a resource exposed over JSON:API: lists sort and filter by " <>
-            "fields stored in clear, and the bag holds organization-defined values, some declared as personal data"
+    module = Transformer.get_persisted(dsl_state, :module)
+
+    case Transformer.get_option(dsl_state, [:json_api], :show_fields, nil) do
+      nil ->
+        raise Spark.Error.DslError,
+          module: module,
+          path: [:json_api, :show_fields],
+          message:
+            "a resource exposed over JSON:API must declare its `show_fields` in its `json_api` block: the allowlist of fields it " <>
+              "serves is a declaration, not every public field"
+
+      fields ->
+        if :custom in List.wrap(fields) do
+          raise Spark.Error.DslError,
+            module: module,
+            path: [:json_api, :show_fields],
+            message:
+              "the `custom` field bag is not a `show_fields` entry of a resource exposed over JSON:API: lists sort and filter by " <>
+                "fields stored in clear, and the bag holds organization-defined values, some declared as personal data"
+        end
     end
   end
 

@@ -953,17 +953,21 @@ filter is made. What changes for your app:
   as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
   with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
-- A public aggregate (`first`, `list`, `max`, ...) whose `field` is vault-routed on its destination, and a public expression calculation that
-  references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. Two checks run:
-  - at build time, a calculation that references a vault-routed attribute of its OWN resource (`Samen.Transformers.VaultDerivedUnsortable`) stops
-    the compile with a `Spark.Error.DslError`;
-  - after the resources compile, an aggregate over a destination's field, a reference through a relationship (`owner.dob`) and an aggregate
-    written inline in an expression (`first(contacts, field: :dob)`) are reported by `Samen.Verifiers.VaultDerivedUnsortable` (a compile
-    warning, which `--warnings-as-errors` makes a failed build) and fail `mix samen.verify.vault_declared_parity`, which is the check that
-    stops a build that does not use that flag. Resources that point at each other are fine. An aggregate with no field (`count`, `exists`)
-    derives from none and is not a finding.
-- The `custom` field bag is not a `show_fields` entry of a resource exposed over JSON:API (the resource does not compile if it is), so it is
-  not served by the API and is not a sort key there.
+- A public aggregate (`first`, `list`, `max`, ...) whose `field` or `filter:` names a vault-routed field on its destination, and a public
+  expression calculation that references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. The walk follows
+  chains: a calculation over another calculation or aggregate (public or not), an aggregate over a calculation of its destination, an inline
+  aggregate `first(contacts, field: :dob, query: [filter: ...])` (its field and filter are read against the destination), to any depth;
+  calculations that refer to each other end the walk. Two checks run:
+  - at build time, a chain that stays inside the resource (a calculation over calculations over its OWN vault-routed attribute,
+    `Samen.Transformers.VaultDerivedUnsortable`) stops the compile with a `Spark.Error.DslError`;
+  - after the resources compile, a chain that crosses a relationship (an aggregate over a destination's field or calculation, `owner.dob`, an
+    inline aggregate, and anything reached through them) is reported by `Samen.Verifiers.VaultDerivedUnsortable` (a compile warning, which
+    `--warnings-as-errors` makes a failed build) and fails `mix samen.verify.vault_declared_parity`, which is the check that stops a build
+    that does not use that flag. Resources that point at each other are fine. An aggregate with no field (`count`, `exists`) derives from none
+    (its `filter:` is still read).
+- A resource exposed over JSON:API declares its `show_fields` in its `json_api` block (AshJsonApi serves every public field of a resource that
+  does not, so one without them does not compile), and the `custom` field bag is not one of them: it is not served by the API and is not a
+  sort key there.
 - Every JSON:API resource carries a read preparation, `Samen.Api.CursorGuard`. The pagination cursors of a page hold only values stored in
   clear: a page whose cursor holds a masked value, or a vault-token-shaped string at a derived position (a calculation or an aggregate),
   answers `400` `page_refused` (to host code, `Samen.Api.PageRefused`). A string stored in a clear attribute or a primary key is an

@@ -100,6 +100,7 @@ defmodule Demo.HelpFixture.Filtered do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("filtered")
 
@@ -148,6 +149,7 @@ defmodule Demo.HelpFixture.RowWrite do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("row_write")
 
@@ -196,6 +198,7 @@ defmodule Demo.HelpFixture.Runtime do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("runtime")
 
@@ -244,6 +247,7 @@ defmodule Demo.HelpFixture.StrictOnly do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("strict_only")
 
@@ -283,6 +287,7 @@ defmodule Demo.HelpFixture.Raiser do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("raiser")
 
@@ -322,6 +327,7 @@ defmodule Demo.HelpFixture.Sealed do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("sealed")
 
@@ -360,6 +366,7 @@ defmodule Demo.HelpFixture.Holder do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("holder")
 
@@ -407,6 +414,7 @@ defmodule Demo.HelpFixture.Tally do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("tally")
 

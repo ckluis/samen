@@ -3,9 +3,10 @@ defmodule Samen.Transformers.VaultDerivedUnsortable do
   Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter
   keys.
 
-  A public expression calculation that references a vault-routed attribute of its OWN resource is a sort and filter key of its
-  own, so it must declare `sortable? false` and `filterable? false` too. This transformer makes the resource fail to compile
-  (a `Spark.Error.DslError` aborts the build) unless it does. It needs no other resource, which is why it can run while the
+  A public expression calculation that derives from a vault-routed attribute of its OWN resource, directly or through other
+  calculations of that resource (public or not, to any depth), is a sort and filter key of its own, so it must declare
+  `sortable? false` and `filterable? false` too. This transformer makes the resource fail to compile (a
+  `Spark.Error.DslError` aborts the build) unless it does. It needs no other resource, which is why it can run while the
   resource compiles.
 
   References through relationships (an aggregate over a destination's field, `owner.dob`, an inline `first(contacts, field:

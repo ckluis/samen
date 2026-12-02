@@ -111,6 +111,9 @@ defmodule Samen.VaultDerivedUnsortableTest do
     """
   end
 
+  defp calc_public(name, expr, opts \\ ""),
+    do: "calculate :#{name}, :string, expr(#{expr}) do\n public? true\n #{opts}\n end\n"
+
   # Clean: compiles, the verifier says nothing about a derived value, and the gate's walk finds nothing.
   defp assert_clean(body, extra \\ "") do
     with_subject(body, extra, fn report ->
@@ -211,6 +214,77 @@ defmodule Samen.VaultDerivedUnsortableTest do
         assert VaultDerived.related_violations(@subject) == []
         assert VaultDeclaredParity.derived_violations([@subject]) == []
       end)
+    end
+  end
+
+  describe "a chain: a derived value over another derived value" do
+    defp private_calc(name, expr), do: "calculate :#{name}, :string, expr(#{expr}) do\n public? false\n end\n"
+
+    test "a calculation over a private calculation over the resource's own vault-routed attribute stops the build" do
+      body = "calculations do\n#{private_calc("hidden_note", "note")}\n#{calc_public("note_text", "hidden_note")}\n end"
+      assert_own_refused(String.replace(body, "note_text", "derived_value"), @own_pii)
+    end
+
+    test "to any depth" do
+      body =
+        "calculations do\n#{private_calc("one", "note")}\n#{private_calc("two", "one")}\n#{private_calc("three", "two <> label")}\n" <>
+          "#{calc_public("derived_value", "three")}\n end"
+
+      assert_own_refused(body, @own_pii)
+    end
+
+    test "CONTROL: the same chain over a field stored in clear, or closed by both flags, is clean" do
+      clear = "calculations do\n#{private_calc("one", "label")}\n#{calc_public("derived_value", "one")}\n end"
+      assert_clean(clear, @own_pii)
+
+      closed =
+        "calculations do\n#{private_calc("one", "note")}\n#{calc_public("derived_value", "one", @both_flags)}\n end"
+
+      assert_clean(closed, @own_pii)
+    end
+
+    test "calculations that refer to each other end the walk" do
+      body = "calculations do\n#{private_calc("other_value", "derived_value")}\n#{calc_public("derived_value", "other_value")}\n end"
+      assert_clean(body, @own_pii)
+    end
+
+    test "a calculation over a private aggregate over the destination's vault-routed field is reported after compilation" do
+      body =
+        "aggregates do\n first :hidden_mrn, :patient, :mrn do\n public? false\n end\n end\n" <>
+          "calculations do\n#{calc_public("derived_value", "hidden_mrn")}\n end"
+
+      assert_related_refused(body)
+      assert_clean(String.replace(body, ":mrn do", ":job_title do"))
+    end
+
+    test "an aggregate over a calculation of the destination that derives from a vault-routed field" do
+      extra =
+        "relationships do\n belongs_to :parent, SamenCore.Support.VaultDerivedFixture.Subject do\n public? true\n attribute_type :uuid\n end\n end\n" <>
+          @own_pii <>
+          "\ncalculations do\n#{calc_public("note_copy", "note", @both_flags)}\n end"
+
+      body = "aggregates do\n first :derived_value, :parent, :note_copy do\n public? true\n end\n end"
+      assert_related_refused(body, extra)
+      assert_clean(String.replace(body, "public? true", "public? true\n#{@both_flags}"), extra)
+    end
+
+    test "another aggregate kind with a field: list" do
+      assert_related_refused(aggregate(:list, :mrn))
+      assert_clean(aggregate(:list, :mrn, @both_flags))
+      assert_clean(aggregate(:list, :job_title))
+    end
+
+    test "an aggregate's filter is read against its destination" do
+      with_filter = "aggregates do\n count :derived_value, :patient do\n public? true\n filter expr(mrn == \"x\")\n end\n end"
+      assert_related_refused(with_filter)
+      assert_clean(String.replace(with_filter, "mrn", "job_title"))
+    end
+
+    test "an inline aggregate's query filter is read against the destination, not as the resource's own attributes" do
+      assert_related_refused(calculation("count(patient, query: [filter: expr(mrn == \"x\")])"))
+      assert_clean(calculation("count(patient, query: [filter: expr(job_title == \"x\")])"))
+      # `note` is vault-routed on THIS resource and is not an attribute of the destination
+      assert_clean(calculation("count(patient, query: [filter: expr(note == \"x\")])"), @own_pii)
     end
   end
 

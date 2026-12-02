@@ -7,8 +7,9 @@ defmodule SamenWeb.MixProject do
   # that EVERY vertical inherits by mounting, not by copying 11 LiveViews.
   #
   # It depends on phoenix_live_view/phoenix_html/phoenix (the web deps) + samen_core
-  # (the pure kernel, path dep). samen_core gains NO web dep — the web dep lives HERE,
-  # so the kernel's 842-test suite + verifier gate stay green by construction.
+  # (the kernel, path dep). samen_core's web-ish dependencies are phoenix_html (for Phoenix.HTML.Safe) and, as OPTIONAL
+  # dependencies, ash_json_api and phoenix, which a host that mounts a JSON:API brings. The UI dependencies live HERE, so a
+  # headless host's lockfile holds no web package but phoenix_html.
   #
   # In :test it ships its OWN test-support host (Samen.WebTest.{Repo,Crm,Billing,Support})
   # so the render tests exercise real materialized scope resources with NO dependency on

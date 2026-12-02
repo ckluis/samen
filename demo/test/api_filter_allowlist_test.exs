@@ -81,9 +81,23 @@ defmodule Demo.ApiFilterAllowlistTest do
   end
 
   test "CONTROL: the same resource with derive_filter? false compiles" do
-    json_api = "json_api do\n type \"subject\"\n derive_filter? false\n end"
+    json_api = "json_api do\n type \"subject\"\n derive_filter? false\n show_fields [:id, :name]\n end"
     modules = compile!(source(json_api, @exposed))
     assert Enum.any?(modules, fn {module, _} -> module == Demo.ApiFilterAllowlistFixture.Subject end)
+  end
+
+  test "a JSON:API resource that declares no show_fields does not compile" do
+    json_api = "json_api do\n type \"subject\"\n derive_filter? false\n end"
+    error = assert_raise Spark.Error.DslError, fn -> compile!(source(json_api, @exposed, "attribute :custom, :map, public?: true")) end
+    assert Exception.message(error) =~ "show_fields"
+  end
+
+  test "CONTROL: a JSON:API resource that declares its show_fields compiles, an empty list included" do
+    for fields <- ["[:id, :name]", "[]"] do
+      json_api = "json_api do\n type \"subject\"\n derive_filter? false\n show_fields #{fields}\n end"
+      modules = compile!(source(json_api, @exposed))
+      assert Enum.any?(modules, fn {module, _} -> module == Demo.ApiFilterAllowlistFixture.Subject end)
+    end
   end
 
   test "the custom field bag is not a show_fields entry" do

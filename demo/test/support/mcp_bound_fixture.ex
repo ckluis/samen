@@ -31,6 +31,7 @@ defmodule Demo.McpBound.Counted do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("counted")
 
@@ -73,6 +74,7 @@ defmodule Demo.McpBound.Row do
   end
 
   json_api do
+    show_fields([:id, :name, :owner_id])
     derive_filter?(false)
     type("bound_row")
 
@@ -113,6 +115,7 @@ defmodule Demo.McpBound.Owner do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("bound_owner")
 

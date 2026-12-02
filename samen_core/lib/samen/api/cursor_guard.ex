@@ -91,13 +91,14 @@ defmodule Samen.Api.CursorGuard do
     not Enum.any?(leaves, &match?(%Masked{}, &1)) and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
   end
 
-  # The values of the cursor in either format, or `:undecodable`.
+  # The values of the cursor in either format, or `{:undecodable, reason}`.
   defp decode(keyset) do
     with {:ok, raw} <- Base.decode64(keyset),
          {:ok, values} when is_list(values) <- decode_json(raw) || decode_signed(raw) do
       {:ok, values}
     else
-      _ -> :undecodable
+      {:undecodable, reason} -> {:undecodable, reason}
+      _ -> {:undecodable, :not_a_cursor}
     end
   end
 
@@ -110,14 +111,15 @@ defmodule Samen.Api.CursorGuard do
 
   defp decode_json(_raw), do: nil
 
-  # A term that cannot be read is handed on as the reason: the page is refused and reported once, by `prepare/3`.
+  # A term that cannot be read is not swallowed: the rescue returns the exception as the reason of an undecodable cursor, which
+  # `clean?/2` turns into a refusal of the page; `prepare/3` reports that refusal once, as `Samen.Api.PageRefused`.
   defp decode_signed(<<_mac::binary-size(@mac_bytes), term::binary>>) do
     {:ok, :erlang.binary_to_term(term, [:safe])}
   rescue
     error -> {:undecodable, error}
   end
 
-  defp decode_signed(_raw), do: :undecodable
+  defp decode_signed(_raw), do: {:undecodable, :no_signed_term}
 
   # Every leaf of a value, map keys included; a struct is a leaf itself unless it is a Masked one or carries a Masked field.
   defp leaves(%Masked{} = masked), do: [masked]

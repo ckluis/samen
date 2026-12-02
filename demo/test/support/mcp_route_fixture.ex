@@ -87,6 +87,7 @@ defmodule Demo.McpRoute.Part do
   end
 
   json_api do
+    show_fields([:id, :name, :hub_id])
     derive_filter?(false)
     type("part")
 
@@ -126,6 +127,7 @@ defmodule Demo.McpRoute.Raised do
   end
 
   json_api do
+    show_fields([:id, :name, :hub_id])
     derive_filter?(false)
     type("raised")
 
@@ -165,6 +167,7 @@ defmodule Demo.McpRoute.Hub do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("hub")
 
@@ -218,6 +221,7 @@ defmodule Demo.McpRoute.Ticket do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("ticket")
 
@@ -266,6 +270,7 @@ defmodule Demo.McpRoute.Counting do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("counting")
 
@@ -305,6 +310,7 @@ defmodule Demo.McpRoute.Dated do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("dated")
 
@@ -348,6 +354,7 @@ defmodule Demo.McpRoute.Paged do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("paged")
 
@@ -389,6 +396,7 @@ defmodule Demo.McpRoute.Capped do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("capped")
 
@@ -431,6 +439,7 @@ defmodule Demo.McpRoute.Limited do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("limited")
 
@@ -473,6 +482,7 @@ defmodule Demo.McpRoute.Sneaky do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("sneaky")
 
@@ -514,6 +524,7 @@ defmodule Demo.McpRoute.Wire do
   end
 
   json_api do
+    show_fields([:id, :ci, :on, :at, :amount, :kind, :tags, :note])
     derive_filter?(false)
     type("wire")
 
@@ -558,6 +569,7 @@ defmodule Demo.McpRoute.Opaque do
   end
 
   json_api do
+    show_fields([:id, :blob])
     derive_filter?(false)
     type("opaque")
 
@@ -596,6 +608,7 @@ defmodule Demo.McpRoute.Guarded do
   end
 
   json_api do
+    show_fields([:id, :name, :owner_note])
     derive_filter?(false)
     type("guarded")
 
@@ -646,6 +659,7 @@ defmodule Demo.McpRoute.Collide do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("collide")
 
@@ -687,6 +701,7 @@ defmodule Demo.McpRoute.Dashed do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("line-item")
 
@@ -725,6 +740,7 @@ defmodule Demo.McpRoute.Longname do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("this_type_is_far_too_long_to_make_a_tool_name_within_sixty_four_characters")
 
@@ -763,6 +779,7 @@ defmodule Demo.McpRoute.Twice do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("twice")
 
@@ -806,6 +823,7 @@ defmodule Demo.McpRoute.Tenanted do
   end
 
   json_api do
+    show_fields([:id, :name, :org_id])
     derive_filter?(false)
     type("tenanted")
 
@@ -851,6 +869,7 @@ defmodule Demo.McpRoute.OtherTenant do
   end
 
   json_api do
+    show_fields([:id, :name, :site_id])
     derive_filter?(false)
     type("other_tenant")
 
@@ -896,6 +915,7 @@ defmodule Demo.McpRoute.ContextTenant do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("context_tenant")
 
@@ -955,6 +975,7 @@ defmodule Demo.McpToken.Coded do
   end
 
   json_api do
+    show_fields([:code])
     derive_filter?(false)
     type("coded")
 
@@ -1010,6 +1031,7 @@ defmodule Demo.McpText.Described do
   end
 
   json_api do
+    show_fields([:id, :name])
     derive_filter?(false)
     type("described")
 

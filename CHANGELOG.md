@@ -24,11 +24,12 @@ that names neither the field nor the value.
   verticals declare it), and `?filter[...]` is then not applied, so the list answers unfiltered. A filter on a field stored in clear is
   offered as an argument of a read action and a route for that action; none is offered on a vault-routed field.
 - A public aggregate over a vault-routed field, and a public expression calculation that references one, must declare
-  `sortable? false` and `filterable? false`. A calculation over its own resource's vault-routed attribute stops the build
+  `sortable? false` and `filterable? false`. A chain over its own resource's vault-routed attribute (a calculation over calculations over it) stops the build
   (`Samen.Transformers.VaultDerivedUnsortable`). One through a relationship (an aggregate over a destination's field, `owner.dob`, an
-  inline `first(contacts, field: :dob)`) is reported after compilation (`Samen.Verifiers.VaultDerivedUnsortable`, a warning) and fails
+  inline `first(contacts, field: :dob, query: [filter: ...])`, or anything reached through them) is reported after compilation (`Samen.Verifiers.VaultDerivedUnsortable`, a warning) and fails
   `mix samen.verify.vault_declared_parity`, for a build that does not turn warnings into errors.
-- The `custom` field bag is not a `show_fields` entry of a resource exposed over JSON:API.
+- A resource exposed over JSON:API declares its `show_fields` (one without them does not compile: AshJsonApi serves every public field of a
+  resource that does not), and the `custom` field bag is not a `show_fields` entry.
 - `Samen.Api.CursorGuard`, a read preparation added to every JSON:API resource, checks the pagination cursors of a page, in both
   cursor formats: they hold only values stored in clear. A masked value, or a vault-token-shaped string at a derived position, answers
   `400` `page_refused` (`Samen.Api.PageRefused`).

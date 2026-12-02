@@ -173,7 +173,7 @@ defmodule Samen.Webhook.Payload do
 
   # The opt-in allowlist: the resource's AshJsonApi `show_fields` set (catalog
   # names). Resolved defensively via `apply/3` because AshJsonApi is an OPTIONAL dep
-  # of samen_core (only host apps carry it) — mirrors `Samen.ApiContract.build_fields/1`.
+  # of samen_core (a host that mounts no JSON:API does not carry it) — mirrors `Samen.ApiContract.build_fields/1`.
   # A resource with no AshJsonApi block, no `show_fields`, or an unresolvable
   # allowlist yields an EMPTY set → the payload `data` is empty (fail-closed:
   # nothing is auto-published).

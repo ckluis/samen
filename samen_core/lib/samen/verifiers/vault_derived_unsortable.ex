@@ -4,7 +4,8 @@ defmodule Samen.Verifiers.VaultDerivedUnsortable do
   keys.
 
   The check of a public aggregate or expression calculation derived from a vault-routed field THROUGH A RELATIONSHIP: a
-  resource aggregate over a destination's field, a reference such as `owner.dob`, an inline `first(contacts, field: :dob)`.
+  resource aggregate over a destination's field or filter, a reference such as `owner.dob`, an inline `first(contacts, field: :dob)`,
+  and chains through other calculations and aggregates that lead to one.
   Such a derived value must declare `sortable? false` and `filterable? false`.
 
   It runs after the resources compile, so resources whose relationships point at each other are no obstacle. A Spark verifier
