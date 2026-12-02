@@ -147,8 +147,6 @@ defmodule Samen.Gen.Templates do
   @router_ex_api File.read!(Path.join(@templates_dir, "router_ex_api.eex"))
   @external_resource Path.join(@templates_dir, "runtime_exs.eex")
   @runtime_exs File.read!(Path.join(@templates_dir, "runtime_exs.eex"))
-  @external_resource Path.join(@templates_dir, "runtime_exs_deploy.eex")
-  @runtime_exs_deploy File.read!(Path.join(@templates_dir, "runtime_exs_deploy.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
   @seed_task_ex File.read!(Path.join(@templates_dir, "seed_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seeds_ex.eex")
@@ -774,12 +772,11 @@ defmodule Samen.Gen.Templates do
   # a required secret optional) flips the D10 deploy probe's red path.
   #
   # ONE template (`runtime_exs.eex`): the prod block that requires SECRET_KEY_BASE, sets the endpoint
-  # secret and derives the keyset signing key. The deploy layer splices its own parts
-  # (`runtime_exs_deploy.eex`: database, host, auth arm, KMS, exporters) at the marker; every other web
-  # app drops the marker.
-  @deploy_layer_marker "@@deploy_layer@@"
-  defp runtime_exs(true), do: String.replace(@runtime_exs, @deploy_layer_marker, @runtime_exs_deploy)
-  defp runtime_exs(false), do: String.replace(@runtime_exs, @deploy_layer_marker, "")
+  # secret and derives the keyset signing key. The deploy layer's own parts (database, host, auth arm, KMS,
+  # exporters) sit between `@@deploy-begin@@` / `@@deploy-end@@` comment lines: a `--deploy` app keeps them
+  # (the marker lines are dropped), every other web app drops the whole region.
+  defp runtime_exs(true), do: String.replace(@runtime_exs, ~r/^[ ]*# @@deploy-(?:begin|end)@@\n/m, "")
+  defp runtime_exs(false), do: String.replace(@runtime_exs, ~r/^[ ]*# @@deploy-begin@@\n.*?^[ ]*# @@deploy-end@@\n/ms, "")
 
   # ------------------------------------------------------------------ lib/<app>/release.ex
   # The release-safe migrator `fly.toml`'s `release_command` invokes (`<app> eval
