@@ -6,11 +6,11 @@
 # TEST_FILES: test/kms_prod_guard_test.exs
 # MUST_FAIL: no directory configured is refused with the variable and the create command
 diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
-index fc0e8c3e..88497bce 100644
+index 923cd63..ce103d4 100644
 --- a/samen_core/lib/samen/kms.ex
 +++ b/samen_core/lib/samen/kms.ex
-@@ -178,7 +178,7 @@ defmodule Samen.Kms do
-   end
+@@ -181,7 +181,7 @@ defmodule Samen.Kms do
+     do: {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} is not a module."}
  
    defp readiness(adapter) do
 -    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :prod_readiness, 0),
