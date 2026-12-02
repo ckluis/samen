@@ -1,0 +1,19 @@
+# SABOTAGE: Drops the master.key owner check; the named test observes a master.key owned by another user 
+#   being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: master.key owned by another user is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..243d81d0 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -297,7 +297,6 @@ defmodule Samen.Kms.KeyDir do
+ 
+     with {:ok, stat} <- master_stat(real, path),
+          :ok <- regular(stat),
+-         :ok <- owned(stat, uid, :master_wrong_owner, "file master.key"),
+          :ok <- closed(stat, :master_too_open, "file master.key"),
+          :ok <- sized(stat) do
+       unwraps(real, File.read!(path))

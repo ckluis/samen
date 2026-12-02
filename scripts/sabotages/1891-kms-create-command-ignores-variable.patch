@@ -1,0 +1,20 @@
+# SABOTAGE: Ignores SAMEN_KMS_KEY_DIR in the create command; the named test observes the command creating 
+#   the key in the directory the variable names.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_create_master_key_task_test.exs
+# MUST_FAIL: creates the master key from the variable when --dir is absent
+diff --git a/samen_core/lib/mix/tasks/samen.kms.create_master_key.ex b/samen_core/lib/mix/tasks/samen.kms.create_master_key.ex
+index 80170bce..efbe172f 100644
+--- a/samen_core/lib/mix/tasks/samen.kms.create_master_key.ex
++++ b/samen_core/lib/mix/tasks/samen.kms.create_master_key.ex
+@@ -18,7 +18,7 @@ defmodule Mix.Tasks.Samen.Kms.CreateMasterKey do
+   @impl Mix.Task
+   def run(argv) do
+     opts = Samen.Gen.Args.parse!("samen.kms.create_master_key", argv, dir: :string)
+-    dir = opts[:dir] || System.get_env("SAMEN_KMS_KEY_DIR")
++    dir = opts[:dir]
+ 
+     case Samen.Kms.KeyDir.create_master_key(dir) do
+       :ok -> Mix.shell().info("Created #{Path.join(dir, "master.key")} (32 bytes, mode 0600).")

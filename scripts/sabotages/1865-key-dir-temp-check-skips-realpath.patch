@@ -1,0 +1,20 @@
+# SABOTAGE: Judges the temporary-storage rule on the path as written instead of the resolved path; the 
+#   named test observes a symlink into the temporary directory being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a symlink into the temporary directory is refused, a symlink elsewhere is followed
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..3a9f5635 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Kms.KeyDir do
+     with :ok <- configured(dir),
+          :ok <- absolute(dir),
+          {:ok, real} <- resolve(dir),
+-         :ok <- not_temporary(real),
++         :ok <- not_temporary(dir),
+          :ok <- parents_closed(real),
+          {:ok, stat} <- directory(real),
+          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory"),

@@ -1,0 +1,21 @@
+# SABOTAGE: Makes the in-memory adapter report itself ready for production; the named test observes the 
+#   boot guard refusing it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: the in-memory adapter is refused in production and admitted elsewhere
+diff --git a/samen_core/lib/samen/kms/in_memory.ex b/samen_core/lib/samen/kms/in_memory.ex
+index 4e19a2a6..9ac96850 100644
+--- a/samen_core/lib/samen/kms/in_memory.ex
++++ b/samen_core/lib/samen/kms/in_memory.ex
+@@ -28,8 +28,7 @@ defmodule Samen.Kms.InMemory do
+   @doc "Production readiness: this adapter keeps its keys in process memory only, so a production build refuses it."
+   @spec prod_readiness() :: {:error, :ephemeral, String.t()}
+   def prod_readiness do
+-    {:error, :ephemeral,
+-     "Samen.Kms.InMemory keeps its keys in process memory only and cannot be the keystore of a production build."}
++    :ok
+   end
+ 
+   def start_link(opts \\ []) do

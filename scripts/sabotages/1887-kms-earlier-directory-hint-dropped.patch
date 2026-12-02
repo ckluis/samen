@@ -1,0 +1,20 @@
+# SABOTAGE: Drops the hint that names an existing key directory under the temp directory; the named test 
+#   observes the refusal naming that directory and the upgrade step.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: an earlier key directory under the temp directory is named when none is configured, uninitialised, or its key is missing
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index fc0e8c3e..89e9cc4e 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Kms do
+   defp earlier_directory_hint(rule) when rule in [:not_configured, :subjects_missing, :master_missing] do
+     earlier = Path.join(System.tmp_dir!(), "samen_core_keystore")
+ 
+-    if File.regular?(Path.join(earlier, "master.key")) do
++    if false do
+       ["A key directory exists at #{earlier}. To keep using its keys, copy it to your configured directory as " <>
+          "described in docs/upgrade/from-v0.1.0.md (\"Keep the key store in a directory you configure\")."]
+     else

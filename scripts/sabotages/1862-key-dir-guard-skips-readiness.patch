@@ -1,0 +1,20 @@
+# SABOTAGE: Skips the adapter readiness check in the production boot guard; the named test observes the guard
+#   refusing a production start with no key directory, naming the variable and the create command.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: no directory configured is refused with the variable and the create command
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index fc0e8c3e..88497bce 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Kms do
+   end
+ 
+   defp readiness(adapter) do
+-    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :prod_readiness, 0),
++    if false and function_exported?(adapter, :prod_readiness, 0),
+       do: adapter.prod_readiness(),
+       else: :ok
+   end

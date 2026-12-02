@@ -1,0 +1,20 @@
+# SABOTAGE: Removes the keystore boot guard call from the pawchart host; the named test observes each 
+#   in-repo host calling the guard.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs
+# MUST_FAIL: the three in-repo hosts call the KMS boot guard from their application module (O5)
+diff --git a/pawchart/lib/pawchart/application.ex b/pawchart/lib/pawchart/application.ex
+index 51082fe5..7f4abbf3 100644
+--- a/pawchart/lib/pawchart/application.ex
++++ b/pawchart/lib/pawchart/application.ex
+@@ -11,8 +11,6 @@ defmodule PawChart.Application do
+ 
+     # The keystore boot guard: a production build keeps its master key in a directory you configure
+     # (SAMEN_KMS_KEY_DIR) and refuses to start without it. A no-op in dev/test.
+-    Samen.Kms.assert_prod_adapter_ready!()
+-
+     # Observability plane (WS-D D1.1): OTel-Ecto with the un-forgettable
+     # db_statement: :disabled + metrics contention handlers, wired via the
+     # framework helper instead of hand-copied setup calls. Follows the repo:

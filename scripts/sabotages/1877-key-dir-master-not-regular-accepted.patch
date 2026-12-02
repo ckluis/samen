@@ -1,0 +1,20 @@
+# SABOTAGE: Accepts a master.key that is not a regular file; the named test observes a directory and a 
+#   symbolic link being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: master.key must be a regular file
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..f65f5d18 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -325,7 +325,7 @@ defmodule Samen.Kms.KeyDir do
+   end
+ 
+   defp regular(%File.Stat{type: :regular}), do: :ok
+-  defp regular(_), do: refuse(:master_not_regular, "master.key must be a regular file.")
++  defp regular(_), do: :ok
+ 
+   defp sized(%File.Stat{size: 32}), do: :ok
+   defp sized(_), do: refuse(:master_wrong_size, "master.key must be exactly 32 bytes.")

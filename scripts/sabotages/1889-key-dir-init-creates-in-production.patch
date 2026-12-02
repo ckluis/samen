@@ -1,0 +1,20 @@
+# SABOTAGE: Lets init! create files in production; the named test observes a production init! creating 
+#   nothing in a prepared directory.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: in production it creates nothing in a prepared empty directory
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 93477215..44f2f773 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Kms.FileBacked do
+   def init!(env_reader \\ &Mix.env/0) do
+     dir = key_dir(env_reader)
+ 
+-    if Samen.Kms.prod?(env_reader) do
++    if false do
+       :ok
+     else
+       File.mkdir_p!(Path.join(dir, "subjects"))

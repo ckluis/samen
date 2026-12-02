@@ -1,0 +1,20 @@
+# SABOTAGE: Accepts any existing path as the key directory; the named test observes a regular file being 
+#   refused as not a directory.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a path that is not a directory is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..3ab60973 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Kms.KeyDir do
+ 
+   defp directory(real) do
+     case File.stat(real) do
+-      {:ok, %File.Stat{type: :directory} = stat} -> {:ok, stat}
++      {:ok, %File.Stat{} = stat} -> {:ok, stat}
+       _ -> refuse(:not_directory, "The key directory #{real} does not exist or is not a directory.")
+     end
+   end

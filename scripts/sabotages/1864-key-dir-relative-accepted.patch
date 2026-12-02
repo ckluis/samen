@@ -1,0 +1,20 @@
+# SABOTAGE: Accepts a relative key directory path; the named test observes the relative-path rule refusing 
+#   it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a relative directory is refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..cd6c7005 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Kms.KeyDir do
+     do: refuse(:not_configured, "No key directory is configured. Set SAMEN_KMS_KEY_DIR to an absolute path.")
+ 
+   defp absolute(dir) do
+-    if Path.type(dir) == :absolute,
++    if true,
+       do: :ok,
+       else: refuse(:relative, "The key directory #{dir} is a relative path; name an absolute path.")
+   end
