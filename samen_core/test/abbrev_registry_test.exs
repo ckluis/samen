@@ -367,7 +367,7 @@ defmodule Samen.AbbrevRegistryTest do
                  # needs), materialized in the SAME AutomationFixture domain,
                  # allocator-reserved.
                  "sat" => "SamenCore.Support.AutomationFixture.Target",
-                 # the vault-derived verifier fixture, allocator-reserved
+                 # the vault-derived fixture, allocator-reserved
                  "vdu" => "SamenCore.Support.VaultDerivedFixture.Subject",
                  # T42 E8 run log (ADR-039 §8.1): the Run resource, materialized
                  # in the SAME AutomationFixture domain, allocator-reserved.

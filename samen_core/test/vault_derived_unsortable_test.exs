@@ -274,4 +274,16 @@ defmodule Samen.VaultDerivedUnsortableTest do
       purge_cycle()
     end
   end
+
+  describe "transformer ordering" do
+    alias Samen.Transformers.VaultDerivedUnsortable, as: T
+
+    test "runs after MaterializePii and after no other transformer, and before none" do
+      assert T.after?(Samen.Transformers.MaterializePii)
+      refute T.after?(Samen.Transformers.ApiKeyScopePolicy)
+      refute T.after?(Samen.Transformers.AbbrevStorage)
+      refute T.before?(Samen.Transformers.MaterializePii)
+      refute T.before?(Samen.Transformers.AbbrevStorage)
+    end
+  end
 end
