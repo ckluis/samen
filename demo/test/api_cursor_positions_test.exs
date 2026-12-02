@@ -77,3 +77,20 @@ defmodule Demo.ApiExplicitFilterTest do
     assert length(Jason.decode!(conn.resp_body)["data"]) == 3
   end
 end
+
+defmodule Demo.ApiTwoEndpointsTest do
+  @moduledoc """
+  Two API endpoints that mount `Samen.Api.Help.ErrorHints` compile together in one build, and the JSON:API shapes of a list's
+  refusals are the same ones for both: the plug defines nothing at compile time.
+  """
+  use ExUnit.Case, async: true
+
+  test "both endpoints are compiled and answer through the same router" do
+    for endpoint <- [Demo.CursorFixture.EndpointA, Demo.CursorFixture.EndpointB] do
+      assert Code.ensure_loaded?(endpoint)
+      assert function_exported?(endpoint, :call, 2)
+    end
+
+    assert Samen.Api.QueryErrors.defined?()
+  end
+end

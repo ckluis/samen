@@ -1,0 +1,20 @@
+# SABOTAGE: the scope-policy transformer no longer refuses the custom field bag as a show_fields entry; the 
+#   compile test observes it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_filter_allowlist_test.exs
+# MUST_FAIL: the custom field bag is not a show_fields entry
+diff --git a/samen_core/lib/samen/transformers/api_key_scope_policy.ex b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+index 707a074d..cfcba65a 100644
+--- a/samen_core/lib/samen/transformers/api_key_scope_policy.ex
++++ b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+   # The `custom` field bag holds organization-defined values, some declared as personal data, and lists sort and filter by fields
+   # stored in clear: the bag is not offered as a `show_fields` entry, so it is neither served by the API nor a sort key there.
+   defp check_show_fields!(dsl_state) do
+-    if :custom in List.wrap(Transformer.get_option(dsl_state, [:json_api], :show_fields, [])) do
++    if :custom_bag_disabled in List.wrap(Transformer.get_option(dsl_state, [:json_api], :show_fields, [])) do
+       raise Spark.Error.DslError,
+         module: Transformer.get_persisted(dsl_state, :module),
+         path: [:json_api, :show_fields],

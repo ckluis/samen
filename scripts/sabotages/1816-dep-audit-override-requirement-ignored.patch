@@ -7,10 +7,10 @@
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 66c9c50b..9ca8d84b 100755
+index 15974cd..a9339db 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -516,7 +516,7 @@ def floor_problems(projects, locked, data):
+@@ -520,7 +520,7 @@ def floor_problems(projects, locked, data):
                  first_fixed = min(fixed, key=vkey)
                  mine = [e for e in own if e["name"] == pkg and e["req"] is not None]
                  override = [e for e in mine if e["override"]]
@@ -18,4 +18,4 @@ index 66c9c50b..9ca8d84b 100755
 +                if False and override:
                      reqs = override
                  else:
-                     reqs = [e for e in mine if e["counts"]] + [e for ds in inherited for e in ds
+                     reqs = [e for e in mine if e["own_counts"]] + [e for ds in inherited for e in ds

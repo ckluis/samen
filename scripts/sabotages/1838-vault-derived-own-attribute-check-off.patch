@@ -1,0 +1,20 @@
+# SABOTAGE: the vault-derived walk finds nothing for a calculation over the resource's own attributes, so 
+#   the build is not stopped; the own-attribute compile test observes it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: unless it declares both flags
+diff --git a/samen_core/lib/samen/vault_derived.ex b/samen_core/lib/samen/vault_derived.ex
+index 9ce46c0d..69f58de1 100644
+--- a/samen_core/lib/samen/vault_derived.ex
++++ b/samen_core/lib/samen/vault_derived.ex
+@@ -36,7 +36,7 @@ defmodule Samen.VaultDerived do
+   @doc "Findings through references to the resource's own attributes (a calculation's expression)."
+   @spec own_violations(module() | map()) :: [finding()]
+   def own_violations(source) do
+-    for {kind, name, [], field} <- references(source), vault_routed?(source, field), do: {kind, name, field}
++    for {kind, name, [], field} <- references(source), false and vault_routed?(source, field), do: {kind, name, field}
+   end
+ 
+   @doc "Findings through relationship paths: resource aggregates, references through a path and inline aggregates."

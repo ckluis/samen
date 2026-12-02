@@ -1,0 +1,20 @@
+# SABOTAGE: the vault-derived walk does not read an aggregate written inline in an expression, whose field 
+#   option is not a reference; the inline-aggregate test observes it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: an aggregate written inline in the expression, whose field: is an option and not a reference
+diff --git a/samen_core/lib/samen/vault_derived.ex b/samen_core/lib/samen/vault_derived.ex
+index 9ce46c0d..dee6259c 100644
+--- a/samen_core/lib/samen/vault_derived.ex
++++ b/samen_core/lib/samen/vault_derived.ex
+@@ -100,7 +100,7 @@ defmodule Samen.VaultDerived do
+         {List.wrap(ref.relationship_path), attribute}
+       end
+ 
+-    refs ++ inline_aggregates(expr)
++    refs
+   end
+ 
+   # `first(contacts, field: :dob)` is `%Ash.Query.Call{args: [%Ref{attribute: :contacts}, [field: :dob]]}`: the relationship is

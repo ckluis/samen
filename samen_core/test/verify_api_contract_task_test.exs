@@ -140,12 +140,15 @@ defmodule SamenCore.VerifyApiContractTaskTest do
       def to_json_api_error(_error), do: %{}
     end
 
+    # dispatches to an implementation of its own that gives exactly the Samen shape: only the dispatch differs
     defmodule OtherImplProtocol do
       @moduledoc false
-      def impl_for(error), do: Module.concat(__MODULE__, error.__struct__)
+      def impl_for(error), do: Module.concat(SomeOtherImplementation, error.__struct__)
 
-      def to_json_api_error(_error),
-        do: %{status_code: 400, code: "x", detail: "x", source_parameter: nil}
+      def to_json_api_error(error) do
+        {code, _title, detail, parameter} = Samen.Api.QueryErrors.shape(error.__struct__)
+        %{status_code: 400, code: code, detail: detail, source_parameter: parameter}
+      end
     end
 
     defmodule WrongShapeProtocol do

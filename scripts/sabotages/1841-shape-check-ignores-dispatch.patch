@@ -1,0 +1,20 @@
+# SABOTAGE: the check that the shapes are defined no longer asks which implementation AshJsonApi dispatches 
+#   to; the dispatch test observes it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_api_contract_task_test.exs
+# MUST_FAIL: a protocol that dispatches to no implementation, or to a different shape, is not defined
+diff --git a/samen_core/lib/samen/api/query_errors.ex b/samen_core/lib/samen/api/query_errors.ex
+index 58f8999f..578366ed 100644
+--- a/samen_core/lib/samen/api/query_errors.ex
++++ b/samen_core/lib/samen/api/query_errors.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Api.QueryErrors do
+     expected = Module.concat(protocol, error_module)
+     error = struct(error_module)
+ 
+-    protocol.impl_for(error) == expected and
++    true and
+       match?(
+         %{status_code: 400, code: ^code, detail: ^detail, source_parameter: ^parameter},
+         protocol.to_json_api_error(error)

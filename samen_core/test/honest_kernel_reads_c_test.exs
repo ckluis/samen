@@ -99,6 +99,7 @@ defmodule Samen.HonestKernelReadsCTest do
         capture_log(fn ->
           wrapped = fn _event, _measurements, metadata, _config -> send(self(), {:printed, metadata}) end
 
+          previous = Application.fetch_env(:phoenix, :filter_parameters)
           Application.put_env(:phoenix, :filter_parameters, {:keep, ["id" | "improper"]})
 
           try do
@@ -109,7 +110,10 @@ defmodule Samen.HonestKernelReadsCTest do
               {wrapped, nil}
             )
           after
-            Application.delete_env(:phoenix, :filter_parameters)
+            case previous do
+              {:ok, value} -> Application.put_env(:phoenix, :filter_parameters, value)
+              :error -> Application.delete_env(:phoenix, :filter_parameters)
+            end
           end
         end)
 

@@ -219,4 +219,10 @@ config :opentelemetry,
   span_processor: :simple,
   traces_exporter: :none
 
+# ADR-052 §2.1 — Logger governance. Phoenix is in samen_core's own build (an optional dependency, with ash_json_api), and logs
+# request params through this ONE filter. A KEEP-list is default-DENY: every param value not named here prints as `[FILTERED]`
+# (Phoenix's default, ["password"], is a deny-list, default-ALLOW). The `no_plaintext_pii` tier `:logger` fails on anything else.
+config :phoenix, :filter_parameters,
+  {:keep, ~w(id org org_id page per_page limit cursor after before sort sort_by order dir)}
+
 import_config "#{config_env()}.exs"
