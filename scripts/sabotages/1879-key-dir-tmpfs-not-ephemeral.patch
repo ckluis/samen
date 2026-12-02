@@ -6,15 +6,15 @@
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: tmpfs, ramfs, overlay and aufs mounts are refused; ext4 and xfs are accepted
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index ee6af3ca..09a31cdf 100644
+index bdde843..104de82 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
-@@ -38,7 +38,7 @@ defmodule Samen.Kms.KeyDir do
-   @type result :: :ok | {:error, rule(), String.t()}
+@@ -50,7 +50,7 @@ defmodule Samen.Kms.KeyDir do
+   @type result :: {:ok, String.t()} | {:error, rule(), String.t()}
  
    @max_hops 40
 -  @ephemeral_fs ~w(tmpfs ramfs overlay aufs)
 +  @ephemeral_fs ~w(ramfs overlay aufs)
    @fixed_temp_roots ["/tmp", "/var/tmp", "/dev/shm"]
- 
-   @doc "Whether `dir` satisfies every rule of a production key directory."
+   # iv(12) <> tag(16) <> a 32-byte DEK (`Samen.Kms.Crypto.wrap/2`)
+   @wrapped_bytes 60
