@@ -15,22 +15,26 @@ defmodule Samen.Kms.KeyDir do
     * `:world_writable_parent` — no resolved ancestor is writable by others
     * `:not_directory` — the path is a directory
     * `:wrong_owner` / `:owner_unknown` — the directory belongs to the user the app runs as
-    * `:too_open` — the directory is closed to group and others (mode 0700)
+    * `:too_open` / `:not_accessible` — the directory is closed to group and others and the owner can list, write and
+      search it (mode 0700)
     * `:ephemeral_mount` — the directory is not on tmpfs, ramfs, overlay or aufs storage (Linux, from the mount table)
-    * `:subjects_missing` / `:subjects_too_open` — `subjects/` is a directory, mode 0700
+    * `:subjects_missing` / `:subjects_too_open` / `:subjects_not_accessible` / `:subjects_unreadable` — `subjects/` is
+      a directory (not a link), mode 0700, and can be listed
     * `:master_missing` — `master.key` exists
-    * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_wrong_size` — `master.key` is a
-      regular file of the app's user, mode 0600, exactly 32 bytes
-    * `:master_mismatch` — a bounded sample of the wrapped keys in `subjects/` (`sys:bidx` when present, plus a few
-      others) opens under `master.key`: at least one well-formed sampled key must open. A wrapped-key file of the
-      wrong size, or one that cannot be read, is counted as malformed and named in a warning (no key material); the
-      check refuses only when there are well-formed sampled keys and none of them opens.
+    * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_unreadable`, `:master_wrong_size` —
+      `master.key` is a regular file of the app's user, mode 0600, readable, exactly 32 bytes
+    * `:master_mismatch` — a bounded sample of the wrapped keys in `subjects/` opens under `master.key`. The sample is
+      `sys:bidx.dek` when present plus the first 8 well-formed other files found by a scan of at most 400
+      directory entries (the size is checked before a file is read; nothing beyond the sample is read). At least one
+      well-formed sampled key must open. A file of the wrong size, or one that cannot be read, is counted as malformed
+      and named in a warning with the number of entries examined (no key material); the check refuses only when there
+      are well-formed sampled keys and none of them opens.
 
   `create_master_key/2` creates `subjects/` and `master.key` in a prepared directory. The key file is created with
   the exclusive flag, so an existing key is never replaced; a second call returns `:exists`.
 
-  The user the app runs as is the effective uid: the `Uid:` line of `/proc/self/status` on Linux (the owner of
-  `/proc/self` is root for a non-dumpable process, so it is not used), else `/usr/bin/id -u`.
+  The user the app runs as is its effective uid, the identity the kernel checks for file access: the `Uid:` line of
+  `/proc/self/status` on Linux, else the output of `/usr/bin/id -u`.
 
   Options (both functions; the last four are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
   `master.key` must have; default `:uid`), `:mountinfo` (path of the mount table; default `/proc/self/mountinfo`,
@@ -55,7 +59,16 @@ defmodule Samen.Kms.KeyDir do
   # iv(12) <> tag(16) <> a 32-byte DEK (`Samen.Kms.Crypto.wrap/2`)
   @wrapped_bytes 60
   @sample_others 8
+  @scan_cap 400
   @named_malformed 5
+
+  @doc "How many well-formed other keys the sample holds (besides `sys:bidx.dek`)."
+  @spec sample_size() :: pos_integer()
+  def sample_size, do: @sample_others
+
+  @doc "The most directory entries the wrapped-key scan examines."
+  @spec scan_cap() :: pos_integer()
+  def scan_cap, do: @scan_cap
 
   @doc "The fixed temporary roots: `/tmp`, `/var/tmp`, `/dev/shm`."
   @spec fixed_temp_roots() :: [String.t()]
@@ -105,7 +118,7 @@ defmodule Samen.Kms.KeyDir do
   The path with every symbolic link resolved (at most #{@max_hops} hops). Components that do not exist yet are kept
   as written, so a path that is not created yet resolves like one that is.
   """
-  @spec realpath(String.t()) :: {:ok, String.t()} | {:error, :eloop}
+  @spec realpath(String.t()) :: {:ok, String.t()} | {:error, :eloop | :file.posix()}
   def realpath(path), do: walk(Path.split(path), "/", 0)
 
   defp walk([], resolved, _hops), do: {:ok, resolved}
@@ -121,8 +134,10 @@ defmodule Samen.Kms.KeyDir do
         {:error, :eloop}
 
       {:ok, %File.Stat{type: :symlink}} ->
-        {:ok, target} = :file.read_link(String.to_charlist(candidate))
-        walk(Path.split(List.to_string(target)) ++ rest, resolved, hops + 1)
+        case :file.read_link(String.to_charlist(candidate)) do
+          {:ok, target} -> walk(Path.split(List.to_string(target)) ++ rest, resolved, hops + 1)
+          {:error, reason} -> {:error, reason}
+        end
 
       _ ->
         walk(rest, candidate, hops)
@@ -140,6 +155,7 @@ defmodule Samen.Kms.KeyDir do
          {:ok, stat} <- directory(real),
          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),
          :ok <- closed(stat, :too_open, "directory", real, "0700"),
+         :ok <- accessible(stat, :not_accessible, "directory", real),
          :ok <- durable(real, opts[:mountinfo] || "/proc/self/mountinfo") do
       {:ok, real}
     end
@@ -160,6 +176,7 @@ defmodule Samen.Kms.KeyDir do
     case realpath(dir) do
       {:ok, real} -> {:ok, real}
       {:error, :eloop} -> refuse(:not_directory, "The key directory #{dir} could not be resolved: too many links.")
+      {:error, reason} -> refuse(:not_directory, "The key directory #{dir} could not be resolved: #{:file.format_error(reason)}.")
     end
   end
 
@@ -215,6 +232,8 @@ defmodule Samen.Kms.KeyDir do
   defp within(ancestors, nil), do: ancestors
 
   defp within(ancestors, trusted) do
+    # `trusted_root` is a test seam (never read from configuration, the environment or argv): a value that cannot be
+    # resolved is a test bug.
     {:ok, root} = realpath(trusted)
     Enum.filter(ancestors, &under?(&1, root))
   end
@@ -227,7 +246,12 @@ defmodule Samen.Kms.KeyDir do
   end
 
   defp owned(_stat, :unknown, _rule, _what, _path),
-    do: refuse(:owner_unknown, "The user the app runs as could not be determined.")
+    do:
+      refuse(
+        :owner_unknown,
+        "The user the app runs as could not be determined: neither the Uid line of /proc/self/status nor " <>
+          "`/usr/bin/id -u` answered. Make one of them available to the app's user."
+      )
 
   defp owned(%File.Stat{uid: uid}, uid, _rule, _what, _path) when is_integer(uid), do: :ok
 
@@ -259,6 +283,16 @@ defmodule Samen.Kms.KeyDir do
         refuse(
           rule,
           "The key #{what} #{path} has mode #{format_mode(mode)}; it must be #{expected} (closed to group and others)."
+        )
+  end
+
+  defp accessible(%File.Stat{mode: mode}, rule, what, path) do
+    if (mode &&& 0o700) == 0o700,
+      do: :ok,
+      else:
+        refuse(
+          rule,
+          "The key #{what} #{path} has mode #{format_mode(mode)}; its owner needs read, write and search access (0700)."
         )
   end
 
@@ -336,8 +370,25 @@ defmodule Samen.Kms.KeyDir do
     path = Path.join(real, "subjects")
 
     case File.lstat(path) do
-      {:ok, %File.Stat{type: :directory} = stat} -> closed(stat, :subjects_too_open, "subjects/ directory", path, "0700")
-      _ -> refuse(:subjects_missing, "The key directory #{real} has no subjects/ directory; it has not been initialised.")
+      {:ok, %File.Stat{type: :directory} = stat} ->
+        with :ok <- closed(stat, :subjects_too_open, "subjects/ directory", path, "0700"),
+             :ok <- accessible(stat, :subjects_not_accessible, "subjects/ directory", path),
+             {:ok, _entries} <- list_subjects(path, stat) do
+          :ok
+        end
+
+      _ ->
+        refuse(:subjects_missing, "The key directory #{real} has no subjects/ directory; it has not been initialised.")
+    end
+  end
+
+  defp list_subjects(path, %File.Stat{mode: mode}) do
+    case File.ls(path) do
+      {:ok, entries} ->
+        {:ok, entries}
+
+      {:error, reason} ->
+        refuse(:subjects_unreadable, "#{path} (mode #{format_mode(mode)}) cannot be listed: #{:file.format_error(reason)}.")
     end
   end
 
@@ -349,8 +400,22 @@ defmodule Samen.Kms.KeyDir do
          :ok <- regular(stat, path),
          :ok <- owned(stat, uid, :master_wrong_owner, "file", path),
          :ok <- closed(stat, :master_too_open, "file", path, "0600"),
-         :ok <- sized(stat, real, path) do
-      unwraps(real, path, File.read!(path))
+         :ok <- sized(stat, real, path),
+         {:ok, master} <- read_master(path, stat) do
+      unwraps(real, path, master)
+    end
+  end
+
+  defp read_master(path, %File.Stat{mode: mode}) do
+    case File.read(path) do
+      {:ok, master} ->
+        {:ok, master}
+
+      {:error, reason} ->
+        refuse(
+          :master_unreadable,
+          "#{path} cannot be read (mode #{format_mode(mode)}, #{:file.format_error(reason)}); it must be mode 0600, readable by its owner."
+        )
     end
   end
 
@@ -361,15 +426,18 @@ defmodule Samen.Kms.KeyDir do
 
       {:error, _} ->
         case wrapped_keys(real) do
-          [] ->
+          {:ok, []} ->
             refuse(:master_missing, "The key directory #{real} has no master.key.")
 
-          keys ->
+          {:ok, keys} ->
             refuse(
               :master_missing,
               "The key directory #{real} has no master.key, while subjects/ holds #{length(keys)} wrapped keys: " <>
                 "restore master.key from your backup."
             )
+
+          {:error, reason} ->
+            refuse(:subjects_unreadable, "subjects/ in #{real} cannot be listed: #{:file.format_error(reason)}.")
         end
     end
   end
@@ -382,38 +450,76 @@ defmodule Samen.Kms.KeyDir do
   defp sized(%File.Stat{size: size}, real, path) do
     advice =
       case wrapped_keys(real) do
-        [] -> "subjects/ holds no wrapped keys, so the file may be removed and the key created again."
-        _ -> "subjects/ holds wrapped keys: restore master.key from your backup."
+        {:ok, []} -> "subjects/ holds no wrapped keys, so the file may be removed and the key created again."
+        {:ok, _keys} -> "subjects/ holds wrapped keys: restore master.key from your backup."
+        {:error, _reason} -> "subjects/ could not be listed: restore master.key from your backup."
       end
 
     refuse(:master_wrong_size, "#{path} has #{size} bytes; it must be exactly 32. #{advice}")
   end
 
+  # The names of the wrapped-key files, or the reason the listing failed.
   defp wrapped_keys(real) do
     case File.ls(Path.join(real, "subjects")) do
-      {:ok, entries} -> Enum.filter(entries, &String.ends_with?(&1, ".dek"))
-      {:error, _} -> []
+      {:ok, entries} -> {:ok, Enum.filter(entries, &String.ends_with?(&1, ".dek"))}
+      {:error, reason} -> {:error, reason}
     end
   end
 
-  # A bounded sample: sys:bidx.dek when present, plus a few others.
+  # A bounded sample: sys:bidx.dek when present, plus the first @sample_others WELL-FORMED other files found by a scan
+  # of at most @scan_cap entries. The size is checked before a file is read and nothing beyond the sample is read.
   defp unwraps(real, path, master) do
-    keys = wrapped_keys(real)
-    {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
-    sample = bidx ++ Enum.take(others, @sample_others)
+    with {:ok, keys} <- wrapped_keys_or_refusal(real) do
+      {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
+      {scanned, malformed_names, examined} = scan(real, others)
+      sample = bidx ++ scanned
 
-    {well_formed, malformed} =
-      sample
-      |> Enum.map(&read_wrapped(real, &1))
-      |> Enum.split_with(&match?({:ok, _, _}, &1))
+      {well_formed, unreadable} =
+        sample
+        |> Enum.map(&read_wrapped(real, &1))
+        |> Enum.split_with(&match?({:ok, _, _}, &1))
 
-    report_malformed(malformed)
+      malformed = malformed_names ++ Enum.map(unreadable, fn {:malformed, name} -> name end)
+      report_malformed(malformed, length(bidx) + examined)
 
-    cond do
-      well_formed == [] -> :ok
-      Enum.any?(well_formed, fn {:ok, _name, wrapped} -> match?({:ok, _}, Crypto.unwrap(master, wrapped)) end) -> :ok
-      true -> refuse(:master_mismatch, "No sampled wrapped key in subjects/ opens under #{path}: restore the master.key that belongs to this subjects/ from your backup.")
+      cond do
+        well_formed == [] -> :ok
+        Enum.any?(well_formed, fn {:ok, _name, wrapped} -> match?({:ok, _}, Crypto.unwrap(master, wrapped)) end) -> :ok
+        true -> refuse(:master_mismatch, "No sampled wrapped key in subjects/ opens under #{path}: restore the master.key that belongs to this subjects/ from your backup.")
+      end
     end
+  end
+
+  defp wrapped_keys_or_refusal(real) do
+    case wrapped_keys(real) do
+      {:ok, keys} -> {:ok, keys}
+      {:error, reason} -> refuse(:subjects_unreadable, "subjects/ in #{real} cannot be listed: #{:file.format_error(reason)}.")
+    end
+  end
+
+  # Scans at most @scan_cap names and returns the first @sample_others well-formed ones (by size), the malformed names
+  # met on the way and the number of entries examined.
+  defp scan(real, names) do
+    {wanted, malformed, examined} =
+      names
+      |> Enum.take(@scan_cap)
+      |> Enum.reduce_while({[], [], 0}, fn name, {wanted, malformed, examined} ->
+        file = Path.join([real, "subjects", name])
+
+        case File.stat(file) do
+          {:ok, %File.Stat{size: @wrapped_bytes}} ->
+            wanted = [name | wanted]
+
+            if length(wanted) == @sample_others,
+              do: {:halt, {wanted, malformed, examined + 1}},
+              else: {:cont, {wanted, malformed, examined + 1}}
+
+          _ ->
+            {:cont, {wanted, [name | malformed], examined + 1}}
+        end
+      end)
+
+    {Enum.reverse(wanted), Enum.reverse(malformed), examined}
   end
 
   defp read_wrapped(real, name) do
@@ -427,16 +533,15 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp report_malformed([]), do: :ok
+  defp report_malformed([], _examined), do: :ok
 
-  defp report_malformed(malformed) do
-    names = Enum.map(malformed, fn {:malformed, name} -> name end)
+  defp report_malformed(names, examined) do
     shown = Enum.take(names, @named_malformed)
     more = length(names) - length(shown)
 
     Logger.warning(
       "[Samen.Kms] #{length(names)} wrapped key file(s) in subjects/ are not #{@wrapped_bytes} bytes or cannot be read: " <>
-        Enum.join(shown, ", ") <> if(more > 0, do: " (and #{more} more)", else: "")
+        Enum.join(shown, ", ") <> if(more > 0, do: " (and #{more} more)", else: "") <> " (examined #{examined} entries)"
     )
   end
 
@@ -447,9 +552,11 @@ defmodule Samen.Kms.KeyDir do
 
     case File.lstat(path) do
       {:ok, %File.Stat{type: :directory} = stat} ->
-        if File.ls!(path) == [],
-          do: chmod_result(File.chmod(path, 0o700), path),
-          else: nonempty(real, stat)
+        case list_subjects(path, stat) do
+          {:ok, []} -> chmod_result(File.chmod(path, 0o700), path)
+          {:ok, _entries} -> nonempty(real, stat)
+          {:error, _rule, _message} = refusal -> refusal
+        end
 
       {:ok, _} ->
         refuse(:subjects_missing, "#{path} is not a directory.")
@@ -494,10 +601,11 @@ defmodule Samen.Kms.KeyDir do
             :ok
           end
 
-        :ok = :file.close(io)
+        closed = :file.close(io)
         if hook = opts[:after_write], do: hook.(path)
 
         with :ok <- result,
+             :ok <- closed,
              {:ok, ^key} <- File.read(path) do
           :ok
         else

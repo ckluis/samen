@@ -53,7 +53,7 @@ defmodule Samen.KmsProdGuardTest do
     dir = Path.join(parent, "keys#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
     File.chmod!(dir, 0o700)
-    if Keyword.get(opts, :master, true), do: :ok = KeyDir.create_master_key(dir), else: File.mkdir_p!(Path.join(dir, "subjects"))
+    if Keyword.get(opts, :master, true), do: :ok = KeyDir.create_master_key(dir, base()), else: File.mkdir_p!(Path.join(dir, "subjects"))
     File.chmod!(Path.join(dir, "subjects"), 0o700)
     dir
   end

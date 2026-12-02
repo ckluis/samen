@@ -282,7 +282,10 @@ defmodule Samen.KmsKeyDirTest do
     test "an unknown process user is refused", %{parent: p} do
       dir = prepared(p)
       assert {:ok, _} = check(dir)
-      assert_rule(check(dir, uid: :unknown), :owner_unknown)
+      message = assert_rule(check(dir, uid: :unknown), :owner_unknown)
+      assert message =~ "/proc/self/status"
+      assert message =~ "/usr/bin/id -u"
+      assert message =~ "Make one of them available"
     end
 
     test "the process user is the effective uid of the process status, else id -u, else unknown", %{parent: p} do
@@ -333,7 +336,23 @@ defmodule Samen.KmsKeyDirTest do
         assert_rule(check(dir), :too_open)
       end
 
-      File.chmod!(dir, 0o500)
+      File.chmod!(dir, 0o700)
+      assert {:ok, _} = check(dir)
+    end
+
+    test "a directory the owner cannot list, write and search is refused with its path and mode", %{parent: p} do
+      dir = prepared(p)
+      {:ok, real} = KeyDir.realpath(dir)
+      assert {:ok, _} = check(dir)
+
+      for {m, shown} <- [{0o300, "0300"}, {0o100, "0100"}, {0o000, "0000"}, {0o500, "0500"}, {0o600, "0600"}] do
+        File.chmod!(dir, m)
+        message = assert_rule(check(dir), :not_accessible)
+        assert message =~ real
+        assert message =~ "mode #{shown}"
+      end
+
+      File.chmod!(dir, 0o700)
       assert {:ok, _} = check(dir)
     end
   end
@@ -405,6 +424,36 @@ defmodule Samen.KmsKeyDirTest do
       assert_rule(check(dir), :subjects_missing)
     end
 
+    test "a symbolic link in place of subjects/ is refused", %{parent: p} do
+      dir = prepared(p)
+      elsewhere = Path.join(p, "elsewhere_subjects")
+      File.mkdir_p!(elsewhere)
+      File.chmod!(elsewhere, 0o700)
+      File.rm_rf!(subjects(dir))
+      :ok = File.ln_s(elsewhere, subjects(dir))
+      assert_rule(check(dir), :subjects_missing)
+    end
+
+    test "a subjects/ the owner cannot list, write and search is refused, whatever else is wrong", %{parent: p} do
+      dir = prepared(p)
+      {:ok, real} = KeyDir.realpath(dir)
+      put_dek(dir, "one", :crypto.strong_rand_bytes(32))
+
+      for {m, shown} <- [{0o300, "0300"}, {0o100, "0100"}, {0o000, "0000"}, {0o500, "0500"}] do
+        File.chmod!(subjects(dir), m)
+        message = assert_rule(check(dir), :subjects_not_accessible)
+        assert message =~ Path.join(real, "subjects")
+        assert message =~ "mode #{shown}"
+      end
+
+      # a wrong-size master.key is not given the "may be removed" advice when subjects/ cannot be listed
+      File.write!(master_path(dir), "short")
+      File.chmod!(subjects(dir), 0o300)
+      message = assert_rule(check(dir), :subjects_not_accessible)
+      refute message =~ "removed"
+      File.chmod!(subjects(dir), 0o700)
+    end
+
     test "a subjects/ open to group or others is refused", %{parent: p} do
       dir = prepared(p)
       assert {:ok, _} = check(dir)
@@ -465,6 +514,22 @@ defmodule Samen.KmsKeyDirTest do
       end
 
       File.chmod!(master_path(dir), 0o400)
+      assert {:ok, _} = check(dir)
+    end
+
+    test "a master.key the owner cannot read is refused with its path and mode", %{parent: p} do
+      dir = prepared(p)
+      {:ok, real} = KeyDir.realpath(dir)
+
+      for {m, shown} <- [{0o200, "0200"}, {0o300, "0300"}, {0o000, "0000"}] do
+        File.chmod!(master_path(dir), m)
+        message = assert_rule(check(dir), :master_unreadable)
+        assert message =~ Path.join(real, "master.key")
+        assert message =~ "mode #{shown}"
+        assert message =~ "0600"
+      end
+
+      File.chmod!(master_path(dir), 0o600)
       assert {:ok, _} = check(dir)
     end
 
@@ -594,14 +659,64 @@ defmodule Samen.KmsKeyDirTest do
       refute log =~ Base.encode16(master)
     end
 
-    test "the sample is bounded: sys:bidx plus a few others, and the named list is bounded", %{parent: p} do
+    test "the named list is bounded and the log says how many entries were examined", %{parent: p} do
       dir = prepared(p)
       for i <- 1..30, do: File.write!(Path.join(subjects(dir), "n#{String.pad_leading("#{i}", 2, "0")}.dek"), "")
       File.write!(Path.join(subjects(dir), "sys:bidx.dek"), "")
       log = capture_log(fn -> assert {:ok, _} = check(dir) end)
-      assert log =~ "9 wrapped key file(s)"
-      assert log =~ "(and 4 more)"
-      assert log =~ "sys:bidx.dek"
+      assert log =~ "31 wrapped key file(s)"
+      assert log =~ "(and 26 more)"
+      assert log =~ "examined 31"
+      assert KeyDir.sample_size() == 8
+      assert KeyDir.scan_cap() == 400
+    end
+
+    test "malformed files do not use up the sample: well-formed keys are still judged", %{parent: p} do
+      dir = prepared(p)
+      stranger = :crypto.strong_rand_bytes(32)
+      # the malformed names sort first, so a sample taken from the first names would be all malformed
+      for i <- 1..12, do: File.write!(Path.join(subjects(dir), "a#{String.pad_leading("#{i}", 2, "0")}.dek"), "")
+      for i <- 1..20, do: put_dek(dir, "z#{String.pad_leading("#{i}", 2, "0")}", stranger)
+      capture_log(fn -> assert_rule(check(dir), :master_mismatch) end)
+
+      master = File.read!(master_path(dir))
+      put_dek(dir, "z05", master)
+      capture_log(fn -> assert {:ok, _} = check(dir) end)
+    end
+
+    test "the scan examines a bounded number of entries; with none well-formed it passes and says so", %{parent: p} do
+      dir = prepared(p)
+      cap = KeyDir.scan_cap()
+      for i <- 1..(cap + 100), do: File.write!(Path.join(subjects(dir), "m#{String.pad_leading("#{i}", 4, "0")}.dek"), "")
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "#{cap} wrapped key file(s)"
+      assert log =~ "examined #{cap}"
+    end
+
+    test "no more than the sample size is ever read", %{parent: p} do
+      dir = prepared(p)
+      master = File.read!(master_path(dir))
+
+      for i <- 1..20 do
+        name = "r#{String.pad_leading("#{i}", 2, "0")}"
+        put_dek(dir, name, master)
+        file = Path.join(subjects(dir), name <> ".dek")
+        File.chmod!(file, 0o000)
+        on_exit(fn -> File.chmod(file, 0o600) end)
+      end
+
+      # 20 well-formed but unreadable files: exactly the sample is read, and each read failure is counted
+      log = capture_log(fn -> assert {:ok, _} = check(dir) end)
+      assert log =~ "#{KeyDir.sample_size()} wrapped key file(s)"
+      refute log =~ "20 wrapped key file(s)"
+    end
+
+    test "sys:bidx.dek is always sampled, even among many other well-formed keys", %{parent: p} do
+      dir = prepared(p)
+      master = File.read!(master_path(dir))
+      for i <- 1..30, do: put_dek(dir, "a#{String.pad_leading("#{i}", 2, "0")}", :crypto.strong_rand_bytes(32))
+      put_dek(dir, "sys:bidx", master)
+      assert {:ok, _} = check(dir)
     end
   end
 
@@ -646,6 +761,15 @@ defmodule Samen.KmsKeyDirTest do
       assert message =~ "existing deployment"
       refute message =~ "wrapped"
       refute File.exists?(master_path(dir))
+    end
+
+    test "an existing subjects/ that cannot be listed is refused and nothing is created", %{parent: p} do
+      dir = prepared(p, master: false)
+      File.chmod!(subjects(dir), 0o000)
+      message = assert_rule(create(dir), :subjects_unreadable)
+      assert message =~ "mode 0000"
+      refute File.exists?(master_path(dir))
+      File.chmod!(subjects(dir), 0o700)
     end
 
     test "the directory rules apply before anything is created", %{parent: p} do
