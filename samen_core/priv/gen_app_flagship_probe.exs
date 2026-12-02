@@ -1145,6 +1145,134 @@ try do
 
   File.rm(boot_path)
 
+  # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
+  # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
+  # to start without one. Exercised on the real generated app, compiled and run in :prod:
+  #   (a) no SECRET_KEY_BASE      -> `config/runtime.exs` stops the run, naming the variable;
+  #   (b) a short value, and the app's local dev value -> the boot guard stops the application start;
+  #   (c) a real 64+ byte value   -> the app starts (the repo reached through PG* variables), serves
+  #       /healthz, issues a session cookie that decrypts under the environment value and does NOT
+  #       decrypt under the local dev value.
+  # NOT exercised: a hosting platform, TLS, a release build (`mix release`), the --deploy layer (the
+  # deploy probe covers that file), real KMS.
+  prod_secret = String.duplicate("p", 40) <> "-prod-secret-from-the-environment-" <> String.duplicate("q", 24)
+  dev_exs = File.read!(Path.join(app_dir, "config/dev.exs"))
+  [_, local_secret] = Regex.run(~r/secret_key_base: "([^"]+)"/, dev_exs) || halt.(1, "FAIL (prod): no local secret_key_base in the generated config/dev.exs.")
+
+  halt_unless_local_only = fn ->
+    for f <- ["config/config.exs", "config/prod.exs"] do
+      if File.read!(Path.join(app_dir, f)) =~ local_secret,
+        do: halt.(1, "FAIL (prod): the generated #{f} carries the local endpoint secret.")
+    end
+  end
+
+  halt_unless_local_only.()
+
+  prod_env = fn extra ->
+    base = [
+      {"MIX_ENV", "prod"},
+      {"PGDATABASE", "#{otp_app}_test"},
+      {"SECRET_KEY_BASE", nil}
+    ]
+
+    Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
+  end
+
+  prod_run = fn args, extra ->
+    System.cmd("mix", ["run", "--no-start"] ++ args, cd: app_dir, env: prod_env.(extra), stderr_to_stdout: true)
+  end
+
+  # (a) no SECRET_KEY_BASE -> refuses, names the variable
+  {out_a, code_a} = prod_run.(["-e", ~s|IO.puts("PROD-BOOTED")|], [])
+
+  if code_a == 0 or out_a =~ "PROD-BOOTED" or not (out_a =~ "SECRET_KEY_BASE") do
+    IO.puts(out_a)
+    halt.(1, "FAIL (prod a): without SECRET_KEY_BASE the production run did not stop naming the variable.")
+  end
+
+  IO.puts("FLAGSHIP: prod (a) — without SECRET_KEY_BASE the run stops, naming it")
+
+  # (b) the boot guard: a short value and the local dev value stop the application start
+  start_script = ~s|case Application.ensure_all_started(:#{otp_app}) do {:ok, _} -> IO.puts("PROD-STARTED"); other -> IO.puts("PROD-NOT-STARTED " <> inspect(other, limit: :infinity, printable_limit: :infinity)) end|
+
+  for {label, value} <- [{"a short value", "too-short"}, {"the local dev value", local_secret}] do
+    {out_b, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", value}])
+
+    if out_b =~ "PROD-STARTED" or not (out_b =~ "PROD-NOT-STARTED") or not (out_b =~ "SECRET_KEY_BASE") do
+      IO.puts(out_b)
+      halt.(1, "FAIL (prod b): the boot guard did not stop a production start with #{label}.")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (b) — the boot guard stops a short value and the local dev value")
+
+  # (c) a real value: starts, serves, and the session cookie is keyed on it
+  prod_port = http_port + 1000
+
+  prod_script = """
+  secret = System.fetch_env!("SECRET_KEY_BASE")
+  local = #{inspect(local_secret)}
+
+  Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "#{otp_app}_prod_kms_\#{System.system_time(:nanosecond)}"))
+
+  cfg = Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)
+  Application.put_env(:#{otp_app}, #{module}Web.Endpoint, Keyword.merge(cfg, server: true, http: [ip: {127, 0, 0, 1}, port: #{prod_port}]))
+
+  unless Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)[:secret_key_base] == secret do
+    IO.puts("PROD-FAIL the endpoint secret is not the environment value")
+    System.halt(1)
+  end
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+
+  get = fn path ->
+    :httpc.request(:get, {~c"http://127.0.0.1:#{prod_port}\#{path}", []}, [], [])
+  end
+
+  {:ok, {{_, 200, _}, _, health}} = get.("/healthz")
+  "ok" = List.to_string(health)
+
+  {:ok, {{_, _, _}, headers, _}} = get.("/login")
+
+  cookie =
+    for {~c"set-cookie", v} <- headers, String.starts_with?(List.to_string(v), "_#{otp_app}_key="), reduce: nil do
+      _ -> v |> List.to_string() |> String.split(";") |> hd() |> String.replace_prefix("_#{otp_app}_key=", "")
+    end
+
+  unless cookie do
+    IO.puts("PROD-FAIL no session cookie was issued by /login")
+    System.halt(1)
+  end
+
+  derive = fn base, salt ->
+    Plug.Crypto.KeyGenerator.generate(base, salt, iterations: 1000, length: 32, digest: :sha256)
+  end
+
+  decrypt = fn base ->
+    Plug.Crypto.MessageEncryptor.decrypt(cookie, derive.(base, "#{otp_app}_sess_enc"), derive.(base, "#{otp_app}_sess_salt"))
+  end
+
+  case {decrypt.(secret), decrypt.(local)} do
+    {{:ok, _}, :error} -> IO.puts("PROD-OK cookie verifies under the environment value and not under the local value")
+    other -> IO.puts("PROD-FAIL cookie check " <> inspect(other)); System.halt(1)
+  end
+  """
+
+  prod_path = Path.join(app_dir, "_flagship_prod_probe.exs")
+  File.write!(prod_path, prod_script)
+
+  {out_c, code_c} = System.cmd("mix", ["run", "--no-start", "_flagship_prod_probe.exs"], cd: app_dir, env: prod_env.([{"SECRET_KEY_BASE", prod_secret}]), stderr_to_stdout: true)
+
+  if code_c != 0 or not (out_c =~ "PROD-OK") do
+    IO.puts(out_c)
+    halt.(1, "FAIL (prod c): the production build did not start, serve and key its session cookie on SECRET_KEY_BASE.")
+  end
+
+  File.rm(prod_path)
+  IO.puts("FLAGSHIP: prod (c) — started on SECRET_KEY_BASE, /healthz 200, session cookie keyed on it, not on the local value")
+
   # --- 3. SABOTAGE (a): delete a `show_fields` entry → api_contract MUST flip ----------
   vertical = Path.join(app_dir, "lib/#{otp_app}/vertical.ex")
   vertical_pristine = File.read!(vertical)

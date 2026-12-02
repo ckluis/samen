@@ -1,11 +1,14 @@
 import Config
 
-# Acme — production runtime configuration (WS-D D10 / ADR-024). Evaluated at
-# BOOT, so this is where prod SECRETS are read. FAIL-CLOSED: `fetch_secret!/2` RAISES a
-# named, actionable error on any missing required secret rather than booting a vaulted
-# SaaS insecurely. There is NO localhost/empty-password fallback here (that is dev only).
+# Acme — production runtime configuration. Evaluated at BOOT, so this is where prod
+# SECRETS are read. A production build takes its endpoint secret from the environment
+# (`SECRET_KEY_BASE`) and refuses to start without one; development and test carry fixed
+# local values (config/dev.exs, config/test.exs). FAIL-CLOSED: `fetch_secret!/2` RAISES a
+# named, actionable error on any missing required secret rather than booting insecurely.
+# There is NO localhost/empty-password fallback here (that is dev only).
 #
-# NOT a live-deploy claim: the operator must provide the real values (Neon DATABASE_URL,
+# The `--deploy` layer (WS-D D10 / ADR-024) adds the database, host, KMS and exporter reads
+# below. NOT a live-deploy claim: the operator must provide the real values (Neon DATABASE_URL,
 # a generated SECRET_KEY_BASE, and the SAMEN_KMS_* keys). See docs/runbooks/deploy.md.
 
 # Fail-closed secret reader: raises a clear, named error naming the missing env var and
@@ -67,7 +70,7 @@ if config_env() == :prod do
     config :samen_core, Samen.SingleNode, lease_url: direct_url
   end
 
-  # --- endpoint (PHX_HOST + SECRET_KEY_BASE) -----------------------------------------
+  # --- endpoint secret (SECRET_KEY_BASE) ------------------------------------------------
   secret_key_base =
     fetch_secret!.(
       "SECRET_KEY_BASE",
@@ -79,6 +82,9 @@ if config_env() == :prod do
   config :ash,
     keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
 
+  config :acme, AcmeWeb.Endpoint, secret_key_base: secret_key_base
+
+  # --- endpoint (PHX_HOST) -------------------------------------------------------------
   host =
     fetch_secret!.(
       "PHX_HOST",
@@ -90,7 +96,6 @@ if config_env() == :prod do
   config :acme, AcmeWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: port],
-    secret_key_base: secret_key_base,
     server: true
 
   # --- launch AUTH arm (ADR-045 §2 V-F1, Option A) — ARMED BY DEFAULT IN PROD -----------

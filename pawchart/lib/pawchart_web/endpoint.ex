@@ -7,7 +7,8 @@ defmodule PawChartWeb.Endpoint do
   `samen_web` (mounted via `samen_module_routes/3` in `PawChartWeb.Router`); the
   clinical vertical pages are PawChart-local.
 
-  The secret_key_base + live_view signing salt are LOCAL DEV/DOGFOOD constants.
+  The live_view signing salt is a LOCAL DEV/DOGFOOD constant; the secret_key_base is a fixed local value in dev
+  and test, and a production build reads SECRET_KEY_BASE (config/runtime.exs).
   """
   use Phoenix.Endpoint, otp_app: :pawchart
 

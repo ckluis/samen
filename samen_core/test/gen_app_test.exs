@@ -68,6 +68,8 @@ defmodule Samen.Gen.AppTest do
   ]
 
   @web_only_paths [
+    # The prod block every web app carries: SECRET_KEY_BASE from the environment (`--deploy` extends it).
+    "config/runtime.exs",
     "lib/<%= otp_app %>/primitives.ex",
     "lib/<%= otp_app %>/operator.ex",
     "priv/repo/migrations/20260714200000_mount_primitives_scope.exs",
@@ -102,14 +104,13 @@ defmodule Samen.Gen.AppTest do
   ]
 
   # WS-D D10 (AC-G16-1/2/3): the fail-honest deploy emissions (ADR-024). Appended on top of
-  # the web/api base; the `.gitignore` is a `[MOD]` swap (deploy variant), so it does NOT
-  # appear in this appended list.
+  # the web/api base; the `.gitignore` and `config/runtime.exs` are `[MOD]` swaps (deploy
+  # variants of files the web set already carries), so they do NOT appear in this appended list.
   @deploy_paths [
     "fly.toml",
     "lib/<%= otp_app %>/release.ex",
     "Dockerfile",
     "rel/env.sh.eex",
-    "config/runtime.exs",
     "docs/runbooks/deploy.md"
   ]
 
@@ -473,7 +474,7 @@ defmodule Samen.Gen.AppTest do
       assert Samen.Gen.Templates.files(false) == Samen.Gen.Templates.files(false, false)
     end
 
-    test "web-only file set = the headless paths + the 10 web emissions, in order (AC-G4-1)" do
+    test "web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, false), &elem(&1, 0)) ==
                @headless_paths ++ @web_only_paths
     end
@@ -909,7 +910,7 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
-    test "full deploy set = headless + web + api + seeds + the 6 deploy emissions, in order (AC-G16-1)" do
+    test "full deploy set = headless + web + api + seeds + the 5 deploy emissions, in order (AC-G16-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true, true), &elem(&1, 0)) ==
                @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths ++
                  @deploy_paths

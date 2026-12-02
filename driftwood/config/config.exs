@@ -383,13 +383,13 @@ config :samen_core, :query_budget_ledger_repo, Driftwood.Repo
 
 # T5.3: the DriftwoodWeb.Endpoint that serves the tenant + operator LiveView planes
 # over localhost (the Fly/Neon target is an OPERATOR TODO — see docs/driftwood-dogfood.md
-# "deploy seam"). The secret_key_base + live_view signing salt are LOCAL DEV/DOGFOOD
-# constants (not production secrets — a real deploy injects them from the environment).
+# "deploy seam"). The live_view signing salt is a LOCAL DEV/DOGFOOD constant. The endpoint's
+# secret_key_base is not set here: config/dev.exs and config/test.exs carry fixed local values, and a
+# production build reads SECRET_KEY_BASE in config/runtime.exs.
 config :driftwood, DriftwoodWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT") || "4010")],
-  secret_key_base: "driftwood_local_dogfood_secret_key_base_at_least_64_bytes_long_000000000000",
   live_view: [signing_salt: "driftwood_lv_salt_dogfood"],
   render_errors: [formats: [html: DriftwoodWeb.ErrorHTML], layout: false],
   pubsub_server: Driftwood.PubSub,

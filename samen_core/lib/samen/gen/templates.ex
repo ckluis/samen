@@ -263,6 +263,7 @@ defmodule Samen.Gen.Templates do
       ".formatter.exs" => formatter_exs_web(),
       "config/config.exs" => config_exs_web(),
       "config/dev.exs" => dev_exs_web(),
+      "config/test.exs" => test_exs_web(),
       "config/prod.exs" => config_prod_exs_web(),
       "lib/<%= otp_app %>/application.ex" => application_ex_web(),
       ".gitignore" => gitignore_web(),
@@ -275,6 +276,9 @@ defmodule Samen.Gen.Templates do
       end)
 
     web_new = [
+      # The prod block of every web app: SECRET_KEY_BASE from the environment (the one template;
+      # `--deploy` adds its database/host/KMS parts to it, see `runtime_exs/1`).
+      {"config/runtime.exs", runtime_exs(false)},
       # Data-layer mounts the web surfaces read (Primitives → notifications/flags;
       # Operator → the ADR-010 control-plane workspace) + their catalog-in-tx migrations.
       {"lib/<%= otp_app %>/primitives.ex", primitives_ex()},
@@ -350,7 +354,8 @@ defmodule Samen.Gen.Templates do
   # plane owns).
   def files(true, api?, true) when is_boolean(api?) do
     mods = %{
-      ".gitignore" => gitignore_deploy()
+      ".gitignore" => gitignore_deploy(),
+      "config/runtime.exs" => runtime_exs(true)
     }
 
     base =
@@ -371,10 +376,9 @@ defmodule Samen.Gen.Templates do
       {"Dockerfile", dockerfile()},
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
-      # The FAIL-CLOSED prod runtime config (ADR-024 / AC-G16-2): reads DATABASE_URL,
-      # SECRET_KEY_BASE, PHX_HOST + the KMS env (SAMEN_KMS_*) and RAISES a named error on
-      # any missing required secret rather than booting insecurely.
-      {"config/runtime.exs", runtime_exs()},
+      # (`config/runtime.exs` is the web layer's, swapped above for the FAIL-CLOSED deploy form
+      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL, PHX_HOST + the KMS env (SAMEN_KMS_*) and
+      # RAISES a named error on any missing required secret rather than booting insecurely.)
       # The honest operator runbook (AC-G16-3): Neon branch-per-env provisioning, the
       # secrets checklist (incl. KMS + SECRET_KEY_BASE generation), and an explicit
       # OPERATOR-TODO block naming what stays human (Fly account, Neon project, KMS keys,
@@ -430,12 +434,22 @@ defmodule Samen.Gen.Templates do
     config :logger, level: :info
 
     # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
-    # production has no key unless config/runtime.exs sets one.
+    # in production a web app's config/runtime.exs derives the key from SECRET_KEY_BASE, and a headless app has none.
     config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
     """
   end
 
-  defp test_exs, do: @test_exs
+  # ONE template (`test_exs.eex`): the web layer's endpoint line sits between `@@web-begin@@` / `@@web-end@@` comment
+  # lines; a web app keeps it (marker lines dropped), a headless app drops the region.
+  defp test_exs, do: region(@test_exs, "web", false)
+  defp test_exs_web, do: region(@test_exs, "web", true)
+
+  # A marked region of a template: `keep?` drops only the marker lines, otherwise the whole region goes.
+  defp region(template, name, true),
+    do: String.replace(template, Regex.compile!("^[ ]*# @@#{name}-(?:begin|end)@@\\n", "m"), "")
+
+  defp region(template, name, false),
+    do: String.replace(template, Regex.compile!("^[ ]*# @@#{name}-begin@@\\n.*?^[ ]*# @@#{name}-end@@\\n", "ms"), "")
 
   # ------------------------------------------------------------------ lib
   defp application_ex, do: @application_ex
@@ -763,7 +777,12 @@ defmodule Samen.Gen.Templates do
   # closed on a missing KMS key or secret_key_base, never boot with an empty-password/localhost
   # fallback (ADR-024 §2 "Boot with insecure defaults" rejected). Sabotaging the raise (making
   # a required secret optional) flips the D10 deploy probe's red path.
-  defp runtime_exs, do: @runtime_exs
+  #
+  # ONE template (`runtime_exs.eex`): the prod block that requires SECRET_KEY_BASE, sets the endpoint
+  # secret and derives the keyset signing key. The deploy layer's own parts (database, host, auth arm, KMS,
+  # exporters) sit between `@@deploy-begin@@` / `@@deploy-end@@` comment lines: a `--deploy` app keeps them
+  # (the marker lines are dropped), every other web app drops the whole region.
+  defp runtime_exs(deploy?), do: region(@runtime_exs, "deploy", deploy?)
 
   # ------------------------------------------------------------------ lib/<app>/release.ex
   # The release-safe migrator `fly.toml`'s `release_command` invokes (`<app> eval

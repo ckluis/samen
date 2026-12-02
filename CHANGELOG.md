@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a production build takes its endpoint secret from the environment
+
+A production build takes its endpoint secret (`SECRET_KEY_BASE`) from the environment and refuses to start without one;
+development and test carry fixed local values. Every generated web app, with or without `--deploy`, has a
+`config/runtime.exs` whose prod block requires `SECRET_KEY_BASE`, sets the endpoint's `secret_key_base` from it and derives the
+keyset signing key from it; `--deploy` adds its database, host and KMS parts to the same block. The endpoint's local
+`secret_key_base` is in `config/dev.exs` and `config/test.exs` of every generated web app, `driftwood` and `pawchart`, and in no
+file a production build reads. `driftwood`, `pawchart` and `demo` have a `config/runtime.exs` with the same prod block.
+`Samen.Web.TenantGate.assert_prod_armed!/2`, which every web host already calls at boot, also stops a production start whose
+endpoint `secret_key_base` is missing, shorter than 64 bytes or one of the generator's local values, with a message naming
+`SECRET_KEY_BASE`. An existing app takes the same step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) A8. Sessions
+issued before the change end and users sign in again.
+
 ### Changed: a vault-routed field is never a sort or filter key
 
 Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter keys.

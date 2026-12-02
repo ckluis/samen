@@ -94,3 +94,4 @@ samen_core/lib/samen/api/cursor_guard.ex	samen_core	test/api_cursor_guard_test.e
 # --- registered, `derive_filter?(false)` is declared, the `custom` bag is not a `show_fields` entry.
 samen_core/lib/samen/api/query_errors.ex	samen_core	test/verify_api_contract_task_test.exs
 samen_core/lib/samen/transformers/api_key_scope_policy.ex	demo	test/api_filter_allowlist_test.exs test/api_cursor_positions_test.exs test/api_key_scope_guard_test.exs test/api_key_scope_mint_validation_test.exs
+samen_web/lib/samen/web/tenant_gate.ex	samen_web	test/samen/web/tenant_gate_prod_default_test.exs

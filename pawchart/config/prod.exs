@@ -22,8 +22,8 @@ config :pawchart, secure_session_cookie: true
 config :pawchart, auth_required?: true
 
 # --- KMS keystore posture (ADR-045 §4.2, O5) ------------------------------------------------
-# PawChart has no `--deploy` `runtime.exs`, so no `:kms_adapter` is selected here and the vault
-# falls back to `Samen.Kms.FileBacked` — a REAL adapter (the boot guard
+# PawChart's `config/runtime.exs` sets the endpoint secret and the keyset key, not a `:kms_adapter`,
+# so the vault falls back to `Samen.Kms.FileBacked` — a REAL adapter (the boot guard
 # `Samen.Kms.assert_prod_adapter_ready!/0` admits it), but NOT durable across an ephemeral release
-# filesystem. Before running a real production deploy, wire a `config/runtime.exs` that selects a
+# filesystem. Before running a real production deploy, add to `config/runtime.exs` a selection of a
 # real KMS you operate (see the generated deploy runbook for the pattern).

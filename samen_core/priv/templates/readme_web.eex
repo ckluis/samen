@@ -17,6 +17,10 @@ LiveView modules.
 Then open http://localhost:<%= http_port %> — the landing page links every inherited
 surface; `/healthz` is the liveness probe.
 
+A production build (`MIX_ENV=prod`) takes its endpoint secret from the environment: set `SECRET_KEY_BASE`
+(`mix phx.gen.secret` makes one) and it starts; without one it refuses to start, naming the variable.
+`config/runtime.exs` reads it; dev and test use the fixed local values in `config/dev.exs` and `config/test.exs`.
+
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh

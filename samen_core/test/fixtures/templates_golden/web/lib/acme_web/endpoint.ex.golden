@@ -4,8 +4,9 @@ defmodule AcmeWeb.Endpoint do
   over localhost. Mirrors pawchart/driftwood (ADR-009).
 
   THIN and EMITTED, not macro-hidden (ADR-022): the builder owns the session key,
-  signing salt, secret_key_base and port. The values wired here + in config are LOCAL
-  DEV/DOGFOOD constants — a real deployment replaces them (config/runtime.exs).
+  signing salt, secret_key_base and port. The salts and port wired here + in config are LOCAL
+  DEV/DOGFOOD constants; the secret_key_base is a fixed local value in dev and test, and a
+  production build takes it from SECRET_KEY_BASE (config/runtime.exs).
   """
   use Phoenix.Endpoint, otp_app: :acme
 

@@ -126,9 +126,9 @@ app), each from a lock that held the older releases or a fresh one; `mix hex.aud
 
 With `config :ash, :keyset_signing_secret` set, Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with
 keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. What Samen does:
-`config/dev.exs` and `config/test.exs` carry a fixed development value; a `--deploy` app takes its value in production from the
-deployment's `SECRET_KEY_BASE` (in `config/runtime.exs`); any other production build runs without one and its cursors are not signed.
-For your app:
+`config/dev.exs` and `config/test.exs` carry a fixed development value; a web app takes its value in production from the
+deployment's `SECRET_KEY_BASE` (in `config/runtime.exs`, step A8); a headless app has no `runtime.exs` and its production cursors are
+not signed. For your app:
 
     # config/dev.exs and config/test.exs
     config :ash, keyset_signing_secret: "<your app>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
@@ -137,9 +137,9 @@ For your app:
     config :ash,
       keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
 
-Which generated apps get what: every generated app has the dev and test setting. Only an app generated with `--deploy` has a
-`config/runtime.exs`, so only it signs cursors in production; a headless app and a web or API app generated without `--deploy` run
-production without a key and issue unsigned cursors. Never put the setting in `config/config.exs` or `config/prod.exs`: production
+Which generated apps get what: every generated app has the dev and test setting. Every web app (with or without `--deploy`) has a
+`config/runtime.exs` and signs cursors in production; a headless app runs production without a key and issues unsigned cursors.
+Never put the setting in `config/config.exs` or `config/prod.exs`: production
 builds read both, and a value kept in the repository is not a secret. Cursors issued before you set the key stop working: a client that
 holds one gets a client error (4xx) and restarts paging from the first page. Rotating `SECRET_KEY_BASE` has the same effect on cursors
 in flight.
@@ -148,6 +148,44 @@ Find it: `grep -rn 'keyset_signing_secret' config/`
 
 Why: the Ash upgrade in A6 closes EEF-CVE-2026-124283; the key additionally makes Ash refuse a changed cursor. If skipped: cursors keep
 working, unsigned.
+
+### A8. Take the endpoint secret from the environment
+
+A production build takes its endpoint secret (`secret_key_base`, which keys the session cookie, LiveView tokens and the remember-me
+cookie) from the environment, `SECRET_KEY_BASE`, and refuses to start without one; development and test carry fixed local values.
+For a web app (with or without `--deploy`):
+
+1. The endpoint's `secret_key_base` belongs in `config/dev.exs` and `config/test.exs` (any fixed development string of at least
+   64 bytes); `config/config.exs` and `config/prod.exs` set none. Do this for each endpoint of your app. The `live_view`
+   `signing_salt` and the session salts stay in `config/config.exs` and in the endpoint: salts only separate one use of the
+   secret from another.
+2. Give the app a `config/runtime.exs` with a prod block that requires the variable (an app generated with `--deploy` has it; add the
+   endpoint line there for each endpoint if it is missing). The block is the one a freshly generated app has: the `fetch_secret!` reader from the
+   generated file, and
+
+       if config_env() == :prod do
+         secret_key_base = fetch_secret!.("SECRET_KEY_BASE", "Generate one with `mix phx.gen.secret` (a >=64-byte random string).")
+
+         config :ash,
+           keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
+
+         config :<app>, <App>Web.Endpoint, secret_key_base: secret_key_base
+       end
+
+   If you did A7 by hand, this block replaces its `keyset_signing_secret` line.
+3. Check that `lib/<app>/application.ex` calls `Samen.Web.TenantGate.assert_prod_armed!(:<app>)` first in `start/2` (generated apps and
+   the reference hosts do). That call checks each endpoint configured under your app: a production start whose secret is missing,
+   blank, shorter than 64 bytes or one of the generator's local values stops with a message naming `SECRET_KEY_BASE`. An endpoint
+   configured under another application is covered by calling the guard for that application too.
+4. Set `SECRET_KEY_BASE` in the production environment (`mix phx.gen.secret` makes one; on Fly, `fly secrets set SECRET_KEY_BASE=...`).
+
+Sessions issued before the change end and users sign in again. Keyset cursors issued before it stop working too (their key derives
+from the secret): a client restarts paging from the first page.
+
+Find it: `grep -rn 'secret_key_base' config/`
+
+Why: production sessions and tokens are keyed on a value only the deployment holds. If skipped: the start check in sub-step 3
+stops a production start and names the variable.
 
 ## B. Config, and what stops the app compiling
 
