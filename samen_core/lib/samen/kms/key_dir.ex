@@ -257,7 +257,7 @@ defmodule Samen.Kms.KeyDir do
     case File.read(mountinfo) do
       {:ok, text} ->
         text
-        |> String.split("\n", trim: true)
+        |> String.split("\n")
         |> Enum.flat_map(&mount_entry/1)
         |> Enum.filter(fn {mount_point, _fs} -> under?(real, mount_point) end)
         |> Enum.reverse()

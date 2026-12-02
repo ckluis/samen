@@ -177,6 +177,9 @@ defmodule Samen.Kms do
     :ok
   end
 
+  defp readiness(adapter) when not is_atom(adapter),
+    do: {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} is not a module."}
+
   defp readiness(adapter) do
     if Code.ensure_loaded?(adapter) and function_exported?(adapter, :prod_readiness, 0),
       do: adapter.prod_readiness(),
@@ -252,7 +255,7 @@ defmodule Samen.Kms do
   # boot — treat an unknowable environment as :prod (fail-SECURE: the guard ARMS rather than
   # silently admitting an unimplemented adapter).
   defp resolved_env(env_reader) do
-    if Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0) do
+    if Code.ensure_loaded?(Mix) do
       env_reader.()
     else
       :prod

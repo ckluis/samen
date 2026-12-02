@@ -248,6 +248,21 @@ defmodule Samen.KmsProdGuardTest do
       assert :ok = Kms.assert_prod_adapter_ready!()
     end
 
+    test "a configured adapter that is not a module is refused in production" do
+      Application.put_env(:samen_core, :kms_adapter, "not a module")
+      message = refusal(fn -> Kms.assert_prod_adapter_ready!(prod()) end)
+      assert message =~ "is not a module"
+      refute message =~ "UNIMPLEMENTED SKELETON"
+      assert_create_instructions(message)
+    end
+
+    test "only binaries can be reserved subjects" do
+      assert Kms.reserved_subject?("sys:bidx")
+      refute Kms.reserved_subject?("ordinary")
+      refute Kms.reserved_subject?(123)
+      refute Kms.reserved_subject?(nil)
+    end
+
     test "an adapter that declares no readiness check is admitted; a skeleton is still refused" do
       Application.put_env(:samen_core, :kms_adapter, Samen.KmsProdGuardTest.Plain)
       assert :ok = Kms.assert_prod_adapter_ready!(prod())

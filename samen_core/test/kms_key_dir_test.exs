@@ -317,6 +317,12 @@ defmodule Samen.KmsKeyDirTest do
       assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line(real, "tmpfs"), mount_line(real, "ext4")]))
     end
 
+    test "a mount at the root applies to every directory under it", %{parent: p} do
+      dir = prepared(p)
+      assert_rule(KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "overlay")])), :ephemeral_mount)
+      assert :ok = KeyDir.check(dir, mountinfo: mountinfo(p, [mount_line("/", "ext4")]))
+    end
+
     test "a mount point that only shares a name prefix does not apply; escaped spaces decode", %{parent: p} do
       dir = prepared(p)
       {:ok, real} = KeyDir.realpath(dir)
