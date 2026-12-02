@@ -1,0 +1,31 @@
+# SABOTAGE: the InvalidFilterReference error has no JSON:API shape, so a vault-routed filter key no longer 
+#   answers 400 invalid_filter
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_vault_sort_filter_test.exs
+# MUST_FAIL: a vault-routed field in a filter is refused as invalid_filter
+diff --git a/samen_core/lib/samen/api/query_errors.ex b/samen_core/lib/samen/api/query_errors.ex
+index f020b559..52565082 100644
+--- a/samen_core/lib/samen/api/query_errors.ex
++++ b/samen_core/lib/samen/api/query_errors.ex
+@@ -19,19 +19,4 @@ if Code.ensure_loaded?(AshJsonApi.ToJsonApiError) do
+       }
+     end
+   end
+-
+-  defimpl AshJsonApi.ToJsonApiError, for: Ash.Error.Query.InvalidFilterReference do
+-    @moduledoc false
+-    def to_json_api_error(_error) do
+-      %AshJsonApi.Error{
+-        id: Ash.UUID.generate(),
+-        status_code: 400,
+-        code: "invalid_filter",
+-        title: "InvalidFilter",
+-        detail: "Invalid filter parameter: this field cannot be used to filter.",
+-        source_parameter: "filter",
+-        meta: %{}
+-      }
+-    end
+-  end
+ end
