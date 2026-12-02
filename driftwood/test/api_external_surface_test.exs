@@ -33,6 +33,49 @@ defmodule Driftwood.ApiExternalSurfaceTest do
   defp restore(v), do: Application.put_env(:samen_core, :reveal_grant, v)
 
   # =========================================================================
+  # Lists sort and filter by fields stored in clear; vault-routed fields appear
+  # in responses but are never sort or filter keys.
+  # =========================================================================
+
+  describe "a vault-routed driver field is never a sort key" do
+    test "the JSON:API answers of the refusals are the Samen shapes, compiled with samen_core" do
+      for module <- Samen.Api.QueryErrors.error_modules() do
+        impl = AshJsonApi.ToJsonApiError.impl_for(struct(module))
+        assert impl == Module.concat(AshJsonApi.ToJsonApiError, module)
+      end
+
+      assert Samen.Api.QueryErrors.defined?()
+    end
+
+    for plane <- [:tenant, :operator], sort <- ["cdl_number", "-cdl_number", "full_name", "status,cdl_number"] do
+      test "sort=#{sort} answers 400 invalid_sort on the #{plane} plane" do
+        org = mk_org()
+        for n <- 1..3, do: mk_driver(org, %{cdl_number: "CDL-SORT-#{n}-#{System.unique_integer([:positive])}"})
+        {raw, _key} = mk_api_key(org, plane: unquote(plane))
+
+        conn = api_get("/drivers?page[limit]=2&sort=#{unquote(sort)}", raw)
+
+        assert conn.status == 400
+        assert %{"errors" => [%{"code" => "invalid_sort", "source" => %{"parameter" => "sort"}}]} = json(conn)
+        refute Map.has_key?(json(conn), "links")
+        refute_vault_token(conn.resp_body)
+      end
+    end
+
+    test "CONTROL: a field stored in clear sorts, and its pagination links carry no vault token" do
+      org = mk_org()
+      for n <- 1..3, do: mk_driver(org, %{cdl_number: "CDL-CTRL-#{n}-#{System.unique_integer([:positive])}"})
+      {raw, _key} = mk_api_key(org, plane: :tenant)
+
+      conn = api_get("/drivers?page[limit]=2&sort=status", raw)
+
+      assert conn.status == 200
+      assert json(conn)["links"]["next"], "the page must link onward, or the scan below is vacuous"
+      Samen.MaskingCase.refute_token_in_cursors!(json(conn))
+    end
+  end
+
+  # =========================================================================
   # RED PATH 3 — TENANT key reads its OWN org's driver CDL/name in CLEAR.
   # =========================================================================
 

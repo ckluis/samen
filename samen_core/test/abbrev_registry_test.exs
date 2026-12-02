@@ -367,6 +367,8 @@ defmodule Samen.AbbrevRegistryTest do
                  # needs), materialized in the SAME AutomationFixture domain,
                  # allocator-reserved.
                  "sat" => "SamenCore.Support.AutomationFixture.Target",
+                 # the vault-derived fixture, allocator-reserved
+                 "vdu" => "SamenCore.Support.VaultDerivedFixture.Subject",
                  # T42 E8 run log (ADR-039 §8.1): the Run resource, materialized
                  # in the SAME AutomationFixture domain, allocator-reserved.
                  "sar" => "SamenCore.Support.AutomationFixture.Run",
@@ -603,7 +605,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 issue #96 D2: samen_core host's `sgt` (SignalsFixture.Taxpayer) = 453.
       # +1 plan O1 (ADR-043 §3.2c): samen_core host's `sam` (Samen.AI.ModelCall), allocator-reserved = 454.
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
-      assert map_size(Reg.load()) == 455
+      # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), allocator-reserved = 456.
+      assert map_size(Reg.load()) == 456
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

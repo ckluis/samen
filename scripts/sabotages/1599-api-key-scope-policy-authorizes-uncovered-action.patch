@@ -7,10 +7,10 @@
 # MUST_FAIL: RED: a read, create, update, destroy and generic action are each forbidden for every actor
 # MUST_FAIL: RED: it is deny-all for every actor
 diff --git a/samen_core/lib/samen/transformers/api_key_scope_policy.ex b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
-index a5312793..2b2cda15 100644
+index 2c1de5f..24080d3 100644
 --- a/samen_core/lib/samen/transformers/api_key_scope_policy.ex
 +++ b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
-@@ -25,6 +25,10 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+@@ -31,6 +31,10 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
  
    @json_api Module.concat(["AshJsonApi", "Resource"])
  
@@ -21,7 +21,7 @@ index a5312793..2b2cda15 100644
    @impl true
    def before?(_), do: false
  
-@@ -44,14 +48,17 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+@@ -53,14 +57,17 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
  
        always = Ash.Policy.Check.Builtins.always()
  
@@ -42,4 +42,4 @@ index a5312793..2b2cda15 100644
 +          policies: [forbid_unless, allow]
          )
  
-       {:ok, Transformer.add_entity(dsl_state, [:policies], policy)}
+       {:ok, guard} = Ash.Resource.Builder.build_preparation(Samen.Api.CursorGuard)

@@ -1,0 +1,20 @@
+# SABOTAGE: the cursor guard ignores which position of the sort a value is at, so a token-shaped string 
+#   stored in a clear attribute or a primary key refuses its page; the cursor tests observe it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/api_cursor_guard_test.exs
+# MUST_FAIL: a vault-token-shaped string at a stored attribute and at the primary key is an ordinary value
+diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
+index 7c15248..0a688ca 100644
+--- a/samen_core/lib/samen/api/cursor_guard.ex
++++ b/samen_core/lib/samen/api/cursor_guard.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Api.CursorGuard do
+ 
+   defp value_clean?(value, position) do
+     leaves = leaves(value)
+-    not Enum.any?(leaves, &match?(%Masked{}, &1)) and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
++    not Enum.any?(leaves, &match?(%Masked{}, &1)) and not Enum.any?(leaves, &Samen.Vault.token?/1)
+   end
+ 
+   # The values of the cursor in either format, or `{:undecodable, reason}`.

@@ -103,4 +103,74 @@ defmodule SamenCore.VerifyApiContractTaskTest do
              "The vacuous green banner printed on an empty-vs-empty diff: #{output}"
     end
   end
+
+  describe "the JSON:API answers of a list's refusals" do
+    test "samen_core compiles them with ash_json_api in its build, and AshJsonApi's dispatch finds them" do
+      assert Samen.Api.QueryErrors.defined?()
+      assert Mix.Tasks.Samen.Verify.ApiContract.error_shapes_problem() == nil
+
+      for module <- Samen.Api.QueryErrors.error_modules() do
+        assert AshJsonApi.ToJsonApiError.impl_for(struct(module)) == Module.concat(AshJsonApi.ToJsonApiError, module)
+      end
+    end
+
+    test "a host where they are missing is told how to get them" do
+      problem = Mix.Tasks.Samen.Verify.ApiContract.error_shapes_problem(false)
+      assert problem =~ "ash_json_api"
+      assert problem =~ "invalid_sort"
+      assert problem =~ "mix deps.compile samen_core --force"
+    end
+
+    test "every error module has a shape of the fixed 400 form and the shapes name no field" do
+      for module <- Samen.Api.QueryErrors.error_modules() do
+        assert {code, title, detail, parameter} = Samen.Api.QueryErrors.shape(module)
+        assert is_binary(code) and is_binary(title) and is_binary(detail)
+        assert parameter in ["sort", "filter", nil]
+      end
+
+      assert Samen.Api.QueryErrors.shape(Samen.Api.PageRefused) |> elem(3) == nil
+      assert Samen.Api.QueryErrors.shape(String) == nil
+    end
+  end
+
+  describe "defined?/1 asks the protocol's dispatch" do
+    defmodule NoImplProtocol do
+      @moduledoc false
+      def impl_for(_error), do: nil
+      def to_json_api_error(_error), do: %{}
+    end
+
+    # dispatches to an implementation of its own that gives exactly the Samen shape: only the dispatch differs
+    defmodule OtherImplProtocol do
+      @moduledoc false
+      def impl_for(error), do: Module.concat(SomeOtherImplementation, error.__struct__)
+
+      def to_json_api_error(error) do
+        {code, _title, detail, parameter} = Samen.Api.QueryErrors.shape(error.__struct__)
+        %{status_code: 400, code: code, detail: detail, source_parameter: parameter}
+      end
+    end
+
+    defmodule WrongShapeProtocol do
+      @moduledoc false
+      def impl_for(error), do: Module.concat(__MODULE__, error.__struct__)
+
+      def to_json_api_error(_error),
+        do: %{status_code: 500, code: "invalid_sort", detail: "x", source_parameter: "sort"}
+    end
+
+    test "a protocol that dispatches to no implementation, or to a different shape, is not defined" do
+      refute Samen.Api.QueryErrors.defined?(NoImplProtocol)
+      refute Samen.Api.QueryErrors.defined?(OtherImplProtocol)
+      refute Samen.Api.QueryErrors.defined?(WrongShapeProtocol)
+      refute Samen.Api.QueryErrors.defined?(ThereIsNoSuchProtocol)
+      assert Samen.Api.QueryErrors.defined?(AshJsonApi.ToJsonApiError)
+    end
+
+    test "each of the three shapes is checked on its own" do
+      impl = fn module -> Module.concat(AshJsonApi.ToJsonApiError, module) end
+      assert Enum.all?(Samen.Api.QueryErrors.error_modules(), &Code.ensure_loaded?(impl.(&1)))
+      assert Enum.map(Samen.Api.QueryErrors.error_modules(), &Samen.Api.QueryErrors.shape(&1) |> elem(0)) == ["invalid_sort", "invalid_filter", "page_refused"]
+    end
+  end
 end

@@ -1,0 +1,20 @@
+# SABOTAGE: the scope-policy transformer no longer requires derive_filter?(false), so a JSON:API resource 
+#   compiles with filters derived from every public attribute
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_filter_allowlist_test.exs
+# MUST_FAIL: a JSON:API resource that leaves derive_filter? on does not compile
+diff --git a/samen_core/lib/samen/transformers/api_key_scope_policy.ex b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+index 2c1de5fa..7de598e6 100644
+--- a/samen_core/lib/samen/transformers/api_key_scope_policy.ex
++++ b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+   # The filter parameters of a JSON:API route are derived from the resource's public attributes unless the resource turns
+   # that off, so a resource states its choice: a derived filter is never the default.
+   defp check_derive_filter!(dsl_state) do
+-    if Transformer.get_option(dsl_state, [:json_api], :derive_filter?, true) != false do
++    if Transformer.get_option(dsl_state, [:json_api], :derive_filter?, true) == :unset do
+       raise Spark.Error.DslError,
+         module: Transformer.get_persisted(dsl_state, :module),
+         path: [:json_api, :derive_filter?],

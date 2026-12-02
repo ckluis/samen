@@ -240,13 +240,11 @@ defmodule Demo.Crm.Contact do
     # result set. Cross-org is already defended by OrgScope's FilterCheck; this closes
     # the residual same-org side channel over a de-allowlisted field.
     #
-    # SORT is governed DIFFERENTLY and needs no flag here: AshJsonApi's sort parser
-    # validates each `?sort=` field against `show_field?/2` and returns InvalidSort
-    # (400) for a field absent from the allowlist — so `?sort=org_id` is ALREADY
-    # refused. (Note: `AshJsonApi.Resource.Info.derive_sort?/1` reads the mis-keyed
-    # option `:derive_sort` rather than the DSL's `:derive_sort?`, so a
-    # `derive_sort?(false)` here is a no-op upstream — but it is unnecessary, since
-    # show_fields already closes the sort surface. See the F3.7 red-path test.)
+    # Lists sort and filter by fields stored in clear. `full_name`, `emails` and `dob` appear in
+    # responses (per plane) but are vault-routed, so they are never sort or filter keys
+    # (`sortable?: false`, `filterable?: false` on each attribute): a `?sort=` that names one
+    # answers 400 `invalid_sort`. A field kept off `show_fields` (e.g. `org_id`) is refused as a
+    # sort key by AshJsonApi's own check (`show_field?/2`), also a 400 `invalid_sort`.
     derive_filter?(false)
 
     routes do

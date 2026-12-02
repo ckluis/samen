@@ -1,0 +1,20 @@
+# SABOTAGE: The mutation lint no longer compares a watch-list row's app with the actions_dirs of the 
+#   mutation steps, so a row Actions cannot fetch deps for passes locally.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: MUTAPPS the mutation lint refuses a watch-list row whose app a mutation job on Actions does not fetch
+diff --git a/scripts/mutation_lint.sh b/scripts/mutation_lint.sh
+index d6100cf2..92f812c8 100755
+--- a/scripts/mutation_lint.sh
++++ b/scripts/mutation_lint.sh
+@@ -130,7 +130,7 @@ while IFS= read -r row; do
+ 
+   while IFS= read -r sline; do
+     step="${sline%% *}"
+-    case " ${sline#* } " in
++    case " ${sline#* } $app " in
+       *" $app "*) ;;
+       *) refuse "$relpath: app $app is not in the actions_dirs of step $step in $(basename "$STEPS_FILE") — the Actions job never fetches its deps, so the owning suite reads RED before any mutation; add $app to that step's actions_dirs" ;;
+     esac

@@ -44,6 +44,7 @@ defmodule Demo.ScopeFixture.Gadget do
   end
 
   json_api do
+    derive_filter?(false)
     type("gadget")
     show_fields([:id, :name])
 
@@ -101,6 +102,8 @@ defmodule Demo.ScopeFixture.Widget do
   end
 
   json_api do
+    show_fields([:id, :name])
+    derive_filter?(false)
     type("widget")
   end
 
@@ -151,6 +154,8 @@ defmodule Demo.ScopeFixture.Bare do
   end
 
   json_api do
+    show_fields([:id, :name])
+    derive_filter?(false)
     type("bare")
   end
 
@@ -186,6 +191,7 @@ defmodule Demo.ScopeFixture.Part do
   end
 
   json_api do
+    derive_filter?(false)
     type("part")
     show_fields([:id, :name, :gadget_id])
 

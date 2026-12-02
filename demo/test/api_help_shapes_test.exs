@@ -120,6 +120,7 @@ defmodule Demo.ApiHelpShapesTest do
             extensions: [Demo.HelpFixture.Ext, AshJsonApi.Resource]
 
           json_api do
+            derive_filter?(false)
             type("shown")
             show_fields([:id, :name, :secret_note])
             routes do

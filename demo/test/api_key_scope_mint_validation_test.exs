@@ -63,6 +63,8 @@ defmodule Demo.ApiKeyScopeMintValidationTest do
           extensions: [Demo.ScopeFixture.Ext, AshJsonApi.Resource]
 
         json_api do
+          show_fields([:id])
+          derive_filter? false
           type "thing"
         end
 

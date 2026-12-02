@@ -44,6 +44,7 @@ defmodule Demo.WebhookAllowlist.Widget do
   end
 
   json_api do
+    derive_filter?(false)
     type("webhook_allowlist_widget")
     # OPT-IN allowlist — deliberately omits :custom, :internal_label, org_id,
     # inserted_at, updated_at.

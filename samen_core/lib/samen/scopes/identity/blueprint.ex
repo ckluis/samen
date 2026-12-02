@@ -72,6 +72,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
       if api? do
         quote do
           json_api do
+            derive_filter?(false)
             type("org")
 
             # ALLOWLIST (opt-in, default not-exposed): only these catalog names are
@@ -286,6 +287,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
       if api? do
         quote do
           json_api do
+            derive_filter?(false)
             type("user")
 
             # ALLOWLIST. `handle` and `status` are non-PII. `full_name` and `emails`
@@ -479,6 +481,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
       if api? do
         quote do
           json_api do
+            derive_filter?(false)
             type("membership")
             # ALLOWLIST. `role`/`status` are bounded config; no PII on membership.
             show_fields([:id, :role, :status])

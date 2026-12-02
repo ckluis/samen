@@ -936,6 +936,56 @@ Why: without the mount the description is not served and errors carry no hint; w
 If skipped: `/api/help` answers 404 from your router and errors are the plain AshJsonApi bodies; nothing else breaks.
 (CHANGELOG: "Added: `/api/help`, what a key can do, and hints on API errors")
 
+### D19. A vault-routed field is never a sort or filter key
+
+Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter keys. Every
+`pii_attribute` is now `sortable?: false` and `filterable?: false`, set where the attribute is built, so Ash refuses it wherever a sort or a
+filter is made. What changes for your app:
+
+- A request that names a vault-routed field as a sort key (`?sort=<field>`) answers `400` with `code: "invalid_sort"` and
+  `source.parameter: "sort"`. The answer is fixed text that names neither the field nor the value. A field stored in clear is unchanged.
+- In host code, `Ash.Query.sort/2`, `sort_input/2`, `distinct/2`, `Ash.Query.filter/2`, `filter_input/2`, a relationship-path sort or filter and
+  an expression sort or filter on a vault-routed attribute return an error (`invalid_filter` is the name `filter_input` errors carry when
+  they are shown through JSON:API). Sort and filter on a field stored in clear instead.
+- API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
+  `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
+  it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
+  as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
+  with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
+- `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
+- A public aggregate (`first`, `list`, `max`, ...) whose `field` or `filter:` names a vault-routed field on its destination, and a public
+  expression calculation that references a vault-routed attribute, declare `sortable? false` and `filterable? false` too. The walk follows
+  chains: a calculation over another calculation or aggregate (public or not), an aggregate over a calculation of its destination, an inline
+  aggregate `first(contacts, field: :dob, query: [filter: ...])` (its field and filter are read against the destination), to any depth;
+  calculations that refer to each other end the walk. Two checks run:
+  - at build time, a chain that stays inside the resource (a calculation over calculations over its OWN vault-routed attribute,
+    `Samen.Transformers.VaultDerivedUnsortable`) stops the compile with a `Spark.Error.DslError`;
+  - after the resources compile, a chain that crosses a relationship (an aggregate over a destination's field or calculation, `owner.dob`, an
+    inline aggregate, and anything reached through them) is reported by `Samen.Verifiers.VaultDerivedUnsortable` (a compile warning, which
+    `--warnings-as-errors` makes a failed build) and fails `mix samen.verify.vault_declared_parity`, which is the check that stops a build
+    that does not use that flag. Resources that point at each other are fine. An aggregate with no field (`count`, `exists`) derives from none
+    (its `filter:` is still read).
+- A resource exposed over JSON:API declares its `show_fields` in its `json_api` block (AshJsonApi serves every public field of a resource that
+  does not, so one without them does not compile), and the `custom` field bag is not one of them: it is not served by the API and is not a
+  sort key there.
+- Every JSON:API resource carries a read preparation, `Samen.Api.CursorGuard`. The pagination cursors of a page hold only values stored in
+  clear: a page whose cursor holds a masked value, or a vault-token-shaped string at a derived position (a calculation or an aggregate),
+  answers `400` `page_refused` (to host code, `Samen.Api.PageRefused`). A string stored in a clear attribute or a primary key is an
+  ordinary value, whatever its shape.
+- The JSON:API shapes of these answers (`Samen.Api.QueryErrors`) are compiled with `samen_core` whenever `ash_json_api` is among your app's
+  dependencies, as it is for any app with a JSON:API (`samen_core` lists it, and `phoenix`, as optional dependencies, so Mix compiles yours
+  first). `mix samen.verify.api_contract` fails for a host whose answers are not these; if it does, check that `{:ash_json_api, ...}` is in your
+  `deps` and run `mix deps.compile samen_core --force`.
+
+Find it: list your vault-routed fields with `rg -n 'pii_attribute' lib`, then search for each name beside the calls above, for example
+`rg -n '(sort|filter|distinct|sortable|filter_fields|keyset_sort).*(<field name>)' lib test`; and `rg -n 'json_api do' lib test` for resources
+that need `derive_filter?(false)`. Then run the suite: a failing test names the vault-routed attribute it sorted or filtered on.
+
+Why: lists are ordered and filtered by values stored in clear, and a vault-routed field is kept out of them as it is kept out of an
+embedding or a search index. If skipped: the request answers `400` as above, a derived aggregate or calculation fails the compile, and
+a JSON:API resource without `derive_filter?(false)` fails to compile with a message naming the option.
+(CHANGELOG: "Changed: a vault-routed field is never a sort or filter key")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -1145,7 +1195,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** C11 (the kernel schema delegate) and D18. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed.
+**Not run by the upgrade test:** C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

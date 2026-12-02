@@ -49,6 +49,14 @@ defmodule Mix.Tasks.Samen.Verify.VaultDeclaredParity do
   covered by the per-scope vault-routing test + C3/C5. This verifier is the
   fail-closed backstop specifically for the **scalar `pii_`-prefixed** column shape.
 
+  ## Values derived from a vault-routed field
+
+  The same task fails a public aggregate or expression calculation that derives its value from a vault-routed field THROUGH A
+  RELATIONSHIP (an aggregate over a destination's field, `owner.dob`, an inline `first(contacts, field: :dob)`) without
+  `sortable? false` and `filterable? false`: lists sort and filter by fields stored in clear, and such a value is a key of its
+  own. The compile-time half is `Samen.Verifiers.VaultDerivedUnsortable` (a warning); this is the gate for a build that does not
+  turn warnings into errors. References to a resource's own attributes are a build error (`Samen.Transformers.VaultDerivedUnsortable`).
+
   ## Fail-closed on empty discovery
 
   If zero resources are discovered (host `ash_domains` unconfigured / mis-keyed),
@@ -103,13 +111,13 @@ defmodule Mix.Tasks.Samen.Verify.VaultDeclaredParity do
 
     repos = resolve_repos(opts)
 
-    violations =
+    parity_violations =
       Enum.flat_map(repos, fn repo ->
         ensure_repo_started!(repo)
         check(repo, routed, allow_list)
       end)
 
-    Samen.Verifier.halt_if_violations(@task_name, violations)
+    Samen.Verifier.halt_if_violations(@task_name, violations(resources, parity_violations))
   end
 
   @doc """
@@ -136,6 +144,25 @@ defmodule Mix.Tasks.Samen.Verify.VaultDeclaredParity do
         "(pii_<abbrev>_<name>) but no resource declares a matching pii_attribute " <>
         "route (the column is still in the DB while the vault route was dropped)"
     end)
+  end
+
+  @doc """
+  Everything the task fails on: the column parity violations of the databases plus the values derived from a vault-routed
+  field (`derived_violations/1`). Separated from `run/1` so a test can see that both are in the verdict.
+  """
+  def violations(resources, parity_violations), do: parity_violations ++ derived_violations(resources)
+
+  @doc """
+  Violation strings for public aggregates and expression calculations derived from a vault-routed field through a relationship
+  without `sortable? false` and `filterable? false` (`Samen.VaultDerived.related_violations/1`, the walk that
+  `Samen.Verifiers.VaultDerivedUnsortable` also runs while compiling). Lists sort and filter by fields stored in clear;
+  vault-routed fields appear in responses but are never sort or filter keys, and a value derived from one is a key of its own.
+  This is what stops a build that does not compile with `--warnings-as-errors`.
+  """
+  def derived_violations(resources) do
+    for resource <- resources, finding <- Samen.VaultDerived.related_violations(resource) do
+      Samen.VaultDerived.message(resource, finding)
+    end
   end
 
   @doc """

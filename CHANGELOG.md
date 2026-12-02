@@ -11,6 +11,36 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a vault-routed field is never a sort or filter key
+
+Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter keys.
+Every `pii_attribute` is now `sortable?: false` and `filterable?: false`, so Ash refuses it as a sort key (`Ash.Query.sort/2`,
+`sort_input/2`, `distinct/2`, a relationship-path or expression sort) and as a filter key (`filter/2`, `filter_input/2`, a
+relationship path). On the API a request that names one in `?sort=` answers `400` with `code: "invalid_sort"` and a fixed message
+that names neither the field nor the value.
+
+- API list filters are declared explicitly, per resource: a resource exposed over JSON:API must declare `derive_filter?(false)` in its
+  `json_api` block (`Samen.Transformers.ApiKeyScopePolicy` raises otherwise; the Identity mount, the generated app and the reference
+  verticals declare it), and `?filter[...]` is then not applied, so the list answers unfiltered. A filter on a field stored in clear is
+  offered as an argument of a read action and a route for that action; none is offered on a vault-routed field.
+- A public aggregate over a vault-routed field, and a public expression calculation that references one, must declare
+  `sortable? false` and `filterable? false`. A chain over its own resource's vault-routed attribute (a calculation over calculations over it) stops the build
+  (`Samen.Transformers.VaultDerivedUnsortable`). One through a relationship (an aggregate over a destination's field, `owner.dob`, an
+  inline `first(contacts, field: :dob, query: [filter: ...])`, or anything reached through them) is reported after compilation (`Samen.Verifiers.VaultDerivedUnsortable`, a warning) and fails
+  `mix samen.verify.vault_declared_parity`, for a build that does not turn warnings into errors.
+- A resource exposed over JSON:API declares its `show_fields` (one without them does not compile: AshJsonApi serves every public field of a
+  resource that does not), and the `custom` field bag is not a `show_fields` entry.
+- `Samen.Api.CursorGuard`, a read preparation added to every JSON:API resource, checks the pagination cursors of a page, in both
+  cursor formats: they hold only values stored in clear. A masked value, or a vault-token-shaped string at a derived position, answers
+  `400` `page_refused` (`Samen.Api.PageRefused`).
+- `Samen.Api.QueryErrors` gives these answers their JSON:API shapes, as ordinary source compiled with `samen_core` when `ash_json_api`
+  is in the host's build (`samen_core` lists `ash_json_api` and `phoenix` as optional dependencies), and `mix samen.verify.api_contract`
+  fails for a host without them.
+- `Samen.MaskingCase.refute_token_in_cursors!/1` and `assert_cursor_leak_detected!/1` check the pagination links of a JSON:API body.
+- The generated app's `test/record_api_test.exs` gains the sort and filter tests.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) D19.
+
 ### Fixed: a revoked reveal grant is recorded in its organisation's audit chain
 
 Revoking a reveal grant (`Samen.Reveal.Grants.revoke/2`) and the automatic expiry at the end of its window now write

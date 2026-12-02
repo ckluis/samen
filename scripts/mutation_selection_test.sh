@@ -36,6 +36,7 @@
 #      (unfiltered AND under --shard i/n, so a sharded sweep refuses it too — 12b)
 #  13  lint refuses a target with ZERO mutation sites (certifies nothing)
 #  14  lint refuses a missing owning test file (the gate's quietest failure mode)
+#  14b lint refuses a row whose app is outside a mutation step's actions_dirs (Actions would run it without deps)
 #  15  --shard partitions the mutant list EXACTLY: shards are disjoint and their
 #      union is the whole selection (no mutant run twice, none skipped)
 #  16  --changed sees an UNTRACKED probe (the sabotage --changed miss, not repeated)
@@ -365,6 +366,18 @@ else
   grep -q "owning test file does not exist" "$SCRATCH/missing.out" \
     && ok "NEGATIVE CONTROL: lint refuses a missing owning test file by name" \
     || { cat "$SCRATCH/missing.out"; bad "lint failed but not for the missing owning test"; }
+fi
+
+# the apps a mutation job fetches on Actions come from the step manifest: a row whose app is outside them is refused by name
+STEPS_NOAPP="$SCRATCH/steps.noapp.conf"
+printf '[step mutation_changed]\ncmd = bash scripts/mutate.sh --changed x\nactions_dirs = samen_web\n\n[step mutation_watchlist]\ncmd = bash scripts/mutate.sh\nactions_dirs = samen_core samen_web\n' > "$STEPS_NOAPP"
+if bash "$LINT" --targets "$TARGETS" --ledger "$EMPTY_LEDGER" --steps "$STEPS_NOAPP" >"$SCRATCH/noapp.out" 2>&1; then
+  bad "lint ACCEPTED a row whose app is not in a mutation step's actions_dirs — Actions would run it without deps"
+else
+  grep -q "app samen_core is not in the actions_dirs of step mutation_changed" "$SCRATCH/noapp.out" \
+    && ! grep -q "step mutation_watchlist" "$SCRATCH/noapp.out" \
+    && ok "NEGATIVE CONTROL: lint refuses a row whose app a mutation job does not fetch, naming the step" \
+    || { cat "$SCRATCH/noapp.out"; bad "lint failed but not for the app outside actions_dirs"; }
 fi
 
 echo ""

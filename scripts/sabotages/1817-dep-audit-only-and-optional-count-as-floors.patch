@@ -7,15 +7,15 @@
 # TEST_FILES: test/meta/dep_audit_test.exs
 # MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
 diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
-index 66c9c50b..306843c2 100755
+index 15974cdb..09cb1017 100755
 --- a/scripts/dep_audit.py
 +++ b/scripts/dep_audit.py
-@@ -433,7 +433,7 @@ def parse_deps(src):
+@@ -434,7 +434,7 @@ def parse_deps(src):
          if len(parts) > 1 and parts[1].startswith('"') and parts[1].endswith('"'):
              req = parts[1][1:-1]
          opts = " ".join(parts[2 if req is not None else 1:])
 -        counts = req is not None and not re.search(r'\bonly:|\btargets:|\boptional:\s*true', opts)
 +        counts = req is not None
-         entries.append({"name": m.group(1), "req": req, "counts": counts, "override": bool(re.search(r'\boverride:\s*true', opts))})
-     return entries
- 
+         own_counts = req is not None and not re.search(r'\bonly:|\btargets:', opts)
+         entries.append({"name": m.group(1), "req": req, "counts": counts, "own_counts": own_counts,
+                         "override": bool(re.search(r'\boverride:\s*true', opts))})

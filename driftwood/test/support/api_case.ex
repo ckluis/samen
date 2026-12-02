@@ -133,7 +133,8 @@ defmodule Driftwood.ApiCase do
     # AshJsonApi router (prefix "/api/v1") matches the declared route (`/drivers`). This
     # exercises the SAME endpoint pipeline (key-auth → AshJsonApi) a real forwarded
     # request hits; `request_path` still carries the full `/api/v1/…` external contract.
-    segments = String.split(path, "/", trim: true)
+    # (The query string is already on the conn; only the path is split into segments.)
+    segments = path |> String.split("?", parts: 2) |> hd() |> String.split("/", trim: true)
     conn = %{conn | script_name: ["api", "v1"], path_info: segments}
 
     DriftwoodWeb.Api.Endpoint.call(conn, DriftwoodWeb.Api.Endpoint.init([]))
