@@ -10,7 +10,10 @@ config :pawchart, PawChart.Repo,
 config :logger, level: :info
 
 # In dev the Endpoint actually serves HTTP (boot + curl dogfood evidence).
-config :pawchart, PawChartWeb.Endpoint, server: true
+config :pawchart, PawChartWeb.Endpoint,
+  server: true,
+  # A fixed local value; a production build reads SECRET_KEY_BASE in config/runtime.exs.
+  secret_key_base: "pawchart_local_dogfood_secret_key_base_at_least_64_bytes_long_00000000"
 
 # Local dev KMS key store (file-backed).
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)

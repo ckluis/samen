@@ -5,7 +5,7 @@ defmodule DriftwoodWeb.Endpoint do
 
   Local-only: `config :driftwood, DriftwoodWeb.Endpoint, http: [port: 4010]`. The
   Fly.io + Neon target is an OPERATOR TODO (see `docs/driftwood-dogfood.md` "deploy
-  seam"): a real deploy injects `secret_key_base` / DB creds from the environment,
+  seam"): a production build reads `secret_key_base` (SECRET_KEY_BASE) from the environment, a deploy also the DB creds,
   fronts this endpoint with TLS, and points `DATABASE_URL` at a Neon branch. Here it
   runs on `http://localhost:4010` against local Postgres.
   """

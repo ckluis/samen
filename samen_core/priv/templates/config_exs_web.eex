@@ -128,13 +128,13 @@ config :phoenix, :json_library, Jason
 config :<%= otp_app %>, :opentelemetry_ecto, db_statement: :disabled
 
 # <%= module %>Web.Endpoint — LOCAL DEV/DOGFOOD constants (ADR-022: the endpoint is a
-# thin EMITTED file and the builder OWNS the port/secret_key_base/salts; a real
-# deployment replaces them via config/runtime.exs — the `--deploy` layer).
+# thin EMITTED file and the builder OWNS the port/salts). The endpoint secret_key_base is
+# not set here: a production build reads it from SECRET_KEY_BASE in config/runtime.exs, and
+# config/dev.exs and config/test.exs carry the fixed local values.
 config :<%= otp_app %>, <%= module %>Web.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT") || "<%= http_port %>")],
-  secret_key_base: "<%= secret_key_base %>",
   live_view: [signing_salt: "<%= otp_app %>_lv_salt_dogfood"],
   render_errors: [formats: [html: <%= module %>Web.ErrorHTML], layout: false],
   pubsub_server: <%= module %>.PubSub,

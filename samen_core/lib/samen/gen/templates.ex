@@ -147,6 +147,8 @@ defmodule Samen.Gen.Templates do
   @router_ex_api File.read!(Path.join(@templates_dir, "router_ex_api.eex"))
   @external_resource Path.join(@templates_dir, "runtime_exs.eex")
   @runtime_exs File.read!(Path.join(@templates_dir, "runtime_exs.eex"))
+  @external_resource Path.join(@templates_dir, "runtime_exs_deploy.eex")
+  @runtime_exs_deploy File.read!(Path.join(@templates_dir, "runtime_exs_deploy.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
   @seed_task_ex File.read!(Path.join(@templates_dir, "seed_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seeds_ex.eex")
@@ -155,6 +157,8 @@ defmodule Samen.Gen.Templates do
   @seeds_vault_test File.read!(Path.join(@templates_dir, "seeds_vault_test.eex"))
   @external_resource Path.join(@templates_dir, "test_exs.eex")
   @test_exs File.read!(Path.join(@templates_dir, "test_exs.eex"))
+  @external_resource Path.join(@templates_dir, "test_exs_web.eex")
+  @test_exs_web File.read!(Path.join(@templates_dir, "test_exs_web.eex"))
   @external_resource Path.join(@templates_dir, "test_helper.eex")
   @test_helper File.read!(Path.join(@templates_dir, "test_helper.eex"))
   @external_resource Path.join(@templates_dir, "vertical_ex.eex")
@@ -263,6 +267,7 @@ defmodule Samen.Gen.Templates do
       ".formatter.exs" => formatter_exs_web(),
       "config/config.exs" => config_exs_web(),
       "config/dev.exs" => dev_exs_web(),
+      "config/test.exs" => test_exs_web(),
       "config/prod.exs" => config_prod_exs_web(),
       "lib/<%= otp_app %>/application.ex" => application_ex_web(),
       ".gitignore" => gitignore_web(),
@@ -275,6 +280,9 @@ defmodule Samen.Gen.Templates do
       end)
 
     web_new = [
+      # The prod block of every web app: SECRET_KEY_BASE from the environment (the one template;
+      # `--deploy` adds its database/host/KMS parts to it, see `runtime_exs/1`).
+      {"config/runtime.exs", runtime_exs(false)},
       # Data-layer mounts the web surfaces read (Primitives → notifications/flags;
       # Operator → the ADR-010 control-plane workspace) + their catalog-in-tx migrations.
       {"lib/<%= otp_app %>/primitives.ex", primitives_ex()},
@@ -350,7 +358,8 @@ defmodule Samen.Gen.Templates do
   # plane owns).
   def files(true, api?, true) when is_boolean(api?) do
     mods = %{
-      ".gitignore" => gitignore_deploy()
+      ".gitignore" => gitignore_deploy(),
+      "config/runtime.exs" => runtime_exs(true)
     }
 
     base =
@@ -371,10 +380,9 @@ defmodule Samen.Gen.Templates do
       {"Dockerfile", dockerfile()},
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
-      # The FAIL-CLOSED prod runtime config (ADR-024 / AC-G16-2): reads DATABASE_URL,
-      # SECRET_KEY_BASE, PHX_HOST + the KMS env (SAMEN_KMS_*) and RAISES a named error on
-      # any missing required secret rather than booting insecurely.
-      {"config/runtime.exs", runtime_exs()},
+      # (`config/runtime.exs` is the web layer's, swapped above for the FAIL-CLOSED deploy form
+      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL, PHX_HOST + the KMS env (SAMEN_KMS_*) and
+      # RAISES a named error on any missing required secret rather than booting insecurely.)
       # The honest operator runbook (AC-G16-3): Neon branch-per-env provisioning, the
       # secrets checklist (incl. KMS + SECRET_KEY_BASE generation), and an explicit
       # OPERATOR-TODO block naming what stays human (Fly account, Neon project, KMS keys,
@@ -436,6 +444,7 @@ defmodule Samen.Gen.Templates do
   end
 
   defp test_exs, do: @test_exs
+  defp test_exs_web, do: @test_exs_web
 
   # ------------------------------------------------------------------ lib
   defp application_ex, do: @application_ex
@@ -763,7 +772,14 @@ defmodule Samen.Gen.Templates do
   # closed on a missing KMS key or secret_key_base, never boot with an empty-password/localhost
   # fallback (ADR-024 §2 "Boot with insecure defaults" rejected). Sabotaging the raise (making
   # a required secret optional) flips the D10 deploy probe's red path.
-  defp runtime_exs, do: @runtime_exs
+  #
+  # ONE template (`runtime_exs.eex`): the prod block that requires SECRET_KEY_BASE, sets the endpoint
+  # secret and derives the keyset signing key. The deploy layer splices its own parts
+  # (`runtime_exs_deploy.eex`: database, host, auth arm, KMS, exporters) at the marker; every other web
+  # app drops the marker.
+  @deploy_layer_marker "@@deploy_layer@@"
+  defp runtime_exs(true), do: String.replace(@runtime_exs, @deploy_layer_marker, @runtime_exs_deploy)
+  defp runtime_exs(false), do: String.replace(@runtime_exs, @deploy_layer_marker, "")
 
   # ------------------------------------------------------------------ lib/<app>/release.ex
   # The release-safe migrator `fly.toml`'s `release_command` invokes (`<app> eval

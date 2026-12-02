@@ -7,7 +7,10 @@ config :driftwood, Driftwood.Repo,
   database: "driftwood_dev"
 
 # In dev the Endpoint actually serves HTTP (boot + curl dogfood evidence, T5.3 clause (d)).
-config :driftwood, DriftwoodWeb.Endpoint, server: true
+config :driftwood, DriftwoodWeb.Endpoint,
+  server: true,
+  # A fixed local value; a production build reads SECRET_KEY_BASE in config/runtime.exs.
+  secret_key_base: "driftwood_local_dogfood_secret_key_base_at_least_64_bytes_long_000000000000"
 
 # Local dev KMS key store (file-backed). Real deploy uses AWS KMS (OPERATOR TODO).
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)

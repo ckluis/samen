@@ -129,6 +129,84 @@ defmodule Samen.Web.TenantGateProdDefaultTest do
   end
 
   # ==========================================================================
+  # (d) — the same boot guard checks the endpoint secret: a production boot takes it from the
+  # environment, so a missing, short or generator-local value stops the boot, naming SECRET_KEY_BASE.
+  # ==========================================================================
+
+  describe "TenantGate.assert_prod_armed!/2 — the endpoint secret" do
+    @endpoint_app :samen_web_tenant_gate_secret_test_app
+
+    defmodule SecretGateEndpoint do
+      use Phoenix.Endpoint, otp_app: :samen_web_tenant_gate_secret_test_app
+    end
+
+    @good String.duplicate("k", 64)
+
+    setup do
+      Application.put_env(@endpoint_app, :auth_required?, true)
+      on_exit(fn ->
+        for {k, _} <- Application.get_all_env(@endpoint_app), do: Application.delete_env(@endpoint_app, k)
+      end)
+      :ok
+    end
+
+    defp put_secret(value), do: Application.put_env(@endpoint_app, SecretGateEndpoint, secret_key_base: value)
+
+    test "a 64-byte secret from the environment boots in prod" do
+      put_secret(@good)
+      assert TenantGate.assert_prod_armed!(@endpoint_app, prod()) == :ok
+    end
+
+    test "a missing secret stops the prod boot, naming SECRET_KEY_BASE" do
+      Application.put_env(@endpoint_app, SecretGateEndpoint, url: [host: "localhost"])
+
+      err = assert_raise RuntimeError, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+      assert err.message =~ "SECRET_KEY_BASE"
+      assert err.message =~ "refuses to boot"
+
+      put_secret(nil)
+      assert_raise RuntimeError, ~r/SECRET_KEY_BASE/, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+    end
+
+    test "a secret shorter than 64 bytes stops the prod boot; exactly 64 passes" do
+      put_secret(String.duplicate("k", 63))
+      assert_raise RuntimeError, ~r/SECRET_KEY_BASE/, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+
+      put_secret(String.duplicate("k", 64))
+      assert TenantGate.assert_prod_armed!(@endpoint_app, prod()) == :ok
+
+      put_secret(12_345)
+      assert_raise RuntimeError, ~r/SECRET_KEY_BASE/, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+    end
+
+    test "the generator's local value stops the prod boot" do
+      for local <- [
+            String.pad_trailing("acme_local_dogfood_secret_key_base_", 72, "0"),
+            "driftwood_local_dogfood_secret_key_base_at_least_64_bytes_long_000000000000"
+          ] do
+        put_secret(local)
+        assert byte_size(local) >= 64
+        err = assert_raise RuntimeError, fn -> TenantGate.assert_prod_armed!(@endpoint_app, prod()) end
+        assert err.message =~ "SECRET_KEY_BASE"
+      end
+    end
+
+    test "dev and test are not affected by a missing, short or local secret" do
+      for value <- [nil, "short", String.pad_trailing("acme_local_dogfood_secret_key_base_", 72, "0")] do
+        put_secret(value)
+        assert TenantGate.assert_prod_armed!(@endpoint_app, dev()) == :ok
+        assert TenantGate.assert_prod_armed!(@endpoint_app, test_env()) == :ok
+      end
+    end
+
+    test "an app with no endpoint configured, and other keyword config, is not judged" do
+      Application.put_env(@endpoint_app, :some_options, secret_key_base: "short")
+      Application.put_env(@endpoint_app, SomeRepo, url: "postgres://x")
+      assert TenantGate.assert_prod_armed!(@endpoint_app, prod()) == :ok
+    end
+  end
+
+  # ==========================================================================
   # (a) — when the gate resolves ARMED, a real tenant surface DENIES an
   # unauthenticated dead render; the DISARMED posture serves it (anti-tautology).
   # ==========================================================================

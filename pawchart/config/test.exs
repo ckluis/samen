@@ -12,6 +12,9 @@ config :logger, level: :warning
 
 config :pawchart, start_repo?: false
 
+# The Endpoint's secret_key_base is a fixed local value; a production build reads SECRET_KEY_BASE in config/runtime.exs.
+config :pawchart, PawChartWeb.Endpoint, secret_key_base: "pawchart_local_dogfood_secret_key_base_at_least_64_bytes_long_00000000"
+
 # In test: manual Oban (job rows visible but not auto-executed) + no plugins.
 config :samen_core, Oban, testing: :manual, plugins: false
 

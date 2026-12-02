@@ -1,0 +1,153 @@
+defmodule Samen.ProdEndpointSecretRuntimeTest do
+  @moduledoc """
+  A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses to start without one;
+  development and test carry fixed local values.
+
+  Proven by EVALUATING `config/runtime.exs` with `Config.Reader`, the way a release does at boot: of every generated web
+  shape (with and without `--deploy`) rendered from the templates, and of each in-repo host. In `:prod` the file requires
+  the variable, sets the endpoint secret and the keyset signing key from it; in `:dev` and `:test` it sets nothing.
+  """
+  use ExUnit.Case, async: false
+
+  alias Samen.Gen.App, as: Gen
+
+  @var "SECRET_KEY_BASE"
+  @value String.duplicate("k", 64) <> "-from-the-environment"
+  # The rest of the deploy layer's variables, set so the `--deploy` shape evaluates past its own reads.
+  @deploy_env %{
+    "DATABASE_URL" => "postgres://u:p@ep-1-pooler.eu-central-1.aws.neon.tech/acme?sslmode=require",
+    "PHX_HOST" => "acme.example",
+    "SAMEN_KMS_KEY_ID" => "kms-key",
+    "SAMEN_KMS_REGION" => "eu-west-1"
+  }
+
+  setup do
+    keys = [@var | Map.keys(@deploy_env)] ++ ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
+    prev = Map.new(keys, &{&1, System.get_env(&1)})
+    Enum.each(keys, &System.delete_env/1)
+
+    on_exit(fn ->
+      Enum.each(prev, fn
+        {k, nil} -> System.delete_env(k)
+        {k, v} -> System.put_env(k, v)
+      end)
+    end)
+
+    :ok
+  end
+
+  defp rendered_runtime(opts) do
+    spec = Gen.build_spec(Keyword.merge([module: "Acme", prefix: "ac", abbrev: "acm", target: Gen.default_target()], opts))
+    b = Gen.bindings(spec)
+
+    src =
+      Enum.find_value(Samen.Gen.Templates.files(spec.web?, spec.api?, spec.deploy?), fn {path, template} ->
+        if Gen.render(path, b) == "config/runtime.exs", do: Gen.render(template, b)
+      end)
+
+    assert is_binary(src), "no config/runtime.exs is emitted for this shape"
+    {src, b["secret_key_base"]}
+  end
+
+  defp write_tmp(src) do
+    dir = Path.join(System.tmp_dir!(), "samen_endpoint_secret_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    path = Path.join(dir, "runtime.exs")
+    File.write!(path, src)
+    path
+  end
+
+  defp eval(path, env), do: Config.Reader.read!(path, env: env)
+
+  defp keyset(value), do: :crypto.mac(:hmac, :sha256, value, "ash keyset signing")
+
+  @shapes [
+    {"web", [web: true, api: false], %{}},
+    {"web + api", [web: true, api: true], %{}},
+    {"web + api + deploy", [web: true, api: true, deploy: true], @deploy_env}
+  ]
+
+  for {label, opts, extra} <- @shapes do
+    describe "the generated #{label} config/runtime.exs" do
+      @describetag shape: {opts, extra}
+
+      setup %{shape: {opts, extra}} do
+        {src, local} = rendered_runtime(opts)
+        System.put_env(extra)
+        %{path: write_tmp(src), local: local}
+      end
+
+      test "ENDPOINTSECRETENV in prod the endpoint secret is the environment value", %{path: path, local: local} do
+        System.put_env(@var, @value)
+        cfg = eval(path, :prod)
+
+        assert cfg[:acme][AcmeWeb.Endpoint][:secret_key_base] == @value
+        refute cfg[:acme][AcmeWeb.Endpoint][:secret_key_base] == local
+        assert cfg[:ash][:keyset_signing_secret] == keyset(@value)
+      end
+
+      test "ENDPOINTSECRETREQUIRED in prod it refuses to start without SECRET_KEY_BASE, naming it", %{path: path} do
+        err = assert_raise RuntimeError, fn -> eval(path, :prod) end
+        assert err.message =~ @var
+
+        System.put_env(@var, "")
+        err = assert_raise RuntimeError, fn -> eval(path, :prod) end
+        assert err.message =~ @var
+        assert err.message =~ "EMPTY"
+      end
+
+      test "dev and test do not read the variable and set no endpoint secret", %{path: path} do
+        for env <- [:dev, :test] do
+          cfg = eval(path, env)
+          refute cfg[:acme][AcmeWeb.Endpoint][:secret_key_base]
+          refute cfg[:ash][:keyset_signing_secret]
+        end
+      end
+    end
+  end
+
+  test "a web app without --deploy asks for SECRET_KEY_BASE only; the deploy shape also asks for DATABASE_URL" do
+    {web, _} = rendered_runtime(web: true, api: false)
+    {deploy, _} = rendered_runtime(web: true, api: true, deploy: true)
+
+    System.put_env(@var, @value)
+    assert %{} = web |> write_tmp() |> eval(:prod) |> Map.new()
+
+    err = assert_raise RuntimeError, fn -> deploy |> write_tmp() |> eval(:prod) end
+    assert err.message =~ "DATABASE_URL"
+  end
+
+  describe "the in-repo hosts' config/runtime.exs" do
+    @hosts [
+      {"driftwood", :driftwood, DriftwoodWeb.Endpoint},
+      {"pawchart", :pawchart, PawChartWeb.Endpoint},
+      {"demo", :demo, nil}
+    ]
+
+    for {dir, app, endpoint} <- @hosts do
+      test "#{dir}: prod takes the endpoint secret and keyset key from the environment" do
+        path = Path.expand("../../#{unquote(dir)}/config/runtime.exs", __DIR__)
+        System.put_env(@var, @value)
+        cfg = eval(path, :prod)
+
+        assert cfg[:ash][:keyset_signing_secret] == keyset(@value)
+
+        if unquote(endpoint) do
+          assert cfg[unquote(app)][unquote(endpoint)][:secret_key_base] == @value
+        end
+      end
+
+      test "#{dir}: prod refuses to start without SECRET_KEY_BASE; dev and test set nothing" do
+        path = Path.expand("../../#{unquote(dir)}/config/runtime.exs", __DIR__)
+        err = assert_raise RuntimeError, fn -> eval(path, :prod) end
+        assert err.message =~ @var
+
+        for env <- [:dev, :test] do
+          cfg = eval(path, env)
+          refute cfg[:ash][:keyset_signing_secret]
+        end
+      end
+    end
+  end
+end

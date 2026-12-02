@@ -780,9 +780,10 @@ defmodule Samen.Gen.App do
     if s.web?, do: Map.merge(base, web_bindings(s)), else: base
   end
 
-  # WS-D D2 (ADR-022): the web-layer bindings. The endpoint secrets/salts are emitted as
-  # visible LOCAL DEV/DOGFOOD constants (the pawchart idiom) — the builder OWNS them (the
-  # ADR-022 thin-endpoint decision); a real deployment replaces them (WS-D D10 runtime.exs).
+  # WS-D D2 (ADR-022): the web-layer bindings. The endpoint salts are emitted as visible LOCAL
+  # DEV/DOGFOOD constants (the pawchart idiom) — the builder OWNS them (the ADR-022 thin-endpoint
+  # decision). The secret_key_base is a fixed local value emitted into config/dev.exs and
+  # config/test.exs only; a production build reads SECRET_KEY_BASE in config/runtime.exs.
   defp web_bindings(%__MODULE__{} = s) do
     pa = s.primitives_abbrevs
     oa = s.operator_abbrevs

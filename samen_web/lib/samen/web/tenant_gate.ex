@@ -35,9 +35,20 @@ defmodule Samen.Web.TenantGate do
   (the guard is a no-op unless `prod?/1`). It is wired at the framework boot seam (the host
   `Application.start/2`, alongside the ADR-024 prod-secret raise), so it fires before the endpoint
   ever accepts a request.
+
+  ## The endpoint secret (`assert_prod_armed!/2`, same call)
+
+  A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses to start without
+  one; development and test carry fixed local values. The same guard therefore stops a production boot whose endpoint
+  `secret_key_base` is missing, shorter than 64 bytes, or carries the generator's local marker (`_local_dogfood_`),
+  with a message naming `SECRET_KEY_BASE`. Dev and test are never judged.
   """
 
   @unset :__samen_auth_required_unset__
+
+  # The endpoint secret's floor (bytes) and the marker every generated/local value carries.
+  @min_secret_bytes 64
+  @local_marker "_local_dogfood_"
 
   @doc """
   Whether the tenant-auth gate is ARMED for `otp_app`. See the moduledoc: explicit config is
@@ -113,6 +124,44 @@ defmodule Samen.Web.TenantGate do
       """
     end
 
+    assert_prod_endpoint_secret!(otp_app, env_reader)
+  end
+
+  # The endpoint secret of every Phoenix endpoint configured under `otp_app`, judged in production only.
+  defp assert_prod_endpoint_secret!(otp_app, env_reader) do
+    if prod?(env_reader) do
+      for {endpoint, opts} <- Application.get_all_env(otp_app), endpoint?(endpoint), Keyword.keyword?(opts) do
+        case secret_problem(Keyword.get(opts, :secret_key_base)) do
+          nil -> :ok
+          problem -> raise endpoint_secret_error(otp_app, endpoint, problem)
+        end
+      end
+    end
+
     :ok
+  end
+
+  defp endpoint?(mod), do: is_atom(mod) and Code.ensure_loaded?(mod) and function_exported?(mod, :__sockets__, 0)
+
+  defp secret_problem(secret) when not is_binary(secret), do: "is not set"
+
+  defp secret_problem(secret) when byte_size(secret) < @min_secret_bytes,
+    do: "is shorter than #{@min_secret_bytes} bytes"
+
+  defp secret_problem(secret) do
+    if String.contains?(secret, @local_marker), do: "is a local development value", else: nil
+  end
+
+  defp endpoint_secret_error(otp_app, endpoint, problem) do
+    """
+    #{inspect(otp_app)} refuses to boot: the secret of #{inspect(endpoint)} #{problem}.
+
+    A production build takes its endpoint secret from the environment: set SECRET_KEY_BASE to a random
+    string of at least #{@min_secret_bytes} bytes (`mix phx.gen.secret`) and read it in config/runtime.exs:
+
+        config #{inspect(otp_app)}, #{inspect(endpoint)}, secret_key_base: System.fetch_env!("SECRET_KEY_BASE")
+
+    Development and test carry fixed local values in config/dev.exs and config/test.exs.
+    """
   end
 end

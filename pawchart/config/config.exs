@@ -258,12 +258,13 @@ config :samen_core, :query_budget_ledger_repo, PawChart.Repo
 config :phoenix, :json_library, Jason
 
 # PawChartWeb.Endpoint — serves the tenant + operator LiveView planes (CRM/Billing/
-# Support modules mounted from samen_web + the clinical-vertical pages). Port 4032.
+# Support modules mounted from samen_web + the clinical-vertical pages). Port 4032. The endpoint's
+# secret_key_base is not set here: config/dev.exs and config/test.exs carry fixed local values, and a
+# production build reads SECRET_KEY_BASE in config/runtime.exs.
 config :pawchart, PawChartWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT") || "4032")],
-  secret_key_base: "pawchart_local_dogfood_secret_key_base_at_least_64_bytes_long_00000000",
   live_view: [signing_salt: "pawchart_lv_salt_dogfood"],
   render_errors: [formats: [html: PawChartWeb.ErrorHTML], layout: false],
   pubsub_server: PawChart.PubSub,
