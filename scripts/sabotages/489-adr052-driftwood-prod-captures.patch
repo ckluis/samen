@@ -6,12 +6,12 @@
 # TEST_FILES: test/replay_dev_demo_test.exs
 # MUST_FAIL: capture is configured ON in dev only
 diff --git a/driftwood/config/prod.exs b/driftwood/config/prod.exs
-index 2fcddd2..d06f308 100644
+index 33c1ac2..4c8e0c8 100644
 --- a/driftwood/config/prod.exs
 +++ b/driftwood/config/prod.exs
-@@ -23,3 +23,6 @@ config :driftwood, auth_required?: true
+@@ -27,3 +27,6 @@ config :driftwood, auth_required?: true
  # `Samen.Kms.assert_prod_adapter_ready!/0` admits it), but NOT durable across an ephemeral release
- # filesystem. Before running a real production deploy, wire a `config/runtime.exs` that selects a
+ # filesystem. Before running a real production deploy, add to `config/runtime.exs` a selection of a
  # real KMS you operate (see the generated deploy runbook for the pattern).
 +
 +# SABOTAGE (ADR-052 §2.4): capture on in prod.
