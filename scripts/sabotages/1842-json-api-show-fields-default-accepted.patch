@@ -1,0 +1,20 @@
+# SABOTAGE: a resource exposed over JSON:API that declares no show_fields is accepted, so AshJsonApi serves 
+#   every public field of it; the compile test observes it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_filter_allowlist_test.exs
+# MUST_FAIL: a JSON:API resource that declares no show_fields does not compile
+diff --git a/samen_core/lib/samen/transformers/api_key_scope_policy.ex b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+index ac966cc7..0b1ba4fb 100644
+--- a/samen_core/lib/samen/transformers/api_key_scope_policy.ex
++++ b/samen_core/lib/samen/transformers/api_key_scope_policy.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Transformers.ApiKeyScopePolicy do
+   defp check_show_fields!(dsl_state) do
+     module = Transformer.get_persisted(dsl_state, :module)
+ 
+-    case Transformer.get_option(dsl_state, [:json_api], :show_fields, nil) do
++    case Transformer.get_option(dsl_state, [:json_api], :show_fields, []) do
+       nil ->
+         raise Spark.Error.DslError,
+           module: module,

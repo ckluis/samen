@@ -6,7 +6,7 @@
 # TEST_FILES: test/api_cursor_guard_test.exs
 # MUST_FAIL: a masked value is refused at every position
 diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
-index e40e00c6..b51bd428 100644
+index 7c15248..b2ef9d2 100644
 --- a/samen_core/lib/samen/api/cursor_guard.ex
 +++ b/samen_core/lib/samen/api/cursor_guard.ex
 @@ -88,7 +88,7 @@ defmodule Samen.Api.CursorGuard do
@@ -17,4 +17,4 @@ index e40e00c6..b51bd428 100644
 +    true and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
    end
  
-   # The values of the cursor in either format, or `:undecodable`.
+   # The values of the cursor in either format, or `{:undecodable, reason}`.

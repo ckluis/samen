@@ -6,15 +6,15 @@
 # TEST_FILES: test/vault_derived_unsortable_test.exs
 # MUST_FAIL: an aggregate written inline in the expression, whose field: is an option and not a reference
 diff --git a/samen_core/lib/samen/vault_derived.ex b/samen_core/lib/samen/vault_derived.ex
-index 9ce46c0d..dee6259c 100644
+index aa797bf4..35760b7e 100644
 --- a/samen_core/lib/samen/vault_derived.ex
 +++ b/samen_core/lib/samen/vault_derived.ex
-@@ -100,7 +100,7 @@ defmodule Samen.VaultDerived do
-         {List.wrap(ref.relationship_path), attribute}
-       end
+@@ -156,7 +156,7 @@ defmodule Samen.VaultDerived do
+   defp expression_references(%Ash.Query.Ref{}), do: []
  
--    refs ++ inline_aggregates(expr)
-+    refs
-   end
- 
-   # `first(contacts, field: :dob)` is `%Ash.Query.Call{args: [%Ref{attribute: :contacts}, [field: :dob]]}`: the relationship is
+   defp expression_references(%Ash.Query.Call{name: name, args: [%Ash.Query.Ref{} = relationship | rest]})
+-       when name in @aggregate_calls do
++       when name in [] do
+     path = List.wrap(relationship.relationship_path) ++ [relationship.attribute]
+     {options, others} = Enum.split_with(rest, &keyword_list?/1)
+     options = List.flatten(options)

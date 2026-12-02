@@ -1,0 +1,20 @@
+# SABOTAGE: scripts/dep_audit.py counts a project own requirement limited by only: as a floor for its own 
+#   lockfile; the floor_only case of DEPAUDITFLOORS observes it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/dep_audit_test.exs
+# MUST_FAIL: DEPAUDITFLOORS a package with an advisory needs a requirement that keeps it above the fix, and a record changed after signing fails
+diff --git a/scripts/dep_audit.py b/scripts/dep_audit.py
+index 15974cdb..81521fbb 100755
+--- a/scripts/dep_audit.py
++++ b/scripts/dep_audit.py
+@@ -435,7 +435,7 @@ def parse_deps(src):
+             req = parts[1][1:-1]
+         opts = " ".join(parts[2 if req is not None else 1:])
+         counts = req is not None and not re.search(r'\bonly:|\btargets:|\boptional:\s*true', opts)
+-        own_counts = req is not None and not re.search(r'\bonly:|\btargets:', opts)
++        own_counts = req is not None and not re.search(r'\btargets:', opts)
+         entries.append({"name": m.group(1), "req": req, "counts": counts, "own_counts": own_counts,
+                         "override": bool(re.search(r'\boverride:\s*true', opts))})
+     return entries
