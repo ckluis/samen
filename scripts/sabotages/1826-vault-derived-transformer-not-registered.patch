@@ -1,0 +1,24 @@
+# SABOTAGE: the vault-derived transformer is left out of the base extension, so a public aggregate or 
+#   calculation over a vault-routed field compiles without both flags; the compile tests observe it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_derived_unsortable_test.exs
+# MUST_FAIL: does not compile without both flags
+diff --git a/samen_core/lib/samen/extension.ex b/samen_core/lib/samen/extension.ex
+index 2b281552..9b50a3eb 100644
+--- a/samen_core/lib/samen/extension.ex
++++ b/samen_core/lib/samen/extension.ex
+@@ -182,11 +182,10 @@ defmodule Samen.Extension do
+       Samen.Transformers.NoPanColumns,
+       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
+       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
+-      Samen.Transformers.ApiKeyScopePolicy,
++      Samen.Transformers.ApiKeyScopePolicy
+       # VaultDerivedUnsortable: lists sort and filter by fields stored in clear. A public aggregate or expression calculation
+       # over a vault-routed field declares `sortable? false` and `filterable? false`, or the resource FAILS COMPILE (a
+       # transformer error aborts the build; a verifier error is only a warning).
+-      Samen.Transformers.VaultDerivedUnsortable
+     ],
+     verifiers: [
+       Samen.Verifiers.AbbrevRegistry,

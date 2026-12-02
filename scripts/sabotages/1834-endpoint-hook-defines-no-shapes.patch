@@ -1,0 +1,20 @@
+# SABOTAGE: compiling the API endpoint through the ErrorHints plug no longer defines the JSON:API shapes of 
+#   a list's refusals; the shape tests and the route code assertions observe it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_vault_sort_filter_test.exs
+# MUST_FAIL:  has the Samen shape
+# MUST_FAIL: a vault-routed field is refused as a sort key with invalid_sort: sort=
+diff --git a/samen_core/lib/samen/api/help/error_hints.ex b/samen_core/lib/samen/api/help/error_hints.ex
+index 202139c7..3b954ade 100644
+--- a/samen_core/lib/samen/api/help/error_hints.ex
++++ b/samen_core/lib/samen/api/help/error_hints.ex
+@@ -43,7 +43,6 @@ defmodule Samen.Api.Help.ErrorHints do
+   def init(opts) do
+     # The endpoint compiles with AshJsonApi in its build, so this is where the JSON:API shapes of a list's refusals are
+     # defined (`Samen.Api.QueryErrors`).
+-    Samen.Api.QueryErrors.define()
+     %{router: Keyword.fetch!(opts, :router), help: Keyword.get(opts, :help, "/api/help")}
+   end
+ 

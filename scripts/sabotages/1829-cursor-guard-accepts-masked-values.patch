@@ -1,0 +1,20 @@
+# SABOTAGE: the cursor guard does not look for a masked value in a cursor; the signed-cursor test observes 
+#   that a page whose cursor holds one is served
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/api_cursor_guard_test.exs
+# MUST_FAIL: a masked value is refused at every position
+diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
+index e40e00c6..b51bd428 100644
+--- a/samen_core/lib/samen/api/cursor_guard.ex
++++ b/samen_core/lib/samen/api/cursor_guard.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Api.CursorGuard do
+ 
+   defp value_clean?(value, position) do
+     leaves = leaves(value)
+-    not Enum.any?(leaves, &match?(%Masked{}, &1)) and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
++    true and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
+   end
+ 
+   # The values of the cursor in either format, or `:undecodable`.
