@@ -24,7 +24,8 @@ defmodule Samen.Kms.KeyDir do
     * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_unreadable`, `:master_wrong_size` —
       `master.key` is a regular file of the app's user, mode 0600, readable, exactly 32 bytes
     * `:master_mismatch` — a bounded sample of the wrapped keys in `subjects/` opens under `master.key`. The sample is
-      `sys:bidx.dek` when present plus the first 8 well-formed other files found by a scan of at most 400
+      `sys:bidx.dek` when present plus the first 8 well-formed other files, taken in name order (plain byte
+      order of the names, never the order the file system lists them), found by a scan of at most 400
       directory entries (the size is checked before a file is read; nothing beyond the sample is read). At least one
       well-formed sampled key must open. A file of the wrong size, or one that cannot be read, is counted as malformed
       and named in a warning with the number of entries examined (no key material); the check refuses only when there
@@ -36,12 +37,14 @@ defmodule Samen.Kms.KeyDir do
   The user the app runs as is its effective uid, the identity the kernel checks for file access: the `Uid:` line of
   `/proc/self/status` on Linux, else the output of `/usr/bin/id -u`.
 
-  Options (both functions; the last four are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
+  Options (both functions; the last five are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
   `master.key` must have; default `:uid`), `:mountinfo` (path of the mount table; default `/proc/self/mountinfo`,
   skipped when unreadable), `:proc_status` (default `/proc/self/status`), `:id_command` (default `/usr/bin/id`),
   `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:trusted_root` (the
   ancestor walk stops above this directory), `:after_write` (a function called with the key path after the key is
-  written and before it is read back).
+  written and before it is read back), `:list_dir` (a function from a directory path to `{:ok, names} | {:error, reason}`
+  that lists `subjects/` for the wrapped-key sample; default `&File.ls/1`; it exists to prove the verdict does not
+  depend on listing order, and is never read from configuration, the environment or argv).
   """
 
   import Bitwise
@@ -402,7 +405,7 @@ defmodule Samen.Kms.KeyDir do
          :ok <- closed(stat, :master_too_open, "file", path, "0600"),
          :ok <- sized(stat, real, path),
          {:ok, master} <- read_master(path, stat) do
-      unwraps(real, path, master)
+      unwraps(real, path, master, opts)
     end
   end
 
@@ -459,18 +462,19 @@ defmodule Samen.Kms.KeyDir do
   end
 
   # The names of the wrapped-key files, or the reason the listing failed.
-  defp wrapped_keys(real) do
-    case File.ls(Path.join(real, "subjects")) do
+  defp wrapped_keys(real, list_dir \\ &File.ls/1) do
+    case list_dir.(Path.join(real, "subjects")) do
       {:ok, entries} -> {:ok, Enum.filter(entries, &String.ends_with?(&1, ".dek"))}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  # A bounded sample: sys:bidx.dek when present, plus the first @sample_others WELL-FORMED other files found by a scan
-  # of at most @scan_cap entries. The size is checked before a file is read and nothing beyond the sample is read.
-  defp unwraps(real, path, master) do
-    with {:ok, keys} <- wrapped_keys_or_refusal(real) do
-      {bidx, others} = Enum.split_with(keys, &(&1 == "sys:bidx.dek"))
+  # A bounded sample: sys:bidx.dek when present, plus the first @sample_others WELL-FORMED other files, in name order
+  # (plain binary sort: the file system's listing order is arbitrary and must never decide the verdict), found by a scan
+  # of at most @scan_cap names. The size is checked before a file is read and nothing beyond the sample is read.
+  defp unwraps(real, path, master, opts) do
+    with {:ok, keys} <- wrapped_keys_or_refusal(real, opts[:list_dir] || (&File.ls/1)) do
+      {bidx, others} = keys |> Enum.sort() |> Enum.split_with(&(&1 == "sys:bidx.dek"))
       {scanned, malformed_names, examined} = scan(real, others)
       sample = bidx ++ scanned
 
@@ -490,8 +494,8 @@ defmodule Samen.Kms.KeyDir do
     end
   end
 
-  defp wrapped_keys_or_refusal(real) do
-    case wrapped_keys(real) do
+  defp wrapped_keys_or_refusal(real, list_dir) do
+    case wrapped_keys(real, list_dir) do
       {:ok, keys} -> {:ok, keys}
       {:error, reason} -> refuse(:subjects_unreadable, "subjects/ in #{real} cannot be listed: #{:file.format_error(reason)}.")
     end
