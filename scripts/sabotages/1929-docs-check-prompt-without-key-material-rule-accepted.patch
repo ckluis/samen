@@ -1,0 +1,19 @@
+# SABOTAGE: Upgrade-docs gate: docs_check does not require the agent prompt to carry the key-material rule, 
+#   so a prompt can drop it unnoticed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DOCS the CI docs cannot name
+diff --git a/scripts/docs_check.py b/scripts/docs_check.py
+index 5c0e46d5..a81ab8bc 100644
+--- a/scripts/docs_check.py
++++ b/scripts/docs_check.py
+@@ -53,7 +53,6 @@ INDEX_LINE = re.compile(r"- \*\*([A-Z][0-9]+)\*\* ")
+ DEPLOY_TERMS = ["SECRET_KEY_BASE", "SAMEN_KMS_KEY_DIR", "master.key", "running release", "before you deploy"]
+ # Phrases the agent prompt must carry (whitespace-insensitive); each is the stable anchor of one rule.
+ PROMPT_ANCHORS = [
+-    ("key-material rule", "Never create, copy, move, delete or overwrite key material"),
+     ("refused-start rule", "report the refusal message verbatim and stop"),
+     ("operator steps in the final report", "the operator steps I must do, in order"),
+ ]

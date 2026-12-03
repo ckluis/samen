@@ -34,10 +34,10 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
-- Counts are generated (`scripts/counts --write`, never by hand): <!--count:sabotages-->1900<!--/count--> sabotages
-  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–1845<!--/count-->), watch-list <!--count:watchlist_modules-->33<!--/count-->
-  modules / <!--count:watchlist_mutants-->609<!--/count--> mutants, corpus <!--count:corpus_targets-->497<!--/count--> targets /
-  <!--count:corpus_mutants-->8,834<!--/count--> mutants.
+- Counts are generated (`scripts/counts --write`, never by hand): <!--count:sabotages-->1910<!--/count--> sabotages
+  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–1930<!--/count-->), watch-list <!--count:watchlist_modules-->33<!--/count-->
+  modules / <!--count:watchlist_mutants-->610<!--/count--> mutants, corpus <!--count:corpus_targets-->497<!--/count--> targets /
+  <!--count:corpus_mutants-->8,835<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
   samen_core suite fails at setup with "pgvector not installed". `node` must be on `PATH` (`confirm_interlock_test.exs`).
@@ -111,6 +111,8 @@ Features live in samen_core/samen_web; verticals adopt via one router/macro call
 framework behavior inside demo/driftwood/pawchart — that fails the leverage guard.
 
 ## Agents / process
+A change that adds or edits a step of an upgrade guide (`docs/upgrade/`) also reviews `docs/upgrade/prompts/` and marks each step done on
+the running deployment (`**Operator step.**` / `**Operator part.**`, listed in the guide's index section); `scripts/docs_check` enforces the marker and the index.
 Serialized agents: ONE deliverable per agent call, fan-out concurrency 1. Every phase ends
 with an adversarial gate: sabotages flip named tests and revert byte-exact; suites + every
 ci.sh green before/after. Phase commits follow `git log --oneline -5` house style.

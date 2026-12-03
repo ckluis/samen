@@ -23,6 +23,26 @@ confirms it is gone; a later `shred/1` of a subject whose key file survived comp
 recorded. The development key store gives its directory and `subjects/` mode 0700. `Samen.Kms.InMemory` follows the same two rules, and
 the `Samen.Kms` behaviour documents them. Existing keys and deployments need no step.
 
+### Changed: the upgrade guide marks the steps a person does on the running deployment
+
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) marks each step that is done on the running deployment (its environment, its key
+store, its database) with one line under the heading, `**Operator step.**` or `**Operator part.**`, and lists them in order in the section
+"Steps a person does on the running deployment", with the standing rules for key material and production secrets. The agent prompt
+[docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md) tells the agent to do the code and config part of each step, to
+hand every operator step back in the order it must happen relative to the deploy, to leave key material and production secrets to the person
+who operates the deployment, and to report a refused production start verbatim. `scripts/docs_check` keeps the markers, the index and the
+prompt in step with each other, and fails when a step that names a deployment-side term carries no marker.
+
+### Added: the generated app's signed-in journey is walked over HTTP with sign-in enforced
+
+The flagship generated-app probe boots the generated web + API app a second time with the tenant-auth gate armed and walks
+its signed-in journey over real HTTP (`samen_core/priv/gen_app_journey.exs`): anonymous, owner, teammate and operator, each
+with its own cookie jar, every request asserting status, `location` and page text. No kernel auth function is called to get
+past a step. `samen_core/priv/gen_journey_frontier.exs` records how far each strand passes today (sign-up passes; the steps
+after it are listed as "not yet reachable"); a step that passes where the frontier says it fails, or fails for another
+reason, fails the probe, a ratchet test refuses a frontier that moves backwards, and `JOURNEY_STRICT=1` requires every step
+to pass. See [docs/ci.md](docs/ci.md) section 5c. No product behaviour changed.
+
 ### Changed: a production build keeps its master key in a directory you configure
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory is
@@ -35,7 +55,8 @@ key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path` (a rele
 refused in production. `demo`, `driftwood` and `pawchart` call the boot guard like generated apps, the generated `fly.toml` carries a
 commented `[mounts]` example, and the deploy runbook and launch checklist describe the volume, the modes and the backup. Development and
 test keep working with no configuration. Back up `master.key` together with `subjects/` and the database. An existing app takes one step before it deploys:
-[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) A9.
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) A9. The key directory check samples wrapped keys in name order,
+so the same directory always gets the same verdict, whatever order the file system lists its files in.
 
 ### Changed: a production build takes its endpoint secret from the environment
 

@@ -1,0 +1,20 @@
+# SABOTAGE: The frontier ratchet accepts a strand declared at an earlier step than at the merge base, so a 
+#   regression can be recorded as the new frontier.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gen_journey_ratchet_test.exs
+# MUST_FAIL: a frontier that moves backwards is refused
+diff --git a/samen_core/priv/gen_app_journey.exs b/samen_core/priv/gen_app_journey.exs
+index 4c7fc30a..691dad5c 100644
+--- a/samen_core/priv/gen_app_journey.exs
++++ b/samen_core/priv/gen_app_journey.exs
+@@ -1072,7 +1072,7 @@ defmodule Journey.Verdict do
+     cond do
+       b == :unknown -> ["strand #{inspect(strand)}: the merge base's frontier step #{inspect(elem(declared, 0))} is no longer a step"]
+       h == :unknown -> ["strand #{inspect(strand)}: the frontier step #{inspect(elem(head_declared, 0))} is not a step"]
+-      lt?(h, b) -> ["strand #{inspect(strand)} moved BACKWARDS: #{inspect(short(declared))} at the merge base, #{inspect(short(head_declared))} now"]
++      false -> ["strand #{inspect(strand)} moved BACKWARDS: #{inspect(short(declared))} at the merge base, #{inspect(short(head_declared))} now"]
+       true -> []
+     end
+   end

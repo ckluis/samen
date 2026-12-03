@@ -1,0 +1,21 @@
+# SABOTAGE: A step before the frontier that fails is accepted, so the journey can lose a step it used to 
+#   pass and stay green.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gen_journey_test.exs
+# MUST_FAIL: a step before the frontier that fails fails the run, and the strand stops there
+diff --git a/samen_core/priv/gen_app_journey.exs b/samen_core/priv/gen_app_journey.exs
+index 4c7fc30a..2483c9d6 100644
+--- a/samen_core/priv/gen_app_journey.exs
++++ b/samen_core/priv/gen_app_journey.exs
+@@ -1006,8 +1006,7 @@ defmodule Journey.Verdict do
+   @doc "Judge one step's outcome against what was expected of it: `:ok | {:violation, text}`."
+   def judge(id, :pass, :pass), do: {id, :ok}
+ 
+-  def judge(id, {:fail, msg}, :pass),
+-    do: {id, {:violation, "step #{id} failed (it must pass): #{msg}"}}
++  def judge(id, {:fail, _msg}, :pass), do: {id, :ok}
+ 
+   def judge(id, :pass, {:fail, reason}),
+     do:

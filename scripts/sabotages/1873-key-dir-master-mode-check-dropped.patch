@@ -6,14 +6,14 @@
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: master.key open to group or others is refused
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index 73e78bbf..bdf54bc7 100644
+index d5629c9..d43ee41 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
-@@ -399,7 +399,6 @@ defmodule Samen.Kms.KeyDir do
+@@ -402,7 +402,6 @@ defmodule Samen.Kms.KeyDir do
      with {:ok, stat} <- master_stat(real, path),
           :ok <- regular(stat, path),
           :ok <- owned(stat, uid, :master_wrong_owner, "file", path),
 -         :ok <- closed(stat, :master_too_open, "file", path, "0600"),
           :ok <- sized(stat, real, path),
           {:ok, master} <- read_master(path, stat) do
-       unwraps(real, path, master)
+       unwraps(real, path, master, opts)
