@@ -684,6 +684,49 @@ defmodule Samen.KmsKeyDirTest do
       capture_log(fn -> assert {:ok, _} = check(dir) end)
     end
 
+    test "the verdict depends on the directory's contents, never on the order the file system lists them", %{parent: p} do
+      stranger = :crypto.strong_rand_bytes(32)
+      name = fn i -> "k" <> String.pad_leading("#{i}", 2, "0") end
+
+      # `opener`: the number of the one well-formed key that opens; the 5 malformed names sort before every key
+      build = fn opener ->
+        dir = prepared(p)
+        master = File.read!(master_path(dir))
+        for i <- 1..5, do: File.write!(Path.join(subjects(dir), "a0#{i}.dek"), "")
+        for i <- 1..20, do: put_dek(dir, name.(i), if(i == opener, do: master, else: stranger))
+        dir
+      end
+
+      # a fixed permutation per salt, never a random one
+      shuffled = fn salt -> &Enum.sort_by(&1, fn n -> :erlang.phash2({n, salt}) end) end
+
+      orders = [
+        sorted: &Enum.sort/1,
+        reversed: &(&1 |> Enum.sort() |> Enum.reverse()),
+        shuffled_1: shuffled.(1),
+        shuffled_2: shuffled.(2),
+        shuffled_3: shuffled.(3)
+      ]
+
+      listing = fn order -> fn path -> with {:ok, entries} <- File.ls(path), do: {:ok, order.(entries)} end end
+
+      # k03 is among the 8 lowest well-formed names (k01..k08): every listing order opens it
+      inside = build.(3)
+
+      for {label, order} <- orders do
+        capture_log(fn -> assert {:ok, _} = check(inside, list_dir: listing.(order)), "order #{label}" end)
+      end
+
+      # k09 is the 9th lowest well-formed name: outside the sample, every listing order refuses
+      outside = build.(9)
+
+      for {label, order} <- orders do
+        capture_log(fn ->
+          assert {:error, :master_mismatch, _} = check(outside, list_dir: listing.(order)), "order #{label}"
+        end)
+      end
+    end
+
     test "the scan examines a bounded number of entries; with none well-formed it passes and says so", %{parent: p} do
       dir = prepared(p)
       cap = KeyDir.scan_cap()
