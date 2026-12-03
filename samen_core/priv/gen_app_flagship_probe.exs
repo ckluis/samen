@@ -32,6 +32,11 @@
 #        * /                     → the Samen.UI HomeLive MENU listing every mounted surface
 #        * /api/v1/records       → key-less FAIL-CLOSED (no leak); tenant key → 200 with data;
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
+#   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
+#      gate ARMED, driven over real HTTP by people (anonymous, owner, teammate, operator) through the app's own pages;
+#      priv/gen_journey_frontier.exs records how far each strand passes today (docs/ci.md, "The journey check").
+#      The probe fails if the journey exits non-zero or prints no verdict; one source flip (the generated router's
+#      sign-in routes removed) must turn the journey red at its first step, and is restored byte-exact.
 #   6. TWO SABOTAGES binding the new surfaces to real correctness (non-vacuity):
 #        (a) delete a `show_fields` entry from the authored resource → the generated app's
 #            `samen.verify.api_contract` step MUST flip to FAIL; revert → green again.
@@ -1144,6 +1149,88 @@ try do
   end
 
   File.rm(boot_path)
+
+  # --- 1b. THE SIGNED-IN JOURNEY: a second boot, the tenant-auth gate ARMED, real HTTP, one cookie jar per person.
+  # The script and its frontier file are copied into the generated app and run there (`mix run --no-start`). The
+  # journey's own overrides (endpoint server/port, repo pool, key directory, the gate) are printed by the script itself;
+  # it refuses to run with a mail-delivery override. Fail-CLOSED: a journey that cannot start, exits non-zero or ends
+  # without its verdict line fails this probe (`JOURNEY_LIB_ONLY` and `JOURNEY_FRONTIER` are scrubbed so neither can
+  # turn the run into a no-op or point it at another frontier; `JOURNEY_STRICT=1` passes through on purpose).
+  journey_script = Path.join(app_dir, "gen_app_journey.exs")
+  File.cp!(Path.join(samen_core_root, "priv/gen_app_journey.exs"), journey_script)
+
+  frontier_src = Path.join(samen_core_root, "priv/gen_journey_frontier.exs")
+  if File.exists?(frontier_src), do: File.cp!(frontier_src, Path.join(app_dir, "gen_journey_frontier.exs"))
+
+  journey_keys = Path.join(scratch_parent, "journey_keys")
+
+  run_journey = fn ->
+    System.cmd("mix", ["run", "--no-start", "gen_app_journey.exs"],
+      cd: app_dir,
+      env: [
+        {"MIX_ENV", "test"},
+        {"JOURNEY_APP", to_string(otp_app)},
+        {"JOURNEY_MODULE", module},
+        {"JOURNEY_PORT", Integer.to_string(http_port + 2000)},
+        {"JOURNEY_KMS_DIR", journey_keys},
+        {"JOURNEY_RECORD_TABLE", spec.resource_table},
+        {"JOURNEY_RECORD_ABBREV", to_string(spec.abbrev)},
+        {"JOURNEY_LIB_ONLY", nil},
+        {"JOURNEY_FRONTIER", nil}
+      ],
+      stderr_to_stdout: true
+    )
+  end
+
+  show_journey = fn out ->
+    out |> String.split("\n") |> Enum.filter(&(&1 =~ ~r/^(JOURNEY|    )/)) |> Enum.join("\n") |> IO.puts()
+  end
+
+  {journey_out, journey_code} = run_journey.()
+  IO.puts("\njourney exit: #{journey_code}  (MUST be 0 — every step before a frontier passes, each frontier fails as declared)")
+  show_journey.(journey_out)
+
+  journey_ok? = journey_out =~ ~r/^JOURNEY: (OK \(the frontier is honoured\)|ALL STEPS PASS)$/m
+
+  if journey_code != 0 or not journey_ok? do
+    IO.puts(journey_out)
+    halt.(1, "FAIL: the signed-in journey did not pass (exit #{journey_code}, verdict line present: #{journey_ok?}).")
+  end
+
+  # The one in-probe flip: with the generated router's `samen_auth_routes(...)` line removed the sign-in pages are
+  # gone, so the journey must turn red at its FIRST step (t0 follows the redirect to /login and needs the page).
+  # A journey that stayed green here would be a tautology. (A flip of the tenant gate itself is not possible from the
+  # app's source: the framework mounts carry it, which is the point.) Restored byte-exact.
+  router_path = Path.join(app_dir, "lib/#{otp_app}_web/router.ex")
+  router_pristine = File.read!(router_path)
+  auth_anchor = "    samen_auth_routes(namespace: #{module}.Operator, repo: #{module}.Repo)\n"
+
+  unless String.contains?(router_pristine, auth_anchor) do
+    halt.(1, "FAIL (journey flip): could not find the samen_auth_routes line to remove in #{router_path}.")
+  end
+
+  File.write!(router_path, String.replace(router_pristine, auth_anchor, "", global: false))
+  {flip_out, flip_code} = run_journey.()
+  File.write!(router_path, router_pristine)
+
+  if File.read!(router_path) != router_pristine do
+    halt.(1, "FAIL (journey flip): the router revert was not byte-exact.")
+  end
+
+  IO.puts("journey flip — removed samen_auth_routes from the router:")
+  IO.puts("  journey exit: #{flip_code}  (MUST be non-zero, failing at t0)")
+
+  if flip_code == 0 do
+    IO.puts(flip_out)
+    halt.(1, "FAIL: the journey STILL PASSED with the sign-in routes removed — it is a TAUTOLOGY.")
+  end
+
+  unless flip_out =~ "JOURNEY VIOLATION: step t0 failed" do
+    IO.puts(flip_out)
+    halt.(1, "FAIL: the journey failed with the sign-in routes removed but NOT at step t0 (wrong flip).")
+  end
+
+  IO.puts("FLAGSHIP: journey flip CONFIRMED — sign-in routes removed, the journey failed at t0; router restored byte-exact.")
 
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses

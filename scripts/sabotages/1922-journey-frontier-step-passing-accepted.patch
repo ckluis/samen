@@ -1,0 +1,24 @@
+# SABOTAGE: A frontier step that unexpectedly passes is accepted, so the frontier file can go stale and the 
+#   journey stays green without anyone moving it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gen_journey_test.exs
+# MUST_FAIL: a frontier step that passes fails the run and says to move the frontier
+diff --git a/samen_core/priv/gen_app_journey.exs b/samen_core/priv/gen_app_journey.exs
+index 4c7fc30a..8b612ebc 100644
+--- a/samen_core/priv/gen_app_journey.exs
++++ b/samen_core/priv/gen_app_journey.exs
+@@ -1009,11 +1009,7 @@ defmodule Journey.Verdict do
+   def judge(id, {:fail, msg}, :pass),
+     do: {id, {:violation, "step #{id} failed (it must pass): #{msg}"}}
+ 
+-  def judge(id, :pass, {:fail, reason}),
+-    do:
+-      {id,
+-       {:violation,
+-        "step #{id} PASSED but the frontier declares it fails (#{inspect(reason)}): move the frontier in gen_journey_frontier.exs to the next failing step"}}
++  def judge(id, :pass, {:fail, _reason}), do: {id, :ok}
+ 
+   def judge(id, {:fail, msg}, {:fail, reason}) do
+     if String.contains?(msg, reason),
