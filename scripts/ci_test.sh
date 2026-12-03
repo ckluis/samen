@@ -51,7 +51,10 @@
 #          required substring; a wrong refusal, a stale entry, an unlisted refusal and a bad entry all fail.
 #   DOCS   (P4) CLAUDE.md and docs/ci.md cannot name a scripts/ci subcommand or flag, a step id (explain / --only /
 #          a family-shaped token) or a scripts/ci/docs/.github path that does not exist; vacuous or missing docs
-#          fail; the real docs resolve; the check is a manifest step of quick, pr and full.
+#          fail; the real docs resolve; the check is a manifest step of quick, pr and full. The same case holds the
+#          upgrade-guide rules: a marked operator step must be in the guide's index section and the index lists only
+#          marked steps; the prompt names the section and carries the key-material and refused-start rules; an
+#          unmarked step naming a deployment-side term fails.
 #
 #   GENPROBE (P5) the gen probes run concurrently: each works on a PRIVATE registry copy (the committed file is
 #          never written; a probe that writes it anyway is repaired and FAILS), a finishing probe sweeps only its
@@ -1294,6 +1297,99 @@ STUB
     env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" list "$m" > "$T/d16.$m" 2>&1
     has "$T/d16.$m" '^docs_check +' "DOCS: the doc-drift check is a $m step"
   done
+
+  # ── the upgrade guides: operator steps are marked, indexed, and handed back by the prompt ─────────────────────────
+  local U="$T/docsup" G="$T/docsup.guide" P="$T/docsup.prompt"
+  printf '%s\n' "$ptr" > "$F/CLAUDE.md"
+  rm -rf "$U"; cp -R "$F" "$U"; mkdir -p "$U/docs/upgrade/prompts"
+  local UC="env SAMEN_DOCS_REPO=$U bash $U/scripts/docs_check"
+  cat > "$G" <<'GUIDE'
+# Upgrading from v1
+
+## Steps a person does on the running deployment
+
+- **A2** Copy the keys — Copy the key directory before you start the new release.
+- **A3** Set the environment — The person sets the secret on the deployment.
+
+## A. Before you start
+
+### A1. Plain step
+
+Change the code.
+
+### A2. Copy the keys
+
+**Operator step.** Copy the key directory before you start the new release.
+
+The directory holds master.key.
+
+### A3. Set the environment
+
+**Operator part.** The person sets the secret on the deployment.
+
+The app reads SECRET_KEY_BASE.
+
+### A4. A step that names a term and is not an operator step
+
+**Not an operator step.** The production value is set in A3.
+
+The setting SAMEN_KMS_KEY_DIR is read in A2.
+GUIDE
+  cat > "$P" <<'PROMPT'
+Read the section "Steps a person does on the running deployment" of the guide. Never create, copy, move,
+delete or overwrite key material. If a start is refused, report the refusal message verbatim and
+stop. At the end list the operator steps I must do, in order.
+PROMPT
+  cp "$G" "$U/docs/upgrade/from-v1.md"; cp "$P" "$U/docs/upgrade/prompts/from-v1.md"
+  $UC > "$T/u0" 2>&1; eq "$?" 0 "DOCS upgrade: positive control — marked steps indexed, prompt anchored (an anchor wrapped over two lines still counts), an opt-out with a reason passes"
+  has "$T/u0" '^DOCS_CHECK: upgrade OK \(1 guide\(s\), 2 operator step\(s\)/part\(s\) indexed, 1 opt-out\(s\); from-v1.md A4: The production value' "DOCS upgrade: ... and lists the opt-out with its reason"
+  # one defect at a time: gmut/pmut <old> <new> <out-name>; the replacement must apply, or the case would be vacuous
+  gmut() { python3 -I -c 'import sys
+s = open(sys.argv[1]).read()
+assert sys.argv[2] in s, "mutation does not apply: " + sys.argv[2]
+open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$G" "$1" "$2" "$U/docs/upgrade/from-v1.md"; $UC > "$T/$3" 2>&1; local rc=$?; cp "$G" "$U/docs/upgrade/from-v1.md"; return $rc; }
+  pmut() { python3 -I -c 'import sys
+s = open(sys.argv[1]).read()
+assert sys.argv[2] in s, "mutation does not apply: " + sys.argv[2]
+open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2" "$U/docs/upgrade/prompts/from-v1.md"; $UC > "$T/$3" 2>&1; local rc=$?; cp "$P" "$U/docs/upgrade/prompts/from-v1.md"; return $rc; }
+  gmut $'- **A3** Set the environment — The person sets the secret on the deployment.\n' '' u1; eq "$?" 1 "DOCS upgrade: a marked step missing from the index fails"
+  has "$T/u1" 'A3 is marked but missing from the `Steps a person does on the running deployment` section' "DOCS upgrade: ... naming the step"
+  gmut $'- **A3** Set' $'- **A1** Plain step — x\n- **A3** Set' u2; eq "$?" 1 "DOCS upgrade: an index entry for a step that carries no marker fails"
+  has "$T/u2" 'index lists A1, which carries no Operator step' "DOCS upgrade: ... naming it"
+  gmut $'- **A3** Set' $'- **A9** Ghost — x\n- **A3** Set' u3; eq "$?" 1 "DOCS upgrade: an index entry for a step that does not exist fails"
+  has "$T/u3" 'index lists A9, which is not a step of this guide' "DOCS upgrade: ... naming it"
+  gmut '## Steps a person does on the running deployment' '## Something else' u4; eq "$?" 1 "DOCS upgrade: a guide with no index section fails"
+  has "$T/u4" 'no `## Steps a person does on the running deployment` section' "DOCS upgrade: ... saying so"
+  gmut '— The person sets the secret on the deployment.' '— The person sets a secret.' u5; eq "$?" 1 "DOCS upgrade: an index sentence that differs from its step's fails"
+  gmut $'- **A2** Copy the keys — Copy the key directory before you start the new release.\n- **A3** Set the environment — The person sets the secret on the deployment.' $'- **A3** Set the environment — The person sets the secret on the deployment.\n- **A2** Copy the keys — Copy the key directory before you start the new release.' u6
+  eq "$?" 1 "DOCS upgrade: an index in the wrong order fails"
+  gmut $'**Operator step.** Copy the key directory before you start the new release.\n' '' u7; eq "$?" 1 "DOCS upgrade: a step that names master.key and carries no marker fails"
+  has "$T/u7" 'A2 names `master.key` but carries no marker' "DOCS upgrade: ... naming step and term"
+  local term
+  for term in SECRET_KEY_BASE SAMEN_KMS_KEY_DIR master.key "running release" "before you deploy"; do
+    gmut 'Change the code.' "Change the code and the $term." "u8.${term// /_}"; eq "$?" 1 "DOCS upgrade: an unmarked step naming $term fails"
+    has "$T/u8.${term// /_}" "A1 names \`$term\` but carries no marker" "DOCS upgrade: ... naming the term"
+  done
+  gmut 'Change the code.' 'Change the code and say Before You Deploy.' u8b; eq "$?" 1 "DOCS upgrade: the term match ignores case"
+  gmut '**Not an operator step.** The production value is set in A3.' '**Not an operator step.**' u9; eq "$?" 1 "DOCS upgrade: an opt-out with no reason fails"
+  gmut $'**Operator part.** The person sets the secret on the deployment.\n' $'Some text first.\n\n**Operator part.** The person sets the secret on the deployment.\n' u10; eq "$?" 1 "DOCS upgrade: a marker that is not the first line under its heading fails"
+  # no marked step at all: a check that finds nothing to check cannot go red
+  printf '# Guide\n\n## Steps a person does on the running deployment\n\n## A. Start\n\n### A1. Plain\n\nChange the code.\n' > "$U/docs/upgrade/from-v1.md"; $UC > "$T/u12" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no marked step is vacuous and fails"
+  has "$T/u12" 'no step is marked as an operator step' "DOCS upgrade: ... saying why"
+  cp "$G" "$U/docs/upgrade/from-v1.md"
+  # the prompt
+  pmut 'Steps a person does on the running deployment' 'the operator section' p1; eq "$?" 1 "DOCS upgrade: a prompt that does not name the index section by its exact title fails"
+  has "$T/p1" 'does not name the guide.s section by its exact title' "DOCS upgrade: ... saying so"
+  pmut $'Never create, copy, move,\ndelete or overwrite key material.' 'Be careful with keys.' p2; eq "$?" 1 "DOCS upgrade: a prompt without the key-material rule fails"
+  has "$T/p2" 'lacks the key-material rule' "DOCS upgrade: ... naming the rule"
+  pmut 'report the refusal message verbatim and' 'mention the refusal and' p3; eq "$?" 1 "DOCS upgrade: a prompt without the report-the-refusal-and-stop rule fails"
+  has "$T/p3" 'lacks the refused-start rule' "DOCS upgrade: ... naming the rule"
+  pmut 'the operator steps I must do, in order' 'what you did' p4; eq "$?" 1 "DOCS upgrade: a prompt whose final report omits the operator steps fails"
+  rm -f "$U/docs/upgrade/prompts/from-v1.md"; $UC > "$T/p5" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no prompt fails"
+  has "$T/p5" 'prompts/from-v1.md: missing' "DOCS upgrade: ... naming the prompt"
+  cp "$P" "$U/docs/upgrade/prompts/from-v1.md"
+  # the REAL guide and prompt pass, and the upgrade check runs on a default `scripts/docs_check` (named files skip it)
+  has "$T/d15" '^DOCS_CHECK: upgrade OK \(1 guide' "DOCS upgrade: the real guide and prompt pass"
 }
 
 # LOCALPATHS: no tracked file names a path on someone's machine. The fixture is a tiny git repo; each defect is ONE

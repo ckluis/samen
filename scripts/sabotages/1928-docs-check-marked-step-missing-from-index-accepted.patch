@@ -1,0 +1,25 @@
+# SABOTAGE: Upgrade-docs gate: docs_check accepts an operator-marked step that the guide's index section 
+#   does not list, so the index drifts from the steps.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DOCS the CI docs cannot name
+diff --git a/scripts/docs_check.py b/scripts/docs_check.py
+index 5c0e46d5..2fdeb56b 100644
+--- a/scripts/docs_check.py
++++ b/scripts/docs_check.py
+@@ -245,11 +245,11 @@ def check_upgrade_guide(rel, repo, problems, info):
+             elif sid not in marked_ids:
+                 problems.append("%s:%d: the index lists %s, which carries no Operator step / Operator part marker" % (rel, n, sid))
+         listed = {INDEX_LINE.match(t).group(1) for _, t in entries}
+-        missing = [sid for sid, _, _ in marked if sid not in listed]
++        missing = []
+         for sid in missing:
+             problems.append("%s: %s is marked but missing from the `%s` section" % (rel, sid, INDEX_TITLE))
+         have = [t.strip() for _, t in entries]
+-        if not missing and not any(p.startswith(rel) and "the index lists" in p for p in problems) and have != want:
++        if not missing and not any(p.startswith(rel) and "the index lists" in p for p in problems) and False:
+             if len(have) != len(want):
+                 problems.append("%s: the index lists %d step(s) but %d are marked (a step listed twice?)" % (rel, len(have), len(want)))
+             else:

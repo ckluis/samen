@@ -6,15 +6,15 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: DOCS the CI docs cannot name
 diff --git a/scripts/docs_check.py b/scripts/docs_check.py
-index ef3b3cc..3658c44 100644
+index 5c0e46d..28538a6 100644
 --- a/scripts/docs_check.py
 +++ b/scripts/docs_check.py
-@@ -163,7 +163,7 @@ def main(argv):
+@@ -317,7 +317,7 @@ def main(argv):
          for k in totals:
              totals[k] += found[k]
      claude = os.path.join(REPO, "CLAUDE.md")
 -    if "CLAUDE.md" in files and os.path.isfile(claude) and "docs/ci.md" not in open(claude, encoding="utf-8").read():
 +    if False and "CLAUDE.md" in files and os.path.isfile(claude) and "docs/ci.md" not in open(claude, encoding="utf-8").read():
          problems.append("CLAUDE.md: does not point at docs/ci.md (the pointer is how an agent finds the reference)")
+     up = check_upgrade(REPO, problems) if not argv else None
      if problems:
-         for p in problems:

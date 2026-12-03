@@ -23,7 +23,9 @@ How upgrading works today, stated plainly.
 
 1. Read the guide's introduction and group A. Make a branch, get your tests green, and write down your counts.
 2. Either follow the guide yourself, or paste the prompt into your AI agent with the path to the guide filled in.
-3. Do the production data checks (group F) yourself or with the agent before you migrate real data.
+3. Do the production data checks (group F) yourself or with the agent before you migrate real data. The guide lists, in its section
+   "Steps a person does on the running deployment", the steps done on the running deployment (the key directory, the production
+   environment, the production database); the prompt tells the agent to hand those back to you, in the order they happen relative to the deploy.
 4. Finish with the verification in group G.
 
 Every guide ends with a section that says what was run to test it and what could not be exercised. Read it: a step marked as

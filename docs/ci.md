@@ -441,6 +441,14 @@ at it; or a document resolves nothing at all. Not checked: flags of the other sc
 `mutate.sh`, …), paths outside those four directories, `ini` code fences. Unquoted prose naming the driver
 followed by a plain word reads as a subcommand: write `scripts/ci` in backticks. Fix the doc, not the check.
 
+The same step reads the upgrade guides (`docs/upgrade/from-*.md`) with their prompts (`docs/upgrade/prompts/`). A guide step done on
+the running deployment carries `**Operator step.**` or `**Operator part.**` under its heading and is listed, with the same sentence, in the
+guide's section "Steps a person does on the running deployment"; the check fails on a marked step missing from that section, an entry for a
+step that is unmarked or absent, a missing section, and a step that names a deployment-side term (`DEPLOY_TERMS` in `scripts/docs_check.py`)
+but carries no marker or `**Not an operator step.** <reason>` (the opt-outs are counted and listed). It also fails when the prompt does not
+name the section by its exact title or lacks the key-material rule, the refused-start rule or the operator steps in its final report
+(`PROMPT_ANCHORS`). A guide with no marked step fails as vacuous.
+
 ### Local paths — `scripts/no_local_paths`
 
 The `no_local_paths` step (quick/pr/full, ~1 s) fails when any tracked text file names a path on someone's
