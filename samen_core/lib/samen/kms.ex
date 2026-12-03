@@ -51,6 +51,8 @@ defmodule Samen.Kms do
       # Until this is implemented, each decrypt is a live KMS call.
   """
 
+  require Logger
+
   @type subject_id :: String.t()
   @type plaintext :: binary()
   @type ciphertext :: binary()
@@ -139,71 +141,140 @@ defmodule Samen.Kms do
   Configured via `Application.put_env(:samen_core, :kms_adapter, SomeModule)`.
   Defaults to the file-backed adapter (the load-bearing PITR red-path adapter).
   """
-  @spec adapter() :: module()
+  @spec adapter() :: term()
+  # `term()`, not `module()`: the value is whatever the host configured, and the production boot guard refuses a
+  # value that is not a loadable module.
   def adapter do
     Application.get_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
   end
 
   @doc """
-  FAIL-SECURE KMS boot guard (ADR-045 §4.2, O5) — the crypto-keystore twin of the `--deploy`
-  `runtime.exs` prod-secret raise (ADR-024) and the tenant-gate boot guard
-  (`Samen.Web.TenantGate.assert_prod_armed!/1`). REFUSES TO BOOT a production host whose
-  configured `:kms_adapter` is an UNIMPLEMENTED SKELETON — rather than boot green and then 500
-  on every vault operation (the O5/X6 defect: the generated `--deploy` posture selected
-  `Samen.Kms.AwsKmsDynamo`, a raise-only skeleton, so the app booted and every encrypt/decrypt
-  crashed).
+  FAIL-SECURE KMS boot guard (ADR-045 §4.2, O5) — the crypto-keystore twin of the `--deploy` `runtime.exs` prod-secret
+  raise and the tenant-gate boot guard (`Samen.Web.TenantGate.assert_prod_armed!/1`). In production it refuses to
+  boot unless the keystore is ready:
 
-  An adapter is treated as an unimplemented skeleton iff it DECLARES itself one via
-  `__kms_skeleton__?/0 == true`. The shipped `Samen.Kms.AwsKmsDynamo` declares this until its
-  real AWS KMS + DynamoDB calls are wired (the ADR-001 §8.2 obligations are listed in its
-  `@moduledoc` and reproduced in the raise below). A working adapter (`FileBacked`, `InMemory`,
-  or a fully-wired production one) does not declare the marker, so the guard admits it.
+    * an adapter that declares itself an UNIMPLEMENTED SKELETON (`__kms_skeleton__?/0 == true`, as
+      `Samen.Kms.AwsKmsDynamo` does until its AWS calls are wired) is refused;
+    * an adapter that exports `prod_readiness/0` must return `:ok`. A production build keeps its master key in a
+      directory you configure, and refuses to start without it: for `Samen.Kms.FileBacked` the directory
+      (`:kms_key_dir`, else `SAMEN_KMS_KEY_DIR`) must satisfy `Samen.Kms.KeyDir.check/2`, and the verified path is
+      pinned for the running app. `Samen.Kms.InMemory` keeps no keys across restarts and is refused.
 
-  Dev/test NEVER raise (the guard is a no-op unless the runtime is production). Call it at the
-  framework boot seam — a mount-bearing host's `Application.start/2`, alongside the ADR-024
-  prod-secret raise and the tenant-gate boot guard — so it fires before the endpoint accepts a
-  request. `env_reader` is a test-only seam (default `&Mix.env/0`) so a suite can prove the prod
-  refusal inside a `:test` run.
+  Dev/test NEVER raise (the guard is a no-op unless the runtime is production). Call it at the framework boot seam —
+  a host's `Application.start/2`, alongside the prod-secret raise and the tenant-gate boot guard — so it fires before
+  the endpoint accepts a request. `env_reader` is a test-only seam (default `&Mix.env/0`) so a suite can prove the
+  prod refusal inside a `:test` run.
   """
-  @spec assert_prod_adapter_ready!((-> atom())) :: :ok
-  def assert_prod_adapter_ready!(env_reader \\ &Mix.env/0) do
+  @spec assert_prod_adapter_ready!((-> atom()), keyword()) :: :ok
+  def assert_prod_adapter_ready!(env_reader \\ &Mix.env/0, opts \\ []) do
     adapter = adapter()
 
-    if prod?(env_reader) and skeleton_adapter?(adapter) do
-      raise """
-      Samen.Kms refuses to boot: the configured KMS adapter #{inspect(adapter)} is an
-      UNIMPLEMENTED SKELETON in PRODUCTION.
+    if prod?(env_reader) do
+      if skeleton_adapter?(adapter), do: refuse_boot!(skeleton_refusal(adapter))
 
-      This host was started in a production environment with
+      case readiness(adapter, opts) do
+        :ok ->
+          :ok
 
-          config :samen_core, :kms_adapter, #{inspect(adapter)}
-
-      but that adapter's real keystore calls are NOT wired — it would boot green and then FAIL
-      every vault operation (encrypt / decrypt / shred). A vaulted Samen SaaS must NEVER come up
-      with a non-functional keystore (ADR-045 §4.2 O5; the crypto twin of the ADR-024 prod-secret
-      raise). It refuses to boot rather than 500 on the first PII read.
-
-      To fix, EITHER:
-
-        1. Implement #{inspect(adapter)}'s ADR-001 §8.2 obligations (see its @moduledoc) and then
-           REMOVE its `__kms_skeleton__?/0` marker (or make it return false):
-             a. PITR cannot resurrect the key — DynamoDB PITR disabled; backups_disabled?/0.
-             b. Post-shred unwrap/1 raises :shredded.
-             c. attest/1 returns a POSITIVE :shredded tombstone (not mere :absent).
-             d. pseudonym/2 unlinks on shred.
-             e. KMS/store outage fails closed (:unavailable, never plaintext).
-             f. key_material_present?/1 is false after shred (the wrapped DEK is DELETED).
-             g. list_active_subjects/0 (the oracle wrong-key probe) wired or documented.
-
-        2. OR select a working adapter. The file-backed keystore is real, but is NOT durable
-           across an ephemeral release filesystem — provision a real KMS before trusting it:
-             config :samen_core, :kms_adapter, Samen.Kms.FileBacked
-
-      See docs/runbooks/deploy.md ("Operator TODO" — wire a real KMS adapter).
-      """
+        {:error, rule, message} ->
+          refuse_boot!(refusal(rule, message))
+      end
     end
 
     :ok
+  end
+
+  # The refusal is written to the log in full before it is raised, so a release that fails to start shows readable
+  # lines, not an escaped one-line exit reason.
+  defp refuse_boot!(text) do
+    Logger.error(text)
+    raise text
+  end
+
+  defp readiness(adapter, _opts) when not is_atom(adapter),
+    do: {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} is not a module."}
+
+  defp readiness(adapter, opts) do
+    cond do
+      not Code.ensure_loaded?(adapter) ->
+        {:error, :invalid_adapter, "The configured KMS adapter #{inspect(adapter)} cannot be loaded."}
+
+      function_exported?(adapter, :prod_readiness, 1) ->
+        adapter.prod_readiness(opts)
+
+      function_exported?(adapter, :prod_readiness, 0) ->
+        adapter.prod_readiness()
+
+      true ->
+        :ok
+    end
+  end
+
+  @key_dir_instructions "If this app already stores vaulted data, restore or copy its key directory to durable " <>
+                          "storage and point SAMEN_KMS_KEY_DIR at it: restore master.key from its backup " <>
+                          "(docs/upgrade/from-v0.1.0.md, step A9). Only a NEW deployment with no vaulted data creates " <>
+                          "a key, once: `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!(\"/path\")'` or " <>
+                          "`MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. A production build keeps its " <>
+                          "master key in a directory you configure: SAMEN_KMS_KEY_DIR is an absolute path on durable " <>
+                          "storage (a mounted volume in a container), owned by the user the app runs as, mode 0700."
+
+  @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
+                          "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
+
+  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter],
+    do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
+
+  defp refusal(rule, message) do
+    Enum.join(["Samen.Kms refuses to boot: " <> message, @key_dir_instructions | earlier_directory_hint(rule)], "\n\n")
+  end
+
+  # A key directory from an earlier release (under the system temp directory) is named so the operator can move it
+  # following the upgrade guide.
+  defp earlier_directory_hint(rule) when rule in [:not_configured, :subjects_missing, :master_missing] do
+    earlier = Path.join(System.tmp_dir!(), "samen_core_keystore")
+
+    if File.regular?(Path.join(earlier, "master.key")) do
+      ["A key directory exists at #{earlier}. To keep using its keys, copy it to your configured directory as " <>
+         "described in docs/upgrade/from-v0.1.0.md (\"Keep the key store in a directory you configure\")."]
+    else
+      []
+    end
+  end
+
+  defp earlier_directory_hint(_rule), do: []
+
+  defp skeleton_refusal(adapter) do
+    """
+    Samen.Kms refuses to boot: the configured KMS adapter #{inspect(adapter)} is an
+    UNIMPLEMENTED SKELETON in PRODUCTION.
+
+    This host was started in a production environment with
+
+        config :samen_core, :kms_adapter, #{inspect(adapter)}
+
+    but that adapter's real keystore calls are NOT wired — it would boot green and then FAIL
+    every vault operation (encrypt / decrypt / shred). A vaulted Samen SaaS must NEVER come up
+    with a non-functional keystore (ADR-045 §4.2 O5; the crypto twin of the ADR-024 prod-secret
+    raise). It refuses to boot rather than 500 on the first PII read.
+
+    To fix, EITHER:
+
+      1. Implement #{inspect(adapter)}'s ADR-001 §8.2 obligations (see its @moduledoc) and then
+         REMOVE its `__kms_skeleton__?/0` marker (or make it return false):
+           a. PITR cannot resurrect the key — DynamoDB PITR disabled; backups_disabled?/0.
+           b. Post-shred unwrap/1 raises :shredded.
+           c. attest/1 returns a POSITIVE :shredded tombstone (not mere :absent).
+           d. pseudonym/2 unlinks on shred.
+           e. KMS/store outage fails closed (:unavailable, never plaintext).
+           f. key_material_present?/1 is false after shred (the wrapped DEK is DELETED).
+           g. list_active_subjects/0 (the oracle wrong-key probe) wired or documented.
+
+      2. OR select the file-backed keystore and keep its master key in a directory you configure:
+           config :samen_core, :kms_adapter, Samen.Kms.FileBacked
+         then set SAMEN_KMS_KEY_DIR (see docs/runbooks/deploy.md).
+
+    See docs/runbooks/deploy.md ("Operator TODO" — wire a real KMS adapter).
+    """
   end
 
   @doc false

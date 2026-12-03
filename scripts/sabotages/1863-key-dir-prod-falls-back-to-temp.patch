@@ -1,0 +1,23 @@
+# SABOTAGE: Makes the production key directory fall back to a directory under the system temp root when 
+#   none is configured; the named test observes a production lookup with nothing configured raising 
+#   and naming the variable.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: in production with nothing configured it raises naming the variable, never a temporary directory
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 93477215..2aea98ea 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -55,9 +55,7 @@ defmodule Samen.Kms.FileBacked do
+   @spec key_dir((-> atom())) :: String.t()
+   def key_dir(env_reader \\ &Mix.env/0) do
+     if Samen.Kms.prod?(env_reader) do
+-      prod_dir() ||
+-        raise "A production build keeps its master key in a directory you configure: set #{@variable} " <>
+-                "to an absolute path on durable storage."
++      prod_dir() || Path.join(System.tmp_dir!(), "samen_core_keystore")
+     else
+       Application.get_env(:samen_core, :kms_key_dir) ||
+         Path.join(System.tmp_dir!(), "samen_core_keystore")

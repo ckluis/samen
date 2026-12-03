@@ -9,6 +9,10 @@ defmodule Driftwood.Application do
     # raise as the framework's second boot-honest refusal.
     Samen.Web.TenantGate.assert_prod_armed!(:driftwood)
 
+    # The keystore boot guard: a production build keeps its master key in a directory you configure
+    # (SAMEN_KMS_KEY_DIR) and refuses to start without it. A no-op in dev/test.
+    Samen.Kms.assert_prod_adapter_ready!()
+
     # Observability plane (WS-D D1.1): OTel-Ecto with the un-forgettable
     # db_statement: :disabled + metrics contention handlers, wired via the
     # framework helper instead of hand-copied setup calls. Follows the repo:

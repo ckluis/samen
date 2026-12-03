@@ -1,71 +1,130 @@
 defmodule Samen.Kms.FileBacked do
   @moduledoc """
-  File-backed `Samen.Kms` adapter (ADR-001 §8.1) — the external-store simulator.
+  File-backed `Samen.Kms` adapter (ADR-001 §8.1): wrapped DEKs live in a **key directory outside the Postgres data
+  dir and outside any repo/backup path**, so a restore of the database dump alone provably lacks the keys and decrypt
+  of the restored ciphertext is impossible (the PITR red-path adapter the T1.4 tests run against).
 
-  Wrapped DEKs and the dev master key are written to a **key directory that
-  lives outside the Postgres data dir and outside any repo/backup path**. This
-  is the adapter the T1.4 red-path tests run against, because it can simulate
-  the load-bearing PITR claim:
+  ## Layout of the key store
 
-    - the vault/Postgres snapshot (`pg_dump`) is taken WITHOUT the key
-      directory, so
-    - a "restore" of the dump alone provably lacks the keys, so
-    - decrypt of the restored ciphertext is impossible.
-
-  ## Layout of the key store (external to Postgres)
-
-      <key_dir>/master.key                 32-byte dev master (the KMS CMK stand-in)
+      <key_dir>/master.key                 32-byte master key (the KMS CMK stand-in)
       <key_dir>/subjects/<subject_id>.dek  wrapped DEK (KMS.Encrypt output)
       <key_dir>/subjects/<subject_id>.tombstone  positive tombstone (JSON) after shred
 
-  `shred/1` deletes the `.dek` file and writes a `.tombstone` JSON
-  (`state`, `destroyed_at`, `attestation_id`). Deletion is final — there is no
-  time-travel over this directory (it is never in the Postgres dump).
+  `shred/1` deletes the `.dek` file and writes a `.tombstone` JSON (`state`, `destroyed_at`, `attestation_id`).
+  Deletion is final: the directory is never in the Postgres dump.
+
+  ## The key directory
+
+  A production build keeps its master key in a directory you configure, and refuses to start without it. In
+  production the directory is `config :samen_core, :kms_key_dir`, else the `SAMEN_KMS_KEY_DIR` environment variable;
+  `Samen.Kms.assert_prod_adapter_ready!/1` checks it at boot (`Samen.Kms.KeyDir.check/2`) and pins the verified
+  path. `init!/1` creates nothing in production: the master key is created once with
+  `Samen.Kms.KeyDir.create_master_key!/1` (or `mix samen.kms.create_master_key`), and the store is a directory on
+  durable storage that you back up together with the database. Outside production the directory is
+  `:kms_key_dir`, else a per-machine directory under the system temp root, and `init!/1` creates the development
+  master key on first use.
 
   ## Fail-closed on store outage (RQ4)
 
-  If the key directory is made unreachable (path swapped to a nonexistent
-  location via `simulate_outage/1`), `unwrap/1` returns `{:error, :unavailable}`
-  — it never falls back to any cached or local plaintext key.
+  If the key directory is made unreachable (path swapped to a nonexistent location via `simulate_outage/1`),
+  `unwrap/1` returns `{:error, :unavailable}` — it never falls back to any cached or local plaintext key.
 
   ## T1.4 note: no TTL cache (ADR-001 §6 seam)
 
-  This adapter makes no attempt to cache unwrapped DEKs. Every `unwrap/1` is a
-  live file read. The ADR-001 §6 seam for an optional TTL cache is documented in
-  `Samen.Kms`; if added, it must evict on shred and deny on outage.
+  This adapter makes no attempt to cache unwrapped DEKs. Every `unwrap/1` is a live file read. The ADR-001 §6 seam
+  for an optional TTL cache is documented in `Samen.Kms`; if added, it must evict on shred and deny on outage.
   """
 
   @behaviour Samen.Kms
 
   alias Samen.Kms.Crypto
+  alias Samen.Kms.KeyDir
 
   @outage_key {__MODULE__, :outage}
 
+  @verified_key {__MODULE__, :verified_dir}
+  @variable "SAMEN_KMS_KEY_DIR"
+
   @doc """
-  The absolute key directory. External to Postgres by construction: defaults to
-  a per-run tmp dir under the system temp root, configurable via
-  `:samen_core, :kms_key_dir`. NEVER under the Postgres data dir or the repo.
+  The absolute key directory.
+
+  Outside production: `:samen_core, :kms_key_dir`, else a directory under the system temp root. In production: the
+  directory pinned by the boot guard, else `:kms_key_dir`, else `#{@variable}`; with none of them set it raises
+  naming the variable. `env_reader` is the `Samen.Kms.prod?/1` seam.
   """
-  @spec key_dir() :: String.t()
-  def key_dir do
-    Application.get_env(:samen_core, :kms_key_dir) ||
-      Path.join(System.tmp_dir!(), "samen_core_keystore")
+  @spec key_dir((-> atom())) :: String.t()
+  def key_dir(env_reader \\ &Mix.env/0) do
+    if Samen.Kms.prod?(env_reader) do
+      prod_dir() ||
+        raise "A production build keeps its master key in a directory you configure: set #{@variable} " <>
+                "to an absolute path on durable storage."
+    else
+      Application.get_env(:samen_core, :kms_key_dir) ||
+        Path.join(System.tmp_dir!(), "samen_core_keystore")
+    end
   end
 
-  @doc "Initialize the key store (idempotent). Generates the dev master if absent."
-  @spec init!() :: :ok
-  def init! do
-    dir = key_dir()
-    File.mkdir_p!(Path.join(dir, "subjects"))
+  defp prod_dir, do: :persistent_term.get(@verified_key, nil) || configured_key_dir()
 
-    master_path = Path.join(dir, "master.key")
+  @doc """
+  The key directory as configured, ignoring any pinned path: `:kms_key_dir`, else `#{@variable}`; `nil` when neither
+  is set (a blank value counts as unset). The boot guard, `mix samen.kms.create_master_key` and `key_dir/1` all
+  resolve the configuration here.
+  """
+  @spec configured_key_dir() :: String.t() | nil
+  def configured_key_dir do
+    [Application.get_env(:samen_core, :kms_key_dir), System.get_env(@variable)]
+    |> Enum.find(&(is_binary(&1) and &1 != ""))
+  end
 
-    unless File.exists?(master_path) do
-      File.write!(master_path, Crypto.generate_dek(), [:binary])
-      File.chmod!(master_path, 0o600)
+  @doc """
+  Production readiness: the configured key directory satisfies `Samen.Kms.KeyDir.check/2`. The configuration is read
+  afresh on every call (never the pinned path); on success the path that was verified is pinned, so the running app
+  keeps using exactly the directory that was checked.
+  """
+  @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
+  def prod_readiness(opts \\ []) do
+    case KeyDir.check(configured_key_dir(), opts) do
+      {:ok, verified} ->
+        :persistent_term.put(@verified_key, verified)
+        :ok
+
+      error ->
+        error
     end
+  end
 
+  @doc false
+  @spec clear_verified_dir() :: :ok
+  def clear_verified_dir do
+    :persistent_term.erase(@verified_key)
     :ok
+  end
+
+  @doc """
+  Initialize the key store (idempotent). Outside production it creates the directory and the development master key
+  when absent. In production it creates nothing.
+  """
+  @spec init!((-> atom())) :: :ok
+  def init!(env_reader \\ &Mix.env/0) do
+    dir = key_dir(env_reader)
+
+    if Samen.Kms.prod?(env_reader) do
+      :ok
+    else
+      File.mkdir_p!(Path.join(dir, "subjects"))
+
+      master_path = Path.join(dir, "master.key")
+
+      # Exclusive create: an existing master key is never replaced, even by a concurrent first use.
+      case File.write(master_path, Crypto.generate_dek(), [:binary, :exclusive]) do
+        :ok -> File.chmod!(master_path, 0o600)
+        {:error, :eexist} -> :ok
+        {:error, reason} -> raise File.Error, reason: reason, action: "write", path: master_path
+      end
+
+      :ok
+    end
   end
 
   @doc """

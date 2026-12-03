@@ -1,0 +1,20 @@
+# SABOTAGE: Skips setting master.key to mode 0600 on creation; the named test observes the created key 
+#   having mode 0600.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: creates subjects/ and a 32-byte master.key (mode 0600) once; the result passes check/2
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..4830e507 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -402,7 +402,7 @@ defmodule Samen.Kms.KeyDir do
+     case :file.open(String.to_charlist(path), [:write, :binary, :exclusive]) do
+       {:ok, io} ->
+         result =
+-          with :ok <- File.chmod(path, 0o600),
++          with :ok <- :ok,
+                :ok <- :file.write(io, key),
+                :ok <- :file.sync(io) do
+             :ok

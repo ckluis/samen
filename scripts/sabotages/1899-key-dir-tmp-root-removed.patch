@@ -1,0 +1,20 @@
+# SABOTAGE: Removes /tmp from the fixed temporary roots; the named test observes each fixed root naming a 
+#   temporary root.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: each fixed root names a temporary root on its own
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index bdde8433..8f34c8c6 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Kms.KeyDir do
+ 
+   @max_hops 40
+   @ephemeral_fs ~w(tmpfs ramfs overlay aufs)
+-  @fixed_temp_roots ["/tmp", "/var/tmp", "/dev/shm"]
++  @fixed_temp_roots ["/var/tmp", "/dev/shm"]
+   # iv(12) <> tag(16) <> a 32-byte DEK (`Samen.Kms.Crypto.wrap/2`)
+   @wrapped_bytes 60
+   @sample_others 8

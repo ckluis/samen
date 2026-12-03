@@ -530,10 +530,28 @@ try do
         )
     end
 
+    # Positive control: the file-backed adapter with a prepared (non-temporary, mode 0700) key directory.
+    prepared_keys = Path.join(scratch_parent, "prepared_keys")
+    File.mkdir_p!(prepared_keys)
+    File.chmod!(prepared_keys, 0o700)
+
+    case Samen.Kms.KeyDir.check(prepared_keys) do
+      {:error, rule, message} when rule in [:temporary, :world_writable_parent, :ephemeral_mount] ->
+        halt.(1, "FAIL (O5): this checkout's location cannot host a production key directory (#{rule}): #{message}")
+
+      _ ->
+        :ok
+    end
+
+    :ok = Samen.Kms.KeyDir.create_master_key!(prepared_keys)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
+    Application.put_env(:samen_core, :kms_key_dir, prepared_keys)
     Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end)
-    IO.puts("DEPLOY: O5 positive control — the boot guard ADMITS a working adapter (Samen.Kms.FileBacked).")
+    IO.puts("DEPLOY: O5 positive control — the boot guard ADMITS a working adapter (Samen.Kms.FileBacked) on a prepared key directory.")
   after
+    Samen.Kms.FileBacked.clear_verified_dir()
+    Application.delete_env(:samen_core, :kms_key_dir)
+
     if saved_adapter,
       do: Application.put_env(:samen_core, :kms_adapter, saved_adapter),
       else: Application.delete_env(:samen_core, :kms_adapter)

@@ -1,0 +1,20 @@
+# SABOTAGE: Raises the symbolic-link hop limit from 40 to 1000; the named test observes a chain of 41 links 
+#   being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a link loop and a chain longer than 40 hops are refused
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..cfe4b493 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Kms.KeyDir do
+     candidate = Path.join(resolved, name)
+ 
+     case File.lstat(candidate) do
+-      {:ok, %File.Stat{type: :symlink}} when hops >= @max_hops ->
++      {:ok, %File.Stat{type: :symlink}} when hops >= 1000 ->
+         {:error, :eloop}
+ 
+       {:ok, %File.Stat{type: :symlink}} ->

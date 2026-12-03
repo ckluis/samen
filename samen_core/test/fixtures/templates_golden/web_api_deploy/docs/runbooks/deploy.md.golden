@@ -183,10 +183,27 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
        real `DeleteItem`, `list_active_subjects` wired), then REMOVE its `__kms_skeleton__?/0`
        marker so the boot guard admits it; create the AWS KMS key + the wrapped-DEK DynamoDB
        table (PITR OFF, per ADR-001) and set `SAMEN_KMS_KEY_ID` / `SAMEN_KMS_REGION`; or
+     - **Keep the file-backed key store in a directory you configure** (the supported single-instance
+       store until a managed key store is wired). Select it in `config/runtime.exs`
+       (`config :samen_core, :kms_adapter, Samen.Kms.FileBacked`) and set `SAMEN_KMS_KEY_DIR` to an
+       absolute path on durable storage: a mounted volume in a container, owned by the user the app runs
+       as, mode `0700`. The app refuses to start until the directory is ready, and `master.key` is never
+       recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
+       erasure of a subject is complete when the backups that hold its key have expired.
+       On a container platform the operations and their requirements are: the volume is mounted at the key
+       directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
+       the copy-in of an existing deployment (`docs/upgrade/from-v0.1.0.md`, step A9) is done by root and
+       followed by a recursive owner change to that uid, with mode `0700` for the directory and `subjects/`
+       and mode `0600` for `master.key`; the create for a NEW deployment
+       (`bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`) runs as the app user with the
+       volume mounted and with the same environment the release needs to evaluate `config/runtime.exs`
+       (`eval` evaluates it, so the required production variables must be set); then the release starts.
+       Platform commands are not given here because they depend on the platform. Creating a key is for a new
+       deployment with no vaulted data; an app that already stores vaulted data copies its existing key
+       directory in instead.
      - **Select a real KMS you operate** (`config :samen_core, :kms_adapter, MyKms` in
-       `config/runtime.exs`). `Samen.Kms.FileBacked` is a REAL adapter but is NOT durable across
-       an ephemeral release filesystem — do not trust a production vault to it.
-   The in-memory/file-backed dev adapters are NOT for production; the vault needs a real keystore.
+       `config/runtime.exs`).
+   The in-memory adapter is refused in production; the vault needs a keystore that outlives the process.
 
 2. **A real auth path for the ARMED tenant gate (ADR-045 §2).** The gate is **armed by default
    in prod** (see "Tenant-auth gate" above): the tenant actor is derived only from an

@@ -1,0 +1,20 @@
+# SABOTAGE: Looks up id by a relative name instead of the absolute path /usr/bin/id; the named test 
+#   observes id -u being read.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: the process user is the effective uid of the process status, else id -u, else unknown
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index bdde8433..67622c8b 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -288,7 +288,7 @@ defmodule Samen.Kms.KeyDir do
+          [_, _real, effective] <- Regex.run(~r/^Uid:\s+(\d+)\s+(\d+)/m, text) do
+       {:ok, String.to_integer(effective)}
+     else
+-      _ -> id_uid(Keyword.get(opts, :id_command, "/usr/bin/id"))
++      _ -> id_uid(Keyword.get(opts, :id_command, "id"))
+     end
+   end
+ 

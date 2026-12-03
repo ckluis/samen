@@ -21,6 +21,11 @@ A production build (`MIX_ENV=prod`) takes its endpoint secret from the environme
 (`mix phx.gen.secret` makes one) and it starts; without one it refuses to start, naming the variable.
 `config/runtime.exs` reads it; dev and test use the fixed local values in `config/dev.exs` and `config/test.exs`.
 
+A production build also keeps its master key in a directory you configure, and refuses to start without it: set
+`SAMEN_KMS_KEY_DIR` to an absolute path on durable storage (a mounted volume in a container), owned by the user the app
+runs as, mode 0700, and create the key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up
+`master.key` together with `subjects/` and the database.
+
 ## The public API (`/api/v1`)
 
 `GET /api/v1/records` (JSON:API) — key-authed (`Authorization: Bearer <api_key>`, the

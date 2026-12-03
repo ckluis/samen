@@ -187,6 +187,83 @@ Find it: `grep -rn 'secret_key_base' config/`
 Why: production sessions and tokens are keyed on a value only the deployment holds. If skipped: the start check in sub-step 3
 stops a production start and names the variable.
 
+### A9. Keep the key store in a directory you configure — before you deploy this release
+
+A production build keeps its master key in a directory you configure, and refuses to start without it. The directory holds
+`master.key` (32 bytes), `subjects/<id>.dek` (the wrapped data keys) and `subjects/<id>.tombstone` (one per erased subject). This step
+applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app that does not select another adapter.
+
+Take the first copy while the release is running: a stopped container or service may no longer hold the directory. The copies have
+fixed names below, and every command after step 3 uses `keys-final`. `<source>` is the directory the running release uses. Each copy
+goes into a path that does not exist yet, so a copy never writes over an earlier one.
+
+1. **Find the directory, with the release running.** `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that
+   `master.key` is there and is 32 bytes. A service with a private temp directory (for example a systemd unit with `PrivateTmp=`) has
+   its own `/tmp`: the path the release prints is not the path an operator shell sees. Reach it through the running release, which sees
+   its own view, by writing a copy to a durable path both can see:
+   `bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/path/to/keys-running")'`.
+2. **Take the first copy, `keys-running`, while the release runs.** With the platform's file-copy tool, or `cp -a <source>/. keys-running/`
+   on a host (create `keys-running` first). Keep it until step 9.
+3. **Stop writes and take the final copy, `keys-final`.** Choose the route that fits the deployment.
+   - Where stopping the app keeps its files (a directory on a host, a stopped container that is not removed): stop the app, then copy
+     `<source>` into a second, empty directory `keys-final`. Compare `<source>` with `keys-final`: the same number of files in
+     `subjects/` (`ls <source>/subjects | wc -l` and the same for `keys-final`) and `cmp <source>/master.key keys-final/master.key`
+     prints nothing.
+   - Where stopping the app removes its files (a container that is removed when it stops, a service with a private temp directory): keep
+     the release up. Stop sending it traffic and pause its jobs with the controls you already use for them (the framework has no
+     switch of its own for this). Export again through the running release into a fresh path `keys-final`
+     (`bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/path/to/keys-final")'`). Compare `keys-running` with `keys-final`:
+     the same number of files in `subjects/`, `cmp keys-running/master.key keys-final/master.key` prints nothing, and
+     `diff -rq keys-running keys-final` shows no file that is only in `keys-final`. If a new file appeared, the release was still
+     writing: repeat this step with a new first copy. Only when the two exports agree, stop the app.
+4. **Place it in the durable directory.** The durable directory is an absolute path on storage that outlives the host: not `/tmp`,
+   `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, with no parent directory that others can write
+   to. A volume mount point already exists, so copy the contents and do not nest a directory: `cp -a keys-final/. <durable>/`.
+5. **Set the owner and the modes.** The directory belongs to the user the app runs as: `chown -R <app uid> <durable>`,
+   `chmod 700 <durable> <durable>/subjects`, `chmod 600 <durable>/master.key`. A copy made by a platform tool is owned by the user who
+   ran the tool, with that tool's modes: set the owner and the modes after every copy. The refusal names the uid it found and the uid
+   the app runs as.
+6. **Compare.** `<durable>/subjects` holds the same number of files as `keys-final/subjects`, and
+   `cmp keys-final/master.key <durable>/master.key` prints nothing.
+7. **Set the directory and deploy.** `SAMEN_KMS_KEY_DIR=<durable>` in the production environment (or
+   `config :samen_core, :kms_key_dir, "<durable>"`). Check that `lib/<app>/application.ex` calls `Samen.Kms.assert_prod_adapter_ready!()`
+   in `start/2` (generated apps do; add the line to a host that does not, after the tenant-gate call). Deploy.
+8. **Read back.** Open a record that held a vaulted field before the change and reveal it: it decrypts.
+9. **Remove the old copies** (`keys-running`, `keys-final` and the old directory) once the read-back matches, and keep your backups. From
+   now on back up `master.key` together with `subjects/` and the database; erasure of a subject is complete when the backups that hold
+   its key have expired.
+
+Containers. The generated image runs as an unprivileged user (`nobody`) and a new volume's root belongs to root. On any container
+platform the operations, and their exact requirements, are:
+
+- the volume is mounted at the key directory (`SAMEN_KMS_KEY_DIR` names the mount point);
+- its owner is the numeric uid the app runs as (the uid of that user in the image), set by root before the first start;
+- the copy-in of an existing deployment (step 4) is done by root and is followed by a recursive owner change to that uid, with mode
+  0700 for the directory and for `subjects/` and mode 0600 for `master.key`;
+- the create for a NEW deployment runs as the app user with the volume mounted and with the same environment the release needs to
+  evaluate its runtime configuration: `bin/<app> eval` evaluates `config/runtime.exs`, which requires the production environment
+  variables (the endpoint secret and, with `--deploy`, the database, host and key settings);
+- then the release starts with the volume mounted and `SAMEN_KMS_KEY_DIR` set.
+
+The commands depend on the platform, so none are given here. `bin/<app> eval` does not start the application, so it runs while the
+boot check would refuse.
+
+A new deployment with no earlier directory creates the key once, in a prepared empty directory (mode 0700, owned by the app's user):
+`bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. The
+command never replaces an existing `master.key`; a second run refuses. Creating a key is for a new deployment with no vaulted data.
+
+What the boot says if the step was skipped: the application does not start. The message begins `Samen.Kms refuses to boot:`, states
+the rule that failed (no directory configured, temporary storage, an open mode, `master.key` missing, and so on) with the path, the
+value found and the value expected, then says what to do: for an app that already stores vaulted data, restore or copy its key directory
+(this step); for a new deployment, create the key. When an earlier directory is found under the system temporary directory it names
+that path. A `master.key` that is missing from a directory that holds wrapped keys is never recreated: restore it from your backup.
+The text is also written to the log before the start fails.
+
+Find it: `grep -rn 'kms_key_dir\|SAMEN_KMS_KEY_DIR' config/`
+
+Why: the keys that open your vaulted data live in this directory, and a production build only starts on a directory that was prepared for
+them. If skipped: the boot message above.
+
 ## B. Config, and what stops the app compiling
 
 ### B1. Rename `:ash_domains` to `:host_domains` for `:samen_core`
@@ -1233,7 +1310,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
+**Not run by the upgrade test:** A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

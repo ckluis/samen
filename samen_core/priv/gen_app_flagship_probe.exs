@@ -1150,11 +1150,21 @@ try do
   # to start without one. Exercised on the real generated app, compiled and run in :prod:
   #   (a) no SECRET_KEY_BASE      -> `config/runtime.exs` stops the run, naming the variable;
   #   (b) a short value, and the app's local dev value -> the boot guard stops the application start;
-  #   (c) a real 64+ byte value   -> the app starts (the repo reached through PG* variables), serves
-  #       /healthz, issues a session cookie that decrypts under the environment value and does NOT
-  #       decrypt under the local dev value.
-  # NOT exercised: a hosting platform, TLS, a release build (`mix release`), the --deploy layer (the
-  # deploy probe covers that file), real KMS.
+  #   (c) a real 64+ byte value and a prepared key directory -> the app starts (the repo reached through
+  #       PG* variables), serves /healthz, issues a session cookie that decrypts under the environment
+  #       value and does NOT decrypt under the local dev value.
+  # A production build also keeps its master key in a directory you configure (`SAMEN_KMS_KEY_DIR`):
+  #   (d) no directory configured        -> the application does not start, naming the variable;
+  #   (e) a temporary path               -> not started, naming temporary storage, nothing created there;
+  #   (f) a prepared project-local 0700 directory + `MIX_ENV=prod mix samen.kms.create_master_key --dir`
+  #       -> the app starts (case c) and computing a blind index writes `subjects/sys:bidx.dek` in THAT directory;
+  #   (h) a second create is refused and the key is byte-identical;
+  #   (g) `master.key` deleted -> the next start is refused naming the restore, `master.key` stays absent, a
+  #       create is refused (the directory still holds wrapped keys); the key is then restored byte-exact.
+  # NOT exercised: a hosting platform, TLS, a release build (`mix release`; the release form
+  # `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!(...)'` is the same function), the --deploy layer
+  # (the deploy probe covers that file), a mounted volume or an ephemeral container mount (the mount-table
+  # rule is proven by unit fixtures, not by this run), real KMS.
   prod_secret = String.duplicate("p", 40) <> "-prod-secret-from-the-environment-" <> String.duplicate("q", 24)
   dev_exs = File.read!(Path.join(app_dir, "config/dev.exs"))
   [_, local_secret] = Regex.run(~r/secret_key_base: "([^"]+)"/, dev_exs) || halt.(1, "FAIL (prod): no local secret_key_base in the generated config/dev.exs.")
@@ -1172,7 +1182,8 @@ try do
     base = [
       {"MIX_ENV", "prod"},
       {"PGDATABASE", "#{otp_app}_test"},
-      {"SECRET_KEY_BASE", nil}
+      {"SECRET_KEY_BASE", nil},
+      {"SAMEN_KMS_KEY_DIR", nil}
     ]
 
     Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
@@ -1206,6 +1217,55 @@ try do
 
   IO.puts("FLAGSHIP: prod (b) — the boot guard stops a short value and the local dev value")
 
+  # The prepared key directory lives in the probe's scratch directory (inside the checkout). A checkout under a
+  # temporary root, on an ephemeral mount or below a world-writable directory cannot host a production key directory:
+  # say so plainly instead of failing obscurely further down.
+  key_dir = Path.join(scratch_parent, "prod_keys")
+  File.mkdir_p!(key_dir)
+  File.chmod!(key_dir, 0o700)
+
+  case Samen.Kms.KeyDir.check(key_dir) do
+    {:error, rule, message} when rule in [:temporary, :world_writable_parent, :ephemeral_mount] ->
+      halt.(1, "FAIL (prod): this checkout's location cannot host a production key directory (#{rule}): #{message}")
+
+    _ ->
+      :ok
+  end
+
+  # (d) a valid secret and no key directory: the application does not start, naming the variable
+  {out_d, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", prod_secret}])
+
+  if out_d =~ "PROD-STARTED" or not (out_d =~ "PROD-NOT-STARTED") or not (out_d =~ "SAMEN_KMS_KEY_DIR") do
+    IO.puts(out_d)
+    halt.(1, "FAIL (prod d): without SAMEN_KMS_KEY_DIR the production start did not stop naming the variable.")
+  end
+
+  IO.puts("FLAGSHIP: prod (d) — without SAMEN_KMS_KEY_DIR the application does not start, naming it")
+
+  # (e) a temporary path: refused, and nothing is created there
+  temp_keys = Path.join(System.tmp_dir!(), "#{otp_app}_flagship_keys_#{System.unique_integer([:positive])}")
+  {out_e, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", temp_keys}])
+
+  if out_e =~ "PROD-STARTED" or not (out_e =~ "PROD-NOT-STARTED") or not (out_e =~ "temporary storage") or File.exists?(temp_keys) do
+    IO.puts(out_e)
+    halt.(1, "FAIL (prod e): a key directory in temporary storage was not refused (or something was created there).")
+  end
+
+  IO.puts("FLAGSHIP: prod (e) — a temporary key directory is refused; nothing is created there")
+
+  # (f) the prepared project-local directory (mode 0700) and the create command
+  {out_f, code_f} =
+    System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)
+
+  master_file = Path.join(key_dir, "master.key")
+
+  if code_f != 0 or not (out_f =~ "Created") or File.stat!(master_file).size != 32 or Bitwise.band(File.stat!(master_file).mode, 0o777) != 0o600 do
+    IO.puts(out_f)
+    halt.(1, "FAIL (prod f): `mix samen.kms.create_master_key --dir` did not create a 32-byte, mode 0600 master.key.")
+  end
+
+  IO.puts("FLAGSHIP: prod (f) — `MIX_ENV=prod mix samen.kms.create_master_key --dir` created a 32-byte, mode 0600 master.key")
+
   # (c) a real value: starts, serves, and the session cookie is keyed on it
   prod_port = http_port + 1000
 
@@ -1213,7 +1273,7 @@ try do
   secret = System.fetch_env!("SECRET_KEY_BASE")
   local = #{inspect(local_secret)}
 
-  Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "#{otp_app}_prod_kms_\#{System.system_time(:nanosecond)}"))
+  key_dir = System.fetch_env!("SAMEN_KMS_KEY_DIR")
 
   cfg = Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)
   Application.put_env(:#{otp_app}, #{module}Web.Endpoint, Keyword.merge(cfg, server: true, http: [ip: {127, 0, 0, 1}, port: #{prod_port}]))
@@ -1224,6 +1284,14 @@ try do
   end
 
   {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  {:ok, _index} = Samen.Auth.BlindIndex.compute("probe@example.com")
+
+  unless File.regular?(Path.join([key_dir, "subjects", "sys:bidx.dek"])) do
+    IO.puts("PROD-FAIL the blind-index key was not written in the configured key directory")
+    System.halt(1)
+  end
+
   Mix.ensure_application!(:inets)
   {:ok, _} = Application.ensure_all_started(:inets)
 
@@ -1263,7 +1331,7 @@ try do
   prod_path = Path.join(app_dir, "_flagship_prod_probe.exs")
   File.write!(prod_path, prod_script)
 
-  {out_c, code_c} = System.cmd("mix", ["run", "--no-start", "_flagship_prod_probe.exs"], cd: app_dir, env: prod_env.([{"SECRET_KEY_BASE", prod_secret}]), stderr_to_stdout: true)
+  {out_c, code_c} = System.cmd("mix", ["run", "--no-start", "_flagship_prod_probe.exs"], cd: app_dir, env: prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]), stderr_to_stdout: true)
 
   if code_c != 0 or not (out_c =~ "PROD-OK") do
     IO.puts(out_c)
@@ -1272,6 +1340,44 @@ try do
 
   File.rm(prod_path)
   IO.puts("FLAGSHIP: prod (c) — started on SECRET_KEY_BASE, /healthz 200, session cookie keyed on it, not on the local value")
+
+  unless File.regular?(Path.join([key_dir, "subjects", "sys:bidx.dek"])) do
+    halt.(1, "FAIL (prod f): the blind-index key is not in the configured key directory after the run.")
+  end
+
+  IO.puts("FLAGSHIP: prod (f) — started on the prepared key directory; the blind-index key is subjects/sys:bidx.dek in it")
+
+  # (h) a second create is refused and the key bytes are unchanged
+  master_bytes = File.read!(master_file)
+  {out_h, code_h} = System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)
+
+  if code_h == 0 or not (out_h =~ "already exists") or File.read!(master_file) != master_bytes do
+    IO.puts(out_h)
+    halt.(1, "FAIL (prod h): a second create was not refused, or the existing master.key changed.")
+  end
+
+  IO.puts("FLAGSHIP: prod (h) — a second create is refused; master.key is byte-identical")
+
+  # (g) master.key deleted: the next start is refused and the key stays absent; a create is refused too
+  File.rm!(master_file)
+  start_env = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+  {out_g, _} = prod_run.(["-e", start_script], start_env)
+
+  if out_g =~ "PROD-STARTED" or not (out_g =~ "PROD-NOT-STARTED") or not (out_g =~ "restore master.key") or File.exists?(master_file) do
+    IO.puts(out_g)
+    halt.(1, "FAIL (prod g): with master.key deleted the production start was not refused (or a key was created).")
+  end
+
+  {out_g2, code_g2} = System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)
+
+  if code_g2 == 0 or not (out_g2 =~ "existing deployment") or not (out_g2 =~ "master.key") or File.exists?(master_file) do
+    IO.puts(out_g2)
+    halt.(1, "FAIL (prod g): a create over a directory that holds wrapped keys was not refused.")
+  end
+
+  File.write!(master_file, master_bytes)
+  File.chmod!(master_file, 0o600)
+  IO.puts("FLAGSHIP: prod (g) — with master.key deleted the start is refused (restore from backup) and no key is created")
 
   # --- 3. SABOTAGE (a): delete a `show_fields` entry → api_contract MUST flip ----------
   vertical = Path.join(app_dir, "lib/#{otp_app}/vertical.ex")

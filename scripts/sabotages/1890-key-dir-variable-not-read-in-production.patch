@@ -1,0 +1,20 @@
+# SABOTAGE: Stops reading SAMEN_KMS_KEY_DIR in production; the named test observes the variable being used 
+#   when no directory is configured.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_prod_guard_test.exs
+# MUST_FAIL: in production the configured directory wins over the variable; the variable is used when none is configured
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index b72098ea..1fc0ea2a 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Kms.FileBacked do
+   """
+   @spec configured_key_dir() :: String.t() | nil
+   def configured_key_dir do
+-    [Application.get_env(:samen_core, :kms_key_dir), System.get_env(@variable)]
++    [Application.get_env(:samen_core, :kms_key_dir), nil]
+     |> Enum.find(&(is_binary(&1) and &1 != ""))
+   end
+ 

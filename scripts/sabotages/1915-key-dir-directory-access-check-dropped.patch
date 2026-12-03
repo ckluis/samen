@@ -1,0 +1,19 @@
+# SABOTAGE: Drops the owner-access check on the key directory; the named test observes modes 0300, 0100, 
+#   0000, 0500 and 0600 being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a directory the owner cannot list, write and search is refused with its path and mode
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..27253f34 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -155,7 +155,6 @@ defmodule Samen.Kms.KeyDir do
+          {:ok, stat} <- directory(real),
+          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),
+          :ok <- closed(stat, :too_open, "directory", real, "0700"),
+-         :ok <- accessible(stat, :not_accessible, "directory", real),
+          :ok <- durable(real, opts[:mountinfo] || "/proc/self/mountinfo") do
+       {:ok, real}
+     end

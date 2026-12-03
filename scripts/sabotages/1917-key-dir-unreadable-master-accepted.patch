@@ -1,0 +1,20 @@
+# SABOTAGE: Skips reading master.key so an unreadable one is not refused; the named test observes modes 
+#   0200, 0300 and 0000 being refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a master.key the owner cannot read is refused with its path and mode
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 73e78bbf..6b04653e 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -407,7 +407,7 @@ defmodule Samen.Kms.KeyDir do
+   end
+ 
+   defp read_master(path, %File.Stat{mode: mode}) do
+-    case File.read(path) do
++    case {:ok, <<0::256>>} do
+       {:ok, master} ->
+         {:ok, master}
+ 

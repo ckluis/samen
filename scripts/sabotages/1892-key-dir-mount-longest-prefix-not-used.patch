@@ -1,0 +1,20 @@
+# SABOTAGE: Lets the shortest enclosing mount point decide instead of the longest; the named test observes 
+#   the longest mount point deciding.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: the longest mount point decides; the last listing of one mount point decides
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..f7d8479f 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -261,7 +261,7 @@ defmodule Samen.Kms.KeyDir do
+         |> Enum.flat_map(&mount_entry/1)
+         |> Enum.filter(fn {mount_point, _fs} -> under?(real, mount_point) end)
+         |> Enum.reverse()
+-        |> Enum.max_by(fn {mount_point, _fs} -> byte_size(mount_point) end, fn -> {nil, nil} end)
++        |> Enum.min_by(fn {mount_point, _fs} -> byte_size(mount_point) end, fn -> {nil, nil} end)
+         |> elem(1)
+ 
+       {:error, _} ->

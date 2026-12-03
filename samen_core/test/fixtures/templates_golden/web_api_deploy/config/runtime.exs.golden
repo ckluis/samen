@@ -7,6 +7,11 @@ import Config
 # named, actionable error on any missing required secret rather than booting insecurely.
 # There is NO localhost/empty-password fallback here (that is dev only).
 #
+# The file-backed keystore's master key lives in the directory `SAMEN_KMS_KEY_DIR` names (read by the framework,
+# `Samen.Kms.FileBacked`; `Samen.Kms.assert_prod_adapter_ready!/0` checks it at boot): an absolute path on durable
+# storage, owned by the user the app runs as, mode 0700. Create the key once with
+# `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`.
+#
 # The `--deploy` layer (WS-D D10 / ADR-024) adds the database, host, KMS and exporter reads
 # below. NOT a live-deploy claim: the operator must provide the real values (Neon DATABASE_URL,
 # a generated SECRET_KEY_BASE, and the SAMEN_KMS_* keys). See docs/runbooks/deploy.md.

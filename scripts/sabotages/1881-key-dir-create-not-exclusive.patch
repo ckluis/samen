@@ -1,0 +1,20 @@
+# SABOTAGE: Opens master.key without the exclusive flag; the named test observes a second create refusing 
+#   and leaving the existing key bytes unchanged.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a second call refuses and leaves the existing key bytes untouched
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index ee6af3ca..835032c0 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -399,7 +399,7 @@ defmodule Samen.Kms.KeyDir do
+     path = Path.join(real, "master.key")
+     key = :crypto.strong_rand_bytes(32)
+ 
+-    case :file.open(String.to_charlist(path), [:write, :binary, :exclusive]) do
++    case :file.open(String.to_charlist(path), [:write, :binary]) do
+       {:ok, io} ->
+         result =
+           with :ok <- File.chmod(path, 0o600),

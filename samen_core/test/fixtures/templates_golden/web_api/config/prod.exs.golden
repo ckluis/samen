@@ -27,10 +27,12 @@ config :acme, secure_session_cookie: true
 config :acme, auth_required?: true
 
 # --- KMS keystore posture (ADR-045 §4.2, O5) ------------------------------------------------
-# With --deploy, the vault's crypto keystore is selected in `config/runtime.exs`, which
-# names `Samen.Kms.AwsKmsDynamo` (a raise-only SKELETON) with `aws_kms_dynamo_enabled: false`,
-# backstopped by the `Samen.Kms.assert_prod_adapter_ready!/0` boot guard: a prod host with an
-# UNIMPLEMENTED KMS adapter selected REFUSES TO BOOT rather than 500 on every vault op. The
-# `runtime.exs` of an app without --deploy sets no `:kms_adapter`, so the vault falls back to
-# `Samen.Kms.FileBacked` — a REAL adapter, but NOT durable across an ephemeral release filesystem.
-# Provision a real KMS you operate before trusting a production vault (see the deploy runbook).
+# A production build keeps its master key in a directory you configure, and refuses to start without it. Set
+# SAMEN_KMS_KEY_DIR (or `config :samen_core, :kms_key_dir`) to an absolute path on durable storage (a mounted
+# volume in a container), owned by the user the app runs as, mode 0700, and create the key once:
+# `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up `master.key` together with `subjects/` and the
+# database. `Samen.Kms.assert_prod_adapter_ready!/0` (wired in application.ex) checks the directory at boot.
+# With --deploy, the vault's keystore is selected in `config/runtime.exs`, which names `Samen.Kms.AwsKmsDynamo`
+# (a raise-only SKELETON) with `aws_kms_dynamo_enabled: false`; the same boot guard refuses to start a production
+# host with an unimplemented adapter selected. Provision a real KMS you operate before trusting that path (see the
+# deploy runbook).
