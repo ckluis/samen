@@ -18,6 +18,43 @@ How to use it.
 - `<app>` is your OTP app name, `<App>` its module. Table and column names below use the prefixes of a generated app; yours
   are in `lib/<app>/operator.ex`, `lib/<app>/billing.ex` and `schema.dict.json`.
 
+## Steps a person does on the running deployment
+
+Most steps change the app's source, config or tests. Some are done on the running deployment: its environment, its key store, its
+database. Each of those carries one line directly under its heading: `**Operator step.**` when a person does all of it on the
+deployment, `**Operator part.**` when the source or config part is for whoever edits the app and the rest is for a person.
+`**Not an operator step.**`, with its reason, marks a step that names a deployment-side term and changes only the app. The marked
+steps, in order:
+
+- **A8** Take the endpoint secret from the environment — The person sets `SECRET_KEY_BASE` in the production environment (sub-step 4); the agent changes the source and config in sub-steps 1 to 3.
+- **A9** Keep the key store in a directory you configure — before you deploy this release — The person copies the key directory from the running release, places it in the durable directory with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
+- **B8** Deployed apps: verify the database certificate — The person sets `DATABASE_SSL_CACERTFILE` (or `DATABASE_SSL_VERIFY`) in the production environment; the agent changes `config/runtime.exs`.
+- **B10** One instance per database — The person runs one instance per database on the deployment (on Fly, `fly deploy --ha=false` and `fly scale count 1`); the agent removes `dns_cluster` and `libcluster` from the source.
+- **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+- **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+- **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+- **C7** API-key scopes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+- **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+- **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
+- **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
+- **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
+- **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
+- **F4** Duplicate token digests — The person runs this read-only query on a copy or replica of the production database and resolves any duplicate digest before C6 runs there.
+- **F5** Workflow and agent owners — The person lists these workflows and agent runs on a copy or replica of the production database and reassigns their owners.
+- **F6** Organisation slugs — The person runs this read-only query on a copy or replica of the production database and reviews the colliding slugs.
+- **F7** Invitations, calendar events, legacy vault cells and tickets — The person runs these read-only checks on a copy or replica of the production database and reviews what they list.
+- **F8** After the migrations — The person runs these checks on the production database after the migrations have run there and reads the backfill output.
+
+Standing rules for whoever performs an upgrade, a person or an agent:
+
+- Key material (`master.key`, the key directory and its contents) is only ever copied or restored from the existing deployment or its
+  backup. A key is created only for a new deployment with no vaulted data, or in the app's own development and test setup.
+- Production secrets and environment variables (`SECRET_KEY_BASE`, `SAMEN_KMS_KEY_DIR`, the database URLs) are set by the person who
+  operates the deployment.
+- The order "copy the key directory before deploying" is part of step A9.
+- A production start that a boot check refuses is resolved by the operator step the message names; the refusal is the check doing
+  its work.
+
 ## A. Before you start
 
 ### A1. Start from a clean, green tree
@@ -124,6 +161,8 @@ app), each from a lock that held the older releases or a fresh one; `mix hex.aud
 
 ### A7. Set the keyset signing secret
 
+**Not an operator step.** The agent edits the config; the production value of `SECRET_KEY_BASE` is set by the person in step A8.
+
 With `config :ash, :keyset_signing_secret` set, Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with
 keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. What Samen does:
 `config/dev.exs` and `config/test.exs` carry a fixed development value; a web app takes its value in production from the
@@ -150,6 +189,8 @@ Why: the Ash upgrade in A6 closes EEF-CVE-2026-124283; the key additionally make
 working, unsigned.
 
 ### A8. Take the endpoint secret from the environment
+
+**Operator part.** The person sets `SECRET_KEY_BASE` in the production environment (sub-step 4); the agent changes the source and config in sub-steps 1 to 3.
 
 A production build takes its endpoint secret (`secret_key_base`, which keys the session cookie, LiveView tokens and the remember-me
 cookie) from the environment, `SECRET_KEY_BASE`, and refuses to start without one; development and test carry fixed local values.
@@ -188,6 +229,8 @@ Why: production sessions and tokens are keyed on a value only the deployment hol
 stops a production start and names the variable.
 
 ### A9. Keep the key store in a directory you configure — before you deploy this release
+
+**Operator part.** The person copies the key directory from the running release, places it in the durable directory with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory holds
 `master.key` (32 bytes), `subjects/<id>.dek` (the wrapped data keys) and `subjects/<id>.tombstone` (one per erased subject). This step
@@ -356,6 +399,8 @@ skipped: audit writes fail once the last partition month ends.
 
 ### B8. Deployed apps: verify the database certificate
 
+**Operator part.** The person sets `DATABASE_SSL_CACERTFILE` (or `DATABASE_SSL_VERIFY`) in the production environment; the agent changes `config/runtime.exs`.
+
 In `config/runtime.exs` replace `ssl: [verify: :verify_none]` with
 `ssl: Samen.Deploy.db_ssl_opts([{"DATABASE_URL", database_url}, {"DATABASE_DIRECT_URL", direct_url}])` and move
 `direct_url = System.get_env("DATABASE_DIRECT_URL")` above the `config ... Repo` call. Set `DATABASE_SSL_CACERTFILE` to a CA file
@@ -385,6 +430,8 @@ skipped: the cookie is sent over plain http too, and gate step 6 (`samen.verify.
 (CHANGELOG: "Host action required (existing hosts and generated apps)", item 2; "Observability, replay and usage metering"; observed in the upgrade test)
 
 ### B10. One instance per database
+
+**Operator part.** The person runs one instance per database on the deployment (on Fly, `fly deploy --ha=false` and `fly scale count 1`); the agent removes `dns_cluster` and `libcluster` from the source.
 
 Run one application instance per database. Remove `dns_cluster` and `libcluster` from your config and supervision tree. On Fly:
 `fly deploy --ha=false` and `fly scale count 1`. Behind PgBouncer in transaction mode set
@@ -515,6 +562,8 @@ the CRM `Activity` resource is removed" and "the CMS `ContentVersion` resource i
 
 ### C4. Reveal requests
 
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+
     mix samen.gen.reveal_requests --no-approvals --timestamp 20261201100000
 
 An app generated at v0.1.0 has no approvals engine, so pass `--no-approvals`; if your host configures
@@ -529,6 +578,8 @@ Why: the new `Samen.Reveal.RevealRequest` schema selects `rvq_org_id`. If skippe
 
 ### C5. Tenant keyset indexes
 
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+
     mix samen.gen.indexes --timestamp 20261201100010
 
 It writes one `CREATE INDEX CONCURRENTLY` migration of literal `{table, columns, name}` tuples over every org-scoped resource. On
@@ -539,6 +590,8 @@ Why: org-scoped pages are keyset pages that need an index led by `org_id`. If sk
 the missing index. (CHANGELOG: "Tenant indexes (ARCH-4)")
 
 ### C6. Unique token digests
+
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 
 Run F4 first, then:
 
@@ -554,6 +607,8 @@ migration runs before its table exists it fails with `relation "<abbrev>_csat_su
 
 ### C7. API-key scopes
 
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+
     mix samen.gen.api_key_scopes --timestamp 20261201100040
 
 It writes a data migration that gives each existing key with empty scopes the authority its minter role already allowed:
@@ -564,6 +619,8 @@ Why: a key with empty scopes now authorizes nothing. If skipped: every key minte
 (CHANGELOG: "Changed: an API key's scopes are enforced, and a key with no scopes is refused")
 
 ### C8. Migrate and re-baseline
+
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 
     mix ecto.migrate
     MIX_ENV=test mix ecto.migrate
@@ -633,6 +690,8 @@ Why: the rows are the record of a model call a host keeps after its telemetry si
 else changes. (CHANGELOG: "Added: model-call traces")
 
 ### C11. The kernel schema delegate (every generated app)
+
+**Operator part.** The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
 
 **This step is required.** A generated app now gets the kernel tables the framework code reads from one migration that calls the
 framework's versioned schema (ADR-055), and an app whose `start/2` ends with the boot check (sub-step 2 adds it to an app generated
@@ -1163,6 +1222,8 @@ with the Identity map of your `lib/<app>/operator.ex` (org, user, membership, ap
 
 ### F1. Users with no active membership
 
+**Operator step.** The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
+
     SELECT u.uou_id, u.uou_org_id FROM uou_user u
     WHERE NOT EXISTS (SELECT 1 FROM uom_membership m
                       WHERE m.uom_user_id = u.uou_id AND m.uom_org_id = u.uou_org_id AND m.uom_status = 'active');
@@ -1174,6 +1235,8 @@ each role may do), or decide they lose access. Ask before choosing a role for an
 
 ### F2. More than one membership for one user in one org
 
+**Operator step.** The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
+
     SELECT uom_org_id, uom_user_id, count(*) FROM uom_membership GROUP BY 1, 2 HAVING count(*) > 1;
 
 The resolver takes the lowest-ranked active row, so a second, lower row demotes the person. Keep one row.
@@ -1181,6 +1244,8 @@ The resolver takes the lowest-ranked active row, so a second, lower row demotes 
 (CHANGELOG: "Security: identity authorization, round 3 (role management, sessions, invitations, org slugs and API keys)")
 
 ### F3. API keys
+
+**Operator step.** The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
 
     -- empty or null scopes (C7 backfills these; check what is left)
     SELECT uok_id FROM uok_api_key WHERE uok_scopes IS NULL OR uok_scopes = '{}'::jsonb;
@@ -1205,6 +1270,8 @@ security series, for a host or a generated app)")
 
 ### F4. Duplicate token digests
 
+**Operator step.** The person runs this read-only query on a copy or replica of the production database and resolves any duplicate digest before C6 runs there.
+
     SELECT uok_token_digest, count(*) FROM uok_api_key GROUP BY 1 HAVING count(*) > 1;
 
 Run the same query for each `*_csat_survey_token` table and its digest column. Resolve duplicates before C6; the migration deletes
@@ -1214,6 +1281,8 @@ nothing.
 
 ### F5. Workflow and agent owners
 
+**Operator step.** The person lists these workflows and agent runs on a copy or replica of the production database and reassigns their owners.
+
 If you mount Automation or run agents: list workflows, and agent runs in progress, whose owner has no active membership in the
 workflow's or run's org. After the upgrade those stop with `owner_unavailable`. Reassign the owner, or accept that they stop. Ask
 before reassigning.
@@ -1221,6 +1290,8 @@ before reassigning.
 (CHANGELOG: "Fixed: the Automation engine's guards, owner role, schedule scan, escalation advance and webhook delivery ids")
 
 ### F6. Organisation slugs
+
+**Operator step.** The person runs this read-only query on a copy or replica of the production database and reviews the colliding slugs.
 
     SELECT a.uoo_id, b.uoo_id FROM uoo_org a JOIN uoo_org b ON a.uoo_id < b.uoo_id
     AND (lower(btrim(a.uoo_slug)) = lower(btrim(b.uoo_slug))
@@ -1231,6 +1302,8 @@ New writes are refused; rows that already collide are not changed.
 (CHANGELOG: "Security: identity authorization, round 3 (role management, sessions, invitations, org slugs and API keys)")
 
 ### F7. Invitations, calendar events, legacy vault cells and tickets
+
+**Operator step.** The person runs these read-only checks on a copy or replica of the production database and reviews what they list.
 
 - `SELECT uon_id, uon_status FROM uon_invitation WHERE uon_status NOT IN ('pending','accepted','revoked','expired');`
 - Calendar events whose `ends_at` is before `starts_at`: they can be edited, but an edit that touches either instant must leave
@@ -1244,6 +1317,8 @@ New writes are refused; rows that already collide are not changed.
 "Fixed: authorization and honesty round 5 ..."; "Security: vault tokens are bound to the record that holds them (High)")
 
 ### F8. After the migrations
+
+**Operator step.** The person runs these checks on the production database after the migrations have run there and reads the backfill output.
 
 - `mix samen.verify.indexes` against production: it counts only a valid, ready index. A `CREATE INDEX CONCURRENTLY` that failed
   leaves an invalid index; the migration drops it and builds it again on the next run.

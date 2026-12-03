@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the upgrade guide marks the steps a person does on the running deployment
+
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) marks each step that is done on the running deployment (its environment, its key
+store, its database) with one line under the heading, `**Operator step.**` or `**Operator part.**`, and lists them in order in the section
+"Steps a person does on the running deployment", with the standing rules for key material and production secrets. The agent prompt
+[docs/upgrade/prompts/from-v0.1.0.md](docs/upgrade/prompts/from-v0.1.0.md) tells the agent to do the code and config part of each step, to
+hand every operator step back in the order it must happen relative to the deploy, to leave key material and production secrets to the person
+who operates the deployment, and to report a refused production start verbatim. `scripts/docs_check` keeps the markers, the index and the
+prompt in step with each other, and fails when a step that names a deployment-side term carries no marker.
+
 ### Changed: a production build keeps its master key in a directory you configure
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory is

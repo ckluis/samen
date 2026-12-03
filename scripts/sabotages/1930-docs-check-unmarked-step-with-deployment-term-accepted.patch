@@ -1,0 +1,20 @@
+# SABOTAGE: Upgrade-docs gate: docs_check accepts an unmarked guide step that names a deployment-side term, 
+#   so an operator step can be added without its marker.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DOCS the CI docs cannot name
+diff --git a/scripts/docs_check.py b/scripts/docs_check.py
+index 5c0e46d5..9d86e498 100644
+--- a/scripts/docs_check.py
++++ b/scripts/docs_check.py
+@@ -222,7 +222,7 @@ def check_upgrade_guide(rel, repo, problems, info):
+             continue
+         body_text = squash(head + " " + " ".join(t for _, t in body)).lower()
+         for term in DEPLOY_TERMS:
+-            if term.lower() in body_text:
++            if False and term.lower() in body_text:
+                 problems.append("%s:%d: %s names `%s` but carries no marker: add `**Operator step.**` or `**Operator part.**` under its heading, "
+                                 "or `**Not an operator step.** <reason>`" % (rel, ln, sid, term))
+                 break

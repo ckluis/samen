@@ -18,6 +18,17 @@ Per line, outside ```ini fences (config examples may name things that do not exi
     a path followed by < or { or containing NNN is a template and is skipped)
 And: docs/ci.md must exist, CLAUDE.md must point at it, and a file with no resolvable command or path at all
 FAILS (a check that finds nothing to check is a check that cannot go red).
+
+The upgrade guides (every docs/upgrade/from-*.md, run on a default `scripts/docs_check`) carry steps a person does on the
+running deployment, and the agent prompt (docs/upgrade/prompts/<same name>) hands them back. Per guide:
+  * every `### <ID>. <heading>` step is either an agent step (no marker) or carries ONE marker as the first line under its
+    heading: `**Operator step.** <sentence>`, `**Operator part.** <sentence>` (code part for the agent, operator part for a
+    person) or `**Not an operator step.** <reason>` (an explicit opt-out, counted and listed)
+  * the section `## Steps a person does on the running deployment` lists each Operator step / Operator part, in order, as
+    `- **<ID>** <heading> — <sentence>`, exactly the marked set (a missing, extra, reordered or reworded entry fails)
+  * a step that is not marked but names a deployment-side term (DEPLOY_TERMS below) fails: the guard against the next
+    operator step added without its marker
+  * the prompt names the section by its exact title and carries every PROMPT_ANCHORS phrase (whitespace-insensitive)
 """
 import glob
 import os
@@ -31,6 +42,21 @@ CMD = re.compile(r"(?<![\w/.-])scripts/ci[ \t]+(\S+)")
 PATH = re.compile(r"(?<![\w./~-])(?:\./)?((?:scripts|ci|docs|\.github)/[A-Za-z0-9_./*-]+)")  # `./scripts/x` too
 SPAN = re.compile(r"`([^`\n]+)`")
 STEPLIKE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\[\d+/\d+\])?")
+# Upgrade guides: the marker lines, the index section and the prompt anchors.
+INDEX_TITLE = "Steps a person does on the running deployment"
+MARKER = re.compile(r"\*\*(Operator step|Operator part|Not an operator step)\.\*\*(?: (.*))?$")
+STEP_HEAD = re.compile(r"### ([A-Z][0-9]+)\. (.+?)\s*$")
+INDEX_LINE = re.compile(r"- \*\*([A-Z][0-9]+)\*\* ")
+# Deployment-side terms. A step whose text names one of these must carry a marker (operator step, operator part, or the
+# explicit `Not an operator step.` opt-out with its reason): this is where to add a term when a new kind of deployment-side
+# action appears. Matched case-insensitively, whitespace-insensitively.
+DEPLOY_TERMS = ["SECRET_KEY_BASE", "SAMEN_KMS_KEY_DIR", "master.key", "running release", "before you deploy"]
+# Phrases the agent prompt must carry (whitespace-insensitive); each is the stable anchor of one rule.
+PROMPT_ANCHORS = [
+    ("key-material rule", "Never create, copy, move, delete or overwrite key material"),
+    ("refused-start rule", "report the refusal message verbatim and stop"),
+    ("operator steps in the final report", "the operator steps I must do, in order"),
+]
 ARGREF = re.compile(r"(?:(?<![\w-])(explain)|(--only-steps)|(--only)(?![-\w])|(--also))[ \t]+(\S+)")
 
 
@@ -137,6 +163,132 @@ def check_paths(rel, n, line, found, problems):
             problems.append("%s:%d: path `%s` does not exist" % (rel, n, tok))
 
 
+def squash(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def parse_steps(path):
+    """[(id, heading, line, [body lines])] for every `### ID. heading` step, and the lines of every `## ` section by title."""
+    steps, sections, cur, sec = [], {}, None, None
+    fence = False
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.rstrip("\n")
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        if not fence and line.startswith("## "):
+            cur, sec = None, line[3:].strip()
+            sections[sec] = (n, [])
+            continue
+        if not fence:
+            m = STEP_HEAD.fullmatch(line)
+            if m:
+                cur = (m.group(1), m.group(2), n, [])
+                steps.append(cur)
+                sec = None
+                continue
+            if line.startswith("### "):
+                cur, sec = None, None
+                continue
+        if cur is not None:
+            cur[3].append((n, line))
+        elif sec is not None:
+            sections[sec][1].append((n, line))
+    return steps, sections
+
+
+def check_upgrade_guide(rel, repo, problems, info):
+    path = os.path.join(repo, rel)
+    steps, sections = parse_steps(path)
+    if not steps:
+        problems.append("%s: no `### <ID>. <heading>` steps found — a check that finds nothing to check cannot go red" % rel)
+        return
+    marked, optouts = [], []
+    for sid, head, ln, body in steps:
+        first = next(((n, t) for n, t in body if t.strip()), None)
+        marks = [(n, MARKER.match(t.strip())) for n, t in body if MARKER.match(t.strip())]
+        mk = MARKER.match(first[1].strip()) if first else None
+        if marks and not (mk and marks[0][0] == first[0]):
+            problems.append("%s:%d: %s carries a marker that is not the first line under its heading" % (rel, marks[0][0], sid))
+        if len(marks) > 1:
+            problems.append("%s:%d: %s carries more than one marker" % (rel, marks[1][0], sid))
+        if mk:
+            kind, text = mk.group(1), (mk.group(2) or "").strip()
+            if not text:
+                problems.append("%s:%d: %s: the `%s.` marker has no sentence" % (rel, first[0], sid, kind))
+            if kind == "Not an operator step":
+                optouts.append((sid, text))
+            else:
+                marked.append((sid, head, text))
+            continue
+        body_text = squash(head + " " + " ".join(t for _, t in body)).lower()
+        for term in DEPLOY_TERMS:
+            if term.lower() in body_text:
+                problems.append("%s:%d: %s names `%s` but carries no marker: add `**Operator step.**` or `**Operator part.**` under its heading, "
+                                "or `**Not an operator step.** <reason>`" % (rel, ln, sid, term))
+                break
+    if not marked:
+        problems.append("%s: no step is marked as an operator step — a check that finds nothing to check cannot go red" % rel)
+    sec = sections.get(INDEX_TITLE)
+    if sec is None:
+        problems.append("%s: no `## %s` section" % (rel, INDEX_TITLE))
+    else:
+        if sec[0] > steps[0][2]:
+            problems.append("%s:%d: the `%s` section comes after the first step; it belongs before group A" % (rel, sec[0], INDEX_TITLE))
+        entries = [(n, t) for n, t in sec[1] if INDEX_LINE.match(t)]
+        want = ["- **%s** %s — %s" % (sid, head, text) for sid, head, text in marked]
+        known = {sid for sid, _, _, _ in steps}
+        marked_ids = {sid for sid, _, _ in marked}
+        for n, t in entries:
+            sid = INDEX_LINE.match(t).group(1)
+            if sid not in known:
+                problems.append("%s:%d: the index lists %s, which is not a step of this guide" % (rel, n, sid))
+            elif sid not in marked_ids:
+                problems.append("%s:%d: the index lists %s, which carries no Operator step / Operator part marker" % (rel, n, sid))
+        listed = {INDEX_LINE.match(t).group(1) for _, t in entries}
+        missing = [sid for sid, _, _ in marked if sid not in listed]
+        for sid in missing:
+            problems.append("%s: %s is marked but missing from the `%s` section" % (rel, sid, INDEX_TITLE))
+        have = [t.strip() for _, t in entries]
+        if not missing and not any(p.startswith(rel) and "the index lists" in p for p in problems) and have != want:
+            if len(have) != len(want):
+                problems.append("%s: the index lists %d step(s) but %d are marked (a step listed twice?)" % (rel, len(have), len(want)))
+            else:
+                h, w = next((h, w) for h, w in zip(have, want) if h != w)
+                problems.append("%s: an index entry differs from its step (heading, sentence or order):\n      index: %s\n      step:  %s" % (rel, h, w))
+    info["marked"] += len(marked)
+    info["optouts"] += [(rel, o) for o in optouts]
+
+
+def check_upgrade_prompt(rel, repo, problems):
+    path = os.path.join(repo, rel)
+    if not os.path.isfile(path):
+        problems.append("%s: missing — every upgrade guide has a prompt" % rel)
+        return
+    text = squash(open(path, encoding="utf-8").read())
+    if INDEX_TITLE not in text:
+        problems.append("%s: does not name the guide's section by its exact title `%s`" % (rel, INDEX_TITLE))
+    for what, phrase in PROMPT_ANCHORS:
+        if phrase not in text:
+            problems.append("%s: lacks the %s (anchor phrase `%s`)" % (rel, what, phrase))
+
+
+def check_upgrade(repo, problems):
+    updir = os.path.join(repo, "docs", "upgrade")
+    if not os.path.isdir(updir) and os.environ.get("SAMEN_DOCS_REPO"):
+        return None  # a fixture tree for another check
+    guides = sorted(glob.glob(os.path.join(updir, "from-*.md")))
+    if not guides:
+        problems.append("docs/upgrade: no from-*.md guide — the upgrade docs must exist")
+        return None
+    info = {"marked": 0, "optouts": []}
+    for g in guides:
+        name = os.path.basename(g)
+        check_upgrade_guide("docs/upgrade/" + name, repo, problems, info)
+        check_upgrade_prompt("docs/upgrade/prompts/" + name, repo, problems)
+    info["guides"] = len(guides)
+    return info
+
+
 def main(argv):
     files = argv or DEFAULT_FILES
     steps, groups, apps = load_manifest()
@@ -167,6 +319,7 @@ def main(argv):
     claude = os.path.join(REPO, "CLAUDE.md")
     if "CLAUDE.md" in files and os.path.isfile(claude) and "docs/ci.md" not in open(claude, encoding="utf-8").read():
         problems.append("CLAUDE.md: does not point at docs/ci.md (the pointer is how an agent finds the reference)")
+    up = check_upgrade(REPO, problems) if not argv else None
     if problems:
         for p in problems:
             print("DOCS_CHECK: DRIFT  " + p)
@@ -174,6 +327,9 @@ def main(argv):
         return 1
     print("DOCS_CHECK: OK (%s: %d subcommand(s), %d flag(s), %d step id(s), %d path(s) resolve)" % (
         ", ".join(files), totals["sub"], totals["flag"], totals["step"], totals["path"]))
+    if up:
+        print("DOCS_CHECK: upgrade OK (%d guide(s), %d operator step(s)/part(s) indexed, %d opt-out(s)%s)" % (
+            up["guides"], up["marked"], len(up["optouts"]), "".join("; %s %s: %s" % (r.rsplit("/", 1)[-1], sid, why) for r, (sid, why) in up["optouts"])))
     return 0
 
 
