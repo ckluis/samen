@@ -1,0 +1,21 @@
+# SABOTAGE: The wrapped-key sample is taken in the order the file system lists the names instead of sorted 
+#   name order, so the verdict follows the listing; the order-independence test, which feeds the 
+#   same directory in reversed order, sees a different verdict.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: the verdict depends on the directory's contents, never on the order the file system lists them
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index d5629c94..c6ce4cc8 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -474,7 +474,7 @@ defmodule Samen.Kms.KeyDir do
+   # of at most @scan_cap names. The size is checked before a file is read and nothing beyond the sample is read.
+   defp unwraps(real, path, master, opts) do
+     with {:ok, keys} <- wrapped_keys_or_refusal(real, opts[:list_dir] || (&File.ls/1)) do
+-      {bidx, others} = keys |> Enum.sort() |> Enum.split_with(&(&1 == "sys:bidx.dek"))
++      {bidx, others} = keys |> Enum.split_with(&(&1 == "sys:bidx.dek"))
+       {scanned, malformed_names, examined} = scan(real, others)
+       sample = bidx ++ scanned
+ 
