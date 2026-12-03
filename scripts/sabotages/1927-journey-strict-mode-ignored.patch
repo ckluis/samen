@@ -1,0 +1,29 @@
+# SABOTAGE: Strict mode still honours the frontier file, so the check that every step passes can never be 
+#   run.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gen_journey_test.exs
+# MUST_FAIL: strict mode ignores the frontier and requires every step to pass
+diff --git a/samen_core/priv/gen_app_journey.exs b/samen_core/priv/gen_app_journey.exs
+index 4c7fc30a..274d5a9f 100644
+--- a/samen_core/priv/gen_app_journey.exs
++++ b/samen_core/priv/gen_app_journey.exs
+@@ -990,7 +990,7 @@ defmodule Journey.Verdict do
+   @doc "What each step of a strand must do: `[{id, :pass | {:fail, reason} | :unreached}]`."
+   def expectations(ids, declared, strict?) do
+     cond do
+-      strict? or declared in [nil, :complete] ->
++      declared in [nil, :complete] ->
+         Enum.map(ids, &{&1, :pass})
+ 
+       match?({:blocked_by, _}, declared) ->
+@@ -1120,7 +1120,7 @@ defmodule Journey.Runner do
+   defp run_all(strands, frontier, strict?, ctx0, printer) do
+     {reports, results, violations, _ctx} =
+       Enum.reduce(strands, {[], %{}, [], ctx0}, fn {strand, steps}, {reps, res, viol, ctx} ->
+-        declared = if strict? or frontier == nil, do: nil, else: Map.get(frontier, strand)
++        declared = if frontier == nil, do: nil, else: Map.get(frontier, strand)
+         ids = Enum.map(steps, &elem(&1, 0))
+         exp = Verdict.expectations(ids, declared, strict?)
+         {rep, res2, viol2, ctx2} = run_strand(strand, steps, exp, declared, strict?, printer, ctx, res)

@@ -1,0 +1,20 @@
+# SABOTAGE: A frontier step that fails for some other reason than the declared one is accepted, so a new 
+#   break can hide behind an old frontier.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gen_journey_test.exs
+# MUST_FAIL: a frontier step that fails for a different reason fails the run
+diff --git a/samen_core/priv/gen_app_journey.exs b/samen_core/priv/gen_app_journey.exs
+index 4c7fc30a..792ef025 100644
+--- a/samen_core/priv/gen_app_journey.exs
++++ b/samen_core/priv/gen_app_journey.exs
+@@ -1016,7 +1016,7 @@ defmodule Journey.Verdict do
+         "step #{id} PASSED but the frontier declares it fails (#{inspect(reason)}): move the frontier in gen_journey_frontier.exs to the next failing step"}}
+ 
+   def judge(id, {:fail, msg}, {:fail, reason}) do
+-    if String.contains?(msg, reason),
++    if String.contains?(msg, ""),
+       do: {id, :ok},
+       else: {id, {:violation, "step #{id} failed for a different reason than the frontier declares.\n    declared: #{reason}\n    actual:   #{msg}"}}
+   end

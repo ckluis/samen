@@ -21,6 +21,16 @@ hand every operator step back in the order it must happen relative to the deploy
 who operates the deployment, and to report a refused production start verbatim. `scripts/docs_check` keeps the markers, the index and the
 prompt in step with each other, and fails when a step that names a deployment-side term carries no marker.
 
+### Added: the generated app's signed-in journey is walked over HTTP with sign-in enforced
+
+The flagship generated-app probe boots the generated web + API app a second time with the tenant-auth gate armed and walks
+its signed-in journey over real HTTP (`samen_core/priv/gen_app_journey.exs`): anonymous, owner, teammate and operator, each
+with its own cookie jar, every request asserting status, `location` and page text. No kernel auth function is called to get
+past a step. `samen_core/priv/gen_journey_frontier.exs` records how far each strand passes today (sign-up passes; the steps
+after it are listed as "not yet reachable"); a step that passes where the frontier says it fails, or fails for another
+reason, fails the probe, a ratchet test refuses a frontier that moves backwards, and `JOURNEY_STRICT=1` requires every step
+to pass. See [docs/ci.md](docs/ci.md) section 5c. No product behaviour changed.
+
 ### Changed: a production build keeps its master key in a directory you configure
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory is
