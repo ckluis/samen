@@ -264,6 +264,51 @@ only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step'
 `serial` steps (`gen_agent_probe`, which writes a scratch scope into `samen_core/lib` + `test`, selection self-tests,
 `--changed` replays) as a tail. Markers are the same set in a different order.
 
+## 5c. The journey check — the generated app's signed-in journey
+
+The generated app's signed-in journey is walked over HTTP with sign-in enforced; the frontier file records how far it
+passes today. It is part of the `gen_flagship_probe` step (no step of its own): after the probe's first boot, the generated
+web + API app is booted a second time on a scratch port with a real database pool and the tenant-auth gate ARMED, as
+production runs it, and `samen_core/priv/gen_app_journey.exs` drives it with `:httpc` (no redirect following, one cookie jar
+per person: anonymous, owner, teammate, operator; CSRF tokens read from the pages). It never calls a kernel auth function to
+get past a step: whatever a person does in it, a person could do through the app's own pages. The only runtime overrides it
+applies are the endpoint's server flag and port, the repo pool, the key directory and the gate; it prints them at start, and it
+refuses to run when a mail-delivery override is present. A journey that cannot start, exits non-zero or ends without its
+verdict line fails the probe.
+
+The steps are four strands, each an ordered list defined once in `Journey.Steps.order/0` (the script, the probe, the ratchet
+test and the self-tests all read it from there): `tenant` (t0 to t14: anonymous sign-in redirect, sign-up, verification mail,
+resend, verify, sign-in, landing, onboarding wizard, invite, teammate, org isolation, operator console refused, sign-out),
+`operator` (o0 to o4), `crawl` (c1 to c2: every link and form action of every signed-in page, the websocket upgrade) and
+`record` (r1 to r5: the generated record screen, masking, reveal). Every request asserts its status, its `location` and
+text that proves the page. A step that cannot run (it crashes, returns no context, or needs something an earlier step did not
+produce) is a failure, never a skip.
+
+**The frontier.** `samen_core/priv/gen_journey_frontier.exs` declares, per strand, the first step that does not pass today
+and the text its failure must contain (`{:t3, "reason text"}`), or the step of another strand that stands in front of the whole
+strand (`{:blocked_by, :t7}`), or `:complete`. Every step before a frontier must pass; the frontier step must fail with the
+declared reason; steps after it are listed as `NOT YET REACHABLE` with a count and are not run. A frontier step that passes
+fails the run ("move the frontier"), and so does one that fails for another reason. The last line of the journey states, per
+strand, the steps passed, the frontier step and the steps not yet reachable. With no frontier file every step must pass.
+
+**Strict mode.** `JOURNEY_STRICT=1` ignores the frontier and requires every step to pass; it is expected to fail until the
+last strand is complete. Run it by hand (from the checkout root) with
+`JOURNEY_STRICT=1 REPO_ROOT=$PWD bash -c 'source scripts/gen_probe_guard.sh; run_gen_probe "priv/gen_app_flagship_probe.exs" "flagship"'`.
+
+**Moving a frontier.** A change that makes a step work runs the probe, sees `step t3 PASSED but the frontier declares it
+fails`, and edits `gen_journey_frontier.exs` to the next step that fails and the text its failure now contains (the step's own
+assertion is already written; nothing is invented). A frontier may only move forward: the ratchet test
+(`samen_core/test/meta/gen_journey_ratchet_test.exs`, merge-base discovery like the catalog-meaning ratchet) refuses a strand
+declared at an earlier step than at the merge base and a strand the merge base declared that disappears; a finished strand is
+declared `:complete`, and the file is deleted when every strand is. Its rules and the runner's are proven by
+`samen_core/test/meta/gen_journey_test.exs`, each with a sabotage.
+
+**What it proves, and what it does not.** The real Bandit stack, the cookies, CSRF, the dead-render gate, the controllers and the
+database. Not the JavaScript client or connected-mount behaviour: every journey-critical action is walked through its no-JS form
+POST. One source flip runs in the probe: the generated router's `samen_auth_routes(...)` line is removed and the journey must
+turn red at t0; the router is restored byte-exact. Steps not yet reachable are features the app does not have yet, not a
+statement about the steps themselves.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,
