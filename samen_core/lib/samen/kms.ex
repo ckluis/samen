@@ -21,7 +21,7 @@ defmodule Samen.Kms do
   `DEK_S` is never persisted in the clear anywhere: only (a) wrapped, in the
   external store, and (b) transiently in memory during an active decrypt.
 
-  `shred/1` removes the only wrapped copy and writes a tombstone. Because the
+  `shred/1` records the tombstone and removes the only wrapped copy. Because the
   store is outside PITR, there is no historical snapshot to restore it from.
 
   ## Available adapters
@@ -90,7 +90,14 @@ defmodule Samen.Kms do
   @type reserved_subject :: subject_id
 
   # --- wrap hierarchy ---
-  @callback generate_subject_key(subject_id) :: {:ok, wrapped :: ciphertext} | {:error, term}
+  @doc """
+  Create the subject's wrapped key if it has none, and return it.
+
+  Two rules bind every adapter: a store creates a subject's key once and never replaces it (a subject that already
+  has a key gets the stored wrapped key back, and concurrent first calls for one subject all end with the same
+  key), and an erased subject never gets a new key (`{:error, :shredded}` for a subject with a tombstone).
+  """
+  @callback generate_subject_key(subject_id) :: {:ok, wrapped :: ciphertext} | {:error, :shredded | term}
   @callback unwrap(subject_id) :: {:ok, dek :: plaintext} | {:error, :shredded | :unavailable | term}
 
   # --- crypto-shred (destruction) ---
@@ -268,6 +275,8 @@ defmodule Samen.Kms do
            e. KMS/store outage fails closed (:unavailable, never plaintext).
            f. key_material_present?/1 is false after shred (the wrapped DEK is DELETED).
            g. list_active_subjects/0 (the oracle wrong-key probe) wired or documented.
+           h. generate_subject_key/1 creates a key once and never replaces it.
+           i. generate_subject_key/1 returns {:error, :shredded} for a subject with a tombstone.
 
       2. OR select the file-backed keystore and keep its master key in a directory you configure:
            config :samen_core, :kms_adapter, Samen.Kms.FileBacked

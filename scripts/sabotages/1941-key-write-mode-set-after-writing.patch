@@ -1,0 +1,22 @@
+# SABOTAGE: The owner-only mode is set after the bytes are written instead of before the first byte, so the 
+#   empty temporary file is observed with the default mode.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: the temporary file, the key, the tombstone and both directories are owner-only
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index d0b9bb41..e58df1b2 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -236,9 +236,9 @@ defmodule Samen.Kms.FileBacked do
+     case :file.open(String.to_charlist(tmp), [:write, :binary, :exclusive]) do
+       {:ok, io} ->
+         try do
+-          :ok = File.chmod(tmp, 0o600)
+           if hook = opts[:after_open], do: hook.(tmp)
+           :ok = :file.write(io, bytes)
++          :ok = File.chmod(tmp, 0o600)
+           :ok = :file.sync(io)
+           :ok = :file.close(io)
+           if hook = opts[:after_write], do: hook.(tmp)

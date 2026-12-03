@@ -46,6 +46,24 @@ defmodule Samen.KmsConformanceTest do
         assert byte_size(dek) == 32
       end
 
+      test "generate creates a key once: a second generate returns the stored key" do
+        s = subj()
+        assert {:ok, first} = @adapter.generate_subject_key(s)
+        assert {:ok, ^first} = @adapter.generate_subject_key(s)
+        assert {:ok, other} = @adapter.generate_subject_key(subj())
+        refute other == first
+      end
+
+      test "an erased subject never gets a new key" do
+        s = subj()
+        {:ok, _} = @adapter.generate_subject_key(s)
+        {:ok, %{attestation_id: aid}} = @adapter.shred(s)
+
+        assert {:error, :shredded} = @adapter.generate_subject_key(s)
+        assert @adapter.key_material_present?(s) == false
+        assert {:ok, %{state: :shredded, attestation_id: ^aid}} = @adapter.attest(s)
+      end
+
       test "attest of active subject reports :active" do
         s = subj()
         {:ok, _} = @adapter.generate_subject_key(s)

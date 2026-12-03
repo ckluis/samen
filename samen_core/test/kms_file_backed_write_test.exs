@@ -1,0 +1,397 @@
+defmodule Samen.KmsFileBackedWriteTest do
+  @moduledoc """
+  The key store creates a subject's key once and never replaces it; a key and a tombstone are written whole, with
+  owner-only access; an erased subject never gets a new key.
+
+  Each rule has a test that observes it and a control that shows the observation could have gone the other way
+  (a different subject gets a different key; a different subject is unaffected by an erasure). Fixture directories
+  live under the build path; the tests name no listing order and no checkout location. The concurrency tests run
+  real processes against the file system at the same moment, several rounds each.
+  """
+  use ExUnit.Case, async: false
+
+  import Bitwise
+
+  alias Samen.Kms.FileBacked
+  alias Samen.Kms.InMemory
+  alias Samen.Kms.KeyDir
+
+  @base Path.join(Mix.Project.build_path(), "kms_file_backed_write_test")
+  @creators 16
+  @rounds 5
+
+  setup do
+    parent = Path.join(@base, "t#{System.unique_integer([:positive])}")
+    File.mkdir_p!(parent)
+    File.chmod!(parent, 0o755)
+    saved = Application.get_env(:samen_core, :kms_key_dir)
+    FileBacked.simulate_outage(false)
+
+    on_exit(fn ->
+      if saved,
+        do: Application.put_env(:samen_core, :kms_key_dir, saved),
+        else: Application.delete_env(:samen_core, :kms_key_dir)
+
+      File.rm_rf!(parent)
+    end)
+
+    {:ok, parent: parent}
+  end
+
+  defp new_store(parent) do
+    dir = Path.join(parent, "keys#{System.unique_integer([:positive])}")
+    Application.put_env(:samen_core, :kms_key_dir, dir)
+    :ok = FileBacked.init!()
+    dir
+  end
+
+  defp subj, do: "wr-#{System.unique_integer([:positive])}"
+  defp subjects(dir), do: Path.join(dir, "subjects")
+  defp dek(dir, s), do: Path.join(subjects(dir), s <> ".dek")
+  defp tomb(dir, s), do: Path.join(subjects(dir), s <> ".tombstone")
+  defp mode(path), do: File.stat!(path).mode &&& 0o7777
+  defp leftovers(dir, s), do: subjects(dir) |> File.ls!() |> Enum.filter(&String.starts_with?(&1, s <> "."))
+
+  # Run `fun` in `n` processes that all start at the same moment.
+  defp at_once(n, fun) do
+    parent = self()
+
+    pids =
+      for i <- 1..n do
+        spawn_link(fn ->
+          receive do
+            :go -> send(parent, {:done, self(), fun.(i)})
+          end
+        end)
+      end
+
+    Enum.each(pids, &send(&1, :go))
+
+    for pid <- pids do
+      receive do
+        {:done, ^pid, result} -> result
+      after
+        30_000 -> flunk("a creator did not finish")
+      end
+    end
+  end
+
+  describe "FileBacked: a key is created once and never replaced" do
+    test "a store that was never put into an outage creates and opens keys", %{parent: parent} do
+      _ = new_store(parent)
+      :persistent_term.erase({FileBacked, :outage})
+      s = subj()
+
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert {:ok, dek} = FileBacked.unwrap(s)
+      assert byte_size(dek) == 32
+    end
+
+    test "a second generate returns the stored key, and a different subject gets a different key", %{parent: parent} do
+      dir = new_store(parent)
+      a = subj()
+      b = subj()
+
+      assert {:ok, first} = FileBacked.generate_subject_key(a)
+      assert {:ok, ^first} = FileBacked.generate_subject_key(a)
+      assert File.read!(dek(dir, a)) == first
+
+      assert {:ok, dek_before} = FileBacked.unwrap(a)
+      assert {:ok, _} = FileBacked.generate_subject_key(a)
+      assert {:ok, ^dek_before} = FileBacked.unwrap(a)
+
+      # control: another subject has its own key
+      assert {:ok, other} = FileBacked.generate_subject_key(b)
+      refute other == first
+    end
+
+    test "16 concurrent first calls for the blind-index subject all end with the same key" do
+      for round <- 1..@rounds do
+        parent = Path.join(@base, "conc#{round}_#{System.unique_integer([:positive])}")
+        File.mkdir_p!(parent)
+        dir = new_store(parent)
+
+        results = at_once(@creators, fn _ -> FileBacked.generate_subject_key("sys:bidx") end)
+
+        assert [{:ok, stored}] = results |> Enum.uniq()
+        assert File.read!(dek(dir, "sys:bidx")) == stored
+        assert leftovers(dir, "sys:bidx") == ["sys:bidx.dek"]
+        File.rm_rf!(parent)
+      end
+    end
+
+    test "concurrent first calls for distinct subjects each get their own key", %{parent: parent} do
+      dir = new_store(parent)
+      ids = for i <- 1..@creators, do: "ctl-#{i}-#{System.unique_integer([:positive])}"
+
+      results = at_once(@creators, fn i -> FileBacked.generate_subject_key(Enum.at(ids, i - 1)) end)
+
+      keys = for {:ok, k} <- results, do: k
+      assert length(Enum.uniq(keys)) == @creators
+
+      for {id, key} <- Enum.zip(ids, keys), do: assert(File.read!(dek(dir, id)) == key)
+    end
+  end
+
+  describe "FileBacked: whole files, owner-only from the first moment" do
+    test "the temporary file, the key, the tombstone and both directories are owner-only", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      me = self()
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.generate_subject_key(s,
+          after_open: fn tmp ->
+            send(me, {:tmp_empty, mode(tmp), File.stat!(tmp).size})
+            raise "stop"
+          end
+        )
+      end
+
+      assert_received {:tmp_empty, 0o600, 0}
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.generate_subject_key(s,
+          after_write: fn tmp ->
+            send(me, {:tmp_key, mode(tmp), File.stat!(tmp).size, Path.basename(tmp)})
+            raise "stop"
+          end
+        )
+      end
+
+      assert_received {:tmp_key, 0o600, 60, tmp_name}
+      refute String.ends_with?(tmp_name, ".dek")
+
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert mode(dek(dir, s)) == 0o600
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.shred(s,
+          after_write: fn tmp ->
+            send(me, {:tmp_tomb, mode(tmp), File.stat!(tmp).size > 0})
+            raise "stop"
+          end
+        )
+      end
+
+      assert_received {:tmp_tomb, 0o600, true}
+      assert File.exists?(dek(dir, s))
+      refute File.exists?(tomb(dir, s))
+
+      assert {:ok, %{state: :shredded}} = FileBacked.shred(s)
+      assert mode(tomb(dir, s)) == 0o600
+
+      assert mode(dir) == 0o700
+      assert mode(subjects(dir)) == 0o700
+    end
+
+    test "a development store created under a permissive umask is still owner-only", %{parent: parent} do
+      dir = Path.join(parent, "open#{System.unique_integer([:positive])}")
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      File.chmod!(dir, 0o755)
+      File.chmod!(subjects(dir), 0o755)
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+
+      :ok = FileBacked.init!()
+
+      assert mode(dir) == 0o700
+      assert mode(subjects(dir)) == 0o700
+    end
+
+    test "a write that stops before the key is linked leaves no key, no temporary file, and a retry succeeds",
+         %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.generate_subject_key(s, after_write: fn _tmp -> raise "stop" end)
+      end
+
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == []
+      assert FileBacked.key_material_present?(s) == false
+      assert {:ok, %{state: :absent}} = FileBacked.attest(s)
+
+      assert {:ok, wrapped} = FileBacked.generate_subject_key(s)
+      assert File.read!(dek(dir, s)) == wrapped
+      assert {:ok, %{state: :active}} = FileBacked.attest(s)
+    end
+  end
+
+  describe "FileBacked: a temporary file left by a stopped writer" do
+    test "is never read as a key, never blocks a create, and the key-directory check passes", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key("other-" <> s)
+      leftover = Path.join(subjects(dir), s <> ".dek.0000000000000000.tmp")
+      File.write!(leftover, "partial")
+      File.chmod!(leftover, 0o600)
+
+      assert FileBacked.key_material_present?(s) == false
+      assert {:ok, %{state: :absent}} = FileBacked.attest(s)
+      assert {:error, :absent} = FileBacked.unwrap(s)
+      assert {:ok, active} = FileBacked.list_active_subjects()
+      assert active == ["other-" <> s]
+
+      assert {:ok, wrapped} = FileBacked.generate_subject_key(s)
+      assert File.read!(dek(dir, s)) == wrapped
+      assert {:ok, _} = FileBacked.unwrap(s)
+      # the leftover is not a key and is not opened as one
+      assert File.read!(leftover) == "partial"
+
+      # control: the key-directory check treats the directory the same with the leftover present
+      opts = [temp_roots: [], mountinfo: no_mountinfo(parent), trusted_root: parent]
+      assert {:ok, _} = KeyDir.check(dir, opts)
+      File.rm!(leftover)
+      assert {:ok, _} = KeyDir.check(dir, opts)
+    end
+
+    test "an old leftover is removed by the next create; a recent one is kept", %{parent: parent} do
+      dir = new_store(parent)
+      old = Path.join(subjects(dir), "x.dek.1111111111111111.tmp")
+      recent = Path.join(subjects(dir), "y.tombstone.2222222222222222.tmp")
+      File.write!(old, "a")
+      File.write!(recent, "b")
+      File.touch!(old, {{2020, 1, 1}, {0, 0, 0}})
+
+      assert {:ok, _} = FileBacked.generate_subject_key(subj())
+
+      refute File.exists?(old)
+      assert File.exists?(recent)
+    end
+
+    test "a leftover is old once it is more than ten minutes behind the clock", %{parent: parent} do
+      dir = new_store(parent)
+      edge = Path.join(subjects(dir), "e.dek.5555555555555555.tmp")
+      past = Path.join(subjects(dir), "p.dek.6666666666666666.tmp")
+      File.write!(edge, "a")
+      File.write!(past, "b")
+      %{mtime: t} = File.stat!(edge, time: :posix)
+      File.touch!(edge, t)
+      File.touch!(past, t)
+
+      assert {:ok, _} = FileBacked.generate_subject_key(subj(), now: t + 600)
+      assert File.exists?(edge)
+      assert File.exists?(past)
+
+      assert {:ok, _} = FileBacked.generate_subject_key(subj(), now: t + 601)
+      refute File.exists?(edge)
+      refute File.exists?(past)
+    end
+
+    test "the key material of an erased subject includes no leftover of its own", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      other = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      mine = Path.join(subjects(dir), s <> ".dek.3333333333333333.tmp")
+      theirs = Path.join(subjects(dir), other <> ".dek.4444444444444444.tmp")
+      File.write!(mine, "wrapped?")
+      File.write!(theirs, "wrapped?")
+
+      assert {:ok, %{state: :shredded}} = FileBacked.shred(s)
+
+      refute File.exists?(mine)
+      assert File.exists?(theirs)
+    end
+  end
+
+  describe "FileBacked: an erased subject never gets a new key" do
+    test "generate after shred is refused and the key stays absent", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      keeper = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert {:ok, _} = FileBacked.generate_subject_key(keeper)
+      assert {:ok, %{attestation_id: aid}} = FileBacked.shred(s)
+
+      assert {:error, :shredded} = FileBacked.generate_subject_key(s)
+
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == [s <> ".tombstone"]
+      assert FileBacked.key_material_present?(s) == false
+      assert {:error, :shredded} = FileBacked.unwrap(s)
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = FileBacked.attest(s)
+      assert {:ok, active} = FileBacked.list_active_subjects()
+      refute s in active
+
+      # control: another subject's key is untouched
+      assert {:ok, _} = FileBacked.unwrap(keeper)
+    end
+
+    test "shredding twice returns the same attestation", %{parent: parent} do
+      _ = new_store(parent)
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+      assert {:ok, %{attestation_id: aid}} = FileBacked.shred(s)
+      assert {:ok, %{attestation_id: ^aid, state: :shredded}} = FileBacked.shred(s)
+      assert {:error, :absent} = FileBacked.shred(subj())
+    end
+
+    test "a shred that stops after the tombstone is finished by the next shred, with the same attestation",
+         %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.shred(s, after_tombstone: fn -> raise "stop" end)
+      end
+
+      # tombstone first: it is there, and the key has not been removed yet
+      assert File.exists?(tomb(dir, s))
+      assert File.exists?(dek(dir, s))
+      assert {:ok, %{state: :shredded, attestation_id: aid}} = FileBacked.attest(s)
+      assert {:error, :shredded} = FileBacked.unwrap(s)
+      assert FileBacked.key_material_present?(s) == true
+      assert {:ok, active} = FileBacked.list_active_subjects()
+      refute s in active
+
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = FileBacked.shred(s)
+
+      refute File.exists?(dek(dir, s))
+      assert FileBacked.key_material_present?(s) == false
+      assert {:error, :shredded} = FileBacked.generate_subject_key(s)
+    end
+  end
+
+  describe "InMemory follows the same two rules" do
+    test "a repeated generate returns the stored key while another subject gets another key" do
+      a = subj()
+      b = subj()
+      assert {:ok, first} = InMemory.generate_subject_key(a)
+      assert {:ok, ^first} = InMemory.generate_subject_key(a)
+      assert {:ok, dek} = InMemory.unwrap(a)
+      assert {:ok, ^dek} = InMemory.unwrap(a)
+      assert {:ok, other} = InMemory.generate_subject_key(b)
+      refute other == first
+    end
+
+    test "concurrent first calls for one subject end with one key" do
+      s = subj()
+      results = at_once(@creators, fn _ -> InMemory.generate_subject_key(s) end)
+      assert [{:ok, _}] = Enum.uniq(results)
+    end
+
+    test "an erased subject's key is not created again" do
+      s = subj()
+      keeper = subj()
+      {:ok, _} = InMemory.generate_subject_key(s)
+      {:ok, _} = InMemory.generate_subject_key(keeper)
+      assert {:ok, %{attestation_id: aid}} = InMemory.shred(s)
+
+      assert {:error, :shredded} = InMemory.generate_subject_key(s)
+
+      assert InMemory.key_material_present?(s) == false
+      assert {:error, :shredded} = InMemory.unwrap(s)
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = InMemory.attest(s)
+      assert {:ok, _} = InMemory.unwrap(keeper)
+    end
+  end
+
+  defp no_mountinfo(parent) do
+    path = Path.join(parent, "mountinfo_ext4")
+    File.write!(path, "36 35 98:0 / / rw,noatime - ext4 src rw\n")
+    path
+  end
+end

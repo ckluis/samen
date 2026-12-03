@@ -1,0 +1,26 @@
+# SABOTAGE: A subject that already has a key gets a new key written over it, so the second generate returns 
+#   different bytes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a second generate returns the stored key, and a different subject gets a different key
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index d0b9bb41..79483826 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -208,11 +208,9 @@ defmodule Samen.Kms.FileBacked do
+         {:error, :shredded}
+ 
+       File.exists?(dek_path(subject_id)) ->
+-        File.read(dek_path(subject_id))
+-        |> case do
+-          {:ok, wrapped} -> {:ok, wrapped}
+-          {:error, _} -> {:error, :unavailable}
+-        end
++        wrapped = Crypto.wrap(master, Crypto.generate_dek())
++        File.write!(dek_path(subject_id), wrapped)
++        {:ok, wrapped}
+ 
+       true ->
+         wrapped = Crypto.wrap(master, Crypto.generate_dek())

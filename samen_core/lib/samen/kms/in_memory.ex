@@ -42,19 +42,29 @@ defmodule Samen.Kms.InMemory do
     ensure_started()
 
     Agent.get_and_update(__MODULE__, fn state ->
-      dek = Crypto.generate_dek()
-      wrapped = Crypto.wrap(state.master, dek)
+      case Map.get(state.store, subject_id) do
+        # A subject that already has a key keeps it; an erased subject never gets a new one.
+        %{state: :shredded} ->
+          {{:error, :shredded}, state}
 
-      row = %{
-        wrapped_dek: wrapped,
-        state: :active,
-        created_at: DateTime.utc_now(),
-        destroyed_at: nil,
-        attestation_id: nil,
-        km_version: "dev-mem-v1"
-      }
+        %{wrapped_dek: wrapped} ->
+          {{:ok, wrapped}, state}
 
-      {{:ok, wrapped}, put_in(state.store[subject_id], row)}
+        nil ->
+          dek = Crypto.generate_dek()
+          wrapped = Crypto.wrap(state.master, dek)
+
+          row = %{
+            wrapped_dek: wrapped,
+            state: :active,
+            created_at: DateTime.utc_now(),
+            destroyed_at: nil,
+            attestation_id: nil,
+            km_version: "dev-mem-v1"
+          }
+
+          {{:ok, wrapped}, put_in(state.store[subject_id], row)}
+      end
     end)
   end
 

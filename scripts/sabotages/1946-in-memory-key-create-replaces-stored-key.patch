@@ -1,0 +1,23 @@
+# SABOTAGE: The in-memory store writes a new key over a subject that already has one, so the second 
+#   generate returns different bytes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a repeated generate returns the stored key while another subject gets another key
+diff --git a/samen_core/lib/samen/kms/in_memory.ex b/samen_core/lib/samen/kms/in_memory.ex
+index bb57f036..d4299f75 100644
+--- a/samen_core/lib/samen/kms/in_memory.ex
++++ b/samen_core/lib/samen/kms/in_memory.ex
+@@ -47,10 +47,7 @@ defmodule Samen.Kms.InMemory do
+         %{state: :shredded} ->
+           {{:error, :shredded}, state}
+ 
+-        %{wrapped_dek: wrapped} ->
+-          {{:ok, wrapped}, state}
+-
+-        nil ->
++        _ ->
+           dek = Crypto.generate_dek()
+           wrapped = Crypto.wrap(state.master, dek)
+ 

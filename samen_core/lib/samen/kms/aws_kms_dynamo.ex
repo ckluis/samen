@@ -50,6 +50,11 @@ defmodule Samen.Kms.AwsKmsDynamo do
      Production: `shred/1` must `DeleteItem` the wrapped DEK and then confirm via
      `GetItem` that it is gone BEFORE writing the positive tombstone.
 
+  8. `generate_subject_key/1` creates a subject's key once and never replaces it: a conditional put that
+     succeeds only while no item exists, returning the stored wrapped key when one does.
+  9. `generate_subject_key/1` returns `{:error, :shredded}` for a subject with a tombstone: an erased subject never
+     gets a new key.
+
   None of these are verified in CI for this skeleton. They are stated here as the
   acceptance criteria for when `aws_kms_dynamo_enabled: true` is wired in production.
   """

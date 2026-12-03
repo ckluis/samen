@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the file-backed key store creates a key once and writes whole files
+
+The key store creates a subject's key once and never replaces it; a key and a tombstone are written whole, with owner-only
+access; an erased subject never gets a new key. `generate_subject_key/1` returns the stored wrapped key when the subject has one
+(concurrent first calls for one subject, including the blind-index subject, all end with the same key) and `{:error, :shredded}` for a
+subject with a tombstone. Each key and tombstone file is written to a temporary file in `subjects/` (mode 0600 from the first byte,
+synced), then hard-linked to its final name, so it appears complete or not at all; the key directory is on a file system that
+supports hard links, as local disks and standard block volumes do. `shred/1` writes the tombstone first, then removes the key, then
+confirms it is gone; a later `shred/1` of a subject whose key file survived completes the removal and returns the attestation already
+recorded. The development key store gives its directory and `subjects/` mode 0700. `Samen.Kms.InMemory` follows the same two rules, and
+the `Samen.Kms` behaviour documents them. Existing keys and deployments need no step.
+
 ### Changed: a production build keeps its master key in a directory you configure
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory is

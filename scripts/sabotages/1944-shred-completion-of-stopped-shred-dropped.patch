@@ -1,0 +1,20 @@
+# SABOTAGE: A subject with a tombstone and a surviving key file is no longer finished by the next shred, so 
+#   the key file stays.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a shred that stops after the tombstone is finished by the next shred, with the same attestation
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index d0b9bb41..9c2db7ae 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -351,7 +351,7 @@ defmodule Samen.Kms.FileBacked do
+       # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
+       # already recorded.
+       File.exists?(tomb) ->
+-        with :ok <- destroy_key(subject_id) do
++        with :ok <- :ok do
+           {:ok, Map.put(read_tombstone!(subject_id), :checked_at, now)}
+         end
+ 
