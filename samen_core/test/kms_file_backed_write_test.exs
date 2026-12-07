@@ -565,6 +565,7 @@ defmodule Samen.KmsFileBackedWriteTest do
         end)
 
       assert log =~ subjects(dir)
+      assert log =~ "not_a_regular_file"
       assert {:ok, %File.Stat{type: :symlink}} = File.lstat(dek(dir, s))
       refute File.exists?(Path.join(dir, "nowhere"))
       assert leftovers(dir, s) == [s <> ".dek"]
