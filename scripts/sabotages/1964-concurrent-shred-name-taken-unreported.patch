@@ -1,19 +1,18 @@
-# SABOTAGE: A shred whose tombstone name was taken by another shred reports an unavailable store instead of 
-#   the recorded attestation.
+# SABOTAGE: A shred whose tombstone name another shred took reports an unavailable store.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: returns the attestation already recorded and finishes the removal
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 58ba28d5..ac2e8480 100644
+index 5217cd99..db29d5ba 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -466,7 +466,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -484,7 +484,7 @@ defmodule Samen.Kms.FileBacked do
  
        # Another shred recorded the tombstone first: its attestation is the one.
        {:error, :eexist} ->
--        finish_shred(subject_id, now)
+-        finish_shred(subject_id, now, opts)
 +        {:error, :unavailable}
  
        # Another shred finished meanwhile and removed this one's temporary file: its attestation is the one.

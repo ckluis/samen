@@ -1,32 +1,18 @@
-# SABOTAGE: A shred that finds no key does not look for a tombstone again, so an erasure another shred 
-#   completed meanwhile is reported absent.
+# SABOTAGE: A shred that finds no key does not look for a tombstone again before reporting absent.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a shred that finds the key already gone reports the erasure another shred recorded
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 4ae19cd7..887a16f9 100644
+index 5217cd99..620fdb47 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -281,11 +281,7 @@ defmodule Samen.Kms.FileBacked do
-   # A creator links its key, then looks for a tombstone; a shred links its tombstone, then removes the key: one of
-   # the two always sees the other, so an erased subject is left with no key.
-   defp confirm_not_erased(subject_id, wrapped) do
--    if File.exists?(tomb_path(subject_id)) do
--      with :ok <- destroy_key(subject_id), do: {:error, :shredded}
--    else
--      {:ok, wrapped}
--    end
-+    {:ok, wrapped}
-   end
- 
-   # The one way a key, a tombstone or the development master key reaches its name: written whole to a temporary file
-@@ -428,7 +424,6 @@ defmodule Samen.Kms.FileBacked do
+@@ -447,7 +447,6 @@ defmodule Samen.Kms.FileBacked do
          cond do
            File.exists?(dek_path(subject_id)) -> shred_live(subject_id, now, opts)
            # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
--          File.exists?(tomb_path(subject_id)) -> finish_shred(subject_id, now)
+-          File.exists?(tomb_path(subject_id)) -> finish_shred(subject_id, now, opts)
            true -> {:error, :absent}
          end
        end

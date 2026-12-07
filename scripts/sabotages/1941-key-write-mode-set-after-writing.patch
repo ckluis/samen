@@ -1,15 +1,14 @@
-# SABOTAGE: The owner-only mode is set after the bytes are written instead of before the first byte, so the 
-#   empty temporary file is observed with the mode it was created with.
+# SABOTAGE: The owner-only mode is set after the first bytes are written, past the open seam.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: the temporary file, the key, the tombstone and both directories are owner-only
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 4ae19cd7..8cda9cbf 100644
+index 5217cd99..59079798 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -314,9 +314,9 @@ defmodule Samen.Kms.FileBacked do
+@@ -346,9 +346,9 @@ defmodule Samen.Kms.FileBacked do
      link = opts[:link] || (&:file.make_link/2)
      if hook = opts[:after_create], do: hook.(tmp)
  

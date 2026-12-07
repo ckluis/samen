@@ -1,0 +1,18 @@
+# SABOTAGE: The key-directory check does not probe for a case-insensitive file system.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a key directory where the upper-cased probe name exists is refused, naming the directory
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 4e1fc849..06bb3004 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -701,7 +701,6 @@ defmodule Samen.Kms.KeyDir do
+           _ = :file.close(io)
+ 
+           with :ok <- chmod_ok(chmod, dir),
+-               :ok <- case_check(first, dir, opts),
+                :ok <- link_ok(link.(String.to_charlist(first), String.to_charlist(second)), dir) do
+             :ok
+           end

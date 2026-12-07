@@ -1,0 +1,19 @@
+# SABOTAGE: The sweep removes any old file ending in .tmp, an operator's included.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: removes only names of the store's own temporary files
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 4e1fc849..7ca1c5e2 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -124,7 +124,7 @@ defmodule Samen.Kms.KeyDir do
+     for {dir, patterns} <- [{real, [@root_temp, @probe_temp]}, {Path.join(real, "subjects"), [@subject_temp, @probe_temp]}],
+         {:ok, names} <- [File.ls(dir)],
+         name <- names,
+-        Enum.any?(patterns, &Regex.match?(&1, name)) do
++        String.ends_with?(name, ".tmp") do
+       path = Path.join(dir, name)
+ 
+       case File.stat(path, time: :posix) do

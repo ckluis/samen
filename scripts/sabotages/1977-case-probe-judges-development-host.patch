@@ -1,0 +1,19 @@
+# SABOTAGE: A macOS host is judged for case sensitivity like a server.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a development host (macOS) is not judged for case sensitivity
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 4e1fc849..d05cac23 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -719,7 +719,7 @@ defmodule Samen.Kms.KeyDir do
+   # looked up again under its upper-cased name; a hit means the file system ignores case. A macOS host is a
+   # development machine and is not judged.
+   defp case_check(first, dir, opts) do
+-    if (opts[:os] || :os.type()) == {:unix, :darwin} do
++    if false do
+       :ok
+     else
+       upper = Path.join(Path.dirname(first), String.upcase(Path.basename(first)))

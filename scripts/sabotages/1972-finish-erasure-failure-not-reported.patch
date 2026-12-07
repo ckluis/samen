@@ -1,0 +1,19 @@
+# SABOTAGE: A key removal that fails at start-up does not refuse the check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a removal that fails refuses the check, naming the directory and not the subject
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 4e1fc849..c7ebbe5f 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -163,7 +163,7 @@ defmodule Samen.Kms.KeyDir do
+         failures = if match?({:error, _}, sync_result), do: [elem(sync_result, 1) | failures], else: failures
+ 
+         cond do
+-          failures != [] ->
++          failures != [] and false ->
+             causes = failures |> Enum.map(&cause/1) |> Enum.uniq()
+             for c <- causes, do: Samen.Observability.Failure.report_write(:kms_finish_erasure, nil, c)
+             Logger.error("[Samen.Kms] could not finish interrupted erasures in #{dir} (#{Enum.join(causes, ", ")})")

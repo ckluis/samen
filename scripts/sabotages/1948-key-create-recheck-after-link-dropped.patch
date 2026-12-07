@@ -1,20 +1,19 @@
-# SABOTAGE: A creator that links its key does not look for a tombstone again, so a subject erased while the 
-#   creator waited ends with a key beside its tombstone.
+# SABOTAGE: A creator that links its key does not look for a tombstone again.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a creator that passed its tombstone check before an erasure removes the key it then links
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 58ba28d5..0189a587 100644
+index 5217cd99..f71f7d62 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -281,11 +281,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -312,11 +312,7 @@ defmodule Samen.Kms.FileBacked do
    # A creator links its key, then looks for a tombstone; a shred links its tombstone, then removes the key: one of
    # the two always sees the other, so an erased subject is left with no key.
-   defp confirm_not_erased(subject_id, wrapped) do
+   defp confirm_not_erased(subject_id, wrapped, opts) do
 -    if File.exists?(tomb_path(subject_id)) do
--      with :ok <- destroy_key(subject_id), do: {:error, :shredded}
+-      with :ok <- destroy_key(subject_id, opts), do: {:error, :shredded}
 -    else
 -      {:ok, wrapped}
 -    end

@@ -1,0 +1,19 @@
+# SABOTAGE: A key removed by a shred while it is read is reported as an unavailable store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a key file that vanished while it was read reports the erasure, or an unavailable store
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..3ef3c54f 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -288,7 +288,7 @@ defmodule Samen.Kms.FileBacked do
+       {:ok, wrapped}
+     else
+       {:error, :enoent} ->
+-        if File.exists?(tomb_path(subject_id)), do: {:error, :shredded}, else: unavailable(dek, :enoent)
++        unavailable(dek, :enoent)
+ 
+       {:error, reason} ->
+         unavailable(dek, reason)

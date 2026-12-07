@@ -1,19 +1,18 @@
-# SABOTAGE: The key-directory check does not probe for hard links, so a directory on a file system without 
-#   them is accepted.
+# SABOTAGE: The key-directory check does not probe for hard links.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: a key directory on a file system without hard links is refused, naming the path and the requirement
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index 722cf075..c2871a4a 100644
+index 4e1fc849..a95c15a4 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
-@@ -93,7 +93,6 @@ defmodule Samen.Kms.KeyDir do
+@@ -97,7 +97,6 @@ defmodule Samen.Kms.KeyDir do
    def check(dir, opts \\ []) do
      with {:ok, real} <- check_directory(dir, opts),
           :ok <- check_subjects(real),
 -         :ok <- check_hard_links(real, opts),
-          :ok <- check_master(real, opts) do
-       sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
-       {:ok, real}
+          :ok <- check_master(real, opts),
+          {:ok, _finished} <- finish_erasures(real, opts) do
+       sweep_stale_temps(real, System.os_time(:second))

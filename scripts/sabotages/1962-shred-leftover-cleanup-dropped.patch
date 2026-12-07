@@ -5,14 +5,14 @@
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: the key material of an erased subject includes no leftover of its own
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 58ba28d5..edeecc2f 100644
+index 5217cd99..3aeef561 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -482,7 +482,6 @@ defmodule Samen.Kms.FileBacked do
-     dek = dek_path(subject_id)
+@@ -502,7 +502,6 @@ defmodule Samen.Kms.FileBacked do
+     sync = opts[:sync] || (&KeyDir.sync_dir/1)
  
      _ = File.rm(dek)
 -    remove_temps(subject_id)
+     synced = sync.(Path.dirname(dek))
  
-     if File.exists?(dek), do: {:error, :key_material_not_destroyed}, else: :ok
-   end
+     if File.exists?(dek) or synced != :ok, do: {:error, :key_material_not_destroyed}, else: :ok

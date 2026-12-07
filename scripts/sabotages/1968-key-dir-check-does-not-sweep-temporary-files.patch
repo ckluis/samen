@@ -5,14 +5,14 @@
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: a passing check removes temporary files older than ten minutes and keeps newer ones
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index 722cf075..8f84a08d 100644
+index 4e1fc849..3c6c9a0e 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
-@@ -95,7 +95,6 @@ defmodule Samen.Kms.KeyDir do
-          :ok <- check_subjects(real),
+@@ -100,7 +100,6 @@ defmodule Samen.Kms.KeyDir do
           :ok <- check_hard_links(real, opts),
-          :ok <- check_master(real, opts) do
--      sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
+          :ok <- check_master(real, opts),
+          {:ok, _finished} <- finish_erasures(real, opts) do
+-      sweep_stale_temps(real, System.os_time(:second))
        {:ok, real}
      end
    end

@@ -1,0 +1,20 @@
+# SABOTAGE: The start check leaves a key beside a tombstone in place.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a passing check removes the key and temporary files of every tombstoned subject, and says how many
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 4e1fc849..d2944f96 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -98,8 +98,7 @@ defmodule Samen.Kms.KeyDir do
+     with {:ok, real} <- check_directory(dir, opts),
+          :ok <- check_subjects(real),
+          :ok <- check_hard_links(real, opts),
+-         :ok <- check_master(real, opts),
+-         {:ok, _finished} <- finish_erasures(real, opts) do
++         :ok <- check_master(real, opts) do
+       sweep_stale_temps(real, System.os_time(:second))
+       {:ok, real}
+     end
