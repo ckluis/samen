@@ -234,6 +234,17 @@ production build reads. Cursors issued before an app sets the key stop working; 
 existing app sets it too: step A7 of the upgrade guide. A test over the demo's JSON:API `/contacts` route pins that a server-issued
 cursor pages, and that a changed cursor is refused with a 4xx.
 
+### Security: Ash 3.39.2, ash_sql 0.9.2 and yaml_elixir 2.13.0
+
+Every lockfile moves `ash` from 3.38.1 to 3.39.2, `ash_sql` from 0.8.9 to 0.9.2, `yaml_elixir` from 2.12.2 to 2.13.0 and `reactor` from
+1.0.7 to 1.0.8 (the release Ash 3.39 needs). The three packages carry upstream advisories published on 2026-12-03 to 2026-12-05: Ash
+EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-137446 and EEF-CVE-2026-140867 (fixed in 3.39.0, 3.39.1 and
+3.39.2), `ash_sql` EEF-CVE-2026-128360 (fixed in 0.9.1) and `yaml_elixir` EEF-CVE-2026-140436 (fixed in 2.13.0). `samen_core` states
+the floors `{:ash_sql, "~> 0.9 and >= 0.9.1"}` and `{:yaml_elixir, "~> 2.12 and >= 2.13.0"}`, so they reach every host and generated app;
+the exact Ash pin is `== 3.39.2` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates (and their golden
+files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the same releases with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Security: Ecto 3.14.3
 
 Every lockfile moves `ecto` from 3.14.2 to 3.14.3, the release that fixes CVE-2026-118391, and `telemetry` from 1.4.2 to 1.4.3
