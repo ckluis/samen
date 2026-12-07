@@ -445,6 +445,187 @@ defmodule Samen.KmsFileBackedWriteTest do
     end
   end
 
+  describe "FileBacked: an interrupted erasure is finished" do
+    # The state a creator's death leaves: the subject was erased while the creator waited, then the creator linked its
+    # key and stopped before it looked for a tombstone again.
+    defp stop_creator_after_link(s) do
+      killed = fn from, to ->
+        :ok = :file.make_link(from, to)
+        raise "stopped"
+      end
+
+      assert_raise RuntimeError, "stopped", fn ->
+        FileBacked.generate_subject_key(s,
+          before_create: fn _path ->
+            assert {:ok, _} = FileBacked.generate_subject_key(s)
+            assert {:ok, %{state: :shredded}} = FileBacked.shred(s)
+          end,
+          link: killed
+        )
+      end
+    end
+
+    test "a key linked beside a tombstone is removed when the store starts", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      other = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(other)
+      stop_creator_after_link(s)
+
+      assert File.exists?(dek(dir, s)) and File.exists?(tomb(dir, s))
+      assert FileBacked.key_material_present?(s) == true
+
+      # the next start of the store
+      assert :ok = FileBacked.finish_interrupted_erasures()
+
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == [s <> ".tombstone"]
+      assert FileBacked.key_material_present?(s) == false
+      assert {:error, :shredded} = FileBacked.unwrap(s)
+      # control: a subject without a tombstone keeps its key
+      assert {:ok, _} = FileBacked.unwrap(other)
+    end
+
+    test "initialising a store finishes the erasures a stopped shred left", %{parent: parent} do
+      dir = Path.join(parent, "restart#{System.unique_integer([:positive])}")
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+      :ok = FileBacked.init!()
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      assert_raise RuntimeError, "stop", fn ->
+        FileBacked.shred(s, after_tombstone: fn -> raise "stop" end)
+      end
+
+      assert File.exists?(dek(dir, s))
+      # a new runtime has not initialised this directory yet
+      :persistent_term.erase({FileBacked, :swept, dir})
+      :ok = FileBacked.init!()
+
+      refute File.exists?(dek(dir, s))
+      assert FileBacked.key_material_present?(s) == false
+    end
+
+    test "a key removal is followed by a directory sync, and a failed sync is not a destroyed key", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      me = self()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      sync = fn path ->
+        send(me, {:synced, path, File.exists?(dek(dir, s))})
+        {:error, :eio}
+      end
+
+      assert {:error, :key_material_not_destroyed} = FileBacked.shred(s, sync: sync)
+      assert_received {:synced, synced, false}
+      assert synced == subjects(dir)
+      # the tombstone is the record of erasure, and the next shred finishes the job
+      assert {:ok, %{state: :shredded, attestation_id: aid}} = FileBacked.attest(s)
+      assert {:ok, %{attestation_id: ^aid}} = FileBacked.shred(s)
+
+      # control: a sync that succeeds is a destroyed key
+      other = subj()
+      {:ok, _} = FileBacked.generate_subject_key(other)
+      assert {:ok, %{state: :shredded}} = FileBacked.shred(other, sync: fn _ -> :ok end)
+    end
+  end
+
+  describe "FileBacked: an unreadable or foreign key file is an unavailable store" do
+    test "a key file that vanished while it was read reports the erasure, or an unavailable store", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      other = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+      {:ok, _} = FileBacked.generate_subject_key(other)
+
+      # a shred completes between the look and the read
+      assert {:error, :shredded} =
+               FileBacked.generate_subject_key(s, before_read: fn -> assert {:ok, _} = FileBacked.shred(s) end)
+
+      # the key disappears with no tombstone: unavailable, and on the record
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :unavailable} =
+                   FileBacked.generate_subject_key(other, before_read: fn -> File.rm!(dek(dir, other)) end)
+        end)
+
+      assert log =~ subjects(dir)
+      refute log =~ other
+    end
+
+    test "a dangling symbolic link at the key name is refused, not followed and not retried", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      File.ln_s!(Path.join(dir, "nowhere"), dek(dir, s))
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :unavailable} = FileBacked.generate_subject_key(s)
+        end)
+
+      assert log =~ subjects(dir)
+      assert {:ok, %File.Stat{type: :symlink}} = File.lstat(dek(dir, s))
+      refute File.exists?(Path.join(dir, "nowhere"))
+      assert leftovers(dir, s) == [s <> ".dek"]
+
+      # a directory at the key name is refused the same way
+      d = subj()
+      File.mkdir!(dek(dir, d))
+      ExUnit.CaptureLog.capture_log(fn -> assert {:error, :unavailable} = FileBacked.generate_subject_key(d) end)
+    end
+
+    test "a key file that appears under a link at the moment of the link is not followed", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+
+      # another writer's name is taken by a link while this creator waits to write
+      result =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :unavailable} =
+                   FileBacked.generate_subject_key(s, before_create: fn _ -> File.ln_s!(Path.join(dir, "nowhere"), dek(dir, s)) end)
+        end)
+
+      assert result =~ subjects(dir)
+    end
+  end
+
+  describe "FileBacked: the sweep removes only the store's own temporary files" do
+    test "an operator's file named like a temporary file is kept, in both directories", %{parent: parent} do
+      dir = Path.join(parent, "own#{System.unique_integer([:positive])}")
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+      old = {{2020, 1, 1}, {0, 0, 0}}
+
+      ours = [
+        Path.join(dir, "master.key.0123456789abcdef.tmp"),
+        Path.join(dir, ".probe.0123456789abcdef.tmp"),
+        Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp"),
+        Path.join(subjects(dir), "a.tombstone.0123456789abcdef.tmp"),
+        Path.join(subjects(dir), ".probe.0123456789abcdef.tmp")
+      ]
+
+      foreign = [
+        Path.join(dir, "notes.tmp"),
+        Path.join(dir, "a.dek.0123456789abcdef.tmp"),
+        Path.join(subjects(dir), "notes.tmp"),
+        Path.join(subjects(dir), "master.key.0123456789abcdef.tmp"),
+        Path.join(subjects(dir), "a.dek.tmp"),
+        Path.join(subjects(dir), "a.dek.0123456789abcde.tmp")
+      ]
+
+      for f <- ours ++ foreign do
+        File.write!(f, "x")
+        File.touch!(f, old)
+      end
+
+      :ok = FileBacked.init!()
+
+      for f <- ours, do: refute(File.exists?(f), f)
+      for f <- foreign, do: assert(File.exists?(f), f)
+    end
+  end
+
   describe "FileBacked: a failed write is an unavailable store, not a crash" do
     test "a key that cannot be linked leaves nothing behind and reports the store path without the subject",
          %{parent: parent} do

@@ -24,6 +24,10 @@ defmodule Samen.Kms.KeyDir do
       second name (the key store writes every key and tombstone by linking a complete temporary file, so the key
       directory must be on a file system that supports hard links). The probe files (`.probe.<hex>.tmp`) are removed
       on every exit, and no reader of `subjects/` takes them for keys
+    * `:case_insensitive` — the probe file is not found again under its upper-cased name: the key directory is on a
+      case-sensitive file system (not judged on macOS, a development host)
+    * `:erasure_incomplete` — every erasure that stopped half way (a tombstone beside a key) is finished at start-up;
+      this refuses only when a removal or the directory sync fails
     * `:master_missing` — `master.key` exists
     * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_unreadable`, `:master_wrong_size` —
       `master.key` is a regular file of the app's user, mode 0600, readable, exactly 32 bytes
@@ -94,24 +98,33 @@ defmodule Samen.Kms.KeyDir do
     with {:ok, real} <- check_directory(dir, opts),
          :ok <- check_subjects(real),
          :ok <- check_hard_links(real, opts),
-         :ok <- check_master(real, opts) do
-      sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
+         :ok <- check_master(real, opts),
+         {:ok, _finished} <- finish_erasures(real, opts) do
+      sweep_stale_temps(real, System.os_time(:second))
       {:ok, real}
     end
   end
 
   @stale_tmp_seconds 600
+  @probe_temp ~r/\A\.probe\.[0-9a-f]{16}\.tmp\z/
+  @root_temp ~r/\Amaster\.key\.[0-9a-f]{16}\.tmp\z/
+  @subject_temp ~r/\A(.+)\.(dek|tombstone)\.[0-9a-f]{16}\.tmp\z/
 
   @doc """
-  Remove the temporary files (`*.tmp`) in `dirs` that are older than ten minutes: they belong to a writer or probe that
-  stopped. A newer one may belong to a live writer and is kept. `now` is the clock in seconds. A passing `check/2`
-  runs this over the key directory and `subjects/`.
+  Remove the store's own temporary files that are older than ten minutes: they belong to a writer or probe that
+  stopped. In the key directory those are `master.key.<16 hex>.tmp` and `.probe.<16 hex>.tmp`, in `subjects/`
+  `<id>.dek.<16 hex>.tmp`, `<id>.tombstone.<16 hex>.tmp` and the probe names; any other name, an operator's
+  `notes.tmp` included, stays. A newer file may belong to a live writer and is kept. `now` is the clock in seconds. A
+  passing `check/2` runs this over the key directory `real` and its `subjects/`.
   """
-  @spec sweep_stale_temps([String.t()], integer()) :: :ok
-  def sweep_stale_temps(dirs, now) do
+  @spec sweep_stale_temps(String.t(), integer()) :: :ok
+  def sweep_stale_temps(real, now) do
     cutoff = now - @stale_tmp_seconds
 
-    for dir <- dirs, {:ok, names} <- [File.ls(dir)], name <- names, String.ends_with?(name, ".tmp") do
+    for {dir, patterns} <- [{real, [@root_temp, @probe_temp]}, {Path.join(real, "subjects"), [@subject_temp, @probe_temp]}],
+        {:ok, names} <- [File.ls(dir)],
+        name <- names,
+        Enum.any?(patterns, &Regex.match?(&1, name)) do
       path = Path.join(dir, name)
 
       case File.stat(path, time: :posix) do
@@ -121,6 +134,94 @@ defmodule Samen.Kms.KeyDir do
     end
 
     :ok
+  end
+
+  @doc """
+  Finish every erasure that stopped half way. A tombstone is the record of erasure: for each `<id>.tombstone` in
+  `subjects/` this removes `<id>.dek` (a key linked beside the tombstone by a writer that was overtaken, or left by a
+  shred that stopped between the tombstone and the removal) and that subject's temporary files, then syncs the
+  directory. It logs one line with the number of erasures finished, never a subject id. A removal or sync that fails
+  is reported (`Samen.Observability.Failure`) and is `:erasure_incomplete`, naming the directory. Test seams: `:rm`
+  and `:sync`.
+  """
+  @spec finish_erasures(String.t(), keyword()) :: {:ok, non_neg_integer()} | {:error, :erasure_incomplete, String.t()}
+  def finish_erasures(real, opts \\ []) do
+    dir = Path.join(real, "subjects")
+    rm = opts[:rm] || (&File.rm/1)
+    sync = opts[:sync] || (&sync_dir/1)
+
+    case File.ls(dir) do
+      {:ok, names} ->
+        erased = for n <- names, String.ends_with?(n, ".tombstone"), into: MapSet.new(), do: String.replace_suffix(n, ".tombstone", "")
+        victims = for n <- names, id = interrupted_id(n, erased), id != nil, do: {id, n}
+
+        results = for {_id, name} <- victims, do: removal(rm.(Path.join(dir, name)))
+        failures = for {:error, reason} <- results, do: reason
+        finished = victims |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> length()
+
+        sync_result = if victims == [], do: :ok, else: sync.(dir)
+        failures = if match?({:error, _}, sync_result), do: [elem(sync_result, 1) | failures], else: failures
+
+        cond do
+          failures != [] ->
+            causes = failures |> Enum.map(&cause/1) |> Enum.uniq()
+            for c <- causes, do: Samen.Observability.Failure.report_write(:kms_finish_erasure, nil, c)
+            Logger.error("[Samen.Kms] could not finish interrupted erasures in #{dir} (#{Enum.join(causes, ", ")})")
+
+            refuse(
+              :erasure_incomplete,
+              "An erasure that stopped half way could not be finished in #{dir} (#{Enum.join(causes, ", ")}): " <>
+                "the key of an erased subject is still in subjects/. Fix the permissions or the storage and start again."
+            )
+
+          finished > 0 ->
+            Logger.warning("[Samen.Kms] finished #{finished} interrupted erasure(s) in #{dir}")
+            {:ok, finished}
+
+          true ->
+            {:ok, 0}
+        end
+
+      {:error, _} ->
+        {:ok, 0}
+    end
+  end
+
+  # The id of the erased subject a file of `subjects/` belongs to, when that file must not outlive the erasure.
+  defp interrupted_id(name, erased) do
+    cond do
+      String.ends_with?(name, ".dek") ->
+        id = String.replace_suffix(name, ".dek", "")
+        if MapSet.member?(erased, id), do: id
+
+      match = Regex.run(@subject_temp, name) ->
+        id = Enum.at(match, 1)
+        if MapSet.member?(erased, id), do: id
+
+      true ->
+        nil
+    end
+  end
+
+  defp removal(:ok), do: :ok
+  defp removal({:error, :enoent}), do: :ok
+  defp removal({:error, reason}), do: {:error, reason}
+
+  defp cause(reason) when is_atom(reason), do: reason
+  defp cause(_), do: :unknown
+
+  @doc false
+  @spec sync_dir(String.t()) :: :ok | {:error, term()}
+  def sync_dir(dir) do
+    case :file.open(String.to_charlist(dir), [:read, :directory]) do
+      {:ok, io} ->
+        result = :file.sync(io)
+        :file.close(io)
+        result
+
+      {:error, _} = error ->
+        error
+    end
   end
 
   @doc """
@@ -600,6 +701,7 @@ defmodule Samen.Kms.KeyDir do
           _ = :file.close(io)
 
           with :ok <- chmod_ok(chmod, dir),
+               :ok <- case_check(first, dir, opts),
                :ok <- link_ok(link.(String.to_charlist(first), String.to_charlist(second)), dir) do
             :ok
           end
@@ -610,6 +712,29 @@ defmodule Samen.Kms.KeyDir do
     after
       File.rm(first)
       File.rm(second)
+    end
+  end
+
+  # Keys are named by subject id: a file system that folds case would give "A" and "a" one file. The probe file is
+  # looked up again under its upper-cased name; a hit means the file system ignores case. A macOS host is a
+  # development machine and is not judged.
+  defp case_check(first, dir, opts) do
+    if (opts[:os] || :os.type()) == {:unix, :darwin} do
+      :ok
+    else
+      upper = Path.join(Path.dirname(first), String.upcase(Path.basename(first)))
+      lookup = opts[:lookup] || (&File.lstat/1)
+
+      case lookup.(upper) do
+        {:ok, _} ->
+          refuse(
+            :case_insensitive,
+            "#{dir} is on a case-insensitive file system: the key directory must be on a case-sensitive file system."
+          )
+
+        _ ->
+          :ok
+      end
     end
   end
 

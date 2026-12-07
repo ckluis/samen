@@ -1008,4 +1008,132 @@ defmodule Samen.KmsKeyDirTest do
       assert File.exists?(key)
     end
   end
+
+  describe "interrupted erasures" do
+    defp tombstoned(dir, id, opts \\ []) do
+      File.write!(Path.join(subjects(dir), id <> ".tombstone"), "{}")
+      if Keyword.get(opts, :key, true), do: put_dek(dir, id, File.read!(master_path(dir)))
+      File.write!(Path.join(subjects(dir), id <> ".dek.0123456789abcdef.tmp"), "x")
+      File.write!(Path.join(subjects(dir), id <> ".tombstone.0123456789abcdef.tmp"), "x")
+    end
+
+    test "a passing check removes the key and temporary files of every tombstoned subject, and says how many", %{parent: p} do
+      dir = prepared(p)
+      tombstoned(dir, "erased-one")
+      tombstoned(dir, "erased-two")
+      put_dek(dir, "alive", File.read!(master_path(dir)))
+      File.write!(Path.join(subjects(dir), "alive.dek.0123456789abcdef.tmp"), "x")
+
+      log = ExUnit.CaptureLog.capture_log(fn -> assert {:ok, _} = check(dir) end)
+
+      assert Enum.sort(File.ls!(subjects(dir))) ==
+               ["alive.dek", "alive.dek.0123456789abcdef.tmp", "erased-one.tombstone", "erased-two.tombstone"]
+
+      assert log =~ "finished 2 interrupted erasure(s)"
+      assert log =~ Path.basename(dir)
+      refute log =~ "erased-one"
+      refute log =~ "erased-two"
+
+      # a second check has nothing to finish, and says nothing
+      log2 = ExUnit.CaptureLog.capture_log(fn -> assert {:ok, _} = check(dir) end)
+      refute log2 =~ "interrupted erasure"
+    end
+
+    test "the removal is followed by a directory sync", %{parent: p} do
+      dir = prepared(p)
+      tombstoned(dir, "erased")
+      me = self()
+
+      sync = fn path ->
+        send(me, {:synced, path, File.exists?(Path.join(subjects(dir), "erased.dek"))})
+        :ok
+      end
+
+      assert {:ok, _} = check(dir, sync: sync)
+      assert_received {:synced, path, false}
+      assert Path.basename(path) == "subjects"
+    end
+
+    test "a removal that fails refuses the check, naming the directory and not the subject", %{parent: p} do
+      dir = prepared(p)
+      tombstoned(dir, "erased-secret-id")
+      rm = fn path -> if String.ends_with?(path, ".dek"), do: {:error, :eacces}, else: File.rm(path) end
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          message = assert_rule(check(dir, rm: rm), :erasure_incomplete)
+          assert message =~ Path.basename(dir)
+          assert message =~ "eacces"
+          refute message =~ "erased-secret-id"
+        end)
+
+      assert log =~ "eacces"
+      refute log =~ "erased-secret-id"
+      assert File.exists?(Path.join(subjects(dir), "erased-secret-id.dek"))
+
+      # control: the same directory is accepted once the removal works
+      assert {:ok, _} = check(dir)
+    end
+
+    test "a failed directory sync refuses the check", %{parent: p} do
+      dir = prepared(p)
+      tombstoned(dir, "erased")
+      ExUnit.CaptureLog.capture_log(fn -> assert_rule(check(dir, sync: fn _ -> {:error, :eio} end), :erasure_incomplete) end)
+    end
+  end
+
+  describe "case-sensitive file system" do
+    test "a key directory where the upper-cased probe name exists is refused, naming the directory", %{parent: p} do
+      dir = prepared(p)
+      me = self()
+
+      seen = fn path ->
+        send(me, {:looked_up, path})
+        {:ok, %File.Stat{}}
+      end
+
+      message = assert_rule(check(dir, os: {:unix, :linux}, lookup: seen), :case_insensitive)
+      assert message =~ Path.basename(dir)
+      assert message =~ "the key directory must be on a case-sensitive file system"
+      assert_received {:looked_up, looked}
+      assert Path.basename(looked) == String.upcase(Path.basename(looked))
+      assert String.starts_with?(Path.basename(looked), ".PROBE.")
+      assert File.ls!(subjects(dir)) == []
+
+      # control: when the upper-cased name is not there, the directory is accepted
+      assert {:ok, _} = check(dir, os: {:unix, :linux}, lookup: fn _ -> {:error, :enoent} end)
+    end
+
+    test "create_master_key runs the same probe and creates nothing when it refuses", %{parent: p} do
+      dir = prepared(p, master: false)
+      lookup = fn _ -> {:ok, %File.Stat{}} end
+      assert_rule(create(dir, os: {:unix, :linux}, lookup: lookup), :case_insensitive)
+      refute File.exists?(master_path(dir))
+      assert File.ls!(subjects(dir)) == []
+      assert :ok = create(dir, os: {:unix, :linux}, lookup: fn _ -> {:error, :enoent} end)
+    end
+
+    test "a development host (macOS) is not judged for case sensitivity", %{parent: p} do
+      dir = prepared(p)
+      assert {:ok, _} = check(dir, os: {:unix, :darwin}, lookup: fn _ -> {:ok, %File.Stat{}} end)
+    end
+  end
+
+  describe "the sweep of old temporary files" do
+    test "removes only names of the store's own temporary files", %{parent: p} do
+      dir = prepared(p)
+      old = {{2020, 1, 1}, {0, 0, 0}}
+      ours = [Path.join(dir, "master.key.0123456789abcdef.tmp"), Path.join(dir, ".probe.0123456789abcdef.tmp"), Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp")]
+      foreign = [Path.join(dir, "notes.tmp"), Path.join(subjects(dir), "notes.tmp"), Path.join(dir, "a.dek.0123456789abcdef.tmp")]
+
+      for f <- ours ++ foreign do
+        File.write!(f, "x")
+        File.touch!(f, old)
+      end
+
+      assert {:ok, _} = check(dir)
+      for f <- ours, do: refute(File.exists?(f), f)
+      for f <- foreign, do: assert(File.exists?(f), f)
+    end
+  end
 end

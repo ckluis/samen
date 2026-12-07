@@ -23,9 +23,12 @@ supports hard links, as local disks and standard block volumes do, and the start
 confirms it is gone; a later `shred/1` of a subject whose key file survived completes the removal and returns the attestation already
 recorded. The development key store gives its directory and `subjects/` mode 0700. `Samen.Kms.InMemory` follows the same two rules, and
 the `Samen.Kms` behaviour documents them. A subject id is a plain file name (no `/`, `\` or NUL, no leading dot, not ending in `.dek`,
-`.tombstone` or `.tmp`, at most 200 bytes); any other id is `{:error, :invalid_subject}` from every callback. Every adapter records the
-tombstone before it removes the key. Existing keys and subjects need no step; an existing deployment whose key directory is on a file
-system without hard links is refused at start and moves the directory (upgrade step A9).
+`.tombstone` or `.tmp`, at most 200 bytes); any other id is `{:error, :invalid_subject}` from every callback. The adapters that
+store keys (`FileBacked`, `InMemory`) record the tombstone before they remove the key, and this order is part of the adapter contract
+(`Samen.Kms`). A store that starts again finishes any erasure that stopped half way (a tombstone beside a key) and syncs the directory
+after every key removal. Existing keys and subjects need no step; an existing deployment whose key directory is on a file
+system without hard links, or on one that folds case (`case_insensitive`; macOS is not judged), is refused at start and moves the
+directory (upgrade step A9).
 
 ### Changed: the upgrade guide marks the steps a person does on the running deployment
 

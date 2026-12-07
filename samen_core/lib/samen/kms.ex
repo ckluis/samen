@@ -105,6 +105,8 @@ defmodule Samen.Kms do
   Destroy the subject's key. Every adapter takes the steps in one order: the positive tombstone first, then the
   removal of the wrapped key, then the check that it is gone. Live decryption is denied from the first step, and
   `key_material_present?/1` stays `true` until the removal, which the erasure checks read as "not erased yet".
+  The tombstone is the record of erasure: a store that starts again finishes any removal an interrupted shred (or a
+  writer overtaken by one) left pending, so a tombstone is never left beside a key across a restart.
   Shredding a subject that already has a tombstone finishes any removal still pending and returns the attestation
   recorded the first time (same id, same time). A subject without a key and without a tombstone is
   `{:error, :absent}`.
