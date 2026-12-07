@@ -1,0 +1,18 @@
+# SABOTAGE: A passing key-directory check leaves old temporary files in place.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a passing check removes temporary files older than ten minutes and keeps newer ones
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 722cf075..8f84a08d 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -95,7 +95,6 @@ defmodule Samen.Kms.KeyDir do
+          :ok <- check_subjects(real),
+          :ok <- check_hard_links(real, opts),
+          :ok <- check_master(real, opts) do
+-      sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
+       {:ok, real}
+     end
+   end
