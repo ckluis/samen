@@ -95,8 +95,32 @@ defmodule Samen.Kms.KeyDir do
          :ok <- check_subjects(real),
          :ok <- check_hard_links(real, opts),
          :ok <- check_master(real, opts) do
+      sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
       {:ok, real}
     end
+  end
+
+  @stale_tmp_seconds 600
+
+  @doc """
+  Remove the temporary files (`*.tmp`) in `dirs` that are older than ten minutes: they belong to a writer or probe that
+  stopped. A newer one may belong to a live writer and is kept. `now` is the clock in seconds. A passing `check/2`
+  runs this over the key directory and `subjects/`.
+  """
+  @spec sweep_stale_temps([String.t()], integer()) :: :ok
+  def sweep_stale_temps(dirs, now) do
+    cutoff = now - @stale_tmp_seconds
+
+    for dir <- dirs, {:ok, names} <- [File.ls(dir)], name <- names, String.ends_with?(name, ".tmp") do
+      path = Path.join(dir, name)
+
+      case File.stat(path, time: :posix) do
+        {:ok, %File.Stat{type: :regular, mtime: mtime}} when mtime < cutoff -> File.rm(path)
+        _ -> :ok
+      end
+    end
+
+    :ok
   end
 
   @doc """
@@ -393,8 +417,9 @@ defmodule Samen.Kms.KeyDir do
 
   defp list_subjects(path, %File.Stat{mode: mode}) do
     case File.ls(path) do
+      # temporary files of a stopped writer or probe are not files of an existing deployment
       {:ok, entries} ->
-        {:ok, entries}
+        {:ok, Enum.reject(entries, &String.ends_with?(&1, ".tmp"))}
 
       {:error, reason} ->
         refuse(:subjects_unreadable, "#{path} (mode #{format_mode(mode)}) cannot be listed: #{:file.format_error(reason)}.")
@@ -612,11 +637,8 @@ defmodule Samen.Kms.KeyDir do
     case File.lstat(path) do
       {:ok, %File.Stat{type: :directory} = stat} ->
         case list_subjects(path, stat) do
-          {:ok, entries} ->
-            if Enum.all?(entries, &String.ends_with?(&1, ".tmp")),
-              do: chmod_result(File.chmod(path, 0o700), path),
-              else: nonempty(real, stat)
-
+          {:ok, []} -> chmod_result(File.chmod(path, 0o700), path)
+          {:ok, _entries} -> nonempty(real, stat)
           {:error, _rule, _message} = refusal -> refusal
         end
 

@@ -60,8 +60,7 @@ defmodule Samen.Kms.FileBacked do
   @verified_key {__MODULE__, :verified_dir}
   @variable "SAMEN_KMS_KEY_DIR"
   @tmp_suffix ".tmp"
-  @stale_tmp_seconds 600
-
+  
   @doc """
   The absolute key directory.
 
@@ -104,7 +103,6 @@ defmodule Samen.Kms.FileBacked do
     case KeyDir.check(configured_key_dir(), opts) do
       {:ok, verified} ->
         :persistent_term.put(@verified_key, verified)
-        sweep_dirs([verified, Path.join(verified, "subjects")], System.os_time(:second))
         :ok
 
       error ->
@@ -170,20 +168,7 @@ defmodule Samen.Kms.FileBacked do
     sweep_dirs([dir, Path.join(dir, "subjects")], opts[:now] || System.os_time(:second))
   end
 
-  defp sweep_dirs(dirs, now) do
-    cutoff = now - @stale_tmp_seconds
-
-    for dir <- dirs, {:ok, names} <- [File.ls(dir)], name <- names, String.ends_with?(name, @tmp_suffix) do
-      path = Path.join(dir, name)
-
-      case File.stat(path, time: :posix) do
-        {:ok, %File.Stat{type: :regular, mtime: mtime}} when mtime < cutoff -> File.rm(path)
-        _ -> :ok
-      end
-    end
-
-    :ok
-  end
+  defp sweep_dirs(dirs, now), do: KeyDir.sweep_stale_temps(dirs, now)
 
   @doc """
   Simulate a key-store/KMS outage (RQ4). When `true`, all store reads resolve

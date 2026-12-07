@@ -989,5 +989,23 @@ defmodule Samen.KmsKeyDirTest do
       assert :ok = create(dir)
       assert {:ok, _} = check(dir)
     end
+
+    test "a passing check removes temporary files older than ten minutes and keeps newer ones", %{parent: p} do
+      dir = prepared(p)
+      old = Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp")
+      old_dir = Path.join(dir, "master.key.0123456789abcdef.tmp")
+      recent = Path.join(subjects(dir), "b.tombstone.0123456789abcdef.tmp")
+      key = Path.join(subjects(dir), "c.dek.keep")
+      for f <- [old, old_dir, recent, key], do: File.write!(f, "x")
+      File.touch!(old, {{2020, 1, 1}, {0, 0, 0}})
+      File.touch!(old_dir, {{2020, 1, 1}, {0, 0, 0}})
+
+      assert {:ok, _} = check(dir)
+
+      refute File.exists?(old)
+      refute File.exists?(old_dir)
+      assert File.exists?(recent)
+      assert File.exists?(key)
+    end
   end
 end
