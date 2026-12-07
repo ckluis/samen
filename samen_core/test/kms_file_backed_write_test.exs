@@ -545,7 +545,11 @@ defmodule Samen.KmsFileBackedWriteTest do
       assert {:ok, _} = FileBacked.generate_subject_key(keeper)
       assert {:ok, %{attestation_id: aid}} = FileBacked.shred(s)
 
-      assert {:error, :shredded} = FileBacked.generate_subject_key(s)
+      me = self()
+      refused = FileBacked.generate_subject_key(s, open: fn _path, _modes -> send(me, :opened) end)
+      assert {:error, :shredded} = refused
+      # the refusal comes before any file is written
+      refute_received :opened
 
       refute File.exists?(dek(dir, s))
       assert leftovers(dir, s) == [s <> ".tombstone"]
