@@ -234,7 +234,7 @@ defmodule Samen.Kms.FileBacked do
   `generate_subject_key/1` with options. A subject that already has a key gets the stored wrapped key back; a subject
   with a tombstone gets `{:error, :shredded}`; an id that is not a valid subject name gets `{:error,
   :invalid_subject}`; a store that cannot be written gets `{:error, :unavailable}` and a log line naming the
-  directory. Test seams: `:after_create` (the temporary file exists, still open to everyone its umask allows),
+  directory. Test seams: `:before_create` (called with the final path before any file is written), `:after_create` (the temporary file exists, still open to everyone its umask allows),
   `:after_open` (owner-only and empty), `:after_write` (written and synced, before the link), each called with the
   temporary file's path; `:open` and `:link` replace the file open and the hard link.
   """
@@ -295,6 +295,7 @@ defmodule Samen.Kms.FileBacked do
   defp put_new(path, bytes, opts) do
     tmp = "#{path}.#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}#{@tmp_suffix}"
     open = opts[:open] || (&:file.open/2)
+    if hook = opts[:before_create], do: hook.(path)
 
     case open.(String.to_charlist(tmp), [:write, :binary, :exclusive]) do
       {:ok, io} ->

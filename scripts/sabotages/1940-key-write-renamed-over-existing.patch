@@ -1,20 +1,19 @@
-# SABOTAGE: The key is moved onto its name instead of linked, so a second writer replaces the stored key, 
-#   and the concurrent creators of the blind-index subject end with different keys.
+# SABOTAGE: The key is moved onto its name instead of linked.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: 16 concurrent first calls for the blind-index subject all end with the same key
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index cbbd545e..894e588b 100644
+index 4ae19cd7..3450cb1b 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -242,7 +242,7 @@ defmodule Samen.Kms.FileBacked do
-           :ok = :file.sync(io)
-           :ok = :file.close(io)
-           if hook = opts[:after_write], do: hook.(tmp)
--          result = :file.make_link(String.to_charlist(tmp), String.to_charlist(path))
-+          result = :file.rename(String.to_charlist(tmp), String.to_charlist(path))
+@@ -320,7 +320,7 @@ defmodule Samen.Kms.FileBacked do
+          :ok <- :file.sync(io),
+          :ok <- :file.close(io),
+          _ = if(hook = opts[:after_write], do: hook.(tmp)) do
+-      case link.(String.to_charlist(tmp), String.to_charlist(path)) do
++      case :file.rename(String.to_charlist(tmp), String.to_charlist(path)) do
+         :ok ->
            sync_dir(Path.dirname(path))
-           result
-         after
+           :ok

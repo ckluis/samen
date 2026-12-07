@@ -6,15 +6,14 @@
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a second generate returns the stored key, and a different subject gets a different key
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index d0b9bb41..79483826 100644
+index 4ae19cd7..773ecb56 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -208,11 +208,9 @@ defmodule Samen.Kms.FileBacked do
+@@ -255,10 +255,9 @@ defmodule Samen.Kms.FileBacked do
          {:error, :shredded}
  
        File.exists?(dek_path(subject_id)) ->
--        File.read(dek_path(subject_id))
--        |> case do
+-        case File.read(dek_path(subject_id)) do
 -          {:ok, wrapped} -> {:ok, wrapped}
 -          {:error, _} -> {:error, :unavailable}
 -        end

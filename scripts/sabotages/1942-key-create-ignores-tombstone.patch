@@ -1,15 +1,15 @@
-# SABOTAGE: A subject with a tombstone is no longer refused, so generate creates a new key beside the 
-#   tombstone and the erased subject has key material again.
+# SABOTAGE: A subject with a tombstone is no longer refused before a file is written, so generate writes a 
+#   key file for an erased subject.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: generate after shred is refused and the key stays absent
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index d0b9bb41..1c9b9cdb 100644
+index 4ae19cd7..e022db58 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -204,9 +204,6 @@ defmodule Samen.Kms.FileBacked do
+@@ -251,9 +251,6 @@ defmodule Samen.Kms.FileBacked do
  
    defp create_or_read(subject_id, master, opts) do
      cond do
@@ -17,5 +17,5 @@ index d0b9bb41..1c9b9cdb 100644
 -        {:error, :shredded}
 -
        File.exists?(dek_path(subject_id)) ->
-         File.read(dek_path(subject_id))
-         |> case do
+         case File.read(dek_path(subject_id)) do
+           {:ok, wrapped} -> {:ok, wrapped}

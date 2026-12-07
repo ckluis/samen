@@ -360,6 +360,26 @@ defmodule Samen.KmsFileBackedWriteTest do
       assert File.read!(dek(dir, other)) == wrapped
     end
 
+    test "a creator that passed its tombstone check before an erasure removes the key it then links", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+
+      result =
+        FileBacked.generate_subject_key(s,
+          before_create: fn _path ->
+            # the creator has found no tombstone and is about to write; meanwhile the subject is keyed and erased
+            assert {:ok, _} = FileBacked.generate_subject_key(s)
+            assert {:ok, %{state: :shredded}} = FileBacked.shred(s)
+          end
+        )
+
+      assert {:error, :shredded} = result
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == [s <> ".tombstone"]
+      assert FileBacked.key_material_present?(s) == false
+      assert {:ok, %{state: :shredded}} = FileBacked.attest(s)
+    end
+
     test "a shred that finds the key already gone reports the erasure another shred recorded", %{parent: parent} do
       _ = new_store(parent)
       s = subj()
