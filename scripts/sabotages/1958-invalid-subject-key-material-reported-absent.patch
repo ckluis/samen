@@ -1,0 +1,19 @@
+# SABOTAGE: An id that names no file is reported as having no key material, so it reads as destroyed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_subject_id_test.exs
+# MUST_FAIL: every id form the rule refuses is invalid from every callback of both adapters, and nothing is written
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..1cee6589 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -490,7 +490,7 @@ defmodule Samen.Kms.FileBacked do
+   @impl true
+   def key_material_present?(subject_id) do
+     # An id that names no file is reported as present: it is never read as destroyed.
+-    if Samen.Kms.valid_subject?(subject_id), do: File.exists?(dek_path(subject_id)), else: true
++    if Samen.Kms.valid_subject?(subject_id), do: File.exists?(dek_path(subject_id)), else: false
+   end
+ 
+   @impl true

@@ -1,0 +1,20 @@
+# SABOTAGE: A subject id containing a path separator is accepted, so an id can name a file outside the 
+#   store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_subject_id_test.exs
+# MUST_FAIL: every id form the rule refuses is invalid from every callback of both adapters, and nothing is written
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index 0236a91f..c9937733 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -343,7 +343,7 @@ defmodule Samen.Kms do
+   @spec valid_subject?(term()) :: boolean()
+   def valid_subject?(subject_id) when is_binary(subject_id) do
+     byte_size(subject_id) in 1..@max_subject_bytes and String.valid?(subject_id) and
+-      not String.contains?(subject_id, ["/", "\\", <<0>>]) and not String.starts_with?(subject_id, ".") and
++      not String.contains?(subject_id, ["\\", <<0>>]) and not String.starts_with?(subject_id, ".") and
+       not String.ends_with?(subject_id, @store_suffixes)
+   end
+ 

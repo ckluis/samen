@@ -1,0 +1,20 @@
+# SABOTAGE: The shred cleanup matches a subject's temporary files by prefix, so it also removes the 
+#   temporary files of another subject.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: shred removes exactly the key and tombstone leftovers of its own subject
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..a20295d3 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -364,7 +364,7 @@ defmodule Samen.Kms.FileBacked do
+   # `<id>.tombstone.<16 hex>.tmp`): one listing, an exact name pattern.
+   defp remove_temps(subject_id) do
+     dir = Path.join(key_dir(), "subjects")
+-    pattern = Regex.compile!("\\A#{Regex.escape(subject_id)}\\.(dek|tombstone)\\.[0-9a-f]{16}\\.tmp\\z")
++    pattern = Regex.compile!("\\A#{Regex.escape(subject_id)}\\.(dek|tombstone)\\.")
+ 
+     case File.ls(dir) do
+       {:ok, names} ->

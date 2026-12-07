@@ -1,0 +1,29 @@
+# SABOTAGE: Shredding an erased subject again records a new attestation id and time instead of returning 
+#   the recorded one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_conformance_test.exs
+# MUST_FAIL: shredding an erased subject again returns the recorded attestation
+diff --git a/samen_core/lib/samen/kms/in_memory.ex b/samen_core/lib/samen/kms/in_memory.ex
+index 55060e3e..e4d2fcd5 100644
+--- a/samen_core/lib/samen/kms/in_memory.ex
++++ b/samen_core/lib/samen/kms/in_memory.ex
+@@ -107,17 +107,6 @@ defmodule Samen.Kms.InMemory do
+           {{:error, :absent}, state}
+ 
+         # Already shredded: the attestation recorded the first time (same id, same time).
+-        %{state: :shredded} = row ->
+-          {{:ok,
+-            %{
+-              subject_id: subject_id,
+-              state: :shredded,
+-              destroyed_at: row.destroyed_at,
+-              attestation_id: row.attestation_id,
+-              km_version: nil,
+-              checked_at: now
+-            }}, state}
+-
+         row ->
+           # Remove the wrapped DEK; keep a positive tombstone (ADR-001 §3).
+           # DEFENCE IN DEPTH (Gate-0 P2): the tombstone carries NO key material —

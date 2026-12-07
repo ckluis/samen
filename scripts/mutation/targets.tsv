@@ -97,4 +97,4 @@ samen_core/lib/samen/transformers/api_key_scope_policy.ex	demo	test/api_filter_a
 samen_web/lib/samen/web/tenant_gate.ex	samen_web	test/samen/web/tenant_gate_prod_default_test.exs
 samen_core/lib/samen/kms/key_dir.ex	samen_core	test/kms_key_dir_test.exs
 samen_core/lib/samen/kms/file_backed.ex	samen_core	test/kms_conformance_test.exs test/kms_file_backed_write_test.exs test/shred_key_material_test.exs
-samen_core/lib/samen/kms.ex	samen_core	test/kms_prod_guard_test.exs test/gen_deploy_bootability_test.exs
+samen_core/lib/samen/kms.ex	samen_core	test/kms_prod_guard_test.exs test/gen_deploy_bootability_test.exs test/kms_subject_id_test.exs

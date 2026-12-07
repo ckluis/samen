@@ -1,0 +1,19 @@
+# SABOTAGE: A creator whose temporary file was removed by an erasure that finished meanwhile reports an 
+#   unavailable store instead of the erasure.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a creator suspended before its link ends refused, and no key is left
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..4fc4e99a 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -268,7 +268,6 @@ defmodule Samen.Kms.FileBacked do
+           # Another writer created the key first: its key is the one.
+           {:error, :eexist} -> create_or_read(subject_id, master, opts)
+           # A shred that finished meanwhile removed this creator's temporary file: the subject is erased.
+-          {:error, {:write_failed, :enoent}} -> erased_or_failed(subject_id, dek_path(subject_id), :enoent)
+           {:error, {:write_failed, reason}} -> write_failed(dek_path(subject_id), reason)
+         end
+     end

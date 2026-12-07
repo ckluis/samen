@@ -1,0 +1,21 @@
+# SABOTAGE: Creating the master key does not probe for hard links, so a key is created on a file system 
+#   without them.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: create_master_key runs the same probe and creates nothing when it refuses
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 25955891..ef1778ff 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -108,8 +108,7 @@ defmodule Samen.Kms.KeyDir do
+   @spec create_master_key(term(), keyword()) :: :ok | {:error, rule(), String.t()}
+   def create_master_key(dir, opts \\ []) do
+     with {:ok, real} <- check_directory(dir, opts),
+-         :ok <- ensure_subjects(real),
+-         :ok <- check_hard_links(real, opts) do
++         :ok <- ensure_subjects(real) do
+       write_master(real, opts)
+     end
+   end

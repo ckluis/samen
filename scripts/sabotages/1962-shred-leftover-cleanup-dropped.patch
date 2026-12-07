@@ -1,0 +1,18 @@
+# SABOTAGE: Shred leaves the temporary files of the erased subject in place.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: the key material of an erased subject includes no leftover of its own
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..edeecc2f 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -482,7 +482,6 @@ defmodule Samen.Kms.FileBacked do
+     dek = dek_path(subject_id)
+ 
+     _ = File.rm(dek)
+-    remove_temps(subject_id)
+ 
+     if File.exists?(dek), do: {:error, :key_material_not_destroyed}, else: :ok
+   end

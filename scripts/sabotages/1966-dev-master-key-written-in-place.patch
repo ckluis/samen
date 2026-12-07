@@ -1,0 +1,23 @@
+# SABOTAGE: The development master key is written in place instead of linked from a complete temporary file.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: the master key is linked complete from a temporary file
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..cca50a35 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -142,7 +142,11 @@ defmodule Samen.Kms.FileBacked do
+       # Linked from a complete temporary file: an existing master key is never replaced, even by a concurrent first
+       # use, and no reader sees a short one.
+       if not File.exists?(master_path) do
+-        case put_new(master_path, Crypto.generate_dek(), opts) do
++        case (case File.write(master_path, Crypto.generate_dek(), [:binary, :exclusive]) do
++                :ok -> :ok
++                {:error, :eexist} -> {:error, :eexist}
++                {:error, r} -> {:error, {:write_failed, r}}
++              end) do
+           r when r in [:ok, {:error, :eexist}] -> :ok
+           {:error, {:write_failed, reason}} -> raise File.Error, reason: reason, action: "write", path: master_path
+         end
