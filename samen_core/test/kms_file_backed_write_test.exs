@@ -111,12 +111,15 @@ defmodule Samen.KmsFileBackedWriteTest do
         File.mkdir_p!(parent)
         dir = new_store(parent)
 
-        results = at_once(@creators, fn _ -> FileBacked.generate_subject_key("sys:bidx") end)
+        try do
+          results = at_once(@creators, fn _ -> FileBacked.generate_subject_key("sys:bidx") end)
 
-        assert [{:ok, stored}] = results |> Enum.uniq()
-        assert File.read!(dek(dir, "sys:bidx")) == stored
-        assert leftovers(dir, "sys:bidx") == ["sys:bidx.dek"]
-        File.rm_rf!(parent)
+          assert [{:ok, stored}] = results |> Enum.uniq()
+          assert File.read!(dek(dir, "sys:bidx")) == stored
+          assert leftovers(dir, "sys:bidx") == ["sys:bidx.dek"]
+        after
+          File.rm_rf!(parent)
+        end
       end
     end
 
@@ -141,6 +144,9 @@ defmodule Samen.KmsFileBackedWriteTest do
 
       assert_raise RuntimeError, "stop", fn ->
         FileBacked.generate_subject_key(s,
+          # the file is made permissive right after it is created, whatever the process umask is: the store
+          # must close it to the owner before the seam below and before any byte is written
+          after_create: fn tmp -> File.chmod!(tmp, 0o644) end,
           after_open: fn tmp ->
             send(me, {:tmp_empty, mode(tmp), File.stat!(tmp).size})
             raise "stop"
@@ -246,18 +252,30 @@ defmodule Samen.KmsFileBackedWriteTest do
       assert {:ok, _} = KeyDir.check(dir, opts)
     end
 
-    test "an old leftover is removed by the next create; a recent one is kept", %{parent: parent} do
-      dir = new_store(parent)
+    test "initialising a store removes old leftovers once; a recent one is kept; a later create sweeps nothing",
+         %{parent: parent} do
+      dir = Path.join(parent, "init#{System.unique_integer([:positive])}")
+      File.mkdir_p!(subjects(dir))
+      Application.put_env(:samen_core, :kms_key_dir, dir)
       old = Path.join(subjects(dir), "x.dek.1111111111111111.tmp")
+      old_master = Path.join(dir, "master.key.3333333333333333.tmp")
       recent = Path.join(subjects(dir), "y.tombstone.2222222222222222.tmp")
-      File.write!(old, "a")
-      File.write!(recent, "b")
+      for f <- [old, old_master, recent], do: File.write!(f, "a")
       File.touch!(old, {{2020, 1, 1}, {0, 0, 0}})
+      File.touch!(old_master, {{2020, 1, 1}, {0, 0, 0}})
 
-      assert {:ok, _} = FileBacked.generate_subject_key(subj())
+      :ok = FileBacked.init!()
 
       refute File.exists?(old)
+      refute File.exists?(old_master)
       assert File.exists?(recent)
+
+      # a leftover that turns old after initialisation is not looked for by the writes that follow
+      later = Path.join(subjects(dir), "z.dek.4444444444444444.tmp")
+      File.write!(later, "a")
+      File.touch!(later, {{2020, 1, 1}, {0, 0, 0}})
+      assert {:ok, _} = FileBacked.generate_subject_key(subj())
+      assert File.exists?(later)
     end
 
     test "a leftover is old once it is more than ten minutes behind the clock", %{parent: parent} do
@@ -270,11 +288,11 @@ defmodule Samen.KmsFileBackedWriteTest do
       File.touch!(edge, t)
       File.touch!(past, t)
 
-      assert {:ok, _} = FileBacked.generate_subject_key(subj(), now: t + 600)
+      assert :ok = FileBacked.sweep_stale_temps(now: t + 600)
       assert File.exists?(edge)
       assert File.exists?(past)
 
-      assert {:ok, _} = FileBacked.generate_subject_key(subj(), now: t + 601)
+      assert :ok = FileBacked.sweep_stale_temps(now: t + 601)
       refute File.exists?(edge)
       refute File.exists?(past)
     end
@@ -293,6 +311,228 @@ defmodule Samen.KmsFileBackedWriteTest do
 
       refute File.exists?(mine)
       assert File.exists?(theirs)
+    end
+
+    test "shred removes exactly the key and tombstone leftovers of its own subject", %{parent: parent} do
+      dir = new_store(parent)
+      assert {:ok, _} = FileBacked.generate_subject_key("a")
+      own_dek = Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp")
+      own_tomb = Path.join(subjects(dir), "a.tombstone.0123456789abcdef.tmp")
+      # the leftover of the subject named "a.dek.x" starts with the same letters
+      near = Path.join(subjects(dir), "a.dek.x.dek.0123456789abcdef.tmp")
+      short_tail = Path.join(subjects(dir), "a.dek.abc.tmp")
+      plain = Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp.keep")
+      for f <- [own_dek, own_tomb, near, short_tail, plain], do: File.write!(f, "wrapped?")
+
+      assert {:ok, %{state: :shredded}} = FileBacked.shred("a")
+
+      refute File.exists?(own_dek)
+      refute File.exists?(own_tomb)
+      assert File.exists?(near)
+      assert File.exists?(short_tail)
+      assert File.exists?(plain)
+    end
+  end
+
+  describe "FileBacked: a suspended creator or shred cannot undo an erasure" do
+    test "a creator suspended before its link ends refused, and no key is left", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+
+      result =
+        FileBacked.generate_subject_key(s,
+          after_write: fn _tmp ->
+            # while this creator waits, another creator keys the subject and the subject is erased
+            assert {:ok, _} = FileBacked.generate_subject_key(s)
+            assert {:ok, %{state: :shredded}} = FileBacked.shred(s)
+          end
+        )
+
+      assert {:error, :shredded} = result
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == [s <> ".tombstone"]
+      assert FileBacked.key_material_present?(s) == false
+      assert {:error, :shredded} = FileBacked.unwrap(s)
+
+      # control: a creator that is not overtaken by an erasure keeps its key
+      other = subj()
+      assert {:ok, wrapped} = FileBacked.generate_subject_key(other, after_write: fn _tmp -> :ok end)
+      assert File.read!(dek(dir, other)) == wrapped
+    end
+
+    test "a shred that finds the key already gone reports the erasure another shred recorded", %{parent: parent} do
+      _ = new_store(parent)
+      s = subj()
+      me = self()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      result =
+        FileBacked.shred(s,
+          after_tombstone_check: fn ->
+            assert {:ok, %{attestation_id: aid}} = FileBacked.shred(s)
+            send(me, {:winner, aid})
+          end
+        )
+
+      assert_received {:winner, aid}
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = result
+
+      # control: a subject that never had a key is still reported absent
+      assert {:error, :absent} = FileBacked.shred(subj(), after_tombstone_check: fn -> :ok end)
+    end
+
+    test "two shreds that both write the tombstone end with one recorded attestation", %{parent: parent} do
+      _ = new_store(parent)
+      s = subj()
+      me = self()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      result =
+        FileBacked.shred(s,
+          after_write: fn _tmp ->
+            # the second shred records its tombstone while the first waits to link its own
+            assert {:ok, %{attestation_id: aid}} = FileBacked.shred(s)
+            send(me, {:winner, aid})
+          end
+        )
+
+      assert_received {:winner, aid}
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = result
+      assert {:ok, %{attestation_id: ^aid}} = FileBacked.attest(s)
+    end
+  end
+
+  describe "FileBacked: a shred whose tombstone name is taken" do
+    test "returns the attestation already recorded and finishes the removal", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      result =
+        FileBacked.shred(s,
+          after_write: fn _tmp ->
+            # another shred records its tombstone, and stops before it removes the key
+            assert_raise RuntimeError, "stop", fn ->
+              FileBacked.shred(s, after_tombstone: fn -> raise "stop" end)
+            end
+          end
+        )
+
+      assert {:ok, %{attestation_id: aid}} = FileBacked.attest(s)
+      assert {:ok, %{state: :shredded, attestation_id: ^aid}} = result
+      refute File.exists?(dek(dir, s))
+      assert FileBacked.key_material_present?(s) == false
+    end
+  end
+
+  describe "FileBacked: a failed write is an unavailable store, not a crash" do
+    test "a key that cannot be linked leaves nothing behind and reports the store path without the subject",
+         %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      fail = fn _from, _to -> {:error, :enospc} end
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :unavailable} = FileBacked.generate_subject_key(s, link: fail)
+        end)
+
+      refute File.exists?(dek(dir, s))
+      assert leftovers(dir, s) == []
+      assert log =~ subjects(dir)
+      assert log =~ "enospc"
+      refute log =~ s
+
+      # control: the same call without the failure creates the key
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+    end
+
+    test "a tombstone that cannot be linked leaves the key and reports unavailable", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.shred(s, link: fn _from, _to -> {:error, :eio} end)
+      end)
+
+      assert File.exists?(dek(dir, s))
+      refute File.exists?(tomb(dir, s))
+      assert leftovers(dir, s) == [s <> ".dek"]
+      assert {:ok, %{state: :active}} = FileBacked.attest(s)
+    end
+
+    test "a temporary file that cannot be opened exclusively is a failed write", %{parent: parent} do
+      dir = new_store(parent)
+      s = subj()
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.generate_subject_key(s, open: fn _path, _modes -> {:error, :eacces} end)
+      end)
+
+      refute File.exists?(dek(dir, s))
+    end
+
+    test "the temporary file is opened exclusively", %{parent: parent} do
+      _ = new_store(parent)
+      me = self()
+
+      assert {:ok, _} =
+               FileBacked.generate_subject_key(subj(),
+                 open: fn path, modes ->
+                   send(me, {:modes, modes})
+                   :file.open(path, modes)
+                 end
+               )
+
+      assert_received {:modes, modes}
+      assert :exclusive in modes
+    end
+  end
+
+  describe "FileBacked: the development master key appears whole or not at all" do
+    test "the master key is linked complete from a temporary file", %{parent: parent} do
+      dir = Path.join(parent, "m#{System.unique_integer([:positive])}")
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+      master = Path.join(dir, "master.key")
+      me = self()
+
+      :ok =
+        FileBacked.init!(&Mix.env/0,
+          after_write: fn tmp ->
+            send(me, {:before_link, File.exists?(master), File.stat!(tmp).size, mode(tmp)})
+          end
+        )
+
+      assert_received {:before_link, false, 32, 0o600}
+      assert byte_size(File.read!(master)) == 32
+      assert mode(master) == 0o600
+
+      # an existing master key is never replaced
+      before = File.read!(master)
+      :ok = FileBacked.init!()
+      assert File.read!(master) == before
+    end
+
+    test "concurrent first uses of a new store never read an empty or short master key" do
+      for round <- 1..@rounds do
+        parent = Path.join(@base, "mast#{round}_#{System.unique_integer([:positive])}")
+        dir = Path.join(parent, "keys")
+        File.mkdir_p!(parent)
+        Application.put_env(:samen_core, :kms_key_dir, dir)
+
+        try do
+          sizes =
+            at_once(@creators, fn _ ->
+              :ok = FileBacked.init!()
+              byte_size(File.read!(Path.join(dir, "master.key")))
+            end)
+
+          assert Enum.uniq(sizes) == [32]
+        after
+          File.rm_rf!(parent)
+        end
+      end
     end
   end
 

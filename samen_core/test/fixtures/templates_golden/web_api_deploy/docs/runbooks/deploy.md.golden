@@ -186,7 +186,7 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
      - **Keep the file-backed key store in a directory you configure** (the supported single-instance
        store until a managed key store is wired). Select it in `config/runtime.exs`
        (`config :samen_core, :kms_adapter, Samen.Kms.FileBacked`) and set `SAMEN_KMS_KEY_DIR` to an
-       absolute path on durable storage: a mounted volume in a container, owned by the user the app runs
+       absolute path on durable storage that supports hard links: a mounted volume in a container, owned by the user the app runs
        as, mode `0700`. The app refuses to start until the directory is ready, and `master.key` is never
        recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
        erasure of a subject is complete when the backups that hold its key have expired.

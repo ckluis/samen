@@ -21,6 +21,7 @@ defmodule Samen.Kms.InMemory do
 
   @behaviour Samen.Kms
 
+  alias Samen.Kms
   alias Samen.Kms.Crypto
 
   use Agent
@@ -39,6 +40,10 @@ defmodule Samen.Kms.InMemory do
 
   @impl true
   def generate_subject_key(subject_id) do
+    with :ok <- Kms.check_subject(subject_id), do: do_generate_subject_key(subject_id)
+  end
+
+  defp do_generate_subject_key(subject_id) do
     ensure_started()
 
     Agent.get_and_update(__MODULE__, fn state ->
@@ -70,6 +75,10 @@ defmodule Samen.Kms.InMemory do
 
   @impl true
   def unwrap(subject_id) do
+    with :ok <- Kms.check_subject(subject_id), do: do_unwrap(subject_id)
+  end
+
+  defp do_unwrap(subject_id) do
     ensure_started()
 
     Agent.get(__MODULE__, fn state ->
@@ -83,6 +92,10 @@ defmodule Samen.Kms.InMemory do
 
   @impl true
   def shred(subject_id) do
+    with :ok <- Kms.check_subject(subject_id), do: do_shred(subject_id)
+  end
+
+  defp do_shred(subject_id) do
     ensure_started()
 
     Agent.get_and_update(__MODULE__, fn state ->
@@ -92,6 +105,18 @@ defmodule Samen.Kms.InMemory do
       case Map.get(state.store, subject_id) do
         nil ->
           {{:error, :absent}, state}
+
+        # Already shredded: the attestation recorded the first time (same id, same time).
+        %{state: :shredded} = row ->
+          {{:ok,
+            %{
+              subject_id: subject_id,
+              state: :shredded,
+              destroyed_at: row.destroyed_at,
+              attestation_id: row.attestation_id,
+              km_version: nil,
+              checked_at: now
+            }}, state}
 
         row ->
           # Remove the wrapped DEK; keep a positive tombstone (ADR-001 §3).
@@ -123,6 +148,10 @@ defmodule Samen.Kms.InMemory do
 
   @impl true
   def attest(subject_id) do
+    with :ok <- Kms.check_subject(subject_id), do: do_attest(subject_id)
+  end
+
+  defp do_attest(subject_id) do
     ensure_started()
     now = DateTime.utc_now()
 
@@ -150,6 +179,11 @@ defmodule Samen.Kms.InMemory do
 
   @impl true
   def key_material_present?(subject_id) do
+    # An id that names no entry is reported as present: it is never read as destroyed.
+    if Kms.valid_subject?(subject_id), do: do_key_material_present?(subject_id), else: true
+  end
+
+  defp do_key_material_present?(subject_id) do
     ensure_started()
 
     Agent.get(__MODULE__, fn state ->

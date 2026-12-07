@@ -914,4 +914,80 @@ defmodule Samen.KmsKeyDirTest do
       assert_raise RuntimeError, fn -> KeyDir.create_master_key!("rel") end
     end
   end
+
+  describe "hard links" do
+    test "a key directory on a file system without hard links is refused, naming the path and the requirement", %{parent: p} do
+      dir = prepared(p)
+      no_links = fn _from, _to -> {:error, :enotsup} end
+
+      message = assert_rule(check(dir, link: no_links), :no_hard_links)
+      assert message =~ Path.join(Path.basename(dir), "subjects")
+      assert message =~ "the key directory must be on a file system that supports hard links"
+      assert message =~ "enotsup"
+
+      # control: the same directory is accepted, and the probe leaves nothing in subjects/
+      assert {:ok, _} = check(dir)
+      assert File.ls!(subjects(dir)) == []
+    end
+
+    test "the probe leaves nothing behind when it refuses either", %{parent: p} do
+      dir = prepared(p)
+      assert_rule(check(dir, link: fn _from, _to -> {:error, :eperm} end), :no_hard_links)
+      assert File.ls!(subjects(dir)) == []
+    end
+
+    test "a probe file that cannot be created is refused as an unwritable subjects/", %{parent: p} do
+      dir = prepared(p)
+      message = assert_rule(check(dir, probe_open: fn _path, _modes -> {:error, :erofs} end), :subjects_not_writable)
+      assert message =~ Path.join(Path.basename(dir), "subjects")
+      assert File.ls!(subjects(dir)) == []
+      assert {:ok, _} = check(dir)
+    end
+
+    test "the probe links an exclusively created owner-only file to a second temporary name", %{parent: p} do
+      dir = prepared(p)
+      me = self()
+
+      link = fn from, to ->
+        send(me, {:link, from, to, mode(List.to_string(from)), File.stat!(List.to_string(from)).size})
+        :file.make_link(from, to)
+      end
+
+      open = fn path, modes ->
+        send(me, {:modes, modes})
+        :file.open(path, modes)
+      end
+
+      assert {:ok, _} = check(dir, link: link, probe_open: open)
+      assert_received {:modes, modes}
+      assert :exclusive in modes
+      assert_received {:link, from, to, 0o600, _size}
+      from = List.to_string(from)
+      to = List.to_string(to)
+      assert Path.dirname(from) == subjects(dir)
+      assert Path.dirname(to) == subjects(dir)
+      assert String.starts_with?(Path.basename(from), ".probe.") and String.ends_with?(from, ".tmp")
+      assert String.starts_with?(Path.basename(to), ".probe.") and String.ends_with?(to, ".tmp")
+      assert from != to
+    end
+
+    test "create_master_key runs the same probe and creates nothing when it refuses", %{parent: p} do
+      dir = prepared(p, master: false)
+      assert_rule(create(dir, link: fn _from, _to -> {:error, :enotsup} end), :no_hard_links)
+      refute File.exists?(master_path(dir))
+      assert File.ls!(subjects(dir)) == []
+
+      assert :ok = create(dir)
+      assert {:ok, _} = check(dir)
+    end
+
+    test "probe and writer leftovers are not wrapped keys: they do not block a first key and the sample ignores them", %{parent: p} do
+      dir = prepared(p, master: false)
+      File.write!(Path.join(subjects(dir), ".probe.00112233445566778899aabbccddeeff.tmp"), "x")
+      File.write!(Path.join(subjects(dir), "a.dek.0123456789abcdef.tmp"), "x")
+
+      assert :ok = create(dir)
+      assert {:ok, _} = check(dir)
+    end
+  end
 end

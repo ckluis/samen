@@ -22,7 +22,9 @@ defmodule Samen.Kms.FileBacked do
   (`<name>.<random>.tmp`, a name `list_active_subjects/0` and the key-directory check do not read), opened
   exclusively, set to mode 0600 before any byte is written, synced, and then hard-linked to its final name, which
   succeeds only while that name is free. A temporary file left by a writer that stopped is never read as a key; one
-  older than ten minutes is removed by the next write, and `shred/1` removes any belonging to the erased subject.
+  older than ten minutes is removed when the store is initialised (`init!/2`, the production readiness check), and
+  `shred/1` removes any belonging to the erased subject. The development master key is written the same way. A
+  subject id is a plain file name (`Samen.Kms.valid_subject?/1`); any other id is `{:error, :invalid_subject}`.
 
   ## The key directory
 
@@ -47,6 +49,8 @@ defmodule Samen.Kms.FileBacked do
   """
 
   @behaviour Samen.Kms
+
+  require Logger
 
   alias Samen.Kms.Crypto
   alias Samen.Kms.KeyDir
@@ -100,6 +104,7 @@ defmodule Samen.Kms.FileBacked do
     case KeyDir.check(configured_key_dir(), opts) do
       {:ok, verified} ->
         :persistent_term.put(@verified_key, verified)
+        sweep_dirs([verified, Path.join(verified, "subjects")], System.os_time(:second))
         :ok
 
       error ->
@@ -115,31 +120,69 @@ defmodule Samen.Kms.FileBacked do
   end
 
   @doc """
-  Initialize the key store (idempotent). Outside production it creates the directory and the development master key
-  when absent. In production it creates nothing.
+  Initialize the key store (idempotent). Outside production it creates the directory (mode 0700), `subjects/` (mode
+  0700) and the development master key when absent; the master key appears whole, owner-only, or not at all. The first
+  initialisation of a directory in this runtime also removes the temporary files older than ten minutes that a
+  stopped writer left (`sweep_stale_temps/1`). In production it creates nothing.
   """
-  @spec init!((-> atom())) :: :ok
-  def init!(env_reader \\ &Mix.env/0) do
+  @spec init!((-> atom()), keyword()) :: :ok
+  def init!(env_reader \\ &Mix.env/0, opts \\ []) do
     dir = key_dir(env_reader)
 
     if Samen.Kms.prod?(env_reader) do
       :ok
     else
-      File.mkdir_p!(Path.join(dir, "subjects"))
+      subjects = Path.join(dir, "subjects")
+      File.mkdir_p!(subjects)
       File.chmod!(dir, 0o700)
-      File.chmod!(Path.join(dir, "subjects"), 0o700)
+      File.chmod!(subjects, 0o700)
 
       master_path = Path.join(dir, "master.key")
 
-      # Exclusive create: an existing master key is never replaced, even by a concurrent first use.
-      case File.write(master_path, Crypto.generate_dek(), [:binary, :exclusive]) do
-        :ok -> File.chmod!(master_path, 0o600)
-        {:error, :eexist} -> :ok
-        {:error, reason} -> raise File.Error, reason: reason, action: "write", path: master_path
+      # Linked from a complete temporary file: an existing master key is never replaced, even by a concurrent first
+      # use, and no reader sees a short one.
+      if not File.exists?(master_path) do
+        case put_new(master_path, Crypto.generate_dek(), opts) do
+          r when r in [:ok, {:error, :eexist}] -> :ok
+          {:error, {:write_failed, reason}} -> raise File.Error, reason: reason, action: "write", path: master_path
+        end
+      end
+
+      swept = {__MODULE__, :swept, dir}
+
+      if not :persistent_term.get(swept, false) do
+        sweep_dirs([dir, subjects], opts[:now] || System.os_time(:second))
+        :persistent_term.put(swept, true)
       end
 
       :ok
     end
+  end
+
+  @doc """
+  Remove the temporary files (`*.tmp`) in the key directory and in `subjects/` that are older than ten minutes: they
+  belong to a writer that stopped. A newer one may belong to a live writer and is kept. Option `:now` is the clock in
+  seconds.
+  """
+  @spec sweep_stale_temps(keyword()) :: :ok
+  def sweep_stale_temps(opts \\ []) do
+    dir = key_dir()
+    sweep_dirs([dir, Path.join(dir, "subjects")], opts[:now] || System.os_time(:second))
+  end
+
+  defp sweep_dirs(dirs, now) do
+    cutoff = now - @stale_tmp_seconds
+
+    for dir <- dirs, {:ok, names} <- [File.ls(dir)], name <- names, String.ends_with?(name, @tmp_suffix) do
+      path = Path.join(dir, name)
+
+      case File.stat(path, time: :posix) do
+        {:ok, %File.Stat{type: :regular, mtime: mtime}} when mtime < cutoff -> File.rm(path)
+        _ -> :ok
+      end
+    end
+
+    :ok
   end
 
   @doc """
@@ -189,16 +232,20 @@ defmodule Samen.Kms.FileBacked do
 
   @doc """
   `generate_subject_key/1` with options. A subject that already has a key gets the stored wrapped key back; a subject
-  with a tombstone gets `{:error, :shredded}`. Test seams: `:after_open` is called with the path of the temporary
-  file once it is owner-only and still empty; `:after_write` once it is written and synced, before it is linked to
-  the key's name; `:now` is the clock, in seconds, that decides which leftovers are old.
+  with a tombstone gets `{:error, :shredded}`; an id that is not a valid subject name gets `{:error,
+  :invalid_subject}`; a store that cannot be written gets `{:error, :unavailable}` and a log line naming the
+  directory. Test seams: `:after_create` (the temporary file exists, still open to everyone its umask allows),
+  `:after_open` (owner-only and empty), `:after_write` (written and synced, before the link), each called with the
+  temporary file's path; `:open` and `:link` replace the file open and the hard link.
   """
   @spec generate_subject_key(String.t(), keyword()) :: {:ok, binary()} | {:error, term()}
   def generate_subject_key(subject_id, opts) do
-    init!()
+    with :ok <- Samen.Kms.check_subject(subject_id) do
+      init!()
 
-    with {:ok, master} <- master() do
-      create_or_read(subject_id, master, opts)
+      with {:ok, master} <- master() do
+        create_or_read(subject_id, master, opts)
+      end
     end
   end
 
@@ -208,8 +255,7 @@ defmodule Samen.Kms.FileBacked do
         {:error, :shredded}
 
       File.exists?(dek_path(subject_id)) ->
-        File.read(dek_path(subject_id))
-        |> case do
+        case File.read(dek_path(subject_id)) do
           {:ok, wrapped} -> {:ok, wrapped}
           {:error, _} -> {:error, :unavailable}
         end
@@ -218,40 +264,86 @@ defmodule Samen.Kms.FileBacked do
         wrapped = Crypto.wrap(master, Crypto.generate_dek())
 
         case put_new(dek_path(subject_id), wrapped, opts) do
-          :ok -> {:ok, wrapped}
+          :ok -> confirm_not_erased(subject_id, wrapped)
           # Another writer created the key first: its key is the one.
           {:error, :eexist} -> create_or_read(subject_id, master, opts)
-          {:error, reason} -> raise File.Error, reason: reason, action: "write", path: dek_path(subject_id)
+          # A shred that finished meanwhile removed this creator's temporary file: the subject is erased.
+          {:error, {:write_failed, :enoent}} -> erased_or_failed(subject_id, dek_path(subject_id), :enoent)
+          {:error, {:write_failed, reason}} -> write_failed(dek_path(subject_id), reason)
         end
     end
   end
 
-  # The one way a key or a tombstone reaches its name: written whole to a temporary file in the same directory
-  # (exclusive, owner-only before the first byte, synced), then hard-linked to `path`, which fails with `:eexist`
-  # while `path` exists. The temporary file is removed on every exit.
+  defp erased_or_failed(subject_id, path, reason) do
+    if File.exists?(tomb_path(subject_id)), do: {:error, :shredded}, else: write_failed(path, reason)
+  end
+
+  # A creator links its key, then looks for a tombstone; a shred links its tombstone, then removes the key: one of
+  # the two always sees the other, so an erased subject is left with no key.
+  defp confirm_not_erased(subject_id, wrapped) do
+    if File.exists?(tomb_path(subject_id)) do
+      with :ok <- destroy_key(subject_id), do: {:error, :shredded}
+    else
+      {:ok, wrapped}
+    end
+  end
+
+  # The one way a key, a tombstone or the development master key reaches its name: written whole to a temporary file
+  # in the same directory (exclusive, owner-only before the first byte, synced), then hard-linked to `path`, which
+  # fails with `:eexist` while `path` exists. The temporary file is removed on every exit. Returns `:ok`,
+  # `{:error, :eexist}` or `{:error, {:write_failed, posix}}`.
   defp put_new(path, bytes, opts) do
     tmp = "#{path}.#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}#{@tmp_suffix}"
-    sweep_stale_temps(Path.dirname(path), opts[:now] || System.os_time(:second))
+    open = opts[:open] || (&:file.open/2)
 
-    case :file.open(String.to_charlist(tmp), [:write, :binary, :exclusive]) do
+    case open.(String.to_charlist(tmp), [:write, :binary, :exclusive]) do
       {:ok, io} ->
         try do
-          :ok = File.chmod(tmp, 0o600)
-          if hook = opts[:after_open], do: hook.(tmp)
-          :ok = :file.write(io, bytes)
-          :ok = :file.sync(io)
-          :ok = :file.close(io)
-          if hook = opts[:after_write], do: hook.(tmp)
-          result = :file.make_link(String.to_charlist(tmp), String.to_charlist(path))
-          sync_dir(Path.dirname(path))
-          result
+          write_whole(io, tmp, path, bytes, opts)
         after
+          _ = :file.close(io)
           File.rm(tmp)
         end
 
       {:error, reason} ->
-        {:error, reason}
+        {:error, {:write_failed, reason}}
     end
+  end
+
+  defp write_whole(io, tmp, path, bytes, opts) do
+    link = opts[:link] || (&:file.make_link/2)
+    if hook = opts[:after_create], do: hook.(tmp)
+
+    with :ok <- File.chmod(tmp, 0o600),
+         _ = if(hook = opts[:after_open], do: hook.(tmp)),
+         :ok <- :file.write(io, bytes),
+         :ok <- :file.sync(io),
+         :ok <- :file.close(io),
+         _ = if(hook = opts[:after_write], do: hook.(tmp)) do
+      case link.(String.to_charlist(tmp), String.to_charlist(path)) do
+        :ok ->
+          sync_dir(Path.dirname(path))
+          :ok
+
+        {:error, :eexist} ->
+          {:error, :eexist}
+
+        {:error, reason} ->
+          {:error, {:write_failed, reason}}
+      end
+    else
+      {:error, reason} -> {:error, {:write_failed, reason}}
+    end
+  end
+
+  # A write that did not happen: the store is unavailable. The report names the directory and the cause, never the
+  # subject.
+  defp write_failed(path, reason) do
+    cause = if is_atom(reason), do: reason, else: :unknown
+
+    Logger.error("[Samen.Kms] key store write failed dir=#{Path.dirname(path)} cause=#{cause}")
+    Samen.Observability.Failure.report_write(:kms_key_write, nil, cause)
+    {:error, :unavailable}
   end
 
   # Make the new directory entry durable. Best effort: a file system that cannot sync a directory still holds the
@@ -267,38 +359,15 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
-  # A temporary file older than the longest a live write can take belongs to a writer that stopped.
-  defp sweep_stale_temps(dir, now) do
-    cutoff = now - @stale_tmp_seconds
-
-    case File.ls(dir) do
-      {:ok, names} ->
-        for name <- names, String.ends_with?(name, @tmp_suffix) do
-          path = Path.join(dir, name)
-
-          case File.stat(path, time: :posix) do
-            {:ok, %File.Stat{mtime: mtime}} when mtime < cutoff -> File.rm(path)
-            _ -> :ok
-          end
-        end
-
-        :ok
-
-      _ ->
-        :ok
-    end
-  end
-
+  # Remove the temporary files of this subject's key and tombstone (`<id>.dek.<16 hex>.tmp`,
+  # `<id>.tombstone.<16 hex>.tmp`): one listing, an exact name pattern.
   defp remove_temps(subject_id) do
     dir = Path.join(key_dir(), "subjects")
-    prefix = "#{subject_id}.dek."
+    pattern = Regex.compile!("\\A#{Regex.escape(subject_id)}\\.(dek|tombstone)\\.[0-9a-f]{16}\\.tmp\\z")
 
     case File.ls(dir) do
       {:ok, names} ->
-        for name <- names, String.starts_with?(name, prefix), String.ends_with?(name, @tmp_suffix) do
-          File.rm(Path.join(dir, name))
-        end
-
+        for name <- names, Regex.match?(pattern, name), do: File.rm(Path.join(dir, name))
         :ok
 
       _ ->
@@ -309,6 +378,9 @@ defmodule Samen.Kms.FileBacked do
   @impl true
   def unwrap(subject_id) do
     cond do
+      Samen.Kms.check_subject(subject_id) != :ok ->
+        {:error, :invalid_subject}
+
       outage?() ->
         {:error, :unavailable}
 
@@ -335,59 +407,76 @@ defmodule Samen.Kms.FileBacked do
   def shred(subject_id), do: shred(subject_id, [])
 
   @doc """
-  `shred/1` with options (test seams): `:after_write` is called with the path of the temporary tombstone file before
-  it is linked; `:after_tombstone` is called once the tombstone is in place and before the key is removed.
+  `shred/1` with options. Test seams: `:after_tombstone_check` is called once no tombstone has been found, before the
+  key is looked for; `:after_write` (and `:after_create`, `:after_open`, `:open`, `:link`, as for
+  `generate_subject_key/2`) concern the temporary tombstone file; `:after_tombstone` is called once the tombstone is
+  in place and before the key is removed.
   """
   @spec shred(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
   def shred(subject_id, opts) do
-    init!()
-    now = DateTime.utc_now()
-    attestation_id = "file-" <> (:crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower))
+    with :ok <- Samen.Kms.check_subject(subject_id) do
+      init!()
+      now = DateTime.utc_now()
 
-    dek = dek_path(subject_id)
-    tomb = tomb_path(subject_id)
-
-    cond do
       # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
       # already recorded.
-      File.exists?(tomb) ->
-        with :ok <- destroy_key(subject_id) do
-          {:ok, Map.put(read_tombstone!(subject_id), :checked_at, now)}
+      if File.exists?(tomb_path(subject_id)) do
+        finish_shred(subject_id, now)
+      else
+        if hook = opts[:after_tombstone_check], do: hook.()
+
+        cond do
+          File.exists?(dek_path(subject_id)) -> shred_live(subject_id, now, opts)
+          # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
+          File.exists?(tomb_path(subject_id)) -> finish_shred(subject_id, now)
+          true -> {:error, :absent}
         end
-
-      not File.exists?(dek) ->
-        {:error, :absent}
-
-      true ->
-        # 1. The positive tombstone first: from here on the subject is erased, whatever happens next.
-        attestation = %{
-          subject_id: subject_id,
-          state: :shredded,
-          destroyed_at: DateTime.to_iso8601(now),
-          attestation_id: attestation_id,
-          km_version: nil
-        }
-
-        case put_new(tomb, Jason.encode!(attestation), opts) do
-          :ok ->
-            if hook = opts[:after_tombstone], do: hook.()
-
-            # 2. Destroy the ONLY wrapped copy of the DEK. Final: no PITR here.
-            with :ok <- destroy_key(subject_id) do
-              {:ok, to_attestation(attestation, now)}
-            end
-
-          # Another shred recorded the tombstone first: its attestation is the one.
-          {:error, :eexist} ->
-            shred(subject_id, opts)
-
-          {:error, reason} ->
-            raise File.Error, reason: reason, action: "write", path: tomb
-        end
+      end
     end
   end
 
-  # Remove the wrapped key (and any temporary file of this subject's key), then confirm it is gone.
+  defp finish_shred(subject_id, now) do
+    with :ok <- destroy_key(subject_id) do
+      {:ok, Map.put(read_tombstone!(subject_id), :checked_at, now)}
+    end
+  end
+
+  defp shred_live(subject_id, now, opts) do
+    attestation_id = "file-" <> (:crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower))
+    tomb = tomb_path(subject_id)
+
+    # 1. The positive tombstone first: from here on the subject is erased, whatever happens next.
+    attestation = %{
+      subject_id: subject_id,
+      state: :shredded,
+      destroyed_at: DateTime.to_iso8601(now),
+      attestation_id: attestation_id,
+      km_version: nil
+    }
+
+    case put_new(tomb, Jason.encode!(attestation), opts) do
+      :ok ->
+        if hook = opts[:after_tombstone], do: hook.()
+
+        # 2. Destroy the ONLY wrapped copy of the DEK. Final: no PITR here.
+        with :ok <- destroy_key(subject_id) do
+          {:ok, to_attestation(attestation, now)}
+        end
+
+      # Another shred recorded the tombstone first: its attestation is the one.
+      {:error, :eexist} ->
+        finish_shred(subject_id, now)
+
+      # Another shred finished meanwhile and removed this one's temporary file: its attestation is the one.
+      {:error, {:write_failed, :enoent}} ->
+        if File.exists?(tomb), do: finish_shred(subject_id, now), else: write_failed(tomb, :enoent)
+
+      {:error, {:write_failed, reason}} ->
+        write_failed(tomb, reason)
+    end
+  end
+
+  # Remove the wrapped key (and any temporary file of this subject), then confirm it is gone.
   defp destroy_key(subject_id) do
     dek = dek_path(subject_id)
 
@@ -399,11 +488,16 @@ defmodule Samen.Kms.FileBacked do
 
   @impl true
   def key_material_present?(subject_id) do
-    File.exists?(dek_path(subject_id))
+    # An id that names no file is reported as present: it is never read as destroyed.
+    if Samen.Kms.valid_subject?(subject_id), do: File.exists?(dek_path(subject_id)), else: true
   end
 
   @impl true
   def attest(subject_id) do
+    with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id)
+  end
+
+  defp do_attest(subject_id) do
     now = DateTime.utc_now()
 
     att =

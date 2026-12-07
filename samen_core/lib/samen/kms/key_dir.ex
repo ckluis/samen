@@ -20,6 +20,10 @@ defmodule Samen.Kms.KeyDir do
     * `:ephemeral_mount` — the directory is not on tmpfs, ramfs, overlay or aufs storage (Linux, from the mount table)
     * `:subjects_missing` / `:subjects_too_open` / `:subjects_not_accessible` / `:subjects_unreadable` — `subjects/` is
       a directory (not a link), mode 0700, and can be listed
+    * `:subjects_not_writable` / `:no_hard_links` — a probe file can be created in `subjects/` and hard-linked to a
+      second name (the key store writes every key and tombstone by linking a complete temporary file, so the key
+      directory must be on a file system that supports hard links). The probe files (`.probe.<hex>.tmp`) are removed
+      on every exit, and no reader of `subjects/` takes them for keys
     * `:master_missing` — `master.key` exists
     * `:master_not_regular`, `:master_wrong_owner`, `:master_too_open`, `:master_unreadable`, `:master_wrong_size` —
       `master.key` is a regular file of the app's user, mode 0600, readable, exactly 32 bytes
@@ -89,6 +93,7 @@ defmodule Samen.Kms.KeyDir do
   def check(dir, opts \\ []) do
     with {:ok, real} <- check_directory(dir, opts),
          :ok <- check_subjects(real),
+         :ok <- check_hard_links(real, opts),
          :ok <- check_master(real, opts) do
       {:ok, real}
     end
@@ -103,7 +108,8 @@ defmodule Samen.Kms.KeyDir do
   @spec create_master_key(term(), keyword()) :: :ok | {:error, rule(), String.t()}
   def create_master_key(dir, opts \\ []) do
     with {:ok, real} <- check_directory(dir, opts),
-         :ok <- ensure_subjects(real) do
+         :ok <- ensure_subjects(real),
+         :ok <- check_hard_links(real, opts) do
       write_master(real, opts)
     end
   end
@@ -549,6 +555,55 @@ defmodule Samen.Kms.KeyDir do
     )
   end
 
+  # --- hard links ---------------------------------------------------------------------------
+
+  # The key store links a complete temporary file to its final name. A probe proves the file system allows it: it
+  # creates `.probe.<hex>.tmp` exclusively (mode 0600), links it to a second `.probe.<hex>.tmp` and removes both on
+  # every exit.
+  defp check_hard_links(real, opts) do
+    dir = Path.join(real, "subjects")
+    name = fn -> Path.join(dir, ".probe.#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}.tmp") end
+    first = name.()
+    second = name.()
+    open = opts[:probe_open] || (&:file.open/2)
+    link = opts[:link] || (&:file.make_link/2)
+
+    try do
+      case open.(String.to_charlist(first), [:write, :binary, :exclusive]) do
+        {:ok, io} ->
+          chmod = File.chmod(first, 0o600)
+          _ = :file.close(io)
+
+          with :ok <- chmod_ok(chmod, dir),
+               :ok <- link_ok(link.(String.to_charlist(first), String.to_charlist(second)), dir) do
+            :ok
+          end
+
+        {:error, reason} ->
+          not_writable(dir, reason)
+      end
+    after
+      File.rm(first)
+      File.rm(second)
+    end
+  end
+
+  defp chmod_ok(:ok, _dir), do: :ok
+  defp chmod_ok({:error, reason}, dir), do: not_writable(dir, reason)
+
+  defp link_ok(:ok, _dir), do: :ok
+
+  defp link_ok({:error, reason}, dir) do
+    refuse(
+      :no_hard_links,
+      "#{dir} is on a file system that does not support hard links (#{reason}: #{:file.format_error(reason)}): " <>
+        "the key directory must be on a file system that supports hard links."
+    )
+  end
+
+  defp not_writable(dir, reason),
+    do: refuse(:subjects_not_writable, "A file cannot be created in #{dir} (#{reason}: #{:file.format_error(reason)}).")
+
   # --- creation -----------------------------------------------------------------------------
 
   defp ensure_subjects(real) do
@@ -557,8 +612,11 @@ defmodule Samen.Kms.KeyDir do
     case File.lstat(path) do
       {:ok, %File.Stat{type: :directory} = stat} ->
         case list_subjects(path, stat) do
-          {:ok, []} -> chmod_result(File.chmod(path, 0o700), path)
-          {:ok, _entries} -> nonempty(real, stat)
+          {:ok, entries} ->
+            if Enum.all?(entries, &String.ends_with?(&1, ".tmp")),
+              do: chmod_result(File.chmod(path, 0o700), path),
+              else: nonempty(real, stat)
+
           {:error, _rule, _message} = refusal -> refusal
         end
 

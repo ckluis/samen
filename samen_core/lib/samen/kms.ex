@@ -21,7 +21,7 @@ defmodule Samen.Kms do
   `DEK_S` is never persisted in the clear anywhere: only (a) wrapped, in the
   external store, and (b) transiently in memory during an active decrypt.
 
-  `shred/1` records the tombstone and removes the only wrapped copy. Because the
+  `shred/1` records the tombstone, then removes the only wrapped copy, then confirms it is gone. Because the
   store is outside PITR, there is no historical snapshot to restore it from.
 
   ## Available adapters
@@ -97,10 +97,24 @@ defmodule Samen.Kms do
   has a key gets the stored wrapped key back, and concurrent first calls for one subject all end with the same
   key), and an erased subject never gets a new key (`{:error, :shredded}` for a subject with a tombstone).
   """
-  @callback generate_subject_key(subject_id) :: {:ok, wrapped :: ciphertext} | {:error, :shredded | term}
+  @callback generate_subject_key(subject_id) :: {:ok, wrapped :: ciphertext} | {:error, :shredded | :invalid_subject | term}
   @callback unwrap(subject_id) :: {:ok, dek :: plaintext} | {:error, :shredded | :unavailable | term}
 
   # --- crypto-shred (destruction) ---
+  @doc """
+  Destroy the subject's key. Every adapter takes the steps in one order: the positive tombstone first, then the
+  removal of the wrapped key, then the check that it is gone. Live decryption is denied from the first step, and
+  `key_material_present?/1` stays `true` until the removal, which the erasure checks read as "not erased yet".
+  Shredding a subject that already has a tombstone finishes any removal still pending and returns the attestation
+  recorded the first time (same id, same time). A subject without a key and without a tombstone is
+  `{:error, :absent}`.
+
+  The erasure and the destruction oracle rely on exactly these facts: a `:shredded` attestation is a recorded
+  tombstone, never the mere absence of a key; after a successful `shred/1`, `key_material_present?/1` is `false`;
+  an erased subject is never given a key again; and an id that is not a valid subject name
+  (`Samen.Kms.valid_subject?/1`) is `{:error, :invalid_subject}` from every callback, with
+  `key_material_present?/1` answering `true` for it (fail closed: it is never read as destroyed).
+  """
   @callback shred(subject_id) :: {:ok, attestation} | {:error, term}
 
   # --- attestation (oracle check 3) ---
@@ -277,6 +291,8 @@ defmodule Samen.Kms do
            g. list_active_subjects/0 (the oracle wrong-key probe) wired or documented.
            h. generate_subject_key/1 creates a key once and never replaces it.
            i. generate_subject_key/1 returns {:error, :shredded} for a subject with a tombstone.
+           j. shred/1 writes the tombstone first, then deletes the key, then confirms it is gone.
+           k. every callback returns {:error, :invalid_subject} for an id Samen.Kms.valid_subject?/1 refuses.
 
       2. OR select the file-backed keystore and keep its master key in a directory you configure:
            config :samen_core, :kms_adapter, Samen.Kms.FileBacked
@@ -314,6 +330,28 @@ defmodule Samen.Kms do
   end
 
   defp skeleton_adapter?(_), do: false
+
+  @max_subject_bytes 200
+  @store_suffixes [".dek", ".tombstone", ".tmp"]
+
+  @doc """
+  Whether `subject_id` is a plain name a key store can hold: a non-empty text of at most #{@max_subject_bytes} bytes,
+  without `/`, `\\` or a NUL byte, without a leading dot, and not ending in the store's own file suffixes
+  (`#{Enum.join(@store_suffixes, "`, `")}`). Every adapter applies the same rule, because the file-backed store uses
+  the id as a file name.
+  """
+  @spec valid_subject?(term()) :: boolean()
+  def valid_subject?(subject_id) when is_binary(subject_id) do
+    byte_size(subject_id) in 1..@max_subject_bytes and String.valid?(subject_id) and
+      not String.contains?(subject_id, ["/", "\\", <<0>>]) and not String.starts_with?(subject_id, ".") and
+      not String.ends_with?(subject_id, @store_suffixes)
+  end
+
+  def valid_subject?(_), do: false
+
+  @doc "`:ok` for a valid subject id, else `{:error, :invalid_subject}` (see `valid_subject?/1`)."
+  @spec check_subject(term()) :: :ok | {:error, :invalid_subject}
+  def check_subject(subject_id), do: if(valid_subject?(subject_id), do: :ok, else: {:error, :invalid_subject})
 
   # ADR-035 §4.1 — the reserved synthetic subject set. "sys:bidx" is the blind-index
   # HMAC purpose key (Samen.Auth.BlindIndex). Adding a future FIXED reserved subject
@@ -354,12 +392,14 @@ defmodule Samen.Kms do
   `Samen.Vault.shred/1` and `Samen.Erasure.shred/2` both ride this chokepoint (they no
   longer call `adapter().shred/1` directly) — this is the ONE place the refusal lives.
   """
-  @spec shred(subject_id) :: {:ok, attestation} | {:error, :reserved_subject | term}
+  @spec shred(subject_id) :: {:ok, attestation} | {:error, :reserved_subject | :invalid_subject | term}
   def shred(subject_id) do
-    if reserved_subject?(subject_id) do
-      {:error, :reserved_subject}
-    else
-      adapter().shred(subject_id)
+    with :ok <- check_subject(subject_id) do
+      if reserved_subject?(subject_id) do
+        {:error, :reserved_subject}
+      else
+        adapter().shred(subject_id)
+      end
     end
   end
 end
