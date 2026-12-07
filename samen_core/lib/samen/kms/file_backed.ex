@@ -298,8 +298,7 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
-  defp unavailable(path, reason) do
-    cause = if is_atom(reason), do: reason, else: :unknown
+  defp unavailable(path, cause) when is_atom(cause) do
     Logger.error("[Samen.Kms] key store unavailable dir=#{Path.dirname(path)} cause=#{cause}")
     Samen.Observability.Failure.report(:kms_key_read, nil, cause)
     {:error, :unavailable}
