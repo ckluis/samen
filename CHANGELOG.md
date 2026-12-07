@@ -63,7 +63,7 @@ issued before the change end and users sign in again.
 
 Lists sort and filter by fields stored in clear; vault-routed fields appear in responses but are never sort or filter keys.
 Every `pii_attribute` is now `sortable?: false` and `filterable?: false`, so Ash refuses it as a sort key (`Ash.Query.sort/2`,
-`sort_input/2`, `distinct/2`, a relationship-path or expression sort) and as a filter key (`filter/2`, `filter_input/2`, a
+`sort_input/2`, `distinct/2`, a relationship-path sort) and as a filter key (`filter/2`, `filter_input/2`, a
 relationship path). On the API a request that names one in `?sort=` answers `400` with `code: "invalid_sort"` and a fixed message
 that names neither the field nor the value.
 
@@ -244,6 +244,9 @@ the floors `{:ash_sql, "~> 0.9 and >= 0.9.1"}` and `{:yaml_elixir, "~> 2.12 and 
 the exact Ash pin is `== 3.39.2` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates (and their golden
 files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the same releases with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
+Ash 3.39 checks the sorts a request supplies and the fields a sort names; an expression sort written in host code
+(`Ash.Sort.expr_sort/2`) is the host's own. Requests, field-name sorts and filters keep refusing a vault-routed field (step D19).
 
 ### Security: Ecto 3.14.3
 

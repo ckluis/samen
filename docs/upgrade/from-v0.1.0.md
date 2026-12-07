@@ -1120,9 +1120,12 @@ filter is made. What changes for your app:
 
 - A request that names a vault-routed field as a sort key (`?sort=<field>`) answers `400` with `code: "invalid_sort"` and
   `source.parameter: "sort"`. The answer is fixed text that names neither the field nor the value. A field stored in clear is unchanged.
-- In host code, `Ash.Query.sort/2`, `sort_input/2`, `distinct/2`, `Ash.Query.filter/2`, `filter_input/2`, a relationship-path sort or filter and
-  an expression sort or filter on a vault-routed attribute return an error (`invalid_filter` is the name `filter_input` errors carry when
+- In host code, `Ash.Query.sort/2`, `sort_input/2`, `distinct/2`, `Ash.Query.filter/2`, `filter_input/2` and a relationship-path sort or filter
+  that name a vault-routed attribute return an error (`invalid_filter` is the name `filter_input` errors carry when
   they are shown through JSON:API). Sort and filter on a field stored in clear instead.
+- An expression sort written in host code (`Ash.Sort.expr_sort/2`) is the host's own: Ash 3.39 checks the sorts a request supplies and
+  the fields a sort names. Write expression sorts over fields stored in clear; a vault-routed field holds an opaque token, so it carries
+  no order.
 - API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
   `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
   it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
