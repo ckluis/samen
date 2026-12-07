@@ -6,7 +6,7 @@
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: a key directory on a file system without hard links is refused, naming the path and the requirement
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index 25955891..f1826cad 100644
+index 722cf075..c2871a4a 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
 @@ -93,7 +93,6 @@ defmodule Samen.Kms.KeyDir do
@@ -15,5 +15,5 @@ index 25955891..f1826cad 100644
           :ok <- check_subjects(real),
 -         :ok <- check_hard_links(real, opts),
           :ok <- check_master(real, opts) do
+       sweep_stale_temps([real, Path.join(real, "subjects")], System.os_time(:second))
        {:ok, real}
-     end
