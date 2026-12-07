@@ -80,7 +80,7 @@ defmodule SamenCore.MixProject do
     [
       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
-      {:ash, "== 3.38.1"},
+      {:ash, "== 3.39.2"},
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
       {:ecto_sql, "== 3.14.0"},
@@ -112,17 +112,18 @@ defmodule SamenCore.MixProject do
       {:ash_json_api, "~> 1.7", optional: true},
       {:phoenix, "~> 1.8.9 and >= 1.8.17", optional: true},
       # Floors for three packages Samen reaches only through AshPostgres, Postgrex/Ecto SQL and Plug: those allow releases that carry a
-      # security advisory (db_connection below 2.10.3, plug_crypto below 2.2.1) or are retired (ash_sql 0.8.3 to 0.8.5). samen_core is a
+      # security advisory (db_connection below 2.10.3, plug_crypto below 2.2.1) or are retired (ash_sql 0.8.3 to 0.8.5); ash_sql below 0.9.1 carries EEF-CVE-2026-128360. samen_core is a
       # path dependency of every host and generated app, so the floors reach all of them; `scripts/dep_audit` checks the lockfiles.
-      {:ash_sql, "~> 0.8 and >= 0.8.6"},
+      {:ash_sql, "~> 0.9 and >= 0.9.1"},
       {:db_connection, "~> 2.9 and >= 2.10.3"},
       {:plug_crypto, "~> 2.0 and >= 2.2.1"},
-      # Floors for three more packages every host locks through Ash, Ecto and Oban; each had releases with a published advisory
-      # (ecto below 3.14.3, decimal below 3.1.2, ymlr below 5.1.6). `scripts/dep_audit` fails when a package that has an advisory
+      # Floors for four more packages every host locks through Ash, Ecto, Oban and Spark; each had releases with a published advisory
+      # (ecto below 3.14.3, decimal below 3.1.2, ymlr below 5.1.6, yaml_elixir below 2.13.0). `scripts/dep_audit` fails when a package that has an advisory
       # has no requirement that reaches its first fixed release.
       {:ecto, "~> 3.14 and >= 3.14.3"},
       {:decimal, "~> 3.0 and >= 3.1.2"},
       {:ymlr, "~> 5.0 and >= 5.1.6"},
+      {:yaml_elixir, "~> 2.12 and >= 2.13.0"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:
