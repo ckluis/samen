@@ -181,27 +181,39 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
   defp dev, do: fn -> :dev end
 
   describe "what the guard cannot ask" do
-    test "a column on a resource with no repo is unknown: production refuses, development creates", %{dir: dir} do
+    test "a column on a resource with no repo is unknown: production refuses with its own cause, development creates", %{dir: dir} do
       opts = [resources: [NoRepoBidx]]
 
-      log = capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), opts) end)
+      log =
+        capture_log(fn -> assert {:error, :blind_index_columns_unknown} = BlindIndex.ensure_bidx_key(prod(), opts) end)
+
       refute File.exists?(bidx_dek(dir))
       assert log =~ "write=blind_index_key"
-      assert log =~ "cause=key_missing"
+      assert log =~ "cause=blind_index_columns_unknown"
+      refute log =~ "key_missing"
       refute log =~ "sys:bidx"
 
       assert :ok = BlindIndex.ensure_bidx_key(dev(), opts)
       assert File.exists?(bidx_dek(dir))
     end
 
-    test "a host that registers no blind-index column is unknown: production refuses, development creates", %{dir: dir} do
+    test "a host that registers no blind-index column is unknown: production refuses with its own cause, development creates", %{dir: dir} do
       opts = [resources: [Samen.WebTest.Operator.Org]]
 
-      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), opts) end)
+      capture_log(fn -> assert {:error, :blind_index_columns_unknown} = BlindIndex.ensure_bidx_key(prod(), opts) end)
       refute File.exists?(bidx_dek(dir))
 
       assert :ok = BlindIndex.ensure_bidx_key(dev(), opts)
       assert File.exists?(bidx_dek(dir))
+    end
+
+    test "a value in one column is a lost key even when another column cannot be asked", %{dir: dir} do
+      {:ok, %{status: :registered}} = Register.register(attrs(unique_email()), mods())
+      File.rm!(bidx_dek(dir))
+
+      capture_log(fn ->
+        assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), resources: [NoRepoBidx, Credential])
+      end)
     end
 
     test "with the key present nothing is asked, in production too", %{dir: dir} do
@@ -245,8 +257,117 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
     test "a list that lacks the Identity domain finds nothing: production refuses", %{dir: dir} do
       Application.put_env(:samen_core, :host_domains, [Samen.WebTest.Billing])
 
-      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), otp_app: :samen_core) end)
+      capture_log(fn ->
+        assert {:error, :blind_index_columns_unknown} = BlindIndex.ensure_bidx_key(prod(), otp_app: :samen_core)
+      end)
+
       refute File.exists?(bidx_dek(dir))
+    end
+  end
+
+  describe "a new production deployment" do
+    setup do
+      saved = Application.fetch_env(:samen_core, :host_domains)
+
+      on_exit(fn ->
+        case saved do
+          {:ok, v} -> Application.put_env(:samen_core, :host_domains, v)
+          :error -> Application.delete_env(:samen_core, :host_domains)
+        end
+      end)
+
+      :ok
+    end
+
+    test "with the app's domains listed and every registered column empty, the key is created", %{dir: dir} do
+      Application.put_env(:samen_core, :host_domains, [Ash.Resource.Info.domain(Credential)])
+      assert counts() == %{Org => 0, Credential => 0, User => 0, Membership => 0, AuthToken => 0}
+      refute File.exists?(bidx_dek(dir))
+
+      assert :ok = BlindIndex.ensure_bidx_key(prod(), otp_app: :samen_core)
+      assert File.exists?(bidx_dek(dir))
+    end
+  end
+
+  defmodule DoubleRepo do
+    @moduledoc false
+    # A repo that answers from the test process: the answer to `query/2` is in the process dictionary.
+    def get_dynamic_repo, do: Process.get(:double_started, self())
+
+    def query(sql, params) do
+      send(self(), {:double_query, sql, params})
+
+      case Process.get(:double_answer) do
+        {:raise, error} -> raise error
+        answer -> answer
+      end
+    end
+  end
+
+  # A registered column on the double's repo, in a schema of its own.
+  defmodule DoubleBidx do
+    use Ash.Resource, domain: nil, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table("double_bidx")
+      schema("double_schema")
+      repo(Samen.Web.Auth.BlindIndexKeyMissingTest.DoubleRepo)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:email_bidx, :string)
+    end
+  end
+
+  describe "each column is asked of its own resource's write repo" do
+    test "the resource's repo says a value exists while the real repo holds none: refused", %{dir: dir} do
+      Process.put(:double_answer, {:ok, %{num_rows: 1}})
+      assert counts() == %{Org => 0, Credential => 0, User => 0, Membership => 0, AuthToken => 0}
+
+      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx]) end)
+
+      assert_received {:double_query, sql, []}
+      assert sql == "SELECT 1 FROM double_schema.double_bidx WHERE email_bidx IS NOT NULL LIMIT 1"
+      refute File.exists?(bidx_dek(dir))
+    end
+
+    test "the resource's repo says none while the real repo holds a credential: created", %{dir: dir} do
+      {:ok, %{status: :registered}} = Register.register(attrs(unique_email()), mods())
+      File.rm!(bidx_dek(dir))
+      Process.put(:double_answer, {:ok, %{num_rows: 0}})
+
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx])
+      assert File.exists?(bidx_dek(dir))
+    end
+
+    test "a connection error from the repo is :unavailable and creates no key", %{dir: dir} do
+      Process.put(:double_answer, {:error, %DBConnection.ConnectionError{message: "refused", severity: :error, reason: :error}})
+
+      log = capture_log(fn -> assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx]) end)
+      assert log =~ "cause=unavailable"
+      refute File.exists?(bidx_dek(dir))
+    end
+
+    test "a raised database error, a refused checkout and a repo that is not started are :unavailable", %{dir: dir} do
+      capture_log(fn ->
+        Process.put(:double_answer, {:raise, %Postgrex.Error{postgres: %{code: :undefined_table, pg_code: "42P01", message: "x", severity: "ERROR"}}})
+        assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx])
+
+        Process.put(:double_answer, {:raise, %DBConnection.OwnershipError{message: "cannot find ownership process"}})
+        assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx])
+
+        Process.put(:double_started, :no_such_repo_process)
+        Process.put(:double_answer, {:ok, %{num_rows: 0}})
+        assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx])
+      end)
+
+      refute File.exists?(bidx_dek(dir))
+    end
+
+    test "an exception that is none of those is not caught", %{dir: _dir} do
+      Process.put(:double_answer, {:raise, %RuntimeError{message: "something else"}})
+      assert_raise RuntimeError, "something else", fn -> BlindIndex.ensure_bidx_key(dev(), resources: [DoubleBidx]) end
     end
   end
 
