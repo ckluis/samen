@@ -11,7 +11,18 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
 
   @tenants 203
 
+  # The seed creates a key for every subject of every tenant. This module proves paging, not key storage, so it uses the
+  # in-memory key store: the file-backed one syncs every new key to disk, and several hundred syncs take as long as the disk allows.
   setup do
+    previous = Application.get_env(:samen_core, :kms_adapter)
+    Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:samen_core, :kms_adapter, previous),
+        else: Application.delete_env(:samen_core, :kms_adapter)
+    end)
+
     seed = OpSeeds.seed_all(tenants: @tenants)
     mount = build_operator_mount(seed.operator_org_id)
     %{seed: seed, mount: mount, scope: Operator.scope(mount)}
