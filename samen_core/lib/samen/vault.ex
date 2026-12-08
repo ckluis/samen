@@ -88,7 +88,7 @@ defmodule Samen.Vault do
 
   @doc """
   Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the subject already has an active key, this is
-  a no-op. A subject's key is created only for a subject whose vault holds no live rows:
+  a no-op. A subject with active rows in the vault table never gets a new key:
 
     * the key store holds an active key: `:ok`
     * the subject is erased (a tombstone in the store, or only shredded rows in the vault): `{:error, :shredded}`
@@ -99,8 +99,8 @@ defmodule Samen.Vault do
       error), reported, and no key is created
 
   Every refusal other than `:shredded` is reported through `Samen.Observability.Failure` as `write=vault_subject_key`
-  with its cause; no value and no subject id is in the report. Option `:locate` (`[resource: module, field: atom,
-  record: id]`) adds the record reference the failure report renders for a canonical id.
+  with its cause and never a field value. Option `:locate` (`[resource: module, field: atom, record: id]`) names the resource
+  and the record in the report; the record is rendered only as a canonical id.
   """
   @spec ensure_subject_key(String.t(), Ecto.Repo.t(), keyword()) :: :ok | {:error, term}
   def ensure_subject_key(subject_id, repo, opts \\ []) do

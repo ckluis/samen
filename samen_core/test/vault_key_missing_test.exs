@@ -191,7 +191,7 @@ defmodule Samen.VaultKeyMissingTest do
       refute File.exists?(tomb(dir, s))
       assert vault_rows(s) == before
 
-      # The refusal is reported by name and cause: no subject id, no value.
+      # The refusal is reported by name and cause, with no value; this call gives no `:locate`, so no record either.
       assert log =~ "write=vault_subject_key"
       assert log =~ "cause=key_missing"
       refute log =~ s
