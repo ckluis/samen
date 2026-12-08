@@ -1,19 +1,18 @@
-# SABOTAGE: The key is removed before the tombstone is written, so a shred that stops after the tombstone 
-#   step finds the key already gone.
+# SABOTAGE: The key is removed before the tombstone is written.
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a shred that stops after the tombstone is finished by the next shred, with the same attestation
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 4ae19cd7..9fe25d1c 100644
+index 2955497f..8da3ec93 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -454,6 +454,8 @@ defmodule Samen.Kms.FileBacked do
+@@ -472,6 +472,8 @@ defmodule Samen.Kms.FileBacked do
        km_version: nil
      }
  
-+    _ = destroy_key(subject_id)
++    _ = destroy_key(subject_id, opts)
 +
      case put_new(tomb, Jason.encode!(attestation), opts) do
        :ok ->
