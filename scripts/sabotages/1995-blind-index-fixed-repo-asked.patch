@@ -1,0 +1,20 @@
+# SABOTAGE: The blind-index guard asks the configured vault repo for every column instead of the column's 
+#   own resource repo.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
+# MUST_FAIL: the resource's repo says a value exists while the real repo holds none: refused
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index 388d2b61..2dd0f6ee 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -157,7 +157,7 @@ defmodule Samen.Auth.BlindIndex do
+   end
+ 
+   # The repo that takes this resource's writes.
+-  defp repo_of(%{resource: resource}), do: AshPostgres.DataLayer.Info.repo(resource, :mutate)
++  defp repo_of(%{resource: resource}), do: (_ = resource; Application.get_env(:samen_core, :vault_repo))
+ 
+   defp column_holds_value?(%{resource: resource, table: table, column: column} = descriptor) do
+     with repo when not is_nil(repo) <- repo_of(descriptor),
