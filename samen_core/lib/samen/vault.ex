@@ -69,7 +69,7 @@ defmodule Samen.Vault do
   import Ecto.Query, only: [from: 2]
 
   @doc """
-  What the vault holds for `subject_id`: one query over `pii_vault` (index on `subject_id, state`), grouped by row
+  What the vault holds for `subject_id`: one query over `pii_vault` (served by its `subject_id` indexes), grouped by row
   state. `:live` when any row is active, else `:erased` when any row is shredded, else `:lost` when any row is marked
   `key_lost`, else `:none`.
   """
