@@ -1627,6 +1627,28 @@ try do
 
   IO.puts("FLAGSHIP: prod (f) — started on the prepared key directory; the blind-index key is subjects/sys:bidx.dek in it")
 
+  # (i) local mail: a production start with the local sink as the delivery adapter, or with the development mailbox
+  # flag set, is refused naming the rule. Everything else is the valid production setup (c) just started on, so each
+  # refusal is the mail guard's and nothing else's.
+  mail_env = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+
+  for {label, put_env, needle} <- [
+        {"the local sink as the delivery adapter",
+         "Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink)",
+         "Samen.Delivery.LocalSink is configured as the delivery adapter in production"},
+        {"the development mailbox flag", "Application.put_env(:samen_web, :dev_mailbox, true)",
+         "the development mailbox is enabled in production"}
+      ] do
+    {out_i, _} = prod_run.(["-e", put_env <> "\n" <> start_script], mail_env)
+
+    if out_i =~ "PROD-STARTED" or not (out_i =~ "PROD-NOT-STARTED") or not (out_i =~ needle) do
+      IO.puts(out_i)
+      halt.(1, "FAIL (prod i): a production start with #{label} was not refused naming the rule.")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (i) — a production start with the local sink, or with the mailbox flag, is refused naming the rule")
+
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)
   {out_h, code_h} = System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)

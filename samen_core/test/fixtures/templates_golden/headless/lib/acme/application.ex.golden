@@ -10,6 +10,10 @@ defmodule Acme.Application do
     # prod-secret raise.
     Samen.Kms.assert_prod_adapter_ready!()
 
+    # The local-mail boot guard. A production build refuses to start with `Samen.Delivery.LocalSink` as its delivery
+    # adapter or with the development mailbox enabled (`config :samen_web, dev_mailbox: true`). A no-op in dev/test.
+    Samen.Delivery.ProdGuard.assert_prod_ready!()
+
     children =
       if Application.get_env(:acme, :start_repo?, true) do
         # ADR-046 §6 — activate the crypto-shred erasure arms (email_bidx tombstone +

@@ -367,16 +367,20 @@ defmodule Journey.Steps do
     r
   end
 
-  # ---- mail: whatever the app exposes over HTTP. Today that is nothing; the mailbox page is the route that will.
-  defp mail_for(email) do
+  # ---- mail: whatever the app exposes over HTTP, the development mailbox page. A message names no address (the
+  # delivery envelope is token-only), so a step takes the mailbox before it acts and reads what is new after.
+  defp mailbox_paths do
     list = Http.get(:anon, "/dev/mailbox")
 
     if list.status != 200,
       do: fail!("no mailbox page is served: GET /dev/mailbox -> #{list.status} (expected 200 listing the messages the app sent)")
 
-    ids = Html.hrefs(list.body) |> Enum.filter(&Regex.match?(~r{^/dev/mailbox/[^/?#]+$}, &1)) |> Enum.uniq()
+    Html.hrefs(list.body) |> Enum.filter(&Regex.match?(~r{^/dev/mailbox/[^/?#]+$}, &1)) |> Enum.uniq()
+  end
 
-    for path <- ids, m = Http.get(:anon, path), m.status == 200, String.contains?(Html.text(m.body) <> m.body, email) do
+  # The messages that appeared since `before` (a list of mailbox paths): `[%{path, body}]`, oldest first.
+  defp mail_since(before) do
+    for path <- Enum.reverse(mailbox_paths() -- before), m = Http.get(:anon, path), m.status == 200 do
       %{path: path, body: m.body}
     end
   end
@@ -414,6 +418,7 @@ defmodule Journey.Steps do
     p = ctx.owner
     page = Http.get(:owner, "/signup") |> status!(200)
     form = form!(page, &(&1.id == "registration-form"), "sign-up form")
+    ctx = put_in(ctx, [:owner, :mail_before], mailbox_paths())
 
     r =
       submit(:owner, form, %{
@@ -431,14 +436,15 @@ defmodule Journey.Steps do
 
   def t3(ctx) do
     p = person(ctx, :owner)
-    msgs = mail_for(p.email)
+    before = need!(ctx, [:owner, :mail_before], "t2")
+    msgs = mail_since(before)
 
     unless length(msgs) == 1,
-      do: fail!("GET /dev/mailbox lists #{length(msgs)} messages for #{p.email}, expected exactly one")
+      do: fail!("GET /dev/mailbox lists #{length(msgs)} new messages after the sign-up of #{p.email}, expected exactly one")
 
     case token_in(msgs, "verify") do
-      [token] -> put_in(ctx, [:owner, :verify_token], token)
-      other -> fail!("the message for #{p.email} carries #{length(other)} /verify/<token> links, expected exactly one")
+      [token] -> ctx |> put_in([:owner, :verify_token], token) |> put_in([:owner, :first_verify_token], token)
+      other -> fail!("the message after the sign-up of #{p.email} carries #{length(other)} /verify/<token> links, expected exactly one")
     end
   end
 
@@ -448,6 +454,7 @@ defmodule Journey.Steps do
     unknown = "nobody-#{ctx.cfg.run}@journey.example.test"
     page = Http.get(:anon, "/signup") |> status!(200)
     csrf = Html.csrf_meta(page.body) || fail!("GET /signup: no csrf token")
+    before = mailbox_paths()
 
     answers =
       for email <- [p.email, unknown] do
@@ -466,25 +473,29 @@ defmodule Journey.Steps do
     if Html.text(page_known.body) != Html.text(page_unk.body),
       do: fail!("the page after POST /verify/resend differs for a known and an unknown address (must be uniform)")
 
-    msgs = mail_for(p.email)
+    # the known address got one new message, the unknown address none
+    msgs = mail_since(before)
 
-    unless length(msgs) == 2,
-      do: fail!("GET /dev/mailbox lists #{length(msgs)} messages for #{p.email} after a resend, expected 2")
+    unless length(msgs) == 1,
+      do: fail!("GET /dev/mailbox lists #{length(msgs)} new messages after a resend for a known and an unknown address, expected exactly one")
 
     second =
-      case token_in(msgs, "verify") -- [first] do
-        [second] -> second
+      case token_in(msgs, "verify") do
+        [second] when second != first -> second
         _ -> fail!("the resend produced no second, different /verify/<token> link")
       end
-
-    if token_in(mail_for(unknown), "verify") != [],
-      do: fail!("a verification link was mailed to an address nobody signed up with")
 
     put_in(ctx, [:owner, :verify_token], second)
   end
 
   def t5(ctx) do
-    token = need!(ctx, [:owner, :verify_token], "t3")
+    token = need!(ctx, [:owner, :verify_token], "t4")
+    first = need!(ctx, [:owner, :first_verify_token], "t3")
+
+    # the link from before the resend no longer works, and does not verify the account
+    stale = Http.get(:owner, "/verify/#{first}") |> redirect!("/verify/#{first}?error=invalid_token")
+    Http.get(:owner, stale.location) |> status!(200) |> has_text!("Couldn't verify this link")
+
     r = Http.get(:owner, "/verify/#{token}") |> redirect!("/verify/#{token}?verified=1")
     Http.get(:owner, r.location) |> status!(200) |> has_text!("Email verified")
     again = Http.get(:owner, "/verify/#{token}") |> redirect!("/verify/#{token}?error=invalid_token")
@@ -540,12 +551,13 @@ defmodule Journey.Steps do
 
     invite_page = Http.get(:owner, String.replace(named.location, "step=plan", "step=invite")) |> status!(200)
     inv = form!(invite_page, &(&1.id == "onboarding-invite-form"), "teammate-invite form")
+    before = mailbox_paths()
     sent = submit(:owner, inv, %{"invitation[email]" => mate.email, "invitation[role]" => "member"}, "/onboarding/invite")
 
     redirect!(sent, &(is_binary(&1) and String.contains?(&1, "invited=1")))
     Http.get(:owner, sent.location) |> status!(200) |> has_raw!("onboarding-invite-sent")
 
-    msgs = mail_for(mate.email)
+    msgs = mail_since(before)
 
     case token_in(msgs, "invite") do
       [token] ->
@@ -752,10 +764,11 @@ defmodule Journey.Steps do
     if email_fields == %{},
       do: fail!("the New account form has no owner email field (fields: #{inspect(Enum.map(form.fields, &elem(&1, 0)))})")
 
+    before = mailbox_paths()
     submit(:operator, form, Map.merge(%{"form[name]" => c.org_name}, email_fields), base) |> redirect!(&is_binary/1)
 
     token =
-      case token_in(mail_for(c.email), "invite") do
+      case token_in(mail_since(before), "invite") do
         [t] -> t
         other -> fail!("the invite mail for #{c.email} carries #{length(other)} /invite/<token> links, expected exactly one")
       end

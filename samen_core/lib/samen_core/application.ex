@@ -24,6 +24,9 @@ defmodule SamenCore.Application do
     # but supervising it here gives a clean restart and a warm table across the suite.
     flag_cache_children = [Samen.FeatureFlags.Cache]
 
+    # The bounded ring of messages `Samen.Delivery.LocalSink` captured (ETS owner; see its moduledoc).
+    mail_ring_children = [Samen.Delivery.LocalSink.Ring]
+
     # Oban (T1.6 same-tx reveal-grant auto-revoke). Only supervise it here when
     # this app also supervises the repo — Oban needs a running repo. The test
     # harness starts the repo itself (start_repo? = false) and starts Oban after
@@ -35,7 +38,7 @@ defmodule SamenCore.Application do
         []
       end
 
-    children = kms_children ++ flag_cache_children ++ repo_children ++ oban_children
+    children = kms_children ++ flag_cache_children ++ mail_ring_children ++ repo_children ++ oban_children
 
     Supervisor.start_link(children, strategy: :one_for_one, name: SamenCore.Supervisor)
   end

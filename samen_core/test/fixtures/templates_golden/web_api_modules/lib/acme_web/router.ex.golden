@@ -131,6 +131,11 @@ defmodule AcmeWeb.Router do
     # invite (T05's real Invite flow). Same Identity mount as the auth spine.
     samen_onboarding_routes(Acme.Operator, repo: Acme.Repo)
 
+    # The development mailbox (`GET /dev/mailbox`): the mail the local sink captured, so a sign-up or invite link can
+    # be followed without a mail server. Expands to no routes unless `config :samen_web, dev_mailbox: true` is set
+    # (config/dev.exs and config/test.exs set it; a production build refuses to start with it).
+    samen_dev_mailbox_routes()
+
     # 1. Billing — the mounted samen_core Billing scope's inherited pages. Carries
     #    the `@current_org_labels` seam so the `:authn` prod gate governs actor
     #    resolution (query-param convenience in dev/test; session-only in prod).

@@ -11,6 +11,33 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: sign-up mail is produced and can be read in development
+
+Registration sends the verification email in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify
+token from `Register.register/3` to `Samen.Delivery.AuthMailer` (`:email_verify`); the token is never logged, stored, redirected or flashed.
+A registration for an address that already has an account is answered exactly like a new one (`?registered=1`, same page, same cookies) and
+sends that address an "account exists" notice (`AuthMailer` context `:account_exists`, rendered by
+`Samen.Delivery.Rendering.account_exists_content/1`) with a sign-in link and a reset link and no token; no verify token is minted for it. Both
+paths do one mail dispatch. A dispatch that is blocked or fails leaves the answer unchanged and is reported through
+`Samen.Observability.Failure` (`write=signup_mail_dispatch`, with its cause, naming no address and no token).
+`POST /verify/resend` (`resend[email]`, a CSRF-protected form on the "check your inbox" page) answers a known, an unknown and an
+already-verified address with one redirect to `?resent=1`; it is rate limited by `:token_request_account` (the same 3 per 15 minutes per
+address as a reset request; the limited answer is `?throttled=1` for every address) and a resend makes the earlier unused verify tokens of
+that account unusable (`Samen.Auth.TokenConsume.revoke_unused/4`).
+
+`Samen.Delivery.LocalSink` stays the one "captured, not delivered" adapter and now also keeps the rendered content a send carries (subject,
+text body, HTML body, action link) in `Samen.Delivery.LocalSink.Ring`: the newest 50 messages, in memory, owned by a process
+`SamenCore.Application` supervises; content is never logged and never persisted. The delivery envelope carries no recipient address, so a kept
+message shows the opaque ids the sink's log line already names, not an address. `samen_dev_mailbox_routes()` (`Samen.Web.Router`) mounts
+`GET /dev/mailbox` and `GET /dev/mailbox/:id` (`Samen.Web.DevMailboxController`: plain HTML, newest first, each message with its subject,
+text body and action link as an anchor); it expands to no routes unless `config :samen_web, dev_mailbox: true` is set when the router
+compiles. A generated web app's `config/dev.exs` and `config/test.exs` set that flag and name the sink as the delivery adapter
+(`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink`); the generated router mounts the macro; the demo's
+`config/dev.exs` names the sink. `Samen.Delivery.ProdGuard.assert_prod_ready!/1`, called in the generated and demo `application.ex` beside the
+key-store guard, makes a production build refuse to start when the sink is a delivery adapter (host default, per-org override, lifecycle or
+marketing worker) or the mailbox flag is set; the refusal names the rule and the fix. The `decide(nil, _, :test)` fallback in
+`Samen.Delivery.Chokepoint` is unchanged. See upgrade step B12.
+
 ### Changed: a missing vault subject key or the blind-index key is refused, never replaced
 
 A subject with active rows in the vault table (`pii_vault`) never gets a new key: a write for it whose key is absent from the key store is

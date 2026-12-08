@@ -53,4 +53,33 @@ defmodule Samen.Auth.TokenConsume do
       _ -> :error
     end
   end
+
+  @doc """
+  Make every unused, unexpired `context` token of `credential_id` unusable, except the row `except_id` (the token
+  just minted). The same atomic `:consume` statement as `consume_once/3`, so a revoked token answers exactly like a
+  consumed one. Returns the number of tokens revoked.
+  """
+  @spec revoke_unused(module(), String.t(), atom(), String.t()) :: non_neg_integer()
+  def revoke_unused(auth_token_mod, credential_id, context, except_id)
+      when is_binary(credential_id) and is_atom(context) and is_binary(except_id) do
+    now = DateTime.utc_now()
+
+    result =
+      auth_token_mod
+      |> Ash.Query.filter(
+        credential_id == ^credential_id and context == ^context and id != ^except_id and is_nil(consumed_at) and
+          expires_at > ^now
+      )
+      |> Ash.bulk_update!(:consume, %{consumed_at: now},
+        authorize?: false,
+        strategy: [:atomic],
+        return_records?: true,
+        return_errors?: true
+      )
+
+    case result do
+      %Ash.BulkResult{status: :success, records: records} when is_list(records) -> length(records)
+      _ -> 0
+    end
+  end
 end

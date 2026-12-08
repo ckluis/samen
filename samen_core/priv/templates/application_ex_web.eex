@@ -19,6 +19,10 @@ defmodule <%= module %>.Application do
     # tenant-gate boot guard above.
     Samen.Kms.assert_prod_adapter_ready!()
 
+    # The local-mail boot guard. A production build refuses to start with `Samen.Delivery.LocalSink` as its delivery
+    # adapter or with the development mailbox enabled (`config :samen_web, dev_mailbox: true`). A no-op in dev/test.
+    Samen.Delivery.ProdGuard.assert_prod_ready!()
+
     # Observability plane (WS-D D1.1/D5): OTel-Ecto with the un-forgettable
     # db_statement: :disabled + metrics contention handlers, wired via the
     # framework helper instead of hand-copied setup calls. Follows the repo:

@@ -46,7 +46,8 @@ defmodule Samen.Identity.Confirm do
   Mint + dispatch a fresh `:email_verify` token for `email`. Uniform response
   regardless of whether the account exists or is already verified (no
   account-existence oracle, mirroring A1's duplicate-email discipline):
-  `{:ok, :sent}` in both of those cases too. Returns `{:error, reason}` ONLY
+  `{:ok, :sent}` in both of those cases too. A resend makes the earlier unused verify tokens of the credential
+  unusable. Returns `{:error, reason}` ONLY
   when a token WAS minted for a real unverified account but the Delivery
   chokepoint itself is honestly blocked/failed — surfaced so a caller can
   show an operator-facing signal rather than a silently false `:sent`.
@@ -92,8 +93,12 @@ defmodule Samen.Identity.Confirm do
   end
 
   defp mint_and_dispatch(mods, credential, bidx) do
-    with {:ok, _auth_token, raw_token} <-
+    with {:ok, auth_token, raw_token} <-
            TokenMint.mint(mods.auth_token, credential.id, :email_verify, bidx, @email_verify_ttl_seconds) do
+      # A resend replaces the link: every earlier unused verify token of this credential stops working, so only the
+      # newest link in the inbox verifies.
+      TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token.id)
+
       # The raw token is threaded into `AuthMailer.dispatch/2`, which renders it
       # into the email body's `/verify/:token` link (F1/T111) — it is never
       # logged nor returned from this function (`resend/2`'s public contract is

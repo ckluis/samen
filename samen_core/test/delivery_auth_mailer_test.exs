@@ -50,7 +50,7 @@ defmodule Samen.Delivery.AuthMailerTest do
   defp restore(key, val), do: Application.put_env(:samen_core, key, val)
 
   test "contexts/0 is the bounded auth-token email set" do
-    assert AuthMailer.contexts() == [:email_verify, :password_reset, :invite]
+    assert AuthMailer.contexts() == [:email_verify, :password_reset, :invite, :account_exists]
   end
 
   test ":invite dispatches on `:invitation_id` (an invite has no Credential yet)" do
@@ -113,5 +113,60 @@ defmodule Samen.Delivery.AuthMailerTest do
     Application.put_env(:samen_core, :delivery_env, :prod)
 
     assert {:ok, _receipt} = AuthMailer.dispatch(:email_verify, credential_id: "cred-1")
+  end
+
+  describe "content threaded to the sink" do
+    setup do
+      Application.delete_env(:samen_core, Samen.Scopes.Marketing.SendWorker)
+      Application.put_env(:samen_core, EmailWorker, adapter: Samen.Delivery.LocalSink)
+      Application.put_env(:samen_core, :delivery_env, :dev)
+      :ok
+    end
+
+    test "a token email reaches the sink with its subject, text body and action link" do
+      token = "tok#{System.unique_integer([:positive])}" <> String.duplicate("x", 20)
+      cred = "cred-#{System.unique_integer([:positive])}"
+
+      assert {:ok, %{sink: true, mailbox: true}} =
+               AuthMailer.dispatch(:email_verify, credential_id: cred, raw_token: token)
+
+      assert [m] = Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred))
+      assert m.template == "email_verify"
+      assert m.subject == "Verify your email address"
+      assert m.action_link == "/verify/#{token}"
+      assert m.text_body =~ "/verify/#{token}"
+    end
+
+    test "the base url prefixes the action link" do
+      token = "tok#{System.unique_integer([:positive])}" <> String.duplicate("y", 20)
+      cred = "cred-#{System.unique_integer([:positive])}"
+
+      assert {:ok, _} =
+               AuthMailer.dispatch(:password_reset, credential_id: cred, raw_token: token, base_url: "https://app.example")
+
+      assert [m] = Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred))
+      assert m.action_link == "https://app.example/reset/#{token}"
+    end
+
+    test ":account_exists carries a sign-in link and a reset link and no token" do
+      cred = "cred-#{System.unique_integer([:positive])}"
+
+      assert {:ok, %{sink: true}} = AuthMailer.dispatch(:account_exists, credential_id: cred)
+
+      assert [m] = Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred))
+      assert m.template == "account_exists"
+      assert m.action_link == "/login"
+      assert m.text_body =~ "\n/login\n"
+      assert m.text_body =~ "\n/reset\n"
+      refute m.text_body =~ "/verify"
+      assert m.html_body =~ ~s(<a href="/login">)
+      assert m.html_body =~ ~s(<a href="/reset">)
+    end
+
+    test "a send with no raw token carries no content and is not kept" do
+      cred = "cred-#{System.unique_integer([:positive])}"
+      assert {:ok, %{sink: true, mailbox: false}} = AuthMailer.dispatch(:email_verify, credential_id: cred)
+      assert Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred)) == []
+    end
   end
 end

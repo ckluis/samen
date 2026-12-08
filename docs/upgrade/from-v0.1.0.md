@@ -511,6 +511,37 @@ Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
 (CHANGELOG: "Fixed: authorization and honesty round 5 ..."; "Security: authorization and erasure, round 4")
 
+### B12. Mail in development and test: the sink, the mailbox pages and the production check
+
+**Not an operator step.** The agent edits config, the router and `application.ex`; nothing is done on the running deployment, and a production start that the new check refuses is resolved by removing the sink or the flag from the config, not by a person on the host.
+
+Sign-up now sends its mail: the verification email on a new address, an "account exists" notice on a known one, and `POST /verify/resend`
+for a new link. In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the newest 50 messages in memory, and
+the mailbox pages show them.
+
+- In `config/dev.exs` and `config/test.exs` add
+  `config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink` and
+  `config :samen_web, dev_mailbox: true`. Do not put either line in `config/config.exs`, `config/prod.exs` or `config/runtime.exs`.
+- In the router, inside a scope that holds the framework routes, add `samen_dev_mailbox_routes()` (with `import Samen.Web.Router`). It
+  adds `GET /dev/mailbox` and `GET /dev/mailbox/:id` only while the flag above is set when the router compiles.
+- In `lib/<app>/application.ex`, in `start/2` right after `Samen.Kms.assert_prod_adapter_ready!()`, add
+  `Samen.Delivery.ProdGuard.assert_prod_ready!()`.
+- If your router mounts the sign-up and verify routes by hand instead of with `samen_auth_routes/1`, add
+  `post("/verify/resend", Samen.Web.Auth.AccountController, :resend_verification, private: %{samen_mount: mount, samen_signup_path: "/signup"})`
+  with the same `mount` your sign-up route uses. If your app has its own sign-up controller, send the verify token from
+  `Samen.Identity.Register.register/3` (`raw_verify_token`) with `Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: ..., raw_token: ...)`,
+  and for `{:ok, %{status: :duplicate, credential_id: id}}` send `AuthMailer.dispatch(:account_exists, credential_id: id)`, so both answers stay alike.
+- Look for tests that matched `{:ok, %{status: :duplicate}}` exactly: the map now also carries `credential_id`.
+
+Find it: `rg -n 'EmailWorker|delivery_provider|samen_auth_routes|assert_prod_adapter_ready|status: :duplicate' config lib test`
+
+Why: without the adapter line a development app has no mail transport and the verify email is blocked; without the router line there
+is no page to read it on; without the application line a production build would start with the sink or the mailbox pages in place. A production
+start refuses with `Samen.Delivery refuses to boot: ...` when the sink is a delivery adapter (host default, per-org override, lifecycle or
+marketing worker) or `config :samen_web, dev_mailbox: true` is set. If skipped: development sign-ups send no readable mail, and the
+refusal never fires.
+(CHANGELOG: "Added: sign-up mail is produced and can be read in development")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data
