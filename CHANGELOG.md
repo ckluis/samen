@@ -275,6 +275,13 @@ files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Same
 Ash 3.39 checks the sorts a request supplies and the fields a sort names; an expression sort written in host code
 (`Ash.Sort.expr_sort/2`) is the host's own. Requests, field-name sorts and filters keep refusing a vault-routed field (step D19).
 
+### Security: Ash 3.40.0
+
+Every lockfile moves `ash` from 3.39.2 to 3.40.0, the release that fixes EEF-CVE-2026-141127 (published 2026-12-07). No other package
+changes. The exact Ash pin is `== 3.40.0` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates (and
+their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Security: Ecto 3.14.3
 
 Every lockfile moves `ecto` from 3.14.2 to 3.14.3, the release that fixes CVE-2026-118391, and `telemetry` from 1.4.2 to 1.4.3

@@ -3,7 +3,7 @@
 The Samen foundry kernel: **self-qualifying storage**, the **machine catalog**,
 and the **PII vault** as one governed substrate for Ash/AshPostgres resources.
 
-Elixir 1.20.4 / OTP 29.1.1 (the floor, pinned in `.tool-versions`), Ash 3.39.2,
+Elixir 1.20.4 / OTP 29.1.1 (the floor, pinned in `.tool-versions`), Ash 3.40.0,
 AshPostgres 2.15.2, Spark 2.7.6 (versions pinned in `mix.lock`; the S0.1 spike baseline
 is `spikes/s00_smoke/VERSIONS.md`).
 
