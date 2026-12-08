@@ -203,6 +203,22 @@ defmodule Samen.KmsFileBackedCannotTellTest do
     end
   end
 
+  describe "finishing a shred" do
+    test "a removal that cannot be made durable is :key_material_not_destroyed, not a cannot-tell", %{dir: dir} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert {:ok, _} = FileBacked.shred(s)
+      # A stopped shred: the tombstone is there and the key file came back.
+      File.write!(dek(dir, s), "wrapped")
+
+      assert {:error, :key_material_not_destroyed} = FileBacked.shred(s, sync: fn _dir -> {:error, :eio} end)
+
+      # Control: with a working sync the same shred finishes and returns the attestation already recorded.
+      assert {:ok, %{state: :shredded}} = FileBacked.shred(s, [])
+      refute File.exists?(dek(dir, s))
+    end
+  end
+
   describe "a production build whose subjects directory is missing" do
     setup %{dir: dir} do
       s = subj()
