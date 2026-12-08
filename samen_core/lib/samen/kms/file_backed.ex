@@ -39,9 +39,17 @@ defmodule Samen.Kms.FileBacked do
 
   ## Telling "no key" from "cannot tell"
 
-  `attest/1` looks at the key and tombstone names with `lstat`: only a name that is not there (`:enoent`) is `:absent`. A
-  directory that cannot be listed (a permission error, an unmounted volume) is `{:error, :unavailable}`, reported like
-  every other read failure of the store, and `key_material_present?/1` answers `true` for it (not proven destroyed).
+  One rule for every reader of a key or tombstone name (`attest/1`, `unwrap/1`, `key_material_present?/1`, `shred/2` and
+  the first look of `generate_subject_key/2`): the name is looked at with `lstat`. `:enoent` is "not there"; a regular
+  file is "there"; anything else (another error such as a permission error, a directory, a link, a tombstone that cannot
+  be read or decoded) is "cannot tell": `{:error, :unavailable}`, reported like every other read failure of the store,
+  and `key_material_present?/1` answers `true` (not proven destroyed). In a production build a key directory whose
+  `subjects/` directory is missing is also "cannot tell": the directory is created only outside production. A name that
+  is `:enoent` in an existing `subjects/` directory is "not there" whatever the underlying volume is: the store cannot
+  see below its directory.
+
+  Options `:lstat` (a one-argument function replacing `File.lstat/1`) and `:env_reader` (the `Samen.Kms.prod?/1` seam)
+  are the test seams of `attest/2`, `unwrap/2`, `key_material_present?/2` and `shred/2`.
 
   ## Fail-closed on store outage (RQ4)
 
@@ -257,16 +265,21 @@ defmodule Samen.Kms.FileBacked do
   defp create_or_read(subject_id, master, opts) do
     dek = dek_path(subject_id)
 
-    if File.exists?(tomb_path(subject_id)) do
-      {:error, :shredded}
-    else
-      # `lstat`: a link or any other non-regular file at the key's name is never followed or replaced.
-      case File.lstat(dek) do
-        {:ok, %File.Stat{type: :regular}} -> read_existing(subject_id, opts)
-        {:ok, %File.Stat{}} -> unavailable(dek, :not_a_regular_file)
-        {:error, :enoent} -> create(subject_id, master, opts)
-        {:error, reason} -> unavailable(dek, reason)
-      end
+    case name_state(tomb_path(subject_id), opts) do
+      :there ->
+        {:error, :shredded}
+
+      {:cannot_tell, reason} ->
+        unavailable(tomb_path(subject_id), reason)
+
+      :not_there ->
+        # `lstat`: a link or any other non-regular file at the key's name is never followed or replaced.
+        case File.lstat(dek) do
+          {:ok, %File.Stat{type: :regular}} -> read_existing(subject_id, opts)
+          {:ok, %File.Stat{}} -> unavailable(dek, :not_a_regular_file)
+          {:error, :enoent} -> create(subject_id, master, opts)
+          {:error, reason} -> unavailable(dek, reason)
+        end
     end
   end
 
@@ -400,7 +413,11 @@ defmodule Samen.Kms.FileBacked do
   end
 
   @impl true
-  def unwrap(subject_id) do
+  def unwrap(subject_id), do: unwrap(subject_id, [])
+
+  @doc "`unwrap/1` with the options of the module doc (\"Telling no key from cannot tell\")."
+  @spec unwrap(String.t(), keyword()) :: {:ok, binary()} | {:error, term()}
+  def unwrap(subject_id, opts) do
     cond do
       Samen.Kms.check_subject(subject_id) != :ok ->
         {:error, :invalid_subject}
@@ -408,22 +425,62 @@ defmodule Samen.Kms.FileBacked do
       outage?() ->
         {:error, :unavailable}
 
-      File.exists?(tomb_path(subject_id)) ->
-        {:error, :shredded}
-
       true ->
-        with {:ok, master} <- master(),
-             {:ok, wrapped} <- read_dek(subject_id) do
-          Crypto.unwrap(master, wrapped)
+        case name_state(tomb_path(subject_id), opts) do
+          :there ->
+            {:error, :shredded}
+
+          {:cannot_tell, reason} ->
+            unavailable(tomb_path(subject_id), reason)
+
+          :not_there ->
+            with {:ok, master} <- master(),
+                 {:ok, wrapped} <- read_dek(subject_id, opts) do
+              Crypto.unwrap(master, wrapped)
+            end
         end
     end
   end
 
-  defp read_dek(subject_id) do
-    case File.read(eff_dek_path(subject_id)) do
-      {:ok, wrapped} -> {:ok, wrapped}
-      {:error, :enoent} -> if outage?(), do: {:error, :unavailable}, else: {:error, :absent}
-      {:error, _} -> {:error, :unavailable}
+  defp read_dek(subject_id, opts) do
+    case name_state(eff_dek_path(subject_id), opts) do
+      :not_there ->
+        if outage?(), do: {:error, :unavailable}, else: {:error, :absent}
+
+      {:cannot_tell, reason} ->
+        unavailable(eff_dek_path(subject_id), reason)
+
+      :there ->
+        case File.read(eff_dek_path(subject_id)) do
+          {:ok, wrapped} -> {:ok, wrapped}
+          {:error, :enoent} -> {:error, :absent}
+          {:error, reason} -> unavailable(eff_dek_path(subject_id), reason)
+        end
+    end
+  end
+
+  # The one rule for a key or tombstone name: `:there` (a regular file), `:not_there` (`:enoent`), or
+  # `{:cannot_tell, reason}` (any other answer). In a production build a missing `subjects/` directory is `cannot_tell`.
+  defp name_state(path, opts) do
+    lstat = opts[:lstat] || (&File.lstat/1)
+
+    case lstat.(path) do
+      {:ok, %File.Stat{type: :regular}} -> :there
+      {:ok, %File.Stat{}} -> {:cannot_tell, :not_a_regular_file}
+      {:error, :enoent} -> not_there_or_no_store(path, lstat, opts)
+      {:error, reason} when is_atom(reason) -> {:cannot_tell, reason}
+    end
+  end
+
+  defp not_there_or_no_store(path, lstat, opts) do
+    if Samen.Kms.prod?(opts[:env_reader] || (&Mix.env/0)) do
+      case lstat.(Path.dirname(path)) do
+        {:ok, %File.Stat{type: :directory}} -> :not_there
+        {:ok, %File.Stat{}} -> {:cannot_tell, :subjects_not_a_directory}
+        {:error, reason} when is_atom(reason) -> {:cannot_tell, reason}
+      end
+    else
+      :not_there
     end
   end
 
@@ -439,29 +496,53 @@ defmodule Samen.Kms.FileBacked do
   @spec shred(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
   def shred(subject_id, opts) do
     with :ok <- Samen.Kms.check_subject(subject_id) do
-      init!()
+      init!(opts[:env_reader] || (&Mix.env/0))
       now = DateTime.utc_now()
 
       # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
       # already recorded.
-      if File.exists?(tomb_path(subject_id)) do
-        finish_shred(subject_id, now, opts)
-      else
-        if hook = opts[:after_tombstone_check], do: hook.()
+      case name_state(tomb_path(subject_id), opts) do
+        :there ->
+          finish_shred(subject_id, now, opts)
 
-        cond do
-          File.exists?(dek_path(subject_id)) -> shred_live(subject_id, now, opts)
-          # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
-          File.exists?(tomb_path(subject_id)) -> finish_shred(subject_id, now, opts)
-          true -> {:error, :absent}
-        end
+        {:cannot_tell, reason} ->
+          unavailable(tomb_path(subject_id), reason)
+
+        :not_there ->
+          if hook = opts[:after_tombstone_check], do: hook.()
+          shred_unmarked(subject_id, now, opts)
       end
     end
   end
 
+  defp shred_unmarked(subject_id, now, opts) do
+    case name_state(dek_path(subject_id), opts) do
+      :there ->
+        shred_live(subject_id, now, opts)
+
+      {:cannot_tell, reason} ->
+        unavailable(dek_path(subject_id), reason)
+
+      :not_there ->
+        # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
+        case name_state(tomb_path(subject_id), opts) do
+          :there -> finish_shred(subject_id, now, opts)
+          {:cannot_tell, reason} -> unavailable(tomb_path(subject_id), reason)
+          :not_there -> {:error, :absent}
+        end
+    end
+  end
+
   defp finish_shred(subject_id, now, opts) do
-    with :ok <- destroy_key(subject_id, opts) do
-      {:ok, Map.put(read_tombstone!(subject_id), :checked_at, now)}
+    with :ok <- destroy_key(subject_id, opts),
+         {:ok, tomb} <- read_tombstone(subject_id) do
+      {:ok, Map.put(tomb, :checked_at, now)}
+    else
+      {:error, reason} when is_atom(reason) and reason != :key_material_not_destroyed ->
+        unavailable(tomb_path(subject_id), reason)
+
+      error ->
+        error
     end
   end
 
@@ -514,51 +595,58 @@ defmodule Samen.Kms.FileBacked do
   end
 
   @impl true
-  def key_material_present?(subject_id) do
-    # An id that names no file is reported as present: it is never read as destroyed.
-    # Only a name that is certainly not there reads as destroyed: a listing error is "not proven destroyed".
-    if Samen.Kms.valid_subject?(subject_id), do: File.lstat(dek_path(subject_id)) != {:error, :enoent}, else: true
+  def key_material_present?(subject_id), do: key_material_present?(subject_id, [])
+
+  @doc "`key_material_present?/1` with the options of the module doc (\"Telling no key from cannot tell\")."
+  @spec key_material_present?(String.t(), keyword()) :: boolean()
+  def key_material_present?(subject_id, opts) do
+    # An id that names no file is reported as present: it is never read as destroyed. So is a name that cannot be
+    # looked at: only `:enoent` in a store that can be seen reads as destroyed.
+    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) != :not_there, else: true
   end
 
   @impl true
-  def attest(subject_id) do
-    with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id)
+  def attest(subject_id), do: attest(subject_id, [])
+
+  @doc "`attest/1` with the options of the module doc (\"Telling no key from cannot tell\")."
+  @spec attest(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
+  def attest(subject_id, opts) do
+    with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id, opts)
   end
 
-  # `lstat`, as `create_or_read` does: only `:enoent` is "no key". A store that cannot be listed (a permission error,
-  # an unmounted volume) cannot say, and answers `{:error, :unavailable}`.
-  defp do_attest(subject_id) do
+  defp do_attest(subject_id, opts) do
     now = DateTime.utc_now()
 
-    with {:ok, att} <- attestation(subject_id) do
+    with {:ok, att} <- attestation(subject_id, opts) do
       {:ok, Map.put(att, :checked_at, now)}
     end
   end
 
-  defp attestation(subject_id) do
-    case File.lstat(tomb_path(subject_id)) do
-      {:ok, _} ->
-        {:ok,
-         read_tombstone!(subject_id)
-         |> Map.take([:subject_id, :state, :destroyed_at, :attestation_id, :km_version])}
+  defp attestation(subject_id, opts) do
+    case name_state(tomb_path(subject_id), opts) do
+      :there ->
+        case read_tombstone(subject_id) do
+          {:ok, tomb} -> {:ok, Map.take(tomb, [:subject_id, :state, :destroyed_at, :attestation_id, :km_version])}
+          {:error, reason} -> unavailable(tomb_path(subject_id), reason)
+        end
 
-      {:error, :enoent} ->
-        dek_attestation(subject_id)
+      :not_there ->
+        dek_attestation(subject_id, opts)
 
-      {:error, reason} ->
+      {:cannot_tell, reason} ->
         unavailable(tomb_path(subject_id), reason)
     end
   end
 
-  defp dek_attestation(subject_id) do
-    case File.lstat(dek_path(subject_id)) do
-      {:ok, _} ->
+  defp dek_attestation(subject_id, opts) do
+    case name_state(dek_path(subject_id), opts) do
+      :there ->
         {:ok, %{subject_id: subject_id, state: :active, destroyed_at: nil, attestation_id: nil, km_version: "dev-file-v1"}}
 
-      {:error, :enoent} ->
+      :not_there ->
         {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
 
-      {:error, reason} ->
+      {:cannot_tell, reason} ->
         unavailable(dek_path(subject_id), reason)
     end
   end
@@ -603,25 +691,21 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
-  defp read_tombstone!(subject_id) do
-    map =
-      tomb_path(subject_id)
-      |> File.read!()
-      |> Jason.decode!(keys: :atoms)
-
-    # JSON serializes :shredded as "shredded" and the DateTime as an ISO8601
-    # string; normalize back to the behaviour's attestation shape.
-    %{
-      map
-      | state: normalize_state(map.state),
-        destroyed_at: normalize_dt(map.destroyed_at)
-    }
+  # The recorded tombstone, or a reason it cannot be had (an atom): unreadable, not JSON, or not a tombstone.
+  defp read_tombstone(subject_id) do
+    with {:ok, bytes} <- File.read(tomb_path(subject_id)),
+         {:ok, %{state: state, destroyed_at: destroyed_at} = map} when state in ["shredded", "active", "absent"] <-
+           Jason.decode(bytes, keys: :atoms) do
+      {:ok, %{map | state: normalize_state(state), destroyed_at: normalize_dt(destroyed_at)}}
+    else
+      {:error, reason} when is_atom(reason) -> {:error, reason}
+      _ -> {:error, :tombstone_undecodable}
+    end
   end
 
   defp normalize_state("shredded"), do: :shredded
   defp normalize_state("active"), do: :active
   defp normalize_state("absent"), do: :absent
-  defp normalize_state(s) when is_atom(s), do: s
 
   defp normalize_dt(nil), do: nil
 

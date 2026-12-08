@@ -383,49 +383,81 @@ defmodule Samen.VaultKeyMissingTest do
     end
   end
 
-  describe "a key store directory that cannot be read" do
-    @describetag :unreadable_dir
+  describe "a key store directory that cannot be read (end to end; skipped as root)" do
+    @describetag skip: if(match?({"0\n", _}, System.cmd("id", ["-u"])), do: "runs as root: mode 000 does not stop root")
 
     test "the write is refused with :unavailable, nothing is created, and the refusal is reported", %{dir: dir} do
-      if System.get_env("USER") == "root" or match?({"0\n", _}, System.cmd("id", ["-u"])) do
-        :ok
-      else
-        s = subj()
-        subjects = Path.join(dir, "subjects")
-        File.chmod!(subjects, 0o000)
-        on_exit(fn -> File.chmod(subjects, 0o700) end)
+      s = subj()
+      subjects = Path.join(dir, "subjects")
+      File.chmod!(subjects, 0o000)
+      on_exit(fn -> File.chmod(subjects, 0o700) end)
 
-        log =
-          capture_log(fn ->
-            assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
-          end)
+      log =
+        capture_log(fn ->
+          assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+        end)
 
-        File.chmod!(subjects, 0o700)
-        refute File.exists?(dek(dir, s))
-        assert vault_rows(s) == []
-        assert log =~ "write=vault_subject_key"
-        assert log =~ "cause=unavailable"
-        refute log =~ "w@example.test"
+      File.chmod!(subjects, 0o700)
+      refute File.exists?(dek(dir, s))
+      assert vault_rows(s) == []
+      assert log =~ "write=vault_subject_key"
+      assert log =~ "cause=unavailable"
+      refute log =~ "w@example.test"
 
-        # control: the same write succeeds once the directory is readable
-        assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
-        assert File.exists?(dek(dir, s))
-      end
+      # control: the same write succeeds once the directory is readable
+      assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+      assert File.exists?(dek(dir, s))
     end
 
     test "key_material_present? never reads an unreadable store as destroyed", %{dir: dir} do
-      if System.get_env("USER") == "root" or match?({"0\n", _}, System.cmd("id", ["-u"])) do
-        :ok
-      else
-        s = subj()
-        assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "p@example.test", @repo)
-        subjects = Path.join(dir, "subjects")
-        File.chmod!(subjects, 0o000)
-        on_exit(fn -> File.chmod(subjects, 0o700) end)
+      s = subj()
+      assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "p@example.test", @repo)
+      subjects = Path.join(dir, "subjects")
+      File.chmod!(subjects, 0o000)
+      on_exit(fn -> File.chmod(subjects, 0o700) end)
 
-        assert FileBacked.key_material_present?(s) == true
-        assert {:error, :unavailable} = capture_log_value(fn -> FileBacked.attest(s) end)
+      assert FileBacked.key_material_present?(s) == true
+      assert {:error, :unavailable} = capture_log_value(fn -> FileBacked.attest(s) end)
+    end
+  end
+
+  describe "the key store cannot be looked at (the lstat seam)" do
+    test "the vault write is refused with :unavailable and no key is created" do
+      s = subj()
+
+      defmodule SeamKms do
+        @moduledoc false
+        @behaviour Samen.Kms
+        alias Samen.Kms.FileBacked, as: F
+        defp opts, do: [lstat: fn path -> if String.ends_with?(path, ".dek"), do: {:error, :eacces}, else: File.lstat(path) end]
+        @impl true
+        def attest(s), do: F.attest(s, opts())
+        @impl true
+        def generate_subject_key(s), do: (send(self(), {:generate_subject_key, s}); F.generate_subject_key(s))
+        @impl true
+        def unwrap(s), do: F.unwrap(s, opts())
+        @impl true
+        def shred(s), do: F.shred(s, opts())
+        @impl true
+        def backups_disabled?, do: true
+        @impl true
+        def key_material_present?(s), do: F.key_material_present?(s, opts())
+        @impl true
+        def pseudonym(a, b), do: F.pseudonym(a, b)
       end
+
+      Application.put_env(:samen_core, :kms_adapter, SeamKms)
+
+      log =
+        capture_log(fn ->
+          assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+        end)
+
+      refute_received {:generate_subject_key, _}
+      assert vault_rows(s) == []
+      assert log =~ "write=vault_subject_key"
+      assert log =~ "cause=unavailable"
+      refute log =~ "w@example.test"
     end
   end
 
