@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a shred that stops after the tombstone is finished by the next shred, with the same attestation
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5217cd99..79190363 100644
+index 250b323f..04490e62 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -455,7 +455,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -534,7 +534,7 @@ defmodule Samen.Kms.FileBacked do
    end
  
    defp finish_shred(subject_id, now, opts) do
--    with :ok <- destroy_key(subject_id, opts) do
-+    with :ok <- :ok do
-       {:ok, Map.put(read_tombstone!(subject_id), :checked_at, now)}
-     end
-   end
+-    with :ok <- destroy_key(subject_id, opts),
++    with :ok <- :ok,
+          {:ok, tomb} <- read_tombstone(subject_id) do
+       {:ok, Map.put(tomb, :checked_at, now)}
+     else

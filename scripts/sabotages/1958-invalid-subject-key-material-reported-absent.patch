@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_subject_id_test.exs
 # MUST_FAIL: every id form the rule refuses is invalid from every callback of both adapters, and nothing is written
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 4be260ee..1204b849 100644
+index 250b323f..78c35eb2 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -517,7 +517,7 @@ defmodule Samen.Kms.FileBacked do
-   def key_material_present?(subject_id) do
-     # An id that names no file is reported as present: it is never read as destroyed.
-     # Only a name that is certainly not there reads as destroyed: a listing error is "not proven destroyed".
--    if Samen.Kms.valid_subject?(subject_id), do: File.lstat(dek_path(subject_id)) != {:error, :enoent}, else: true
-+    if Samen.Kms.valid_subject?(subject_id), do: File.lstat(dek_path(subject_id)) != {:error, :enoent}, else: false
+@@ -602,7 +602,7 @@ defmodule Samen.Kms.FileBacked do
+   def key_material_present?(subject_id, opts) do
+     # An id that names no file is reported as present: it is never read as destroyed. So is a name that cannot be
+     # looked at: only `:enoent` in a store that can be seen reads as destroyed.
+-    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) != :not_there, else: true
++    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) != :not_there, else: false
    end
  
    @impl true
