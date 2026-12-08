@@ -1,0 +1,20 @@
+# SABOTAGE: ensure_subject_key creates a key for a subject whose vault rows are all shredded.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: a subject whose rows are all erased is :shredded even where the store holds no tombstone
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 2b873a66..bc126a00 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -109,8 +109,7 @@ defmodule Samen.Vault do
+ 
+   defp absent_key(subject_id, repo) do
+     case vault_state(subject_id, repo) do
+-      state when state in [:none, :lost] -> create_key(subject_id)
+-      :erased -> {:error, :shredded}
++      state when state in [:none, :lost, :erased] -> create_key(subject_id)
+       :live -> recheck_key(subject_id)
+     end
+   end

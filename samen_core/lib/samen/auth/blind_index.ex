@@ -60,16 +60,63 @@ defmodule Samen.Auth.BlindIndex do
     end
   end
 
-  defp ensure_bidx_key do
+  # A key that is not in the store is created only while no registered blind-index column holds a value: an index
+  # computed under a new key would never match the stored ones. The check runs only when the key is absent; with the
+  # key present `compute/1` does no query.
+  @doc false
+  # `env_reader` is the `Samen.Kms.prod?/1` seam.
+  @spec ensure_bidx_key((-> atom())) :: :ok | {:error, term}
+  def ensure_bidx_key(env_reader \\ &Mix.env/0) do
     case Kms.adapter().attest(@bidx_subject) do
-      {:ok, %{state: :active}} ->
-        :ok
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> create_unless_indexed(env_reader)
+      {:error, _} = error -> error
+    end
+  end
 
-      _ ->
+  defp create_unless_indexed(env_reader) do
+    case indexed_values?(env_reader) do
+      false ->
         case Kms.adapter().generate_subject_key(@bidx_subject) do
           {:ok, _wrapped} -> :ok
           error -> error
         end
+
+      true ->
+        Samen.Observability.Failure.report_write(:blind_index_key, nil, :key_missing)
+        {:error, :key_missing}
     end
+  end
+
+  # Does any registered blind-index column hold a value? One `LIMIT 1` per column, stopping at the first value.
+  # Without a configured repo a production build answers yes (it never creates the key); development and test
+  # answer no.
+  defp indexed_values?(env_reader) do
+    case Application.get_env(:samen_core, :vault_repo) do
+      nil ->
+        Samen.Kms.prod?(env_reader)
+
+      repo ->
+        Samen.Erasure.Completeness.resources()
+        |> Samen.DerivedLinkable.discover()
+        |> Enum.filter(& &1.registered?)
+        |> Enum.uniq_by(&{&1.table, &1.column})
+        |> Enum.any?(&column_holds_value?(repo, &1))
+    end
+  end
+
+  defp column_holds_value?(repo, %{table: table, column: column}) do
+    sql = "SELECT 1 FROM #{safe_ident!(table)} WHERE #{safe_ident!(column)} IS NOT NULL LIMIT 1"
+    %{num_rows: rows} = Ecto.Adapters.SQL.query!(repo, sql, [])
+    rows > 0
+  end
+
+  defp safe_ident!(name) do
+    str = to_string(name)
+
+    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, str),
+      do: str,
+      else: raise(ArgumentError, "unsafe SQL identifier in a blind-index column registration: #{inspect(str)}")
   end
 end

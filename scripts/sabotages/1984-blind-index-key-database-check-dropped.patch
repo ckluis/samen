@@ -1,0 +1,20 @@
+# SABOTAGE: The blind-index key is created for a missing key without asking whether any registered column 
+#   holds a value.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
+# MUST_FAIL: compute is refused and no key is created
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index 92cbda08..07bc5cb6 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Auth.BlindIndex do
+   end
+ 
+   defp create_unless_indexed(env_reader) do
+-    case indexed_values?(env_reader) do
++    case indexed_values?(env_reader) and false do
+       false ->
+         case Kms.adapter().generate_subject_key(@bidx_subject) do
+           {:ok, _wrapped} -> :ok

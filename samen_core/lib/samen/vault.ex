@@ -69,20 +69,73 @@ defmodule Samen.Vault do
   import Ecto.Query, only: [from: 2]
 
   @doc """
-  Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the
-  subject already has an active key, this is a no-op. Generates one if absent.
+  What the vault holds for `subject_id`: one query over `pii_vault` (index on `subject_id, state`), grouped by row
+  state. `:live` when any row is active, else `:erased` when any row is shredded, else `:lost` when any row is marked
+  `key_lost`, else `:none`.
+  """
+  @spec vault_state(String.t(), Ecto.Repo.t()) :: :live | :erased | :lost | :none
+  def vault_state(subject_id, repo) do
+    states =
+      repo.all(from(r in VaultRow, where: r.subject_id == ^subject_id, group_by: r.state, select: r.state))
+
+    cond do
+      "active" in states -> :live
+      "shredded" in states -> :erased
+      "key_lost" in states -> :lost
+      true -> :none
+    end
+  end
+
+  @doc """
+  Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the subject already has an active key, this is
+  a no-op. A subject's key is created only for a subject whose vault holds no live rows:
+
+    * the key store holds an active key: `:ok`
+    * the subject is erased (a tombstone in the store, or only shredded rows in the vault): `{:error, :shredded}`
+    * the store holds no key and the vault holds no live row (none, or only `key_lost` rows): the key is created
+    * the store holds no key and the vault holds live rows: the store is asked once more; still no key is
+      `{:error, :key_missing}` (reported, never replaced by a new key)
+    * the store answers with an error: that error, and no key is created
   """
   @spec ensure_subject_key(String.t(), Ecto.Repo.t()) :: :ok | {:error, term}
-  def ensure_subject_key(subject_id, _repo) do
+  def ensure_subject_key(subject_id, repo) do
+    case Kms.adapter().attest(subject_id) do
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> absent_key(subject_id, repo)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp absent_key(subject_id, repo) do
+    case vault_state(subject_id, repo) do
+      state when state in [:none, :lost] -> create_key(subject_id)
+      :erased -> {:error, :shredded}
+      :live -> recheck_key(subject_id)
+    end
+  end
+
+  defp recheck_key(subject_id) do
     case Kms.adapter().attest(subject_id) do
       {:ok, %{state: :active}} ->
         :ok
 
-      _ ->
-        case Kms.adapter().generate_subject_key(subject_id) do
-          {:ok, _wrapped} -> :ok
-          error -> error
-        end
+      {:ok, %{state: :shredded}} ->
+        {:error, :shredded}
+
+      {:ok, %{state: :absent}} ->
+        Samen.Observability.Failure.report_write(:vault_subject_key, nil, :key_missing)
+        {:error, :key_missing}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp create_key(subject_id) do
+    case Kms.adapter().generate_subject_key(subject_id) do
+      {:ok, _wrapped} -> :ok
+      error -> error
     end
   end
 

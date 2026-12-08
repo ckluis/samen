@@ -1,0 +1,19 @@
+# SABOTAGE: ensure_subject_key asks the key store for a key when the store attests a tombstone.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: the tombstone is refused before any key is asked for
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 2b873a66..a1ffe45d 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Vault do
+   def ensure_subject_key(subject_id, repo) do
+     case Kms.adapter().attest(subject_id) do
+       {:ok, %{state: :active}} -> :ok
+-      {:ok, %{state: :shredded}} -> {:error, :shredded}
++      {:ok, %{state: :shredded}} -> create_key(subject_id)
+       {:ok, %{state: :absent}} -> absent_key(subject_id, repo)
+       {:error, _} = error -> error
+     end

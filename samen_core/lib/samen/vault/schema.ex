@@ -35,8 +35,9 @@ defmodule Samen.Vault.VaultRow do
     field(:field_name, :string)
     field(:ciphertext, :binary)
     field(:label, :string)
-    # T1.7 SHREDDED sentinel: "active" | "shredded". Stamped by Samen.Erasure on
-    # crypto-shred. The domain-row token FK then points at a dangling/sentinel row.
+    # Row state: "active" | "shredded" | "key_lost". "shredded" is stamped by Samen.Erasure on
+    # crypto-shred; "key_lost" marks a row whose subject key is gone from the key store (the column is free text with
+    # an index on (subject_id, state); `Samen.Vault.vault_state/2` reads it). The domain-row token FK then points at a dangling/sentinel row.
     field(:state, :string, default: "active")
     field(:erased_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)

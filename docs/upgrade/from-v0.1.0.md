@@ -339,14 +339,10 @@ Then do ONE of these for each development database that holds vaulted rows:
 - Or reset the development database (`mix ecto.reset`, then `mix run priv/repo/seeds.exs` if the app has seeds) and let the app create a new key
   store in `priv/dev_keystore`.
 
-What you see if you do neither: the app starts and opens a new, empty key store in `priv/dev_keystore`, so the vaulted rows that were written
-earlier in that development database no longer open. Nothing in
-production changes.
-
-Find it: `grep -n 'kms_key_dir' config/dev.exs`; `grep -n dev_keystore .gitignore`
-
-Why: two projects on one machine no longer share one master key and one set of key files, and a temporary-directory cleanup no longer
-removes the keys of every development database at once. If skipped: the paragraph above.
+What you see if you do neither: the app starts and opens a new, empty key store in `priv/dev_keystore` (it creates a development master key
+there). The vaulted rows written earlier in that development database do not open (a read answers `{:error, :unavailable}`), and a write for a
+subject that already has rows is refused with `{:error, :key_missing}` (D20); no new key is created for it. A subject with no rows yet gets a key
+as before. Copy the old directory or reset the database as above. Nothing in production changes.
 
 ## B. Config, and what stops the app compiling
 
@@ -1204,6 +1200,34 @@ embedding or a search index. If skipped: the request answers `400` as above, a d
 a JSON:API resource without `derive_filter?(false)` fails to compile with a message naming the option.
 (CHANGELOG: "Changed: a vault-routed field is never a sort or filter key")
 
+### D20. A missing key is refused, never replaced
+
+**Not an operator step.** The agent handles the two new error answers in the app's own code; restoring a missing key directory is step A9.
+
+A subject's key is created only for a subject whose vault holds no live rows. Two new answers reach your code:
+
+- `Samen.Vault.store_field/5`, `store_fields/4` and `ensure_subject_key/2` return `{:error, :key_missing}` when the key store holds no key for a
+  subject that still has live encrypted rows (the key directory was lost, moved without being copied, or restored from an older copy).
+  They return `{:error, :shredded}` for an erased subject, and hand any key store error (for example `{:error, :unavailable}`) through
+  unchanged; none of these creates a key. A write through an Ash action fails with the action's usual error, whose message names the reason
+  (`vault store failed: :key_missing`); nothing is stored. A new subject, and a subject whose rows are all marked `key_lost`, still get a key.
+- `Samen.Auth.BlindIndex.compute/1` returns `{:error, :key_missing}` when the reserved blind-index key is absent while a registered
+  blind-index column (a credential's or an invitation's `email_bidx`, a token's `sent_to_bidx`) holds a value. Registration then fails and
+  creates no account; `Samen.Identity.SignIn.authenticate/3` keeps its generic `{:error, :invalid_credentials}`. With no repo configured
+  (`config :samen_core, :vault_repo`) a production build also answers `{:error, :key_missing}` for an absent blind-index key; development and
+  test create it. The check runs only while the key is absent: with the key present `compute/1` makes no query.
+
+Each refusal is reported once through `Samen.Observability.Failure` (`write=vault_subject_key` or `write=blind_index_key`, `cause=key_missing`),
+with no value and no subject id. The `Samen.Vault.vault_state/2` function answers `:live`, `:erased`, `:lost` or `:none` for a subject from one
+indexed query on `pii_vault`.
+
+Find it: `rg -n 'store_field|store_fields|ensure_subject_key|BlindIndex.compute' lib test`. Any code of yours that matches `{:error, _}` from
+these and retries by creating a key must stop doing so; show the person the error.
+
+Why: a key created over a lost one leaves the old rows unreadable and changes every email's blind index, so sign-in fails for everyone and the
+unique index no longer sees an existing email. If skipped: those writes and sign-ins fail as described and the log names the cause.
+(CHANGELOG: "Changed: a missing key is refused, never replaced")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -1429,7 +1453,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
+**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing key is refused) comes from the build and its tests; the A10 paragraph was checked by writing a row under one development key directory, moving to an empty one and writing again, in a throwaway database that was dropped afterwards.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
