@@ -1376,8 +1376,8 @@ try do
 
   case System.fetch_env!("FLAGSHIP_PROD_DB_ACTION") do
     "create" ->
-      # storage_up answers {:error, :already_up} for an existing database: it is never reused.
-      :ok = Ecto.Adapters.Postgres.storage_up(cfg)
+      # A name made unique for this run (a scratch name `Samen.TestDb` accepts): nothing else is ever called by it.
+      :ok = Samen.TestDb.reset!(cfg)
       Application.put_env(:#{otp_app}, Repo, Keyword.put(Application.get_env(:#{otp_app}, Repo), :database, db))
       Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "#{otp_app}_flagprod_migrate_keys_\#{System.unique_integer([:positive])}"))
       {:ok, _} = Repo.start_link()
