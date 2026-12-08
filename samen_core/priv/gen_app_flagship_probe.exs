@@ -1405,7 +1405,11 @@ try do
     # use, `Samen.TestDb.drop!/1` refuses it without ending any session, and the line says it was left.
     "sweep" ->
       {:ok, _} = Application.ensure_all_started(:postgrex)
-      maintenance = Keyword.put(cfg, :database, Keyword.get(cfg, :maintenance_database, "postgres"))
+      maintenance =
+        cfg
+        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
+        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
+
       {:ok, conn} = Postgrex.start_link(maintenance)
       pattern = "^#{otp_app}_test_scratch_flagprod_[0-9]+$"
       %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
