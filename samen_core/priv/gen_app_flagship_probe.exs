@@ -130,6 +130,12 @@ restored_clean? = fn ->
 end
 
 cleanup = fn ->
+  # The production phase's own database (created by this probe, named from the generated app) is dropped first.
+  case :persistent_term.get({:flagship_probe, :drop_prod_db}, nil) do
+    nil -> :ok
+    drop -> drop.()
+  end
+
   ok? = restored_clean?.()
   File.rm_rf!(scratch_parent)
   File.rm(registry_scratch)
@@ -262,14 +268,20 @@ try do
   # every mounted route + the JSON:API bounds over real HTTP.
   org = "00000000-0000-4000-8000-0000000000d6"
 
+  # The key directory of the generated app's test database: the boot+seed script and the journey share it.
+  app_keys = Path.join(scratch_parent, "app_keys")
+
   boot_script = """
   # D6 flagship boot+seed driver (scratch — written by the probe, NOT an emitted file).
   # Runs under `mix run --no-start` in MIX_ENV=test: forces repo + web ON, real pool,
   # serves the endpoint, SEEDS via the app's Seeds module (what `mix <app>.seed` wraps),
   # proves the seed is vault-routed, then asserts every route over HTTP.
 
-  kms = Path.join(System.tmp_dir!(), "#{otp_app}_flagship_kms_\#{System.system_time(:nanosecond)}")
+  # ONE key directory per database, as a deployment has: this script and the signed-in journey that follows
+  # (`JOURNEY_KMS_DIR`) use the directory the probe names, created fresh here.
+  kms = #{inspect(app_keys)}
   File.rm_rf!(kms)
+  File.mkdir_p!(kms)
   Application.put_env(:samen_core, :kms_key_dir, kms)
 
   Application.put_env(:#{otp_app}, :start_repo?, true)
@@ -1162,8 +1174,6 @@ try do
   frontier_src = Path.join(samen_core_root, "priv/gen_journey_frontier.exs")
   if File.exists?(frontier_src), do: File.cp!(frontier_src, Path.join(app_dir, "gen_journey_frontier.exs"))
 
-  journey_keys = Path.join(scratch_parent, "journey_keys")
-
   run_journey = fn ->
     System.cmd("mix", ["run", "--no-start", "gen_app_journey.exs"],
       cd: app_dir,
@@ -1172,7 +1182,7 @@ try do
         {"JOURNEY_APP", to_string(otp_app)},
         {"JOURNEY_MODULE", module},
         {"JOURNEY_PORT", Integer.to_string(http_port + 2000)},
-        {"JOURNEY_KMS_DIR", journey_keys},
+        {"JOURNEY_KMS_DIR", app_keys},
         {"JOURNEY_RECORD_TABLE", spec.resource_table},
         {"JOURNEY_RECORD_ABBREV", to_string(spec.abbrev)},
         {"JOURNEY_LIB_ONLY", nil},
@@ -1232,6 +1242,92 @@ try do
 
   IO.puts("FLAGSHIP: journey flip CONFIRMED — sign-in routes removed, the journey failed at t0; router restored byte-exact.")
 
+  # --- 1c. ONE KEY DIRECTORY PER DATABASE: the same database with an EMPTY key directory refuses a sign-up ----------
+  # The database now holds credentials (the seed, the journey). A key directory that lacks the blind-index key is the
+  # state after a lost or unrestored directory: a sign-up is refused with `key_missing` and nothing is created, and
+  # no key is written. The control: the real directory (the one the data was written with) computes a blind index.
+  empty_keys = Path.join(scratch_parent, "empty_keys")
+  File.rm_rf!(empty_keys)
+  File.mkdir_p!(empty_keys)
+
+  empty_script = """
+  Application.put_env(:samen_core, :kms_key_dir, #{inspect(empty_keys)})
+  Application.put_env(:samen_core, :delivery_env, :test)
+  Application.put_env(:#{otp_app}, :start_repo?, true)
+
+  repo_cfg = Application.get_env(:#{otp_app}, #{module}.Repo) |> Keyword.put(:pool, DBConnection.ConnectionPool)
+  Application.put_env(:#{otp_app}, #{module}.Repo, repo_cfg)
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  mods = %{
+    org: #{module}.Operator.Org,
+    credential: #{module}.Operator.Credential,
+    user: #{module}.Operator.User,
+    membership: #{module}.Operator.Membership,
+    auth_token: #{module}.Operator.AuthToken,
+    repo: #{module}.Repo
+  }
+
+  counts = fn ->
+    for r <- [mods.org, mods.credential, mods.user, mods.membership, mods.auth_token], do: Ash.count!(r, authorize?: false)
+  end
+
+  before = counts.()
+
+  unless Enum.at(before, 1) > 0 do
+    IO.puts("EMPTYKEYS-FAIL the database holds no credential: the proof would be vacuous")
+    System.halt(1)
+  end
+
+  attrs = %{
+    org_name: "Empty Keys Org",
+    first_name: "Ada",
+    last_name: "Lovelace",
+    email: "empty-keys@example.test",
+    password: "correct horse battery staple"
+  }
+
+  result = Samen.Identity.Register.register(attrs, mods)
+
+  case result do
+    {:error, :key_missing} -> :ok
+    other -> IO.puts("EMPTYKEYS-FAIL the sign-up answered " <> inspect(other, limit: 3)); System.halt(1)
+  end
+
+  if counts.() != before do
+    IO.puts("EMPTYKEYS-FAIL the refused sign-up changed the row counts")
+    System.halt(1)
+  end
+
+  if File.exists?(Path.join([#{inspect(empty_keys)}, "subjects", "sys:bidx.dek"])) do
+    IO.puts("EMPTYKEYS-FAIL a blind-index key was written into the empty directory")
+    System.halt(1)
+  end
+
+  Application.put_env(:samen_core, :kms_key_dir, #{inspect(app_keys)})
+
+  case Samen.Auth.BlindIndex.compute("empty-keys@example.test") do
+    {:ok, _} -> IO.puts("EMPTYKEYS-OK sign-up refused with key_missing, nothing created, no key written; the real directory still computes")
+    other -> IO.puts("EMPTYKEYS-FAIL control: " <> inspect(other, limit: 3)); System.halt(1)
+  end
+  """
+
+  empty_path = Path.join(app_dir, "_flagship_empty_keys_probe.exs")
+  File.write!(empty_path, empty_script)
+
+  {out_k, code_k} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_empty_keys_probe.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+
+  File.rm(empty_path)
+
+  if code_k != 0 or not (out_k =~ "EMPTYKEYS-OK") do
+    IO.puts(out_k)
+    halt.(1, "FAIL (empty key directory): a sign-up over the generated app's database with an empty key directory was not refused cleanly.")
+  end
+
+  IO.puts("FLAGSHIP: empty key directory — a sign-up is refused with key_missing, nothing is created, no key is written")
+
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
   # to start without one. Exercised on the real generated app, compiled and run in :prod:
@@ -1265,10 +1361,58 @@ try do
 
   halt_unless_local_only.()
 
+  # The production phase runs against its OWN database, created and migrated here and dropped afterwards (named from
+  # the generated app; an existing database is never used): a deployment has one key directory per database, and the
+  # phase starts a fresh directory, so it needs a database that holds no blind-index value. The generated app's
+  # test database (with the seed and the journey) is not touched by it.
+  prod_db = "#{otp_app}_test_scratch_flagprod_#{System.unique_integer([:positive])}"
+  prod_db_path = Path.join(app_dir, "_flagship_prod_db.exs")
+
+  File.write!(prod_db_path, """
+  alias #{module}.Repo
+
+  db = System.fetch_env!("FLAGSHIP_PROD_DB")
+  cfg = Keyword.put(Repo.config(), :database, db)
+
+  case System.fetch_env!("FLAGSHIP_PROD_DB_ACTION") do
+    "create" ->
+      # storage_up answers {:error, :already_up} for an existing database: it is never reused.
+      :ok = Ecto.Adapters.Postgres.storage_up(cfg)
+      Application.put_env(:#{otp_app}, Repo, Keyword.put(Application.get_env(:#{otp_app}, Repo), :database, db))
+      Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "#{otp_app}_flagprod_migrate_keys_\#{System.unique_integer([:positive])}"))
+      {:ok, _} = Repo.start_link()
+      Ecto.Migrator.run(Repo, :up, all: true)
+      IO.puts("FLAGPROD-DB created and migrated: " <> db)
+
+    "drop" ->
+      :ok = Samen.TestDb.drop!(cfg)
+      IO.puts("FLAGPROD-DB dropped: " <> db)
+  end
+  """)
+
+  prod_db_run = fn action ->
+    System.cmd("mix", ["run", "--no-start", "_flagship_prod_db.exs"],
+      cd: app_dir,
+      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_PROD_DB", prod_db}, {"FLAGSHIP_PROD_DB_ACTION", action}],
+      stderr_to_stdout: true
+    )
+  end
+
+  :persistent_term.put({:flagship_probe, :drop_prod_db}, fn ->
+    if File.exists?(prod_db_path), do: prod_db_run.("drop"), else: :ok
+  end)
+
+  {out_db, code_db} = prod_db_run.("create")
+
+  if code_db != 0 or not (out_db =~ "FLAGPROD-DB created and migrated") do
+    IO.puts(out_db)
+    halt.(1, "FAIL (prod): could not create and migrate the production phase's own database.")
+  end
+
   prod_env = fn extra ->
     base = [
       {"MIX_ENV", "prod"},
-      {"PGDATABASE", "#{otp_app}_test"},
+      {"PGDATABASE", prod_db},
       {"SECRET_KEY_BASE", nil},
       {"SAMEN_KMS_KEY_DIR", nil}
     ]
@@ -1465,6 +1609,16 @@ try do
   File.write!(master_file, master_bytes)
   File.chmod!(master_file, 0o600)
   IO.puts("FLAGSHIP: prod (g) — with master.key deleted the start is refused (restore from backup) and no key is created")
+
+  {out_dd, code_dd} = prod_db_run.("drop")
+
+  if code_dd != 0 or not (out_dd =~ "FLAGPROD-DB dropped") do
+    IO.puts(out_dd)
+    halt.(1, "FAIL (prod): could not drop the production phase's own database.")
+  end
+
+  File.rm(prod_db_path)
+  :persistent_term.erase({:flagship_probe, :drop_prod_db})
 
   # --- 3. SABOTAGE (a): delete a `show_fields` entry → api_contract MUST flip ----------
   vertical = Path.join(app_dir, "lib/#{otp_app}/vertical.ex")
