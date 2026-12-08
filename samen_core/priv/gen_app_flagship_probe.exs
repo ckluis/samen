@@ -132,8 +132,15 @@ end
 cleanup = fn ->
   # The production phase's own database (created by this probe, named from the generated app) is dropped first.
   case :persistent_term.get({:flagship_probe, :drop_prod_db}, nil) do
-    nil -> :ok
-    drop -> drop.()
+    nil ->
+      :ok
+
+    drop ->
+      case drop.() do
+        {_out, 0} -> :ok
+        :ok -> :ok
+        {out, code} -> IO.puts("FLAGSHIP: the production phase's own database was NOT dropped (exit #{code}):\n#{out}")
+      end
   end
 
   ok? = restored_clean?.()
@@ -1344,6 +1351,11 @@ try do
   #   (h) a second create is refused and the key is byte-identical;
   #   (g) `master.key` deleted -> the next start is refused naming the restore, `master.key` stays absent, a
   #       create is refused (the directory still holds wrapped keys); the key is then restored byte-exact.
+  # Every case here runs under `mix run` with MIX_ENV=prod (a Mix-run production build, so the registered blind-index
+  # columns are found through the app's own `:ash_domains`), against a database this probe creates, migrates and drops
+  # for the phase: a deployment has one key directory per database, and a fresh directory needs a database with no
+  # blind-index value. A release resolves its domains from `config :samen_core, :host_domains`; that path is covered by
+  # a test in samen_web, not by this run.
   # NOT exercised: a hosting platform, TLS, a release build (`mix release`; the release form
   # `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!(...)'` is the same function), the --deploy layer
   # (the deploy probe covers that file), a mounted volume or an ephemeral container mount (the mount-table
@@ -1379,7 +1391,7 @@ try do
       # A name made unique for this run (a scratch name `Samen.TestDb` accepts): nothing else is ever called by it.
       :ok = Samen.TestDb.reset!(cfg)
       Application.put_env(:#{otp_app}, Repo, Keyword.put(Application.get_env(:#{otp_app}, Repo), :database, db))
-      Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "#{otp_app}_flagprod_migrate_keys_\#{System.unique_integer([:positive])}"))
+      Application.put_env(:samen_core, :kms_key_dir, System.fetch_env!("FLAGSHIP_PROD_MIGRATE_KEYS"))
       {:ok, _} = Repo.start_link()
       Ecto.Migrator.run(Repo, :up, all: true)
       IO.puts("FLAGPROD-DB created and migrated: " <> db)
@@ -1387,13 +1399,37 @@ try do
     "drop" ->
       :ok = Samen.TestDb.drop!(cfg)
       IO.puts("FLAGPROD-DB dropped: " <> db)
+
+    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
+    # (`<app>_test_scratch_flagprod_<digits>`, the pattern below is anchored); one that another run is using is in
+    # use, `Samen.TestDb.drop!/1` refuses it without ending any session, and the line says it was left.
+    "sweep" ->
+      {:ok, _} = Application.ensure_all_started(:postgrex)
+      maintenance = Keyword.put(cfg, :database, Keyword.get(cfg, :maintenance_database, "postgres"))
+      {:ok, conn} = Postgrex.start_link(maintenance)
+      pattern = "^#{otp_app}_test_scratch_flagprod_[0-9]+$"
+      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
+
+      for [name] <- rows do
+        try do
+          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
+          IO.puts("FLAGPROD-DB swept: " <> name)
+        rescue
+          e in RuntimeError -> IO.puts("FLAGPROD-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\n") |> hd()) <> ")")
+        end
+      end
   end
   """)
 
   prod_db_run = fn action ->
     System.cmd("mix", ["run", "--no-start", "_flagship_prod_db.exs"],
       cd: app_dir,
-      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_PROD_DB", prod_db}, {"FLAGSHIP_PROD_DB_ACTION", action}],
+      env: [
+        {"MIX_ENV", "test"},
+        {"FLAGSHIP_PROD_DB", prod_db},
+        {"FLAGSHIP_PROD_DB_ACTION", action},
+        {"FLAGSHIP_PROD_MIGRATE_KEYS", Path.join(scratch_parent, "migrate_keys")}
+      ],
       stderr_to_stdout: true
     )
   end
@@ -1401,6 +1437,15 @@ try do
   :persistent_term.put({:flagship_probe, :drop_prod_db}, fn ->
     if File.exists?(prod_db_path), do: prod_db_run.("drop"), else: :ok
   end)
+
+  {out_sw, code_sw} = prod_db_run.("sweep")
+
+  if code_sw != 0 do
+    IO.puts(out_sw)
+    halt.(1, "FAIL (prod): the sweep of this probe's own leftover production-phase databases failed.")
+  end
+
+  out_sw |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGPROD-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   {out_db, code_db} = prod_db_run.("create")
 
