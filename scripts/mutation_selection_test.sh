@@ -119,6 +119,8 @@ printf '# no exemptions\n' > "$EMPTY_LEDGER"
 R_KILL='if [ "$MUT_PHASE" = baseline ]; then exit 0; else echo "  1) test the probe guard is pinned (Samen.MutationProbeTest)"; exit 1; fi'
 R_SURVIVE='exit 0'
 R_NO_HEADER='if [ "$MUT_PHASE" = baseline ]; then exit 0; else echo "** (CompileError) lib/x.ex:1: undefined function"; exit 1; fi'
+# A red baseline as ExUnit prints it: the failure block comes BEFORE the summary, with more than 30 lines after it.
+R_RED_BASELINE_LONG='if [ "$MUT_PHASE" = baseline ]; then echo "Running ExUnit with seed: 4242, max_cases: 20"; echo "  1) test the broken one (Samen.NamedInTheMiddleTest)"; echo "     test/x_test.exs:7"; echo "     ** (MatchError) no match"; echo; echo "Finished in 1.0 seconds"; echo "Result: 99/100 passed"; echo "Failed: 1 test"; for i in $(seq 1 60); do echo "trailing line $i"; done; exit 1; else exit 0; fi'
 R_RED_BASELINE='if [ "$MUT_PHASE" = baseline ]; then echo "  1) test something unrelated was already broken (Samen.SomeTest)"; exit 1; else exit 0; fi'
 
 run_gate() { # run_gate <runner> [extra args...] -> prints output, returns exit
@@ -218,6 +220,14 @@ if grep -q "killed" <<<"$out" && grep -q "mutation score" <<<"$out"; then
   bad "the gate printed a mutation score for a run it aborted on a red baseline"
 else
   ok "no score is printed for a run aborted on a red baseline (no misleading number)"
+fi
+
+out="$(run_gate "$R_RED_BASELINE_LONG")"; st=$?
+if [[ $st -ne 0 ]] && grep -q "Samen.NamedInTheMiddleTest" <<<"$out" && grep -q "Result: 99/100 passed" <<<"$out" && grep -q "seed: 4242" <<<"$out" && ! grep -q "trailing line 60" <<<"$out"; then
+  ok "a RED baseline names the failing test, the seed and the Result line, even when 60 lines follow the summary"
+else
+  echo "$out" | tail -20
+  bad "a red baseline did not name the failing test (exit $st)"
 fi
 
 # 7b. Per-target timing: every run (and a job cancelled for time never reaches its report) prints the measured seconds per

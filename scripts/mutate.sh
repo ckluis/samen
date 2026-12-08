@@ -549,6 +549,23 @@ run_tests() { # run_tests <app> <tests> <phase> <target> <outfile>
   return $?
 }
 
+# A red baseline names what is red: every failure block ExUnit printed (`N) test …` through its stack trace), the seed
+# the run used and the `Result:` line. ExUnit prints the failures BEFORE the summary, so the last lines of the output
+# alone do not name the test. Output with no failure block (a compile error, a crash) falls back to its last 30 lines.
+print_red_baseline() { # print_red_baseline <outfile>
+  if has_test_failures "$1"; then
+    awk '
+      /^Running ExUnit with seed/ { print }
+      /^[[:space:]]*[0-9]+\) test/ { show = 1 }
+      /^Finished in/ { show = 0 }
+      show { print }
+      /^Result:|^Failed:/ { print }
+    ' "$1"
+  else
+    tail -30 "$1"
+  fi
+}
+
 # A KILL requires a NAMED test failure header (contract 2).
 has_test_failures() { grep -qE '^[[:space:]]*[0-9]+\) test' "$1"; }
 first_failure_name() {
@@ -597,7 +614,7 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
 
     base_out="$WORK/baseline.$(echo "$relpath" | tr '/' '_').out"
     if ! run_tests "$app" "$tests" baseline "$relpath" "$base_out"; then
-      tail -30 "$base_out"
+      print_red_baseline "$base_out"
       fail "$relpath: the owning suite is RED before any mutation — every mutant would score as KILLED against it (contract 1). Fix the suite; do not run the gate over a red baseline."
     fi
     echo "    baseline: GREEN (contract 1 — mutants are scored against a passing suite)"

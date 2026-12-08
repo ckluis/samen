@@ -69,21 +69,87 @@ defmodule Samen.Vault do
   import Ecto.Query, only: [from: 2]
 
   @doc """
-  Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the
-  subject already has an active key, this is a no-op. Generates one if absent.
+  What the vault holds for `subject_id`: one query over `pii_vault` (served by its `subject_id` indexes), grouped by row
+  state. `:live` when any row is active, else `:erased` when any row is shredded, else `:lost` when any row is marked
+  `key_lost`, else `:none`.
   """
-  @spec ensure_subject_key(String.t(), Ecto.Repo.t()) :: :ok | {:error, term}
-  def ensure_subject_key(subject_id, _repo) do
-    case Kms.adapter().attest(subject_id) do
-      {:ok, %{state: :active}} ->
-        :ok
+  @spec vault_state(String.t(), Ecto.Repo.t()) :: :live | :erased | :lost | :none
+  def vault_state(subject_id, repo) do
+    states =
+      repo.all(from(r in VaultRow, where: r.subject_id == ^subject_id, group_by: r.state, select: r.state))
 
-      _ ->
-        case Kms.adapter().generate_subject_key(subject_id) do
-          {:ok, _wrapped} -> :ok
-          error -> error
-        end
+    cond do
+      "active" in states -> :live
+      "shredded" in states -> :erased
+      "key_lost" in states -> :lost
+      true -> :none
     end
+  end
+
+  @doc """
+  Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the subject already has an active key, this is
+  a no-op. A subject with active rows in the vault table never gets a new key:
+
+    * the key store holds an active key: `:ok`
+    * the subject is erased (a tombstone in the store, or only shredded rows in the vault): `{:error, :shredded}`
+    * the store holds no key and the vault holds no live row (none, or only `key_lost` rows): the key is created
+    * the store holds no key and the vault holds live rows: the store is asked once more; still no key is
+      `{:error, :key_missing}` (reported, never replaced by a new key)
+    * the store answers with an error, or the vault cannot be read: `{:error, :unavailable}` (or the store's own
+      error), reported, and no key is created
+
+  Every refusal other than `:shredded` is reported through `Samen.Observability.Failure` as `write=vault_subject_key`
+  with its cause and never a field value. Option `:locate` (`[resource: module, field: atom, record: id]`) names the resource
+  and the record in the report; the record is rendered only as a canonical id.
+  """
+  @spec ensure_subject_key(String.t(), Ecto.Repo.t(), keyword()) :: :ok | {:error, term}
+  def ensure_subject_key(subject_id, repo, opts \\ []) do
+    locate = Keyword.get(opts, :locate, [])
+
+    case Kms.adapter().attest(subject_id) do
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
+      {:error, reason} = error -> refuse(error, reason, locate)
+    end
+  end
+
+  defp absent_key(subject_id, repo, locate) do
+    case read_vault_state(subject_id, repo) do
+      {:ok, state} when state in [:none, :lost] -> create_key(subject_id, locate)
+      {:ok, :erased} -> {:error, :shredded}
+      {:ok, :live} -> recheck_key(subject_id, locate)
+      {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
+    end
+  end
+
+  # The vault could not be read (a missing table, an unreachable database): the answer is "unavailable", never a key.
+  defp read_vault_state(subject_id, repo) do
+    {:ok, vault_state(subject_id, repo)}
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :unavailable}
+  end
+
+  defp recheck_key(subject_id, locate) do
+    case Kms.adapter().attest(subject_id) do
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> refuse({:error, :key_missing}, :key_missing, locate)
+      {:error, reason} = error -> refuse(error, reason, locate)
+    end
+  end
+
+  defp create_key(subject_id, locate) do
+    case Kms.adapter().generate_subject_key(subject_id) do
+      {:ok, _wrapped} -> :ok
+      {:error, :shredded} = error -> error
+      {:error, reason} = error -> refuse(error, reason, locate)
+    end
+  end
+
+  defp refuse(error, reason, locate) do
+    Samen.Observability.Failure.report(:write, :vault_subject_key, nil, reason, locate: locate)
+    error
   end
 
   @doc """
@@ -92,10 +158,10 @@ defmodule Samen.Vault do
 
   Encrypts under the subject's DEK per ADR-001 §2.
   """
-  @spec store_field(String.t(), atom(), atom(), binary(), Ecto.Repo.t()) ::
+  @spec store_field(String.t(), atom(), atom(), binary(), Ecto.Repo.t(), keyword()) ::
           {:ok, String.t()} | {:error, term}
-  def store_field(subject_id, vault_name, field_name, plaintext, repo) do
-    with :ok <- ensure_subject_key(subject_id, repo),
+  def store_field(subject_id, vault_name, field_name, plaintext, repo, opts \\ []) do
+    with :ok <- ensure_subject_key(subject_id, repo, opts),
          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
       token = generate_token()
       ciphertext = Crypto.encrypt(dek, plaintext)
@@ -120,10 +186,10 @@ defmodule Samen.Vault do
   `field_name => token` for all stored fields. Used by `Samen.Vault.Change` to
   process all pii_attributes in a changeset at once.
   """
-  @spec store_fields(String.t(), atom(), [{atom(), binary()}], Ecto.Repo.t()) ::
+  @spec store_fields(String.t(), atom(), [{atom(), binary()}], Ecto.Repo.t(), keyword()) ::
           {:ok, %{atom() => String.t()}} | {:error, term}
-  def store_fields(subject_id, vault_name, fields, repo) do
-    with :ok <- ensure_subject_key(subject_id, repo),
+  def store_fields(subject_id, vault_name, fields, repo, opts \\ []) do
+    with :ok <- ensure_subject_key(subject_id, repo, opts),
          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
       tokens =
         Map.new(fields, fn {field_name, plaintext} ->

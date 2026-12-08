@@ -1,0 +1,19 @@
+# SABOTAGE: The blind-index key is created when the registered columns cannot be queried.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
+# MUST_FAIL: a missing table is :unavailable, reported, and no key is created
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index 388d2b61..2ea2b58a 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Auth.BlindIndex do
+       :none -> create_key()
+       :values -> recheck_key()
+       :unknown -> refuse({:error, :blind_index_columns_unknown}, :blind_index_columns_unknown)
+-      {:error, :unavailable} = error -> refuse(error, :unavailable)
++      {:error, :unavailable} -> create_key()
+     end
+   end
+ 

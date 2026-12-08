@@ -1,0 +1,19 @@
+# SABOTAGE: A production build creates the blind-index key when the host registers no blind-index column.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
+# MUST_FAIL: a list that lacks the Identity domain finds nothing: production refuses
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index 388d2b61..27dfb343 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Auth.BlindIndex do
+       |> Enum.filter(& &1.registered?)
+       |> Enum.uniq_by(&{&1.resource, &1.table, &1.column})
+ 
+-    unknown? = columns == [] or Enum.any?(columns, &(repo_of(&1) == nil))
++    unknown? = Enum.any?(columns, &(repo_of(&1) == nil))
+ 
+     case first_value(columns) do
+       :values -> :values

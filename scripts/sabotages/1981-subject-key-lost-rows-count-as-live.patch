@@ -1,0 +1,19 @@
+# SABOTAGE: vault_state reports a subject whose only rows are key_lost as live.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: a subject whose only rows are key_lost gets a new key
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 2b873a66..a52c74b5 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -81,7 +81,7 @@ defmodule Samen.Vault do
+     cond do
+       "active" in states -> :live
+       "shredded" in states -> :erased
+-      "key_lost" in states -> :lost
++      "key_lost" in states -> :live
+       true -> :none
+     end
+   end

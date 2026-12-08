@@ -1,0 +1,19 @@
+# SABOTAGE: key_material_present? answers false for a key name the store cannot look at.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
+# MUST_FAIL: key_material_present? is true for a name it cannot look at and false only for enoent
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 250b323f..c3548812 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -602,7 +602,7 @@ defmodule Samen.Kms.FileBacked do
+   def key_material_present?(subject_id, opts) do
+     # An id that names no file is reported as present: it is never read as destroyed. So is a name that cannot be
+     # looked at: only `:enoent` in a store that can be seen reads as destroyed.
+-    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) != :not_there, else: true
++    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) == :there, else: true
+   end
+ 
+   @impl true

@@ -267,7 +267,9 @@ defmodule Samen.Vault.Change do
     |> Enum.reduce_while(changeset, fn {vault_name, entries}, cs ->
       pairs = Enum.map(entries, fn {field, value} -> {field.name, dump_plaintext(value)} end)
 
-      case Samen.Vault.store_fields(subject_id, vault_name, pairs, repo) do
+      locate = [resource: changeset.resource, record: subject_id]
+
+      case Samen.Vault.store_fields(subject_id, vault_name, pairs, repo, locate: locate) do
         {:ok, tokens} ->
           updated =
             Enum.reduce(entries, cs, fn {field, _value}, acc ->

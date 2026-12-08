@@ -1,0 +1,19 @@
+# SABOTAGE: The vault refusal report names the subject id as the org of the report line.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: a write through an Ash action reports the resource and the canonical record id, never a value
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index e7dbfae4..fd0353c3 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Vault do
+   end
+ 
+   defp refuse(error, reason, locate) do
+-    Samen.Observability.Failure.report(:write, :vault_subject_key, nil, reason, locate: locate)
++    Samen.Observability.Failure.report(:write, :vault_subject_key, Keyword.get(locate, :record), reason, locate: locate)
+     error
+   end
+ 

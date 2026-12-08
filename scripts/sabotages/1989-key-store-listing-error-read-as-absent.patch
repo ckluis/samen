@@ -1,0 +1,21 @@
+# SABOTAGE: The file-backed store answers absent for a key name it cannot look at.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
+# MUST_FAIL: attest answers :unavailable for a key name, and for a tombstone name
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 250b323f..2ea3e7b0 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -646,8 +646,8 @@ defmodule Samen.Kms.FileBacked do
+       :not_there ->
+         {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
+ 
+-      {:cannot_tell, reason} ->
+-        unavailable(dek_path(subject_id), reason)
++      {:cannot_tell, _reason} ->
++        {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
+     end
+   end
+ 

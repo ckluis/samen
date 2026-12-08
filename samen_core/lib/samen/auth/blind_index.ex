@@ -46,10 +46,20 @@ defmodule Samen.Auth.BlindIndex do
   end
 
   @doc """
-  Compute the blind index for `email`: `Base.encode16(HMAC-SHA256(k_bidx,
-  normalize(email)))`. Ensures `k_bidx` exists (provisioning it under the
-  reserved subject on first use) and never raises — I/O errors from the KMS
-  adapter surface as `{:error, term}`.
+  Compute the blind index for `email`: `Base.encode16(HMAC-SHA256(k_bidx, normalize(email)))`.
+
+  Ensures `k_bidx` exists: with the key in the store nothing else is read; with the key absent a key is created only
+  while no registered blind-index column holds a value. Answers, besides `{:ok, index}`:
+
+    * `{:error, :key_missing}` — the key is absent while a registered column holds a value (reported, no key created);
+    * `{:error, :blind_index_columns_unknown}` — the key is absent and a production build cannot tell whether a
+      value exists: the app's list of domains registers no blind-index column, or a registered column's resource has
+      no repo (reported, no key created; fix the configuration, see upgrade step D20);
+    * `{:error, :unavailable}` — a registered column could not be read: a database error, a connection error, a
+      checkout the test sandbox refused or a repo that is not started (reported, no key created);
+    * `{:error, :shredded}` or the key store's own error — handed through.
+
+  Those are the exceptions this function handles; any other exception raised while reading the columns is not caught.
   """
   @spec compute(String.t()) :: {:ok, String.t()} | {:error, term}
   def compute(email) when is_binary(email) do
@@ -60,16 +70,132 @@ defmodule Samen.Auth.BlindIndex do
     end
   end
 
-  defp ensure_bidx_key do
+  # A key that is not in the store is created only while no registered blind-index column holds a value: an index
+  # computed under a new key would never match the stored ones. The check runs only when the key is absent; with the
+  # key present `compute/1` makes no query.
+  #
+  # One rule for what the check cannot ask: a host that registers no blind-index column and a registered column whose
+  # resource has no repo are "unknown". Production refuses on unknown with `:blind_index_columns_unknown` (a lost key
+  # is `:key_missing`, which needs a stored value); development and test read it as "no values". A read that fails is
+  # `{:error, :unavailable}` (reported); it never creates a key.
+  @doc false
+  # `env_reader` is the `Samen.Kms.prod?/1` seam; `opts` (`:resources`, `:domains`, `:otp_app`) name where the registered
+  # columns are discovered, as in `Samen.Erasure.Completeness.resources/1`.
+  @spec ensure_bidx_key((-> atom()), keyword()) :: :ok | {:error, term}
+  def ensure_bidx_key(env_reader \\ &Mix.env/0, opts \\ []) do
     case Kms.adapter().attest(@bidx_subject) do
-      {:ok, %{state: :active}} ->
-        :ok
-
-      _ ->
-        case Kms.adapter().generate_subject_key(@bidx_subject) do
-          {:ok, _wrapped} -> :ok
-          error -> error
-        end
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> create_unless_indexed(env_reader, opts)
+      {:error, reason} = error -> refuse(error, reason)
     end
+  end
+
+  defp create_unless_indexed(env_reader, opts) do
+    case indexed_values(env_reader, opts) do
+      :none -> create_key()
+      :values -> recheck_key()
+      :unknown -> refuse({:error, :blind_index_columns_unknown}, :blind_index_columns_unknown)
+      {:error, :unavailable} = error -> refuse(error, :unavailable)
+    end
+  end
+
+  defp create_key do
+    case Kms.adapter().generate_subject_key(@bidx_subject) do
+      {:ok, _wrapped} -> :ok
+      {:error, :shredded} = error -> error
+      {:error, reason} = error -> refuse(error, reason)
+    end
+  end
+
+  # A concurrent first use may have created the key between the store check and the column check: the store is asked
+  # once more before the refusal.
+  defp recheck_key do
+    case Kms.adapter().attest(@bidx_subject) do
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> refuse({:error, :key_missing}, :key_missing)
+      {:error, reason} = error -> refuse(error, reason)
+    end
+  end
+
+  defp refuse(error, reason) do
+    Samen.Observability.Failure.report(:write, :blind_index_key, nil, reason, [])
+    error
+  end
+
+  # `:values` at the first registered column that holds one (one `LIMIT 1` per column, on its own resource's write
+  # repo), else `:unknown` (production only, see above) or `:none`.
+  defp indexed_values(env_reader, opts) do
+    columns =
+      opts
+      |> Keyword.take([:resources, :domains, :otp_app])
+      |> Samen.Erasure.Completeness.resources()
+      |> Samen.DerivedLinkable.discover()
+      |> Enum.filter(& &1.registered?)
+      |> Enum.uniq_by(&{&1.resource, &1.table, &1.column})
+
+    unknown? = columns == [] or Enum.any?(columns, &(repo_of(&1) == nil))
+
+    case first_value(columns) do
+      :values -> :values
+      :none -> if unknown? and Samen.Kms.prod?(env_reader), do: :unknown, else: :none
+      {:error, :unavailable} = error -> error
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError, DBConnection.OwnershipError] -> {:error, :unavailable}
+  end
+
+  defp first_value(columns) do
+    Enum.reduce_while(columns, :none, fn column, acc ->
+      case column_holds_value?(column) do
+        true -> {:halt, :values}
+        false -> {:cont, acc}
+        {:error, :unavailable} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  # The repo that takes this resource's writes.
+  defp repo_of(%{resource: resource}), do: AshPostgres.DataLayer.Info.repo(resource, :mutate)
+
+  defp column_holds_value?(%{resource: resource, table: table, column: column} = descriptor) do
+    with repo when not is_nil(repo) <- repo_of(descriptor),
+         true <- started?(repo),
+         {:ok, source} <- source(resource, table),
+         {:ok, column} <- identifier(column),
+         {:ok, %{num_rows: rows}} <- repo.query("SELECT 1 FROM #{source} WHERE #{column} IS NOT NULL LIMIT 1", []) do
+      rows > 0
+    else
+      nil -> false
+      false -> {:error, :unavailable}
+      {:error, _} -> {:error, :unavailable}
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError, DBConnection.OwnershipError] -> {:error, :unavailable}
+  end
+
+  # A repo that is not running cannot answer: `{:error, :unavailable}`, not a raise from inside the query.
+  defp started?(repo) do
+    case repo.get_dynamic_repo() do
+      pid when is_pid(pid) -> Process.alive?(pid)
+      name when is_atom(name) -> Process.whereis(name) != nil
+    end
+  end
+
+  # The table, qualified by the resource's schema when it has one. Each part is a plain snake_case token or the
+  # column is not read (and the answer is "unavailable").
+  defp source(resource, table) do
+    with {:ok, table} <- identifier(table) do
+      case AshPostgres.DataLayer.Info.schema(resource) do
+        nil -> {:ok, table}
+        schema -> with {:ok, schema} <- identifier(schema), do: {:ok, "#{schema}.#{table}"}
+      end
+    end
+  end
+
+  defp identifier(name) do
+    str = to_string(name)
+    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, str), do: {:ok, str}, else: {:error, :unavailable}
   end
 end

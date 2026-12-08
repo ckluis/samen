@@ -5,14 +5,19 @@
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a shred that finds the key already gone reports the erasure another shred recorded
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5217cd99..620fdb47 100644
+index 250b323f..4ea243d8 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -447,7 +447,6 @@ defmodule Samen.Kms.FileBacked do
-         cond do
-           File.exists?(dek_path(subject_id)) -> shred_live(subject_id, now, opts)
-           # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
--          File.exists?(tomb_path(subject_id)) -> finish_shred(subject_id, now, opts)
-           true -> {:error, :absent}
-         end
-       end
+@@ -525,11 +525,7 @@ defmodule Samen.Kms.FileBacked do
+ 
+       :not_there ->
+         # Another shred recorded its tombstone and removed the key while this one looked: its attestation is the one.
+-        case name_state(tomb_path(subject_id), opts) do
+-          :there -> finish_shred(subject_id, now, opts)
+-          {:cannot_tell, reason} -> unavailable(tomb_path(subject_id), reason)
+-          :not_there -> {:error, :absent}
+-        end
++        {:error, :absent}
+     end
+   end
+ 

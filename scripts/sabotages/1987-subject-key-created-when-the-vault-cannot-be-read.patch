@@ -1,0 +1,19 @@
+# SABOTAGE: ensure_subject_key creates a key when the vault state cannot be read.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: refuses the write with :unavailable, reports it, and creates no key
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index e7dbfae4..68d03670 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Vault do
+   defp read_vault_state(subject_id, repo) do
+     {:ok, vault_state(subject_id, repo)}
+   rescue
+-    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :unavailable}
++    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:ok, :none}
+   end
+ 
+   defp recheck_key(subject_id, locate) do

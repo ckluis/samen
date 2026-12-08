@@ -1,0 +1,23 @@
+# SABOTAGE: ensure_subject_key creates a key for a missing key without asking the vault whether the subject 
+#   has live rows.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: the write is refused with :key_missing, no key is created, the earlier rows are untouched
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index e7dbfae4..12d8a38d 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -115,6 +115,11 @@ defmodule Samen.Vault do
+   end
+ 
+   defp absent_key(subject_id, repo, locate) do
++    _ = repo
++    create_key(subject_id, locate)
++  end
++
++  defp absent_key_unused(subject_id, repo, locate) do
+     case read_vault_state(subject_id, repo) do
+       {:ok, state} when state in [:none, :lost] -> create_key(subject_id, locate)
+       {:ok, :erased} -> {:error, :shredded}
