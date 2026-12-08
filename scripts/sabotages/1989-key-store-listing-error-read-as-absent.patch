@@ -1,0 +1,32 @@
+# SABOTAGE: The file-backed store answers absent for a key or tombstone name it cannot look at.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: the write is refused with :unavailable, nothing is created, and the refusal is reported
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 4be260ee..13aa0e1e 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -545,8 +545,8 @@ defmodule Samen.Kms.FileBacked do
+       {:error, :enoent} ->
+         dek_attestation(subject_id)
+ 
+-      {:error, reason} ->
+-        unavailable(tomb_path(subject_id), reason)
++      {:error, _reason} ->
++        dek_attestation(subject_id)
+     end
+   end
+ 
+@@ -558,8 +558,8 @@ defmodule Samen.Kms.FileBacked do
+       {:error, :enoent} ->
+         {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
+ 
+-      {:error, reason} ->
+-        unavailable(dek_path(subject_id), reason)
++      {:error, _reason} ->
++        {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
+     end
+   end
+ 

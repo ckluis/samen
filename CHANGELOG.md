@@ -11,16 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
-### Changed: a missing key is refused, never replaced
+### Changed: a missing subject key or blind-index key is refused, never replaced
 
 A write for a subject whose key is absent from the key store is refused with `{:error, :key_missing}` when the subject still has live rows in
-`pii_vault`, and the refusal is reported (`write=vault_subject_key`); a subject whose rows are all erased gets `{:error, :shredded}`, and a key
-store error is handed through unchanged; none of these creates a key. A new subject, and a subject whose only rows are marked `key_lost`, still
-get a key. `Samen.Vault.vault_state/2` reads that state with one query on the `(subject_id, state)` index of `pii_vault`. The reserved
-blind-index key is created only while no registered blind-index column holds a value: otherwise `Samen.Auth.BlindIndex.compute/1` answers
-`{:error, :key_missing}` (reported as `write=blind_index_key`), registration fails and creates no account, and sign-in keeps its generic message.
-Without a configured `:vault_repo`, a production build refuses and development and test create the key. With the key present nothing is
-queried. Neither report carries a value or a subject id. See upgrade step D20.
+`pii_vault`; a subject whose rows are all erased gets `{:error, :shredded}`; a key store or vault that cannot be read gives
+`{:error, :unavailable}`; none of these creates a key. Each refusal is reported (`write=vault_subject_key`) with the resource and canonical
+record id when the write came through a resource, and no value. A new subject still gets a key. The file-backed key store answers
+`{:error, :unavailable}` instead of `:absent` for a key it cannot look at, and `key_material_present?/1` reads that as not destroyed.
+`Samen.Vault.vault_state/2` reads the state of a subject's rows with one query on the `(subject_id, state)` index of `pii_vault`
+(the `key_lost` row state is recognised; this release never writes it). The reserved blind-index key is created only while no
+registered blind-index column holds a value: otherwise `Samen.Auth.BlindIndex.compute/1` answers `{:error, :key_missing}` (reported as
+`write=blind_index_key`), registration fails and creates no account, and sign-in keeps its generic message. Each column is read on its own
+resource's repo; a production build that cannot ask refuses and development and test create the key. With the key present nothing is
+queried. See upgrade step D20.
 
 ### Changed: a generated headless app and the demo keep their development key store in the project
 

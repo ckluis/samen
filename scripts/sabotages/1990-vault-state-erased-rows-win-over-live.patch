@@ -1,0 +1,20 @@
+# SABOTAGE: vault_state reports a subject with both active and shredded rows as erased.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/vault_key_missing_test.exs
+# MUST_FAIL: active rows win over erased rows in the same subject
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index e7dbfae4..9e1d3d3e 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -79,8 +79,8 @@ defmodule Samen.Vault do
+       repo.all(from(r in VaultRow, where: r.subject_id == ^subject_id, group_by: r.state, select: r.state))
+ 
+     cond do
+-      "active" in states -> :live
+       "shredded" in states -> :erased
++      "active" in states -> :live
+       "key_lost" in states -> :lost
+       true -> :none
+     end

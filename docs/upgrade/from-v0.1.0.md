@@ -36,6 +36,7 @@ steps, in order:
 - **C7** API-key scopes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
+- **D20** A missing subject key or blind-index key is refused, never replaced — The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -339,10 +340,19 @@ Then do ONE of these for each development database that holds vaulted rows:
 - Or reset the development database (`mix ecto.reset`, then `mix run priv/repo/seeds.exs` if the app has seeds) and let the app create a new key
   store in `priv/dev_keystore`.
 
-What you see if you do neither: the app starts and opens a new, empty key store in `priv/dev_keystore` (it creates a development master key
-there). The vaulted rows written earlier in that development database do not open (a read answers `{:error, :unavailable}`), and a write for a
-subject that already has rows is refused with `{:error, :key_missing}` (D20); no new key is created for it. A subject with no rows yet gets a key
-as before. Copy the old directory or reset the database as above. Nothing in production changes.
+What you see if you do neither (run against a throwaway development database: one account registered under the old directory, then the
+app pointed at a new, empty one): the app starts and creates a development master key in `priv/dev_keystore`. Reading a vaulted row that
+was written earlier answers `{:error, :unavailable}`. A write for a subject that already has rows is refused with `{:error, :key_missing}`
+(D20), and no key is created for it. The most visible effect for a developer is sign-in and registration: while the database holds
+credentials and the blind-index key is absent from the key store, sign-in answers the generic `{:error, :invalid_credentials}` for every
+account, and registration (a new email as well as an existing one) answers `{:error, :key_missing}` and creates nothing; the log names
+`write=blind_index_key cause=key_missing`. A subject with no rows yet still gets a key. Copy the old directory or reset the database as
+above. Nothing in production changes.
+
+Find it: `grep -n 'kms_key_dir' config/dev.exs`; `grep -n dev_keystore .gitignore`
+
+Why: two projects on one machine no longer share one master key and one set of key files, and a temporary-directory cleanup no longer
+removes the keys of every development database at once. If skipped: the paragraph above.
 
 ## B. Config, and what stops the app compiling
 
@@ -1200,33 +1210,45 @@ embedding or a search index. If skipped: the request answers `400` as above, a d
 a JSON:API resource without `derive_filter?(false)` fails to compile with a message naming the option.
 (CHANGELOG: "Changed: a vault-routed field is never a sort or filter key")
 
-### D20. A missing key is refused, never replaced
+### D20. A missing subject key or blind-index key is refused, never replaced
 
-**Not an operator step.** The agent handles the two new error answers in the app's own code; restoring a missing key directory is step A9.
+**Operator part.** The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 
-A subject's key is created only for a subject whose vault holds no live rows. Two new answers reach your code:
+Step A9 describes the directory and its backup.
 
-- `Samen.Vault.store_field/5`, `store_fields/4` and `ensure_subject_key/2` return `{:error, :key_missing}` when the key store holds no key for a
-  subject that still has live encrypted rows (the key directory was lost, moved without being copied, or restored from an older copy).
-  They return `{:error, :shredded}` for an erased subject, and hand any key store error (for example `{:error, :unavailable}`) through
-  unchanged; none of these creates a key. A write through an Ash action fails with the action's usual error, whose message names the reason
-  (`vault store failed: :key_missing`); nothing is stored. A new subject, and a subject whose rows are all marked `key_lost`, still get a key.
+A subject key is created only for a subject whose vault holds no live rows, and the blind-index key only where no registered blind-index
+column holds a value. Two new answers reach your code:
+
+- `Samen.Vault.store_field/5`, `store_fields/4` and `ensure_subject_key/2` return `{:error, :key_missing}` when the key store holds no key
+  for a subject that still has live encrypted rows (the key directory was lost, moved without being copied, or restored from an older copy).
+  They return `{:error, :shredded}` for an erased subject, and `{:error, :unavailable}` (or the key store's own error) when the key store or
+  the vault cannot be read; none of these creates a key. A write through an Ash action fails with the action's usual error, whose message
+  names the reason (`vault store failed: :key_missing`); nothing is stored. A new subject still gets a key.
 - `Samen.Auth.BlindIndex.compute/1` returns `{:error, :key_missing}` when the reserved blind-index key is absent while a registered
-  blind-index column (a credential's or an invitation's `email_bidx`, a token's `sent_to_bidx`) holds a value. Registration then fails and
-  creates no account; `Samen.Identity.SignIn.authenticate/3` keeps its generic `{:error, :invalid_credentials}`. With no repo configured
-  (`config :samen_core, :vault_repo`) a production build also answers `{:error, :key_missing}` for an absent blind-index key; development and
-  test create it. The check runs only while the key is absent: with the key present `compute/1` makes no query.
+  blind-index column (a credential's or an invitation's `email_bidx`, a token's `sent_to_bidx`) holds a value, and `{:error, :unavailable}`
+  when those columns cannot be read. Registration then fails and creates no account; `Samen.Identity.SignIn.authenticate/3` keeps its
+  generic `{:error, :invalid_credentials}`. Each registered column is read on its own resource's repo. A production build that cannot
+  ask (the host registers no blind-index column, or a column's resource has no repo) also answers `{:error, :key_missing}` for an absent
+  blind-index key; development and test create it. The check runs only while the key is absent: with the key present `compute/1` makes
+  no query.
 
-Each refusal is reported once through `Samen.Observability.Failure` (`write=vault_subject_key` or `write=blind_index_key`, `cause=key_missing`),
-with no value and no subject id. The `Samen.Vault.vault_state/2` function answers `:live`, `:erased`, `:lost` or `:none` for a subject from one
-indexed query on `pii_vault`.
+Each refusal is reported once through `Samen.Observability.Failure` (`write=vault_subject_key` or `write=blind_index_key`, with its
+`cause=`), carrying no value and no subject id. The vault report names the resource and the record (`resource=`, `record=`, the canonical
+id), so the affected record can be found. `Samen.Vault.vault_state/2` answers `:live`, `:erased`, `:lost` or `:none` for a subject from one
+indexed query on `pii_vault`; the `key_lost` row state is recognised there, and this release never writes it.
+
+What a person does when a write answers `key_missing`: restore the key directory the data was written with (A9 for a deployment, A10 for a
+development machine); the report names the record. Do not create a key to clear the error.
 
 Find it: `rg -n 'store_field|store_fields|ensure_subject_key|BlindIndex.compute' lib test`. Any code of yours that matches `{:error, _}` from
-these and retries by creating a key must stop doing so; show the person the error.
+these and retries by creating a key must stop doing so; show the person the error. On a copy or replica of the production database,
+`SELECT subject_id, count(*) FROM pii_vault WHERE state = 'active' GROUP BY subject_id` lists the subjects whose rows need a key; the check
+that each has `subjects/<subject_id>.dek` in the key directory is made on the host that holds the directory.
 
-Why: a key created over a lost one leaves the old rows unreadable and changes every email's blind index, so sign-in fails for everyone and the
-unique index no longer sees an existing email. If skipped: those writes and sign-ins fail as described and the log names the cause.
-(CHANGELOG: "Changed: a missing key is refused, never replaced")
+Why: every encrypted row and every stored blind index was made under the key that is absent, and a different key cannot open or match them;
+the product refuses the write and names the record so the directory can be restored. If skipped: those writes, sign-ins and registrations
+fail as described and the log names the cause.
+(CHANGELOG: "Changed: a missing subject key or blind-index key is refused, never replaced")
 
 ## E. Test changes
 
@@ -1453,7 +1475,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing key is refused) comes from the build and its tests; the A10 paragraph was checked by writing a row under one development key directory, moving to an empty one and writing again, in a throwaway database that was dropped afterwards.
+**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at an empty one, and trying a read, a write, sign-in and registrations.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

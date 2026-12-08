@@ -452,6 +452,8 @@ defmodule Samen.VaultKeyMissingTest do
       assert log =~ "cause=key_missing"
       assert log =~ "resource=SamenCore.Support.Clinical.Patient"
       assert log =~ "record=#{patient.id}"
+      # The reference appears once, as the record: it is not also the report's org.
+      assert length(String.split(log, patient.id)) == 2
       refute log =~ "MRN-NEW-77"
       refute log =~ "MRN-SECRET-42"
       refute File.exists?(dek(dir, patient.id))
