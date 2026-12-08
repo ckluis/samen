@@ -1,0 +1,19 @@
+# SABOTAGE: A resend no longer makes the earlier unused verify tokens unusable.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: makes the earlier unused verify token unusable and the new one work
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index f4d5a5a5..f42a7ca6 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -97,7 +97,7 @@ defmodule Samen.Identity.Confirm do
+            TokenMint.mint(mods.auth_token, credential.id, :email_verify, bidx, @email_verify_ttl_seconds) do
+       # A resend replaces the link: every earlier unused verify token of this credential stops working, so only the
+       # newest link in the inbox verifies.
+-      TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token.id)
++      _ = auth_token
+ 
+       # The raw token is threaded into `AuthMailer.dispatch/2`, which renders it
+       # into the email body's `/verify/:token` link (F1/T111) — it is never

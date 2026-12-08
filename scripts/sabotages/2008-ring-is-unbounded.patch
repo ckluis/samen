@@ -1,0 +1,18 @@
+# SABOTAGE: The ring keeps every message instead of the newest fifty.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/local_sink_ring_test.exs
+# MUST_FAIL: the ring keeps the newest capacity messages: capacity + 1 sends evict the oldest
+diff --git a/samen_core/lib/samen/delivery/local_sink/ring.ex b/samen_core/lib/samen/delivery/local_sink/ring.ex
+index b6ae4a95..b0cc4f9d 100644
+--- a/samen_core/lib/samen/delivery/local_sink/ring.ex
++++ b/samen_core/lib/samen/delivery/local_sink/ring.ex
+@@ -31,7 +31,6 @@ defmodule Samen.Delivery.LocalSink.Ring do
+     with :ok <- ensure_started() do
+       seq = :ets.update_counter(@table, :seq, 1, {:seq, 0})
+       :ets.insert(@table, {seq, entry})
+-      :ets.delete(@table, seq - @capacity)
+       :ok
+     end
+   end

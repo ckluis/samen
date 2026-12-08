@@ -1,0 +1,19 @@
+# SABOTAGE: A registration for a known address is answered with a different location than a new one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: answers a fresh address and a known address with the same status, location, body and cookies
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 2551d40c..e29c8524 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Web.Auth.AccountController do
+             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
+             # exists. No token is minted for it.
+             send_mail(:account_exists, credential_id: credential_id)
+-            redirect(conn, to: "#{path}?registered=1")
++            redirect(conn, to: "#{path}?registered=2")
+ 
+           {:error, :weak_password} ->
+             redirect(conn, to: "#{path}?error=weak_password")

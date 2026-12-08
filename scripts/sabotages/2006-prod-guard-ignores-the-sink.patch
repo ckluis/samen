@@ -1,0 +1,19 @@
+# SABOTAGE: The production check no longer notices the sink as a delivery adapter.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/prod_guard_test.exs
+# MUST_FAIL: a production build refuses to start with the sink as
+diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
+index dc1b3a0a..11a4b829 100644
+--- a/samen_core/lib/samen/delivery/prod_guard.ex
++++ b/samen_core/lib/samen/delivery/prod_guard.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Delivery.ProdGuard do
+       ] ++
+         for {_org, entry} <- Application.get_env(:samen_core, :delivery_provider_overrides, %{}), do: provider_module(entry)
+ 
+-    LocalSink in adapters
++    LocalSink in adapters and false
+   end
+ 
+   defp provider_module({module, _config}) when is_atom(module), do: module

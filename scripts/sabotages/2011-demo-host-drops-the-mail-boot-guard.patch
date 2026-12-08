@@ -1,0 +1,18 @@
+# SABOTAGE: The demo host stops calling the local-mail boot guard.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/prod_guard_test.exs
+# MUST_FAIL: the demo host and the generated application templates call the guard from start/2
+diff --git a/demo/lib/demo/application.ex b/demo/lib/demo/application.ex
+index cb968396..4ea0a890 100644
+--- a/demo/lib/demo/application.ex
++++ b/demo/lib/demo/application.ex
+@@ -10,7 +10,6 @@ defmodule Demo.Application do
+ 
+     # The local-mail boot guard: a production build refuses to start with `Samen.Delivery.LocalSink` as its delivery
+     # adapter. A no-op in dev/test.
+-    Samen.Delivery.ProdGuard.assert_prod_ready!()
+ 
+     # Observability plane (WS-D D1.1): OTel-Ecto with the un-forgettable
+     # db_statement: :disabled + metrics contention handlers, wired via the

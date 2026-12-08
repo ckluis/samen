@@ -1,0 +1,19 @@
+# SABOTAGE: The mailbox routes are mounted whether or not the flag is set.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: the router macro expands to no routes unless the flag is set when the router compiles
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 03708a14..c9d78ae7 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -1618,7 +1618,7 @@ defmodule Samen.Web.Router do
+   """
+   defmacro samen_dev_mailbox_routes do
+     quote do
+-      if Application.compile_env(:samen_web, :dev_mailbox, false) == true do
++      if Application.compile_env(:samen_web, :dev_mailbox, false) in [true, false] do
+         get("/dev/mailbox", Samen.Web.DevMailboxController, :index)
+         get("/dev/mailbox/:id", Samen.Web.DevMailboxController, :show)
+       end
