@@ -433,6 +433,9 @@ defmodule Samen.Gen.Templates do
 
     config :logger, level: :info
 
+    # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
+    config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
+
     # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
     # in production a web app's config/runtime.exs derives the key from SECRET_KEY_BASE, and a headless app has none.
     config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
@@ -552,6 +555,7 @@ defmodule Samen.Gen.Templates do
     *.beam
     /config/*.secret.exs
     .elixir_ls/
+    /priv/dev_keystore/
     """
   end
 

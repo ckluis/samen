@@ -17,6 +17,9 @@ driftwood/priv/dev_keystore/
 # dev-only key material — never committed (public-release purge 2026-07-18)
 pawchart/priv/dev_keystore/
 
+# dev-only key material of the demo — never committed
+demo/priv/dev_keystore/
+
 # generated coverage output
 samen_core/cover/
 cover/
