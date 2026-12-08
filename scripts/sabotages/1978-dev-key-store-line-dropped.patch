@@ -1,0 +1,20 @@
+# SABOTAGE: A generated headless app's dev.exs no longer sets the per-project development key directory.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dev_key_store_placement_test.exs
+# MUST_FAIL: every generated shape sets the per-project development key directory
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index a484321c..1d2c7707 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -433,9 +433,6 @@ defmodule Samen.Gen.Templates do
+ 
+     config :logger, level: :info
+ 
+-    # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
+-    config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
+-
+     # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
+     # in production a web app's config/runtime.exs derives the key from SECRET_KEY_BASE, and a headless app has none.
+     config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"

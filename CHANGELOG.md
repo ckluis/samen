@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a generated headless app and the demo keep their development key store in the project
+
+A generated headless app and the demo keep their development key store in `priv/dev_keystore` inside the project, as a generated web
+app, driftwood and pawchart already do: `config/dev.exs` sets `config :samen_core, :kms_key_dir` to that directory and the ignore
+file lists `/priv/dev_keystore/`. Each development project has its own master key and key files. To adopt it in an existing headless app
+or demo copy, add the line and the ignore entry and copy the old development key directory once, or reset the development database
+(upgrade step A10).
+
 ### Changed: the file-backed key store creates a key once and writes whole files
 
 The key store creates a subject's key once and never replaces it; a key and a tombstone are written whole, with owner-only

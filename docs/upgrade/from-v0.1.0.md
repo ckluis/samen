@@ -317,6 +317,37 @@ Find it: `grep -rn 'kms_key_dir\|SAMEN_KMS_KEY_DIR' config/`
 Why: the keys that open your vaulted data live in this directory, and a production build only starts on a directory that was prepared for
 them. If skipped: the boot message above.
 
+### A10. Keep the development key store in the project
+
+**Not an operator step.** This is the developer's machine, not the running deployment; the agent edits the config and the ignore file,
+and the developer does the one-time copy or the reset below (key material is never copied by the agent).
+
+A headless app made by `mix samen.gen.app` and a copy of the demo now keep their development key store in the project, the way a web app,
+driftwood and pawchart do. In `config/dev.exs` add:
+
+    # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
+    config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
+
+and add `/priv/dev_keystore/` to the project's `.gitignore` (the key files are development secrets and are never committed). Compare
+with the reference app from A5. A web app generated from this tree already has both.
+
+Then do ONE of these for each development database that holds vaulted rows:
+
+- Copy the old directory once: with the old config, `mix run -e 'IO.puts(Samen.Kms.FileBacked.key_dir())'` prints it (under the system
+  temporary directory); copy its contents (`master.key` and `subjects/`) into `priv/dev_keystore`, keeping the mode 0700 on both
+  directories, before you run the app with the new line.
+- Or reset the development database (`mix ecto.reset`, then `mix run priv/repo/seeds.exs` if the app has seeds) and let the app create a new key
+  store in `priv/dev_keystore`.
+
+What you see if you do neither: the app starts and opens a new, empty key store in `priv/dev_keystore`, so the vaulted rows that were written
+earlier in that development database no longer open. Nothing in
+production changes.
+
+Find it: `grep -n 'kms_key_dir' config/dev.exs`; `grep -n dev_keystore .gitignore`
+
+Why: two projects on one machine no longer share one master key and one set of key files, and a temporary-directory cleanup no longer
+removes the keys of every development database at once. If skipped: the paragraph above.
+
 ## B. Config, and what stops the app compiling
 
 ### B1. Rename `:ash_domains` to `:host_domains` for `:samen_core`
@@ -1398,7 +1429,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
+**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
