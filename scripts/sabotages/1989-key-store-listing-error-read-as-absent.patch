@@ -1,31 +1,20 @@
-# SABOTAGE: The file-backed store answers absent for a key or tombstone name it cannot look at.
+# SABOTAGE: The file-backed store answers absent for a key name it cannot look at.
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/vault_key_missing_test.exs
-# MUST_FAIL: the write is refused with :unavailable, nothing is created, and the refusal is reported
+# TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
+# MUST_FAIL: attest answers :unavailable for a key name, and for a tombstone name
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 4be260ee..13aa0e1e 100644
+index 250b323f..2ea3e7b0 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -545,8 +545,8 @@ defmodule Samen.Kms.FileBacked do
-       {:error, :enoent} ->
-         dek_attestation(subject_id)
- 
--      {:error, reason} ->
--        unavailable(tomb_path(subject_id), reason)
-+      {:error, _reason} ->
-+        dek_attestation(subject_id)
-     end
-   end
- 
-@@ -558,8 +558,8 @@ defmodule Samen.Kms.FileBacked do
-       {:error, :enoent} ->
+@@ -646,8 +646,8 @@ defmodule Samen.Kms.FileBacked do
+       :not_there ->
          {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
  
--      {:error, reason} ->
+-      {:cannot_tell, reason} ->
 -        unavailable(dek_path(subject_id), reason)
-+      {:error, _reason} ->
++      {:cannot_tell, _reason} ->
 +        {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
      end
    end

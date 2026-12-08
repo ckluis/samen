@@ -1,0 +1,19 @@
+# SABOTAGE: A production key directory with no subjects directory is read as holding no key.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
+# MUST_FAIL: every reader answers cannot-tell, and nothing is created
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 250b323f..5c41e45f 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -473,7 +473,7 @@ defmodule Samen.Kms.FileBacked do
+   end
+ 
+   defp not_there_or_no_store(path, lstat, opts) do
+-    if Samen.Kms.prod?(opts[:env_reader] || (&Mix.env/0)) do
++    if false and Samen.Kms.prod?(opts[:env_reader] || (&Mix.env/0)) do
+       case lstat.(Path.dirname(path)) do
+         {:ok, %File.Stat{type: :directory}} -> :not_there
+         {:ok, %File.Stat{}} -> {:cannot_tell, :subjects_not_a_directory}

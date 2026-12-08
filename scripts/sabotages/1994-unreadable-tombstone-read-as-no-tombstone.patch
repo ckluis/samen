@@ -1,0 +1,21 @@
+# SABOTAGE: attest treats a tombstone name it cannot look at as no tombstone.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
+# MUST_FAIL: a directory, a dangling link and undecodable bytes at the tombstone name are :unavailable to attest and shred, never a raise
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 250b323f..efa5bbf1 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -633,8 +633,8 @@ defmodule Samen.Kms.FileBacked do
+       :not_there ->
+         dek_attestation(subject_id, opts)
+ 
+-      {:cannot_tell, reason} ->
+-        unavailable(tomb_path(subject_id), reason)
++      {:cannot_tell, _reason} ->
++        dek_attestation(subject_id, opts)
+     end
+   end
+ 
