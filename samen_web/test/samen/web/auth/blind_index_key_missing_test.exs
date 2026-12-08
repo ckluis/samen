@@ -1,8 +1,7 @@
 defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
   @moduledoc """
-  A blind-index key that is missing from the key store is never replaced while the host holds blind-index values.
-  Under a new key the same email would compute a different index: sign-in would fail for everyone and a registration
-  of an existing email would pass the unique index.
+  A blind-index key that is missing from the key store is never replaced while the host holds blind-index values:
+  every stored index was computed under that key, so a key is created only where no registered column holds a value.
 
   Against the samen_web test host's operator Identity mount (the real `Credential` / `AuthToken` tables):
 
@@ -14,6 +13,7 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
   use Samen.WebTest.DataCase, async: false
 
   import ExUnit.CaptureLog
+  import Plug.Conn
 
   alias Samen.Auth.BlindIndex
   alias Samen.Identity.Register
@@ -23,6 +23,10 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
   alias Samen.WebTest.Operator.Credential
   alias Samen.WebTest.Operator.Membership
   alias Samen.WebTest.Operator.Org
+  alias Samen.WebTest.Operator.Session
+  alias Samen.Web.Auth.AccountController
+  alias Samen.Web.Auth.SessionController
+  alias Samen.Web.Mount
   alias Samen.WebTest.Operator.User
 
   @base Path.join(Mix.Project.build_path(), "blind_index_key_missing_test")
@@ -133,31 +137,209 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
     end
   end
 
-  describe "no repo configured" do
-    setup do
-      saved = Application.get_env(:samen_core, :vault_repo)
-      Application.delete_env(:samen_core, :vault_repo)
-      on_exit(fn -> Application.put_env(:samen_core, :vault_repo, saved) end)
+  # A registered blind-index column on a resource that has no Postgres repo: the guard cannot ask it.
+  defmodule NoRepoBidx do
+    use Ash.Resource, domain: nil, data_layer: Ash.DataLayer.Ets
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:email_bidx, :string)
+    end
+  end
+
+  # A registered column whose table does not exist (a database not yet migrated).
+  defmodule MissingTableBidx do
+    use Ash.Resource, domain: nil, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table("no_such_table_for_the_guard")
+      repo(Samen.WebTest.Repo)
     end
 
-    test "a production build refuses and creates nothing", %{dir: dir} do
-      log = capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(fn -> :prod end) end)
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:email_bidx, :string)
+    end
+  end
 
+  # A registered column whose table name is not a plain identifier.
+  defmodule RefusedIdentifierBidx do
+    use Ash.Resource, domain: nil, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table("Bad Table; drop")
+      repo(Samen.WebTest.Repo)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:email_bidx, :string)
+    end
+  end
+
+  defp prod, do: fn -> :prod end
+  defp dev, do: fn -> :dev end
+
+  describe "what the guard cannot ask" do
+    test "a column on a resource with no repo is unknown: production refuses, development creates", %{dir: dir} do
+      opts = [resources: [NoRepoBidx]]
+
+      log = capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), opts) end)
       refute File.exists?(bidx_dek(dir))
       assert log =~ "write=blind_index_key"
       assert log =~ "cause=key_missing"
       refute log =~ "sys:bidx"
-    end
 
-    test "development and test create the key", %{dir: dir} do
-      assert :ok = BlindIndex.ensure_bidx_key(fn -> :dev end)
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), opts)
       assert File.exists?(bidx_dek(dir))
     end
 
-    test "with the key present no repo is needed, in production too", %{dir: dir} do
-      assert :ok = BlindIndex.ensure_bidx_key(fn -> :dev end)
-      assert :ok = BlindIndex.ensure_bidx_key(fn -> :prod end)
+    test "a host that registers no blind-index column is unknown: production refuses, development creates", %{dir: dir} do
+      opts = [resources: [Samen.WebTest.Operator.Org]]
+
+      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), opts) end)
+      refute File.exists?(bidx_dek(dir))
+
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), opts)
       assert File.exists?(bidx_dek(dir))
+    end
+
+    test "with the key present nothing is asked, in production too", %{dir: dir} do
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), resources: [NoRepoBidx])
+      assert :ok = BlindIndex.ensure_bidx_key(prod(), resources: [NoRepoBidx])
+      assert File.exists?(bidx_dek(dir))
+    end
+  end
+
+  describe "a release resolves the registered columns from the host's domains" do
+    setup do
+      saved = Application.fetch_env(:samen_core, :host_domains)
+
+      on_exit(fn ->
+        case saved do
+          {:ok, v} -> Application.put_env(:samen_core, :host_domains, v)
+          :error -> Application.delete_env(:samen_core, :host_domains)
+        end
+      end)
+
+      email = unique_email()
+      {:ok, %{status: :registered}} = Register.register(attrs(email), mods())
+      :ok
+    end
+
+    setup %{dir: dir} do
+      File.rm!(bidx_dek(dir))
+      :ok
+    end
+
+    test "a list that names the Identity domain finds the stored values and refuses", %{dir: dir} do
+      Application.put_env(:samen_core, :host_domains, [Ash.Resource.Info.domain(Credential)])
+
+      for env <- [prod(), dev()] do
+        capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(env, otp_app: :samen_core) end)
+      end
+
+      refute File.exists?(bidx_dek(dir))
+    end
+
+    test "a list that lacks the Identity domain finds nothing: production refuses", %{dir: dir} do
+      Application.put_env(:samen_core, :host_domains, [Samen.WebTest.Billing])
+
+      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(prod(), otp_app: :samen_core) end)
+      refute File.exists?(bidx_dek(dir))
+    end
+  end
+
+  describe "a database that cannot answer" do
+    test "a missing table is :unavailable, reported, and no key is created", %{dir: dir} do
+      log =
+        capture_log(fn ->
+          assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [MissingTableBidx])
+        end)
+
+      refute File.exists?(bidx_dek(dir))
+      assert log =~ "write=blind_index_key"
+      assert log =~ "cause=unavailable"
+    end
+
+    test "a table name that is not a plain identifier is :unavailable and nothing is run", %{dir: dir} do
+      capture_log(fn ->
+        assert {:error, :unavailable} = BlindIndex.ensure_bidx_key(dev(), resources: [RefusedIdentifierBidx])
+      end)
+
+      refute File.exists?(bidx_dek(dir))
+    end
+
+    test "control: the same call over the real tables creates the key when they hold no value", %{dir: dir} do
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), resources: [Credential, AuthToken])
+      assert File.exists?(bidx_dek(dir))
+    end
+  end
+
+  defmodule ScriptedKms do
+    @moduledoc false
+    @behaviour Samen.Kms
+    alias Samen.Kms.FileBacked, as: F
+
+    @impl true
+    def attest(subject) do
+      case Process.get(:attest_script, []) do
+        [answer | rest] ->
+          Process.put(:attest_script, rest)
+          answer
+
+        [] ->
+          F.attest(subject)
+      end
+    end
+
+    @impl true
+    def generate_subject_key(subject) do
+      send(self(), {:generate_subject_key, subject})
+      F.generate_subject_key(subject)
+    end
+
+    @impl true
+    defdelegate unwrap(s), to: F
+    @impl true
+    defdelegate shred(s), to: F
+    @impl true
+    defdelegate backups_disabled?(), to: F
+    @impl true
+    defdelegate key_material_present?(s), to: F
+    @impl true
+    defdelegate pseudonym(a, b), to: F
+  end
+
+  describe "the store is asked once more before the refusal" do
+    setup %{dir: dir} do
+      {:ok, %{status: :registered}} = Register.register(attrs(unique_email()), mods())
+      File.rm!(bidx_dek(dir))
+      Application.put_env(:samen_core, :kms_adapter, ScriptedKms)
+      :ok
+    end
+
+    test "a key that appeared meanwhile is used: ok, no report, nothing created" do
+      Process.put(:attest_script, [{:ok, %{state: :absent}}, {:ok, %{state: :active}}])
+
+      log = capture_log(fn -> assert :ok = BlindIndex.ensure_bidx_key() end)
+      refute log =~ "blind_index_key"
+      refute_received {:generate_subject_key, _}
+    end
+
+    test "a tombstone found meanwhile is :shredded, and an error found meanwhile is handed through" do
+      Process.put(:attest_script, [{:ok, %{state: :absent}}, {:ok, %{state: :shredded}}])
+      assert {:error, :shredded} = BlindIndex.ensure_bidx_key()
+
+      Process.put(:attest_script, [{:ok, %{state: :absent}}, {:error, :unavailable}])
+      capture_log(fn -> assert {:error, :unavailable} = BlindIndex.ensure_bidx_key() end)
+      refute_received {:generate_subject_key, _}
+    end
+
+    test "control: a key still absent at the second look is :key_missing" do
+      Process.put(:attest_script, [{:ok, %{state: :absent}}, {:ok, %{state: :absent}}])
+      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key() end)
+      refute_received {:generate_subject_key, _}
     end
   end
 
@@ -170,8 +352,90 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
     test "the error is handed through and no key is created", %{dir: dir} do
       Application.put_env(:samen_core, :kms_adapter, Down)
 
-      assert {:error, :unavailable} = BlindIndex.ensure_bidx_key()
+      log = capture_log(fn -> assert {:error, :unavailable} = BlindIndex.ensure_bidx_key() end)
       refute File.exists?(bidx_dek(dir))
+      assert log =~ "write=blind_index_key"
+      assert log =~ "cause=unavailable"
+    end
+  end
+
+  describe "through the controllers, with a credential present and the key removed" do
+    setup %{dir: dir} do
+      email = unique_email()
+      {:ok, %{status: :registered}} = Register.register(attrs(email), mods())
+      File.rm!(bidx_dek(dir))
+      %{email: email}
+    end
+
+    defp arc_conn(method, path) do
+      opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
+
+      Plug.Test.conn(method, path)
+      |> Map.put(:secret_key_base, String.duplicate("a", 64))
+      |> Map.put(:remote_ip, {203, 0, 113, 7})
+      |> Plug.Session.call(opts)
+      |> fetch_session()
+      |> put_private(:samen_mount, Mount.new(:auth, Samen.WebTest.Operator, Repo))
+      |> put_private(:samen_login_path, "/login")
+      |> put_private(:samen_signup_path, "/signup")
+    end
+
+    test "POST /login keeps its generic answer, opens no session, and reports without a value", %{dir: dir, email: email} do
+      sessions = Ash.count!(Session, authorize?: false)
+
+      log =
+        capture_log(fn ->
+          conn =
+            arc_conn(:post, "/login")
+            |> SessionController.create(%{"login" => %{"email" => email, "password" => @password}})
+
+          assert conn |> get_resp_header("location") |> List.first() == "/login?error=1"
+        end)
+
+      assert Ash.count!(Session, authorize?: false) == sessions
+      refute File.exists?(bidx_dek(dir))
+      assert log =~ "write=blind_index_key"
+      assert log =~ "cause=key_missing"
+      refute log =~ email
+      refute log =~ @password
+      refute log =~ "sys:bidx"
+    end
+
+    test "POST /signup with an existing email creates no account, no org, no credential row", %{dir: dir, email: email} do
+      before = counts()
+
+      log =
+        capture_log(fn ->
+          conn =
+            arc_conn(:post, "/signup")
+            |> AccountController.register(%{
+              "registration" => %{
+                "org_name" => "Key Missing Co",
+                "email" => email,
+                "password" => @password
+              }
+            })
+
+          assert conn |> get_resp_header("location") |> List.first() == "/signup?error=1"
+        end)
+
+      assert counts() == before
+      refute File.exists?(bidx_dek(dir))
+      assert log =~ "write=blind_index_key"
+      refute log =~ email
+    end
+  end
+
+  describe "through the controllers, control: the key present" do
+    test "POST /login with the right password is not the generic refusal" do
+      email = unique_email()
+      {:ok, %{status: :registered}} = Register.register(attrs(email), mods())
+
+      conn =
+        arc_conn(:post, "/login")
+        |> SessionController.create(%{"login" => %{"email" => email, "password" => @password}})
+
+      refute conn |> get_resp_header("location") |> List.first() == "/login?error=1"
     end
   end
 

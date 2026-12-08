@@ -80,10 +80,13 @@ defmodule Samen.ShredKeyMaterialTest do
   defp subj, do: "shred-km-#{System.unique_integer([:positive])}"
 
   test "RED PATH: a tombstone-written-but-DEK-left shred does NOT count as erased" do
-    Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
+    # The first write goes through the store the leaky adapter reads its keys from (it delegates `unwrap/1`,
+    # `generate_subject_key/1` and `pseudonym/2` to it), so the subject has a key there.
+    Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
     s = subj()
 
     {:ok, _} = Vault.store_field(s, :pii_email, :emails, "leak@example.com", @repo)
+    assert {:ok, %{state: :active}} = Samen.Kms.InMemory.attest(s)
 
     # From here the store is the saboteur: it claims a tombstone and keeps the key.
     Application.put_env(:samen_core, :kms_adapter, LeakyShredAdapter)
@@ -93,8 +96,12 @@ defmodule Samen.ShredKeyMaterialTest do
     # rows) is SATISFIED — isolating the key-material clause as the only thing that
     # can (and must) make erased? false. Without the P2 check, this row would be
     # wrongly reported as erased.
-    {:ok, %{attestation: att}} = Erasure.shred(s, repo: @repo)
+    {:ok, %{attestation: att, report: report}} = Erasure.shred(s, repo: @repo)
     assert att.state == :shredded, "the tombstone LOOKS positive (that's the trap)"
+
+    # The disposition this red path is named for: the subject HAD a key and the shred performed (not `:absent`, not
+    # `:shredded`). A subject without a key would pass the assertions below for the wrong reason.
+    assert report.tiers["derived_summaries"]["invalidation"] == "performed"
 
     # Prove the DB-tier clause passes on its own (all vault rows sealed) — so the
     # ONLY thing that can fail erased? here is the key-material presence check.

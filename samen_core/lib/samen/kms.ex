@@ -120,6 +120,8 @@ defmodule Samen.Kms do
   @callback shred(subject_id) :: {:ok, attestation} | {:error, term}
 
   # --- attestation (oracle check 3) ---
+  # `{:ok, %{state: :absent}}` means the store looked and found no key. A store that cannot tell (a listing error, an
+  # unreachable volume) answers `{:error, :unavailable}`; it never answers `:absent` for it.
   @callback attest(subject_id) :: {:ok, attestation} | {:error, term}
 
   # --- PITR/backup posture assertion (oracle check 2) ---

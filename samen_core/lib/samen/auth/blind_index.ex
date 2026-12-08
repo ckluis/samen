@@ -62,61 +62,106 @@ defmodule Samen.Auth.BlindIndex do
 
   # A key that is not in the store is created only while no registered blind-index column holds a value: an index
   # computed under a new key would never match the stored ones. The check runs only when the key is absent; with the
-  # key present `compute/1` does no query.
+  # key present `compute/1` makes no query.
+  #
+  # One rule for what the check cannot ask: a column it could not query (no repo for its resource) and a host that
+  # registers no blind-index column at all are "unknown". Production refuses on unknown; development and test read it
+  # as "no values". A query that fails is `{:error, :unavailable}` (reported); it never creates a key.
   @doc false
-  # `env_reader` is the `Samen.Kms.prod?/1` seam.
-  @spec ensure_bidx_key((-> atom())) :: :ok | {:error, term}
-  def ensure_bidx_key(env_reader \\ &Mix.env/0) do
+  # `env_reader` is the `Samen.Kms.prod?/1` seam; `opts` (`:resources`, `:domains`, `:otp_app`) name where the registered
+  # columns are discovered, as in `Samen.Erasure.Completeness.resources/1`.
+  @spec ensure_bidx_key((-> atom()), keyword()) :: :ok | {:error, term}
+  def ensure_bidx_key(env_reader \\ &Mix.env/0, opts \\ []) do
     case Kms.adapter().attest(@bidx_subject) do
       {:ok, %{state: :active}} -> :ok
       {:ok, %{state: :shredded}} -> {:error, :shredded}
-      {:ok, %{state: :absent}} -> create_unless_indexed(env_reader)
+      {:ok, %{state: :absent}} -> create_unless_indexed(env_reader, opts)
+      {:error, reason} = error -> refuse(error, reason)
+    end
+  end
+
+  defp create_unless_indexed(env_reader, opts) do
+    case indexed_values(env_reader, opts) do
+      {:ok, false} -> create_key()
+      {:ok, true} -> recheck_key()
+      {:error, :unavailable} = error -> refuse(error, :unavailable)
+    end
+  end
+
+  defp create_key do
+    case Kms.adapter().generate_subject_key(@bidx_subject) do
+      {:ok, _wrapped} -> :ok
+      {:error, :shredded} = error -> error
+      {:error, reason} = error -> refuse(error, reason)
+    end
+  end
+
+  # A concurrent first use may have created the key between the store check and the column check: the store is asked
+  # once more before the refusal.
+  defp recheck_key do
+    case Kms.adapter().attest(@bidx_subject) do
+      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :shredded}} -> {:error, :shredded}
+      {:ok, %{state: :absent}} -> refuse({:error, :key_missing}, :key_missing)
+      {:error, reason} = error -> refuse(error, reason)
+    end
+  end
+
+  defp refuse(error, reason) do
+    Samen.Observability.Failure.report(:write, :blind_index_key, nil, reason, [])
+    error
+  end
+
+  # Does any registered blind-index column hold a value? `{:ok, true}` at the first one (one `LIMIT 1` per column, on
+  # its own resource's repo). `{:ok, true}` also in production when the answer is unknown (see above).
+  defp indexed_values(env_reader, opts) do
+    columns =
+      opts
+      |> Keyword.take([:resources, :domains, :otp_app])
+      |> Samen.Erasure.Completeness.resources()
+      |> Samen.DerivedLinkable.discover()
+      |> Enum.filter(& &1.registered?)
+      |> Enum.uniq_by(&{&1.table, &1.column})
+
+    unknown? = columns == [] or Enum.any?(columns, &(repo_of(&1) == nil))
+
+    case first_value(columns) do
+      {:ok, true} -> {:ok, true}
+      {:ok, false} -> {:ok, unknown? and Samen.Kms.prod?(env_reader)}
       {:error, _} = error -> error
     end
   end
 
-  defp create_unless_indexed(env_reader) do
-    case indexed_values?(env_reader) do
-      false ->
-        case Kms.adapter().generate_subject_key(@bidx_subject) do
-          {:ok, _wrapped} -> :ok
-          error -> error
-        end
+  defp first_value(columns) do
+    Enum.reduce_while(columns, {:ok, false}, fn column, acc ->
+      case column_holds_value?(column) do
+        {:ok, true} -> {:halt, {:ok, true}}
+        {:ok, false} -> {:cont, acc}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
 
-      true ->
-        Samen.Observability.Failure.report_write(:blind_index_key, nil, :key_missing)
-        {:error, :key_missing}
+  defp repo_of(%{resource: resource}), do: AshPostgres.DataLayer.Info.repo(resource, :read)
+
+  defp column_holds_value?(%{table: table, column: column} = descriptor) do
+    with repo when not is_nil(repo) <- repo_of(descriptor),
+         {:ok, table} <- identifier(table),
+         {:ok, column} <- identifier(column) do
+      sql = "SELECT 1 FROM #{table} WHERE #{column} IS NOT NULL LIMIT 1"
+      %{num_rows: rows} = Ecto.Adapters.SQL.query!(repo, sql, [])
+      {:ok, rows > 0}
+    else
+      nil -> {:ok, false}
+      {:error, :unavailable} = error -> error
     end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :unavailable}
   end
 
-  # Does any registered blind-index column hold a value? One `LIMIT 1` per column, stopping at the first value.
-  # Without a configured repo a production build answers yes (it never creates the key); development and test
-  # answer no.
-  defp indexed_values?(env_reader) do
-    case Application.get_env(:samen_core, :vault_repo) do
-      nil ->
-        Samen.Kms.prod?(env_reader)
-
-      repo ->
-        Samen.Erasure.Completeness.resources()
-        |> Samen.DerivedLinkable.discover()
-        |> Enum.filter(& &1.registered?)
-        |> Enum.uniq_by(&{&1.table, &1.column})
-        |> Enum.any?(&column_holds_value?(repo, &1))
-    end
-  end
-
-  defp column_holds_value?(repo, %{table: table, column: column}) do
-    sql = "SELECT 1 FROM #{safe_ident!(table)} WHERE #{safe_ident!(column)} IS NOT NULL LIMIT 1"
-    %{num_rows: rows} = Ecto.Adapters.SQL.query!(repo, sql, [])
-    rows > 0
-  end
-
-  defp safe_ident!(name) do
+  # A table or column name is a plain snake_case token or the column is not read (and the answer is "unavailable").
+  defp identifier(name) do
     str = to_string(name)
-
-    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, str),
-      do: str,
-      else: raise(ArgumentError, "unsafe SQL identifier in a blind-index column registration: #{inspect(str)}")
+    if Regex.match?(~r/\A[a-z_][a-z0-9_]*\z/, str), do: {:ok, str}, else: {:error, :unavailable}
   end
 end

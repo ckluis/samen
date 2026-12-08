@@ -37,6 +37,12 @@ defmodule Samen.Kms.FileBacked do
   `:kms_key_dir`, else a per-machine directory under the system temp root, and `init!/1` creates the development
   master key on first use.
 
+  ## Telling "no key" from "cannot tell"
+
+  `attest/1` looks at the key and tombstone names with `lstat`: only a name that is not there (`:enoent`) is `:absent`. A
+  directory that cannot be listed (a permission error, an unmounted volume) is `{:error, :unavailable}`, reported like
+  every other read failure of the store, and `key_material_present?/1` answers `true` for it (not proven destroyed).
+
   ## Fail-closed on store outage (RQ4)
 
   If the key directory is made unreachable (path swapped to a nonexistent location via `simulate_outage/1`),
@@ -510,7 +516,8 @@ defmodule Samen.Kms.FileBacked do
   @impl true
   def key_material_present?(subject_id) do
     # An id that names no file is reported as present: it is never read as destroyed.
-    if Samen.Kms.valid_subject?(subject_id), do: File.exists?(dek_path(subject_id)), else: true
+    # Only a name that is certainly not there reads as destroyed: a listing error is "not proven destroyed".
+    if Samen.Kms.valid_subject?(subject_id), do: File.lstat(dek_path(subject_id)) != {:error, :enoent}, else: true
   end
 
   @impl true
@@ -518,35 +525,42 @@ defmodule Samen.Kms.FileBacked do
     with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id)
   end
 
+  # `lstat`, as `create_or_read` does: only `:enoent` is "no key". A store that cannot be listed (a permission error,
+  # an unmounted volume) cannot say, and answers `{:error, :unavailable}`.
   defp do_attest(subject_id) do
     now = DateTime.utc_now()
 
-    att =
-      cond do
-        File.exists?(tomb_path(subject_id)) ->
-          read_tombstone!(subject_id)
-          |> Map.take([:subject_id, :state, :destroyed_at, :attestation_id, :km_version])
+    with {:ok, att} <- attestation(subject_id) do
+      {:ok, Map.put(att, :checked_at, now)}
+    end
+  end
 
-        File.exists?(dek_path(subject_id)) ->
-          %{
-            subject_id: subject_id,
-            state: :active,
-            destroyed_at: nil,
-            attestation_id: nil,
-            km_version: "dev-file-v1"
-          }
+  defp attestation(subject_id) do
+    case File.lstat(tomb_path(subject_id)) do
+      {:ok, _} ->
+        {:ok,
+         read_tombstone!(subject_id)
+         |> Map.take([:subject_id, :state, :destroyed_at, :attestation_id, :km_version])}
 
-        true ->
-          %{
-            subject_id: subject_id,
-            state: :absent,
-            destroyed_at: nil,
-            attestation_id: nil,
-            km_version: nil
-          }
-      end
+      {:error, :enoent} ->
+        dek_attestation(subject_id)
 
-    {:ok, Map.put(att, :checked_at, now)}
+      {:error, reason} ->
+        unavailable(tomb_path(subject_id), reason)
+    end
+  end
+
+  defp dek_attestation(subject_id) do
+    case File.lstat(dek_path(subject_id)) do
+      {:ok, _} ->
+        {:ok, %{subject_id: subject_id, state: :active, destroyed_at: nil, attestation_id: nil, km_version: "dev-file-v1"}}
+
+      {:error, :enoent} ->
+        {:ok, %{subject_id: subject_id, state: :absent, destroyed_at: nil, attestation_id: nil, km_version: nil}}
+
+      {:error, reason} ->
+        unavailable(dek_path(subject_id), reason)
+    end
   end
 
   @impl true
