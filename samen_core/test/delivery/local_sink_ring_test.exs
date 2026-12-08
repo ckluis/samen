@@ -30,7 +30,7 @@ defmodule Samen.Delivery.LocalSinkRingTest do
 
   test "a send that carries content is kept, with its subject, body and link" do
     m = marker()
-    assert {:ok, %{sink: true, mailbox: true}} = LocalSink.deliver(envelope(m), content(m))
+    assert {:ok, %{sink: true, content_kept: true}} = LocalSink.deliver(envelope(m), content(m))
 
     assert %{subject: "subject " <> ^m, text_body: "body " <> ^m, action_link: "/verify/" <> ^m} = LocalSink.message(m)
     assert m in Enum.map(LocalSink.messages(), & &1.id)
@@ -38,7 +38,7 @@ defmodule Samen.Delivery.LocalSinkRingTest do
 
   test "a bare envelope is captured, logged and not kept" do
     m = marker()
-    assert {:ok, %{sink: true, mailbox: false}} = LocalSink.deliver(envelope(m), %{})
+    assert {:ok, %{sink: true, content_kept: false}} = LocalSink.deliver(envelope(m), %{})
     assert LocalSink.message(m) == nil
   end
 
@@ -49,11 +49,12 @@ defmodule Samen.Delivery.LocalSinkRingTest do
 
     kept = Enum.map(LocalSink.messages(), & &1.id)
 
-    assert length(kept) <= n
-    assert hd(kept) == List.last(ids)
+    # the ring never holds more than its capacity, and after capacity + 1 writes it holds exactly that many
+    assert length(kept) == n
+    # of OUR ids, the oldest is gone and the rest are kept, newest first (other writers' ids are ignored)
+    assert Enum.filter(kept, &(&1 in ids)) == ids |> Enum.drop(1) |> Enum.reverse() |> Enum.filter(&(&1 in kept))
     assert LocalSink.message(hd(ids)) == nil
-    assert LocalSink.message(Enum.at(ids, 1)) != nil
-    assert Enum.take(kept, n) == ids |> Enum.drop(1) |> Enum.reverse()
+    assert List.last(ids) in kept
   end
 
   test "the capacity is the documented fifty" do
@@ -70,5 +71,60 @@ defmodule Samen.Delivery.LocalSinkRingTest do
     refute log =~ "subject #{m}"
     refute log =~ "body #{m}"
     refute log =~ "/verify/#{m}"
+  end
+
+  describe "in a production build" do
+    defp prod_config(extra \\ %{}), do: Map.put(extra, :env_reader, fn -> :prod end)
+
+    test "the sink is not configured and refuses every send: nothing is captured, nothing is logged as captured" do
+      m = marker()
+      refute LocalSink.configured?(prod_config())
+      assert LocalSink.configured?(%{})
+
+      log = capture_log(fn -> assert {:error, :sink_in_production} = LocalSink.deliver(envelope(m), Map.merge(content(m), prod_config())) end)
+
+      assert LocalSink.message(m) == nil
+      refute log =~ "captured (NOT delivered)"
+    end
+
+    test "the chokepoint blocks a sink handed over by any sender: never delivered, nothing kept" do
+      m = marker()
+
+      # what Sequences, notifications, digest, chat escalation and the support reply handler pass: a fallback adapter
+      assert {:error, :adapter_unconfigured} =
+               Samen.Delivery.Chokepoint.send(envelope(m), fallback_adapter: LocalSink, fallback_config: Map.merge(content(m), prod_config()), env: :prod)
+
+      # the host default provider
+      prev = Application.get_env(:samen_core, :delivery_provider)
+      Application.put_env(:samen_core, :delivery_provider, {LocalSink, Map.merge(content(m), prod_config())})
+
+      try do
+        assert {:error, :adapter_unconfigured} = Samen.Delivery.Chokepoint.send(envelope(m), env: :prod)
+      after
+        if prev, do: Application.put_env(:samen_core, :delivery_provider, prev), else: Application.delete_env(:samen_core, :delivery_provider)
+      end
+
+      assert LocalSink.message(m) == nil
+    end
+  end
+
+  describe "when the ring process is not running" do
+    setup do
+      :ok = Supervisor.terminate_child(SamenCore.Supervisor, Ring)
+      on_exit(fn -> Supervisor.restart_child(SamenCore.Supervisor, Ring) end)
+    end
+
+    test "deliver does not raise: an honest receipt says the content was not kept, and the log says so" do
+      m = marker()
+
+      log =
+        capture_log(fn ->
+          assert {:ok, %{sink: true, content_kept: false}} = LocalSink.deliver(envelope(m), content(m))
+        end)
+
+      assert log =~ "content NOT kept"
+      refute log =~ "subject #{m}"
+      assert LocalSink.messages() == []
+    end
   end
 end

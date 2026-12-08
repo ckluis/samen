@@ -33,12 +33,32 @@ defmodule Samen.Web.Auth.SignupMailTest do
   # The router is compiled with the mailbox flag on (the flag is read when the router module compiles).
   Application.put_env(:samen_web, :dev_mailbox, true)
 
+  # What a browser's CSRF meta tag gives a client: the token of the session it is holding.
+  defmodule CsrfProbe do
+    @behaviour Plug
+    def init(opts), do: opts
+    def call(conn, _opts), do: Plug.Conn.send_resp(conn, 200, Plug.CSRFProtection.get_csrf_token())
+  end
+
   defmodule HostRouter do
     use Phoenix.Router
     import Phoenix.LiveView.Router
     import Samen.Web.Router
 
+    # The pipeline the generated router uses (session, flash, secure headers, CSRF); the session plug stands in for
+    # the endpoint's.
+    pipeline :browser do
+      plug(:accepts, ["html"])
+      plug(Plug.Session, store: :cookie, key: "_signup_mail_test", signing_salt: "signup-mail-test-salt")
+      plug(:fetch_session)
+      plug(:fetch_flash)
+      plug(Samen.Web.SecureHeaders)
+      plug(:protect_from_forgery)
+    end
+
     scope "/" do
+      pipe_through(:browser)
+      forward("/csrf-probe", CsrfProbe)
       samen_auth_routes(namespace: Samen.WebTest.Operator, repo: Samen.WebTest.Repo)
       samen_dev_mailbox_routes()
     end
@@ -83,13 +103,26 @@ defmodule Samen.Web.Auth.SignupMailTest do
   # A distinct client address per request source, so the per-IP sign-up limit never couples two tests.
   defp fresh_ip, do: {10, rem(System.unique_integer([:positive]), 250), rem(System.unique_integer([:positive]), 250), 7}
 
-  defp post(path, params, ip) do
-    conn = Plug.Test.conn(:post, path, params) |> Map.put(:remote_ip, ip)
+  @secret_key_base String.duplicate("s", 64)
+
+  defp call(conn, ip \\ {10, 0, 0, 1}) do
+    conn = conn |> Map.put(:secret_key_base, @secret_key_base) |> Map.put(:remote_ip, ip)
     HostRouter.call(conn, HostRouter.init([]))
   end
 
+  # A client that holds a session: it fetches the CSRF token first, as a page's meta tag would hand it over, then
+  # posts with the token and the cookies it was given.
+  defp post(path, params, ip) do
+    probe = call(Plug.Test.conn(:get, "/csrf-probe"), ip)
+    token = probe.resp_body
+
+    Plug.Test.conn(:post, path, Map.put(params, "_csrf_token", token))
+    |> Plug.Test.recycle_cookies(probe)
+    |> call(ip)
+  end
+
   defp get(path) do
-    HostRouter.call(Plug.Test.conn(:get, path), HostRouter.init([]))
+    call(Plug.Test.conn(:get, path))
   end
 
   defp signup(email, ip \\ fresh_ip()) do
@@ -111,7 +144,10 @@ defmodule Samen.Web.Auth.SignupMailTest do
   defp resend(email, ip \\ fresh_ip()), do: post("/verify/resend", %{"resend" => %{"email" => email}}, ip)
 
   # What a person can tell about an answer: status, where it sends them, the body and the cookies it sets.
-  defp answer(conn), do: {conn.status, location(conn), conn.resp_body, conn.resp_cookies |> Map.keys() |> Enum.sort()}
+  defp answer(conn) do
+    {conn.status, location(conn), conn.resp_body, conn.resp_cookies |> Map.keys() |> Enum.sort(),
+     {conn.assigns[:flash], Plug.Conn.get_session(conn, "phoenix_flash")}}
+  end
 
   defp location(conn), do: conn |> get_resp_header("location") |> List.first()
 
@@ -131,6 +167,15 @@ defmodule Samen.Web.Auth.SignupMailTest do
   defp token_of(message) do
     [_, token] = Regex.run(~r|/verify/([A-Za-z0-9_\-]+)|, message.action_link)
     token
+  end
+
+  # The signup token was minted "an hour ago": a resend revokes only tokens minted strictly before its own.
+  defp age_verify_tokens(credential_id) do
+    hour_ago = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+    for t <- tokens_for(credential_id) do
+      t |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:inserted_at, hour_ago) |> Ash.update!()
+    end
   end
 
   defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, repo: Repo}
@@ -198,6 +243,25 @@ defmodule Samen.Web.Auth.SignupMailTest do
       refute notice.text_body =~ ~r|[A-Za-z0-9_\-]{40,}|
     end
 
+    test "the notice goes out once per hour per address: a second duplicate sign-up gets the same answer and no second mail" do
+      email = unique_email()
+      other = unique_email()
+      signup(email)
+      signup(other)
+      credential = credential_for(email)
+      other_credential = credential_for(other)
+
+      first = signup(email)
+      second = signup(email)
+
+      assert answer(second) == answer(first)
+      assert length(mail_for(credential.id, "account_exists")) == 1
+
+      # another address is not limited by the first one's bucket
+      signup(other)
+      assert length(mail_for(other_credential.id, "account_exists")) == 1
+    end
+
     test "answers a fresh address and a known address with the same status, location, body and cookies" do
       known = unique_email()
       signup(known)
@@ -209,6 +273,15 @@ defmodule Samen.Web.Auth.SignupMailTest do
   # -- 3. resend ----------------------------------------------------------------------------------------------------
 
   describe "POST /verify/resend" do
+    test "is CSRF protected: a post without the session's token is refused (the pipeline is real)" do
+      error =
+        assert_raise Plug.Conn.WrapperError, fn ->
+          call(Plug.Test.conn(:post, "/verify/resend", %{"resend" => %{"email" => unique_email()}}))
+        end
+
+      assert %Plug.CSRFProtection.InvalidCSRFTokenError{} = error.reason
+    end
+
     test "answers a known, an unknown and an already-verified address alike" do
       known = unique_email()
       verified = unique_email()
@@ -222,7 +295,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
 
       answers = for email <- [known, verified, unknown], do: answer(resend(email))
 
-      assert [{302, "/signup?resent=1", _, _} = first | rest] = answers
+      assert [{302, "/signup?resent=1", _, _, _} = first | rest] = answers
       assert Enum.all?(rest, &(&1 == first))
 
       # positive control: the known, unverified address did get a second message; the other two got none
@@ -235,6 +308,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
       signup(email)
       credential = credential_for(email)
       [first] = mail_for(credential.id, "email_verify")
+      age_verify_tokens(credential.id)
 
       resend(email)
 
@@ -329,6 +403,35 @@ defmodule Samen.Web.Auth.SignupMailTest do
     end
   end
 
+  defmodule RaisingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_), do: true
+    @impl true
+    def deliver(_message, _config), do: raise("boom carrying secret-marker-9f3")
+  end
+
+  describe "an exception in the dispatch" do
+    test "keeps the answer uniform and is reported by module and place, never by message" do
+      sent = signup(unique_email())
+      email = unique_email()
+      Application.put_env(:samen_core, EmailWorker, adapter: RaisingAdapter)
+
+      {{fresh, repeat, resent}, log} =
+        with_log(fn ->
+          {signup(email), signup(email), resend(email)}
+        end)
+
+      assert answer(fresh) == answer(sent)
+      assert answer(repeat) == answer(sent)
+      assert location(resent) == "/signup?resent=1"
+      assert log =~ "write=signup_mail_dispatch"
+      assert log =~ "cause=RuntimeError"
+      refute log =~ "secret-marker-9f3"
+      refute log =~ email
+    end
+  end
+
   # -- 5. the mailbox pages ------------------------------------------------------------------------------------------
 
   describe "mailbox pages" do
@@ -370,6 +473,75 @@ defmodule Samen.Web.Auth.SignupMailTest do
       refute page.resp_body =~ marker
       assert page.resp_body =~ "&lt;script&gt;"
       refute page.resp_body =~ ~s(href="javascript:)
+    end
+
+    test "makes clickable only an http(s) address or a site path, and refuses look-alikes" do
+      links = [
+        {"/\\evil", false},
+        {"//evil", false},
+        {"/\t/evil", false},
+        {"/ok path", false},
+        {"JaVaScRiPt:alert(1)", false},
+        {"data:text/html,x", false},
+        {"/verify/abc", true},
+        {"HTTPS://app.example/x", true},
+        {"http://app.example/x", true}
+      ]
+
+      for {link, clickable?} <- links do
+        id = Ecto.UUID.generate()
+
+        {:ok, _} =
+          LocalSink.deliver(
+            %Samen.Delivery.Message{send_id: id, org_id: nil, to_subscriber_id: "cred-x", template_id: "email_verify"},
+            %{subject: "s", text_body: "t", action_link: link}
+          )
+
+        page = get("/dev/mailbox/#{id}")
+        assert page.status == 200
+        assert (page.resp_body =~ ~s(<p id="mail-link">)) == clickable?, "link #{inspect(link)}"
+      end
+    end
+
+    test "builds its own links from where it is mounted, not from a fixed path" do
+      previous = Application.get_env(:samen_web, :dev_mailbox)
+      Application.put_env(:samen_web, :dev_mailbox, true)
+
+      try do
+        {:module, prefixed, _, _} =
+          Module.create(
+            Samen.Web.Auth.SignupMailTest.PrefixedRouter,
+            quote do
+              use Phoenix.Router
+              import Samen.Web.Router
+
+              scope "/tools" do
+                samen_dev_mailbox_routes()
+              end
+            end,
+            Macro.Env.location(__ENV__)
+          )
+
+        id = Ecto.UUID.generate()
+
+        {:ok, _} =
+          LocalSink.deliver(
+            %Samen.Delivery.Message{send_id: id, org_id: nil, to_subscriber_id: "cred-x", template_id: "email_verify"},
+            %{subject: "prefixed", text_body: "t", action_link: "/verify/x"}
+          )
+
+        list = prefixed.call(Plug.Test.conn(:get, "/tools/dev/mailbox"), prefixed.init([]))
+        assert list.status == 200
+        assert list.resp_body =~ ~s(href="/tools/dev/mailbox/#{id}")
+        refute list.resp_body =~ ~s(href="/dev/mailbox/)
+
+        page = prefixed.call(Plug.Test.conn(:get, "/tools/dev/mailbox/#{id}"), prefixed.init([]))
+        assert page.resp_body =~ ~s(href="/tools/dev/mailbox")
+      after
+        if previous == nil,
+          do: Application.delete_env(:samen_web, :dev_mailbox),
+          else: Application.put_env(:samen_web, :dev_mailbox, previous)
+      end
     end
 
     test "the router macro expands to no routes unless the flag is set when the router compiles" do

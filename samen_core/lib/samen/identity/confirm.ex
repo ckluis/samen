@@ -46,8 +46,8 @@ defmodule Samen.Identity.Confirm do
   Mint + dispatch a fresh `:email_verify` token for `email`. Uniform response
   regardless of whether the account exists or is already verified (no
   account-existence oracle, mirroring A1's duplicate-email discipline):
-  `{:ok, :sent}` in both of those cases too. A resend makes the earlier unused verify tokens of the credential
-  unusable. Returns `{:error, reason}` ONLY
+  `{:ok, :sent}` in both of those cases too. A resend that was sent makes the earlier unused verify tokens of the
+  credential unusable. Returns `{:error, reason}` ONLY
   when a token WAS minted for a real unverified account but the Delivery
   chokepoint itself is honestly blocked/failed — surfaced so a caller can
   show an operator-facing signal rather than a silently false `:sent`.
@@ -95,18 +95,24 @@ defmodule Samen.Identity.Confirm do
   defp mint_and_dispatch(mods, credential, bidx) do
     with {:ok, auth_token, raw_token} <-
            TokenMint.mint(mods.auth_token, credential.id, :email_verify, bidx, @email_verify_ttl_seconds) do
-      # A resend replaces the link: every earlier unused verify token of this credential stops working, so only the
-      # newest link in the inbox verifies.
-      TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token.id)
-
       # The raw token is threaded into `AuthMailer.dispatch/2`, which renders it
       # into the email body's `/verify/:token` link (F1/T111) — it is never
       # logged nor returned from this function (`resend/2`'s public contract is
       # the uniform `{:ok, :sent}`; the token exists only on this stack and in
       # the transient, non-persisted delivery content AuthMailer builds).
       case AuthMailer.dispatch(:email_verify, credential_id: credential.id, raw_token: raw_token) do
-        {:ok, _receipt} -> {:ok, :sent}
-        {:error, reason} -> {:error, reason}
+        {:ok, _receipt} ->
+          # Only a link that was SENT replaces the earlier ones, and only the tokens minted before it: a blocked
+          # or failed dispatch revokes nothing, and two resends that interleave leave the newest link working.
+          case TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token) do
+            {:ok, _count} -> :ok
+            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+          end
+
+          {:ok, :sent}
+
+        {:error, reason} ->
+          {:error, reason}
       end
     end
   end

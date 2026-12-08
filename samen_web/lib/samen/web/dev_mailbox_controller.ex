@@ -19,9 +19,11 @@ defmodule Samen.Web.DevMailboxController do
   alias Samen.Delivery.LocalSink
 
   def index(conn, _params) do
+    base = String.trim_trailing(conn.request_path, "/")
+
     rows =
       for m <- LocalSink.messages() do
-        ~s(<li><a href="/dev/mailbox/#{esc(m.id)}">#{esc(m.subject || "(no subject)")}</a> ) <>
+        ~s(<li><a href="#{esc(base)}/#{esc(m.id)}">#{esc(m.subject || "(no subject)")}</a> ) <>
           ~s(<small>#{esc(stamp(m.captured_at))} · #{esc(m.template || "mail")}</small></li>)
       end
 
@@ -33,13 +35,16 @@ defmodule Samen.Web.DevMailboxController do
   end
 
   def show(conn, %{"id" => id}) do
+    # where the pages are mounted: this page's own path without its message id
+    base = Path.dirname(conn.request_path)
+
     case LocalSink.message(id) do
       nil ->
-        conn |> put_status(404) |> page("Not found", "<h1>No such message</h1><p><a href=\"/dev/mailbox\">Back to the mailbox</a></p>")
+        conn |> put_status(404) |> page("Not found", "<h1>No such message</h1><p><a href=\"#{esc(base)}\">Back to the mailbox</a></p>")
 
       m ->
         page(conn, m.subject || "Message", """
-        <p><a href="/dev/mailbox">Back to the mailbox</a></p>
+        <p><a href="#{esc(base)}">Back to the mailbox</a></p>
         <h1 id="mail-subject">#{esc(m.subject || "(no subject)")}</h1>
         <p><small>#{esc(stamp(m.captured_at))} · #{esc(m.template || "mail")} · message #{esc(m.id)} · recipient #{esc(m.to_subscriber_id)}</small></p>
         #{link(m.action_link)}
@@ -56,12 +61,12 @@ defmodule Samen.Web.DevMailboxController do
 
   defp link(_), do: ""
 
-  # A link the page makes clickable is a site path or an http(s) URL; anything else is shown as text only.
-  defp safe_href?("//" <> _), do: false
-  defp safe_href?("/" <> _), do: true
-  defp safe_href?("http://" <> _), do: true
-  defp safe_href?("https://" <> _), do: true
-  defp safe_href?(_), do: false
+  # A link the page makes clickable is an http(s) address (any case of the scheme) or a site path: "/" followed by a
+  # character that is neither "/" nor "\\". Whitespace and control characters anywhere make it text only.
+  defp safe_href?(link) do
+    not Regex.match?(~r/[\x00-\x20\x7f]/, link) and
+      (Regex.match?(~r{\Ahttps?://}i, link) or Regex.match?(~r{\A/[^/\\]}, link))
+  end
 
   defp stamp(%DateTime{} = at), do: DateTime.to_iso8601(at)
   defp stamp(_), do: ""

@@ -18,7 +18,16 @@ defmodule Samen.Delivery.LocalSink do
   `Samen.Delivery.LocalSink.Ring`: a bounded in-memory ring of the newest 50 messages, so a developer can read
   the mail a local app produced (`Samen.Web.Router.samen_dev_mailbox_routes/0`). The content is never logged and
   never persisted. The envelope carries no recipient address (`Samen.Delivery.Message` is token-only), so a kept
-  message shows the opaque ids the log line already names, not an address.
+  message shows the opaque ids the log line already names, not an address. The receipt's `:content_kept` says
+  whether the content was kept (a bare envelope, or a ring that is not running, keeps nothing).
+
+  ## A production build: the sink refuses every send
+
+  In a production build (`Samen.Kms.prod?/1`, the classification the key-store guard uses) `configured?/1` is
+  `false` and `deliver/2` answers `{:error, :sink_in_production}`: nothing is captured and nothing is logged as
+  captured, whichever sender reached the sink (a configured adapter, a `:fallback_adapter`, or the `:test`
+  fallback of `Samen.Delivery.Chokepoint.decide/3`). `config[:env_reader]` is the test seam, as for `Samen.Kms`.
+  `Samen.Delivery.ProdGuard` is the earlier, readable refusal at boot for the places it reads.
 
   ## NOT an Ash resource (orchestrator decision)
 
@@ -29,12 +38,9 @@ defmodule Samen.Delivery.LocalSink do
   durable capture table it can supply its own adapter; the kernel default stays a
   log.
 
-  `configured?/1` is always `true` — the sink is always "ready" because capturing
-  is a local no-network operation. It is selected in `:test` when no adapter is configured, and in development by
-  the generated `config/dev.exs` (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter:
-  Samen.Delivery.LocalSink`). It is never the default in prod (a prod send that "delivered" to a log is exactly
-  the lie ADR-014 forbids, so the chokepoint refuses an unconfigured prod adapter rather than falling back to the
-  sink), and a production build refuses to start with it configured (`Samen.Delivery.ProdGuard`).
+  Outside production `configured?/1` is `true`: capturing is a local no-network operation. It is selected in
+  `:test` when no adapter is configured, and in development by the generated `config/dev.exs`
+  (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink`).
   """
   use Samen.Delivery.Provider
 
@@ -52,10 +58,19 @@ defmodule Samen.Delivery.LocalSink do
   def message(id), do: Ring.get(id)
 
   @impl true
-  def configured?(_config), do: true
+  def configured?(config), do: not production?(config)
 
   @impl true
   def deliver(%Message{} = message, config) do
+    if production?(config), do: {:error, :sink_in_production}, else: capture(message, config)
+  end
+
+  defp production?(config) do
+    reader = if is_map(config), do: Map.get(config, :env_reader, &Mix.env/0), else: &Mix.env/0
+    Samen.Kms.prod?(reader)
+  end
+
+  defp capture(%Message{} = message, config) do
     kept? = keep(message, config)
 
     Logger.info(
@@ -70,7 +85,7 @@ defmodule Samen.Delivery.LocalSink do
        adapter: __MODULE__,
        send_id: message.send_id,
        captured_at: DateTime.utc_now(),
-       mailbox: kept?
+       content_kept: kept?
      }}
   end
 
@@ -89,7 +104,17 @@ defmodule Samen.Delivery.LocalSink do
         captured_at: DateTime.utc_now()
       }
 
-      Ring.put(entry) == :ok
+      case Ring.put(entry) do
+        :ok ->
+          true
+
+        {:error, :unavailable} ->
+          Logger.warning(
+            "[Samen.Delivery.LocalSink] content NOT kept (the mail ring is not running) send_id=#{message.send_id}"
+          )
+
+          false
+      end
     else
       false
     end

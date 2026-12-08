@@ -103,7 +103,7 @@ defmodule Samen.Web.Auth.AccountController do
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
             # exists. No token is minted for it.
-            send_mail(:account_exists, credential_id: credential_id)
+            if notice_allowed?(attrs.email), do: send_mail(:account_exists, credential_id: credential_id)
             redirect(conn, to: "#{path}?registered=1")
 
           {:error, :weak_password} ->
@@ -291,6 +291,15 @@ defmodule Samen.Web.Auth.AccountController do
 
   # One mail dispatch through the Delivery chokepoint. A blocked or failed dispatch never changes the answer the
   # person gets; it is reported by NAME and cause (`Samen.Observability.Failure`: no address, no token).
+  # At most one "account exists" notice per address per hour (`:account_exists_notice`, keyed on the blind index). A
+  # limited sign-up skips the dispatch silently: the answer is the same either way.
+  defp notice_allowed?(email) do
+    case Samen.Auth.BlindIndex.compute(email) do
+      {:ok, bidx} -> RateLimit.check(:account_exists_notice, :email_bidx, bidx) == :ok
+      _ -> true
+    end
+  end
+
   defp send_mail(context, opts) do
     case safely(fn -> AuthMailer.dispatch(context, opts) end) do
       {:ok, _receipt} -> :ok
@@ -298,6 +307,11 @@ defmodule Samen.Web.Auth.AccountController do
     end
   end
 
+  # Every exception is caught here, on purpose: the answer to a sign-up or a resend must be the same for a known and
+  # an unknown address, and the work behind them (a dispatch, a lookup, a mint) differs, so an exception that
+  # escaped on one path only would tell a caller which address has an account. The caller reports the failure by
+  # name (`:signup_mail_dispatch` or `:verify_mail_dispatch`); `Samen.Observability.Failure` logs the exception's
+  # MODULE name only, never its message, which can carry the values being processed.
   defp safely(fun) do
     fun.()
   rescue

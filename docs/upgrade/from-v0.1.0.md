@@ -515,15 +515,18 @@ Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
 **Not an operator step.** The agent edits config, the router and `application.ex`; nothing is done on the running deployment, and a production start that the new check refuses is resolved by removing the sink or the flag from the config, not by a person on the host.
 
-Sign-up now sends its mail: the verification email on a new address, an "account exists" notice on a known one, and `POST /verify/resend`
-for a new link. In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the newest 50 messages in memory, and
-the mailbox pages show them.
+Sign-up now sends its mail: the verification email on a new address, an "account exists" notice on a known one (at most once an hour per
+address), and `POST /verify/resend` for a new link. In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the
+newest 50 messages in memory, and the mailbox pages show them. In a production build the sink refuses every send
+(`{:error, :sink_in_production}`), and the production check below refuses to start when it finds the sink or the flag in the places it reads;
+production is classified as the key-store guard classifies it.
 
 - In `config/dev.exs` and `config/test.exs` add
   `config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink` and
   `config :samen_web, dev_mailbox: true`. Do not put either line in `config/config.exs`, `config/prod.exs` or `config/runtime.exs`.
 - In the router, inside a scope that holds the framework routes, add `samen_dev_mailbox_routes()` (with `import Samen.Web.Router`). It
-  adds `GET /dev/mailbox` and `GET /dev/mailbox/:id` only while the flag above is set when the router compiles.
+  adds `GET /dev/mailbox` and `GET /dev/mailbox/:id` only while the flag above is set when the router compiles. Every generated router
+  (with or without `--api`) has the line.
 - In `lib/<app>/application.ex`, in `start/2` right after `Samen.Kms.assert_prod_adapter_ready!()`, add
   `Samen.Delivery.ProdGuard.assert_prod_ready!()`.
 - If your router mounts the sign-up and verify routes by hand instead of with `samen_auth_routes/1`, add
@@ -536,10 +539,12 @@ the mailbox pages show them.
 Find it: `rg -n 'EmailWorker|delivery_provider|samen_auth_routes|assert_prod_adapter_ready|status: :duplicate' config lib test`
 
 Why: without the adapter line a development app has no mail transport and the verify email is blocked; without the router line there
-is no page to read it on; without the application line a production build would start with the sink or the mailbox pages in place. A production
-start refuses with `Samen.Delivery refuses to boot: ...` when the sink is a delivery adapter (host default, per-org override, lifecycle or
-marketing worker) or `config :samen_web, dev_mailbox: true` is set. If skipped: development sign-ups send no readable mail, and the
-refusal never fires.
+is no page to read it on; without the application line a production build would not refuse to start with the sink or the mailbox pages
+in place. A production start refuses with `Samen.Delivery refuses to boot: ...` when the sink is the host default provider, a per-org
+override or the adapter of the lifecycle or marketing worker, when `:delivery_env` is `:test`, or when `config :samen_web, dev_mailbox: true`
+is set; the message names the setting it found, and a delivery adapter other than the local sink must be named there. This release does not
+wire a real provider for the auth mail: until your app names one, sign-up mail is captured in development and test and blocked in production.
+If skipped: development sign-ups send no readable mail, and the early refusal never fires (the sink itself still refuses in production).
 (CHANGELOG: "Added: sign-up mail is produced and can be read in development")
 
 ## C. Generators and migrations

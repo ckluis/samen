@@ -23,6 +23,7 @@ defmodule Samen.Delivery.ProdGuardTest do
     {:samen_core, Samen.Scopes.Marketing.SendWorker},
     {:samen_core, :delivery_provider},
     {:samen_core, :delivery_provider_overrides},
+    {:samen_core, :delivery_env},
     {:samen_web, :dev_mailbox}
   ]
 
@@ -57,15 +58,21 @@ defmodule Samen.Delivery.ProdGuardTest do
         {"the lifecycle worker's adapter", {:samen_core, EmailWorker, [adapter: LocalSink]}},
         {"the marketing worker's adapter", {:samen_core, Samen.Scopes.Marketing.SendWorker, [adapter: LocalSink]}},
         {"the host default provider", {:samen_core, :delivery_provider, {LocalSink, %{}}}},
-        {"a per-org override", {:samen_core, :delivery_provider_overrides, %{"org-1" => {LocalSink, %{}}}}}
+        {"a per-org override", {:samen_core, :delivery_provider_overrides, %{"org-1" => {LocalSink, %{}}}}},
+        {"the :test delivery env, which routes every unconfigured send to the sink", {:samen_core, :delivery_env, :test}}
       ] do
     test "a production build refuses to start with the sink as #{label}" do
       {app, key, value} = unquote(Macro.escape(setup))
       Application.put_env(app, key, value)
 
       error = assert_raise RuntimeError, fn -> ProdGuard.assert_prod_ready!(prod()) end
-      assert error.message =~ "Samen.Delivery.LocalSink is configured as the delivery adapter in production"
-      assert error.message =~ "Fix:"
+      assert error.message =~ "Samen.Delivery.LocalSink"
+      assert error.message =~ "production"
+      assert error.message =~ "delivery adapter other than the local sink must be named"
+      # it says which setting it found, and prints no config recipe and no pointer to a guide
+      assert error.message =~ inspect(key)
+      refute error.message =~ "byo-esp"
+      refute error.message =~ ~r/config :samen_core/
     end
   end
 
@@ -74,7 +81,7 @@ defmodule Samen.Delivery.ProdGuardTest do
 
     error = assert_raise RuntimeError, fn -> ProdGuard.assert_prod_ready!(prod()) end
     assert error.message =~ "development mailbox is enabled in production"
-    assert error.message =~ "Fix:"
+    assert error.message =~ "config :samen_web, dev_mailbox"
   end
 
   test "development and test never raise, even with the sink and the mailbox" do
@@ -98,6 +105,8 @@ defmodule Samen.Delivery.ProdGuardTest do
 
     sources = [
       Path.join(root, "demo/lib/demo/application.ex"),
+      Path.join(root, "driftwood/lib/driftwood/application.ex"),
+      Path.join(root, "pawchart/lib/pawchart/application.ex"),
       Path.join(root, "samen_core/priv/templates/application_ex.eex"),
       Path.join(root, "samen_core/priv/templates/application_ex_web.eex")
     ]

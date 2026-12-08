@@ -127,7 +127,7 @@ defmodule Samen.Delivery.AuthMailerTest do
       token = "tok#{System.unique_integer([:positive])}" <> String.duplicate("x", 20)
       cred = "cred-#{System.unique_integer([:positive])}"
 
-      assert {:ok, %{sink: true, mailbox: true}} =
+      assert {:ok, %{sink: true, content_kept: true}} =
                AuthMailer.dispatch(:email_verify, credential_id: cred, raw_token: token)
 
       assert [m] = Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred))
@@ -165,7 +165,7 @@ defmodule Samen.Delivery.AuthMailerTest do
 
     test "a send with no raw token carries no content and is not kept" do
       cred = "cred-#{System.unique_integer([:positive])}"
-      assert {:ok, %{sink: true, mailbox: false}} = AuthMailer.dispatch(:email_verify, credential_id: cred)
+      assert {:ok, %{sink: true, content_kept: false}} = AuthMailer.dispatch(:email_verify, credential_id: cred)
       assert Enum.filter(Samen.Delivery.LocalSink.messages(), &(&1.to_subscriber_id == cred)) == []
     end
   end

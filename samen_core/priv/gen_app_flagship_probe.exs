@@ -1628,7 +1628,8 @@ try do
   IO.puts("FLAGSHIP: prod (f) — started on the prepared key directory; the blind-index key is subjects/sys:bidx.dek in it")
 
   # (i) local mail: a production start with the local sink as the delivery adapter, or with the development mailbox
-  # flag set, is refused naming the rule. Everything else is the valid production setup (c) just started on, so each
+  # flag set, is refused naming the rule. The values are set at RUNTIME by the script (a production build compiled
+  # with the flag is not built here). Everything else is the valid production setup (c) just started on, so each
   # refusal is the mail guard's and nothing else's.
   mail_env = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
 
@@ -1648,6 +1649,23 @@ try do
   end
 
   IO.puts("FLAGSHIP: prod (i) — a production start with the local sink, or with the mailbox flag, is refused naming the rule")
+
+  # (j) the sink itself refuses in a production build, whichever way a send reaches it: with nothing configured and
+  # the `:test` delivery env (the fallback that routes an unconfigured send to the sink), the send is an error and
+  # nothing is captured.
+  send_script =
+    ~s|msg = %Samen.Delivery.Message{send_id: "flagship-j", org_id: nil, to_subscriber_id: "x", template_id: nil}\n| <>
+      ~s|IO.puts("PROD-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :test, fallback_config: %{subject: "s", text_body: "t"})))\n| <>
+      ~s|IO.puts("PROD-KEPT " <> inspect(Samen.Delivery.LocalSink.messages()))|
+
+  {out_j, _} = prod_run.(["-e", send_script], mail_env)
+
+  if not (out_j =~ "PROD-SEND {:error, :sink_in_production}") or not (out_j =~ "PROD-KEPT []") do
+    IO.puts(out_j)
+    halt.(1, "FAIL (prod j): the sink did not refuse a send in a production build, or kept it.")
+  end
+
+  IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback, and keeps nothing")
 
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)

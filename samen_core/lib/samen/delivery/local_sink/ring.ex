@@ -1,17 +1,16 @@
 defmodule Samen.Delivery.LocalSink.Ring do
   @moduledoc """
-  The bounded in-memory ring behind `Samen.Delivery.LocalSink`: the newest 50 captured
-  messages (subject, text body, HTML body, action link, plus the opaque ids the sink already
-  logs). It lives in one named ETS table owned by this process, which `SamenCore.Application`
-  supervises, and nowhere else: content is never logged and never written to a database, a
-  file or a job row. A restart empties it.
+  The bounded in-memory ring behind `Samen.Delivery.LocalSink`: the newest 50 captured messages (subject, text
+  body, HTML body, action link, plus the opaque ids the sink already logs). A supervised process
+  (`SamenCore.Application`) owns one named, protected ETS table; every write is a call to that process, and reads
+  go to the table directly. Content is never logged and never written to a database, a file or a job row. A
+  restart empties the ring.
 
-  The ring holds a copy of what a send carries, so it is a development and test facility. A
-  production build refuses to start with the sink as its delivery adapter
-  (`Samen.Delivery.ProdGuard`), so the ring stays empty there.
+  The ring holds a copy of what a send carries, so it is a development and test facility. In a production build
+  the sink refuses every send (`Samen.Delivery.LocalSink`), so the ring stays empty there.
 
-  Capacity is enforced on every write: entry `n` evicts entry `n - 50`, so concurrent writers
-  keep the table at 50 entries or fewer without a lock.
+  Capacity is enforced inside the owner on every write (entry `n` evicts entry `n - 50`) and `list/0` returns at
+  most 50 messages. When the owner is not running `put/1` answers `{:error, :unavailable}` and `list/0` is empty.
   """
   use GenServer
 
@@ -28,15 +27,10 @@ defmodule Samen.Delivery.LocalSink.Ring do
   @doc "Keep `entry` (a map with an `:id`), evicting the oldest entry beyond the capacity."
   @spec put(map()) :: :ok | {:error, :unavailable}
   def put(%{id: _} = entry) do
-    with :ok <- ensure_started() do
-      seq = :ets.update_counter(@table, :seq, 1, {:seq, 0})
-      :ets.insert(@table, {seq, entry})
-      :ets.delete(@table, seq - @capacity)
-      :ok
-    end
+    if Process.whereis(__MODULE__), do: GenServer.call(__MODULE__, {:put, entry}), else: {:error, :unavailable}
   end
 
-  @doc "The kept messages, newest first."
+  @doc "The kept messages, newest first (never more than `capacity/0`)."
   @spec list() :: [map()]
   def list do
     if :ets.whereis(@table) == :undefined do
@@ -45,6 +39,7 @@ defmodule Samen.Delivery.LocalSink.Ring do
       @table
       |> :ets.select([{{:"$1", :"$2"}, [{:is_integer, :"$1"}], [{{:"$1", :"$2"}}]}])
       |> Enum.sort_by(&elem(&1, 0), :desc)
+      |> Enum.take(@capacity)
       |> Enum.map(&elem(&1, 1))
     end
   end
@@ -55,19 +50,15 @@ defmodule Samen.Delivery.LocalSink.Ring do
 
   @impl true
   def init(_opts) do
-    :ets.new(@table, [:ordered_set, :public, :named_table, read_concurrency: true])
-    {:ok, %{}}
+    :ets.new(@table, [:ordered_set, :protected, :named_table, read_concurrency: true])
+    {:ok, 0}
   end
 
-  # Supervised in `SamenCore.Application`; a host that boots without it starts the owner on first write.
-  defp ensure_started do
-    if :ets.whereis(@table) != :undefined do
-      :ok
-    else
-      case GenServer.start(__MODULE__, []) do
-        {:ok, _pid} -> :ok
-        _ -> if :ets.whereis(@table) != :undefined, do: :ok, else: {:error, :unavailable}
-      end
-    end
+  @impl true
+  def handle_call({:put, entry}, _from, seq) do
+    seq = seq + 1
+    :ets.insert(@table, {seq, entry})
+    :ets.delete(@table, seq - @capacity)
+    {:reply, :ok, seq}
   end
 end
