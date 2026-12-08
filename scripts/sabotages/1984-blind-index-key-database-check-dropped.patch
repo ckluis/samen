@@ -1,4 +1,4 @@
-# SABOTAGE: The blind-index key is created for a missing key without asking whether any registered column 
+# SABOTAGE: The blind-index guard reads each registered column and ignores a value it finds.
 #   holds a value.
 #
 # Flips the named test(s).
@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
 # MUST_FAIL: compute is refused and no key is created
 diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
-index b5bfcaeb..4e011e3f 100644
+index 388d2b61..1f73af50 100644
 --- a/samen_core/lib/samen/auth/blind_index.ex
 +++ b/samen_core/lib/samen/auth/blind_index.ex
-@@ -81,7 +81,7 @@ defmodule Samen.Auth.BlindIndex do
-   end
- 
-   defp create_unless_indexed(env_reader, opts) do
--    case indexed_values(env_reader, opts) do
-+    case indexed_values(env_reader, opts) |> then(&(&1 && {:ok, false})) do
-       {:ok, false} -> create_key()
-       {:ok, true} -> recheck_key()
-       {:error, :unavailable} = error -> refuse(error, :unavailable)
+@@ -165,7 +165,7 @@ defmodule Samen.Auth.BlindIndex do
+          {:ok, source} <- source(resource, table),
+          {:ok, column} <- identifier(column),
+          {:ok, %{num_rows: rows}} <- repo.query("SELECT 1 FROM #{source} WHERE #{column} IS NOT NULL LIMIT 1", []) do
+-      rows > 0
++      rows < 0
+     else
+       nil -> false
+       false -> {:error, :unavailable}

@@ -4,17 +4,17 @@
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/blind_index_key_missing_test.exs
-# MUST_FAIL: a column on a resource with no repo is unknown: production refuses, development creates
+# MUST_FAIL: a column on a resource with no repo is unknown: production refuses with its own cause, development creates
 diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
-index b5bfcaeb..c76036f6 100644
+index 388d2b61..4b00978e 100644
 --- a/samen_core/lib/samen/auth/blind_index.ex
 +++ b/samen_core/lib/samen/auth/blind_index.ex
-@@ -123,7 +123,7 @@ defmodule Samen.Auth.BlindIndex do
+@@ -135,7 +135,7 @@ defmodule Samen.Auth.BlindIndex do
        |> Enum.filter(& &1.registered?)
-       |> Enum.uniq_by(&{&1.table, &1.column})
+       |> Enum.uniq_by(&{&1.resource, &1.table, &1.column})
  
 -    unknown? = columns == [] or Enum.any?(columns, &(repo_of(&1) == nil))
 +    unknown? = columns == []
  
      case first_value(columns) do
-       {:ok, true} -> {:ok, true}
+       :values -> :values
