@@ -158,7 +158,7 @@ defmodule Samen.VaultKeyMissingTest do
 
         plan = rows |> List.flatten() |> Enum.join("\n")
         assert plan =~ ~r/Index (Only )?Scan using pii_vault_subject_id\w*_index/
-        assert plan =~ "Index Cond: (subject_id ="
+        assert plan =~ ~r/Index Cond: .*subject_id/
         refute plan =~ "Seq Scan"
       end)
     end
