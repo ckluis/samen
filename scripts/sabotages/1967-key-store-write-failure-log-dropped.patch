@@ -1,0 +1,18 @@
+# SABOTAGE: A failed key store write is not logged with the directory it concerns.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a key that cannot be linked leaves nothing behind and reports the store path without the subject
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..668fec87 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -342,7 +342,6 @@ defmodule Samen.Kms.FileBacked do
+   defp write_failed(path, reason) do
+     cause = if is_atom(reason), do: reason, else: :unknown
+ 
+-    Logger.error("[Samen.Kms] key store write failed dir=#{Path.dirname(path)} cause=#{cause}")
+     Samen.Observability.Failure.report_write(:kms_key_write, nil, cause)
+     {:error, :unavailable}
+   end

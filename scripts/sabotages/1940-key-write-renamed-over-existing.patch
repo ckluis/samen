@@ -1,0 +1,19 @@
+# SABOTAGE: The key is moved onto its name instead of linked.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: 16 concurrent first calls for the blind-index subject all end with the same key
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd9..3dd25f5 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -352,7 +352,7 @@ defmodule Samen.Kms.FileBacked do
+          :ok <- :file.sync(io),
+          :ok <- :file.close(io),
+          _ = if(hook = opts[:after_write], do: hook.(tmp)) do
+-      case link.(String.to_charlist(tmp), String.to_charlist(path)) do
++      case :file.rename(String.to_charlist(tmp), String.to_charlist(path)) do
+         :ok ->
+           _ = KeyDir.sync_dir(Path.dirname(path))
+           :ok

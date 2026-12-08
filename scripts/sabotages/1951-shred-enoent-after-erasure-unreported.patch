@@ -1,0 +1,21 @@
+# SABOTAGE: A shred whose temporary tombstone another shred removed reports an unavailable store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: two shreds that both write the tombstone end with one recorded attestation
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..d9e8dd62 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -486,10 +486,6 @@ defmodule Samen.Kms.FileBacked do
+       {:error, :eexist} ->
+         finish_shred(subject_id, now, opts)
+ 
+-      # Another shred finished meanwhile and removed this one's temporary file: its attestation is the one.
+-      {:error, {:write_failed, :enoent}} ->
+-        if File.exists?(tomb), do: finish_shred(subject_id, now, opts), else: write_failed(tomb, :enoent)
+-
+       {:error, {:write_failed, reason}} ->
+         write_failed(tomb, reason)
+     end

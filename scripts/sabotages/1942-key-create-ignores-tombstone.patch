@@ -1,0 +1,19 @@
+# SABOTAGE: A subject with a tombstone is not refused before a file is written for its key.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: generate after shred is refused and the key stays absent
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..4f25bd4b 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -251,7 +251,7 @@ defmodule Samen.Kms.FileBacked do
+   defp create_or_read(subject_id, master, opts) do
+     dek = dek_path(subject_id)
+ 
+-    if File.exists?(tomb_path(subject_id)) do
++    if false do
+       {:error, :shredded}
+     else
+       # `lstat`: a link or any other non-regular file at the key's name is never followed or replaced.

@@ -11,6 +11,25 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the file-backed key store creates a key once and writes whole files
+
+The key store creates a subject's key once and never replaces it; a key and a tombstone are written whole, with owner-only
+access; an erased subject never gets a new key. `generate_subject_key/1` returns the stored wrapped key when the subject has one
+(concurrent first calls for one subject, including the blind-index subject, all end with the same key) and `{:error, :shredded}` for a
+subject with a tombstone. Each key and tombstone file is written to a temporary file in `subjects/` (mode 0600 from the first byte,
+synced), then hard-linked to its final name, so it appears complete or not at all; the key directory is on a file system that
+supports hard links, as local disks and standard block volumes do, and the start check confirms it with a small probe file in
+`subjects/` (the rule `no_hard_links` names the directory and the requirement). `shred/1` writes the tombstone first, then removes the key, then
+confirms it is gone; a later `shred/1` of a subject whose key file survived completes the removal and returns the attestation already
+recorded. The development key store gives its directory and `subjects/` mode 0700. `Samen.Kms.InMemory` follows the same two rules, and
+the `Samen.Kms` behaviour documents them. A subject id is a plain file name (no `/`, `\` or NUL, no leading dot, not ending in `.dek`,
+`.tombstone` or `.tmp`, at most 200 bytes); any other id is `{:error, :invalid_subject}` from every callback. The adapters that
+store keys (`FileBacked`, `InMemory`) record the tombstone before they remove the key, and this order is part of the adapter contract
+(`Samen.Kms`). A store that starts again finishes any erasure that stopped half way (a tombstone beside a key) and syncs the directory
+after every key removal. Existing keys and subjects need no step; an existing deployment whose key directory is on a file
+system without hard links, or on one that folds case (`case_insensitive`; macOS is not judged), is refused at start and moves the
+directory (upgrade step A9).
+
 ### Changed: the upgrade guide marks the steps a person does on the running deployment
 
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) marks each step that is done on the running deployment (its environment, its key

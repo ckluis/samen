@@ -1,0 +1,18 @@
+# SABOTAGE: Every new key lists the store directory and sweeps old temporary files.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: initialising a store removes old leftovers once; a recent one is kept; a later create sweeps nothing
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..485ee0e9 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -266,6 +266,7 @@ defmodule Samen.Kms.FileBacked do
+ 
+   defp create(subject_id, master, opts) do
+     wrapped = Crypto.wrap(master, Crypto.generate_dek())
++    sweep_stale_temps()
+ 
+     case put_new(dek_path(subject_id), wrapped, opts) do
+       :ok -> confirm_not_erased(subject_id, wrapped, opts)

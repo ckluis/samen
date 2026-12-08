@@ -71,7 +71,7 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 - [ ] **KMS.** Dev uses a file-backed keystore (`priv/dev_keystore/`, gitignored). A production build keeps
       its master key in a directory you configure, and refuses to start without it: set `SAMEN_KMS_KEY_DIR`
-      to an absolute path on durable storage (a mounted volume in a container), owned by the user the app
+      to an absolute path on durable storage that is case-sensitive and supports hard links (a mounted volume in a container), owned by the user the app
       runs as, mode 0700, and create the key once with
       `MIX_ENV=prod mix samen.kms.create_master_key --dir /path` (a release:
       `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`). **Back up `master.key` together with

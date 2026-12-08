@@ -6,15 +6,15 @@
 # TEST_FILES: test/kms_prod_guard_test.exs
 # MUST_FAIL: in production it creates nothing in a prepared empty directory
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 93477215..44f2f773 100644
+index 2ec7680..034e785 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -103,7 +103,7 @@ defmodule Samen.Kms.FileBacked do
-   def init!(env_reader \\ &Mix.env/0) do
+@@ -127,7 +127,7 @@ defmodule Samen.Kms.FileBacked do
+   def init!(env_reader \\ &Mix.env/0, opts \\ []) do
      dir = key_dir(env_reader)
  
 -    if Samen.Kms.prod?(env_reader) do
 +    if false do
        :ok
      else
-       File.mkdir_p!(Path.join(dir, "subjects"))
+       subjects = Path.join(dir, "subjects")

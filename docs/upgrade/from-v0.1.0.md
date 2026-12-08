@@ -27,7 +27,7 @@ deployment, `**Operator part.**` when the source or config part is for whoever e
 steps, in order:
 
 - **A8** Take the endpoint secret from the environment — The person sets `SECRET_KEY_BASE` in the production environment (sub-step 4); the agent changes the source and config in sub-steps 1 to 3.
-- **A9** Keep the key store in a directory you configure — before you deploy this release — The person copies the key directory from the running release, places it in the durable directory with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
+- **A9** Keep the key store in a directory you configure — before you deploy this release — The person copies the key directory from the running release, places it in the durable directory (on a case-sensitive file system that supports hard links) with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
 - **B8** Deployed apps: verify the database certificate — The person sets `DATABASE_SSL_CACERTFILE` (or `DATABASE_SSL_VERIFY`) in the production environment; the agent changes `config/runtime.exs`.
 - **B10** One instance per database — The person runs one instance per database on the deployment (on Fly, `fly deploy --ha=false` and `fly scale count 1`); the agent removes `dns_cluster` and `libcluster` from the source.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -232,7 +232,7 @@ stops a production start and names the variable.
 
 ### A9. Keep the key store in a directory you configure — before you deploy this release
 
-**Operator part.** The person copies the key directory from the running release, places it in the durable directory with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
+**Operator part.** The person copies the key directory from the running release, places it in the durable directory (on a case-sensitive file system that supports hard links) with its owner and modes, sets the key directory in the production environment and reads a vaulted record back, in that order and before the deploy; the agent checks the boot call in `application.ex` (sub-step 7).
 
 A production build keeps its master key in a directory you configure, and refuses to start without it. The directory holds
 `master.key` (32 bytes), `subjects/<id>.dek` (the wrapped data keys) and `subjects/<id>.tombstone` (one per erased subject). This step
@@ -264,6 +264,14 @@ goes into a path that does not exist yet, so a copy never writes over an earlier
 4. **Place it in the durable directory.** The durable directory is an absolute path on storage that outlives the host: not `/tmp`,
    `/var/tmp`, `/dev/shm` or `$TMPDIR`, not on a tmpfs, ramfs, overlay or aufs mount, with no parent directory that others can write
    to. A volume mount point already exists, so copy the contents and do not nest a directory: `cp -a keys-final/. <durable>/`.
+   The durable directory is on a file system that supports hard links, as local disks and standard block volumes do: the key store
+   writes each key by linking a complete temporary file, and the start check creates and removes a small probe file in `subjects/`
+   to confirm it. A directory on a file system without hard links is refused at start with the rule `no_hard_links`, naming the
+   directory and the requirement; place the directory on a volume that supports them.
+   The durable directory is also on a case-sensitive file system, because keys are named by subject id: the same probe file is looked
+   up again under its upper-cased name, and a directory where that name exists is refused at start with the rule `case_insensitive`,
+   naming the directory. Linux file systems such as ext4 and xfs are case-sensitive; macOS and Windows defaults are not, and a
+   start on macOS (a development host) is not judged.
 5. **Set the owner and the modes.** The directory belongs to the user the app runs as: `chown -R <app uid> <durable>`,
    `chmod 700 <durable> <durable>/subjects`, `chmod 600 <durable>/master.key`. A copy made by a platform tool is owned by the user who
    ran the tool, with that tool's modes: set the owner and the modes after every copy. The refusal names the uid it found and the uid

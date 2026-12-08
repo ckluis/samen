@@ -1,0 +1,19 @@
+# SABOTAGE: The temporary file is opened without the exclusive flag.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: the temporary file is opened exclusively
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..4e5712d9 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -297,7 +297,7 @@ defmodule Samen.Kms.FileBacked do
+     open = opts[:open] || (&:file.open/2)
+     if hook = opts[:before_create], do: hook.(path)
+ 
+-    case open.(String.to_charlist(tmp), [:write, :binary, :exclusive]) do
++    case open.(String.to_charlist(tmp), [:write, :binary]) do
+       {:ok, io} ->
+         try do
+           write_whole(io, tmp, path, bytes, opts)

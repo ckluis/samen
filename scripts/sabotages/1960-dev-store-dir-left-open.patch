@@ -1,0 +1,18 @@
+# SABOTAGE: The development store leaves its directory with the mode it was created with.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a development store created under a permissive umask is still owner-only
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 58ba28d5..5d17e2d9 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -134,7 +134,6 @@ defmodule Samen.Kms.FileBacked do
+     else
+       subjects = Path.join(dir, "subjects")
+       File.mkdir_p!(subjects)
+-      File.chmod!(dir, 0o700)
+       File.chmod!(subjects, 0o700)
+ 
+       master_path = Path.join(dir, "master.key")

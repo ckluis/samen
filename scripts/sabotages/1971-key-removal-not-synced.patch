@@ -1,0 +1,19 @@
+# SABOTAGE: The directory is not synced after a key is removed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a key removal is followed by a directory sync, and a failed sync is not a destroyed key
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..780b716f 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -503,7 +503,7 @@ defmodule Samen.Kms.FileBacked do
+ 
+     _ = File.rm(dek)
+     remove_temps(subject_id)
+-    synced = sync.(Path.dirname(dek))
++    synced = :ok
+ 
+     if File.exists?(dek) or synced != :ok, do: {:error, :key_material_not_destroyed}, else: :ok
+   end

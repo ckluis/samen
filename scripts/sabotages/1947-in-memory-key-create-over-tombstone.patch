@@ -1,0 +1,27 @@
+# SABOTAGE: The in-memory store creates a new key for a subject with a tombstone, so generate after shred 
+#   returns a key instead of the refusal.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: an erased subject's key is not created again
+diff --git a/samen_core/lib/samen/kms/in_memory.ex b/samen_core/lib/samen/kms/in_memory.ex
+index bb57f036..7fac1e0a 100644
+--- a/samen_core/lib/samen/kms/in_memory.ex
++++ b/samen_core/lib/samen/kms/in_memory.ex
+@@ -44,13 +44,10 @@ defmodule Samen.Kms.InMemory do
+     Agent.get_and_update(__MODULE__, fn state ->
+       case Map.get(state.store, subject_id) do
+         # A subject that already has a key keeps it; an erased subject never gets a new one.
+-        %{state: :shredded} ->
+-          {{:error, :shredded}, state}
+-
+-        %{wrapped_dek: wrapped} ->
++        %{state: :active, wrapped_dek: wrapped} ->
+           {{:ok, wrapped}, state}
+ 
+-        nil ->
++        _ ->
+           dek = Crypto.generate_dek()
+           wrapped = Crypto.wrap(state.master, dek)
+ 

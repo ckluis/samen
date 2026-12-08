@@ -6,12 +6,12 @@
 # TEST_FILES: test/kms_key_dir_test.exs
 # MUST_FAIL: an existing subjects/ that cannot be listed is refused and nothing is created
 diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
-index 73e78bbf..25b333f1 100644
+index 722cf07..0552946 100644
 --- a/samen_core/lib/samen/kms/key_dir.ex
 +++ b/samen_core/lib/samen/kms/key_dir.ex
-@@ -387,8 +387,8 @@ defmodule Samen.Kms.KeyDir do
+@@ -421,8 +421,8 @@ defmodule Samen.Kms.KeyDir do
        {:ok, entries} ->
-         {:ok, entries}
+         {:ok, Enum.reject(entries, &String.ends_with?(&1, ".tmp"))}
  
 -      {:error, reason} ->
 -        refuse(:subjects_unreadable, "#{path} (mode #{format_mode(mode)}) cannot be listed: #{:file.format_error(reason)}.")

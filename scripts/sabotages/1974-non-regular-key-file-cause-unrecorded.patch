@@ -1,0 +1,19 @@
+# SABOTAGE: A non-regular file at a key's name is reported without its cause.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_file_backed_write_test.exs
+# MUST_FAIL: a dangling symbolic link at the key name is refused, not followed and not retried
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5217cd99..1d526e4b 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -257,7 +257,7 @@ defmodule Samen.Kms.FileBacked do
+       # `lstat`: a link or any other non-regular file at the key's name is never followed or replaced.
+       case File.lstat(dek) do
+         {:ok, %File.Stat{type: :regular}} -> read_existing(subject_id, opts)
+-        {:ok, %File.Stat{}} -> unavailable(dek, :not_a_regular_file)
++        {:ok, %File.Stat{}} -> unavailable(dek, :other)
+         {:error, :enoent} -> create(subject_id, master, opts)
+         {:error, reason} -> unavailable(dek, reason)
+       end
