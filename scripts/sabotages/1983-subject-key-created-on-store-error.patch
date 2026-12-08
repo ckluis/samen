@@ -5,15 +5,15 @@
 # TEST_FILES: test/vault_key_missing_test.exs
 # MUST_FAIL: the error is handed through and no key is created
 diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
-index 2b873a66..f4fe2004 100644
+index e7dbfae4..e05023ab 100644
 --- a/samen_core/lib/samen/vault.ex
 +++ b/samen_core/lib/samen/vault.ex
-@@ -103,7 +103,7 @@ defmodule Samen.Vault do
+@@ -110,7 +110,7 @@ defmodule Samen.Vault do
        {:ok, %{state: :active}} -> :ok
        {:ok, %{state: :shredded}} -> {:error, :shredded}
-       {:ok, %{state: :absent}} -> absent_key(subject_id, repo)
--      {:error, _} = error -> error
-+      {:error, _} -> create_key(subject_id)
+       {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
+-      {:error, reason} = error -> refuse(error, reason, locate)
++      {:error, _} -> create_key(subject_id, locate)
      end
    end
  
