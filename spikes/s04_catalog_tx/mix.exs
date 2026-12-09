@@ -25,7 +25,7 @@ defmodule S04CatalogTx.MixProject do
 
   defp deps do
     [
-      {:ash, "== 3.40.0"},
+      {:ash, "== 3.40.1"},
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
       {:ecto_sql, "== 3.14.0"},
