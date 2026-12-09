@@ -1,0 +1,19 @@
+# SABOTAGE: The production check no longer notices the mailbox flag.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/prod_guard_test.exs
+# MUST_FAIL: a production build refuses to start with the development mailbox enabled
+diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
+index c5975043..0ebb53d9 100644
+--- a/samen_core/lib/samen/delivery/prod_guard.ex
++++ b/samen_core/lib/samen/delivery/prod_guard.ex
+@@ -33,7 +33,7 @@ defmodule Samen.Delivery.ProdGuard do
+         found -> refuse!(sink_text(found))
+       end
+ 
+-      if Application.get_env(:samen_web, :dev_mailbox, false) == true, do: refuse!(mailbox_text())
++      if Application.get_env(:samen_web, :dev_mailbox, false) == :never, do: refuse!(mailbox_text())
+     end
+ 
+     :ok

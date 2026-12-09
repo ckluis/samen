@@ -1,0 +1,19 @@
+# SABOTAGE: The sink captures a send in a production build.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/local_sink_ring_test.exs
+# MUST_FAIL: the sink is not configured and refuses every send: nothing is captured, nothing is logged as captured
+diff --git a/samen_core/lib/samen/delivery/local_sink.ex b/samen_core/lib/samen/delivery/local_sink.ex
+index 165787cd..beccd782 100644
+--- a/samen_core/lib/samen/delivery/local_sink.ex
++++ b/samen_core/lib/samen/delivery/local_sink.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Delivery.LocalSink do
+ 
+   @impl true
+   def deliver(%Message{} = message, config) do
+-    if production?(config), do: {:error, :sink_in_production}, else: capture(message, config)
++    capture(message, config)
+   end
+ 
+   # The env_reader seam is honoured only in a test build of samen_core; every other build reads the real environment.

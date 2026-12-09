@@ -15,6 +15,12 @@ config :acme, AcmeWeb.Endpoint, server: true
 # The Endpoint's secret_key_base is a fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
 config :acme, AcmeWeb.Endpoint, secret_key_base: "acme_local_dogfood_secret_key_base_0000000000000000000000000000000000000"
 
+# Mail in development: the delivery adapter is the local sink, which keeps what a send carries in memory and
+# delivers nothing, and the mailbox pages (`GET /dev/mailbox`) show it. A production build refuses to start with
+# either one (`Samen.Delivery.ProdGuard`), so they appear in this file and in config/test.exs only.
+config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink
+config :samen_web, dev_mailbox: true
+
 # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
 

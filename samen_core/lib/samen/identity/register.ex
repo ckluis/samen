@@ -27,15 +27,13 @@ defmodule Samen.Identity.Register do
   registration returns — never a distinguishable error, so a prober cannot use
   the signup form to enumerate registered emails.
 
-  ## What this module does NOT do (T02 scope)
+  ## What this module does NOT do
 
-  Sending the verify email through the Delivery chokepoint (ADR-035 §5 A2) and
-  the `GET /verify/:token` consume loop are A2's contract (owed by a later
-  task). This module mints the `:email_verify` `AuthToken` row — the data half
-  of A2 — inside the SAME atomic transaction (so the row exists the instant an
-  account exists), and hands the caller the RAW token (never persisted) so a
-  caller that already has A2 wired can dispatch it; it does not itself call
-  Delivery.
+  Sending mail through the Delivery chokepoint (ADR-035 §5 A2) is the caller's step
+  (`Samen.Web.Auth.AccountController.register/2`), not this module's. This module mints the
+  `:email_verify` `AuthToken` row — the data half of A2 — inside the SAME atomic transaction
+  (so the row exists the instant an account exists), and hands the caller the RAW token
+  (never persisted) so the caller can dispatch it; it does not itself call Delivery.
 
   ## A10 fan-out — `auth.signup` (T09, ADR-035 §5 A10)
 
@@ -92,9 +90,10 @@ defmodule Samen.Identity.Register do
     * `{:ok, %{status: :registered, org: org, user: user, membership: membership,
       credential: credential, auth_token: auth_token, raw_verify_token: token}}`
       on a fresh signup.
-    * `{:ok, %{status: :duplicate}}` when the email is already registered — the
+    * `{:ok, %{status: :duplicate, credential_id: id}}` when the email is already registered — the
       SAME shape class (`{:ok, _}`) so a caller renders the identical generic
-      "check your inbox" response either way (no account-existence oracle).
+      "check your inbox" response either way (no account-existence oracle). `credential_id` is the
+      existing credential's opaque id, for the "account exists" notice.
     * `{:error, :weak_password}` — the password failed `Samen.Auth.PasswordPolicy`.
       Checked BEFORE the blind index / transaction (no partial work for a
       request that can never succeed).
@@ -114,8 +113,8 @@ defmodule Samen.Identity.Register do
   def register(%{} = attrs, %{} = mods, opts \\ []) do
     with :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
          {:ok, bidx} <- BlindIndex.compute(Map.fetch!(attrs, :email)) do
-      case duplicate?(mods, bidx) do
-        true ->
+      case existing_credential_id(mods, bidx) do
+        credential_id when is_binary(credential_id) ->
           # ADR-035 §4.4 timing-parity discipline (addendum P2): a fresh
           # registration pays one PBKDF2-hash's worth of latency
           # (`do_register/4` -> `Hasher.hash/1`) before it can respond. Without
@@ -125,26 +124,28 @@ defmodule Samen.Identity.Register do
           # exactly that oracle is the point of burning the SAME hash here,
           # on a fixed dummy password, discarding the result.
           Hasher.hash(@dummy_password)
-          {:ok, %{status: :duplicate}}
+          {:ok, %{status: :duplicate, credential_id: credential_id}}
 
-        false ->
+        nil ->
           do_register(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
       end
     end
   end
 
-  defp duplicate?(mods, bidx) do
+  defp existing_credential_id(mods, bidx) do
     require Ash.Query
 
     mods.credential
     |> Ash.Query.filter(email_bidx == ^bidx)
+    |> Ash.Query.ensure_selected([:id])
     |> Ash.Query.limit(1)
     # authz-scope: pre-auth duplicate probe keyed on the unique email blind index
-    # (<=1 row, boolean out — no row data leaves this function)
+    # (<=1 row; only the credential's opaque id leaves this function, so the caller can
+    # address the "account exists" notice)
     |> Ash.read!(authorize?: false)
     |> case do
-      [] -> false
-      [_ | _] -> true
+      [] -> nil
+      [credential | _] -> credential.id
     end
   end
 

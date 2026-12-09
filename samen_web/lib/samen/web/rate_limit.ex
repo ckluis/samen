@@ -34,6 +34,7 @@ defmodule Samen.Web.RateLimit do
   | `:signin_account` / `:signin_ip` | 10/min per `email_bidx` | 100/hr per IP |
   | `:registration_ip` | — | 5/hr per IP |
   | `:token_request_account` (reset-request / verify resend) | 3/15min per `email_bidx` | — |
+  | `:account_exists_notice` (the notice a duplicate sign-up sends) | 1/hr per `email_bidx` | — |
   | `:totp_verify_credential` | 5/min per credential id | — |
 
   Both axes are independent: an IP-rotating attacker is still caught per-account; an
@@ -63,6 +64,9 @@ defmodule Samen.Web.RateLimit do
     signin_ip: {100, 3_600_000},
     registration_ip: {5, 3_600_000},
     token_request_account: {3, 900_000},
+    # The "account exists" notice a duplicate sign-up sends: once an hour per address (keyed on its email blind
+    # index), so a stranger cannot use the sign-up form to fill someone's inbox.
+    account_exists_notice: {1, 3_600_000},
     totp_verify_credential: {5, 60_000},
     # Webhook ingress (ADR-038 §6.3; T19).
     webhook_ingress: {1000, 60_000},

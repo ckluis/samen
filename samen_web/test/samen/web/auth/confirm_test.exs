@@ -248,6 +248,77 @@ defmodule Samen.Web.Auth.ConfirmTest do
   # 4. Samen.Web.Auth.ConfirmLive — the /verify/:token surface
   # ===========================================================================
 
+  describe "a resend never leaves a person without a working link" do
+    setup do
+      prev = Application.get_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker)
+
+      on_exit(fn ->
+        if prev,
+          do: Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, prev),
+          else: Application.delete_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker)
+      end)
+
+      :ok
+    end
+
+    # Two verify tokens whose mint times we set, so the order is not a race: `older` an hour ago, `newer` now.
+    defp token_pair(credential_id) do
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+      {:ok, older, raw_older} = TokenMint.mint(AuthToken, credential_id, :email_verify, nil, 3600)
+      {:ok, newer, raw_newer} = TokenMint.mint(AuthToken, credential_id, :email_verify, nil, 3600)
+
+      older = set_minted_at(older, DateTime.add(now, -3600, :second))
+      newer = set_minted_at(newer, now)
+      {older, raw_older, newer, raw_newer}
+    end
+
+    defp set_minted_at(token, at) do
+      token
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:inserted_at, at)
+      |> Ash.update!()
+    end
+
+    test "revoking for the older token leaves the newer one usable; revoking for the newer one kills the older" do
+      %{credential: credential} = register!()
+      # drop the signup token so only this pair exists
+      for t <- Ash.read!(AuthToken, authorize?: false), t.credential_id == credential.id, do: Ash.destroy!(t, authorize?: false)
+      {older, raw_older, newer, raw_newer} = token_pair(credential.id)
+
+      # "new = older" (the resend that was minted first finishes last): the newer link survives
+      assert {:ok, 0} = TokenConsume.revoke_unused(AuthToken, credential.id, :email_verify, older)
+      assert {:ok, _} = Confirm.consume(raw_newer, confirm_mods())
+
+      # a fresh pair: "new = newer" kills the older link
+      {older2, raw_older2, newer2, _raw_newer2} = token_pair(credential.id)
+      _ = older2
+      assert {:ok, n} = TokenConsume.revoke_unused(AuthToken, credential.id, :email_verify, newer2)
+      assert n >= 1
+      assert {:error, :invalid_token} = Confirm.consume(raw_older2, confirm_mods())
+      _ = {raw_older, newer}
+    end
+
+    test "a blocked dispatch revokes nothing: the earlier link still verifies" do
+      %{email: email, raw_verify_token: raw_first, auth_token: first} = register!()
+      set_minted_at(first, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
+
+      Application.delete_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker)
+      Application.put_env(:samen_core, :delivery_env, :prod)
+
+      assert {:error, :adapter_unconfigured} = Confirm.resend(email, confirm_mods())
+      assert {:ok, _} = Confirm.consume(raw_first, confirm_mods())
+    end
+
+    test "a sent resend makes the earlier link unusable and the new one work" do
+      %{email: email, raw_verify_token: raw_first, auth_token: first} = register!()
+      set_minted_at(first, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
+      Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink)
+
+      assert {:ok, :sent} = Confirm.resend(email, confirm_mods())
+      assert {:error, :invalid_token} = Confirm.consume(raw_first, confirm_mods())
+    end
+  end
+
   describe "Samen.Web.Auth.ConfirmLive" do
     test "a VALID token consumes ONCE on the dead render, then redirects to ?verified=1" do
       result = register!()

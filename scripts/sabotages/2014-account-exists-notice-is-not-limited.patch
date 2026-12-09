@@ -1,0 +1,19 @@
+# SABOTAGE: The account-exists notice is sent on every duplicate sign-up.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: the notice goes out once per hour per address: a second duplicate sign-up gets the same answer and no second mail
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 00c481f2..ba38461b 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Web.Auth.AccountController do
+           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
+             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
+             # exists. No token is minted for it.
+-            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
++            send_mail(:account_exists, credential_id: credential_id)
+             redirect(conn, to: "#{path}?registered=1")
+ 
+           {:error, :weak_password} ->
