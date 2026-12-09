@@ -151,6 +151,39 @@ defmodule Samen.Gen.TemplatesParityTest do
     assert true in verdicts
   end
 
+  # What a person meets after signing in is the same in EVERY generated variant that has a router: sign-in lands on
+  # `/home` (the `tenant_landing` label of the auth routes), `/home` and the setup wizard carry the app's current-org
+  # labels (so the wizard resolves the signed-in person's own organisation instead of falling to its no-organisation
+  # card), and `/` is the one signed-out page.
+  test "every generated router sends sign-in to /home, gives the wizard and /home the current-org labels, and serves one signed-out /" do
+    routers =
+      for {set, files} <- render_all(),
+          {rel, content} <- files,
+          String.ends_with?(rel, "_web/router.ex"),
+          do: {set, content}
+
+    assert routers != []
+    assert length(routers) == length(Enum.uniq_by(routers, &elem(&1, 0))), "one router per variant"
+
+    for {set, router} <- routers do
+      assert router =~ ~r/samen_auth_routes\(\s*namespace: Acme\.Operator,\s*repo: Acme\.Repo,\s*labels: %\{tenant_landing: "\/home"\}\s*\)/,
+             "#{set}: sign-in does not land on /home"
+
+      assert router =~ "samen_onboarding_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",
+             "#{set}: the onboarding wizard is mounted without the current-org labels"
+
+      assert router =~ "samen_home_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",
+             "#{set}: /home is not mounted with the current-org labels"
+
+      assert router =~ ~s|get("/", PageController, :index)|, "#{set}: / is not the one signed-out page"
+      refute router =~ ~s|live("/", HomeLive)|, "#{set}: the menu is served at /"
+    end
+
+    # positive control: the check saw the variant that carries the menu, and that one serves it at /menu
+    assert {_set, menu_router} = Enum.find(routers, fn {set, _} -> set == "web_api_modules" end)
+    assert menu_router =~ ~s|live("/menu", HomeLive)|
+  end
+
   # A3 gate-parity guard (luminary pre-merge): EVERY generated app's ci.sh must run the B5
   # no_pan_columns sweep — the reference verticals (demo/driftwood/pawchart) all run it, and
   # before this guard the templates emitted a strictly WEAKER gate: a raw-DDL card_number

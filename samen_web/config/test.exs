@@ -102,8 +102,7 @@ config :samen_web, :fleet_wire_catalogs,
   closed_app_queue_catalog: ~w(mailers webhooks reports),
   closed_audit_taxonomy_catalog: ~w(login logout org_update billing_update)
 
-# B-SEC (luminary pre-merge, S5) — the ONLY endpoint in this library, and it exists ONLY for
-# the LiveView-driving tenant-authz red-path suite (`test/samen/web/tenant_authz_live_test.exs`).
+# B-SEC (luminary pre-merge, S5) — the endpoint of the LiveView-driving tenant-authz red-path suite (`test/samen/web/tenant_authz_live_test.exs`).
 # Before it, NO test in the repo drove a tenant LiveView through a real router: every
 # tenant-authn proof asserted `Samen.Web.CurrentOrg.resolve/3` as a unit function, which is why
 # the `handle_params`-on-dead-render bypass passed every gate. `server: false` — the suite drives
@@ -112,6 +111,16 @@ config :samen_web, Samen.WebTest.SecurityEndpoint,
   secret_key_base: String.duplicate("samen-web-security-probe-", 4),
   live_view: [signing_salt: "sec-probe-lv"],
   # ARCH-13: `Endpoint.broadcast/3` ("disconnect" on a session's live_socket_id) needs a PubSub.
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
+# The signed-in landing proofs (`test/samen/web/home_landing_test.exs`) drive a second router + endpoint of the
+# same shape: the framework sign-in routes, the onboarding wizard and the home page over the test host's Identity
+# namespace. `server: false`, like the endpoint above.
+config :samen_web, Samen.WebTest.HomeEndpoint,
+  secret_key_base: String.duplicate("samen-web-home-landing-", 4),
+  live_view: [signing_salt: "home-landing-lv"],
   pubsub_server: Samen.WebTest.PubSub,
   render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
   server: false

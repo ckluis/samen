@@ -247,12 +247,12 @@ defmodule Samen.Web.Settings.ProfileLive do
         {name, emails} ->
           # The revealed composite arrives in its JSON-serialized vault form (the E3
           # ship-note posture); decode it to split into editable first/last/email.
-          decoded_name = decode_composite(name)
-          decoded_emails = decode_composite(emails)
+          decoded_name = Profile.decode_composite(name)
+          decoded_emails = Profile.decode_composite(emails)
 
           %{
-            "first" => to_form_value(first_of(decoded_name)),
-            "last" => to_form_value(last_of(decoded_name)),
+            "first" => to_form_value(Profile.first_of(decoded_name)),
+            "last" => to_form_value(Profile.last_of(decoded_name)),
             "email" => to_form_value(primary_email(decoded_emails))
           }
       end
@@ -262,19 +262,6 @@ defmodule Samen.Web.Settings.ProfileLive do
 
   defp masked_or(%Masked{} = m), do: m
   defp masked_or(_), do: %Masked{token: "vt_masked", label: :emails}
-
-  # A revealed composite vault value is a JSON string (`{"first":…}` / `[{"address":…}]`).
-  # Decode it; leave a %Masked{}/struct/nil untouched.
-  defp decode_composite(%Masked{} = m), do: m
-
-  defp decode_composite(<<c, _::binary>> = v) when c in [?{, ?[] do
-    case Jason.decode(v) do
-      {:ok, decoded} -> decoded
-      _ -> v
-    end
-  end
-
-  defp decode_composite(other), do: other
 
   defp attrs_from_params(params) do
     handle = Map.get(params, "handle")
@@ -308,13 +295,6 @@ defmodule Samen.Web.Settings.ProfileLive do
   defp to_form_value(nil), do: ""
   defp to_form_value(v) when is_binary(v), do: v
   defp to_form_value(v), do: to_string(v)
-
-  defp first_of(%{first: first}), do: first
-  defp first_of(%{"first" => first}), do: first
-  defp first_of(_), do: nil
-  defp last_of(%{last: last}), do: last
-  defp last_of(%{"last" => last}), do: last
-  defp last_of(_), do: nil
 
   defp primary_email(%Samen.Type.Emails{entries: [%{address: addr} | _]}), do: addr
   defp primary_email(%{entries: [%{address: addr} | _]}), do: addr

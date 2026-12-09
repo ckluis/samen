@@ -205,7 +205,7 @@ end
 
 defmodule Samen.WebTest.SecurityEndpoint do
   @moduledoc """
-  A minimal `Phoenix.Endpoint` for the B-SEC red-path suite — the ONLY endpoint in `samen_web`.
+  A minimal `Phoenix.Endpoint` for the B-SEC red-path suite.
   `server: false`: it is driven entirely by `Phoenix.ConnTest` / `Phoenix.LiveViewTest`, never a
   listening socket.
   """

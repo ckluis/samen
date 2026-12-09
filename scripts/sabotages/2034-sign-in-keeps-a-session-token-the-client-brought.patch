@@ -1,0 +1,19 @@
+# SABOTAGE: Sign-in keeps a session token the client brought instead of minting a fresh one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: is a new one: a session token the client brought is gone
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index a3d8125a..d842afee 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -467,7 +467,7 @@ defmodule Samen.Web.Auth.SessionController do
+         # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
+         # (the legacy key is read first), so it goes with the old session.
+         |> Auth.clear_current_user()
+-        |> Auth.put_session_token(raw_token)
++        |> Auth.put_session_token(get_session(conn, Auth.session_token_key()) || raw_token)
+         |> maybe_remember(remember?, raw_token)
+         |> Auth.clear_totp_pending_token()
+         |> delete_session(@pending_remember_key)

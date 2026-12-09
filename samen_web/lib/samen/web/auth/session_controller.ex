@@ -767,8 +767,12 @@ defmodule Samen.Web.Auth.SessionController do
   # `"/"`, which on a host with no tenant-plane `/` route (driftwood) fell through to the
   # SaaS's own operator console (W3 BLOCKER-1). A host that wires nothing keeps the exact
   # previous behavior (`default_return/1` falls back to `@default_return` unchanged).
+  #
+  # What counts as a same-site path is Phoenix's own rule (`Phoenix.URL.classify_local_path/1`): one leading
+  # "/", never "//", and none of the characters a browser reads as a second slash or drops (a backslash, a tab,
+  # a newline). Anything else is the landing, never the supplied value.
   defp safe_return("/" <> rest = path, mount) when rest != "" do
-    if String.starts_with?(path, "//"), do: default_return(mount), else: path
+    if Phoenix.URL.classify_local_path(path) == :ok, do: path, else: default_return(mount)
   end
 
   defp safe_return(_, mount), do: default_return(mount)

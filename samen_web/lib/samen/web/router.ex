@@ -1711,6 +1711,60 @@ defmodule Samen.Web.Router do
     end
   end
 
+  @doc """
+  Mount the page a person lands on after signing in (`GET /home` → `Samen.Web.Home.HomeLive`) in ONE line:
+
+      import Samen.Web.Router
+
+      scope "/" do
+        pipe_through :browser
+        samen_home_routes Demo.Identity, repo: Demo.Repo, labels: @current_org_labels
+      end
+
+  The page names the signed-in person's own organisation, their name and their role, and sends an administrator of
+  an organisation that has not finished setup to the setup wizard first (see `Samen.Web.Home.HomeLive`). Point sign-in at
+  it with the `tenant_landing` label of `samen_auth_routes` (`labels: %{tenant_landing: "/home"}`).
+
+  Same Identity mount and same TENANT gate as `samen_onboarding_routes/2`: the `live_session` carries
+  `{Samen.Web.TenantAuthz, :require_tenant}`, so on an enforcing host a signed-out request is a redirect to the
+  login page before anything renders, and `?org=` only selects among the organisations the person belongs to.
+
+  ## Options
+
+    * `:repo`            — REQUIRED. The host's Ecto repo.
+    * `:domain`          — the host Ash domain (default: `namespace`).
+    * `:path`            — the mount path (default `/home`).
+    * `:onboarding_path` — where the setup wizard is mounted (default `/onboarding`).
+    * `:labels`          — the host's current-org labels (`@current_org_labels`: `:authn`, `:identity_namespace`, ...).
+  """
+  defmacro samen_home_routes(namespace, opts \\ []) do
+    path = Keyword.get(opts, :path, "/home")
+    session_name = Keyword.get(opts, :session_name, session_name(:home, path))
+
+    quote bind_quoted: [namespace: namespace, opts: opts, path: path, session_name: session_name] do
+      labels =
+        (Keyword.get(opts, :labels) || %{})
+        |> Map.put(:onboarding_path, Keyword.get(opts, :onboarding_path, "/onboarding"))
+
+      mount =
+        Samen.Web.Mount.new(
+          :settings,
+          namespace,
+          Keyword.fetch!(opts, :repo),
+          domain: Keyword.get(opts, :domain, namespace),
+          labels: labels
+        )
+
+      # The TENANT authz gate, exactly as every tenant `live_session` carries it (see `samen_onboarding_routes/2`).
+      live_session session_name,
+        layout: {Samen.Web.Layouts, :app},
+        on_mount: [{Samen.Web.TenantAuthz, :require_tenant}],
+        session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+        live(path, Samen.Web.Home.HomeLive)
+      end
+    end
+  end
+
   @doc false
   # ADR-035 §5 A6 — the OIDC route table the `samen_auth_routes` macro emits, as a
   # pure function so the module-absent contract is directly unit-testable: an

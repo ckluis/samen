@@ -269,7 +269,7 @@ defmodule Journey.Steps do
       t4: "POST /verify/resend answers alike for a known and an unknown address and sends a second message",
       t5: "the verify link verifies once and not twice",
       t6: "POST /login renews the session and lands on the person's page, not on /",
-      t7: "the landing shows the org, the person, the role and a sign-out form, and no developer text",
+      t7: "a new owner's landing is the setup wizard; a person whose setup is done lands on the org, the person and the role, and no developer text; / sends a signed-in person there",
       t8: "/onboarding with no ?org= is the owner's wizard",
       t9: "the wizard names the org, shows the plan step and invites a teammate by mail",
       t10: "the teammate accepts the invite",
@@ -315,7 +315,7 @@ defmodule Journey.Steps do
   defp cfg(ctx), do: ctx.cfg
   defp cookie_name(ctx), do: "_#{cfg(ctx).otp_app}_key"
 
-  @producers %{owner: "t2", teammate: "t9", stranger: "t12", operator: "o1", customer: "o4"}
+  @producers %{owner: "t2", teammate: "t9", stranger: "t7", operator: "o1", customer: "o4"}
 
   defp person(ctx, key), do: need!(ctx, [key], Map.fetch!(@producers, key))
 
@@ -405,6 +405,12 @@ defmodule Journey.Steps do
     end
 
     Http.get(:anon, "/login") |> status!(200) |> has_raw!("login-form")
+
+    # `/` is the signed-out page: the app's name, the two ways in, nothing else
+    root = Http.get(:anon, "/") |> status!(200) |> has_text!("Sign in") |> has_text!("Create account")
+    links = Html.hrefs(root.body)
+    for l <- ["/login", "/signup"], do: if(l not in links, do: fail!("GET /: no link to #{l} (links: #{inspect(links)})"))
+    for t <- @dev_texts, do: lacks_text!(root, t)
     ctx
   end
 
@@ -517,20 +523,56 @@ defmodule Journey.Steps do
     p = person(ctx, :owner)
     r = login!(ctx, :owner, p)
 
-    if r.location == "/",
-      do: fail!("POST /login -> #{r.status} location \"/\": the person is sent to the developer home, not to a page of their own")
+    if r.location != "/home",
+      do: fail!("POST /login -> #{r.status} location #{inspect(r.location)}: the person is not sent to /home, the page of their own")
 
     put_in(ctx, [:owner, :landing], r.location)
   end
 
   def t7(ctx) do
-    p = person(ctx, :owner)
+    owner = person(ctx, :owner)
     landing = need!(ctx, [:owner, :landing], "t6")
-    r = follow(:owner, Http.get(:owner, landing)) |> status!(200)
-    r |> has_text!(p.org_name) |> has_text!("#{p.first} #{p.last}") |> has_text_ci!("owner")
-    form!(r, &(&1.action == "/logout" and &1.method == "post" and List.keymember?(&1.fields, "_csrf_token", 0)), "sign-out form (POST /logout with a CSRF token)")
+
+    # a new owner is an admin of an organisation whose setup is not finished: the landing sends them to the wizard first
+    Http.get(:owner, landing) |> redirect!("/onboarding")
+
+    # `/` is not a second landing: a signed-in person asking for it is sent to their own page
+    Http.get(:owner, "/") |> redirect!(landing)
+
+    # the landing itself, for a person whose setup is done: a second account signs up, signs in, finishes setup
+    ctx = new_person(ctx, :stranger, "stranger")
+    s = ctx.stranger
+    page = Http.get(:stranger, "/signup") |> status!(200)
+    form = form!(page, &(&1.id == "registration-form"), "sign-up form")
+
+    submit(:stranger, form, %{
+      "registration[org_name]" => s.org_name,
+      "registration[first_name]" => s.first,
+      "registration[last_name]" => s.last,
+      "registration[email]" => s.email,
+      "registration[password]" => s.password
+    }, "/signup") |> redirect!("/signup?registered=1")
+
+    r = login!(ctx, :stranger, s)
+    if r.location != "/home", do: fail!("POST /login (second account) -> #{r.status} location #{inspect(r.location)}: not /home")
+    Http.get(:stranger, "/home") |> redirect!("/onboarding")
+
+    wizard = Http.get(:stranger, "/onboarding") |> status!(200)
+    f = form!(wizard, &(&1.id == "onboarding-org-form"), "the second account's workspace-name form")
+    org_id = elem(List.keyfind(f.fields, "org_id", 0) || fail!("GET /onboarding as the second account names no org"), 1)
+
+    done = Http.get(:stranger, "/onboarding?step=invite") |> status!(200)
+    fin = form!(done, &(&1.id == "onboarding-finish-form"), "finish-setup form")
+    submit(:stranger, fin, %{}, "/onboarding/finish") |> redirect!(&is_binary/1)
+
+    r = Http.get(:stranger, "/home") |> status!(200)
+    r |> has_text!(s.org_name) |> has_text!("#{s.first} #{s.last}") |> has_text_ci!("owner")
     for t <- @dev_texts, do: lacks_text!(r, t)
-    ctx
+    Http.get(:stranger, "/") |> redirect!("/home")
+
+    # nobody's page names the other account's organisation
+    lacks_text!(r, owner.org_name)
+    put_in(ctx, [:stranger, :org_id], org_id)
   end
 
   def t8(ctx) do
@@ -603,25 +645,8 @@ defmodule Journey.Steps do
   def t12(ctx) do
     _ = person(ctx, :owner)
     _ = person(ctx, :teammate)
-    ctx = new_person(ctx, :stranger, "stranger")
-    s = ctx.stranger
-
-    # a second, unrelated org: its own person signs up and signs in, and the wizard names the org
-    page = Http.get(:stranger, "/signup") |> status!(200)
-    form = form!(page, &(&1.id == "registration-form"), "sign-up form")
-
-    submit(:stranger, form, %{
-      "registration[org_name]" => s.org_name,
-      "registration[first_name]" => s.first,
-      "registration[last_name]" => s.last,
-      "registration[email]" => s.email,
-      "registration[password]" => s.password
-    }, "/signup") |> redirect!("/signup?registered=1")
-
-    login!(ctx, :stranger, s)
-    wizard = Http.get(:stranger, "/onboarding") |> status!(200)
-    f = form!(wizard, &(&1.id == "onboarding-org-form"), "the stranger's workspace-name form")
-    other = elem(List.keyfind(f.fields, "org_id", 0) || fail!("GET /onboarding as the stranger names no org"), 1)
+    s = person(ctx, :stranger)
+    other = need!(ctx, [:stranger, :org_id], "t7")
 
     own_form = form!(Http.get(:owner, "/onboarding") |> status!(200), &(&1.id == "onboarding-org-form"), "the owner's workspace-name form")
     own = elem(List.keyfind(own_form.fields, "org_id", 0) || fail!("the owner's wizard names no org"), 1)

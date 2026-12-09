@@ -1,0 +1,20 @@
+# SABOTAGE: An administrator of an organisation whose setup is not finished is never sent to the setup 
+#   wizard.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: sends its owner to /onboarding
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index b2dde5d7..bf82e681 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -141,7 +141,7 @@ defmodule Samen.Web.Home.HomeLive do
+     end
+   end
+ 
+-  defp setup_due?(%{onboarded_at: nil}, role) when not is_nil(role), do: Samen.Scope.Role.at_least?(role, :admin)
++  defp setup_due?(%{onboarded_at: nil}, role) when not is_nil(role), do: false
+   defp setup_due?(_org, _role), do: false
+ 
+   defp onboarding_path(mount, params) do

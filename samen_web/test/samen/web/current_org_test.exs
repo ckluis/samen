@@ -391,4 +391,90 @@ defmodule Samen.Web.CurrentOrgTest do
     # Names are the account org names (non-PII) — clear, listable in the switcher.
     assert Enum.any?(orgs, fn {_id, name} -> name =~ "Blue Ridge Logistics" end)
   end
+
+  # ==========================================================================
+  # A tenant mount has no operator directory to read
+  # ==========================================================================
+
+  test "list_orgs_result/1: a tenant mount with an operator org id has no directory: an empty, honest answer, not a failed read" do
+    seed = OpSeeds.seed_all(tenants: 1)
+    mount = crm_mount(%{operator_org_id: seed.operator_org_id})
+
+    assert {:ok, []} = CurrentOrg.list_orgs_result(mount)
+    assert CurrentOrg.list_orgs(mount) == []
+  end
+
+  test "list_orgs_result/1: the operator mount over the same operator org still lists its accounts (the control)" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    assert {:ok, [_ | _]} = CurrentOrg.list_orgs_result(build_operator_mount(seed.operator_org_id))
+  end
+
+  # ==========================================================================
+  # resolve/3 for a signed-in person: the disarmed order, and the armed branches unchanged
+  # ==========================================================================
+
+  describe "resolve/3 with a signed-in person" do
+    import Phoenix.ConnTest
+
+    alias Samen.Identity.Register
+    alias Samen.WebTest.Operator, as: Op
+    alias Samen.WebTest.SecurityHost
+
+    @endpoint Samen.WebTest.HomeEndpoint
+
+    setup do
+      prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
+      on_exit(fn -> if prev == nil, do: Application.delete_env(SecurityHost.otp_app(), :auth_required?), else: Application.put_env(SecurityHost.otp_app(), :auth_required?, prev) end)
+
+      mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+      n = System.unique_integer([:positive])
+
+      {:ok, mine} =
+        Register.register(%{org_name: "Mine #{n}", first_name: "Ada", last_name: "Lovelace", email: "co-mine-#{n}@example.test", password: "correct horse battery staple"}, mods)
+
+      conn = post(build_conn(), "/login", %{"login" => %{"email" => "co-mine-#{n}@example.test", "password" => "correct horse battery staple"}})
+      session = Plug.Conn.get_session(conn)
+
+      mount = fn labels ->
+        Mount.new(:settings, Op, Samen.WebTest.Repo,
+          labels: Map.merge(%{authn: {:app_env, SecurityHost.otp_app(), :auth_required?}, identity_namespace: Op}, labels)
+        )
+      end
+
+      %{mine: mine.org.id, session: session, mount: mount}
+    end
+
+    test "disarmed: the person's own organisation comes before the session's, the default's and the directory's", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT", org_directory: {__MODULE__, :dir_fixture, []}})
+      session = Map.put(ctx.session, "samen_current_org", "FROM-SESSION")
+
+      assert CurrentOrg.resolve(mount, %{}, session) == ctx.mine
+    end
+
+    test "disarmed: an explicit ?org= still comes first", ctx do
+      SecurityHost.disarm!()
+      assert CurrentOrg.resolve(ctx.mount.(%{}), %{"org" => "FROM-PARAM"}, ctx.session) == "FROM-PARAM"
+    end
+
+    test "disarmed: with nobody signed in the order is the one it always was", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT"})
+
+      assert CurrentOrg.resolve(mount, %{}, %{"samen_current_org" => "FROM-SESSION"}) == "FROM-SESSION"
+      assert CurrentOrg.resolve(mount, %{}, %{}) == "DEFAULT"
+      assert CurrentOrg.resolve(ctx.mount.(%{}), %{}, %{}) == nil
+    end
+
+    test "armed: a ?org= or a session org outside the person's organisations never resolves; the person's own does", ctx do
+      SecurityHost.arm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT"})
+
+      assert CurrentOrg.resolve(mount, %{"org" => "FROM-PARAM"}, ctx.session) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{}, Map.put(ctx.session, "samen_current_org", "FROM-SESSION")) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{"org" => ctx.mine}, ctx.session) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{}, %{}) == nil
+    end
+  end
 end

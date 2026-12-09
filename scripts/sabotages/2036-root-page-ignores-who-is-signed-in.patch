@@ -1,0 +1,19 @@
+# SABOTAGE: The root page shows the signed-out page to a signed-in person.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: signed in it is a redirect to /home
+diff --git a/samen_web/lib/samen/web/home/root_page.ex b/samen_web/lib/samen/web/home/root_page.ex
+index 489e6893..2274f68e 100644
+--- a/samen_web/lib/samen/web/home/root_page.ex
++++ b/samen_web/lib/samen/web/home/root_page.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Web.Home.RootPage do
+     conn = fetch_session(conn)
+     mount = Mount.new(:settings, Keyword.fetch!(opts, :namespace), Keyword.fetch!(opts, :repo))
+ 
+-    if CurrentOrg.principal?(mount, get_session(conn)) do
++    if false and CurrentOrg.principal?(mount, get_session(conn)) do
+       conn
+       |> put_resp_header("location", Keyword.get(opts, :home_path, "/home"))
+       |> send_resp(302, "")

@@ -548,6 +548,33 @@ production build with no delivery adapter it is blocked.
 If skipped: development sign-ups send no readable mail, and the early refusal never fires (the sink itself still refuses in production).
 (CHANGELOG: "Added: sign-up mail is produced and can be read in development")
 
+### B13. After sign-in a person lands on a page of their own: `/home`, the onboarding labels and the signed-out `/`
+
+**Not an operator step.** The agent edits the router and, if the app has its own root page, the page controller; nothing is done on the running deployment.
+
+Sign-in now lands on `/home`, a page that names the signed-in person's own organisation, their name and their role. An administrator of an
+organisation whose setup is not finished (`Org.onboarded_at` is empty) is sent to `/onboarding` first. `/` is a signed-out page (the app's name, "Sign in", "Create account");
+a signed-in person who asks for `/` is redirected to `/home`.
+
+- In the router, add the labels to the onboarding mount: `samen_onboarding_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)`, with the
+  same `@current_org_labels` map your other tenant mounts carry (`:authn`, `:identity_namespace`). Without the labels an enforcing host
+  cannot tell whose organisation `/onboarding` is for, so a request without `?org=` ends on the "no organisation" card and the wizard's writes are refused.
+- In the router, add `samen_home_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)` beside the onboarding line. It mounts `GET /home` behind the same tenant gate.
+- Point sign-in at it: add `labels: %{tenant_landing: "/home"}` to the `samen_auth_routes(...)` call. An app that already sets `tenant_landing` keeps its own landing and needs no change.
+- If the app serves its own `/`, make its controller action one call: `Samen.Web.Home.RootPage.render(conn, name: "MyApp", namespace: MyApp.Operator, repo: MyApp.Repo)`.
+  A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`.
+- A return path given at sign-in is now accepted only when Phoenix calls it a local path (`Phoenix.URL.classify_local_path/1`): a path with a backslash or a control character in it, which a
+  browser reads as a second slash, is answered with the landing page instead of the supplied value. Check any test of yours that signs in with a `return_to`.
+- On a host that does not enforce sign-in (`auth_required?` false, development and test), a signed-in person's own first organisation now comes before the session's organisation, the
+  default organisation and the directory; an explicit `?org=` still comes first. A host that sets `:default_org_id` and signs people in sees the person's own organisation instead.
+
+Find it: `rg -n 'samen_onboarding_routes|samen_auth_routes|tenant_landing|get\("/", PageController|live\("/", HomeLive' lib test`
+
+Why: without the labels the wizard cannot resolve the signed-in owner's organisation, without the home routes and the landing label a person lands on the developer page at `/`, and the old return-path rule let a
+backslash path through to `redirect/2`, which raises on it.
+If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host shows "no organisation".
+(CHANGELOG: "Added: after sign-in a person lands on a page of their own")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data

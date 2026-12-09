@@ -1,0 +1,19 @@
+# SABOTAGE: The generated router does not point sign-in at /home.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every generated router sends sign-in to /home, gives the wizard
+diff --git a/samen_core/priv/templates/router_ex_api.eex b/samen_core/priv/templates/router_ex_api.eex
+index 7268f9a0..2d66c38b 100644
+--- a/samen_core/priv/templates/router_ex_api.eex
++++ b/samen_core/priv/templates/router_ex_api.eex
+@@ -129,7 +129,7 @@ defmodule <%= module %>Web.Router do
+     samen_auth_routes(
+       namespace: <%= module %>.Operator,
+       repo: <%= module %>.Repo,
+-      labels: %{tenant_landing: "/home"}
++      labels: %{}
+     )
+ 
+     # ADR-035 §5 A8 — the FIRST-RUN onboarding wizard (`GET /onboarding`):

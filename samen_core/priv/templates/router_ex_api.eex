@@ -19,7 +19,10 @@ defmodule <%= module %>Web.Router do
       (signup A1 · verify A2 · reset A3 · login A4 · 2fa A7 · invite A5), over
       this app's sole Identity mount (`<%= module %>.Operator`),
     * `samen_onboarding_routes(...)` — the ADR-035 §5 A8 first-run wizard
-      (org-naming · plan-selection honest empty state · teammate invite).
+      (org-naming · plan-selection honest empty state · teammate invite),
+    * `samen_home_routes(...)` — the page a person lands on after signing in
+      (`/home`: their organisation, their name and their role). `/` is the
+      signed-out page (the app's name, "Sign in", "Create account").
 
   The public JSON:API (WS-D D3) is FORWARDED to `<%= module %>Web.Api.Endpoint`
   under the versioned `/api/v1` namespace.
@@ -102,7 +105,7 @@ defmodule <%= module %>Web.Router do
   scope "/", <%= module %>Web do
     pipe_through(:browser)
 
-    <%= root_route %>
+    get("/", PageController, :index)<%= menu_route %>
     get("/healthz", PageController, :healthz)
     get("/readyz", PageController, :readyz)
   end
@@ -123,13 +126,22 @@ defmodule <%= module %>Web.Router do
     # sole Identity mount (`<%= module %>.Operator`) in ONE line. Pre-actor
     # public (no plane/org data). The generated app is the first host to serve
     # the full framework auth path with zero hand-edits (A9).
-    samen_auth_routes(namespace: <%= module %>.Operator, repo: <%= module %>.Repo)
+    samen_auth_routes(
+      namespace: <%= module %>.Operator,
+      repo: <%= module %>.Repo,
+      labels: %{tenant_landing: "/home"}
+    )
 
     # ADR-035 §5 A8 — the FIRST-RUN onboarding wizard (`GET /onboarding`):
     # org-naming, plan-selection (the honest "no plans configured" empty state —
     # no `:plan_labels` hook wired until the host adds billing, INV-4), teammate
     # invite (T05's real Invite flow). Same Identity mount as the auth spine.
-    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo)
+    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)
+
+    # The page a person lands on after signing in (`GET /home`): their organisation, their name and their role. The
+    # `tenant_landing` label of `samen_auth_routes` above sends sign-in here; an administrator of an organisation
+    # whose setup is not finished is sent to the wizard first. Same Identity mount and the same tenant gate.
+    samen_home_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)
 
     # The development mailbox (`GET /dev/mailbox`): the mail the local sink captured, so a sign-up or invite link can
     # be followed without a mail server. Expands to no routes unless `config :samen_web, dev_mailbox: true` is set

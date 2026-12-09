@@ -1,0 +1,20 @@
+# SABOTAGE: The home page takes a requested organisation as the person's own instead of selecting among the 
+#   person's organisations.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: never shows that organisation
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index b2dde5d7..bc22a611 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Web.Home.HomeLive do
+ 
+   @impl true
+   def handle_params(params, _uri, socket) do
+-    org_id = CurrentOrg.reresolve(socket, params)
++    org_id = params["org"] || CurrentOrg.reresolve(socket, params)
+     user_id = Reads.reresolve_user(socket, params, org_id)
+     socket = load(socket, org_id, user_id)
+ 

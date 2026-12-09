@@ -547,8 +547,9 @@ defmodule Samen.Gen.AppTest do
       # A9 (T10) — the FULL auth spine is emitted by DEFAULT: the ADR-035 §5 identity
       # surfaces (signup→verify→invite) + the A8 first-run onboarding wizard, over the
       # app's sole Identity mount (`Widgetco.Operator`), zero hand-edits.
-      assert router =~ "samen_auth_routes(namespace: Widgetco.Operator, repo: Widgetco.Repo)"
-      assert router =~ "samen_onboarding_routes(Widgetco.Operator, repo: Widgetco.Repo)"
+      assert router =~ ~s|samen_auth_routes(\n      namespace: Widgetco.Operator,\n      repo: Widgetco.Repo,\n      labels: %{tenant_landing: "/home"}\n    )|
+      assert router =~ "samen_onboarding_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_home_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
 
       # Addendum 3 / ADR-045 §2 — the `:authn` prod-safety gate is wired on every tenant mount
       # by default (ARMED BY DEFAULT in prod), so a generated prod app never resolves an arbitrary
@@ -586,7 +587,7 @@ defmodule Samen.Gen.AppTest do
 
       layouts = Gen.render(layouts_t, b)
 
-      assert layouts =~ ~s(use Samen.Web.Layouts, title: "Widgetco — a Samen vertical")
+      assert layouts =~ ~s(use Samen.Web.Layouts, title: "Widgetco")
       # The shell HTML is inherited, never re-emitted (the §3 drift guard).
       refute layouts =~ "<html"
       refute layouts =~ "inner_content"
@@ -1091,7 +1092,7 @@ defmodule Samen.Gen.AppTest do
       b = Gen.bindings(s)
       assert b["module_mounts"] == ""
       assert b["menu_nav_items"] == ""
-      assert b["root_route"] == ~s{get("/", PageController, :index)}
+      assert b["menu_route"] == ""
 
       router = rendered_router(s)
       assert router =~ "\n    get(\"/\", PageController, :index)\n"
@@ -1122,7 +1123,7 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
-    test "mounts the mountable surfaces over the app's existing mounts + swaps / to HomeLive" do
+    test "mounts the mountable surfaces over the app's existing mounts + serves the HomeLive menu at /menu" do
       router = rendered_router(spec(modules: "files,search,csv,settings"))
 
       # Each mountable surface carries the `@current_org_labels` (:authn prod gate) seam;
@@ -1133,9 +1134,10 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_csv_routes(:csv, Widgetco.Vertical, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_settings_routes(:settings, Widgetco.Operator,"
       assert router =~ "spine_totp: true"
-      # The landing swaps to the Samen.UI menu LiveView (bare name — the scope aliases it).
-      assert router =~ ~s{live("/", HomeLive)}
-      refute router =~ ~s{get("/", PageController, :index)}
+      # The Samen.UI menu LiveView is served at /menu (bare name — the scope aliases it); `/` stays the signed-out page.
+      assert router =~ ~s{live("/menu", HomeLive)}
+      refute router =~ ~s{live("/", HomeLive)}
+      assert router =~ ~s{get("/", PageController, :index)}
     end
 
     test "chat is documented-with-prerequisite, never half-mounted" do

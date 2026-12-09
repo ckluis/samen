@@ -1,0 +1,19 @@
+# SABOTAGE: A wizard write takes its organisation from the submitted form instead of from the session.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: a wizard save that names another organisation in the form still lands on the owner's own
+diff --git a/samen_web/lib/samen/web/onboarding/wizard_controller.ex b/samen_web/lib/samen/web/onboarding/wizard_controller.ex
+index 0f28f03b..df36b80c 100644
+--- a/samen_web/lib/samen/web/onboarding/wizard_controller.ex
++++ b/samen_web/lib/samen/web/onboarding/wizard_controller.ex
+@@ -146,7 +146,7 @@ defmodule Samen.Web.Onboarding.WizardController do
+       |> maybe_put("org", Map.get(params, "org_id"))
+       |> maybe_put("user", Map.get(params, "user_id"))
+ 
+-    org_id = Samen.Web.CurrentOrg.resolve(mount, resolver_params, session)
++    org_id = Map.get(params, "org_id") || Samen.Web.CurrentOrg.resolve(mount, resolver_params, session)
+     user_id = Reads.current_user_id(mount, resolver_params, session)
+ 
+     # WHO acts: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), never a fixed `:member`. No active

@@ -1,0 +1,20 @@
+# SABOTAGE: Sign-in honours a return path that starts with a backslash, which a browser reads as a second 
+#   slash.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: a backslash return path lands on /home
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index a3d8125a..1dcaa304 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -772,7 +772,7 @@ defmodule Samen.Web.Auth.SessionController do
+   # "/", never "//", and none of the characters a browser reads as a second slash or drops (a backslash, a tab,
+   # a newline). Anything else is the landing, never the supplied value.
+   defp safe_return("/" <> rest = path, mount) when rest != "" do
+-    if Phoenix.URL.classify_local_path(path) == :ok, do: path, else: default_return(mount)
++    if String.starts_with?(path, "//"), do: default_return(mount), else: path
+   end
+ 
+   defp safe_return(_, mount), do: default_return(mount)

@@ -86,6 +86,53 @@ defmodule Samen.Web.Settings.Profile do
     end
   end
 
+  @doc """
+  A vaulted composite as the surfaces read it: the revealed value arrives as its JSON-serialized vault form
+  (`{"first":...}` / `[{"address":...}]`); decode it. A `%Samen.Masked{}`, a struct and `nil` are left untouched.
+  """
+  def decode_composite(%Samen.Masked{} = m), do: m
+
+  def decode_composite(<<c, _::binary>> = v) when c in [?{, ?[] do
+    case Jason.decode(v) do
+      {:ok, decoded} -> decoded
+      _ -> v
+    end
+  end
+
+  def decode_composite(other), do: other
+
+  @doc "The first name of a decoded `full_name` composite, or `nil`."
+  def first_of(%{first: first}), do: first
+  def first_of(%{"first" => first}), do: first
+  def first_of(_), do: nil
+
+  @doc "The last name of a decoded `full_name` composite, or `nil`."
+  def last_of(%{last: last}), do: last
+  def last_of(%{"last" => last}), do: last
+  def last_of(_), do: nil
+
+  @doc """
+  How a person's name reads on a page, from a `User` the settings read layer returned (plane-resolved): the
+  clear `"First Last"` on a plane that resolves it, the `%Samen.Masked{}` itself on a plane that does not (it
+  renders `••••`), `nil` when the person has no name on record. Never reads the vault: it only shapes what
+  `Samen.Web.Settings.Reads.get_user_result/3` already resolved.
+  """
+  @spec display_name(map() | nil) :: String.t() | Samen.Masked.t() | nil
+  def display_name(%{full_name: full_name}) do
+    case decode_composite(full_name) do
+      %Samen.Masked{} = masked ->
+        masked
+
+      decoded ->
+        case [first_of(decoded), last_of(decoded)] |> Enum.filter(&(is_binary(&1) and String.trim(&1) != "")) do
+          [] -> nil
+          parts -> Enum.join(parts, " ")
+        end
+    end
+  end
+
+  def display_name(_), do: nil
+
   # Keep ONLY the three editable profile attributes — a profile self-edit can never
   # set org_id/id/status or any other column (deny-by-default; the same posture as the
   # CSV import mapping allowlist).

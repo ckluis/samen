@@ -15,11 +15,14 @@ defmodule Samen.Web.CurrentOrg do
     1. `params["org"]` — an explicit `?org=<uuid>` deep link / drill-in target / test param.
        Still fully supported; the switcher/drill-in ALSO writes it to the session (via the
        `SessionController`) so subsequent same-plane navigation stays sticky.
-    2. `session["samen_current_org"]` — the org last chosen through the switcher or the
+    2. The signed-in person's own first organisation (`authorized_orgs/2`, the set the armed path
+       also uses): a person who is signed in lands in THEIR organisation, not in whichever one
+       the session, the default or the directory names. No signed-in person, no step.
+    3. `session["samen_current_org"]` — the org last chosen through the switcher or the
        operator "Open account →". This is what makes navigation sticky.
-    3. `Mount.label(mount, :default_org_id, nil)` — a host may pin a default tenant org on the
+    4. `Mount.label(mount, :default_org_id, nil)` — a host may pin a default tenant org on the
        mount (data on the mount, not code). Driftwood pins Blue Ridge Logistics in dev.
-    4. `first_listable_org_id(mount)` — the first org from the mount's directory (§below), so a
+    5. `first_listable_org_id(mount)` — the first org from the mount's directory (§below), so a
        freshly-seeded environment lands on a POPULATED page even with no default set.
 
   Falls through to `nil` ONLY when nothing resolves (an unseeded DB). The LiveViews render a
@@ -70,8 +73,8 @@ defmodule Samen.Web.CurrentOrg do
   @doc """
   Resolve the current tenant org id for `mount` given the LiveView `params` + the `session`.
 
-  Resolution order (first non-nil wins): param → session → mount default label → first listable
-  org → `nil`. See the moduledoc. Never raises; a mount without a directory simply reaches the
+  Resolution order (first non-nil wins): param → the signed-in person's first organisation → session →
+  mount default label → first listable org → `nil`. See the moduledoc. Never raises; a mount without a directory simply reaches the
   default label or `nil`.
 
   ## The authenticated prod-path gate (F2 / ADR-031)
@@ -116,6 +119,7 @@ defmodule Samen.Web.CurrentOrg do
       #    query-param convenience identity (LOCAL ergonomics: `?org=`/session trusted).
       param_trust_disarmed?(mount) ->
         param_org(params) ||
+          principal_org(mount, session) ||
           session_org(session) ||
           default_label(mount) ||
           first_listable_org_id(mount)
@@ -487,6 +491,11 @@ defmodule Samen.Web.CurrentOrg do
   defp param_org(params) when is_map(params), do: present(Map.get(params, "org"))
   defp param_org(_), do: nil
 
+  # The DISARMED posture's step for a signed-in person: their first authorized organisation, read by the SAME
+  # function the armed path reads its set with (`authorized_orgs/2`): one way to read a session. Nobody signed in
+  # (or no organisation held) is no answer, and the next step of the order applies.
+  defp principal_org(mount, session), do: mount |> authorized_orgs(session) |> List.first()
+
   defp session_org(session) when is_map(session), do: present(Map.get(session, @session_key))
   defp session_org(_), do: nil
 
@@ -553,9 +562,14 @@ defmodule Samen.Web.CurrentOrg do
 
   defp directory_mfa(%Mount{} = mount), do: Mount.label(mount, :org_directory, nil)
 
-  # An operator/aggregate mount can read its own accounts (each an org row) directly.
+  # An operator/aggregate mount can read its own accounts (each an org row) directly. Only a mount whose own
+  # namespace materializes the Identity `Org` has accounts to read: a tenant module mount (billing, crm, ...) does
+  # not, and has no directory unless the host wires `:org_directory`. That is decided from the module, a
+  # structural fact, so it is an empty directory and never a failed read.
   defp operator_directory(%Mount{} = mount) do
-    operator_org_id = Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
+    operator_org_id =
+      if Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
+        do: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
 
     case operator_org_id do
       nil ->

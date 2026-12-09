@@ -29,7 +29,7 @@
 #        * /operator/accounts    → 200                (the ADR-010 operator plane)
 #        * /assets/samen_ui.css  → 200                (the UI kit via samen_web priv)
 #        * /files · /search · /settings · /csv/import/record → 200  (WS-E --modules surfaces)
-#        * /                     → the Samen.UI HomeLive MENU listing every mounted surface
+#        * /menu                 → the Samen.UI HomeLive MENU listing every mounted surface
 #        * /api/v1/records       → key-less FAIL-CLOSED (no leak); tenant key → 200 with data;
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
 #   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
@@ -500,14 +500,14 @@ try do
   check.("/settings?org=#{org}", nil)
   check.("/csv/import/record?org=#{org}", nil)
 
-  # --- WS-E `--modules`: the MENU renders — the Samen.UI HomeLive landing at `/` lists the
+  # --- WS-E `--modules`: the MENU renders — the Samen.UI HomeLive menu at `/menu` lists the
   #     mounted surfaces as real navigation (the "undocumented as a menu" fix). GET with a
   #     real ?org= so every rendered href carries a resolvable org selector. -----------------
-  {menu_code, menu_body} = get.("/?org=#{org}")
+  {menu_code, menu_body} = get.("/menu?org=#{org}")
   menu_labels = ["Files", "Search", "Settings", "CSV import", "Product"]
 
   unless menu_code == 200 and Enum.all?(menu_labels, &String.contains?(menu_body, &1)) do
-    IO.puts("FLAGSHIP FAIL: GET / did not render the --modules menu (code " <> Integer.to_string(menu_code) <> ")")
+    IO.puts("FLAGSHIP FAIL: GET /menu did not render the --modules menu (code " <> Integer.to_string(menu_code) <> ")")
     IO.puts(String.slice(menu_body, 0, 2000))
     System.halt(1)
   end
@@ -561,7 +561,7 @@ try do
   end
 
   IO.puts(
-    "FLAGSHIP: GET / → 200 Samen.UI menu (HomeLive) lists the mounted --modules surfaces AND " <>
+    "FLAGSHIP: GET /menu → 200 Samen.UI menu (HomeLive) lists the mounted --modules surfaces AND " <>
       "all \#{length(nav_hrefs)} rendered nav links resolve to a mounted route (X1: zero dead links, NoRouteError-free)"
   )
 

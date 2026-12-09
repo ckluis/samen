@@ -840,7 +840,7 @@ defmodule Samen.Gen.App do
       # surface is selected. Values are computed with `s.module` interpolated DIRECTLY (never
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
-      "root_route" => root_route_binding(s),
+      "menu_route" => menu_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s),
       "home_surfaces" => home_surfaces_binding(s)
     }
@@ -848,7 +848,7 @@ defmodule Samen.Gen.App do
 
   # --------------------------------------------------------------- WS-E `--modules` seams
 
-  # True when the app should ship the `Samen.UI` menu landing (`HomeLive` at `/`): the web
+  # True when the app should ship the `Samen.UI` menu landing (`HomeLive` at `/menu`): the web
   # layer is on AND at least one MOUNTABLE surface was selected (a `chat`-only request mounts
   # nothing, so no menu is emitted).
   defp home?(%__MODULE__{web?: web?, modules: mods}),
@@ -924,18 +924,14 @@ defmodule Samen.Gen.App do
       "    # See docs/guides/generators.md → \"Mountable surfaces\"."
   end
 
-  # The `<%= root_route %>` seam: swap `/` to the `Samen.UI` menu landing (`HomeLive`) when a
-  # mountable surface is selected; otherwise the DEFAULT plain PageController index (byte-exact
-  # to today — the off-by-default guarantee).
-  # NB: the `/` route lives inside `scope "/", <App>Web do`, which ALIASES the scope — so the
-  # LiveView is named RELATIVE to `<App>Web` (a fully-qualified `<App>Web.HomeLive` would
-  # double-prefix to `<App>Web.<App>Web.HomeLive`). Same reason `PageController` is bare here.
-  defp root_route_binding(%__MODULE__{} = s) do
-    if home?(s) do
-      ~s|live("/", HomeLive)|
-    else
-      ~s|get("/", PageController, :index)|
-    end
+  # The `<%= menu_route %>` seam: `/` is always the signed-out page (`PageController.index`, one call into
+  # `Samen.Web.Home.RootPage`). The `Samen.UI` menu (`HomeLive`) that `--modules` apps used to serve at `/` is
+  # served at `/menu` instead, and only when a mountable surface is selected; "" otherwise.
+  # NB: the route lives inside `scope "/", <App>Web do`, which ALIASES the scope — so the LiveView is named
+  # RELATIVE to `<App>Web` (a fully-qualified `<App>Web.HomeLive` would double-prefix to
+  # `<App>Web.<App>Web.HomeLive`). Same reason `PageController` is bare here.
+  defp menu_route_binding(%__MODULE__{} = s) do
+    if home?(s), do: ~s|\n    live("/menu", HomeLive)|, else: ""
   end
 
   # The `<%= menu_nav_items %>` seam: the `Samen.UI.nav_item`s for the `:extra` "Product" nav

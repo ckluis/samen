@@ -18,6 +18,19 @@ changes. The exact Ash pin is `== 3.40.1` in `samen_core`, `samen_web`, the spik
 their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
+### Added: after sign-in a person lands on a page of their own
+
+`samen_home_routes/2` (`Samen.Web.Router`) mounts `GET /home` (`Samen.Web.Home.HomeLive`) behind the tenant gate every tenant mount carries: signed out on an
+enforcing host it is a redirect to `/login` and reads nothing. Signed in, it shows the person's own organisation, their name and their role (the name is the vault-routed `full_name`, resolved on
+the plane of the scope: clear on the tenant plane, `••••` elsewhere). `?org=` only selects among the organisations the person belongs to. An administrator of an
+organisation whose setup is not finished (`Org.onboarded_at`, the column the wizard records) is sent to `/onboarding`; a member below admin rank is not.
+A generated app's sign-in lands there (`tenant_landing: "/home"` on `samen_auth_routes`), its onboarding mount carries `@current_org_labels` (so `/onboarding` without `?org=` is the signed-in owner's own wizard and its saves land on that
+organisation), and `/` is a signed-out page (`Samen.Web.Home.RootPage`: the app's name, "Sign in", "Create account") that redirects a signed-in person to `/home`. A `--modules` app serves its `Samen.UI` menu at `/menu` instead of `/`.
+A return path at sign-in is accepted only when `Phoenix.URL.classify_local_path/1` calls it local; `//evil`, `https://evil`, `/\evil` and a path with a tab all land on `/home`.
+On a host that does not enforce sign-in, `Samen.Web.CurrentOrg.resolve/3` resolves an explicit `?org=`, then the signed-in person's own first organisation (read with `authorized_orgs/2`, as the enforcing path
+reads its set), then the session, default and directory organisations as before; the enforcing branches are unchanged. A tenant module mount (billing, CRM, ...) has no operator directory to read: `list_orgs/1` answers `[]` for it
+instead of a failed read. An app takes this with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B13. The generated app's signed-in journey now runs sign-in to the wizard's organisation name and plan step for real.
+
 ### Added: sign-up mail is produced and can be read in development
 
 Registration hands the verification email to the Delivery chokepoint in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify
