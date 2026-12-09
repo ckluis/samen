@@ -11,6 +11,12 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the double sweep extracts its baseline from an archive file
+
+`scripts/double-sweep.sh` writes the archive of the base commit to a file (`git archive --format=tar -o`) and then extracts it, so each of
+the two commands has its own exit status. `scripts/sabotage new` reports a double sweep that could not run (exit 2) as that, with the
+sweep's own reason, separately from a patch that does not anchor (`scripts/sabotage_tooling_test.sh` case N13).
+
 ### Changed: a missing vault subject key or the blind-index key is refused, never replaced
 
 A subject with active rows in the vault table (`pii_vault`) never gets a new key: a write for it whose key is absent from the key store is
