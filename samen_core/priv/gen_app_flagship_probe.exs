@@ -1636,7 +1636,7 @@ try do
   for {label, put_env, needle} <- [
         {"the local sink as the delivery adapter",
          "Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink)",
-         "Samen.Delivery.LocalSink is configured as the delivery adapter in production"},
+         "Samen.Delivery.LocalSink is the delivery adapter in production"},
         {"the development mailbox flag", "Application.put_env(:samen_web, :dev_mailbox, true)",
          "the development mailbox is enabled in production"}
       ] do
