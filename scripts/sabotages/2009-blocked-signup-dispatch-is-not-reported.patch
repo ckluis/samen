@@ -5,12 +5,12 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: carry neither address nor token when the dispatch is blocked, and the answer stays uniform
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 8c94f4e0..c35e0e9a 100644
+index 00c481f2..109bc152 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -296,7 +296,7 @@ defmodule Samen.Web.Auth.AccountController do
-   defp send_mail(context, opts) do
-     case safely(fn -> AuthMailer.dispatch(context, opts) end) do
+@@ -305,7 +305,7 @@ defmodule Samen.Web.Auth.AccountController do
+   defp send_mail(context, opts, allowed? \\ fn -> true end) do
+     case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
        {:ok, _receipt} -> :ok
 -      {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
 +      {:error, _reason} -> :ok

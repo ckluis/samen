@@ -3,9 +3,9 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/delivery/prod_guard_test.exs
-# MUST_FAIL: a production build refuses to start with the sink as
+# MUST_FAIL: a production build refuses to start when :delivery_env is :test
 diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
-index c5975043..e3d6b760 100644
+index 73cbb975..05d77aa8 100644
 --- a/samen_core/lib/samen/delivery/prod_guard.ex
 +++ b/samen_core/lib/samen/delivery/prod_guard.ex
 @@ -60,7 +60,7 @@ defmodule Samen.Delivery.ProdGuard do

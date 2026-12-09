@@ -5,18 +5,10 @@
 # TEST_FILES: test/delivery/local_sink_ring_test.exs
 # MUST_FAIL: the ring keeps the newest capacity messages: capacity + 1 sends evict the oldest
 diff --git a/samen_core/lib/samen/delivery/local_sink/ring.ex b/samen_core/lib/samen/delivery/local_sink/ring.ex
-index f02c191f..522c76ab 100644
+index e49e0c31..0dcd8737 100644
 --- a/samen_core/lib/samen/delivery/local_sink/ring.ex
 +++ b/samen_core/lib/samen/delivery/local_sink/ring.ex
-@@ -39,7 +39,6 @@ defmodule Samen.Delivery.LocalSink.Ring do
-       @table
-       |> :ets.select([{{:"$1", :"$2"}, [{:is_integer, :"$1"}], [{{:"$1", :"$2"}}]}])
-       |> Enum.sort_by(&elem(&1, 0), :desc)
--      |> Enum.take(@capacity)
-       |> Enum.map(&elem(&1, 1))
-     end
-   end
-@@ -58,7 +57,6 @@ defmodule Samen.Delivery.LocalSink.Ring do
+@@ -64,7 +64,6 @@ defmodule Samen.Delivery.LocalSink.Ring do
    def handle_call({:put, entry}, _from, seq) do
      seq = seq + 1
      :ets.insert(@table, {seq, entry})

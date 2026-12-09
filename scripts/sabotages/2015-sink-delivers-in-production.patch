@@ -5,7 +5,7 @@
 # TEST_FILES: test/delivery/local_sink_ring_test.exs
 # MUST_FAIL: the sink is not configured and refuses every send: nothing is captured, nothing is logged as captured
 diff --git a/samen_core/lib/samen/delivery/local_sink.ex b/samen_core/lib/samen/delivery/local_sink.ex
-index a3266728..82452754 100644
+index 165787cd..beccd782 100644
 --- a/samen_core/lib/samen/delivery/local_sink.ex
 +++ b/samen_core/lib/samen/delivery/local_sink.ex
 @@ -62,7 +62,7 @@ defmodule Samen.Delivery.LocalSink do
@@ -16,4 +16,4 @@ index a3266728..82452754 100644
 +    capture(message, config)
    end
  
-   defp production?(config) do
+   # The env_reader seam is honoured only in a test build of samen_core; every other build reads the real environment.

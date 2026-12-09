@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/auth/confirm_test.exs
 # MUST_FAIL: a blocked dispatch revokes nothing: the earlier link still verifies
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index 1a987ed5..cd1be57f 100644
+index 2ad878bd..5a1c1956 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
 @@ -100,6 +100,8 @@ defmodule Samen.Identity.Confirm do
@@ -16,4 +16,4 @@ index 1a987ed5..cd1be57f 100644
 +
        case AuthMailer.dispatch(:email_verify, credential_id: credential.id, raw_token: raw_token) do
          {:ok, _receipt} ->
-           # Only a link that was SENT replaces the earlier ones, and only the tokens minted before it: a blocked
+           # Only a link that was SENT replaces the earlier ones, and only the tokens minted in an earlier second: a
