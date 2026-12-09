@@ -13,7 +13,7 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Security: phoenix_live_view 1.2.16
 
-Every lockfile that locks `phoenix_live_view` moves it from 1.2.15 to 1.2.16, the release that carries the fix for EEF-CVE-2026-144442, and `websock_adapter` from 0.6.0 to 0.7.2 with it. No other
+Every lockfile that locks `phoenix_live_view` moves it from 1.2.15 to 1.2.16, the release that carries the fix for EEF-CVE-2026-144442. No other
 package changes. The floor is `>= 1.2.16` in `samen_web`, `demo`, `driftwood`, `pawchart` and the two generated-app `mix.exs` templates (and
 their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
