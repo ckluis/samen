@@ -139,13 +139,18 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/samen_sweep_prev.XXXXXX")"
 case "$SCRATCH" in
   "$REPO"|"$REPO"/*) env_err "scratch dir landed INSIDE the repo ($SCRATCH) — refusing to sweep a contaminated baseline" ;;
 esac
-git -C "$REPO" archive "$BASE_SHA" | tar -x -C "$SCRATCH"
-# BOTH statuses in ONE capture: reading $PIPESTATUS into a variable RESETS it, so a
-# second read would see the assignment's own status (and under `set -u` on bash 3.2,
-# an unbound element). Never infer a pipeline's halves one at a time.
-pipe_status=("${PIPESTATUS[@]}")
-archive_status="${pipe_status[0]}"
-tar_status="${pipe_status[1]}"
+# The archive is written to a file and then extracted: two commands, each with its own status. With a pipe, tar may
+# exit at the end-of-archive marker while git is still writing the trailing padding; git then ends with SIGPIPE (141)
+# although every file was extracted, and that cannot be told apart from a truncated archive.
+PREV_TAR="$SCRATCH.tar"
+git -C "$REPO" archive --format=tar -o "$PREV_TAR" "$BASE_SHA"
+archive_status=$?
+tar_status=0
+if [[ "$archive_status" -eq 0 ]]; then
+  tar -x -f "$PREV_TAR" -C "$SCRATCH"
+  tar_status=$?
+fi
+rm -f "$PREV_TAR"
 [[ "$archive_status" -eq 0 && "$tar_status" -eq 0 ]] \
   || env_err "could not extract a pristine archive of $BASE (git archive=$archive_status tar=$tar_status)"
 echo "$SCRATCH" > "$WORK/scratch-path.txt"

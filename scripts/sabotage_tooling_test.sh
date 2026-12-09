@@ -14,7 +14,8 @@
 #              N5 a captured UNSTAGED fix · N6 the staged-fix workflow (positive control: the staged fix is
 #              neither captured nor lost) · N7 no anchor against origin/main · N8 a sabotage that flips
 #              nothing · N9 no edit against the index / an untracked file · N10 the wrong test named ·
-#              N11 numbering · N12 unstaged WIP beside the sabotage is captured but never LOST (kept copy)
+#              N11 numbering · N12 unstaged WIP beside the sabotage is captured but never LOST (kept copy) ·
+#              N13 a double sweep that cannot run is reported as that, with its reason
 #   ledger     L1 a LISTED patch whose build is refused with the required substring is KILLED (a pass) · L2 refused
 #              WITHOUT the substring: wrong refusal · L3 listed but the build SUCCEEDS: stale entry, whatever the tests
 #              do · L4 refused and NOT listed: fails exactly as before (no global leniency) · L5 an entry naming a patch
@@ -72,6 +73,9 @@ i=0; for t in "${fails[@]}"; do i=$((i + 1)); echo "  $i) test $t (ATest)"; done
 exit 2
 FAKE
 chmod +x "$BIN/mix"
+# a `tar` that can be told to fail (FAKE_TAR_FAIL=1): the double sweep's extract of the base then fails for real
+REAL_TAR="$(command -v tar)"
+printf '#!/usr/bin/env bash\n[[ -n "${FAKE_TAR_FAIL:-}" ]] && exit 1\nexec "%s" "$@"\n' "$REAL_TAR" > "$BIN/tar"; chmod +x "$BIN/tar"
 # counts.py asks `elixir <engine> list <file>` for a file's mutants: three, always
 printf '#!/usr/bin/env bash\nprintf "m1\\nm2\\nm3\\n"\n' > "$BIN/elixir"; chmod +x "$BIN/elixir"
 
@@ -302,6 +306,17 @@ run_new() {
   kept="$(git -C "$F" rev-parse --git-common-dir)"; kept="$(cd "$F" && cd "$kept" && pwd)/samen-sabotage-new/2-limit-eleven.patch/app1/lib/a.ex"
   eq "$(sha_of "$kept" 2>/dev/null)" "$sum" "N12: ... and the pre-command file (WIP included) is KEPT, byte-exact, where it says"
   says "$T/n12" "kept      : " "N12: ... naming where"
+
+  # N13 ─ the double sweep itself cannot run (its archive of the base is not extracted): the refusal says THAT, with
+  # the sweep's own reason, and not that the patch failed to anchor
+  mkfix; sabotage_limit; before="$(tree_state)"
+  FAKE_TAR_FAIL=1 sab "$T/n13" new "${NEWARGS[@]}" -- app1/lib/a.ex
+  eq "$RC" 1 "N13: a double sweep that cannot run refuses the patch"
+  says "$T/n13" "the double sweep could not run" "N13: ... saying the sweep did not run"
+  says "$T/n13" "could not extract a pristine archive of origin/main" "N13: ... quoting the sweep's own reason"
+  silent "$T/n13" "does not anchor" "N13: ... and not as a patch that failed to anchor"
+  eq "$(tree_state)" "$before" "N13: ... tree as it was"
+  no_patch && [[ ! -f "$F/scripts/sabotages/2-limit-eleven.patch" ]] && ok "N13: ... no patch kept" || bad "N13: a patch was kept"
 }
 
 run_ledger() {
