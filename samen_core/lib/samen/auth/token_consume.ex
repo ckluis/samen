@@ -61,7 +61,7 @@ defmodule Samen.Auth.TokenConsume do
   consumed one. Because only older tokens are revoked, two resends that interleave always leave the newest link
   working. Returns `{:ok, count}` or `{:error, reason}`.
   """
-  @spec revoke_unused(module(), String.t(), atom(), %{required(:id) => String.t()}) ::
+  @spec revoke_unused(module(), String.t(), atom(), map()) ::
           {:ok, non_neg_integer()} | {:error, term()}
   def revoke_unused(auth_token_mod, credential_id, context, %{id: newest_id})
       when is_binary(credential_id) and is_atom(context) do
