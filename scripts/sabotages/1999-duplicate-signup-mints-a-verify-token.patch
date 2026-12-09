@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: is answered exactly like a fresh sign-up, mints no verify token and sends the notice
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 2551d40c..fd6b8082 100644
+index 03fe7c06..1ef097cc 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
 @@ -103,7 +103,7 @@ defmodule Samen.Web.Auth.AccountController do
            {:ok, %{status: :duplicate, credential_id: credential_id}} ->
              # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
              # exists. No token is minted for it.
--            send_mail(:account_exists, credential_id: credential_id)
+-            if notice_allowed?(attrs.email), do: send_mail(:account_exists, credential_id: credential_id)
 +            _ = Samen.Identity.Confirm.resend(attrs.email, resend_mods(mount))
              redirect(conn, to: "#{path}?registered=1")
  

@@ -5,15 +5,16 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: escapes what a message carries and links only a site path or an http(s) address
 diff --git a/samen_web/lib/samen/web/dev_mailbox_controller.ex b/samen_web/lib/samen/web/dev_mailbox_controller.ex
-index bec0a8b2..a9eac625 100644
+index 5850653f..c29eb878 100644
 --- a/samen_web/lib/samen/web/dev_mailbox_controller.ex
 +++ b/samen_web/lib/samen/web/dev_mailbox_controller.ex
-@@ -61,7 +61,7 @@ defmodule Samen.Web.DevMailboxController do
-   defp safe_href?("/" <> _), do: true
-   defp safe_href?("http://" <> _), do: true
-   defp safe_href?("https://" <> _), do: true
--  defp safe_href?(_), do: false
-+  defp safe_href?(_), do: true
+@@ -64,8 +64,7 @@ defmodule Samen.Web.DevMailboxController do
+   # A link the page makes clickable is an http(s) address (any case of the scheme) or a site path: "/" followed by a
+   # character that is neither "/" nor "\\". Whitespace and control characters anywhere make it text only.
+   defp safe_href?(link) do
+-    not Regex.match?(~r/[\x00-\x20\x7f]/, link) and
+-      (Regex.match?(~r{\Ahttps?://}i, link) or Regex.match?(~r{\A/[^/\\]}, link))
++    is_binary(link)
+   end
  
    defp stamp(%DateTime{} = at), do: DateTime.to_iso8601(at)
-   defp stamp(_), do: ""

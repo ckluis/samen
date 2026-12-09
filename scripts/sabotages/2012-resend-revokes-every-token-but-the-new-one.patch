@@ -1,0 +1,19 @@
+# SABOTAGE: A resend revokes every earlier token, including one minted after the one just sent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_test.exs
+# MUST_FAIL: revoking for the older token leaves the newer one usable; revoking for the newer one kills the older
+diff --git a/samen_core/lib/samen/auth/token_consume.ex b/samen_core/lib/samen/auth/token_consume.ex
+index 18cfe145..7112279e 100644
+--- a/samen_core/lib/samen/auth/token_consume.ex
++++ b/samen_core/lib/samen/auth/token_consume.ex
+@@ -90,7 +90,7 @@ defmodule Samen.Auth.TokenConsume do
+     result =
+       auth_token_mod
+       |> Ash.Query.filter(
+-        credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
++        credential_id == ^credential_id and context == ^context and inserted_at != ^minted_at and
+           is_nil(consumed_at) and expires_at > ^now
+       )
+       |> Ash.bulk_update(:consume, %{consumed_at: now},

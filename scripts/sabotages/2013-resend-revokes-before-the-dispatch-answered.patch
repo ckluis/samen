@@ -1,0 +1,19 @@
+# SABOTAGE: A resend revokes the earlier links before its own dispatch has answered ok.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_test.exs
+# MUST_FAIL: a blocked dispatch revokes nothing: the earlier link still verifies
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 1a987ed5..cd1be57f 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -100,6 +100,8 @@ defmodule Samen.Identity.Confirm do
+       # logged nor returned from this function (`resend/2`'s public contract is
+       # the uniform `{:ok, :sent}`; the token exists only on this stack and in
+       # the transient, non-persisted delivery content AuthMailer builds).
++      _ = TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token)
++
+       case AuthMailer.dispatch(:email_verify, credential_id: credential.id, raw_token: raw_token) do
+         {:ok, _receipt} ->
+           # Only a link that was SENT replaces the earlier ones, and only the tokens minted before it: a blocked

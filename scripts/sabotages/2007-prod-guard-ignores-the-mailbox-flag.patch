@@ -5,13 +5,13 @@
 # TEST_FILES: test/delivery/prod_guard_test.exs
 # MUST_FAIL: a production build refuses to start with the development mailbox enabled
 diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
-index dc1b3a0a..4f3ba5cc 100644
+index c5975043..0ebb53d9 100644
 --- a/samen_core/lib/samen/delivery/prod_guard.ex
 +++ b/samen_core/lib/samen/delivery/prod_guard.ex
-@@ -22,7 +22,7 @@ defmodule Samen.Delivery.ProdGuard do
-   def assert_prod_ready!(env_reader \\ &Mix.env/0) do
-     if Samen.Kms.prod?(env_reader) do
-       if sink_configured?(), do: refuse!(sink_text())
+@@ -33,7 +33,7 @@ defmodule Samen.Delivery.ProdGuard do
+         found -> refuse!(sink_text(found))
+       end
+ 
 -      if Application.get_env(:samen_web, :dev_mailbox, false) == true, do: refuse!(mailbox_text())
 +      if Application.get_env(:samen_web, :dev_mailbox, false) == :never, do: refuse!(mailbox_text())
      end

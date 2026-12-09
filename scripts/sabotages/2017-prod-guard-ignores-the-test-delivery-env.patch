@@ -1,0 +1,19 @@
+# SABOTAGE: The boot check no longer notices :delivery_env set to :test.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/prod_guard_test.exs
+# MUST_FAIL: a production build refuses to start with the sink as
+diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
+index c5975043..e3d6b760 100644
+--- a/samen_core/lib/samen/delivery/prod_guard.ex
++++ b/samen_core/lib/samen/delivery/prod_guard.ex
+@@ -60,7 +60,7 @@ defmodule Samen.Delivery.ProdGuard do
+     |> Enum.filter(fn {_, adapter} -> adapter == LocalSink end)
+     |> Enum.map(&elem(&1, 0))
+     |> Kernel.++(
+-      if Application.get_env(:samen_core, :delivery_env) == :test,
++      if Application.get_env(:samen_core, :delivery_env) == :never,
+         do: [":delivery_env is :test (app :samen_core), which sends every unconfigured send to the sink"],
+         else: []
+     )

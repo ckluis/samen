@@ -1,0 +1,19 @@
+# SABOTAGE: A send raises when the ring process is not running.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/local_sink_ring_test.exs
+# MUST_FAIL: deliver does not raise: an honest receipt says the content was not kept, and the log says so
+diff --git a/samen_core/lib/samen/delivery/local_sink/ring.ex b/samen_core/lib/samen/delivery/local_sink/ring.ex
+index f02c191f..a943742d 100644
+--- a/samen_core/lib/samen/delivery/local_sink/ring.ex
++++ b/samen_core/lib/samen/delivery/local_sink/ring.ex
+@@ -27,7 +27,7 @@ defmodule Samen.Delivery.LocalSink.Ring do
+   @doc "Keep `entry` (a map with an `:id`), evicting the oldest entry beyond the capacity."
+   @spec put(map()) :: :ok | {:error, :unavailable}
+   def put(%{id: _} = entry) do
+-    if Process.whereis(__MODULE__), do: GenServer.call(__MODULE__, {:put, entry}), else: {:error, :unavailable}
++    GenServer.call(__MODULE__, {:put, entry})
+   end
+ 
+   @doc "The kept messages, newest first (never more than `capacity/0`)."
