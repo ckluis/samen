@@ -20,6 +20,10 @@ config :samen_core, Oban, testing: :manual, plugins: false
 config :ash, keyset_signing_secret: "<%= otp_app %>_local_dogfood_keyset_signing_secret_at_least_32_bytes"
 # @@web-begin@@
 
+# Mail in test: the same local sink and mailbox pages as development (`Samen.Delivery.ProdGuard` refuses both in production).
+config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink
+config :samen_web, dev_mailbox: true
+
 # The Endpoint's secret_key_base is a fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
 config :<%= otp_app %>, <%= module %>Web.Endpoint, secret_key_base: "<%= secret_key_base %>"
 # @@web-end@@

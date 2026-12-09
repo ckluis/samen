@@ -1,0 +1,18 @@
+# SABOTAGE: A registration for a known address mints a verify token for it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: mints no new verify token and sends no new verify mail for a known address
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 00c481f2..f573d098 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -104,6 +104,7 @@ defmodule Samen.Web.Auth.AccountController do
+             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
+             # exists. No token is minted for it.
+             send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
++            _ = Samen.Identity.Confirm.resend(attrs.email, resend_mods(mount))
+             redirect(conn, to: "#{path}?registered=1")
+ 
+           {:error, :weak_password} ->

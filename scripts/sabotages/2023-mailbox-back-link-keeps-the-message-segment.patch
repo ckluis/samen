@@ -1,0 +1,19 @@
+# SABOTAGE: The mailbox detail page links back to itself instead of the list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: builds its own links from where it is mounted, not from a fixed path
+diff --git a/samen_web/lib/samen/web/dev_mailbox_controller.ex b/samen_web/lib/samen/web/dev_mailbox_controller.ex
+index e3d5a867..9d7dc7dc 100644
+--- a/samen_web/lib/samen/web/dev_mailbox_controller.ex
++++ b/samen_web/lib/samen/web/dev_mailbox_controller.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Web.DevMailboxController do
+ 
+   def show(conn, %{"id" => id}) do
+     # where the pages are mounted: this page's own path without its message id
+-    base = "/" <> (conn.path_info |> Enum.drop(-1) |> Enum.join("/"))
++    base = "/" <> (conn.path_info |> Enum.join("/"))
+ 
+     case LocalSink.message(id) do
+       nil ->

@@ -7,7 +7,7 @@
 # this file. A change may only move a frontier forward (`samen_core/test/meta/gen_journey_ratchet_test.exs`); delete
 # this file when every strand is complete.
 %{
-  tenant: {:t3, "no mailbox page is served: GET /dev/mailbox -> 404"},
+  tenant: {:t6, "POST /login -> 302 location \"/\": the person is sent to the developer home, not to a page of their own"},
   operator: {:o1, "the app has no operator bootstrap command"},
   crawl: {:blocked_by, :t7},
   record: {:r1, "no record screen is mounted: GET /records -> 404"}

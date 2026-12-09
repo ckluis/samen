@@ -511,6 +511,43 @@ Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
 (CHANGELOG: "Fixed: authorization and honesty round 5 ..."; "Security: authorization and erasure, round 4")
 
+### B12. Mail in development and test: the sink, the mailbox pages and the production check
+
+**Not an operator step.** The agent edits config, the router and `application.ex`; nothing is done on the running deployment, and a production start that the new check refuses is resolved by removing the sink or the flag from the config, not by a person on the host.
+
+Sign-up now dispatches its mail through the Delivery chokepoint: the verification email on a new address, an "account exists" notice on a known one (at most once an hour per
+address), and `POST /verify/resend` for a new link. In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the
+newest 50 messages in memory, and the mailbox pages show them. In a production build the sink refuses every send
+(`{:error, :sink_in_production}`), and the production check below refuses to start when it finds the sink or the flag in the places it reads;
+production is classified as the key-store guard classifies it.
+
+- In `config/dev.exs` and `config/test.exs` add
+  `config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink` and
+  `config :samen_web, dev_mailbox: true`. Do not put either line in `config/config.exs`, `config/prod.exs` or `config/runtime.exs`.
+- In the router, inside a scope that holds the framework routes, add `samen_dev_mailbox_routes()` (with `import Samen.Web.Router`). It
+  adds `GET /dev/mailbox` and `GET /dev/mailbox/:id` only while the flag above is set when the router compiles. Every generated browser router
+  (with or without `--api`) has the line.
+- In `lib/<app>/application.ex`, in `start/2` right after `Samen.Kms.assert_prod_adapter_ready!()`, add
+  `Samen.Delivery.ProdGuard.assert_prod_ready!()`.
+- If your router mounts the sign-up and verify routes by hand instead of with `samen_auth_routes/1`, add
+  `post("/verify/resend", Samen.Web.Auth.AccountController, :resend_verification, private: %{samen_mount: mount, samen_signup_path: "/signup"})`
+  with the same `mount` your sign-up route uses. If your app has its own sign-up controller, send the verify token from
+  `Samen.Identity.Register.register/3` (`raw_verify_token`) with `Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: ..., raw_token: ...)`,
+  and for `{:ok, %{status: :duplicate, credential_id: id}}` send `AuthMailer.dispatch(:account_exists, credential_id: id)`, so both answers stay alike.
+- Look for tests that matched `{:ok, %{status: :duplicate}}` exactly: the map now also carries `credential_id`.
+
+Find it: `rg -n 'EmailWorker|delivery_provider|samen_auth_routes|assert_prod_adapter_ready|status: :duplicate' config lib test`
+
+Why: without the adapter line a development app has no mail transport and the verify email is blocked; without the router line there
+is no page to read it on; without the application line a production build would not refuse to start with the sink or the mailbox pages
+in place. A production start refuses with `Samen.Delivery refuses to boot: ...` when the sink is the host default provider, a per-org
+override or the adapter of the lifecycle or marketing worker, when `:delivery_env` is `:test`, or when `config :samen_web, dev_mailbox: true`
+is set; the message names the setting it found, and a delivery adapter other than the local sink must be named there. Delivery of the auth
+mail through a real provider is not part of this release and was not tested: sign-up mail is captured in development and test, and in a
+production build with no delivery adapter it is blocked.
+If skipped: development sign-ups send no readable mail, and the early refusal never fires (the sink itself still refuses in production).
+(CHANGELOG: "Added: sign-up mail is produced and can be read in development")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data
@@ -1491,6 +1528,7 @@ The key-scopes backfill (C7) was run on planted keys: empty scopes became read a
 already had scopes was left alone, and a key with no minter role stayed empty.
 
 **Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
+B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the

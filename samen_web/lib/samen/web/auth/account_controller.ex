@@ -17,6 +17,7 @@ defmodule Samen.Web.Auth.AccountController do
   `SessionController` pattern was never applied to:
 
     * `POST /signup`         → `register/2`      — `Samen.Identity.Register.register/2` (A1)
+    * `POST /verify/resend`  → `resend_verification/2` — `Samen.Identity.Confirm.resend/2` (A2)
     * `POST /reset`          → `request_reset/2`  — `Samen.Identity.Reset.request/2` (A3)
     * `POST /reset/:token`   → `reset/2`          — `Samen.Identity.Reset.consume/3` (A3)
     * `POST /invite/:token`  → `accept_invite/2`  — `Samen.Identity.Invite.accept/3` (A5)
@@ -57,9 +58,12 @@ defmodule Samen.Web.Auth.AccountController do
 
   import Plug.Conn
 
+  alias Samen.Delivery.AuthMailer
+  alias Samen.Identity.Confirm
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.Identity.Reset
+  alias Samen.Observability.Failure
   alias Samen.Web.Mount
   alias Samen.Web.RateLimit
 
@@ -91,7 +95,15 @@ defmodule Samen.Web.Auth.AccountController do
         }
 
         case Register.register(attrs, register_mods(mount)) do
-          {:ok, %{status: status}} when status in [:registered, :duplicate] ->
+          {:ok, %{status: :registered} = registered} ->
+            # The verify link goes out in this request; the raw token stays on this stack and in the mail content.
+            send_mail(:email_verify, credential_id: registered.credential.id, raw_token: registered.raw_verify_token)
+            redirect(conn, to: "#{path}?registered=1")
+
+          {:ok, %{status: :duplicate, credential_id: credential_id}} ->
+            # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
+            # exists. No token is minted for it.
+            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
             redirect(conn, to: "#{path}?registered=1")
 
           {:error, :weak_password} ->
@@ -104,6 +116,36 @@ defmodule Samen.Web.Auth.AccountController do
   end
 
   def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")
+
+  # -- A2 resend the verify link -----------------------------------------------
+
+  @doc """
+  `POST /verify/resend`. Params: `resend[email]`. Enforces the `:token_request_account` limit (3/15min per
+  `email_bidx`) HERE, then `Confirm.resend/2`, which mints a new verify token for an unverified account and mails
+  it (and makes the unused ones minted in an earlier second unusable). The answer is the SAME redirect to `?resent=1` for a known
+  address, an unknown one and an already-verified one; the limited answer is `?throttled=1` for every address,
+  because the limiter keys on the supplied address whether or not it has an account.
+  """
+  def resend_verification(conn, %{"resend" => %{"email" => email}}) when is_binary(email) do
+    path = signup_path(conn)
+    mount = conn.private.samen_mount
+    email = trim(email)
+
+    case reset_rate_limit(email) do
+      {:error, :rate_limited} ->
+        redirect(conn, to: "#{path}?throttled=1")
+
+      :ok ->
+        case safely(fn -> Confirm.resend(email, resend_mods(mount)) end) do
+          {:ok, :sent} -> :ok
+          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
+        end
+
+        redirect(conn, to: "#{path}?resent=1")
+    end
+  end
+
+  def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
 
   # -- A3 password reset ------------------------------------------------------
 
@@ -207,6 +249,10 @@ defmodule Samen.Web.Auth.AccountController do
     }
   end
 
+  defp resend_mods(%Mount{} = mount) do
+    %{credential: Mount.resource(mount, Credential), auth_token: Mount.resource(mount, AuthToken), repo: mount.repo}
+  end
+
   defp reset_request_mods(%Mount{} = mount) do
     %{
       credential: Mount.resource(mount, Credential),
@@ -242,6 +288,40 @@ defmodule Samen.Web.Auth.AccountController do
   end
 
   # -- private ----------------------------------------------------------------
+
+  # One mail dispatch through the Delivery chokepoint. A blocked or failed dispatch never changes the answer the
+  # person gets; it is reported by NAME and cause (`Samen.Observability.Failure`: no address, no token).
+  # At most one "account exists" notice per address per hour (`:account_exists_notice`, keyed on the blind index). A
+  # limited sign-up skips the dispatch silently: the answer is the same either way.
+  defp notice_allowed?(email) do
+    case Samen.Auth.BlindIndex.compute(email) do
+      {:ok, bidx} -> RateLimit.check(:account_exists_notice, :email_bidx, bidx) == :ok
+      _ -> true
+    end
+  end
+
+  # `allowed?` (the notice limiter) runs inside the same guarded call as the dispatch: a limiter that fails leaves the
+  # answer unchanged, like a dispatch that fails.
+  defp send_mail(context, opts, allowed? \\ fn -> true end) do
+    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
+      {:ok, _receipt} -> :ok
+      {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
+    end
+  end
+
+  # Every exception is caught here, on purpose: the answer to a sign-up or a resend must be the same for a known and
+  # an unknown address, and the work behind them (a dispatch, a lookup, a mint) differs, so an exception that
+  # escaped on one path only would tell a caller which address has an account. The caller reports the failure by
+  # name (`:signup_mail_dispatch` or `:verify_mail_dispatch`); `Samen.Observability.Failure` logs the exception's
+  # MODULE name only, never its message, which can carry the values being processed; an exit or a throw is reported by
+  # its kind and nothing else.
+  defp safely(fun) do
+    fun.()
+  rescue
+    e -> {:error, e}
+  catch
+    kind, _ -> {:error, kind}
+  end
 
   defp reset_rate_limit(email) do
     case Samen.Auth.BlindIndex.compute(email) do

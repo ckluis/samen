@@ -1,0 +1,19 @@
+# SABOTAGE: The sink writes the message content into its log line.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/local_sink_ring_test.exs
+# MUST_FAIL: no subject, body, link or token reaches a log line
+diff --git a/samen_core/lib/samen/delivery/local_sink.ex b/samen_core/lib/samen/delivery/local_sink.ex
+index 6e5a6eb9..f77d1b0e 100644
+--- a/samen_core/lib/samen/delivery/local_sink.ex
++++ b/samen_core/lib/samen/delivery/local_sink.ex
+@@ -61,7 +61,7 @@ defmodule Samen.Delivery.LocalSink do
+     Logger.info(
+       "[Samen.Delivery.LocalSink] captured (NOT delivered) send_id=#{message.send_id} " <>
+         "org_id=#{message.org_id} to_subscriber_id=#{message.to_subscriber_id} " <>
+-        "template_id=#{message.template_id}"
++        "template_id=#{message.template_id} subject=#{inspect(Map.get(config, :subject))} text=#{inspect(Map.get(config, :text_body))}"
+     )
+ 
+     {:ok,

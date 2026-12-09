@@ -1561,6 +1561,12 @@ defmodule Samen.Web.Router do
         private: %{samen_mount: mount, samen_reset_path: reset_path}
       )
 
+      # A2 — resend the verify link (`Samen.Identity.Confirm.resend/2`). One answer for a known, an unknown and an
+      # already-verified address; rate-limited by `:token_request_account`.
+      post("#{verify_path}/resend", Samen.Web.Auth.AccountController, :resend_verification,
+        private: %{samen_mount: mount, samen_signup_path: signup_path}
+      )
+
       post("#{reset_path}/:token", Samen.Web.Auth.AccountController, :reset,
         private: %{samen_mount: mount, samen_reset_path: reset_path}
       )
@@ -1591,6 +1597,30 @@ defmodule Samen.Web.Router do
             samen_oidc_config: oidc_config
           }
         )
+      end
+    end
+  end
+
+  @doc """
+  Mount the development mailbox (`GET /dev/mailbox`, `GET /dev/mailbox/:id`) — the pages that show the mail
+  `Samen.Delivery.LocalSink` captured, so a developer can follow a sign-up or invite link without a mail server:
+
+      import Samen.Web.Router
+
+      scope "/" do
+        samen_dev_mailbox_routes()
+      end
+
+  The macro expands to NO routes unless `config :samen_web, dev_mailbox: true` is set when the router is compiled
+  (the generated `config/dev.exs` and `config/test.exs` set it; `config/prod.exs` and `config/runtime.exs` never
+  do). A production build refuses to start with the flag set or with the sink as its delivery adapter
+  (`Samen.Delivery.ProdGuard`).
+  """
+  defmacro samen_dev_mailbox_routes do
+    quote do
+      if Application.compile_env(:samen_web, :dev_mailbox, false) == true do
+        get("/dev/mailbox", Samen.Web.DevMailboxController, :index)
+        get("/dev/mailbox/:id", Samen.Web.DevMailboxController, :show)
       end
     end
   end

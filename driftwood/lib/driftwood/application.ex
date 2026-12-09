@@ -13,6 +13,10 @@ defmodule Driftwood.Application do
     # (SAMEN_KMS_KEY_DIR) and refuses to start without it. A no-op in dev/test.
     Samen.Kms.assert_prod_adapter_ready!()
 
+    # The local-mail boot guard: a production build refuses to start with `Samen.Delivery.LocalSink` as a delivery
+    # adapter. A no-op in dev/test.
+    Samen.Delivery.ProdGuard.assert_prod_ready!()
+
     # Observability plane (WS-D D1.1): OTel-Ecto with the un-forgettable
     # db_statement: :disabled + metrics contention handlers, wired via the
     # framework helper instead of hand-copied setup calls. Follows the repo:

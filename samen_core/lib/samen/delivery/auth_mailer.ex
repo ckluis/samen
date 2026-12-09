@@ -47,7 +47,7 @@ defmodule Samen.Delivery.AuthMailer do
   alias Samen.Delivery.Message
   alias Samen.Delivery.Rendering
 
-  @contexts [:email_verify, :password_reset, :invite]
+  @contexts [:email_verify, :password_reset, :invite, :account_exists]
 
   @doc "The bounded set of auth-token email contexts this mailer accepts."
   @spec contexts() :: [atom()]
@@ -60,7 +60,8 @@ defmodule Samen.Delivery.AuthMailer do
     * `:org_id` — owning org UUID (nilable; a password-reset request is
       org-less at the Credential level, so `nil` is valid and expected there)
     * `:credential_id` — the Credential the token belongs to (REQUIRED for
-      `:email_verify`/`:password_reset`)
+      `:email_verify`/`:password_reset`/`:account_exists`; the `:account_exists` notice carries no token — it is
+      the mail an address gets when someone signs up with it again, with a sign-in link and a reset link)
     * `:invitation_id` — the `Identity.Invitation` the token belongs to
       (REQUIRED for `:invite` — an invite has no Credential yet; the
       recipient is resolved from the invitation row at real-send time, the
@@ -124,15 +125,29 @@ defmodule Samen.Delivery.AuthMailer do
   # configured adapter's config (`LocalSink` captures it in test; a real adapter
   # consumes it in prod). Built ONLY when a `:raw_token` is threaded through; a
   # tokenless caller gets the bare adapter config (no content, no crash).
+  defp dispatch_config(:account_exists, opts) do
+    base = EmailWorker.adapter_config() || %{}
+    link_opts = [base_url: base_url(opts)]
+    {subject, text_body, html_body} = Rendering.account_exists_content(link_opts)
+    {sign_in, _reset} = Rendering.account_exists_links(link_opts)
+
+    Map.merge(base, %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in})
+  end
+
   defp dispatch_config(context, opts) do
     base = EmailWorker.adapter_config() || %{}
 
     case Keyword.get(opts, :raw_token) do
       token when is_binary(token) ->
-        {subject, text_body, html_body} =
-          Rendering.auth_content(context, token, base_url: base_url(opts))
+        link_opts = [base_url: base_url(opts)]
+        {subject, text_body, html_body} = Rendering.auth_content(context, token, link_opts)
 
-        Map.merge(base, %{subject: subject, text_body: text_body, html_body: html_body})
+        Map.merge(base, %{
+          subject: subject,
+          text_body: text_body,
+          html_body: html_body,
+          action_link: Rendering.auth_link(context, token, link_opts)
+        })
 
       _ ->
         base

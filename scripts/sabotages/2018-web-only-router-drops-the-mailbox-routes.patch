@@ -1,0 +1,18 @@
+# SABOTAGE: The generated web-only router stops mounting the mailbox routes while its config sets the flag.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every generated variant that sets the mailbox flag mounts the mailbox routes, and the reverse
+diff --git a/samen_core/priv/templates/router_ex.eex b/samen_core/priv/templates/router_ex.eex
+index 597ea50a..ebdc12bd 100644
+--- a/samen_core/priv/templates/router_ex.eex
++++ b/samen_core/priv/templates/router_ex.eex
+@@ -119,7 +119,6 @@ defmodule <%= module %>Web.Router do
+     # The development mailbox (`GET /dev/mailbox`): the mail the local sink captured, so a sign-up or invite link can
+     # be followed without a mail server. Expands to no routes unless `config :samen_web, dev_mailbox: true` is set
+     # (config/dev.exs and config/test.exs set it; a production build refuses to start with it).
+-    samen_dev_mailbox_routes()
+ 
+     # 1. Billing — the mounted samen_core Billing scope's inherited pages. Carries
+     #    the `@current_org_labels` seam so the `:authn` prod gate governs actor

@@ -53,4 +53,57 @@ defmodule Samen.Auth.TokenConsume do
       _ -> :error
     end
   end
+
+  @doc """
+  Make every unused, unexpired `context` token of `credential_id` that was minted BEFORE `newest` unusable (strictly
+  older by `inserted_at`; a token minted in the same second is not revoked). `newest` is the token row just minted
+  and sent. The same atomic `:consume` statement as `consume_once/3`, so a revoked token answers exactly like a
+  consumed one. Because only older tokens are revoked, two resends that interleave always leave the newest link
+  working. Returns `{:ok, count}` or `{:error, reason}`.
+  """
+  @spec revoke_unused(module(), String.t(), atom(), map()) ::
+          {:ok, non_neg_integer()} | {:error, term()}
+  def revoke_unused(auth_token_mod, credential_id, context, %{id: newest_id})
+      when is_binary(credential_id) and is_atom(context) do
+    case minted_at(auth_token_mod, newest_id) do
+      {:ok, minted_at} -> revoke_before(auth_token_mod, credential_id, context, minted_at)
+      {:error, _} = error -> error
+    end
+  end
+
+  # The mint time is read from the row (the record a create returns need not carry it).
+  defp minted_at(auth_token_mod, id) do
+    auth_token_mod
+    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.ensure_selected([:id, :inserted_at])
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, %{inserted_at: %DateTime{} = at}} -> {:ok, at}
+      {:ok, _} -> {:error, :token_not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp revoke_before(auth_token_mod, credential_id, context, minted_at) do
+    now = DateTime.utc_now()
+
+    result =
+      auth_token_mod
+      |> Ash.Query.filter(
+        credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
+          is_nil(consumed_at) and expires_at > ^now
+      )
+      |> Ash.bulk_update(:consume, %{consumed_at: now},
+        authorize?: false,
+        strategy: [:atomic],
+        return_records?: true,
+        return_errors?: true
+      )
+
+    case result do
+      %Ash.BulkResult{status: :success, records: records} when is_list(records) -> {:ok, length(records)}
+      %Ash.BulkResult{status: :success} -> {:ok, 0}
+      %Ash.BulkResult{errors: errors} -> {:error, List.first(List.wrap(errors)) || :unknown}
+    end
+  end
 end

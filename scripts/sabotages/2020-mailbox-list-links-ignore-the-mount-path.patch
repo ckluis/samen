@@ -1,0 +1,19 @@
+# SABOTAGE: The mailbox list links to a fixed path instead of where it is mounted.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: builds its own links from where it is mounted, not from a fixed path
+diff --git a/samen_web/lib/samen/web/dev_mailbox_controller.ex b/samen_web/lib/samen/web/dev_mailbox_controller.ex
+index e3d5a867..17b644f9 100644
+--- a/samen_web/lib/samen/web/dev_mailbox_controller.ex
++++ b/samen_web/lib/samen/web/dev_mailbox_controller.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Web.DevMailboxController do
+   alias Samen.Delivery.LocalSink
+ 
+   def index(conn, _params) do
+-    base = "/" <> Enum.join(conn.path_info, "/")
++    base = "/dev/mailbox"
+ 
+     rows =
+       for m <- LocalSink.messages() do

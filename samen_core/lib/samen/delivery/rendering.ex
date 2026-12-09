@@ -208,6 +208,54 @@ defmodule Samen.Delivery.Rendering do
     {subject, text_body, html_body}
   end
 
+  @doc """
+  The actionable link `auth_content/3` puts in the email for `context` and `raw_token` (`/verify/:token`,
+  `/reset/:token`, `/invite/:token`), prefixed by `:base_url` like the content's own link.
+  """
+  @spec auth_link(atom(), String.t(), keyword()) :: String.t()
+  def auth_link(context, raw_token, opts \\ [])
+      when is_map_key(@auth_link_segments, context) and is_binary(raw_token) do
+    base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
+    "#{base_url}/#{Map.fetch!(@auth_link_segments, context)}/#{raw_token}"
+  end
+
+  @doc """
+  The notice sent to an address that tries to sign up when an account already exists for it: `{subject, text_body,
+  html_body}`, with a sign-in link and a password-reset link and no token. `:base_url` prefixes the links; `:sign_in_path`
+  and `:reset_path` default to `/login` and `/reset`.
+  """
+  @spec account_exists_content(keyword()) :: {String.t(), String.t(), String.t()}
+  def account_exists_content(opts \\ []) do
+    {sign_in, reset} = account_exists_links(opts)
+
+    text_body =
+      "Someone tried to create an account with this email address, and an account already exists for it.\n\n" <>
+        "Sign in:\n" <>
+        sign_in <>
+        "\n\n" <>
+        "Forgot your password? Reset it:\n" <>
+        reset <>
+        "\n\n" <>
+        "If this was not you, you can safely ignore this email.\n"
+
+    html_body =
+      "<p>Someone tried to create an account with this email address, and an account already exists for it.</p>" <>
+        "<p><a href=\"#{html_safe(sign_in)}\">Sign in</a></p>" <>
+        "<p>Forgot your password? <a href=\"#{html_safe(reset)}\">Reset it</a>.</p>" <>
+        "<p>If this was not you, you can safely ignore this email.</p>"
+
+    {"You already have an account", text_body, html_body}
+  end
+
+  @doc "The sign-in link of `account_exists_content/1` (the notice's action link) and its reset link."
+  @spec account_exists_links(keyword()) :: {String.t(), String.t()}
+  def account_exists_links(opts \\ []) do
+    base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
+
+    {"#{base_url}#{Keyword.get(opts, :sign_in_path, "/login")}",
+     "#{base_url}#{Keyword.get(opts, :reset_path, "/reset")}"}
+  end
+
   defp auth_copy(:email_verify),
     do:
       {"Verify your email address",

@@ -1627,6 +1627,44 @@ try do
 
   IO.puts("FLAGSHIP: prod (f) — started on the prepared key directory; the blind-index key is subjects/sys:bidx.dek in it")
 
+  # (i) local mail: a production start with the local sink as the delivery adapter, or with the development mailbox
+  # flag set, is refused naming the rule. It runs under Mix in production mode (`MIX_ENV=prod mix run`) and the
+  # script sets the values at runtime (a release compiled with the flag is not built here). Everything else is the valid production setup (c) just started on, so each
+  # refusal is the mail guard's and nothing else's.
+  mail_env = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+
+  for {label, put_env, needle} <- [
+        {"the local sink as the delivery adapter",
+         "Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink)",
+         "a production setting routes mail to Samen.Delivery.LocalSink"},
+        {"the development mailbox flag", "Application.put_env(:samen_web, :dev_mailbox, true)",
+         "the development mailbox is enabled in production"}
+      ] do
+    {out_i, _} = prod_run.(["-e", put_env <> "\n" <> start_script], mail_env)
+
+    if out_i =~ "PROD-STARTED" or not (out_i =~ "PROD-NOT-STARTED") or not (out_i =~ needle) do
+      IO.puts(out_i)
+      halt.(1, "FAIL (prod i): a production start with #{label} was not refused naming the rule.")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (i) — a production start with the local sink, or with the mailbox flag, is refused naming the rule")
+
+  # (j) the sink itself refuses in a production build, whichever way a send reaches it: with nothing configured and
+  # the `:test` delivery env (the fallback that routes an unconfigured send to the sink), the send is an error.
+  send_script =
+    ~s|msg = %Samen.Delivery.Message{send_id: "flagship-j", org_id: nil, to_subscriber_id: "x", template_id: nil}\n| <>
+      ~s|IO.puts("PROD-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :test, fallback_config: %{subject: "s", text_body: "t"})))|
+
+  {out_j, _} = prod_run.(["-e", send_script], mail_env)
+
+  if not (out_j =~ "PROD-SEND {:error, :sink_in_production}") do
+    IO.puts(out_j)
+    halt.(1, "FAIL (prod j): the sink did not refuse a send in a production build.")
+  end
+
+  IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback")
+
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)
   {out_h, code_h} = System.cmd("mix", ["samen.kms.create_master_key", "--dir", key_dir], cd: app_dir, env: prod_env.([]), stderr_to_stdout: true)

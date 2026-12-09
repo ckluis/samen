@@ -126,6 +126,31 @@ defmodule Samen.Gen.TemplatesParityTest do
            "orphaned golden fixtures (an emitter was removed/renamed without re-capture)"
   end
 
+  # The mailbox flag and the mailbox routes go together in EVERY generated variant: a variant whose config sets
+  # `config :samen_web, dev_mailbox: true` mounts `samen_dev_mailbox_routes()` in its router, and a variant whose
+  # router mounts it sets the flag in its dev and test config.
+  test "every generated variant that sets the mailbox flag mounts the mailbox routes, and the reverse" do
+    flag = ~r/^config :samen_web, dev_mailbox: true$/m
+    sets = render_all()
+    assert sets != %{}
+
+    verdicts =
+      for {set, files} <- sets do
+        flagged = for {rel, c} <- files, String.starts_with?(rel, "config/"), Regex.match?(flag, c), do: rel
+        router = files |> Enum.filter(fn {rel, _} -> String.ends_with?(rel, "_web/router.ex") end) |> Enum.map(&elem(&1, 1))
+        mounted? = Enum.any?(router, &String.contains?(&1, "samen_dev_mailbox_routes()"))
+
+        assert (flagged != []) == mounted?,
+               "#{set}: flag set in #{inspect(flagged)} but router mounts the mailbox routes: #{mounted?}"
+
+        if flagged != [], do: assert(Enum.sort(flagged) == ["config/dev.exs", "config/test.exs"], "#{set}: #{inspect(flagged)}")
+        mounted?
+      end
+
+    # positive control: the check saw at least one variant that has the mailbox
+    assert true in verdicts
+  end
+
   # A3 gate-parity guard (luminary pre-merge): EVERY generated app's ci.sh must run the B5
   # no_pan_columns sweep — the reference verticals (demo/driftwood/pawchart) all run it, and
   # before this guard the templates emitted a strictly WEAKER gate: a raw-DDL card_number

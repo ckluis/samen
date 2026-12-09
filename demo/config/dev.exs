@@ -8,6 +8,11 @@ config :demo, Demo.Repo,
 
 config :logger, level: :debug
 
+# Mail in development: the delivery adapter is the local sink, which keeps what a send carries in memory and
+# delivers nothing. A production build refuses to start with it (`Samen.Delivery.ProdGuard`), so it appears in this
+# file only.
+config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: Samen.Delivery.LocalSink
+
 # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
 config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
 

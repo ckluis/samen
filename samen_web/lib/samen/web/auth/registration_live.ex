@@ -13,9 +13,9 @@ defmodule Samen.Web.Auth.RegistrationLive do
   the one distinguishable, non-oracle-leaking rejection (it says nothing about
   whether the account exists).
 
-  Sending the verify email through the Delivery chokepoint (A2) is a later
-  task's contract — this surface mints the AuthToken row (inside the SAME
-  transaction) but does not itself dispatch mail.
+  The verify email (or, for an address that already has an account, the "account exists" notice) is sent
+  by `Samen.Web.Auth.AccountController.register/2` through the Delivery chokepoint. The "check your inbox"
+  state carries a form that posts to `POST /verify/resend` for a new link.
 
   ## No-JS HTTP fallback (T110)
 
@@ -67,6 +67,23 @@ defmodule Samen.Web.Auth.RegistrationLive do
     )
   end
 
+  # `POST /verify/resend` answers every address alike, so this copy never says whether a link was sent.
+  defp apply_status(socket, %{"resent" => "1"}) do
+    assign(socket,
+      registered?: true,
+      error: nil,
+      flash_ok: "If that address has an account that still needs verifying, a new link is on its way."
+    )
+  end
+
+  defp apply_status(socket, %{"throttled" => "1"}) do
+    assign(socket,
+      registered?: true,
+      flash_ok: nil,
+      error: "Too many requests for that address. Please wait a few minutes and try again."
+    )
+  end
+
   defp apply_status(socket, %{"error" => "weak_password"}) do
     assign(socket, error: "Password must be at least #{PasswordPolicy.min_length()} characters.", flash_ok: nil)
   end
@@ -108,6 +125,8 @@ defmodule Samen.Web.Auth.RegistrationLive do
 
   defp registration_action(%Mount{} = mount), do: Mount.label(mount, :signup_path, "/signup")
 
+  defp resend_action(%Mount{} = mount), do: Mount.label(mount, :verify_path, "/verify") <> "/resend"
+
   defp blank_form, do: to_form(%{}, as: :registration)
 
   # -- render ------------------------------------------------------------------
@@ -144,6 +163,19 @@ defmodule Samen.Web.Auth.RegistrationLive do
             <.button type="submit" variant="primary" id="registration-submit">Create account</.button>
           </:actions>
         </.simple_form>
+
+        <form
+          :if={@registered?}
+          id="resend-form"
+          action={resend_action(@samen_mount)}
+          method="post"
+          style="margin-top:18px"
+        >
+          <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <label for="resend-email" style="display:block;margin-bottom:6px">Did not get it? Send a new link to</label>
+          <input id="resend-email" type="email" name="resend[email]" required style="width:100%;margin-bottom:10px" />
+          <.button type="submit" id="resend-submit">Send a new link</.button>
+        </form>
       </div>
     </div>
     """

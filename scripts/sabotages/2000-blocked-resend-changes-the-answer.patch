@@ -1,0 +1,28 @@
+# SABOTAGE: A blocked mail dispatch on a resend changes the answer the person gets.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: a blocked dispatch is reported by name and does not change the answer
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 2551d40c..8a048690 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -137,11 +137,13 @@ defmodule Samen.Web.Auth.AccountController do
+ 
+       :ok ->
+         case safely(fn -> Confirm.resend(email, resend_mods(mount)) end) do
+-          {:ok, :sent} -> :ok
+-          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
+-        end
++          {:ok, :sent} ->
++            redirect(conn, to: "#{path}?resent=1")
+ 
+-        redirect(conn, to: "#{path}?resent=1")
++          {:error, reason} ->
++            Failure.report_write(:verify_mail_dispatch, nil, reason)
++            redirect(conn, to: "#{path}?error=1")
++        end
+     end
+   end
+ 
