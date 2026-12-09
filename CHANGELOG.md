@@ -11,6 +11,13 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Security: Ash 3.40.1
+
+Every lockfile moves `ash` from 3.40.0 to 3.40.1, the release that carries the fix for EEF-CVE-2026-118894. No other package
+changes. The exact Ash pin is `== 3.40.1` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates (and
+their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Added: sign-up mail is produced and can be read in development
 
 Registration hands the verification email to the Delivery chokepoint in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify
