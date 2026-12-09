@@ -1,0 +1,19 @@
+# SABOTAGE: The guard around the sign-up dispatch no longer catches an exit.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: an exiting adapter on sign-up and resend leaves the answers uniform, reporting the kind only
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 00c481f2..ddf4c2a8 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -319,8 +319,6 @@ defmodule Samen.Web.Auth.AccountController do
+     fun.()
+   rescue
+     e -> {:error, e}
+-  catch
+-    kind, _ -> {:error, kind}
+   end
+ 
+   defp reset_rate_limit(email) do
