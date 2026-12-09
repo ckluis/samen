@@ -16,6 +16,13 @@ All notable changes to Samen are recorded here. The format follows
 `scripts/double-sweep.sh` writes the archive of the base commit to a file (`git archive --format=tar -o`) and then extracts it, so each of
 the two commands has its own exit status. `scripts/sabotage new` reports a double sweep that could not run (exit 2) as that, with the
 sweep's own reason, separately from a patch that does not anchor (`scripts/sabotage_tooling_test.sh` case N13).
+### Security: Ash 3.40.1
+
+Every lockfile moves `ash` from 3.40.0 to 3.40.1, the release that carries the fix for EEF-CVE-2026-118894. No other package
+changes. The exact Ash pin is `== 3.40.1` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates (and
+their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Added: sign-up mail is produced and can be read in development
 
 Registration hands the verification email to the Delivery chokepoint in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify

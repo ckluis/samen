@@ -70,7 +70,7 @@ old one. (Observed in the upgrade test.)
 ### A2. Check the toolchain and dependency pins
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
-pins are Ash `3.40.0`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.40.0` since step A6); samen's own `mix.exs` files declare them, so a
+pins are Ash `3.40.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.40.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
@@ -124,7 +124,7 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-Set Ash to `{:ash, "== 3.40.0"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
+Set Ash to `{:ash, "== 3.40.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.17"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.14"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.0.4"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
@@ -144,14 +144,14 @@ headless app (no web layer) locks fewer packages than a web or API app, so the c
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.40.0, `ash_sql` 0.9.2, `yaml_elixir` 2.13.0, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0,
+itself locks: `ash` 3.40.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.0, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.17, `phoenix_html` 4.4.0,
 `phoenix_live_view` 1.2.15, `assent` 0.3.2, `bandit` 1.15.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
 Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
 
-Why: Ash below 3.40.0 (EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
-EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
+Why: Ash below 3.40.1 (EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
+EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-118894), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
 (EEF-CVE-2026-140436), `db_connection` below 2.10.3
 (EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.17 (EEF-CVE-2026-129344,
 EEF-CVE-2026-128361), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.14 (EEF-CVE-2026-126334),
