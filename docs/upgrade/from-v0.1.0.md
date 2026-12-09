@@ -542,8 +542,9 @@ Why: without the adapter line a development app has no mail transport and the ve
 is no page to read it on; without the application line a production build would not refuse to start with the sink or the mailbox pages
 in place. A production start refuses with `Samen.Delivery refuses to boot: ...` when the sink is the host default provider, a per-org
 override or the adapter of the lifecycle or marketing worker, when `:delivery_env` is `:test`, or when `config :samen_web, dev_mailbox: true`
-is set; the message names the setting it found, and a delivery adapter other than the local sink must be named there. This release does not
-wire a real provider for the auth mail: until your app names one, sign-up mail is captured in development and test and blocked in production.
+is set; the message names the setting it found, and a delivery adapter other than the local sink must be named there. Delivery of the auth
+mail through a real provider is not part of this release and was not tested: sign-up mail is captured in development and test, and in a
+production build with no delivery adapter it is blocked.
 If skipped: development sign-ups send no readable mail, and the early refusal never fires (the sink itself still refuses in production).
 (CHANGELOG: "Added: sign-up mail is produced and can be read in development")
 
