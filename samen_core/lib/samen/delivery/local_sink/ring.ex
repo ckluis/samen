@@ -30,7 +30,9 @@ defmodule Samen.Delivery.LocalSink.Ring do
   def put(%{id: _} = entry) do
     GenServer.call(__MODULE__, {:put, entry}, 1_000)
   catch
-    :exit, _ -> {:error, :unavailable}
+    :exit, _ ->
+      Samen.Observability.Failure.report_write(:local_sink_ring_put, nil, :ring_unavailable)
+      {:error, :unavailable}
   end
 
   @doc "How many messages the table holds (never more than `capacity/0`)."
