@@ -6,12 +6,12 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: SABNEW sabotage new refuses an unprovable patch
 diff --git a/scripts/sabotage_new.sh b/scripts/sabotage_new.sh
-index f3db529..bf679d3 100755
+index 67e08fa..f004b8f 100755
 --- a/scripts/sabotage_new.sh
 +++ b/scripts/sabotage_new.sh
-@@ -204,7 +204,7 @@ git rev-parse --verify -q "${BASE}^{commit}" >/dev/null \
- bash scripts/double-sweep.sh --base "$BASE" --work "$WORK/ds" --quiet > "$WORK/ds.out" 2>&1
- ds_rc=$?
+@@ -228,7 +228,7 @@ if [[ $ds_rc -eq 2 ]]; then
+     "$(grep -E '^DOUBLE SWEEP: FAILED|^double-sweep.sh: ' "$WORK/ds.out" | head -3)"
+ fi
  SECTION="$(awk -v n="=== $NAME " 'index($0, n) == 1 {on=1; print; next} /^=== / {on=0} on {print}' "$WORK/ds/anchor.txt" 2>/dev/null)"
 -if ! printf '%s\n' "$SECTION" | grep -q '^  ANCHORED:'; then
 +if false; then
