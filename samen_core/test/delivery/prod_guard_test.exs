@@ -58,22 +58,28 @@ defmodule Samen.Delivery.ProdGuardTest do
         {"the lifecycle worker's adapter", {:samen_core, EmailWorker, [adapter: LocalSink]}},
         {"the marketing worker's adapter", {:samen_core, Samen.Scopes.Marketing.SendWorker, [adapter: LocalSink]}},
         {"the host default provider", {:samen_core, :delivery_provider, {LocalSink, %{}}}},
-        {"a per-org override", {:samen_core, :delivery_provider_overrides, %{"org-1" => {LocalSink, %{}}}}},
-        {"the :test delivery env, which routes every unconfigured send to the sink", {:samen_core, :delivery_env, :test}}
+        {"a per-org override", {:samen_core, :delivery_provider_overrides, %{"org-1" => {LocalSink, %{}}}}}
       ] do
     test "a production build refuses to start with the sink as #{label}" do
       {app, key, value} = unquote(Macro.escape(setup))
       Application.put_env(app, key, value)
 
       error = assert_raise RuntimeError, fn -> ProdGuard.assert_prod_ready!(prod()) end
-      assert error.message =~ "Samen.Delivery.LocalSink"
-      assert error.message =~ "production"
+      assert error.message =~ "a production setting routes mail to Samen.Delivery.LocalSink"
       assert error.message =~ "delivery adapter other than the local sink must be named"
       # it says which setting it found, and prints no config recipe and no pointer to a guide
       assert error.message =~ inspect(key)
       refute error.message =~ "byo-esp"
       refute error.message =~ ~r/config :samen_core/
     end
+  end
+
+  test "a production build refuses to start when :delivery_env is :test" do
+    Application.put_env(:samen_core, :delivery_env, :test)
+
+    error = assert_raise RuntimeError, fn -> ProdGuard.assert_prod_ready!(prod()) end
+    assert error.message =~ "a production setting routes mail to Samen.Delivery.LocalSink"
+    assert error.message =~ ":delivery_env is :test"
   end
 
   test "a production build refuses to start with the development mailbox enabled" do

@@ -103,7 +103,7 @@ defmodule Samen.Web.Auth.AccountController do
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
             # exists. No token is minted for it.
-            if notice_allowed?(attrs.email), do: send_mail(:account_exists, credential_id: credential_id)
+            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
             redirect(conn, to: "#{path}?registered=1")
 
           {:error, :weak_password} ->
@@ -121,8 +121,8 @@ defmodule Samen.Web.Auth.AccountController do
 
   @doc """
   `POST /verify/resend`. Params: `resend[email]`. Enforces the `:token_request_account` limit (3/15min per
-  `email_bidx`) HERE, then `Confirm.resend/2`, which mints a new verify token for an unverified account (and makes
-  the earlier unused ones unusable) and mails it. The answer is the SAME redirect to `?resent=1` for a known
+  `email_bidx`) HERE, then `Confirm.resend/2`, which mints a new verify token for an unverified account and mails
+  it (and makes the unused ones minted in an earlier second unusable). The answer is the SAME redirect to `?resent=1` for a known
   address, an unknown one and an already-verified one; the limited answer is `?throttled=1` for every address,
   because the limiter keys on the supplied address whether or not it has an account.
   """
@@ -300,8 +300,10 @@ defmodule Samen.Web.Auth.AccountController do
     end
   end
 
-  defp send_mail(context, opts) do
-    case safely(fn -> AuthMailer.dispatch(context, opts) end) do
+  # `allowed?` (the notice limiter) runs inside the same guarded call as the dispatch: a limiter that fails leaves the
+  # answer unchanged, like a dispatch that fails.
+  defp send_mail(context, opts, allowed? \\ fn -> true end) do
+    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
       {:ok, _receipt} -> :ok
       {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
     end
@@ -311,11 +313,14 @@ defmodule Samen.Web.Auth.AccountController do
   # an unknown address, and the work behind them (a dispatch, a lookup, a mint) differs, so an exception that
   # escaped on one path only would tell a caller which address has an account. The caller reports the failure by
   # name (`:signup_mail_dispatch` or `:verify_mail_dispatch`); `Samen.Observability.Failure` logs the exception's
-  # MODULE name only, never its message, which can carry the values being processed.
+  # MODULE name only, never its message, which can carry the values being processed; an exit or a throw is reported by
+  # its kind and nothing else.
   defp safely(fun) do
     fun.()
   rescue
     e -> {:error, e}
+  catch
+    kind, _ -> {:error, kind}
   end
 
   defp reset_rate_limit(email) do

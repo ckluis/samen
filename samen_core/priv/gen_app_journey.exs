@@ -385,6 +385,14 @@ defmodule Journey.Steps do
     end
   end
 
+  # The recipient id a message's page names (the delivery envelope carries no address, only this opaque id).
+  defp recipient_of(%{body: body}) do
+    case Regex.run(~r/recipient ([0-9a-f\-]{36}|\S+)/, Html.text(body)) do
+      [_, id] -> id
+      _ -> fail!("a mailbox message names no recipient")
+    end
+  end
+
   defp token_in(messages, kind) do
     for m <- messages, [_, t] <- [Regex.run(~r|/#{kind}/([A-Za-z0-9_\-]{16,})|, m.body)], do: t
   end
@@ -443,7 +451,7 @@ defmodule Journey.Steps do
       do: fail!("GET /dev/mailbox lists #{length(msgs)} new messages after the sign-up of #{p.email}, expected exactly one")
 
     case token_in(msgs, "verify") do
-      [token] -> ctx |> put_in([:owner, :verify_token], token) |> put_in([:owner, :first_verify_token], token)
+      [token] -> ctx |> put_in([:owner, :verify_token], token) |> put_in([:owner, :recipient], recipient_of(hd(msgs)))
       other -> fail!("the message after the sign-up of #{p.email} carries #{length(other)} /verify/<token> links, expected exactly one")
     end
   end
@@ -478,6 +486,11 @@ defmodule Journey.Steps do
 
     unless length(msgs) == 1,
       do: fail!("GET /dev/mailbox lists #{length(msgs)} new messages after a resend for a known and an unknown address, expected exactly one")
+
+    owner_recipient = need!(ctx, [:owner, :recipient], "t3")
+
+    unless recipient_of(hd(msgs)) == owner_recipient,
+      do: fail!("the one new message after the resends is not addressed to the person who signed up (a different recipient id than the sign-up message)")
 
     second =
       case token_in(msgs, "verify") do

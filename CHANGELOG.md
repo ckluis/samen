@@ -13,7 +13,7 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Added: sign-up mail is produced and can be read in development
 
-Registration sends the verification email in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify
+Registration hands the verification email to the Delivery chokepoint in the same request: `Samen.Web.Auth.AccountController.register/2` passes the raw verify
 token from `Register.register/3` to `Samen.Delivery.AuthMailer` (`:email_verify`). The token is never logged, persisted, redirected or
 flashed; in development and test the local sink keeps the message, with its link, in memory.
 A registration for an address that already has an account is answered exactly like a new one (`?registered=1`, same page, same cookies) and
@@ -26,9 +26,10 @@ that is blocked or fails, or an exception in it, leaves the answer unchanged and
 (`write=signup_mail_dispatch`, with the exception module or cause, naming no address, no token and no message text).
 `POST /verify/resend` (`resend[email]`, a CSRF-protected form on the "check your inbox" page) answers a known, an unknown and an
 already-verified address with one redirect to `?resent=1`. It shares the per-address `:token_request_account` bucket with reset requests
-(3 per 15 minutes per address; the limited answer is `?throttled=1` for every address). A resend that was sent makes the earlier unused
-verify links unusable (`Samen.Auth.TokenConsume.revoke_unused/4`): only tokens minted before the new one are revoked, and only after the
-dispatch answered `{:ok, _}`, so a blocked resend revokes nothing and two interleaved resends leave the newest link working. A revoke that
+(3 per 15 minutes per address; the limited answer is `?throttled=1` for every address). A resend that was sent makes the unused
+verify links minted in an earlier second unusable (`Samen.Auth.TokenConsume.revoke_unused/4`, which compares the second-precision
+`inserted_at`), and only after the dispatch answered `{:ok, _}`. A blocked resend revokes nothing, and the most recently minted link always
+works. A revoke that
 fails is reported (`write=verify_token_revoke`) and the answer stays uniform.
 
 `Samen.Delivery.LocalSink` stays the one "captured, not delivered" adapter and now also keeps the rendered content a send carries (subject,
@@ -40,7 +41,7 @@ says whether the content was kept (`content_kept`). `samen_dev_mailbox_routes()`
 as an anchor for an http(s) address or a site path only; its own links follow where it is mounted); it expands to no routes unless
 `config :samen_web, dev_mailbox: true` is set when the router compiles. Every generated web app's `config/dev.exs` and `config/test.exs` set
 that flag and name the sink as the delivery adapter (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter:
-Samen.Delivery.LocalSink`), and every generated router mounts the macro; the demo's `config/dev.exs` names the sink. The `decide(nil, _, :test)`
+Samen.Delivery.LocalSink`), and every generated browser router mounts the macro; the demo's `config/dev.exs` names the sink. The `decide(nil, _, :test)`
 fallback in `Samen.Delivery.Chokepoint` is unchanged.
 
 In a production build, classified as the key-store guard classifies it, the sink is not configured and answers every send with

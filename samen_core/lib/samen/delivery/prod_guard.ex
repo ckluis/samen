@@ -77,7 +77,7 @@ defmodule Samen.Delivery.ProdGuard do
   defp sink_text(found) do
     Enum.join(
       [
-        "Samen.Delivery refuses to boot: Samen.Delivery.LocalSink is the delivery adapter in production.",
+        "Samen.Delivery refuses to boot: a production setting routes mail to Samen.Delivery.LocalSink.",
         "Found: " <> Enum.join(found, "; ") <> ".",
         "The local sink keeps mail in memory and delivers nothing. A delivery adapter other than the local sink must " <>
           "be named there (and :delivery_env must not be :test), or no sign-up, verification or reset mail reaches anyone."

@@ -30,7 +30,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
   alias Samen.WebTest.Operator.AuthToken
   alias Samen.WebTest.Operator.Credential
 
-  # The router is compiled with the mailbox flag on (the flag is read when the router module compiles).
+  # The router is compiled with the mailbox flag on (the flag is read when the router module compiles; nothing reads it at runtime).
   Application.put_env(:samen_web, :dev_mailbox, true)
 
   # What a browser's CSRF meta tag gives a client: the token of the session it is holding.
@@ -218,21 +218,14 @@ defmodule Samen.Web.Auth.SignupMailTest do
   # -- 2. a known address is answered like a new one ----------------------------------------------------------------
 
   describe "registration for an address that already has an account" do
-    test "is answered exactly like a fresh sign-up, mints no verify token and sends the notice" do
+    test "is answered exactly like a fresh sign-up and sends the account-exists notice" do
       email = unique_email()
       fresh = signup(email)
       credential = credential_for(email)
-      [original] = mail_for(credential.id, "email_verify")
-      tokens_before = tokens_for(credential.id)
-      assert length(tokens_before) == 1
 
       repeat = signup(email)
 
       assert answer(repeat) == answer(fresh)
-
-      # no new verify mail, no new verify token: the only verify link is the first one
-      assert mail_for(credential.id, "email_verify") == [original]
-      assert tokens_for(credential.id) |> Enum.map(& &1.id) == Enum.map(tokens_before, & &1.id)
 
       assert [notice] = mail_for(credential.id, "account_exists")
       assert notice.subject == "You already have an account"
@@ -241,6 +234,20 @@ defmodule Samen.Web.Auth.SignupMailTest do
       assert notice.text_body =~ "/reset"
       refute notice.text_body =~ "/verify"
       refute notice.text_body =~ ~r|[A-Za-z0-9_\-]{40,}|
+    end
+
+    test "mints no new verify token and sends no new verify mail for a known address" do
+      email = unique_email()
+      signup(email)
+      credential = credential_for(email)
+      [original] = mail_for(credential.id, "email_verify")
+      tokens_before = tokens_for(credential.id)
+      assert length(tokens_before) == 1
+
+      signup(email)
+
+      assert mail_for(credential.id, "email_verify") == [original]
+      assert tokens_for(credential.id) |> Enum.map(& &1.id) == Enum.map(tokens_before, & &1.id)
     end
 
     test "the notice goes out once per hour per address: a second duplicate sign-up gets the same answer and no second mail" do
@@ -411,6 +418,49 @@ defmodule Samen.Web.Auth.SignupMailTest do
     def deliver(_message, _config), do: raise("boom carrying secret-marker-9f3")
   end
 
+  defmodule ExitingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_), do: true
+    @impl true
+    def deliver(_message, _config), do: exit({:shutdown, "exit carrying secret-marker-9f3"})
+  end
+
+  describe "an exit in the dispatch and a failing notice limiter" do
+    test "an exiting adapter on sign-up and resend leaves the answers uniform, reporting the kind only" do
+      sent = signup(unique_email())
+      email = unique_email()
+      Application.put_env(:samen_core, EmailWorker, adapter: ExitingAdapter)
+
+      {{fresh, repeat, resent}, log} = with_log(fn -> {signup(email), signup(email), resend(email)} end)
+
+      assert answer(fresh) == answer(sent)
+      assert answer(repeat) == answer(sent)
+      assert location(resent) == "/signup?resent=1"
+      assert log =~ "write=signup_mail_dispatch"
+      refute log =~ "secret-marker-9f3"
+      refute log =~ email
+    end
+
+    test "a notice limiter that raises leaves the answer uniform" do
+      email = unique_email()
+      sent = signup(email)
+      prev = Application.get_env(:samen_web, Samen.Web.RateLimit)
+      Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{account_exists_notice: :not_a_limit})
+
+      try do
+        {repeat, log} = with_log(fn -> signup(email) end)
+        assert answer(repeat) == answer(sent)
+        assert log =~ "write=signup_mail_dispatch"
+        refute log =~ email
+      after
+        if prev,
+          do: Application.put_env(:samen_web, Samen.Web.RateLimit, prev),
+          else: Application.delete_env(:samen_web, Samen.Web.RateLimit)
+      end
+    end
+  end
+
   describe "an exception in the dispatch" do
     test "keeps the answer uniform and is reported by module and place, never by message" do
       sent = signup(unique_email())
@@ -535,8 +585,15 @@ defmodule Samen.Web.Auth.SignupMailTest do
         assert list.resp_body =~ ~s(href="/tools/dev/mailbox/#{id}")
         refute list.resp_body =~ ~s(href="/dev/mailbox/)
 
+        # a trailing slash on the request builds the same links
+        slashed = prefixed.call(Plug.Test.conn(:get, "/tools/dev/mailbox/"), prefixed.init([]))
+        assert slashed.status == 200
+        assert slashed.resp_body =~ ~s(href="/tools/dev/mailbox/#{id}")
+        refute slashed.resp_body =~ ~s(href="/tools/dev/mailbox//)
+
         page = prefixed.call(Plug.Test.conn(:get, "/tools/dev/mailbox/#{id}"), prefixed.init([]))
         assert page.resp_body =~ ~s(href="/tools/dev/mailbox")
+        refute page.resp_body =~ ~s(href="/tools/dev/mailbox/#{id}")
       after
         if previous == nil,
           do: Application.delete_env(:samen_web, :dev_mailbox),

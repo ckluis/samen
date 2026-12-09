@@ -19,7 +19,7 @@ defmodule Samen.Web.DevMailboxController do
   alias Samen.Delivery.LocalSink
 
   def index(conn, _params) do
-    base = String.trim_trailing(conn.request_path, "/")
+    base = "/" <> Enum.join(conn.path_info, "/")
 
     rows =
       for m <- LocalSink.messages() do
@@ -36,7 +36,7 @@ defmodule Samen.Web.DevMailboxController do
 
   def show(conn, %{"id" => id}) do
     # where the pages are mounted: this page's own path without its message id
-    base = Path.dirname(conn.request_path)
+    base = "/" <> (conn.path_info |> Enum.drop(-1) |> Enum.join("/"))
 
     case LocalSink.message(id) do
       nil ->

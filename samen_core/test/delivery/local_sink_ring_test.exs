@@ -51,6 +51,8 @@ defmodule Samen.Delivery.LocalSinkRingTest do
 
     # the ring never holds more than its capacity, and after capacity + 1 writes it holds exactly that many
     assert length(kept) == n
+    # the table itself is bounded, not only what list/0 returns
+    assert Ring.size() == n
     # of OUR ids, the oldest is gone and the rest are kept, newest first (other writers' ids are ignored)
     assert Enum.filter(kept, &(&1 in ids)) == ids |> Enum.drop(1) |> Enum.reverse() |> Enum.filter(&(&1 in kept))
     assert LocalSink.message(hd(ids)) == nil
@@ -125,6 +127,29 @@ defmodule Samen.Delivery.LocalSinkRingTest do
       assert log =~ "content NOT kept"
       refute log =~ "subject #{m}"
       assert LocalSink.messages() == []
+    end
+  end
+
+  describe "when the ring owner does not answer in time" do
+    setup do
+      :ok = Supervisor.terminate_child(SamenCore.Supervisor, Ring)
+      # a stand-in registered under the owner's name that never replies (this test takes about one second: the call timeout)
+      parent = self()
+      pid = spawn(fn -> send(parent, :registered); receive do :never -> :ok end end)
+      Process.register(pid, Ring)
+      assert_receive :registered
+
+      on_exit(fn ->
+        Process.exit(pid, :kill)
+        Supervisor.restart_child(SamenCore.Supervisor, Ring)
+      end)
+    end
+
+    test "put answers unavailable and deliver does not raise or hang" do
+      m = marker()
+      assert {:error, :unavailable} = Ring.put(%{id: m})
+
+      assert {:ok, %{sink: true, content_kept: false}} = LocalSink.deliver(envelope(m), content(m))
     end
   end
 end

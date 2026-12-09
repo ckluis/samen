@@ -26,7 +26,7 @@ defmodule Samen.Delivery.LocalSink do
   In a production build (`Samen.Kms.prod?/1`, the classification the key-store guard uses) `configured?/1` is
   `false` and `deliver/2` answers `{:error, :sink_in_production}`: nothing is captured and nothing is logged as
   captured, whichever sender reached the sink (a configured adapter, a `:fallback_adapter`, or the `:test`
-  fallback of `Samen.Delivery.Chokepoint.decide/3`). `config[:env_reader]` is the test seam, as for `Samen.Kms`.
+  fallback of `Samen.Delivery.Chokepoint.decide/3`).
   `Samen.Delivery.ProdGuard` is the earlier, readable refusal at boot for the places it reads.
 
   ## NOT an Ash resource (orchestrator decision)
@@ -65,8 +65,13 @@ defmodule Samen.Delivery.LocalSink do
     if production?(config), do: {:error, :sink_in_production}, else: capture(message, config)
   end
 
+  # The env_reader seam is honoured only in a test build of samen_core; every other build reads the real environment.
+  @env_seam? Mix.env() == :test
+
   defp production?(config) do
-    reader = if is_map(config), do: Map.get(config, :env_reader, &Mix.env/0), else: &Mix.env/0
+    reader =
+      if @env_seam? and is_map(config), do: Map.get(config, :env_reader, &Mix.env/0), else: &Mix.env/0
+
     Samen.Kms.prod?(reader)
   end
 

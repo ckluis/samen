@@ -9,8 +9,9 @@ defmodule Samen.Delivery.LocalSink.Ring do
   The ring holds a copy of what a send carries, so it is a development and test facility. In a production build
   the sink refuses every send (`Samen.Delivery.LocalSink`), so the ring stays empty there.
 
-  Capacity is enforced inside the owner on every write (entry `n` evicts entry `n - 50`) and `list/0` returns at
-  most 50 messages. When the owner is not running `put/1` answers `{:error, :unavailable}` and `list/0` is empty.
+  Capacity is enforced inside the owner on every write (entry `n` evicts entry `n - 50`), so the table never holds
+  more than 50 messages. When the owner is not running, or does not answer within a second, `put/1` answers
+  `{:error, :unavailable}`; `list/0` is empty while there is no table.
   """
   use GenServer
 
@@ -27,19 +28,24 @@ defmodule Samen.Delivery.LocalSink.Ring do
   @doc "Keep `entry` (a map with an `:id`), evicting the oldest entry beyond the capacity."
   @spec put(map()) :: :ok | {:error, :unavailable}
   def put(%{id: _} = entry) do
-    if Process.whereis(__MODULE__), do: GenServer.call(__MODULE__, {:put, entry}), else: {:error, :unavailable}
+    GenServer.call(__MODULE__, {:put, entry}, 1_000)
+  catch
+    :exit, _ -> {:error, :unavailable}
   end
 
-  @doc "The kept messages, newest first (never more than `capacity/0`)."
+  @doc "How many messages the table holds (never more than `capacity/0`)."
+  @spec size() :: non_neg_integer()
+  def size, do: if(:ets.whereis(@table) == :undefined, do: 0, else: :ets.info(@table, :size))
+
+  @doc "The kept messages, newest first."
   @spec list() :: [map()]
   def list do
     if :ets.whereis(@table) == :undefined do
       []
     else
       @table
-      |> :ets.select([{{:"$1", :"$2"}, [{:is_integer, :"$1"}], [{{:"$1", :"$2"}}]}])
+      |> :ets.tab2list()
       |> Enum.sort_by(&elem(&1, 0), :desc)
-      |> Enum.take(@capacity)
       |> Enum.map(&elem(&1, 1))
     end
   end
