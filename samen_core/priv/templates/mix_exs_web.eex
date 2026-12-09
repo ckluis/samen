@@ -47,7 +47,7 @@ defmodule <%= module %>.MixProject do
       {:ash, "== 3.40.1"},
       {:ash_postgres, "== 2.15.2"},
       {:phoenix, "~> 1.7 and >= 1.8.17"},
-      {:phoenix_live_view, "~> 1.0 and >= 1.2.14"},
+      {:phoenix_live_view, "~> 1.0 and >= 1.2.16"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Bandit: the HTTP adapter behind <%= module %>Web.Endpoint.
       {:bandit, "~> 1.14 and >= 1.14.1"},

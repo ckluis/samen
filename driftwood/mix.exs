@@ -59,7 +59,7 @@ defmodule Driftwood.MixProject do
       # the inherited-80% product surface travels at the framework level like the data.
       {:samen_web, path: "../samen_web"},
       {:phoenix, "~> 1.8.9 and >= 1.8.17"},
-      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.14"},
+      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.16"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # T5.3: Bandit is the HTTP server adapter behind the DriftwoodWeb.Endpoint that
       # serves the tenant + operator LiveView planes over localhost. phoenix_pubsub is
