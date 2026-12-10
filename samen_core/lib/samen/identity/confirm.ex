@@ -118,17 +118,16 @@ defmodule Samen.Identity.Confirm do
   account-existence oracle, mirroring A1's duplicate-email discipline):
   `{:ok, :sent}` in both of those cases too. A resend that was sent makes the credential's unused verify tokens
   and codes minted before it unusable (`Samen.Auth.TokenConsume.revoke_unused/4`): a mint ends the pairs minted before
-  it, and of requests made at the same instant exactly one pair works. `opts`: `:after_mint` — **TEST-ONLY** (a
-  zero-arity function) called after the mint and before the dispatch and revoke, so a test can hold two requests there. Returns
+  it, and of requests made at the same instant exactly one pair works. Returns
   `{:error, reason}` ONLY when a token WAS minted for a real unverified account but the Delivery
   chokepoint itself is honestly blocked/failed — surfaced so a caller can
   show an operator-facing signal rather than a silently false `:sent`.
   """
-  @spec resend(String.t(), mods, keyword()) :: {:ok, :sent} | {:error, term()}
-  def resend(email, %{} = mods, opts \\ []) when is_binary(email) do
+  @spec resend(String.t(), mods) :: {:ok, :sent} | {:error, term()}
+  def resend(email, %{} = mods) when is_binary(email) do
     with {:ok, bidx} <- BlindIndex.compute(email) do
       case find_unverified_credential(mods, bidx) do
-        [credential] -> mint_and_dispatch(mods, credential, bidx, Keyword.get(opts, :after_mint))
+        [credential] -> mint_and_dispatch(mods, credential, bidx)
         [] -> {:ok, :sent}
       end
     end
@@ -256,11 +255,8 @@ defmodule Samen.Identity.Confirm do
     |> Ash.read!(authorize?: false)
   end
 
-  defp mint_and_dispatch(mods, credential, bidx, after_mint) do
+  defp mint_and_dispatch(mods, credential, bidx) do
     with {:ok, minted} <- mint(mods, credential.id, bidx) do
-      # TEST-ONLY seam (`resend/3`'s `:after_mint`): runs between the mint and the dispatch and revoke.
-      if after_mint, do: after_mint.()
-
       # The raw token and the code are threaded into `AuthMailer.dispatch/2`, which renders them into the email body
       # (the code, and the `/verify/:token` link) — neither is logged nor returned from this function (`resend/2`'s
       # public contract is the uniform `{:ok, :sent}`; they exist only on this stack and in the transient,
