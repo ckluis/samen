@@ -170,7 +170,7 @@ defmodule Samen.Web.Auth.AccountController do
     case ConfirmCode.fetch(get_session(conn)) do
       {:ok, marker} ->
         flag =
-          case ConfirmCode.request(conn.private.samen_mount, marker.email, marker.cid) do
+          case ConfirmCode.request(conn.private.samen_mount, marker.email) do
             :throttled -> "throttled=1"
             :sent -> "sent=1"
           end

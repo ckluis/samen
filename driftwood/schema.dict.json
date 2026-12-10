@@ -2376,7 +2376,7 @@
             "confirm_code_account"
           ],
           "column_name": "dol_key_kind",
-          "description": "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (new codes minted for one account); required.",
+          "description": "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (code compares for one account); required.",
           "label": "Key kind",
           "logical_name": "key_kind",
           "pii": false,

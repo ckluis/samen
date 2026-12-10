@@ -250,28 +250,70 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert elem(new.wrong, 1) =~ "That code is not right"
     end
 
-    test "the new-code cap per account answers the same for a new address, a confirmed account and an unconfirmed one" do
+    test "the account's compare cap answers the same at attempt 51 for a new address, a confirmed account and an unconfirmed one" do
       confirmed = confirmed!()
       unconfirmed = register!()
 
       transcripts =
         for email <- [unique_email(), confirmed.email, unconfirmed.email] do
           signed = signup(client(), email)
+          real = credential_for(email)
+          real_mail? = mails(real.id) != []
 
-          Enum.map(1..12, fn _ ->
-            # the 3-per-15-minutes request limit is not what is measured here
+          # 10 rounds of a new code and 5 wrong compares: 50, with the row's own limit never ending it first
+          for _ <- 1..10 do
             Samen.Web.RateLimit.reset()
-            r = signed |> next() |> post("/verify/code/resend", %{})
-            {answer(r), mask(r |> next() |> get(location(r)) |> Map.fetch!(:resp_body), email)}
-          end)
+            signed |> next() |> post("/verify/code/resend", %{})
+            wrong_code = if real_mail?, do: wrong(mail_code(real.id)), else: "000000"
+            for _ <- 1..5, do: signed |> next() |> post_code(wrong_code)
+          end
+
+          # attempt 51: a fresh code, and (where the marker is real) its right digits
+          Samen.Web.RateLimit.reset()
+          signed |> next() |> post("/verify/code/resend", %{})
+          code = if real_mail?, do: mail_code(real.id), else: "123456"
+          r = signed |> next() |> post_code(code)
+          page = r |> next() |> get(location(r))
+
+          if real_mail?, do: refute(verified?(email))
+          {answer(r), mask(page.resp_body, email)}
         end
 
       [new, conf, unconf] = transcripts
       assert conf == new
       assert unconf == new
-      locations = for {{_, loc, _}, _} <- new, do: loc
-      assert Enum.take(locations, 10) == List.duplicate("/verify/code?sent=1", 10)
-      assert Enum.drop(locations, 10) == List.duplicate("/verify/code?throttled=1", 2)
+      assert {{302, "/verify/code?error=wrong", _}, _} = new
+    end
+
+    test "a decoy marker's compares leave the real account of that address fully usable" do
+      account = register!()
+      decoy = signup(client(), account.email)
+
+      for _ <- 1..60, do: decoy |> next() |> post_code("000000")
+      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, account.credential.id) == 0
+
+      owner = login(client(), account.email)
+      assert location(owner) == "/verify/code"
+      done = owner |> next() |> post_code(mail_code(account.credential.id))
+      assert location(done) == "/home"
+    end
+
+    test "a marker whose password changed does not move the real account's counter" do
+      email = unique_email()
+      signed = signup(client(), email)
+      credential = credential_for(email)
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+
+      for _ <- 1..55, do: signed |> next() |> post_code(wrong(mail_code(credential.id)))
+      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, credential.id) == 0
+
+      logged = login(client(), email, "a brand new password 123")
+      assert location(logged) == "/verify/code"
+      done = logged |> next() |> post_code(mail_code(credential.id))
+      assert location(done) == "/home"
     end
 
     test "the three cases do the same kind of work: one mail each, and no marker tells them apart" do

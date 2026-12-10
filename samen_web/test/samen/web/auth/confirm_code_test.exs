@@ -12,9 +12,10 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
 
   Every refusal sits next to a positive control that proves the same code works when it should.
 
-  The bound on guessing, as arithmetic: one code row takes 5 attempts, and an account gets at most 10 new code rows
-  per 24 hours (`:confirm_code_account`), so a person guessing at one account gets at most 10 x 5 = 50 guesses
-  per 24 hours (plus the 5 attempts on the row the sign-up minted), against 10^6 possible codes.
+  The bound on guessing, as arithmetic: one code row takes 5 attempts, and an account takes at most 50 compares per
+  24 hours (`:confirm_code_account`, kept under the credential id the browser's marker names), so a browser that
+  proved the password gets at most 50 wrong guesses per 24 hours at one account, against 10^6 possible codes. The
+  link in the mail is not counted: it confirms whatever the counter says.
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -332,6 +333,51 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
     end
   end
 
+  describe "the account's 50 compares per 24 hours" do
+    # one fresh code row per 5 wrong compares, so the row's own limit never ends it first
+    defp spend_wrong_compares!(result, n) do
+      for _round <- 1..div(n, 5) do
+        assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
+        [newest | _] = mails_for(result.credential.id)
+        wrong = wrong_code(code_of(newest))
+
+        for _ <- 1..5 do
+          assert {:error, :invalid_code} = Confirm.consume_code(result.credential.id, wrong, confirm_mods())
+        end
+      end
+    end
+
+    test "after 50 wrong compares the 51st attempt, with the RIGHT code, is refused and the account stays unconfirmed; the link still confirms" do
+      result = register!()
+      spend_wrong_compares!(result, 50)
+
+      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, result.credential.id) == 50
+
+      # a fresh row with its right code, a 51st compare
+      assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
+      [newest | _] = mails_for(result.credential.id)
+      assert {:error, :locked} = Confirm.consume_code(result.credential.id, code_of(newest), confirm_mods())
+      refute verified?(result.credential.id)
+
+      # the link in the same mail is not affected by the counter
+      assert {:ok, _} = Confirm.consume(token_of(newest), confirm_mods())
+      assert verified?(result.credential.id)
+    end
+
+    test "49 wrong compares leave the right code working (positive control for the cap)" do
+      result = register!()
+      # 45 over 9 fresh rows, then 4 on a tenth
+      spend_wrong_compares!(result, 45)
+      assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
+      [newest | _] = mails_for(result.credential.id)
+
+      for _ <- 1..4,
+          do: assert({:error, :invalid_code} = Confirm.consume_code(result.credential.id, wrong_code(code_of(newest)), confirm_mods()))
+
+      assert {:ok, _} = Confirm.consume_code(result.credential.id, code_of(newest), confirm_mods())
+    end
+  end
+
   describe "attempts under parallel requests (committed rows, separate connections)" do
     setup do
       Samen.TestSandbox.auto!(Repo)
@@ -379,19 +425,26 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       assert {:error, :locked} = Confirm.consume_code(credential.id, code, confirm_mods())
     end
 
-    test "N parallel new-code requests never mint more than 10 rows in the window", %{credential: credential, email: email} do
+    test "parallel wrong compares never exceed the account's 50: with 47 spent, exactly 3 more are compared", %{
+      credential: credential,
+      bidx: bidx
+    } do
+      {:ok, _row, code} = TokenMint.mint_code(AuthToken, credential.id, bidx, Confirm.code_ttl_seconds())
+      for _ <- 1..47, do: LoginFailure.bump!(LoginFailureResource, :confirm_code_account, credential.id, 86_400)
+      wrong = wrong_code(code)
+
       results =
-        1..25
-        |> Task.async_stream(fn _ -> Confirm.resend(email, confirm_mods()) end,
-          max_concurrency: 25,
+        1..10
+        |> Task.async_stream(fn _ -> Confirm.consume_code(credential.id, wrong, confirm_mods()) end,
+          max_concurrency: 10,
           ordered: false,
           timeout: 30_000
         )
         |> Enum.map(fn {:ok, r} -> r end)
 
-      assert Enum.count(results, &(&1 == {:ok, :sent})) == 10
-      assert Enum.count(results, &(&1 == {:ok, :capped})) == 15
-      assert length(code_rows(credential.id)) == 10
+      # the row alone would allow 5; the account's counter allows 3
+      assert Enum.count(results, &(&1 == {:error, :invalid_code})) == 3
+      assert Enum.count(results, &(&1 == {:error, :locked})) == 7
     end
 
     test "positive control: parallel RIGHT attempts verify exactly once", %{credential: credential, bidx: bidx} do
@@ -588,23 +641,6 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
       [newest | _] = mails_for(result.credential.id)
       assert {:ok, _} = Confirm.consume(token_of(newest), confirm_mods())
-    end
-
-    test "at most 10 new codes per account per 24 hours: the 11th mints nothing, mails nothing, and the live code still works" do
-      result = register!()
-      cid = result.credential.id
-
-      results = for _ <- 1..12, do: Confirm.resend(result.email, confirm_mods())
-      assert Enum.count(results, &(&1 == {:ok, :sent})) == 10
-      assert Enum.count(results, &(&1 == {:ok, :capped})) == 2
-
-      # the sign-up's row is free; the 10 mints that were allowed are the only other rows, and the only mails
-      assert length(code_rows(cid)) == 11
-      assert length(mails_for(cid)) == 10
-      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, cid) == 12
-
-      [newest | _] = mails_for(cid)
-      assert {:ok, _} = Confirm.consume_code(cid, code_of(newest), confirm_mods())
     end
 
     test "the resend mail carries the code and the link, and the subject has no code" do

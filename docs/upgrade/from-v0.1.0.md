@@ -586,20 +586,21 @@ If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host 
 After `POST /signup` the browser is redirected to `GET /verify/code`, a page that says "We sent a code to <the address typed>" and takes the six digits. The same mail carries the code and the
 `/verify/<token>` link; either confirms the address and ends the other. A right code signs the person in through the same step a right password uses (the two-factor step-up, the landing path, remember-me). The link opened on another
 device confirms the address and does not sign anyone in. An account with a password whose address is not confirmed has no session: its right password sends the person to the code page with a new code, its existing sessions and
-remember-me cookie stop resolving, and an OIDC sign-in of such an account starts no session. A code lives 15 minutes and takes 5 attempts; an account gets at most 10 new codes per 24 hours (kind `:confirm_code_account` of
-`Identity.LoginFailure`), besides the request limit `:token_request_account` (3 per 15 minutes per address) that the code, the link and the new-code requests share. Accounts created through an identity provider (no password) are not changed by this step.
+remember-me cookie stop resolving, and an OIDC sign-in of such an account starts no session. A code lives 15 minutes and takes 5 attempts; an account takes at most 50 code compares per 24 hours (kind `:confirm_code_account` of
+`Identity.LoginFailure`), besides the request limit `:token_request_account` (3 per 15 minutes per address) that the code, the link and the new-code requests share. The link is never counted. Accounts created through an identity provider (no password) are not changed by this step.
 
 What the people of an existing deployment meet:
 
 - (a) A person who registered with a password and never confirmed the address is signed out at the deploy and meets the code page at the next sign-in; the mail that code arrives in must be deliverable.
 - (b) This needs working mail delivery in production: an app that cannot send mail cannot confirm anyone. Delivery is configured through the Delivery adapter of the app (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: ...`; see step B12 for the development sink and the production check). No delivery provider was tested for this step.
 - (c) Accounts created through an identity provider are not changed by this step.
+- (d) An API key authenticates by the key itself: a key an account created keeps working whether or not the account's address is confirmed, and an administrator revokes a key on the account's API-key settings page (`Samen.Web.Settings.ApiKeysLive`).
 
 - Routes: `samen_auth_routes/1` mounts `GET /verify/code`, `POST /verify/code` and `POST /verify/code/resend`. An app that mounts the auth routes by hand adds them before `live("/verify/:token", ...)`
   (otherwise `code` is read as a token), with `private: %{samen_mount: mount, samen_login_path: "/login", samen_totp_path: "/2fa", samen_code_path: "/verify/code"}`, and gives the `POST /signup` and `POST /login` routes the same `samen_code_path`.
   The mount's labels gain `confirm_code_path` (`"#{verify_path}/code"`).
 - Mail: an app with its own sign-up controller sends the code with the link: `Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: ..., raw_token: ..., code: ...)`; `Samen.Identity.Register.register/3` returns the code as
-  `raw_confirm_code` next to `raw_verify_token`. Both come from the one mint `Samen.Identity.Confirm.mint/3`. `Samen.Identity.Confirm.resend/3` needs `:login_failure` (the host's `Identity.LoginFailure`) in its mods, and answers `{:ok, :capped}` past the per-account cap.
+  `raw_confirm_code` next to `raw_verify_token`. Both come from the one mint `Samen.Identity.Confirm.mint/3`.
 - Tests that register an account and then sign in, or hold a session for it, now meet the code page or a signed-out answer: confirm the account first (`Samen.Identity.Confirm.consume(result.raw_verify_token, mods)`). Tests that expected
   `?registered=1` after sign-up expect a redirect to `/verify/code`. A test that counts `AuthToken` rows after a registration or a resend expects two (the link and the code).
 - `Samen.Identity.LoginFailure` accepts the key kinds `:confirm_code` and `:confirm_code_account`, and the `AuthToken` context `:confirm_code`: both are text columns, so no migration; regenerate `schema.dict.json`

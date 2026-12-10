@@ -47,9 +47,9 @@ defmodule Samen.Identity.Confirm do
   @email_verify_ttl_seconds 7 * 24 * 60 * 60
   @code_ttl_seconds 15 * 60
   @max_code_attempts 5
-  # At most this many new code rows per credential per window (the sign-up's first row is free).
-  @account_mint_limit 10
-  @account_mint_window_seconds 24 * 60 * 60
+  # At most this many code compares per account (the credential id the marker names) per window.
+  @account_compare_limit 50
+  @account_compare_window_seconds 24 * 60 * 60
   @fingerprint_bytes 8
 
   require Ash.Expr
@@ -90,18 +90,6 @@ defmodule Samen.Identity.Confirm do
   @spec random_fingerprint() :: String.t()
   def random_fingerprint, do: :crypto.strong_rand_bytes(@fingerprint_bytes) |> Base.encode16(case: :lower)
 
-  @doc """
-  Spend one new-code mint of `key` (a credential id, or a decoy marker's id) from its durable per-24-hours budget:
-  `:ok` while at most #{@account_mint_limit} were spent in the window, `:capped` after. Every call counts, so a capped
-  caller cannot reset it. The count is one atomic upsert (`Samen.Identity.LoginFailure`, kind `:confirm_code_account`).
-  """
-  @spec spend_mint(map(), String.t()) :: :ok | :capped
-  def spend_mint(%{login_failure: login_failure}, key) when is_binary(key) do
-    if LoginFailure.bump!(login_failure, :confirm_code_account, key, @account_mint_window_seconds) <= @account_mint_limit,
-      do: :ok,
-      else: :capped
-  end
-
   @doc "How long a confirmation code stays usable, in seconds."
   @spec code_ttl_seconds() :: pos_integer()
   def code_ttl_seconds, do: @code_ttl_seconds
@@ -125,37 +113,24 @@ defmodule Samen.Identity.Confirm do
   end
 
   @doc """
-  Mint + dispatch a fresh `:email_verify` link and `:confirm_code` row for `email`. At most #{10} mints per credential per
-  24 hours (`spend_mint/2`); past that `{:ok, :capped}` is answered, nothing is minted or mailed and the live pair
-  stays usable. `opts`: `:spent_key` — the key the caller already spent. Uniform response
+  Mint + dispatch a fresh `:email_verify` link and `:confirm_code` row for `email`. Uniform response
   regardless of whether the account exists or is already verified (no
   account-existence oracle, mirroring A1's duplicate-email discipline):
   `{:ok, :sent}` in both of those cases too. A resend that was sent makes the credential's unused verify tokens
-  minted in an earlier second unusable (`Samen.Auth.TokenConsume.revoke_unused/4`). Returns `{:error, reason}` ONLY
-  when a token WAS minted for a real unverified account but the Delivery
+  and codes minted in the same or an earlier second unusable (`Samen.Auth.TokenConsume.revoke_unused/4`). Returns
+  `{:error, reason}` ONLY when a token WAS minted for a real unverified account but the Delivery
   chokepoint itself is honestly blocked/failed — surfaced so a caller can
   show an operator-facing signal rather than a silently false `:sent`.
   """
-  @spec resend(String.t(), mods, keyword()) :: {:ok, :sent | :capped} | {:error, term()}
-  def resend(email, %{} = mods, opts \\ []) when is_binary(email) do
+  @spec resend(String.t(), mods) :: {:ok, :sent} | {:error, term()}
+  def resend(email, %{} = mods) when is_binary(email) do
     with {:ok, bidx} <- BlindIndex.compute(email) do
       case find_unverified_credential(mods, bidx) do
-        [credential] ->
-          case mint_budget(mods, credential.id, Keyword.get(opts, :spent_key)) do
-            :ok -> mint_and_dispatch(mods, credential, bidx)
-            :capped -> {:ok, :capped}
-          end
-
-        [] ->
-          {:ok, :sent}
+        [credential] -> mint_and_dispatch(mods, credential, bidx)
+        [] -> {:ok, :sent}
       end
     end
   end
-
-  # A caller that already spent the credential's own budget (the code page, under the marker's key) passes
-  # `spent_key:`; the budget is then not spent twice for the same credential.
-  defp mint_budget(_mods, credential_id, credential_id), do: :ok
-  defp mint_budget(mods, credential_id, _spent_key), do: spend_mint(mods, credential_id)
 
   @doc """
   Consume a raw `:email_verify` token (`GET /verify/:token`): atomic
@@ -177,7 +152,10 @@ defmodule Samen.Identity.Confirm do
 
   @doc """
   Consume the six-digit code a person typed for `credential_id`: `{:ok, credential}` when it is the right code of one
-  of the credential's live code rows, after counting the attempt (see the moduledoc).
+  of the credential's live code rows, after counting the attempt (see the moduledoc). Every call also counts against
+  the account's durable budget of #{50} compares per 24 hours (`Samen.Identity.LoginFailure`, kind
+  `:confirm_code_account`, keyed by `credential_id`); once that is spent nothing is compared, for the rest of the
+  window, whatever is typed. The link (`consume/2`) is not counted.
 
     * `{:error, :invalid_code}` — the code was compared and is wrong;
     * `{:error, :locked}` — nothing was compared: the credential has no live code row (none minted, used, revoked or
@@ -191,6 +169,17 @@ defmodule Samen.Identity.Confirm do
       when is_binary(credential_id) and is_binary(code) do
     candidate = TokenMint.code_digest(credential_id, normalize_code(code))
 
+    if LoginFailure.bump!(login_failure, :confirm_code_account, credential_id, @account_compare_window_seconds) >
+         @account_compare_limit do
+      # the account's compares for this window are spent: nothing is looked up or compared
+      _ = :crypto.hash_equals(candidate, candidate)
+      {:error, :locked}
+    else
+      compare_live_rows(credential_id, candidate, mods)
+    end
+  end
+
+  defp compare_live_rows(credential_id, candidate, %{login_failure: login_failure} = mods) do
     case live_code_rows(mods, credential_id) do
       [] ->
         _ = LoginFailure.bump!(login_failure, :confirm_code, credential_id, @code_ttl_seconds)

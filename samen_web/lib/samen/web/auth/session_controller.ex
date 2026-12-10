@@ -244,7 +244,7 @@ defmodule Samen.Web.Auth.SessionController do
   # when that limit holds the live code stays valid and the page says to use the latest mail.
   defp start_confirmation(conn, mount, credential, email, remember?, return_to) do
     flag =
-      case ConfirmCode.request(mount, email, credential.id) do
+      case ConfirmCode.request(mount, email) do
         :throttled -> "?throttled=1"
         :sent -> ""
       end

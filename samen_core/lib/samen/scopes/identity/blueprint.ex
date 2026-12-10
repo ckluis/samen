@@ -1790,7 +1790,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
             public?: false,
             allow_nil?: false,
             constraints: [one_of: [:email_bidx, :credential, :confirm_code, :confirm_code_account]],
-            description: "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (new codes minted for one account); required."
+            description: "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (code compares for one account); required."
           )
 
           # The non-reversible bidx OR a credential id (as a string) — never PII.

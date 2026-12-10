@@ -133,35 +133,24 @@ defmodule Samen.Web.Auth.ConfirmCode do
 
   @doc """
   Ask for a new code and link for `email`: `:throttled` when the address is over its `:token_request_account` limit
-  (the limiter keys on the supplied address whether or not it has an account) or, when a `key` is given (a marker's
-  `cid`: a credential id, or a decoy's id), when that key has spent its durable budget of new codes
-  (`Samen.Identity.Confirm.spend_mint/2`, 10 per 24 hours); otherwise `:sent`, for a known, an unknown and an
-  already-confirmed address alike. Without a key (`POST /verify/resend`) a credential over its own budget is also
-  answered `:sent`, so the answer tells nothing about the address. A failure of the mail dispatch is reported by name
-  and never changes the answer.
+  (the limiter keys on the supplied address whether or not it has an account), otherwise `:sent`, for a known, an
+  unknown and an already-confirmed address alike. A failure of the mail dispatch is reported by name and never
+  changes the answer. No account counter is touched: the limit on guessing is on compares
+  (`Samen.Identity.Confirm.consume_code/3`), not on mails.
   """
-  @spec request(Mount.t(), String.t(), String.t() | nil) :: :sent | :throttled
-  def request(%Mount{} = mount, email, key \\ nil) when is_binary(email) do
-    with :ok <- rate_limit(email),
-         :ok <- spend(mount, key) do
-      case safely(fn -> Confirm.resend(email, mods(mount), spent_key: key) end) do
-        {:ok, :sent} -> :sent
-        {:ok, :capped} -> if key, do: :throttled, else: :sent
-        {:error, reason} ->
-          Failure.report_write(:verify_mail_dispatch, nil, reason)
-          :sent
-      end
-    else
-      {:error, :rate_limited} -> :throttled
-    end
-  end
+  @spec request(Mount.t(), String.t()) :: :sent | :throttled
+  def request(%Mount{} = mount, email) when is_binary(email) do
+    case rate_limit(email) do
+      {:error, :rate_limited} ->
+        :throttled
 
-  defp spend(_mount, nil), do: :ok
+      :ok ->
+        case safely(fn -> Confirm.resend(email, mods(mount)) end) do
+          {:ok, :sent} -> :ok
+          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
+        end
 
-  defp spend(mount, key) do
-    case Confirm.spend_mint(mods(mount), key) do
-      :ok -> :ok
-      :capped -> {:error, :rate_limited}
+        :sent
     end
   end
 
