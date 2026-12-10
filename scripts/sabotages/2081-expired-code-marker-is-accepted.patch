@@ -1,0 +1,19 @@
+# SABOTAGE: A confirm-code marker is honoured after its lifetime ended.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: an expired marker is no marker; a live one beside it works (positive control)
+diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
+index fda13399..b8f32ab7 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code.ex
+@@ -92,7 +92,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
+       %{cid: cid, email: email, exp: exp, tries: tries, remember: remember, return_to: return_to} = marker
+       when is_binary(cid) and is_binary(email) and is_integer(exp) and is_integer(tries) and tries >= 0 and
+              is_boolean(remember) and (is_binary(return_to) or is_nil(return_to)) ->
+-        if exp > now(), do: {:ok, marker}, else: :none
++        {:ok, marker}
+ 
+       _ ->
+         :none

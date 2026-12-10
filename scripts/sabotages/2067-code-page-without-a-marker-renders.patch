@@ -1,0 +1,19 @@
+# SABOTAGE: The code page renders for a browser that has no marker instead of sending it to sign in.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: without one the code page and its forms send to the sign-in page
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index cb4ee844..bed085cd 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+         {:ok, assign(socket, email: marker.email, notice: nil, error: nil)}
+ 
+       :none ->
+-        {:ok, redirect(socket, to: Mount.label(socket.assigns.samen_mount, :login_path, "/login"))}
++        {:ok, assign(socket, email: "", notice: nil, error: nil)}
+     end
+   end
+ 

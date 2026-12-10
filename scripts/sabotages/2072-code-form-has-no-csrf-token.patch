@@ -1,0 +1,18 @@
+# SABOTAGE: The code form carries no CSRF token field.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the code page names the typed address and carries a numeric one-time-code field, a CSRF-token form, a new code and a way back
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index cb4ee844..ecd1fa7d 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -79,7 +79,6 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+         <p :if={@error} id="confirm-code-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
+ 
+         <form id="confirm-code-form" action={code_action(@samen_mount)} method="post">
+-          <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+           <label for="confirm-code" style="display:block;margin-bottom:6px">6-digit code</label>
+           <input
+             id="confirm-code"

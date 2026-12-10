@@ -1,0 +1,19 @@
+# SABOTAGE: The OIDC leg starts a session for a credential whose address is not confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_paths_test.exs
+# MUST_FAIL: an account the IdP leg provisioned without a verified email gets no session until it is confirmed
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index 28cec01d..35dce089 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Web.Auth.OidcController do
+       # gets no session here either (it confirms with the code or the link, then signs in).
+       %{confirmed?: true, enrolled?: true} -> step_up(conn, mount, credential_id)
+       %{confirmed?: true} -> finish_login(conn, credential_id)
+-      _ -> redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
++      _ -> finish_login(conn, credential_id)
+     end
+   end
+ 

@@ -1,0 +1,18 @@
+# SABOTAGE: Starting a signed-in session leaves the confirm-code marker in the session.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: a sign-in drops the marker (start_signed_in_session)
+diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
+index 32452c55..fa74acd5 100644
+--- a/samen_web/lib/samen/web/auth.ex
++++ b/samen_web/lib/samen/web/auth.ex
+@@ -125,7 +125,6 @@ defmodule Samen.Web.Auth do
+     # (the legacy key is read first), and another person's choice of organisation is not theirs.
+     |> clear_current_user()
+     |> delete_session(Samen.Web.CurrentOrg.session_key())
+-    |> delete_session(@confirm_pending_key)
+     |> put_session_token(raw_token)
+   end
+ 

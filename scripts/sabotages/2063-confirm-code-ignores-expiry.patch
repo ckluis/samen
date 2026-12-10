@@ -1,0 +1,19 @@
+# SABOTAGE: A confirmation code row stays usable after its expiry time.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: an expired code is refused; the same code before its time was accepted (positive control)
+diff --git a/samen_core/lib/samen/auth/token_consume.ex b/samen_core/lib/samen/auth/token_consume.ex
+index 9b85f05c..ef90bc11 100644
+--- a/samen_core/lib/samen/auth/token_consume.ex
++++ b/samen_core/lib/samen/auth/token_consume.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Auth.TokenConsume do
+           Ash.Query.filter(auth_token_mod, token_digest == ^digest and context == ^context and is_nil(consumed_at) and expires_at > ^now)
+ 
+         {:credential, credential_id} ->
+-          Ash.Query.filter(auth_token_mod, credential_id == ^credential_id and context == ^context and is_nil(consumed_at) and expires_at > ^now)
++          Ash.Query.filter(auth_token_mod, credential_id == ^credential_id and context == ^context and is_nil(consumed_at))
+       end
+ 
+     query
