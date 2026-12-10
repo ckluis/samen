@@ -4,12 +4,12 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   gets no session through it, or the path itself proves the address.
 
     * password sign-in — the code page, no session (`confirm_code_flow_test.exs` carries the full set);
-    * OIDC — an existing unconfirmed account is not linked to an IdP identity and gets no session; an account the
-      IdP leg provisioned without a verified email claim gets none until it is confirmed;
+    * OIDC — an existing unconfirmed account is not linked to an IdP identity and gets no session; a claim without a
+      verified email provisions no account;
     * remember-me — the cookie is written only where a session is, and an unconfirmed sign-in has none;
     * invitation — accepting writes a credential that is confirmed by the invitation itself and starts no session; an
       existing unconfirmed credential that accepts stays unconfirmed and signs in through the code page;
-    * password reset — starts no session; the next sign-in of an unconfirmed account goes through the code page;
+    * password reset — starts no session; it confirms the address, so the next sign-in goes straight in;
     * API tokens — minting one needs a signed-in session, which an unconfirmed account does not have (no test of its
       own: there is no unauthenticated mint path);
     * the code page's forms are CSRF-protected.
@@ -216,15 +216,15 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert page =~ "Confirm your email address first: sign in with your password and enter the code we send you."
     end
 
-    test "an account with no password that the IdP leg provisioned without a verified email signs in as before" do
+    test "an IdP claim without a verified email provisions nothing and starts no session" do
       email = unique_email()
       before = sessions()
 
       conn = run_callback(claims(email, false), true)
-      assert is_binary(get_session(conn, Auth.session_token_key()))
-      assert sessions() == before + 1
-      assert is_nil(credential_for(email).verified_at)
-      assert is_nil(Ash.get!(Op.Credential, credential_for(email).id, authorize?: false).password_hash)
+      assert location(conn) == "/login?error=email_unverified"
+      assert is_nil(get_session(conn, Auth.session_token_key()))
+      assert sessions() == before
+      assert is_nil(credential_for(email))
     end
   end
 
@@ -284,7 +284,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   end
 
   describe "password reset" do
-    test "resetting the password of an unconfirmed account starts no session; the next sign-in goes through the code page" do
+    test "resetting the password of an unconfirmed account starts no session and confirms the address; the next sign-in goes straight in" do
       account = register!()
       {:ok, bidx} = BlindIndex.compute(account.email)
       {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
@@ -294,10 +294,9 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert location(done) == "/reset/#{raw}?reset=1"
       assert is_nil(get_session(done, Auth.session_token_key()))
       assert sessions() == before
+      refute is_nil(credential_for(account.email).verified_at)
 
-      logged = login(client(), account.email, "a brand new password 123")
-      assert location(logged) == "/verify/code"
-      assert sessions() == before
+      assert location(login(client(), account.email, "a brand new password 123")) == "/home"
 
       # positive control: a confirmed account that resets signs in directly with the new password
       confirmed = confirmed!()

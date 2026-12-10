@@ -40,6 +40,7 @@ defmodule Samen.Identity.Reset do
   alias Samen.Auth.TokenConsume
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
+  alias Samen.Identity.Confirm
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -53,6 +54,7 @@ defmodule Samen.Identity.Reset do
           required(:session) => module(),
           required(:repo) => module(),
           optional(:user) => module(),
+          optional(:user_identity) => module(),
           optional(:on_sessions_revoked) => ([String.t()] -> any())
         }
 
@@ -145,22 +147,35 @@ defmodule Samen.Identity.Reset do
     with [credential] <-
            mods.credential
            |> Ash.Query.filter(id == ^auth_token.credential_id)
-           |> Ash.Query.ensure_selected([:id])
+           |> Ash.Query.ensure_selected([:id, :verified_at])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
 
-      credential
-      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:password_hash, hash)
-      |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
-      |> Ash.update()
-      |> case do
+      # The reset mail proved the mailbox: an unconfirmed address is confirmed in the same transaction as the new
+      # password, through the one confirm write (`Confirm.verify_credential/2`, which also removes the identities and
+      # sessions bound while the address was not proved).
+      result =
+        mods.repo.transaction(fn ->
+          with {:ok, updated} <-
+                 credential
+                 |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+                 |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+                 |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+                 |> Ash.update(),
+               {:ok, updated} <- confirm_if_unconfirmed(mods, credential, updated) do
+            updated
+          else
+            {:error, reason} -> mods.repo.rollback(reason)
+          end
+        end)
+
+      case result do
         {:ok, updated} ->
           # c3 — revoke EVERY session, including the one that requested the
           # reset (the user re-authenticates).
           digests = SessionRevoke.live_token_digests(mods.session, credential.id)
           :ok = SessionRevoke.revoke_all(mods.session, credential.id)
-          notify_sessions_revoked(mods, digests)
+          SessionRevoke.notify_revoked(mods, digests)
 
           Audit.auth_event(mods.repo,
             event: "password_reset",
@@ -180,6 +195,9 @@ defmodule Samen.Identity.Reset do
     end
   end
 
+  defp confirm_if_unconfirmed(mods, %{verified_at: nil, id: id}, _updated), do: Confirm.verify_credential(mods, id)
+  defp confirm_if_unconfirmed(_mods, _credential, updated), do: {:ok, updated}
+
   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
   # write above. `mods[:user]` is OPTIONAL (see moduledoc): absent means "no
   # notify seam wired for this caller," a quiet no-op, never an error.
@@ -193,23 +211,4 @@ defmodule Samen.Identity.Reset do
   end
 
   defp notify_reset(_mods, _credential_id), do: :ok
-
-  # Optional host seam: `mods[:on_sessions_revoked]` (a 1-arity fun over the revoked sessions'
-  # token digests) lets the web layer disconnect the LiveView sockets those sessions hold
-  # open — the row is revoked for new requests either way. Best-effort: never fails a reset.
-  defp notify_sessions_revoked(mods, digests) do
-    case Map.get(mods, :on_sessions_revoked) do
-      fun when is_function(fun, 1) ->
-        try do
-          fun.(digests)
-        rescue
-          e ->
-            Samen.Observability.Failure.report_write(:reset_notify_sessions_revoked, nil, e)
-            :ok
-        end
-
-      _ ->
-        :ok
-    end
-  end
 end

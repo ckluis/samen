@@ -39,6 +39,7 @@ defmodule Samen.Identity.Confirm do
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
   alias Samen.Identity.LoginFailure
+  alias Samen.Identity.OidcLink
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -59,7 +60,10 @@ defmodule Samen.Identity.Confirm do
           required(:auth_token) => module(),
           required(:repo) => module(),
           optional(:user) => module(),
-          optional(:login_failure) => module()
+          optional(:login_failure) => module(),
+          optional(:user_identity) => module(),
+          optional(:session) => module(),
+          optional(:on_sessions_revoked) => ([String.t()] -> any())
         }
 
   @doc """
@@ -285,43 +289,62 @@ defmodule Samen.Identity.Confirm do
     end
   end
 
-  defp mark_verified(mods, auth_token) do
-    with [credential] <-
-           mods.credential
-           |> Ash.Query.filter(id == ^auth_token.credential_id)
-           |> Ash.Query.ensure_selected([:id, :verified_at])
-           |> Ash.read!(authorize?: false) do
-      now = DateTime.utc_now()
+  defp mark_verified(mods, auth_token), do: verify_credential(mods, auth_token.credential_id)
 
-      credential
-      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:verified_at, now)
-      |> Ash.update()
-      |> case do
-        {:ok, updated} ->
-          Audit.auth_event(mods.repo,
-            event: "email_verified",
-            subject_id: credential.id,
-            actor_id: credential.id
-          )
+  @doc """
+  Prove the address of `credential_id` (the one `verified_at` write: the confirm link, the confirm code and a completed
+  password reset all end here). When `verified_at` was empty, every identity bound to the credential before this moment
+  is removed and its sessions are revoked in the same transaction (`Samen.Identity.OidcLink.remove_identities/2`, which
+  reads `mods[:user_identity]` and `mods[:session]`); a credential whose address was already confirmed loses nothing.
+  The link and the code the person did not use die with the confirmation.
+  """
+  @spec verify_credential(map(), String.t()) :: {:ok, term()} | {:error, term()}
+  def verify_credential(mods, credential_id) when is_binary(credential_id) do
+    result =
+      mods.repo.transaction(fn ->
+        with [credential] <-
+               mods.credential
+               |> Ash.Query.filter(id == ^credential_id)
+               |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash])
+               |> Ash.read!(authorize?: false),
+             {:ok, updated} <-
+               credential
+               |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+               |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now())
+               |> Ash.update(),
+             {:ok, _removed} <- retire_identities(mods, credential) do
+          updated
+        else
+          [] -> mods.repo.rollback(:invalid_token)
+          {:error, reason} -> mods.repo.rollback(reason)
+        end
+      end)
 
-          # The link and the code the person did not use die with the confirmation.
-          case TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:email_verify, :confirm_code]) do
-            {:ok, _count} -> :ok
-            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
-          end
+    case result do
+      {:ok, updated} ->
+        Audit.auth_event(mods.repo,
+          event: "email_verified",
+          subject_id: credential_id,
+          actor_id: credential_id
+        )
 
-          notify_verified(mods, credential.id)
+        case TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_verify, :confirm_code]) do
+          {:ok, _count} -> :ok
+          {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+        end
 
-          {:ok, updated}
+        notify_verified(mods, credential_id)
 
-        {:error, reason} ->
-          {:error, reason}
-      end
-    else
-      [] -> {:error, :invalid_token}
+        {:ok, updated}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
+
+  # Identities bound while the address was not proved die with the proof; one bound after it is never here.
+  defp retire_identities(mods, %{verified_at: nil, id: id}), do: OidcLink.remove_identities(mods, id)
+  defp retire_identities(_mods, _credential), do: {:ok, 0}
 
   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
   # write above. `mods[:user]` is OPTIONAL (see moduledoc): absent means "no

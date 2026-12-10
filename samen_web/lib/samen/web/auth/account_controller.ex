@@ -300,6 +300,7 @@ defmodule Samen.Web.Auth.AccountController do
       auth_token: Mount.resource(mount, AuthToken),
       session: Mount.resource(mount, Session),
       user: Mount.resource(mount, User),
+      user_identity: Mount.resource(mount, UserIdentity),
       repo: mount.repo
     }
   end

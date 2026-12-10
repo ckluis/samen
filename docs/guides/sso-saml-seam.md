@@ -19,7 +19,9 @@ The optional OIDC module (ADR-035 §5 A6):
   host passes `oidc:` to `samen_auth_routes/1`. No `oidc:` → no routes.
 - `Samen.Identity.OidcLink` (samen_core) — the host-agnostic, pure-`ash`
   link/provision transaction: returning-SSO resolve, link-to-existing (bidx match,
-  ADR-035 §4.1), or JIT provision (`signup: true`). The IdP email is **vaulted at
+  ADR-035 §4.1), or JIT provision (`signup: true`); both need an email the IdP
+  verified (`email_verified`), and a claim without one provisions nothing
+  (`/login?error=email_unverified`). The IdP email is **vaulted at
   write** on the `User`; it is never persisted on the `UserIdentity` link row.
 - `Identity.UserIdentity` (samen_core blueprint) — the org-less SSO link:
   `(provider, provider_uid)` → `Credential`, unique on `(provider, provider_uid)`.
@@ -48,6 +50,16 @@ config :samen_web, Samen.Web.Auth.Oidc,
     ]
   }
 ```
+
+Provider options: `signup: true` lets a verified, unknown email provision an account;
+`trust_email: true` (default `false`) makes an absent or null `email_verified` claim count as
+verified (an explicit `false` stays unverified). Set `trust_email: true` only for a provider
+that is a directory the operator controls and whose addresses the operator controls (a company
+directory that never sends `email_verified`); a public provider keeps the default.
+
+An account an identity provider created with no confirmed address keeps signing in through its
+identity until the address is proved by mail (the confirm link or code, or a password reset);
+then the identities bound before that moment are removed and their sessions revoked.
 
 For a **live** Google sign-in the host also adds assent's optional runtime deps to
 its own `mix.exs` — an HTTP client and JWT verifier: `{:req, "~> 0.4"}` and

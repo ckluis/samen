@@ -11,6 +11,21 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: an identity provider's unverified email holds no address
+
+An identity provider's sign-in provisions an account only when the provider confirmed the email address (`email_verified` is `true` or `"true"`). A claim that is `false`, `"false"`, null or absent provisions nothing: no organisation, user,
+credential, membership or identity is written, and the browser goes to `/login?error=email_unverified`, which says "Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator."
+
+- A provider entry takes `trust_email: true` (default `false`) for a directory the operator controls that never sends `email_verified`: its absent or null claim counts as verified, for linking and for provisioning alike; an explicit `false`
+  stays unverified. One decision, `Samen.Identity.OidcLink`, serves both.
+- An account an identity provider created with no confirmed address keeps signing in through its identity until the address is proved by mail. When it is proved (`Samen.Identity.Confirm.verify_credential/2`: the link, the code, and a
+  completed password reset all end there), every identity bound to the account before that moment is removed and its sessions are revoked, in the same transaction. After the link on an account with no password the confirm page says
+  "You have no sign-in method yet: set a password with "Forgot password", or sign in with a verified identity provider." A completed password reset also confirms the address. An identity bound after the address is confirmed, and an
+  account that was already confirmed, lose nothing.
+- `Samen.Identity.Confirm` and `Samen.Identity.Reset` options take `:user_identity` and `:session` (the mount's resources) and the optional `:on_sessions_revoked` hook.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B15.
+
 ### Changed: a new person confirms the email by a six-digit code before the first sign-in
 
 After `POST /signup` the browser goes to `GET /verify/code`, a server-rendered page (plain forms, CSRF tokens, no JavaScript needed) that says "We sent a code to" the address typed in that session, takes the code

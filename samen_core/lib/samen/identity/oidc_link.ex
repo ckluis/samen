@@ -23,26 +23,28 @@ defmodule Samen.Identity.OidcLink do
       that email verified** → create the `UserIdentity` link against THAT
       credential. The email is used ONLY for the bidx equality lookup; no
       plaintext IdP email is persisted. (`:linked`)
-    * **JIT provision** — neither exists AND the provider opted into signup
+    * **JIT provision** — neither exists, the IdP marked the email verified AND the provider opted into signup
       (`signup: true`) → ONE atomic transaction creates `Org` + `Credential`
-      (`password_hash: nil` — passwordless/SSO-only; `verified_at` set ONLY when
-      the IdP marked the email verified, else `nil`) + `User` (email **vaulted at
-      write** via the `pii_attribute` path) + owner `Membership` + the
-      `UserIdentity` link. Without `signup: true` → `{:error, :no_account}`
-      (link-only). (`:provisioned`)
+      (`password_hash: nil` — passwordless/SSO-only; `verified_at` set) + `User` (email **vaulted at write** via the
+      `pii_attribute` path) + owner `Membership` + the `UserIdentity` link. Without `signup: true` →
+      `{:error, :no_account}` (link-only). A claim whose email is not verified provisions nothing:
+      `{:error, :email_unverified}` and no row is written. (`:provisioned`)
 
-  ## Fail-closed email verification (ADR-035 §5 A6 — the takeover control)
+  ## Email verification
 
-  Binding an IdP `sub` to an EXISTING credential on email equality, or marking a
-  provisioned credential verified, is trusted ONLY when the IdP's
-  `email_verified` claim is truthy. An `email_verified: false`/absent claim
-  asserting an address the caller does not control is the canonical
-  unverified-email account-takeover: link-to-existing is REFUSED
-  (`{:error, :email_unverified}` — nothing binds to the victim, no session), and
-  a JIT provision lands an UNVERIFIED credential (`verified_at: nil`, the normal
-  capability-limited path — `Samen.Policy.Verified`, T03). Returning-SSO is keyed
-  on the stable `(provider, provider_uid)` sub (never the email), so it needs no
-  re-check.
+  An address belongs to an account only when the identity provider confirmed it. Linking to an existing credential and
+  provisioning a new one both require a verified email claim: `true` or the string `"true"`. `false` and `"false"`
+  are unverified, and so is a claim that is absent or null. A provider the operator declares `trust_email: true` (a
+  directory the operator controls, which never sends `email_verified`) counts an ABSENT or null claim as verified; an explicit `false`
+  stays unverified. `email_verified?/2` is the one decision; both branches call it. Returning-SSO is keyed on the
+  stable `(provider, provider_uid)` sub (never the email), so it needs no re-check.
+
+  ## Identities bound to an address that is not yet proved
+
+  An account whose address was never confirmed by mail keeps signing in through the identity bound to it until the
+  address is proved (`Samen.Identity.Confirm` link or code, or a completed `Samen.Identity.Reset`). At that moment
+  `remove_identities/2` removes every identity bound to the credential and revokes its sessions, in the same
+  transaction; an identity bound after the address is confirmed is never touched.
 
   ## Unlink lockout guard (ADR-035 §5 A6, §8 red test)
 
@@ -82,39 +84,34 @@ defmodule Samen.Identity.OidcLink do
     * `{:ok, %{status: :signed_in | :linked | :provisioned, credential_id: id}}`.
     * `{:error, :no_account}` — no `UserIdentity`, no email match, and the
       provider did not opt into signup (`signup: false`, the default).
+    * `{:error, :email_unverified}` — the claim's email is not verified; nothing is written or bound.
     * `{:error, :email_unconfirmed}` — the IdP email names an existing account with a password whose address is not
       confirmed yet (`Samen.Identity.Confirm.required?/1`); nothing is bound to it.
     * `{:error, reason}` — a write/transaction failure (the provision
       transaction rolls back the whole set — no orphan org/credential).
 
   `opts`: `:signup` (boolean, default `false`) — whether an unknown IdP email
-  JIT-provisions a fresh account or is refused (link-only).
+  JIT-provisions a fresh account or is refused (link-only); `:trust_email` (boolean, default `false`) — whether an
+  absent `email_verified` claim counts as verified (see "Email verification").
   """
   @spec link_or_provision(claims(), mods(), keyword()) :: {:ok, map()} | {:error, term()}
   def link_or_provision(%{} = claims, %{} = mods, opts \\ []) do
     provider = normalize_provider(Map.fetch!(claims, :provider))
     provider_uid = Map.fetch!(claims, :provider_uid)
-    verified? = email_verified?(claims)
+    verified? = email_verified?(claims, Keyword.get(opts, :trust_email, false))
 
     with {:ok, bidx} <- BlindIndex.compute(Map.fetch!(claims, :email)) do
       case find_user_identity(mods, provider, provider_uid) do
         [ui | _] ->
           # Returning SSO — keyed on the STABLE `(provider, provider_uid)` sub,
-          # NOT the email. The link already exists (and, post-fix, is only ever
-          # created off a VERIFIED email below), so an attacker cannot re-bind an
-          # existing link. Email verification is not re-checked here.
+          # NOT the email. The link exists already, so the email is not re-checked here.
           {:ok, %{status: :signed_in, credential_id: ui.credential_id}}
 
         [] ->
           case find_credential_by_bidx(mods, bidx) do
             [credential | _] ->
-              # SECURITY (ADR-035 §5 A6): link-to-existing binds an IdP `sub` to a
-              # PRE-EXISTING credential on email equality ALONE — so it is safe
-              # ONLY when the IdP actually VERIFIED that email. An unverified /
-              # absent `email_verified` claim is the canonical "Sign in with
-              # Google" account-takeover vector (an attacker asserts a victim's
-              # email it does not control). REFUSE the email-based link — bind
-              # NOTHING to the victim credential, mint no session.
+              # Link-to-existing binds an IdP `sub` to a credential on email equality, so it needs
+              # an email the IdP verified. An unverified claim binds nothing and mints no session.
               cond do
                 not verified? -> {:error, :email_unverified}
                 # An account with a password whose address is not confirmed yet has no session until it is, so
@@ -124,10 +121,11 @@ defmodule Samen.Identity.OidcLink do
               end
 
             [] ->
-              if Keyword.get(opts, :signup, false) do
-                provision(mods, claims, bidx, provider, provider_uid, verified?)
-              else
-                {:error, :no_account}
+              cond do
+                not Keyword.get(opts, :signup, false) -> {:error, :no_account}
+                # a provision holds the address's unique blind index, so it needs an email the IdP verified
+                not verified? -> {:error, :email_unverified}
+                true -> provision(mods, claims, bidx, provider, provider_uid)
               end
           end
       end
@@ -157,6 +155,45 @@ defmodule Samen.Identity.OidcLink do
       _ ->
         {:error, :not_found}
     end
+  end
+
+  @doc """
+  Remove every identity bound to `credential_id` and revoke the credential's sessions, called by the paths that prove
+  an address by mail (`Samen.Identity.Confirm`, `Samen.Identity.Reset`) for a credential whose address was not
+  confirmed before. `mods` carries `:user_identity` and `:session`; without `:user_identity` there is nothing to
+  remove. Returns `{:ok, removed_count}`. Sessions are revoked only when an identity was removed, and the optional
+  `mods[:on_sessions_revoked]` hook is told their token digests (`Samen.Auth.SessionRevoke.notify_revoked/2`).
+  """
+  @spec remove_identities(map(), String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
+  def remove_identities(%{user_identity: user_identity} = mods, credential_id) when is_binary(credential_id) do
+    # authz-scope: per-credential read keyed on the credential whose address was just proved
+    rows = user_identity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+
+    case rows do
+      [] ->
+        {:ok, 0}
+
+      rows ->
+        digests = Samen.Auth.SessionRevoke.live_token_digests(mods.session, credential_id)
+
+        with :ok <- destroy_all(rows),
+             :ok <- Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id) do
+          Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
+          {:ok, length(rows)}
+        end
+    end
+  end
+
+  def remove_identities(_mods, _credential_id), do: {:ok, 0}
+
+  defp destroy_all(rows) do
+    Enum.reduce_while(rows, :ok, fn row, :ok ->
+      case Ash.destroy(row, authorize?: false) do
+        :ok -> {:cont, :ok}
+        {:ok, _} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
   end
 
   # -- lookups -----------------------------------------------------------------
@@ -214,11 +251,11 @@ defmodule Samen.Identity.OidcLink do
     end
   end
 
-  defp provision(mods, claims, bidx, provider, provider_uid, verified?) do
+  defp provision(mods, claims, bidx, provider, provider_uid) do
     result =
       mods.repo.transaction(fn ->
         with {:ok, org} <- create_org(mods, claims),
-             {:ok, credential} <- create_sso_credential(mods, bidx, verified?),
+             {:ok, credential} <- create_sso_credential(mods, bidx),
              {:ok, user} <- create_user(mods, org, credential, claims),
              {:ok, _membership} <- create_owner_membership(mods, org, user),
              {:ok, _ui} <- create_user_identity(mods, credential.id, provider, provider_uid) do
@@ -241,16 +278,11 @@ defmodule Samen.Identity.OidcLink do
   end
 
   # SSO-only credential: `password_hash: nil` (passwordless — password sign-in
-  # simply fails for it, ADR-035 §5 A6/§4.4). `verified_at` is set ONLY when the
-  # IdP actually VERIFIED the email (`verified?`); an unverified IdP email must
-  # NOT auto-verify the account (SECURITY — else an attacker's `email_verified:
-  # false` signup would land a pre-verified credential). An unverified SSO signup
-  # follows the normal unverified path (capability-limited per `Samen.Policy.Verified`,
-  # T03) until it confirms through the standard A2 email-verify loop.
-  # `email_bidx`/`verified_at` are private credential-class columns →
-  # `force_change_attribute` (the Register precedent).
-  defp create_sso_credential(mods, bidx, verified?) do
-    verified_at = if verified?, do: DateTime.utc_now(), else: nil
+  # simply fails for it, ADR-035 §5 A6/§4.4). It is provisioned only off a
+  # verified IdP email, so `verified_at` is set. `email_bidx`/`verified_at` are
+  # private credential-class columns → `force_change_attribute` (the Register precedent).
+  defp create_sso_credential(mods, bidx) do
+    verified_at = DateTime.utc_now()
 
     mods.credential
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
@@ -310,16 +342,16 @@ defmodule Samen.Identity.OidcLink do
   defp normalize_provider(p) when is_atom(p), do: p
   defp normalize_provider(p) when is_binary(p), do: String.to_existing_atom(p)
 
-  # SECURITY (ADR-035 §5 A6): fail-CLOSED email-verification. ONLY a truthy
-  # `email_verified` claim — the OIDC boolean `true`, or the string `"true"` some
-  # providers emit — counts as verified. `false`, `"false"`, `nil`, and an absent
-  # claim ALL mean UNVERIFIED. This is the single control that stops the
-  # unverified-email account-takeover: an attacker's `email_verified: false`
-  # asserting a victim's address can never link to, or auto-verify, an account.
-  defp email_verified?(%{} = claims) do
-    case Map.get(claims, :email_verified) do
-      true -> true
-      "true" -> true
+  # The one email-verification decision. A truthy `email_verified` claim — the OIDC boolean `true`, or the string
+  # `"true"` some providers emit — is verified. `false`, `"false"` and `nil` are unverified; an ABSENT claim is
+  # unverified unless the provider is declared `trust_email: true`.
+  defp email_verified?(%{} = claims, trust_email?) do
+    case Map.fetch(claims, :email_verified) do
+      {:ok, true} -> true
+      {:ok, "true"} -> true
+      # not asserted (an absent claim, or one the provider left null)
+      {:ok, nil} -> trust_email? == true
+      :error -> trust_email? == true
       _ -> false
     end
   end

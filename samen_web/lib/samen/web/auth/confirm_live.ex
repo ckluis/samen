@@ -44,12 +44,17 @@ defmodule Samen.Web.Auth.ConfirmLive do
   @impl true
   def mount(%{"verified" => "1"}, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
-    {:ok, assign(socket, verified?: true, error: nil)}
+    {:ok, assign(socket, verified?: true, no_sign_in?: false, error: nil)}
+  end
+
+  def mount(%{"verified" => "no_sign_in"}, session, socket) do
+    socket = Samen.Web.Live.assign_mount(socket, session)
+    {:ok, assign(socket, verified?: true, no_sign_in?: true, error: nil)}
   end
 
   def mount(%{"error" => code}, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
-    {:ok, assign(socket, verified?: false, error: consume_error_code(code))}
+    {:ok, assign(socket, verified?: false, no_sign_in?: false, error: consume_error_code(code))}
   end
 
   def mount(%{"token" => token}, session, socket) do
@@ -59,7 +64,9 @@ defmodule Samen.Web.Auth.ConfirmLive do
     # The ONE mutating consume, on the dead render only, then redirect to the
     # status flag (see moduledoc "Double-mount guard").
     flag =
-      case Confirm.consume(token, mods(mount)) do
+      case Confirm.consume(token, mods(mount, socket)) do
+        # an account with no password has no way to sign in once its identities are gone: the page says so
+        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
         {:ok, _} -> "verified=1"
         {:error, :invalid_token} -> "error=invalid_token"
       end
@@ -73,7 +80,7 @@ defmodule Samen.Web.Auth.ConfirmLive do
 
   defp verify_action(%Mount{} = mount, token), do: "#{Mount.label(mount, :verify_path, "/verify")}/#{token}"
 
-  defp mods(%Mount{} = mount) do
+  defp mods(%Mount{} = mount, socket) do
     %{
       credential: Mount.resource(mount, Credential),
       auth_token: Mount.resource(mount, AuthToken),
@@ -81,6 +88,9 @@ defmodule Samen.Web.Auth.ConfirmLive do
       # `mods[:user]`): wires the real `GET /verify/:token` surface to the
       # welcome notification, in addition to the existing `email_verified` audit.
       user: Mount.resource(mount, User),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
+      on_sessions_revoked: &Samen.Web.Auth.SessionSockets.disconnect(socket.endpoint, &1),
       repo: mount.repo
     }
   end
@@ -95,6 +105,9 @@ defmodule Samen.Web.Auth.ConfirmLive do
         <h2 :if={@verified?} id="confirm-ok" style="margin:0 0 4px">Email verified</h2>
         <p :if={@verified?} style="margin:0;color:var(--muted)">
           Your email address is confirmed — you're all set.
+        </p>
+        <p :if={@verified? and @no_sign_in?} id="confirm-no-sign-in" style="margin:12px 0 0">
+          You have no sign-in method yet: set a password with "Forgot password", or sign in with a verified identity provider.
         </p>
 
         <h2 :if={not @verified?} id="confirm-error-title" style="margin:0 0 4px">

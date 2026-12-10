@@ -74,7 +74,10 @@ defmodule Samen.Web.Auth.OidcController do
 
     with {:ok, claims} <- Oidc.handle_callback(provider, params, session_params, config),
          {:ok, result} <-
-           OidcLink.link_or_provision(claims, oidc_link_mods(conn), signup: signup?(conn, provider)) do
+           OidcLink.link_or_provision(claims, oidc_link_mods(conn),
+             signup: provider_flag(conn, provider, :signup),
+             trust_email: provider_flag(conn, provider, :trust_email)
+           ) do
       audit_link(conn, result)
 
       conn
@@ -170,15 +173,16 @@ defmodule Samen.Web.Auth.OidcController do
 
   defp oidc_config(conn), do: conn.private[:samen_oidc_config]
 
-  defp signup?(conn, provider) do
+  # A boolean provider option (`signup:`, `trust_email:`), false unless the provider entry sets it.
+  defp provider_flag(conn, provider, option) do
     conn
     |> oidc_config()
-    |> provider_signup(provider)
+    |> provider_option(provider, option)
   end
 
-  defp provider_signup(nil, _provider), do: false
+  defp provider_option(nil, _provider, _option), do: false
 
-  defp provider_signup(config, provider) do
+  defp provider_option(config, provider, option) do
     key = provider_atom(provider)
     providers = config[:providers] || config
 
@@ -191,8 +195,8 @@ defmodule Samen.Web.Auth.OidcController do
 
     case pcfg do
       nil -> false
-      %{} = m -> !!Map.get(m, :signup)
-      kw when is_list(kw) -> !!Keyword.get(kw, :signup)
+      %{} = m -> !!Map.get(m, option)
+      kw when is_list(kw) -> !!Keyword.get(kw, option)
       _ -> false
     end
   end
@@ -241,9 +245,8 @@ defmodule Samen.Web.Auth.OidcController do
   defp error_code(:invalid_state), do: "oidc_state"
   defp error_code(:not_configured), do: "oidc_not_configured"
   defp error_code(:no_account), do: "oidc_no_account"
-  # ADR-035 §5 A6 — an unverified IdP email that matched an existing account was
-  # refused (the takeover control): a generic marker, no account-existence oracle.
-  defp error_code(:email_unverified), do: "oidc_email_unverified"
+  # The IdP did not confirm the email: nothing was linked or provisioned, and the login page says so.
+  defp error_code(:email_unverified), do: "email_unverified"
   # The IdP email names an existing account whose address is not confirmed yet: nothing was linked, no session.
   defp error_code(:email_unconfirmed), do: "oidc_unconfirmed"
   defp error_code(_), do: "oidc_failed"

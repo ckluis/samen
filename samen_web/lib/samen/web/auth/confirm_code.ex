@@ -127,6 +127,8 @@ defmodule Samen.Web.Auth.ConfirmCode do
       credential: Mount.resource(mount, Credential),
       auth_token: Mount.resource(mount, AuthToken),
       login_failure: Mount.resource(mount, LoginFailure),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
   end

@@ -43,6 +43,9 @@ defmodule Samen.Web.Auth.LoginLive do
   defp error_copy("oidc_unconfirmed"),
     do: "Confirm your email address first: sign in with your password and enter the code we send you."
 
+  defp error_copy("email_unverified"),
+    do: "Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator."
+
   defp error_copy(_), do: "Invalid email or password."
 
   defp blank_form, do: to_form(%{}, as: :login)
