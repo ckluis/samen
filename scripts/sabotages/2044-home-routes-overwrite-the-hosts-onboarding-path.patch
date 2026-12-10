@@ -1,0 +1,21 @@
+# SABOTAGE: The option's default overwrites the host's own :onboarding_path label.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: a host's own :onboarding_path label wins over the option's default
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 1c6bcc31..583de4fe 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -1745,8 +1745,8 @@ defmodule Samen.Web.Router do
+       # The host's own `:onboarding_path` label wins over the option's default.
+       labels =
+         Map.merge(
+-          %{onboarding_path: Keyword.get(opts, :onboarding_path, "/onboarding")},
+-          Keyword.get(opts, :labels) || %{}
++          Keyword.get(opts, :labels) || %{},
++          %{onboarding_path: Keyword.get(opts, :onboarding_path, "/onboarding")}
+         )
+ 
+       mount =

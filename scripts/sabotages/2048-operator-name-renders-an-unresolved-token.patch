@@ -1,0 +1,19 @@
+# SABOTAGE: An operator page renders a name that came back unresolved as the vault token itself.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/name_rendering_masking_test.exs
+# MUST_FAIL: Operator.Live.render_name renders no vault token for a name that came back unresolved
+diff --git a/samen_web/lib/samen/web/operator/live.ex b/samen_web/lib/samen/web/operator/live.ex
+index c559e769..5006dabd 100644
+--- a/samen_web/lib/samen/web/operator/live.ex
++++ b/samen_web/lib/samen/web/operator/live.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Web.Operator.Live do
+   def render_name(name) when opaque(name), do: name
+ 
+   def render_name(name) when is_binary(name) or is_struct(name, Samen.Type.FullName) or is_nil(name),
+-    do: Samen.Web.Settings.Profile.name_text(name) || "—"
++    do: if(is_binary(name) and String.starts_with?(name, "vt_"), do: name, else: Samen.Web.Settings.Profile.name_text(name) || "—")
+ 
+   def render_name(other), do: other
+ 

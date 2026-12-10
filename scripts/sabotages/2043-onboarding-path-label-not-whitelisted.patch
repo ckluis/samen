@@ -1,0 +1,20 @@
+# SABOTAGE: A label the code reads off a mount is missing from the label whitelist, so a cold session round 
+#   trip drops it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/label_keys_completeness_test.exs
+# MUST_FAIL: every Mount.label/3 call site's key is in Mount.label_keys/0
+diff --git a/samen_web/lib/samen/web/mount.ex b/samen_web/lib/samen/web/mount.ex
+index 31e21e06..0b278591 100644
+--- a/samen_web/lib/samen/web/mount.ex
++++ b/samen_web/lib/samen/web/mount.ex
+@@ -232,7 +232,7 @@ defmodule Samen.Web.Mount do
+     aggregate_loader otp_app status analytics_ask_resource
+     user_name user_role user_initials
+     chat_path pubsub presence object_cards
+-    default_org_id org_directory tenant_landing onboarding_path impersonate_path seed_command
++    default_org_id org_directory tenant_landing impersonate_path seed_command
+     host_nav_extra identity_namespace
+     flags_namespace flags_path revenue_plan_loader
+     automation_path

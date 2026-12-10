@@ -1,0 +1,19 @@
+# SABOTAGE: The shared name reading returns an unresolved vault token as the name.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/name_rendering_masking_test.exs
+# MUST_FAIL: a resolved name reads as First Last; an unresolved token is no name
+diff --git a/samen_web/lib/samen/web/settings/profile.ex b/samen_web/lib/samen/web/settings/profile.ex
+index e6e05ef8..4bc7ed23 100644
+--- a/samen_web/lib/samen/web/settings/profile.ex
++++ b/samen_web/lib/samen/web/settings/profile.ex
+@@ -129,7 +129,7 @@ defmodule Samen.Web.Settings.Profile do
+ 
+   def name_text(value) when is_binary(value) do
+     cond do
+-      String.starts_with?(value, "vt_") ->
++      false ->
+         nil
+ 
+       match?(<<?{, _::binary>>, value) ->

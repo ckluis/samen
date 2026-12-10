@@ -1,21 +1,22 @@
-# SABOTAGE: In the not-enforcing posture the signed-in person's own organisation outranks an explicit ?org=.
+# SABOTAGE: In the development posture the signed-in person's own organisation outranks an explicit ?org=.
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/current_org_test.exs
 # MUST_FAIL: disarmed: an explicit ?org= still comes first
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
-index 01954201..465c58f2 100644
+index 9a71776e..894a37f9 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -118,8 +118,8 @@ defmodule Samen.Web.CurrentOrg do
+@@ -119,9 +119,9 @@ defmodule Samen.Web.CurrentOrg do
        # 2. The host is in the explicit DISARMED (dev/dogfood) posture → the sanctioned
        #    query-param convenience identity (LOCAL ergonomics: `?org=`/session trusted).
        param_trust_disarmed?(mount) ->
 -        param_org(params) ||
--          principal_org(mount, session) ||
 +        principal_org(mount, session) ||
 +          param_org(params) ||
            session_org(session) ||
+-          principal_org(mount, session) ||
            default_label(mount) ||
            first_listable_org_id(mount)
+ 

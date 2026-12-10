@@ -1,0 +1,20 @@
+# SABOTAGE: The redirect to setup carries no organisation, so the wizard opens whichever organisation 
+#   resolves there.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: names the organisation that needs setup, whichever of the person's two organisations is first
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index bbb33fb5..3fc489d4 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -147,7 +147,7 @@ defmodule Samen.Web.Home.HomeLive do
+ 
+   # The setup wizard, naming the organisation that needs it (URL-encoded), so it opens that one.
+   defp onboarding_path(mount, org_id),
+-    do: "#{Mount.label(mount, :onboarding_path, @default_onboarding_path)}?org=#{URI.encode_www_form(org_id)}"
++    do: "#{Mount.label(mount, :onboarding_path, @default_onboarding_path)}" <> String.slice(org_id, 0, 0)
+ 
+   # Acting again with no URL to patch to (the "Check again" button): the same load a navigation does.
+   @doc false

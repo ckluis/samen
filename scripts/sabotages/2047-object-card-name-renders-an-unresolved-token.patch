@@ -1,0 +1,19 @@
+# SABOTAGE: An object card renders a name that came back unresolved as the vault token itself.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/name_rendering_masking_test.exs
+# MUST_FAIL: FieldValue.full_name renders no vault token for a name that came back unresolved
+diff --git a/samen_web/lib/samen/web/object_ref/field_value.ex b/samen_web/lib/samen/web/object_ref/field_value.ex
+index cd6e0a3f..1aa92c4b 100644
+--- a/samen_web/lib/samen/web/object_ref/field_value.ex
++++ b/samen_web/lib/samen/web/object_ref/field_value.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Web.ObjectRef.FieldValue do
+   def full_name(value, _display_name) when opaque(value), do: value
+ 
+   def full_name(value, display_name) when is_binary(value) or is_struct(value, Samen.Type.FullName) or is_nil(value) do
+-    case Samen.Web.Settings.Profile.name_text(value) do
++    case (if is_binary(value) and String.starts_with?(value, "vt_"), do: value, else: Samen.Web.Settings.Profile.name_text(value)) do
+       nil when is_binary(display_name) -> display_name
+       nil -> "—"
+       text -> text

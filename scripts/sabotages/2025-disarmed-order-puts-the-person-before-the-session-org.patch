@@ -1,21 +1,21 @@
-# SABOTAGE: In the not-enforcing posture the session org is tried before the signed-in person's own 
-#   organisation.
+# SABOTAGE: In the development posture the signed-in person's own organisation is tried before the 
+#   session's.
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/current_org_test.exs
-# MUST_FAIL: disarmed: the person's own organisation comes before the session's
+# MUST_FAIL: the session's organisation comes before the person's own
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
-index 01954201..3a76ae19 100644
+index 9a71776e..1e5907fa 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -119,8 +119,8 @@ defmodule Samen.Web.CurrentOrg do
+@@ -120,8 +120,8 @@ defmodule Samen.Web.CurrentOrg do
        #    query-param convenience identity (LOCAL ergonomics: `?org=`/session trusted).
        param_trust_disarmed?(mount) ->
          param_org(params) ||
--          principal_org(mount, session) ||
-           session_org(session) ||
-+          principal_org(mount, session) ||
+-          session_org(session) ||
+           principal_org(mount, session) ||
++          session_org(session) ||
            default_label(mount) ||
            first_listable_org_id(mount)
  
