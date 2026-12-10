@@ -15,13 +15,20 @@ All notable changes to Samen are recorded here. The format follows
 
 After `POST /signup` the browser goes to `GET /verify/code`, a server-rendered page (plain forms, CSRF tokens, no JavaScript needed) that says "We sent a code to" the address typed in that session, takes the code
 (`inputmode="numeric"`, `autocomplete="one-time-code"`), and offers "Send a new code" and "Use a different email". The one mail carries the code and the `/verify/<token>` link, and says the code is valid for 15 minutes; its subject does not
-contain the code. Sign-up, sign-in and the new-code button give the same answer for a new address, a confirmed account and an unconfirmed account that already existed: the page, its status codes, redirects, wording and the
-5-attempt cap are the same, and only the credential a sign-up created gets a marker in the session that can verify. The code is six decimal digits from the system's cryptographic random source (every code equally likely),
-minted with the link by `Samen.Identity.Confirm.mint/3` and stored only as the SHA-256 digest of the credential id and the code. A code lives 15 minutes and takes at most 5 attempts per row, counted atomically in the durable
-`Identity.LoginFailure` table keyed by the code row's id (no schema change); the 5th wrong attempt revokes the row. Using the code or the link ends the other; a new code or link ends the earlier ones.
-A right code signs the person in through the same step a right password takes (two-factor step-up, landing path, remember-me); the link opened on another device confirms and signs in nobody. An account whose address is not
-confirmed has no session: its right password sends the person to the code page and mails a new code, and an OIDC sign-in of such an account starts no session and links no identity to it. A wrong password answers the
-same for every account state. Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14.
+contain the code.
+
+- The code is six decimal digits from the system's cryptographic random source (every code equally likely), minted with the link by `Samen.Identity.Confirm.mint/3` and stored only as the SHA-256 digest of the credential id and the code. A code
+  lives 15 minutes and takes at most 5 attempts per row, counted atomically in the durable `Identity.LoginFailure` table (no schema change); the 5th wrong attempt revokes the row. An account gets at most 10 new codes per 24 hours (the
+  sign-up's first one is free), so guessing is bounded at 10 x 5 = 50 attempts per 24 hours per account besides the sign-up row's 5; past the cap no code is minted or mailed, the page says to use the latest mail, and the live code stays usable.
+- Using the code or the link ends the other. A new code or link ends every other unused one minted in the same or an earlier second.
+- Sign-up and a wrong password give the same answer for a new address, a confirmed account and an unconfirmed account: the same page, status codes, redirects, wording and 5-attempt cap, and only the credential a sign-up created gets a marker in
+  the session that can verify. That marker is bound to the password it proved: after a password reset it no longer verifies. The right password of an unconfirmed account is described next.
+- A right code signs the person in through the same step a right password takes (two-factor step-up, landing path, remember-me); the link opened on another device confirms and signs in nobody.
+- An account with a password whose address is not confirmed has no session: its right password sends the person to the code page and mails a new code; a session or remember-me cookie it already holds stops resolving, so the person is signed out and
+  signs in through the code page; the OIDC sign-in of such an account starts no session and shows what to do. An identity-provider identity is not linked to such an account. Accounts created through an identity provider (no password) are not changed by this.
+- The erasure purge of an account also removes its confirmation-code counters.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14.
 
 ### Security: phoenix_live_view 1.2.16
 
