@@ -18,6 +18,11 @@ package changes. The floor is `>= 1.2.16` in `samen_web`, `demo`, `driftwood`, `
 their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
+### Changed: the double sweep extracts its baseline from an archive file
+
+`scripts/double-sweep.sh` writes the archive of the base commit to a file (`git archive --format=tar -o`) and then extracts it, so each of
+the two commands has its own exit status. `scripts/sabotage new` reports a double sweep that could not run (exit 2) as that, with the
+sweep's own reason, separately from a patch that does not anchor (`scripts/sabotage_tooling_test.sh` case N13).
 ### Security: Ash 3.40.1
 
 Every lockfile moves `ash` from 3.40.0 to 3.40.1, the release that carries the fix for EEF-CVE-2026-118894. No other package

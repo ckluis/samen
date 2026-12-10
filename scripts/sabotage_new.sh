@@ -222,6 +222,11 @@ git rev-parse --verify -q "${BASE}^{commit}" >/dev/null \
   || refuse "--base $BASE does not exist here, so the patch cannot be anchored (git fetch origin, or pass --base <ref>)"
 bash scripts/double-sweep.sh --base "$BASE" --work "$WORK/ds" --quiet > "$WORK/ds.out" 2>&1
 ds_rc=$?
+# exit 2 is the sweep saying it could not run at all (no verdict on any patch): report that, with its reason
+if [[ $ds_rc -eq 2 ]]; then
+  refuse "the double sweep could not run (exit 2), so $NAME was not checked for an anchor against $BASE." \
+    "$(grep -E '^DOUBLE SWEEP: FAILED|^double-sweep.sh: ' "$WORK/ds.out" | head -3)"
+fi
 SECTION="$(awk -v n="=== $NAME " 'index($0, n) == 1 {on=1; print; next} /^=== / {on=0} on {print}' "$WORK/ds/anchor.txt" 2>/dev/null)"
 if ! printf '%s\n' "$SECTION" | grep -q '^  ANCHORED:'; then
   refuse "the double sweep does not anchor $NAME against $BASE (double-sweep exit $ds_rc)." \

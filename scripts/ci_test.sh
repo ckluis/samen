@@ -1214,6 +1214,7 @@ case_SABNEW() {
   has "$T/sabnew" '^PASS: N1: ... numbered one past the highest' "SABNEW: the next number is derived"
   has "$T/sabnew" '^PASS: N1: scripts/counts --write updated CLAUDE.md' "SABNEW: the count in CLAUDE.md is written, not hand-edited"
   has "$T/sabnew" '^PASS: N12: \.\.\. and the pre-command file \(WIP included\) is KEPT' "SABNEW: unstaged WIP captured beside the sabotage is never lost (kept copy)"
+  has "$T/sabnew" '^PASS: N13: \.\.\. quoting the sweep.s own reason' "SABNEW: a double sweep that cannot run is reported as that, with its reason"
   has "$T/sabnew" '^PASS: N1: every count in CLAUDE.md is current after sabotage new' "SABNEW: every CLAUDE.md count is current on success, the corpus ones included"
   has "$T/sabnew" '^PASS: N1: the README/docs front-door numbers are current after sabotage new' "SABNEW: ... and so are the README/docs front-door numbers (C10's docs check starts green)"
   has "$T/sabnew" "^PASS: N1: \.\.\. README.md's sabotage count moved 1 -> 2" "SABNEW: ... README.md's sabotage count really moved"
