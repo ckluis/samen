@@ -37,6 +37,26 @@ defmodule Samen.WebTest.SpineAccounts do
     Map.put(result, :email, attrs.email)
   end
 
+  @doc """
+  Set the creation time of `account`'s membership in `org_id` to `seconds_ago` seconds before now (second
+  precision, which is what `Membership.inserted_at` holds). "The person's first organisation" is the one whose
+  membership was created first, so a test that needs a known first organisation stamps its memberships instead of
+  relying on the order they happened to be created in within one second.
+  """
+  def stamp_membership!(account, org_id, seconds_ago) do
+    {:ok, %{user_id: user_id}} = OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+    at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
+
+    Op.Membership
+    |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :inserted_at])
+    |> Ash.read!(authorize?: false)
+    |> List.first()
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:inserted_at, at)
+    |> Ash.update!(authorize?: false)
+  end
+
   @doc "A new account that accepted a real invitation into `host`'s org with `role`."
   def accept_into!(host, role) do
     invitee = register!()

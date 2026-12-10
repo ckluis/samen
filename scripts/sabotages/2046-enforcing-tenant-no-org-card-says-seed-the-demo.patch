@@ -1,0 +1,20 @@
+# SABOTAGE: A person on an enforcing tenant mount with no organisation is told to seed the demo and to go 
+#   back to the operator.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: on an enforcing tenant mount it is the neutral no-workspace wording
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index f3873106..9e6d0987 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -1017,7 +1017,7 @@ defmodule Samen.Web.CurrentOrg do
+   # organisations (this mount just cannot resolve them) and a mount with no principal all keep the directory-down
+   # wording.
+   defp settle_enforcing_tenant(assigns, %Mount{} = mount) do
+-    if badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
++    if false and badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
+       case enforcing_tenant_orgs(mount) do
+         {:ok, []} -> assign(assigns, :signed_in_tenant, true)
+         _ -> assign(assigns, :directory_down, true)

@@ -5,19 +5,16 @@
 # TEST_FILES: test/samen/web/identity_authz_test.exs
 # MUST_FAIL: a suspended member's EXISTING session resolves no actor
 diff --git a/samen_core/lib/samen/auth/org_actor.ex b/samen_core/lib/samen/auth/org_actor.ex
-index e0c38993..d9906cfa 100644
+index 528ac296..ae60e8c6 100644
 --- a/samen_core/lib/samen/auth/org_actor.ex
 +++ b/samen_core/lib/samen/auth/org_actor.ex
-@@ -201,10 +201,10 @@ defmodule Samen.Auth.OrgActor do
-   defp active_org_ids(mods, users) do
-     case active_memberships(mods.membership, Enum.map(users, & &1.id), Enum.map(users, & &1.org_id)) do
-       {:ok, rows} ->
--        active = MapSet.new(rows, &{&1.user_id, &1.org_id})
-+        _active = MapSet.new(rows, &{&1.user_id, &1.org_id})
+@@ -215,7 +215,8 @@ defmodule Samen.Auth.OrgActor do
+           |> Enum.map(&{&1.user_id, &1.org_id})
  
-         ids =
--          for user <- users, MapSet.member?(active, {user.id, user.org_id}), do: user.org_id
-+          for user <- users, do: user.org_id
+         wanted = MapSet.new(users, &{&1.id, &1.org_id})
+-        ids = for {_user_id, org_id} = pair <- pairs, MapSet.member?(wanted, pair), do: org_id
++        _ = {pairs, wanted}
++        ids = for user <- users, do: user.org_id
  
          {:ok, Enum.uniq(ids)}
  

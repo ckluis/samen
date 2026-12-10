@@ -463,11 +463,7 @@ defmodule Samen.Web.Auth.SessionController do
         reset_login_failures(mount, credential_id)
 
         conn
-        |> configure_session(renew: true)
-        # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
-        # (the legacy key is read first), so it goes with the old session.
-        |> Auth.clear_current_user()
-        |> Auth.put_session_token(raw_token)
+        |> Auth.start_signed_in_session(raw_token)
         |> maybe_remember(remember?, raw_token)
         |> Auth.clear_totp_pending_token()
         |> delete_session(@pending_remember_key)
@@ -767,11 +763,11 @@ defmodule Samen.Web.Auth.SessionController do
   # `"/"`, which on a host with no tenant-plane `/` route (driftwood) fell through to the
   # SaaS's own operator console (W3 BLOCKER-1). A host that wires nothing keeps the exact
   # previous behavior (`default_return/1` falls back to `@default_return` unchanged).
-  defp safe_return("/" <> rest = path, mount) when rest != "" do
-    if String.starts_with?(path, "//"), do: default_return(mount), else: path
-  end
-
-  defp safe_return(_, mount), do: default_return(mount)
+  #
+  # What counts as a same-site path is the one rule in `Samen.Web.ReturnPath` (Phoenix's
+  # `classify_local_path/1`): a path starting `//`, a backslash or a tab directly after the slash, an absolute URL and a bare host are the
+  # landing, never the supplied value.
+  defp safe_return(path, mount), do: Samen.Web.ReturnPath.safe(path, default_return(mount))
 
   defp default_return(mount), do: Mount.label(mount, :tenant_landing, @default_return)
 end

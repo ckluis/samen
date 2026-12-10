@@ -1,0 +1,21 @@
+# SABOTAGE: A credential's organisations come back newest membership first.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/org_actor_order_test.exs
+# MUST_FAIL: the organisation whose membership was created first is first
+diff --git a/samen_core/lib/samen/auth/org_actor.ex b/samen_core/lib/samen/auth/org_actor.ex
+index 528ac296..cbdbe237 100644
+--- a/samen_core/lib/samen/auth/org_actor.ex
++++ b/samen_core/lib/samen/auth/org_actor.ex
+@@ -207,8 +207,8 @@ defmodule Samen.Auth.OrgActor do
+           rows
+           |> Enum.sort_by(&{&1.inserted_at, to_string(&1.id)}, fn {a_at, a_id}, {b_at, b_id} ->
+             case DateTime.compare(a_at, b_at) do
+-              :lt -> true
+-              :gt -> false
++              :lt -> false
++              :gt -> true
+               :eq -> a_id <= b_id
+             end
+           end)

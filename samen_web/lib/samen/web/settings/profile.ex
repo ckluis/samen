@@ -86,6 +86,82 @@ defmodule Samen.Web.Settings.Profile do
     end
   end
 
+  @doc """
+  A vaulted composite as the surfaces read it: the revealed value arrives as its JSON-serialized vault form
+  (`{"first":...}` / `[{"address":...}]`); decode it. A `%Samen.Masked{}`, a struct and `nil` are left untouched.
+  """
+  def decode_composite(%Samen.Masked{} = m), do: m
+
+  def decode_composite(<<c, _::binary>> = v) when c in [?{, ?[] do
+    case Jason.decode(v) do
+      {:ok, decoded} -> decoded
+      _ -> v
+    end
+  end
+
+  def decode_composite(other), do: other
+
+  @doc "The first name of a decoded `full_name` composite, or `nil`."
+  def first_of(%{first: first}), do: first
+  def first_of(%{"first" => first}), do: first
+  def first_of(_), do: nil
+
+  @doc "The last name of a decoded `full_name` composite, or `nil`."
+  def last_of(%{last: last}), do: last
+  def last_of(%{"last" => last}), do: last
+  def last_of(_), do: nil
+
+  @doc """
+  The ONE strict reading of a resolved `full_name` value, shared by every surface that renders a name
+  (`display_name/1`, `Samen.Web.ObjectRef.FieldValue.full_name/2`, `Samen.Web.Operator.Live.render_name/1`):
+
+    * an opaque value (`%Samen.Masked{}`, a replay `%Samen.Replay.Placeholder{}`) -> itself: it renders its own text;
+    * a `%Samen.Type.FullName{}`, or its JSON form (`{"first":..,"last":..}`) -> `"First Last"`;
+    * a vault token that came back UNRESOLVED (the `vt_...` string itself) -> `nil`: never shown;
+    * any other non-blank string -> itself; anything else -> `nil`.
+
+  Never reads the vault: it only shapes what `Samen.Api.PiiResolution` already resolved.
+  """
+  @spec name_text(term()) :: String.t() | struct() | nil
+  def name_text(%Samen.Masked{} = masked), do: masked
+  def name_text(%Samen.Replay.Placeholder{} = placeholder), do: placeholder
+  def name_text(%Samen.Type.FullName{first: first, last: last}), do: join_name([first, last])
+
+  def name_text(value) when is_binary(value) do
+    cond do
+      String.starts_with?(value, "vt_") ->
+        nil
+
+      match?(<<?{, _::binary>>, value) ->
+        case Jason.decode(value) do
+          {:ok, decoded} -> join_name([first_of(decoded), last_of(decoded)])
+          _ -> nil
+        end
+
+      true ->
+        blank_to_nil(value)
+    end
+  end
+
+  def name_text(_other), do: nil
+
+  defp join_name(parts) do
+    case Enum.filter(parts, &(is_binary(&1) and String.trim(&1) != "")) do
+      [] -> nil
+      kept -> Enum.join(kept, " ")
+    end
+  end
+
+  defp blank_to_nil(value), do: if(String.trim(value) == "", do: nil, else: String.trim(value))
+
+  @doc """
+  How a person's name reads on a page, from a `User` the settings read layer returned (plane-resolved): see
+  `name_text/1`. `nil` when the person has no name on record or it did not resolve.
+  """
+  @spec display_name(map() | nil) :: String.t() | struct() | nil
+  def display_name(%{full_name: full_name}), do: name_text(full_name)
+  def display_name(_), do: nil
+
   # Keep ONLY the three editable profile attributes — a profile self-edit can never
   # set org_id/id/status or any other column (deny-by-default; the same posture as the
   # CSV import mapping allowlist).

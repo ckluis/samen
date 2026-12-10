@@ -1,0 +1,20 @@
+# SABOTAGE: An operator or aggregate mount whose namespace holds no Org answers an empty directory instead 
+#   of unavailable.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: an aggregate mount whose namespace holds no Org is misconfigured
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 9a71776e..2fe54a69 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -570,7 +570,7 @@ defmodule Samen.Web.CurrentOrg do
+   # read fails and is reported (`{:error, :unavailable}`).
+   defp operator_directory(%Mount{} = mount) do
+     operator_org_id =
+-      if badge_plane(mount) == :tenant and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
++      if not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
+         do: nil,
+         else: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
+ 

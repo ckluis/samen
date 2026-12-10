@@ -1,0 +1,20 @@
+# SABOTAGE: A tenant mount reads an operator directory from its own namespace, which holds no Org, and the 
+#   read fails.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: a tenant mount with an operator org id has no directory
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 9a71776e..e3c284a6 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -570,7 +570,7 @@ defmodule Samen.Web.CurrentOrg do
+   # read fails and is reported (`{:error, :unavailable}`).
+   defp operator_directory(%Mount{} = mount) do
+     operator_org_id =
+-      if badge_plane(mount) == :tenant and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
++      if false,
+         do: nil,
+         else: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
+ 

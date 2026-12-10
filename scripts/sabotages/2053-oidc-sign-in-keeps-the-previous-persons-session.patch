@@ -1,0 +1,21 @@
+# SABOTAGE: OIDC sign-in without 2FA renews the session but leaves the legacy user key and the previous 
+#   person's organisation choice in it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_totp_stepup_test.exs
+# MUST_FAIL: an OIDC sign-in without 2FA starts a fresh signed-in session
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index 568b97e4..a7233d7b 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -111,7 +111,8 @@ defmodule Samen.Web.Auth.OidcController do
+     case SessionCreate.create(session_create_mods(conn), credential_id, device_label: device_label(conn)) do
+       {:ok, _session, raw_token} ->
+         conn
+-        |> Auth.start_signed_in_session(raw_token)
++        |> configure_session(renew: true)
++        |> Auth.put_session_token(raw_token)
+         |> redirect(to: @default_return)
+ 
+       {:error, reason} ->

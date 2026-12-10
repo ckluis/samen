@@ -30,7 +30,7 @@ defmodule DriftwoodWeb.Router do
 
   # ADR-013 §4.4 — the current-org data-on-the-mount labels shared by every tenant/shared mount:
   #   :default_org_id — the sensible dev default (Blue Ridge Logistics), so a page with no ?org
-  #     renders a populated org (resolution step 3), never a dead-end;
+  #     renders a populated org (resolution step 4: after ?org=, the session org and the signed-in person's own org), never a dead-end;
   #   :org_directory  — the `{mod,fun,args}` the framework switcher + name resolution read
   #     (`Driftwood.Directory.orgs/0` → `[{tenant_org_id, name}]` over the operator accounts).
   # A module attribute (not a function) so it is a compile-time literal usable inside the

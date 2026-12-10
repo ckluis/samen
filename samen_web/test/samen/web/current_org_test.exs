@@ -1,7 +1,7 @@
 defmodule Samen.Web.CurrentOrgTest do
   @moduledoc """
   Framework CURRENT-ORG resolution tests (ADR-013 §4). Proves the single resolution order
-  (param → session → mount default label → first-listable → nil), the tenant directory + name
+  (param → session → the signed-in person's first organisation → mount default label → first-listable → nil), the tenant directory + name
   resolution, the switcher listing + session-write links, and the seed-state (never dead-end)
   empty rule. Pure/unit where possible; DB-backed for the directory over the operator accounts.
   """
@@ -10,6 +10,22 @@ defmodule Samen.Web.CurrentOrgTest do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
+  alias Samen.WebTest.SecurityHost
+
+  # Every mount below names its host (the fictional app the security suites arm and disarm) and the test sets the
+  # posture, so nothing here depends on unset global config.
+  setup do
+    prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
+    SecurityHost.disarm!()
+
+    on_exit(fn ->
+      if prev == nil,
+        do: Application.delete_env(SecurityHost.otp_app(), :auth_required?),
+        else: Application.put_env(SecurityHost.otp_app(), :auth_required?, prev)
+    end)
+
+    :ok
+  end
 
   # A directory MFA the test host wires — mirrors what Driftwood's `Driftwood.Directory.orgs/0`
   # does: a static `[{org_id, name}]` list. Public so the mount MFA can call it.
@@ -24,7 +40,10 @@ defmodule Samen.Web.CurrentOrgTest do
   def dir_raises, do: raise(RuntimeError, "directory down: secret-row-value")
 
   defp crm_mount(labels) do
-    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant(), labels: labels)
+    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      plane: Samen.Web.Plane.tenant(),
+      labels: Map.put(labels || %{}, :otp_app, SecurityHost.otp_app())
+    )
   end
 
   # ==========================================================================
@@ -201,7 +220,7 @@ defmodule Samen.Web.CurrentOrgTest do
     op_mount =
       Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
-        labels: %{operator_workspace: "Driftwood Ops"}
+        labels: %{operator_workspace: "Driftwood Ops", otp_app: SecurityHost.otp_app()}
       )
 
     html = render_badge(%{mount: op_mount, org_id: "any", acting_as: false})
@@ -234,7 +253,8 @@ defmodule Samen.Web.CurrentOrgTest do
 
   test "plane_badge/1: the acting-as crossing marker never fires on the operator plane itself" do
     operator_plane = Samen.Web.Plane.operator("op-1", "11111111-0000-4000-8000-000000000001")
-    operator_mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: operator_plane)
+    operator_mount =
+      Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: operator_plane, labels: %{otp_app: SecurityHost.otp_app()})
     html = render_badge(%{mount: operator_mount, org_id: "any", acting_as: true})
 
     refute html =~ "acting-as-bar"
@@ -390,5 +410,182 @@ defmodule Samen.Web.CurrentOrgTest do
     assert seed.tenant_org_id in ids
     # Names are the account org names (non-PII) — clear, listable in the switcher.
     assert Enum.any?(orgs, fn {_id, name} -> name =~ "Blue Ridge Logistics" end)
+  end
+
+  # ==========================================================================
+  # A tenant mount has no operator directory to read
+  # ==========================================================================
+
+  test "list_orgs_result/1: a tenant mount with an operator org id has no directory: an empty, honest answer, not a failed read" do
+    seed = OpSeeds.seed_all(tenants: 1)
+    mount = crm_mount(%{operator_org_id: seed.operator_org_id})
+
+    assert {:ok, []} = CurrentOrg.list_orgs_result(mount)
+    assert CurrentOrg.list_orgs(mount) == []
+  end
+
+  test "list_orgs_result/1: an aggregate mount whose namespace holds no Org is misconfigured: it answers unavailable, not an empty directory" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    mount =
+      Mount.new(:aggregate, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        plane: Samen.Web.Plane.tenant(),
+        labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
+      )
+
+    assert {:error, :unavailable} = CurrentOrg.list_orgs_result(mount)
+  end
+
+  test "list_orgs_result/1: an operator mount whose namespace holds no Org is misconfigured: it answers unavailable" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    mount =
+      Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        plane: Samen.Web.Plane.tenant(),
+        labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
+      )
+
+    assert {:error, :unavailable} = CurrentOrg.list_orgs_result(mount)
+  end
+
+  describe "no_org_card/1" do
+    import Phoenix.Component, only: [sigil_H: 2]
+    import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
+
+    defp card_html(mount) do
+      assigns = %{mount: mount}
+      rendered_to_string(~H"<CurrentOrg.no_org_card mount={@mount} />")
+    end
+
+    test "on an enforcing tenant mount it is the neutral no-workspace wording: no demo-seeding or operator copy" do
+      SecurityHost.arm!()
+      principal = %{Samen.Web.TenantRole.principal_label() => Ecto.UUID.generate(), identity_namespace: Samen.WebTest.Operator}
+      html = card_html(crm_mount(Map.put(principal, :authn, {:app_env, SecurityHost.otp_app(), :auth_required?})))
+
+      assert html =~ "No workspace is linked to this account yet"
+      refute html =~ "Seed the demo"
+      refute html =~ "Back to"
+      refute html =~ "/operator/accounts"
+    end
+
+    # An enforcing mount that carries no labels (a host that never adopted the `:authn` seam), seen by a person the
+    # session resolves: `principal` is the credential the tenant gate pinned onto the mount.
+    defp unlabelled_card(principal),
+      do: card_html(crm_mount(%{Samen.Web.TenantRole.principal_label() => principal, identity_namespace: Samen.WebTest.Operator}))
+
+    test "a person who HAS organisations on an unlabelled enforcing mount never sees the no-workspace text" do
+      SecurityHost.arm!()
+      mine = Samen.WebTest.SpineAccounts.register!()
+
+      html = unlabelled_card(mine.credential.id)
+
+      refute html =~ "No workspace is linked"
+      assert html =~ "no-org-unavailable"
+    end
+
+    test "a failed read of the person's organisations keeps the directory-down wording" do
+      SecurityHost.arm!()
+      mine = Samen.WebTest.SpineAccounts.register!()
+      inject_read_faults([:current_org_spine_authorized_orgs])
+
+      html = unlabelled_card(mine.credential.id)
+
+      refute html =~ "No workspace is linked"
+      assert html =~ "no-org-unavailable"
+    end
+
+    test "a successful read that answers no organisation says no workspace is linked" do
+      SecurityHost.arm!()
+
+      assert unlabelled_card(Ecto.UUID.generate()) =~ "No workspace is linked to this account yet"
+    end
+
+    test "on a mount that does not enforce sign-in it still says to seed the demo (the control)" do
+      SecurityHost.disarm!()
+      html = card_html(crm_mount(%{}))
+
+      assert html =~ "Seed the demo"
+    end
+  end
+
+  test "list_orgs_result/1: the operator mount over the same operator org still lists its accounts (the control)" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    assert {:ok, [_ | _]} = CurrentOrg.list_orgs_result(build_operator_mount(seed.operator_org_id))
+  end
+
+  # ==========================================================================
+  # resolve/3 for a signed-in person: the disarmed order, and the armed branches unchanged
+  # ==========================================================================
+
+  describe "resolve/3 with a signed-in person" do
+    import Phoenix.ConnTest
+
+    alias Samen.Identity.Register
+    alias Samen.WebTest.Operator, as: Op
+    alias Samen.WebTest.SecurityHost
+
+    @endpoint Samen.WebTest.HomeEndpoint
+
+    setup do
+      prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
+      on_exit(fn -> if prev == nil, do: Application.delete_env(SecurityHost.otp_app(), :auth_required?), else: Application.put_env(SecurityHost.otp_app(), :auth_required?, prev) end)
+
+      mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+      n = System.unique_integer([:positive])
+
+      {:ok, mine} =
+        Register.register(%{org_name: "Mine #{n}", first_name: "Ada", last_name: "Lovelace", email: "co-mine-#{n}@example.test", password: "correct horse battery staple"}, mods)
+
+      conn = post(build_conn(), "/login", %{"login" => %{"email" => "co-mine-#{n}@example.test", "password" => "correct horse battery staple"}})
+      session = Plug.Conn.get_session(conn)
+
+      mount = fn labels ->
+        Mount.new(:settings, Op, Samen.WebTest.Repo,
+          labels: Map.merge(%{otp_app: SecurityHost.otp_app(), authn: {:app_env, SecurityHost.otp_app(), :auth_required?}, identity_namespace: Op}, labels)
+        )
+      end
+
+      %{mine: mine.org.id, session: session, mount: mount}
+    end
+
+    test "disarmed: the session's organisation comes before the person's own, and is not limited to the person's organisations", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT", org_directory: {__MODULE__, :dir_fixture, []}})
+      session = Map.put(ctx.session, "samen_current_org", "FROM-SESSION")
+
+      assert CurrentOrg.resolve(mount, %{}, session) == "FROM-SESSION"
+    end
+
+    test "disarmed: with no organisation in the session the person's own comes before the default's and the directory's", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT", org_directory: {__MODULE__, :dir_fixture, []}})
+
+      assert CurrentOrg.resolve(mount, %{}, ctx.session) == ctx.mine
+    end
+
+    test "disarmed: an explicit ?org= still comes first", ctx do
+      SecurityHost.disarm!()
+      assert CurrentOrg.resolve(ctx.mount.(%{}), %{"org" => "FROM-PARAM"}, ctx.session) == "FROM-PARAM"
+    end
+
+    test "disarmed: with nobody signed in the order is the one it always was", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT"})
+
+      assert CurrentOrg.resolve(mount, %{}, %{"samen_current_org" => "FROM-SESSION"}) == "FROM-SESSION"
+      assert CurrentOrg.resolve(mount, %{}, %{}) == "DEFAULT"
+      assert CurrentOrg.resolve(ctx.mount.(%{}), %{}, %{}) == nil
+    end
+
+    test "armed: a ?org= or a session org outside the person's organisations never resolves; the person's own does", ctx do
+      SecurityHost.arm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT"})
+
+      assert CurrentOrg.resolve(mount, %{"org" => "FROM-PARAM"}, ctx.session) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{}, Map.put(ctx.session, "samen_current_org", "FROM-SESSION")) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{"org" => ctx.mine}, ctx.session) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{}, %{}) == nil
+    end
   end
 end

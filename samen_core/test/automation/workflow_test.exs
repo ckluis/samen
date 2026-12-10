@@ -132,14 +132,16 @@ defmodule Samen.Automation.WorkflowTest do
 
     # The scheduler selects workflows with next_fire_at <= now(), runs :dispatch_due,
     # which enqueues the schedule dispatch; drain runs dispatch → run → notify.
+    # The moment the scheduler runs: the next fire time is computed from it, so it is compared with it.
+    dispatched_at = DateTime.utc_now()
     AshOban.Test.schedule_and_run_triggers(Workflow)
     drain()
 
     assert notification_count(org, owner) == 1
 
-    # next_fire_at was advanced past now (not re-fired immediately).
+    # next_fire_at was advanced past the dispatch (not re-fired immediately).
     wf = only_workflow(org)
-    assert DateTime.compare(wf.next_fire_at, DateTime.utc_now()) in [:gt, :eq]
+    assert DateTime.compare(wf.next_fire_at, dispatched_at) == :gt
   end
 
   # ---------------------------------------------------------------------------

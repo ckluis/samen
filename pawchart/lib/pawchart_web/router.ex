@@ -39,7 +39,7 @@ defmodule PawChartWeb.Router do
   # `samen_module_routes` macro expansion); every value is session-safe (uuids + MFAs of atoms).
   #
   #   :default_org_id  — the dev default (Happy Paws Clinic), so a page with no ?org renders a
-  #     populated org (resolution step 3), never a dead-end.
+  #     populated org (resolution step 4: after ?org=, the session org and the signed-in person's own org), never a dead-end.
   #   :org_directory   — the `{mod,fun,args}` the framework switcher + name resolution read
   #     (`PawChart.Directory.orgs/0` → `[{tenant_org_id, name}]` over the operator accounts).
   #   :authn           — `{:app_env, :pawchart, :auth_required?}`: OFF in dev/test (the query-param

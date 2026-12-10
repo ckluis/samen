@@ -1,0 +1,19 @@
+# SABOTAGE: The home page says the viewer is signed in when nobody is.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: with nobody signed in it is a development view of the organisation, not a signed-in page
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index 548a4884..900ed94a 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Web.Home.HomeLive do
+     # on the connected mount) is the one place the page is loaded.
+     {:ok,
+      socket
+-     |> assign(org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false)
++     |> assign(org_id: org_id, user_id: user_id, signed_in?: true, loaded?: false)
+      |> assign(orgs_read: orgs_read(mount, org_id, session))
+      |> blank()}
+   end

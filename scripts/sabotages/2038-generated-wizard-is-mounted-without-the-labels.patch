@@ -1,0 +1,19 @@
+# SABOTAGE: The generated router mounts the setup wizard without the current-org labels.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every generated router sends sign-in to /home, gives the wizard
+diff --git a/samen_core/priv/templates/router_ex.eex b/samen_core/priv/templates/router_ex.eex
+index c4006bd7..c737af79 100644
+--- a/samen_core/priv/templates/router_ex.eex
++++ b/samen_core/priv/templates/router_ex.eex
+@@ -121,7 +121,7 @@ defmodule <%= module %>Web.Router do
+     # org-naming, plan-selection (the honest "no plans configured" empty state —
+     # no `:plan_labels` hook wired until the host adds billing, INV-4), teammate
+     # invite (T05's real Invite flow). Same Identity mount as the auth spine.
+-    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)
++    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo)
+ 
+     # The page a person lands on after signing in (`GET /home`): their organisation, their name and their role. The
+     # `tenant_landing` label of `samen_auth_routes` above sends sign-in here; an administrator of an organisation

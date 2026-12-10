@@ -112,12 +112,7 @@ defmodule Samen.Web.Auth.TotpStepUp do
     end
   end
 
-  # Only a same-origin absolute path (single leading "/") is honored — the SAME
-  # rule `SessionController.safe_return/1` enforces (no open redirect via a
-  # crafted `return_to`).
-  defp safe_return("/" <> rest = path) when rest != "" do
-    if String.starts_with?(path, "//"), do: @default_return, else: path
-  end
-
-  defp safe_return(_), do: @default_return
+  # The one same-site rule (`Samen.Web.ReturnPath`), shared with sign-in and the workspace switcher: no open
+  # redirect via a crafted `return_to`.
+  defp safe_return(path), do: Samen.Web.ReturnPath.safe(path, @default_return)
 end

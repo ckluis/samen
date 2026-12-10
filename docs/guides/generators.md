@@ -120,9 +120,8 @@ ships router macros for a set of end-user surfaces (files / search / CSV / setti
 that previously "existed but shipped unmounted and undocumented as a menu." `--modules`
 selects which of these to ALSO mount over the generated app's existing mounts, at ≈0
 authored LOC, AND surfaces them as a real navigation **menu** — a `Samen.UI` app-shell
-landing (`<App>Web.HomeLive`) that replaces `/`, rendering `module_nav` with the selected
-surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this appears (the
-output is byte-for-byte identical to today).
+menu (`<App>Web.HomeLive`, served at `/menu`; `/` stays the signed-out page and `/home` the signed-in landing), rendering `module_nav` with the selected
+surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this appears: no extra surface is mounted and there is no `/menu`.
 
 ### Surface → router macro → mount it needs → mounted by `--modules`?
 
@@ -168,7 +167,7 @@ the chat, inbox and preferences mounts look the login session up under the wrong
 ### Usage
 
 ```bash
-# mount files + search + settings, and surface them as a menu at /
+# mount files + search + settings, and surface them as a menu at /menu
 mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --modules files,search,settings
 ```
 

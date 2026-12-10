@@ -16,10 +16,14 @@ defmodule Samen.Web.CurrentOrg do
        Still fully supported; the switcher/drill-in ALSO writes it to the session (via the
        `SessionController`) so subsequent same-plane navigation stays sticky.
     2. `session["samen_current_org"]` — the org last chosen through the switcher or the
-       operator "Open account →". This is what makes navigation sticky.
-    3. `Mount.label(mount, :default_org_id, nil)` — a host may pin a default tenant org on the
+       operator "Open account →". This is what makes navigation sticky. Sign-in clears it
+       (`Samen.Web.Auth.SessionController`), so a person signing in starts in their own org.
+    3. The signed-in person's own first organisation (`authorized_orgs/2`, the set the armed path
+       also uses, in the membership creation order `Samen.Auth.OrgActor` gives it). No signed-in
+       person, no step.
+    4. `Mount.label(mount, :default_org_id, nil)` — a host may pin a default tenant org on the
        mount (data on the mount, not code). Driftwood pins Blue Ridge Logistics in dev.
-    4. `first_listable_org_id(mount)` — the first org from the mount's directory (§below), so a
+    5. `first_listable_org_id(mount)` — the first org from the mount's directory (§below), so a
        freshly-seeded environment lands on a POPULATED page even with no default set.
 
   Falls through to `nil` ONLY when nothing resolves (an unseeded DB). The LiveViews render a
@@ -70,8 +74,8 @@ defmodule Samen.Web.CurrentOrg do
   @doc """
   Resolve the current tenant org id for `mount` given the LiveView `params` + the `session`.
 
-  Resolution order (first non-nil wins): param → session → mount default label → first listable
-  org → `nil`. See the moduledoc. Never raises; a mount without a directory simply reaches the
+  Resolution order (first non-nil wins): param → session → the signed-in person's first organisation →
+  mount default label → first listable org → `nil`. See the moduledoc. Never raises; a mount without a directory simply reaches the
   default label or `nil`.
 
   ## The authenticated prod-path gate (F2 / ADR-031)
@@ -117,6 +121,7 @@ defmodule Samen.Web.CurrentOrg do
       param_trust_disarmed?(mount) ->
         param_org(params) ||
           session_org(session) ||
+          principal_org(mount, session) ||
           default_label(mount) ||
           first_listable_org_id(mount)
 
@@ -205,9 +210,28 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec authorized_orgs(Mount.t() | nil, map()) :: [String.t()]
   def authorized_orgs(mount, session) do
+    case authorized_orgs_result(mount, session) do
+      {:ok, ids} -> ids
+      {:error, :unavailable} -> []
+    end
+  end
+
+  @doc """
+  `authorized_orgs/2` as a tagged result: `{:ok, ids}` (an empty list is the honest "no organisation") or
+  `{:error, :unavailable}` when the read of the person's organisations FAILED (reported by `Guard`). A page that
+  says "no workspace is linked" asks this one, so an outage is never read as an empty list.
+  """
+  @spec authorized_orgs_result(Mount.t() | nil, map()) :: Guard.result([String.t()])
+  def authorized_orgs_result(mount, session) do
     case legacy_authorized_orgs(mount, session) do
-      [_ | _] = list -> list
-      _ -> spine_authorized_orgs(mount, session)
+      [_ | _] = list ->
+        {:ok, list}
+
+      _ ->
+        case spine_credential_id(mount, session) do
+          {:ok, credential_id} -> spine_authorized_org_ids_result(mount, credential_id)
+          _ -> {:ok, []}
+        end
     end
   end
 
@@ -223,13 +247,6 @@ defmodule Samen.Web.CurrentOrg do
   defp legacy_authorized_orgs(mount, session) do
     case Samen.Web.Auth.authenticated_user_id(session) do
       user_id when is_binary(user_id) -> authorized_org_ids(mount, user_id)
-      _ -> []
-    end
-  end
-
-  defp spine_authorized_orgs(mount, session) do
-    case spine_credential_id(mount, session) do
-      {:ok, credential_id} -> spine_authorized_org_ids(mount, credential_id)
       _ -> []
     end
   end
@@ -419,14 +436,6 @@ defmodule Samen.Web.CurrentOrg do
 
   defp spine_credential_id(_mount, _session), do: :error
 
-  defp spine_authorized_org_ids(%Mount{} = mount, credential_id) do
-    case spine_authorized_org_ids_result(mount, credential_id) do
-      {:ok, ids} -> ids
-      # Fail-CLOSED (no authorized orgs ⇒ deny); already reported by name and exception module.
-      {:error, :unavailable} -> []
-    end
-  end
-
   @doc """
   The spine's authorized org ids for `credential_id` as a tagged result: `{:ok, ids}` or `{:error, :unavailable}`
   when the User/Membership read FAILED (reported by `Guard`, by name and exception module) — an outage is not
@@ -486,6 +495,11 @@ defmodule Samen.Web.CurrentOrg do
 
   defp param_org(params) when is_map(params), do: present(Map.get(params, "org"))
   defp param_org(_), do: nil
+
+  # The DISARMED posture's step for a signed-in person: their first authorized organisation, read by the SAME
+  # function the armed path reads its set with (`authorized_orgs/2`): one way to read a session. Nobody signed in
+  # (or no organisation held) is no answer, and the next step of the order applies.
+  defp principal_org(mount, session), do: mount |> authorized_orgs(session) |> List.first()
 
   defp session_org(session) when is_map(session), do: present(Map.get(session, @session_key))
   defp session_org(_), do: nil
@@ -553,9 +567,16 @@ defmodule Samen.Web.CurrentOrg do
 
   defp directory_mfa(%Mount{} = mount), do: Mount.label(mount, :org_directory, nil)
 
-  # An operator/aggregate mount can read its own accounts (each an org row) directly.
+  # An operator/aggregate mount can read its own accounts (each an org row) directly. A TENANT module mount
+  # (billing, crm, ...) has no accounts to read: its namespace does not materialize the Identity `Org`, so unless
+  # the host wires `:org_directory` it has no directory, an empty answer decided from the module (a structural
+  # fact), not a failed read. An operator or aggregate mount whose namespace lacks `Org` is misconfigured: its
+  # read fails and is reported (`{:error, :unavailable}`).
   defp operator_directory(%Mount{} = mount) do
-    operator_org_id = Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
+    operator_org_id =
+      if badge_plane(mount) == :tenant and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
+        do: nil,
+        else: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
 
     case operator_org_id do
       nil ->
@@ -962,12 +983,20 @@ defmodule Samen.Web.CurrentOrg do
       |> assign(:operator_label, operator_label(assigns[:mount]))
       |> assign(:seed_command, seed_command(assigns[:mount]))
       |> assign(:directory_down, Guard.unavailable?(list_orgs_result(assigns[:mount])))
+      |> assign(:signed_in_tenant, false)
+      |> then(&settle_enforcing_tenant(&1, assigns[:mount]))
 
     ~H"""
-    <div :if={@directory_down} class="wrap" id="no-org-unavailable">
+    <div :if={@signed_in_tenant} class="wrap">
+      <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
+        <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">You're signed in</div>
+        <p style="margin:0">No workspace is linked to this account yet.</p>
+      </div>
+    </div>
+    <div :if={not @signed_in_tenant and @directory_down} class="wrap" id="no-org-unavailable">
       <Samen.UI.State.error_state title="We couldn't load your workspaces" body={Guard.message()} />
     </div>
-    <div :if={not @directory_down} class="wrap">
+    <div :if={not @signed_in_tenant and not @directory_down} class="wrap">
       <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
         <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">No tenant accounts yet</div>
         <p style="margin:0 0 10px">
@@ -979,5 +1008,31 @@ defmodule Samen.Web.CurrentOrg do
       </div>
     </div>
     """
+  end
+
+  # A tenant mount whose host enforces sign-in only renders for a signed-in person, so "no organisation" there is a
+  # question about that person, not about an unseeded development database: no seeding or operator wording. The
+  # person is the principal the tenant gate pinned onto the mount; "No workspace is linked" is shown ONLY when the
+  # read of that person's organisations succeeded and answered an empty list. A failed read, a person who does hold
+  # organisations (this mount just cannot resolve them) and a mount with no principal all keep the directory-down
+  # wording.
+  defp settle_enforcing_tenant(assigns, %Mount{} = mount) do
+    if badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
+      case enforcing_tenant_orgs(mount) do
+        {:ok, []} -> assign(assigns, :signed_in_tenant, true)
+        _ -> assign(assigns, :directory_down, true)
+      end
+    else
+      assigns
+    end
+  end
+
+  defp settle_enforcing_tenant(assigns, _mount), do: assigns
+
+  defp enforcing_tenant_orgs(%Mount{labels: labels} = mount) do
+    case Map.get(labels || %{}, Samen.Web.TenantRole.principal_label()) do
+      principal when is_binary(principal) -> spine_authorized_org_ids_result(mount, principal)
+      _ -> {:error, :unavailable}
+    end
   end
 end

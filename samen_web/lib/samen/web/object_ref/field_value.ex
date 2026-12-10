@@ -45,15 +45,14 @@ defmodule Samen.Web.ObjectRef.FieldValue do
   def full_name(value, display_name \\ nil)
   def full_name(value, _display_name) when opaque(value), do: value
 
-  def full_name(json, _display_name) when is_binary(json) do
-    case Jason.decode(json) do
-      {:ok, %{"first" => first, "last" => last}} -> String.trim("#{first} #{last}")
-      _ -> json
+  def full_name(value, display_name) when is_binary(value) or is_struct(value, Samen.Type.FullName) or is_nil(value) do
+    case Samen.Web.Settings.Profile.name_text(value) do
+      nil when is_binary(display_name) -> display_name
+      nil -> "—"
+      text -> text
     end
   end
 
-  def full_name(nil, display_name) when is_binary(display_name), do: display_name
-  def full_name(nil, _display_name), do: "—"
   def full_name(other, _display_name), do: other
 
   @doc "Format the first email of a resolved `emails` value. An `opaque/1` value passes through."

@@ -103,6 +103,23 @@ defmodule Samen.Web.Auth do
   def clear_current_user(conn), do: delete_session(conn, @session_user_key)
 
   @doc """
+  Start a fresh signed-in session for the person whose session token is `raw_token`: renew the session, drop what an
+  earlier person left in it (the legacy BYO-auth user key and the workspace switcher's choice of organisation), and
+  write the new token. Every framework sign-in (password, 2FA, OIDC) starts its session here, so what a sign-in
+  clears is listed once.
+  """
+  @spec start_signed_in_session(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
+  def start_signed_in_session(conn, raw_token) when is_binary(raw_token) do
+    conn
+    |> Plug.Conn.configure_session(renew: true)
+    # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
+    # (the legacy key is read first), and another person's choice of organisation is not theirs.
+    |> clear_current_user()
+    |> delete_session(Samen.Web.CurrentOrg.session_key())
+    |> put_session_token(raw_token)
+  end
+
+  @doc """
   Clear the authenticated principal + the sticky current org (logout) — BOTH the
   legacy BYO-auth key and the framework spine's session-token key + remember-me
   cookie, so one `log_out/1` call is a complete logout regardless of which auth

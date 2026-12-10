@@ -1,0 +1,19 @@
+# SABOTAGE: The generated menu converts any org param to text, so a map raises.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the HomeLive menu URL-encodes the org id once
+diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
+index 29f2ab99..0973cc21 100644
+--- a/samen_core/priv/templates/home_live_ex.eex
++++ b/samen_core/priv/templates/home_live_ex.eex
+@@ -23,7 +23,7 @@ defmodule <%= module %>Web.HomeLive do
+   end
+ 
+   # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
+-  defp org_param(%{"org" => org}) when is_binary(org), do: org
++  defp org_param(%{"org" => org}), do: to_string(org)
+   defp org_param(_params), do: ""
+ 
+   @impl Phoenix.LiveView

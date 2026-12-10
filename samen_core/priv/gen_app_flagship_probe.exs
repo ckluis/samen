@@ -29,7 +29,7 @@
 #        * /operator/accounts    → 200                (the ADR-010 operator plane)
 #        * /assets/samen_ui.css  → 200                (the UI kit via samen_web priv)
 #        * /files · /search · /settings · /csv/import/record → 200  (WS-E --modules surfaces)
-#        * /                     → the Samen.UI HomeLive MENU listing every mounted surface
+#        * /menu                 → the Samen.UI HomeLive MENU listing the mounted surfaces
 #        * /api/v1/records       → key-less FAIL-CLOSED (no leak); tenant key → 200 with data;
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
 #   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
@@ -500,15 +500,33 @@ try do
   check.("/settings?org=#{org}", nil)
   check.("/csv/import/record?org=#{org}", nil)
 
-  # --- WS-E `--modules`: the MENU renders — the Samen.UI HomeLive landing at `/` lists the
+  # --- WS-E `--modules`: the MENU renders — the Samen.UI HomeLive menu at `/menu` lists the
   #     mounted surfaces as real navigation (the "undocumented as a menu" fix). GET with a
   #     real ?org= so every rendered href carries a resolvable org selector. -----------------
-  {menu_code, menu_body} = get.("/?org=#{org}")
+  {menu_code, menu_body} = get.("/menu?org=#{org}")
   menu_labels = ["Files", "Search", "Settings", "CSV import", "Product"]
 
   unless menu_code == 200 and Enum.all?(menu_labels, &String.contains?(menu_body, &1)) do
-    IO.puts("FLAGSHIP FAIL: GET / did not render the --modules menu (code " <> Integer.to_string(menu_code) <> ")")
+    IO.puts("FLAGSHIP FAIL: GET /menu did not render the --modules menu (code " <> Integer.to_string(menu_code) <> ")")
     IO.puts(String.slice(menu_body, 0, 2000))
+    System.halt(1)
+  end
+
+  # The org id reaches every nav href as ONE query value: an `org` that itself carries `&` and `=` stays one value.
+  {enc_code, enc_body} = get.("/menu?org=a%26user%3Dx")
+
+  unless enc_code == 200 and String.contains?(enc_body, "?org=a%26user%3Dx") and
+           not String.contains?(enc_body, "org=a&amp;user=x") and not String.contains?(enc_body, "org=a&user=x") do
+    IO.puts("FLAGSHIP FAIL: GET /menu?org=a%26user%3Dx did not carry the org id URL-encoded in the nav hrefs (code " <> Integer.to_string(enc_code) <> ")")
+    IO.puts(String.slice(enc_body, 0, 2000))
+    System.halt(1)
+  end
+
+  # A non-text `org` (`?org[a]=b` is a map) is treated as absent: the menu still answers 200.
+  {map_code, _map_body} = get.("/menu?org%5Ba%5D=b")
+
+  unless map_code == 200 do
+    IO.puts("FLAGSHIP FAIL: GET /menu?org[a]=b answered " <> Integer.to_string(map_code) <> ", expected 200 (a non-text org is absent)")
     System.halt(1)
   end
 
@@ -561,7 +579,7 @@ try do
   end
 
   IO.puts(
-    "FLAGSHIP: GET / → 200 Samen.UI menu (HomeLive) lists the mounted --modules surfaces AND " <>
+    "FLAGSHIP: GET /menu → 200 Samen.UI menu (HomeLive) lists the mounted --modules surfaces AND " <>
       "all \#{length(nav_hrefs)} rendered nav links resolve to a mounted route (X1: zero dead links, NoRouteError-free)"
   )
 
@@ -1220,7 +1238,9 @@ try do
   # app's source: the framework mounts carry it, which is the point.) Restored byte-exact.
   router_path = Path.join(app_dir, "lib/#{otp_app}_web/router.ex")
   router_pristine = File.read!(router_path)
-  auth_anchor = "    samen_auth_routes(namespace: #{module}.Operator, repo: #{module}.Repo)\n"
+  auth_anchor =
+    "    samen_auth_routes(\n      namespace: #{module}.Operator,\n      repo: #{module}.Repo,\n" <>
+      "      labels: %{tenant_landing: \"/home\"}\n    )\n"
 
   unless String.contains?(router_pristine, auth_anchor) do
     halt.(1, "FAIL (journey flip): could not find the samen_auth_routes line to remove in #{router_path}.")

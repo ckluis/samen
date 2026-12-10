@@ -1,0 +1,19 @@
+# SABOTAGE: The home page resolves the person's name on the tenant plane whatever plane it is shown on.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_masking_test.exs
+# MUST_FAIL: RED: an operator plane without a grant sees the mask, never the name and never a vault token
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index b2dde5d7..e86b4b98 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Web.Home.HomeLive do
+ 
+     with {:ok, org} <- found(Onboarding.org_result(mount, scope, org_id)),
+          {:ok, role} <- membership_role(mount, scope, user_id, org_id),
+-         {:ok, name} <- person_name(mount, scope, user_id) do
++         {:ok, name} <- person_name(mount, Samen.Web.TenantActor.system_scope(%{mount | plane: Samen.Web.Plane.tenant()}, org_id), user_id) do
+       assign(socket,
+         org: org,
+         role: role,

@@ -1,0 +1,21 @@
+# SABOTAGE: The workspace switcher keeps any return path that does not start with a double slash.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/session_controller_test.exs
+# MUST_FAIL: put_current_org/2 answers a backslash return_to with the safe default
+diff --git a/samen_web/lib/samen/web/session_controller.ex b/samen_web/lib/samen/web/session_controller.ex
+index 5d450659..55f8f1b1 100644
+--- a/samen_web/lib/samen/web/session_controller.ex
++++ b/samen_web/lib/samen/web/session_controller.ex
+@@ -68,5 +68,9 @@ defmodule Samen.Web.SessionController do
+ 
+   # Only a same-origin absolute path (starts with a single "/") is honored; anything else
+   # (a scheme-relative "//host", an absolute URL, a blank) falls back to the default.
+-  defp safe_return(path), do: Samen.Web.ReturnPath.safe(path, @default_return)
++  defp safe_return("/" <> rest = path) when rest != "" do
++    if String.starts_with?(path, "//"), do: @default_return, else: path
++  end
++
++  defp safe_return(_), do: @default_return
+ end

@@ -14,8 +14,9 @@ LiveView modules — plus the public `/api/v1` JSON:API over the authored resour
     MIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate
     mix phx.server
 
-Then open http://localhost:4050 — the landing page links every inherited
-surface; `/healthz` is the liveness probe.
+Then open http://localhost:4050 — `/` is the signed-out page (Sign in, Create account),
+`/home` is where a signed-in person lands, `/menu` lists the `--modules` surfaces when any were selected,
+and `/healthz` is the liveness probe.
 
 A production build (`MIX_ENV=prod`) takes its endpoint secret from the environment: set `SECRET_KEY_BASE`
 (`mix phx.gen.secret` makes one) and it starts; without one it refuses to start, naming the variable.

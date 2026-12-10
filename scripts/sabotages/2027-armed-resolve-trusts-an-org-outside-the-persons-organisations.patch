@@ -1,0 +1,20 @@
+# SABOTAGE: The enforcing path resolves a requested organisation without checking it is one of the person's 
+#   own.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: armed: a ?org= or a session org outside the person's organisations never resolves
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 01954201..62cb70e1 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -360,7 +360,7 @@ defmodule Samen.Web.CurrentOrg do
+     case authorized_orgs(mount, session) do
+       [_ | _] = authorized ->
+         requested = param_org(params) || session_org(session)
+-        if requested in authorized, do: requested, else: List.first(authorized)
++        if true, do: requested || List.first(authorized), else: List.first(authorized)
+ 
+       _ ->
+         nil

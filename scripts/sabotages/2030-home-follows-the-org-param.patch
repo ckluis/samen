@@ -1,0 +1,20 @@
+# SABOTAGE: The home page follows a requested organisation instead of staying on the person's own; the 
+#   membership check then refuses the page, so the person's own page is not shown.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: ?org=<another organisation's id> stays on the person's own organisation
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index bbb33fb5..f173865e 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Web.Home.HomeLive do
+ 
+   @impl true
+   def handle_params(params, _uri, socket) do
+-    org_id = CurrentOrg.reresolve(socket, params)
++    org_id = params["org"] || CurrentOrg.reresolve(socket, params)
+     user_id = Reads.reresolve_user(socket, params, org_id)
+     socket = load(socket, org_id, user_id)
+ 

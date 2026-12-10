@@ -548,6 +548,37 @@ production build with no delivery adapter it is blocked.
 If skipped: development sign-ups send no readable mail, and the early refusal never fires (the sink itself still refuses in production).
 (CHANGELOG: "Added: sign-up mail is produced and can be read in development")
 
+### B13. After sign-in a person lands on a page of their own: `/home`, the onboarding labels and the signed-out `/`
+
+**Not an operator step.** The agent edits the router and, if the app has its own root page, the page controller; nothing is done on the running deployment.
+
+Sign-in now lands on `/home`, a page that names the signed-in person's own organisation, their name and their role. An administrator of an
+organisation whose setup is not finished (`Org.onboarded_at` is empty) is sent to `/onboarding?org=<that organisation>` first. `/` is a signed-out page (the app's name, "Sign in", "Create account");
+a signed-in person who asks for `/` is redirected to `/home`.
+
+- In the router, add the labels to the onboarding mount: `samen_onboarding_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)`, with the
+  same `@current_org_labels` map your other tenant mounts carry (`:authn`, `:identity_namespace`). With the labels, an enforcing host knows whose organisation `/onboarding` is for: a request without `?org=` is the
+  signed-in owner's own wizard and a wizard save names the owner's own organisation.
+- In the router, add `samen_home_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)` beside the onboarding line. It mounts `GET /home` behind the same tenant gate. If the wizard is not at `/onboarding`, pass
+  `onboarding_path: "/where"` (or an `:onboarding_path` label of your own).
+- Point sign-in at it: add `labels: %{tenant_landing: "/home"}` to the `samen_auth_routes(...)` call. An app that already sets `tenant_landing` keeps its own landing and needs no change.
+- If the app serves its own `/`, make its controller action one call: `Samen.Web.Home.RootPage.render(conn, name: "MyApp", namespace: MyApp.Operator, repo: MyApp.Repo)`.
+  A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`; in your own `HomeLive`, URL-encode the organisation id
+  you put in nav hrefs (`URI.encode_www_form/1`).
+- One rule now decides which `return_to` is kept (`Samen.Web.ReturnPath`, used by sign-in, the sign-in 2FA step-up and the workspace switcher): a same-site path is kept; a path with a backslash or a tab directly after the slash, a path starting `//`, and an
+  absolute URL, answer the default with a 302. Check any test of yours that signs in, or switches organisation, with a `return_to`.
+- In the development posture (`auth_required?` false) `?org=` chooses the organisation. `Samen.Web.CurrentOrg.resolve/3` there now resolves `?org=`, the session's organisation, the signed-in person's own first organisation, then
+  `:default_org_id`, then the first listed organisation; signing in through the framework clears the session's organisation. A host that sets `:default_org_id` and signs people in sees the person's own organisation
+  where the session names none. For `Samen.Auth.OrgActor` the person's first organisation is the one whose membership was created first (to the second; then by membership id); a host that answers through its own `:authorized_orgs` function decides its own order. Framework sign-in (password, 2FA, OIDC without 2FA) all start their session in `Samen.Web.Auth.start_signed_in_session/2`.
+- `Samen.Web.CurrentOrg.list_orgs_result/1` answers `{:ok, []}` for a tenant module mount with no `Org` in its namespace and no `:org_directory`; an operator or aggregate mount with none answers `{:error, :unavailable}`.
+
+Find it: `rg -n 'samen_onboarding_routes|samen_auth_routes|tenant_landing|get\("/", PageController|live\("/", HomeLive' lib test`
+
+Why: with the labels the wizard resolves the signed-in owner's organisation; with the home routes and the landing label a person lands on a page of their own at `/home`, and one return-path rule gives every sign-in and switcher
+redirect a safe local path or the default.
+If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host shows "no organisation".
+(CHANGELOG: "Added: after sign-in a person lands on a page of their own")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data
@@ -1529,6 +1560,8 @@ already had scopes was left alone, and a key with no minter role stayed empty.
 
 **Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
+
+B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
