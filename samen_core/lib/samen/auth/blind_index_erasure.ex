@@ -262,7 +262,8 @@ defmodule Samen.Auth.BlindIndexErasure do
       Ecto.Adapters.SQL.query!(
         repo,
         "DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) " <>
-          "OR (#{kind} IN ('credential', 'confirm_code_account') AND #{value} = $2) " <>
+          "OR (#{kind} = 'credential' AND #{value} = $2) " <>
+          "OR (#{kind} = 'confirm_code_account' AND #{value} LIKE $3) " <>
           "OR (#{kind} = 'confirm_code' AND (#{value} = $2 OR #{value} LIKE $3))",
         [old_values, subject_id, subject_id <> ":%"]
       )

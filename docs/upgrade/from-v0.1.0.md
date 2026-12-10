@@ -36,6 +36,7 @@ steps, in order:
 - **C7** API-key scopes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
+- **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
@@ -581,20 +582,20 @@ If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host 
 
 ### B14. A new person confirms the email by a six-digit code before the first sign-in
 
-**Not an operator step.** The agent edits the app's source and tests; nothing is done on the running deployment, and no migration is needed (the code row is an `AuthToken` row and its attempt counters live in the existing `Identity.LoginFailure` table, whose key column is text).
+**Not an operator step.** The agent edits the app's source and tests; nothing is done on the running deployment by this step. Its one migration is step C12.
 
 After `POST /signup` the browser is redirected to `GET /verify/code`, a page that says "We sent a code to <the address typed>" and takes the six digits. The same mail carries the code and the
 `/verify/<token>` link; either confirms the address and ends the other. A right code signs the person in through the same step a right password uses (the two-factor step-up, the landing path, remember-me). The link opened on another
 device confirms the address and does not sign anyone in. An account with a password whose address is not confirmed has no session: its right password sends the person to the code page with a new code, its existing sessions and
-remember-me cookie stop resolving, and an OIDC sign-in of such an account starts no session. A code lives 15 minutes and takes 5 attempts; an account takes at most 50 code compares per 24 hours (kind `:confirm_code_account` of
-`Identity.LoginFailure`), besides the request limit `:token_request_account` (3 per 15 minutes per address) that the code, the link and the new-code requests share. The link is never counted. Accounts created through an identity provider (no password) are not changed by this step.
+remember-me cookie are treated as signed out until the address is confirmed (an earlier session on another device works again once it is), and an OIDC sign-in of such an account starts no session. A code lives 15 minutes and takes 5 attempts; an account takes at most 50 comparisons of a guess with a live code per 24-hour window (a fixed window; kind `:confirm_code_account` of
+`Identity.LoginFailure`, under the credential id and the password fingerprint). Mails have their own limit: `:token_request_account` (3 per 15 minutes per address) is shared by confirmation mails and password-reset mails; comparisons are limited per code (5) and per window (50). The link is not counted against the comparison limits. Accounts created through an identity provider (no password) are not changed by this step.
 
 What the people of an existing deployment meet:
 
 - (a) A person who registered with a password and never confirmed the address is signed out at the deploy and meets the code page at the next sign-in; the mail that code arrives in must be deliverable.
 - (b) This needs working mail delivery in production: an app that cannot send mail cannot confirm anyone. Delivery is configured through the Delivery adapter of the app (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: ...`; see step B12 for the development sink and the production check). No delivery provider was tested for this step.
 - (c) Accounts created through an identity provider are not changed by this step.
-- (d) An API key authenticates by the key itself: a key an account created keeps working whether or not the account's address is confirmed, and an administrator revokes a key on the account's API-key settings page (`Samen.Web.Settings.ApiKeysLive`).
+- (d) An API key authenticates by the key itself: a key an account created stays valid, whether or not the account's address is confirmed, until an administrator of that organisation removes it on the organisation's API-key page (`Samen.Web.Settings.ApiKeysLive`, administrators only).
 
 - Routes: `samen_auth_routes/1` mounts `GET /verify/code`, `POST /verify/code` and `POST /verify/code/resend`. An app that mounts the auth routes by hand adds them before `live("/verify/:token", ...)`
   (otherwise `code` is read as a token), with `private: %{samen_mount: mount, samen_login_path: "/login", samen_totp_path: "/2fa", samen_code_path: "/verify/code"}`, and gives the `POST /signup` and `POST /login` routes the same `samen_code_path`.
@@ -603,10 +604,10 @@ What the people of an existing deployment meet:
   `raw_confirm_code` next to `raw_verify_token`. Both come from the one mint `Samen.Identity.Confirm.mint/3`.
 - Tests that register an account and then sign in, or hold a session for it, now meet the code page or a signed-out answer: confirm the account first (`Samen.Identity.Confirm.consume(result.raw_verify_token, mods)`). Tests that expected
   `?registered=1` after sign-up expect a redirect to `/verify/code`. A test that counts `AuthToken` rows after a registration or a resend expects two (the link and the code).
-- `Samen.Identity.LoginFailure` accepts the key kinds `:confirm_code` and `:confirm_code_account`, and the `AuthToken` context `:confirm_code`: both are text columns, so no migration; regenerate `schema.dict.json`
-  (`mix samen.catalog.dump --output schema.dict.json`) because three descriptions changed.
+- `Samen.Identity.LoginFailure` accepts the key kinds `:confirm_code` (attempts at one code row) and `:confirm_code_account` (comparisons for one account), and the `AuthToken` context `:confirm_code`: those are text columns, so they need no migration. `AuthToken.inserted_at` becomes microsecond precision: that is the migration of step C12. Regenerate `schema.dict.json`
+  (`mix samen.catalog.dump --output schema.dict.json`) because descriptions and a type changed.
 
-Find it: `rg -n 'registered=1|raw_verify_token|samen_auth_routes|post\("/login"|:email_verify|Confirm.resend' config lib test`
+Find it: `rg -n 'registered=1|raw_verify_token|samen_auth_routes|post\("/login"|:email_verify|Confirm.resend|consume_code' config lib test`
 
 Why: a person whose address nobody has proved gets no app access, and the code step lets the person finish on the same device without opening a link.
 If skipped: sign-up redirects to a page your app does not route, and tests that sign in a freshly registered account end on the code page.
@@ -682,6 +683,7 @@ gap in the C1 output:
 | `20261114110000_work_task_crm_ref_indexes` | Work `Task` `crm_refs` expression indexes | you mount Work |
 | `20261201200000_reveal_grant_expiry_index` | partial index on unrevoked `rvg_reveal_grant` rows by `rvg_expires_at` | you use reveal grants |
 | `20261201300000_reveal_chain_sweep_indexes` | `rvl_reveal_audit (rvl_grant_id)` and a partial index on revoked `rvg_reveal_grant` rows | you use reveal grants |
+| `20261210100000_widen_auth_token_inserted_at_usec` | auth-token mint timestamp precision (see C12) | Identity |
 
 Two kinds of gap have no incremental migration to copy; write the migration yourself.
 
@@ -953,6 +955,20 @@ Why: without the suspension table every reveal is denied (the check fails closed
 `{:error, :audit_chain_unavailable}` and `Samen.AuditChain.verify_chain/2` raises; the two rollups feed the operator revenue and
 analytics panes. If skipped: those operations fail as described, and an app that ends `start/2` with the boot check refuses to boot. (CHANGELOG: "Changed (breaking): one framework-owned, versioned kernel
 schema (ADR-055)")
+
+### C12. Auth-token timestamp precision (Identity)
+
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+
+`Identity.AuthToken.inserted_at` is now `:utc_datetime_usec`, so that a new confirmation code or link ends the ones minted before it in a strict order (the mint instant, then the id) and requests made in one second no longer tie (step B14).
+Copy the reference migration `20261210100000_widen_auth_token_inserted_at_usec` from `driftwood/priv/repo/migrations/` (see the table in C2), replacing driftwood's abbrev `dot` with the one your Identity mount gives `AuthToken`
+(`<abbrev>_auth_token`, column `<abbrev>_inserted_at`), and `Driftwood.` with `<App>.`. It alters the column type to `timestamp(6)` (`modify ... :utc_datetime_usec`); existing values keep
+their second precision (`.000000`). An app generated after this change has the column at microsecond precision from the start. Run it with the other C migrations (C8).
+
+Find it: `rg -n 'auth_token' priv/repo/migrations`
+
+Why: with whole-second mint times two requests in one second cannot be told apart in the order, and the older of two codes could survive. If skipped: the application writes microsecond values into a second-precision column (rounded), and the order within one second is not strict.
+(CHANGELOG: "Changed: a new person confirms the email by a six-digit code before the first sign-in")
 
 ## D. Code changes
 

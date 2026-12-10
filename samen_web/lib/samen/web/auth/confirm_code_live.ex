@@ -44,7 +44,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
   end
 
   defp apply_status(socket, %{"error" => "capped"}),
-    do: assign(socket, notice: nil, error: "Too many tries. Send a new code to try again.")
+    do: assign(socket, notice: nil, error: "Too many tries. Use the link in the mail we sent you, or ask for a new code.")
 
   defp apply_status(socket, %{"error" => _}),
     do: assign(socket, notice: nil, error: "That code is not right. Check the latest mail, or send a new code.")
@@ -63,6 +63,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
 
   defp code_action(%Mount{} = mount), do: Mount.label(mount, :confirm_code_path, "/verify/code")
   defp resend_action(%Mount{} = mount), do: code_action(mount) <> "/resend"
+  defp login_action(%Mount{} = mount), do: Mount.label(mount, :login_path, "/login")
   defp signup_action(%Mount{} = mount), do: Mount.label(mount, :signup_path, "/signup")
 
   @impl true
@@ -103,6 +104,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
 
         <p style="margin:18px 0 0">
           <a id="confirm-code-different-email" href={signup_action(@samen_mount)}>Use a different email</a>
+          · <a id="confirm-code-sign-in" href={login_action(@samen_mount)}>Sign in</a>
         </p>
       </div>
     </div>

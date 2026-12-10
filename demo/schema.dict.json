@@ -190,11 +190,11 @@
         },
         {
           "column_name": "atk_inserted_at",
-          "description": "When the record was created.",
+          "description": "When the token was minted, with microsecond precision; set by default and not writable. A newer mint ends the unused tokens minted before it, ordered by this and then by id.",
           "label": "Inserted at",
           "logical_name": "inserted_at",
           "pii": false,
-          "type": "UtcDatetime"
+          "type": "UtcDatetimeUsec"
         },
         {
           "column_name": "atk_org_id",
@@ -3341,7 +3341,7 @@
       "table_name": "ddn_note"
     },
     {
-      "description": "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor.",
+      "description": "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes the account's email-index and credential rows, not its code counters.",
       "fields": [
         {
           "column_name": "dil_failure_count",

@@ -55,11 +55,12 @@ defmodule Samen.Auth.TokenConsume do
   end
 
   @doc """
-  Make every other unused, unexpired `context` token of `credential_id` that was minted at or before `newest`'s second
-  unusable (never `newest` itself; a token of a LATER second stays). `newest` is the token row just minted and sent.
-  The same atomic `:consume` statement as `consume_once/3`, so a revoked token answers exactly like a consumed one.
-  Two resends that interleave in different seconds leave the later one working; within one second the one that
-  revokes last is the one that works. Returns `{:ok, count}` or `{:error, reason}`.
+  Make every unused, unexpired `context` token of `credential_id` that was minted BEFORE `newest` unusable, in the strict
+  order of mint instant (`inserted_at`, microsecond precision) and then `id`: a row is revoked when its `inserted_at` is
+  earlier than `newest`'s, or equal and its `id` lower. `newest` itself, and every row later than it in that order,
+  stays. `newest` is the token row just minted and sent. The same atomic `:consume` statement as `consume_once/3`, so
+  a revoked token answers exactly like a consumed one. A mint ends the pairs minted before it; of requests made at the
+  same instant exactly one pair works (the highest in the order). Returns `{:ok, count}` or `{:error, reason}`.
   """
   @spec revoke_unused(module(), String.t(), atom(), map()) ::
           {:ok, non_neg_integer()} | {:error, term()}
@@ -132,8 +133,8 @@ defmodule Samen.Auth.TokenConsume do
 
     auth_token_mod
     |> Ash.Query.filter(
-      credential_id == ^credential_id and context == ^context and inserted_at <= ^minted_at and
-        id != ^newest_id and is_nil(consumed_at) and expires_at > ^now
+      credential_id == ^credential_id and context == ^context and
+        (inserted_at < ^minted_at or (inserted_at == ^minted_at and id < ^newest_id)) and is_nil(consumed_at) and expires_at > ^now
     )
     |> bulk_revoke(now)
   end

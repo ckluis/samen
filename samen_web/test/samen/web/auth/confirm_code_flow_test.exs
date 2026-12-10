@@ -35,6 +35,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
   @password "correct horse battery staple"
   @marker_key "samen_confirm_pending"
   @token_key "samen_session_token"
+  @locked_copy "Too many tries. Use the link in the mail we sent you, or ask for a new code."
 
   setup do
     prev_env = Application.get_env(:samen_core, :delivery_env)
@@ -201,6 +202,8 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert body =~ "Send a new code"
       assert body =~ ~s(href="/signup")
       assert body =~ "Use a different email"
+      assert body =~ ~s(id="confirm-code-sign-in")
+      assert body =~ ~s(href="/login")
       assert Regex.scan(~r/name="_csrf_token"/, body) |> length() == 2
       # no script is needed: both are plain method=post forms
       assert Regex.scan(~r/<form[^>]*method="post"/, body) |> length() == 2
@@ -246,43 +249,105 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert conf == new
       assert unconf == new
       assert new.signup == {302, "/verify/code", ["_samen_web_home_test"]}
-      assert elem(new.capped, 1) =~ "Too many tries"
+      assert elem(new.capped, 1) =~ @locked_copy
       assert elem(new.wrong, 1) =~ "That code is not right"
     end
 
-    test "the account's compare cap answers the same at attempt 51 for a new address, a confirmed account and an unconfirmed one" do
+    test "the account's compare cap answers the same at attempt 51 for a new address, a confirmed account, an unconfirmed one and a marker whose password changed" do
       confirmed = confirmed!()
       unconfirmed = register!()
+      stale_email = unique_email()
 
       transcripts =
-        for email <- [unique_email(), confirmed.email, unconfirmed.email] do
+        for {email, kind} <- [{unique_email(), :real}, {confirmed.email, :decoy}, {unconfirmed.email, :decoy}, {stale_email, :stale}] do
           signed = signup(client(), email)
           real = credential_for(email)
-          real_mail? = mails(real.id) != []
+
+          if kind == :stale do
+            {:ok, bidx} = BlindIndex.compute(email)
+            {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, real.id, :password_reset, bidx, 3600)
+            post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+          end
 
           # 10 rounds of a new code and 5 wrong compares: 50, with the row's own limit never ending it first
           for _ <- 1..10 do
             Samen.Web.RateLimit.reset()
             signed |> next() |> post("/verify/code/resend", %{})
-            wrong_code = if real_mail?, do: wrong(mail_code(real.id)), else: "000000"
+            wrong_code = if kind == :real, do: wrong(mail_code(real.id)), else: "000000"
             for _ <- 1..5, do: signed |> next() |> post_code(wrong_code)
           end
 
           # attempt 51: a fresh code, and (where the marker is real) its right digits
           Samen.Web.RateLimit.reset()
           signed |> next() |> post("/verify/code/resend", %{})
-          code = if real_mail?, do: mail_code(real.id), else: "123456"
+          code = if kind == :real, do: mail_code(real.id), else: "123456"
           r = signed |> next() |> post_code(code)
           page = r |> next() |> get(location(r))
 
-          if real_mail?, do: refute(verified?(email))
+          if kind == :real, do: refute(verified?(email))
           {answer(r), mask(page.resp_body, email)}
         end
 
-      [new, conf, unconf] = transcripts
-      assert conf == new
-      assert unconf == new
-      assert {{302, "/verify/code?error=wrong", _}, _} = new
+      [new | rest] = transcripts
+      assert Enum.all?(rest, &(&1 == new))
+      assert {{302, "/verify/code?error=capped", _}, body} = new
+      assert body =~ @locked_copy
+    end
+
+    test "20 wrong codes from one decoy marker leave one account-counter row and one per-row counter row" do
+      account = register!()
+      decoy = signup(client(), account.email)
+
+      rows = fn kind -> Op.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
+      before_account = rows.(:confirm_code_account)
+      before_row = rows.(:confirm_code)
+
+      for _ <- 1..20, do: decoy |> next() |> post_code("000000")
+
+      assert rows.(:confirm_code_account) == before_account + 1
+      assert rows.(:confirm_code) == before_row + 1
+    end
+
+    test "20 wrong codes from one marker whose password changed leave one account-counter row too, none of the current password's" do
+      email = unique_email()
+      signed = signup(client(), email)
+      credential = credential_for(email)
+      current = fingerprint_of(email)
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+      current = fingerprint_of(email) |> then(&if(&1 == current, do: flunk("the hash did not change"), else: &1))
+
+      rows = fn kind -> Op.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
+      before_account = rows.(:confirm_code_account)
+
+      for _ <- 1..20, do: signed |> next() |> post_code("000000")
+
+      assert rows.(:confirm_code_account) == before_account + 1
+      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, "#{credential.id}:#{current}") == 0
+    end
+
+    test "50 comparisons under the old password leave a fresh budget after a password reset: sign in, enter the code, in" do
+      email = unique_email()
+      signed = signup(client(), email)
+      credential = credential_for(email)
+
+      for _ <- 1..10 do
+        Samen.Web.RateLimit.reset()
+        signed |> next() |> post("/verify/code/resend", %{})
+        for _ <- 1..5, do: signed |> next() |> post_code(wrong(mail_code(credential.id)))
+      end
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+
+      Samen.Web.RateLimit.reset()
+      logged = login(client(), email, "a brand new password 123")
+      assert location(logged) == "/verify/code"
+      done = logged |> next() |> post_code(mail_code(credential.id))
+      assert location(done) == "/home"
     end
 
     test "a decoy marker's compares leave the real account of that address fully usable" do
@@ -290,29 +355,10 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       decoy = signup(client(), account.email)
 
       for _ <- 1..60, do: decoy |> next() |> post_code("000000")
-      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, account.credential.id) == 0
 
       owner = login(client(), account.email)
       assert location(owner) == "/verify/code"
       done = owner |> next() |> post_code(mail_code(account.credential.id))
-      assert location(done) == "/home"
-    end
-
-    test "a marker whose password changed does not move the real account's counter" do
-      email = unique_email()
-      signed = signup(client(), email)
-      credential = credential_for(email)
-
-      {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
-      post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
-
-      for _ <- 1..55, do: signed |> next() |> post_code(wrong(mail_code(credential.id)))
-      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, credential.id) == 0
-
-      logged = login(client(), email, "a brand new password 123")
-      assert location(logged) == "/verify/code"
-      done = logged |> next() |> post_code(mail_code(credential.id))
       assert location(done) == "/home"
     end
 

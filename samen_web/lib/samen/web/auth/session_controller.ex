@@ -159,16 +159,8 @@ defmodule Samen.Web.Auth.SessionController do
     case rate_limit_signin(conn, mount, email) do
       :ok ->
         case SignIn.authenticate(email, password, sign_in_mods(mount)) do
-          # The right password for an address that is not confirmed yet: no session. The person is sent to the
-          # code page, with a new code on its way.
-          {:ok, %{verified_at: nil} = credential} ->
-            start_confirmation(conn, mount, credential, email, remember?, params["return_to"])
-
-          {:ok, %{totp_enabled_at: enabled_at} = credential} when not is_nil(enabled_at) ->
-            start_totp_challenge(conn, mount, credential, remember?, params["return_to"])
-
           {:ok, credential} ->
-            finish_login(conn, mount, credential.id, remember?, params["return_to"])
+            after_password(conn, mount, credential, email, remember?, params["return_to"])
 
           _ ->
             audit_login_failed(mount, email)
@@ -177,6 +169,16 @@ defmodule Samen.Web.Auth.SessionController do
 
       {:error, :rate_limited} ->
         rate_limited(conn, login_path(conn))
+    end
+  end
+
+  # The right password. For an account that needs its address confirmed (`Confirm.required?/1`) there is no session:
+  # the person is sent to the code page, with a new code on its way. Otherwise the second-factor step or the session.
+  defp after_password(conn, mount, credential, email, remember?, return_to) do
+    cond do
+      Confirm.required?(credential) -> start_confirmation(conn, mount, credential, email, remember?, return_to)
+      not is_nil(credential.totp_enabled_at) -> start_totp_challenge(conn, mount, credential, remember?, return_to)
+      true -> finish_login(conn, mount, credential.id, remember?, return_to)
     end
   end
 
@@ -195,13 +197,19 @@ defmodule Samen.Web.Auth.SessionController do
 
     case ConfirmCode.fetch(get_session(conn)) do
       {:ok, marker} ->
-        case Confirm.consume_code(code_subject(mount, marker), extract_confirm_code(params), ConfirmCode.mods(mount)) do
+        {subject, counter_id} = code_subject(mount, marker)
+
+        case Confirm.consume_code(subject, extract_confirm_code(params), ConfirmCode.mods(mount),
+               fingerprint: marker.fp,
+               counter_id: counter_id
+             ) do
           {:ok, _credential} ->
             continue_after_confirmation(conn, mount, marker)
 
-          {:error, _reason} ->
+          {:error, reason} ->
             marker = ConfirmCode.failed(marker)
-            flag = if ConfirmCode.capped?(marker), do: "capped", else: "wrong"
+            # the per-row lock (shown after 5 wrong codes) and the account's budget answer alike
+            flag = if reason == :account_locked or ConfirmCode.capped?(marker), do: "capped", else: "wrong"
 
             conn
             |> ConfirmCode.put(marker)
@@ -213,14 +221,29 @@ defmodule Samen.Web.Auth.SessionController do
     end
   end
 
-  # The id a typed code is compared under. A real marker names its credential only while the password it proved is
-  # still the credential's (`fp`); once that changed (the password was reset), or when it names no credential, the
-  # code is compared under a fresh id that has no code row: the same lookup and count, and no way to verify.
+  # The ids a typed code is compared under: `{lookup id, counter id}`. A real marker names its credential only while the password it proved is
+  # still the credential's (`fp`). A marker that names no credential (a decoy) is compared under its own id. A marker
+  # whose password changed is compared under ONE stable id derived from the marker (its id and fingerprint, never the
+  # real credential's id alone): the same lookup and count as any other marker, no code row to find, no way to
+  # verify, and the real account's budget is not touched.
   defp code_subject(mount, marker) do
     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
-      %{fingerprint: fp} -> if Plug.Crypto.secure_compare(fp, marker.fp), do: marker.cid, else: Ecto.UUID.generate()
-      nil -> Ecto.UUID.generate()
+      %{fingerprint: fp} ->
+        if Plug.Crypto.secure_compare(fp, marker.fp),
+          do: {marker.cid, marker.cid},
+          else: {stale_lookup_id(marker), "#{marker.cid}:#{marker.fp}"}
+
+      nil ->
+        {marker.cid, marker.cid}
     end
+  end
+
+  # A stable id (the same for every request of one marker) that no code row carries, formatted as an id.
+  defp stale_lookup_id(marker) do
+    <<a::binary-size(4), b::binary-size(2), c::binary-size(2), d::binary-size(2), e::binary-size(6), _::binary>> =
+      :crypto.hash(:sha256, "stale:#{marker.cid}:#{marker.fp}")
+
+    [a, b, c, d, e] |> Enum.map_join("-", &Base.encode16(&1, case: :lower))
   end
 
   # The confirmed person continues like a person who typed the right password: the marker is spent (and

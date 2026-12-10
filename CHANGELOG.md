@@ -18,19 +18,23 @@ After `POST /signup` the browser goes to `GET /verify/code`, a server-rendered p
 contain the code.
 
 - The code is six decimal digits from the system's cryptographic random source (every code equally likely), minted with the link by `Samen.Identity.Confirm.mint/3` and stored only as the SHA-256 digest of the credential id and the code. A code
-  lives 15 minutes and takes at most 5 attempts per row, counted atomically in the durable `Identity.LoginFailure` table (no schema change); the 5th wrong attempt revokes the row. An account also takes at most 50 code compares per
-  24 hours (kind `:confirm_code_account`, kept under the credential id the browser's marker names): once those are spent nothing is compared until the window ends, whatever is typed, and the page answers as it does for a locked row. That is
-  at most 50 wrong guesses per 24 hours per account, by a browser that proved the password. The link in the mail is not counted and always confirms.
-- Using the code or the link ends the other. A new code or link ends every other unused one minted in the same or an earlier second.
+  lives 15 minutes and takes at most 5 attempts per row, counted atomically in the durable `Identity.LoginFailure` table; the 5th wrong attempt revokes the row. An account also takes at most 50 comparisons of a guess with a live code per
+  24-hour window (a fixed window; kind `:confirm_code_account`, kept under the credential id and the password fingerprint of the marker the browser holds, for real and decoy markers alike, so a new password starts a fresh budget): once those
+  are spent nothing is compared until the window ends, whatever is typed. That is at most 50 wrong guesses per window per account, by a browser that proved the password. The link in the mail is not counted against this limit.
+  When a row or the account is locked the code page says "Too many tries. Use the link in the mail we sent you, or ask for a new code." and carries a "Sign in" link.
+- Using the code or the link ends the other. A new code or link ends the pairs minted before it, in the order of the mint instant (microsecond precision) and then the id: of requests made at the same instant exactly one pair works.
+  `Identity.AuthToken.inserted_at` is now `:utc_datetime_usec`; an existing app runs one migration (upgrade step C12).
 - Sign-up and a wrong password give the same answer for a new address, a confirmed account and an unconfirmed account: the same page, status codes, redirects, wording and 5-attempt cap, and only the credential a sign-up created gets a marker in
   the session that can verify. That marker is bound to the password it proved: after a password reset it no longer verifies. The right password of an unconfirmed account is described next.
 - A right code signs the person in through the same step a right password takes (two-factor step-up, landing path, remember-me); the link opened on another device confirms and signs in nobody.
-- An account with a password whose address is not confirmed has no session: its right password sends the person to the code page and mails a new code; a session or remember-me cookie it already holds stops resolving, so the person is signed out and
-  signs in through the code page; the OIDC sign-in of such an account starts no session and shows what to do. An identity-provider identity is not linked to such an account. Accounts created through an identity provider (no password) are not changed by this.
-- An API key authenticates by the key itself: a key an account created keeps working whether or not the account's address is confirmed, and an administrator revokes a key on the account's API-key settings page (`Samen.Web.Settings.ApiKeysLive`).
-- The erasure purge of an account also removes its confirmation-code counters.
+- An account with a password whose address is not confirmed has no session: its right password sends the person to the code page and mails a new code; a session or remember-me cookie it already holds is treated as signed out until the
+  address is confirmed (an earlier session on another device works again once it is), so the person signs in through the code page; the OIDC sign-in of such an account starts no session and shows what to do. An identity-provider identity is not
+  linked to such an account. Accounts created through an identity provider (no password) are not changed by this.
+- An API key authenticates by the key itself: a key an account created stays valid, whether or not the account's address is confirmed, until an administrator of that organisation removes it on the organisation's API-key page
+  (`Samen.Web.Settings.ApiKeysLive`, administrators only).
+- The erasure purge of an account also removes its compare counters.
 
-Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14.
+Upgrade steps: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14 and C12.
 
 ### Security: Phoenix 1.8.18
 
@@ -93,9 +97,9 @@ that is blocked or fails, or an exception in it, leaves the answer unchanged and
 `POST /verify/resend` (`resend[email]`, a CSRF-protected form on the "check your inbox" page) answers a known, an unknown and an
 already-verified address with one redirect to `?resent=1`. It shares the per-address `:token_request_account` bucket with reset requests
 (3 per 15 minutes per address; the limited answer is `?throttled=1` for every address). A resend that was sent makes the unused
-verify links minted in an earlier second unusable (`Samen.Auth.TokenConsume.revoke_unused/4`, which compares the second-precision
-`inserted_at`), and only after the dispatch answered `{:ok, _}`. A blocked resend revokes nothing, and the most recently minted link always
-works. A revoke that
+verify links minted before it unusable (`Samen.Auth.TokenConsume.revoke_unused/4`, which orders by the microsecond `inserted_at`
+and then the id), and only after the dispatch answered `{:ok, _}`. A blocked resend revokes nothing, and of requests made at the same
+instant exactly one link works. A revoke that
 fails is reported (`write=verify_token_revoke`) and the answer stays uniform.
 
 `Samen.Delivery.LocalSink` stays the one "captured, not delivered" adapter and now also keeps the rendered content a send carries (subject,

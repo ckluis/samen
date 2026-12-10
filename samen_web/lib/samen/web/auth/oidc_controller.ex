@@ -96,13 +96,13 @@ defmodule Samen.Web.Auth.OidcController do
     mount = conn.private.samen_mount
 
     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
-      # An account with a password whose address is not confirmed has no session here either
-      # (`Samen.Identity.Confirm.required?/1`); it confirms through the code page with its password.
-      %{confirmation_required?: true} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
-      %{enrolled?: true} -> step_up(conn, mount, credential_id)
+      %{enrolled?: true, confirmation_required?: false} -> step_up(conn, mount, credential_id)
+      %{enrolled?: true} -> unconfirmed(conn)
       _ -> finish_login(conn, credential_id)
     end
   end
+
+  defp unconfirmed(conn), do: redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
 
   defp step_up(conn, mount, credential_id) do
     case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
@@ -114,6 +114,15 @@ defmodule Samen.Web.Auth.OidcController do
   # The no-2FA path: mint the real `Identity.Session` and write the session
   # token on the HTTP response (unchanged from the pre-T100 direct mint).
   defp finish_login(conn, credential_id) do
+    # The structural rule, as for the password sign-in: an account with a password whose address is not confirmed
+    # (`Samen.Identity.Confirm.required?/1`) starts no session here either; it confirms through the code page.
+    case TotpStepUp.sign_in_state(Mount.resource(conn.private.samen_mount, Credential), credential_id) do
+      %{confirmation_required?: true} -> unconfirmed(conn)
+      _ -> start_session(conn, credential_id)
+    end
+  end
+
+  defp start_session(conn, credential_id) do
     case SessionCreate.create(session_create_mods(conn), credential_id, device_label: device_label(conn)) do
       {:ok, _session, raw_token} ->
         conn

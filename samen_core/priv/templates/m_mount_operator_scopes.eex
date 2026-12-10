@@ -223,7 +223,8 @@ defmodule <%= module %>.Repo.Migrations.MountOperatorScopes do
 
       add(:<%= o_atok %>_id, :uuid, null: false, default: fragment("gen_random_uuid()"), primary_key: true)
       add(:<%= o_atok %>_org_id, :uuid)
-      add(:<%= o_atok %>_inserted_at, :utc_datetime, null: false)
+      # microsecond precision, like the session's: a new code or link ends those minted before it in a strict order
+      add(:<%= o_atok %>_inserted_at, :utc_datetime_usec, null: false)
       add(:<%= o_atok %>_updated_at, :utc_datetime, null: false)
     end
 

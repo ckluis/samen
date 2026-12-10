@@ -12,10 +12,10 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
 
   Every refusal sits next to a positive control that proves the same code works when it should.
 
-  The bound on guessing, as arithmetic: one code row takes 5 attempts, and an account takes at most 50 compares per
-  24 hours (`:confirm_code_account`, kept under the credential id the browser's marker names), so a browser that
-  proved the password gets at most 50 wrong guesses per 24 hours at one account, against 10^6 possible codes. The
-  link in the mail is not counted: it confirms whatever the counter says.
+  The bound on guessing, as arithmetic: one code row takes 5 attempts, and an account takes at most 50 comparisons of a
+  guess with a live code per 24-hour window (a fixed window; `:confirm_code_account`, kept under the credential id and
+  the password fingerprint the browser's marker names), so a browser that proved the password gets at most 50 wrong
+  guesses per window at one account, against 10^6 possible codes. The link in the mail is not counted against this limit.
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -169,6 +169,15 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
   # ===========================================================================
 
   describe "what is minted and stored" do
+    test "the mint instant has microsecond precision: the attribute and the column" do
+      assert Ash.Resource.Info.attribute(AuthToken, :inserted_at).type == Ash.Type.UtcDatetimeUsec
+
+      %{rows: [[precision]]} =
+        Ecto.Adapters.SQL.query!(Repo, "SELECT datetime_precision FROM information_schema.columns WHERE table_name = 'wot_auth_token' AND column_name = 'wot_inserted_at'")
+
+      assert precision == 6
+    end
+
     test "sign-up mints the link and a code row together; the row holds the credential-bound digest and no code" do
       result = register!()
       assert result.raw_confirm_code =~ ~r/\A[0-9]{6}\z/
@@ -256,11 +265,11 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       not_text = List.first([nil])
 
       # refused by consume_code/3's own clause, not by a function it would have reached with the bad value
-      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/3/, fn ->
+      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/4/, fn ->
         Confirm.consume_code(result.credential.id, not_text, confirm_mods())
       end
 
-      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/3/, fn ->
+      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/4/, fn ->
         Confirm.consume_code(not_text, result.raw_confirm_code, confirm_mods())
       end
 
@@ -351,12 +360,12 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       result = register!()
       spend_wrong_compares!(result, 50)
 
-      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, result.credential.id) == 50
+      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, "#{result.credential.id}:") == 50
 
       # a fresh row with its right code, a 51st compare
       assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
       [newest | _] = mails_for(result.credential.id)
-      assert {:error, :locked} = Confirm.consume_code(result.credential.id, code_of(newest), confirm_mods())
+      assert {:error, :account_locked} = Confirm.consume_code(result.credential.id, code_of(newest), confirm_mods())
       refute verified?(result.credential.id)
 
       # the link in the same mail is not affected by the counter
@@ -375,6 +384,174 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
           do: assert({:error, :invalid_code} = Confirm.consume_code(result.credential.id, wrong_code(code_of(newest)), confirm_mods()))
 
       assert {:ok, _} = Confirm.consume_code(result.credential.id, code_of(newest), confirm_mods())
+    end
+  end
+
+  describe "the account counter" do
+    test "moves once per live row a submission is compared against: two live rows, one submission, two comparisons" do
+      result = register!()
+      {:ok, bidx} = BlindIndex.compute(result.email)
+      {:ok, _row, _code} = TokenMint.mint_code(AuthToken, result.credential.id, bidx, Confirm.code_ttl_seconds())
+      assert length(code_rows(result.credential.id)) == 2
+
+      key = "#{result.credential.id}:fp-a"
+      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, key) == 0
+      assert {:error, :invalid_code} = Confirm.consume_code(result.credential.id, wrong_code(result.raw_confirm_code), confirm_mods(), fingerprint: "fp-a")
+      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, key) == 2
+    end
+
+    test "a call with no live row counts once" do
+      decoy = Ecto.UUID.generate()
+      assert {:error, :locked} = Confirm.consume_code(decoy, "123456", confirm_mods(), fingerprint: "fp-d")
+      assert LoginFailure.count(LoginFailureResource, :confirm_code_account, "#{decoy}:fp-d") == 1
+    end
+
+    test "is kept per password fingerprint: 50 comparisons under one password leave the next password a fresh budget" do
+      result = register!()
+
+      for _ <- 1..10 do
+        assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
+        [newest | _] = mails_for(result.credential.id)
+
+        for _ <- 1..5 do
+          assert {:error, :invalid_code} =
+                   Confirm.consume_code(result.credential.id, wrong_code(code_of(newest)), confirm_mods(), fingerprint: "old")
+        end
+      end
+
+      assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
+      [newest | _] = mails_for(result.credential.id)
+      code = code_of(newest)
+      assert {:error, :account_locked} = Confirm.consume_code(result.credential.id, code, confirm_mods(), fingerprint: "old")
+      assert {:ok, _} = Confirm.consume_code(result.credential.id, code, confirm_mods(), fingerprint: "new")
+    end
+  end
+
+  describe "a mint ends the pairs minted before it" do
+    defp committed_credential! do
+      email = "order-#{System.unique_integer([:positive])}@example.test"
+      {:ok, bidx} = BlindIndex.compute(email)
+
+      credential =
+        Credential
+        |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+        |> Ash.Changeset.force_change_attribute(:password_hash, "x")
+        |> Ash.Changeset.force_change_attribute(:hash_scheme, "pbkdf2")
+        |> Ash.Changeset.force_change_attribute(:verified_at, nil)
+        |> Ash.create!()
+
+      on_exit(fn ->
+        Repo.delete_all(from(f in "wol_login_failure", where: like(f.wol_key_value, ^"#{credential.id}%")))
+        Repo.delete_all(from(t in "wot_auth_token", where: t.wot_credential_id == type(^credential.id, Ecto.UUID)))
+        Repo.delete_all(from(c in "woc_credential", where: c.woc_id == type(^credential.id, Ecto.UUID)))
+      end)
+
+      {credential, email}
+    end
+
+    defp live(rows), do: Enum.filter(rows, &is_nil(&1.consumed_at))
+
+    defp link_rows_of(credential_id) do
+      AuthToken
+      |> Ash.Query.filter(credential_id == ^credential_id and context == :email_verify)
+      |> Ash.Query.ensure_selected([:id, :token_digest, :consumed_at, :inserted_at])
+      |> Ash.read!(authorize?: false)
+    end
+
+    # Two requests that BOTH minted before either revoked: the two steps driven in either order.
+    for order <- [:earlier_revokes_first, :later_revokes_first] do
+      test "two requests that both mint before either revokes leave exactly one pair working (#{order})" do
+        result = register!()
+        cid = result.credential.id
+        {:ok, bidx} = BlindIndex.compute(result.email)
+        {:ok, earlier} = Confirm.mint(confirm_mods(), cid, bidx)
+        {:ok, later} = Confirm.mint(confirm_mods(), cid, bidx)
+
+        revoke = fn pair ->
+          for {context, row} <- [email_verify: pair.link_row, confirm_code: pair.code_row],
+              do: Samen.Auth.TokenConsume.revoke_unused(AuthToken, cid, context, row)
+        end
+
+        if unquote(order) == :earlier_revokes_first do
+          revoke.(earlier)
+          revoke.(later)
+        else
+          revoke.(later)
+          revoke.(earlier)
+        end
+
+        # the sign-up's pair and the earlier pair are ended; the pair minted last is the one that works
+        assert [%{id: live_code}] = live(code_rows(cid))
+        assert [%{id: live_link}] = live(link_rows_of(cid))
+        assert live_code == later.code_row.id
+        assert live_link == later.link_row.id
+
+        assert {:error, :invalid_code} = Confirm.consume_code(cid, earlier.code, confirm_mods())
+        assert {:error, :invalid_token} = Confirm.consume(earlier.raw_token, confirm_mods())
+        assert {:ok, _} = Confirm.consume_code(cid, later.code, confirm_mods())
+      end
+    end
+
+    # Two code rows of one credential with the SAME mint instant (set in SQL, whatever the clock did): the one lower in
+    # (instant, id) is ended by the other's mint; the higher one is not ended by the lower one's.
+    defp same_instant_pair! do
+      result = register!()
+      {:ok, bidx} = BlindIndex.compute(result.email)
+      {:ok, _row, _code} = TokenMint.mint_code(AuthToken, result.credential.id, bidx, Confirm.code_ttl_seconds())
+      [a, b] = code_rows(result.credential.id)
+      {lower, higher} = if a.id < b.id, do: {a, b}, else: {b, a}
+
+      instant = DateTime.utc_now() |> DateTime.add(-30, :second)
+
+      Ecto.Adapters.SQL.query!(Repo, "UPDATE wot_auth_token SET wot_inserted_at = $1 WHERE wot_id = ANY($2)", [
+        instant,
+        [Ecto.UUID.dump!(lower.id), Ecto.UUID.dump!(higher.id)]
+      ])
+
+      {result, lower, higher}
+    end
+
+    test "rows with the same mint instant: the one lower in the order is ended by the higher one's mint" do
+      {result, lower, higher} = same_instant_pair!()
+      assert {:ok, 1} = Samen.Auth.TokenConsume.revoke_unused(AuthToken, result.credential.id, :confirm_code, higher)
+      assert [%{id: id}] = live(code_rows(result.credential.id))
+      assert id == higher.id
+      assert lower.id != higher.id
+    end
+
+    test "rows with the same mint instant: the lower one's mint does not end the higher one" do
+      {result, lower, higher} = same_instant_pair!()
+      assert {:ok, 0} = Samen.Auth.TokenConsume.revoke_unused(AuthToken, result.credential.id, :confirm_code, lower)
+      assert [_, _] = live(code_rows(result.credential.id))
+      assert higher.id > lower.id
+    end
+  end
+
+  describe "a mint ends the pairs minted before it (parallel requests, committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      :ok
+    end
+
+    test "three parallel requests leave exactly one code and one link working" do
+      {credential, email} = committed_credential!()
+
+      results =
+        1..3
+        |> Task.async_stream(fn _ -> Confirm.resend(email, confirm_mods()) end, max_concurrency: 3, ordered: false, timeout: 30_000)
+        |> Enum.map(fn {:ok, r} -> r end)
+
+      assert results == [{:ok, :sent}, {:ok, :sent}, {:ok, :sent}]
+      assert [%{token_digest: live_digest}] = live(code_rows(credential.id))
+      assert [_one] = live(link_rows_of(credential.id))
+
+      messages = mails_for(credential.id)
+      assert length(messages) == 3
+      works = Enum.filter(messages, &(TokenMint.code_digest(credential.id, code_of(&1)) == live_digest))
+      assert [survivor] = works
+      for m <- messages -- [survivor], do: assert({:error, :invalid_code} = Confirm.consume_code(credential.id, code_of(m), confirm_mods()))
+      assert {:ok, _} = Confirm.consume_code(credential.id, code_of(survivor), confirm_mods())
     end
   end
 
@@ -430,7 +607,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       bidx: bidx
     } do
       {:ok, _row, code} = TokenMint.mint_code(AuthToken, credential.id, bidx, Confirm.code_ttl_seconds())
-      for _ <- 1..47, do: LoginFailure.bump!(LoginFailureResource, :confirm_code_account, credential.id, 86_400)
+      for _ <- 1..47, do: LoginFailure.bump!(LoginFailureResource, :confirm_code_account, "#{credential.id}:", 86_400)
       wrong = wrong_code(code)
 
       results =
@@ -444,7 +621,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
 
       # the row alone would allow 5; the account's counter allows 3
       assert Enum.count(results, &(&1 == {:error, :invalid_code})) == 3
-      assert Enum.count(results, &(&1 == {:error, :locked})) == 7
+      assert Enum.count(results, &(&1 == {:error, :account_locked})) == 7
     end
 
     test "positive control: parallel RIGHT attempts verify exactly once", %{credential: credential, bidx: bidx} do
@@ -524,7 +701,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
   # ===========================================================================
 
   describe "expiry and binding" do
-    test "an expired code is never accepted, and the credential stays unconfirmed (positive control: its fresh twin is)" do
+    test "an expired code is never accepted and the credential stays unconfirmed; a fresh account's code is accepted (positive control)" do
       fresh = register!()
       expired = register!()
       [row] = code_rows(expired.credential.id)
@@ -535,7 +712,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       assert {:ok, _} = Confirm.consume_code(fresh.credential.id, fresh.raw_confirm_code, confirm_mods())
     end
 
-    test "an expired code is refused; the same code before its time was accepted (positive control)" do
+    test "an expired code is answered as locked; a fresh account's code, checked the same way, is accepted (positive control)" do
       fresh = register!()
       expired = register!()
 

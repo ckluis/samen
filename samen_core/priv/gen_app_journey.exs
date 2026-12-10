@@ -627,6 +627,9 @@ defmodule Journey.Steps do
 
     link = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?verified=1")
     Http.get(:stranger, link.location) |> status!(200) |> has_text!("Email verified")
+    # the used link is refused on a second visit
+    again = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?error=invalid_token")
+    Http.get(:stranger, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
     Http.get(:stranger, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
 
     r = login!(ctx, :stranger, s)

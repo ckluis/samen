@@ -1391,6 +1391,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
             allow_nil?: true,
             description: "When the token was consumed, set by the atomic consume action; a token with this set no longer matches. Empty while unused."
           )
+
+          # Microsecond precision, like Session: a new code or link ends the ones minted before it in the strict order
+          # `{inserted_at, id}` (`Samen.Auth.TokenConsume.revoke_unused/4`), so requests made in one second are ordered.
+          # `CoreAttributes` is additive-only and skips `inserted_at` because this resource declares it. Only the
+          # precision widens: not writable, filled by the default at create.
+          attribute(:inserted_at, :utc_datetime_usec,
+            public?: true,
+            allow_nil?: false,
+            writable?: false,
+            default: &DateTime.utc_now/0,
+            description: "When the token was minted, with microsecond precision; set by default and not writable. A newer mint ends the unused tokens minted before it, ordered by this and then by id."
+          )
         end
 
         relationships do
@@ -1767,7 +1779,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor."
+            "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes the account's email-index and credential rows, not its code counters."
           )
         end
 
