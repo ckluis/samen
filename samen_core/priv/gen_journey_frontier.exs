@@ -7,7 +7,7 @@
 # this file. A change may only move a frontier forward (`samen_core/test/meta/gen_journey_ratchet_test.exs`); delete
 # this file when every strand is complete.
 %{
-  tenant: {:t14, "no sign-out form (POST /logout) on the page"},
+  tenant: {:t14, "GET /home -> 200, no sign-out form (POST /logout) on the page"},
   operator: {:o1, "the app has no operator bootstrap command"},
   crawl: {:blocked_by, :o1},
   record: {:r1, "no record screen is mounted: GET /records -> 404"}

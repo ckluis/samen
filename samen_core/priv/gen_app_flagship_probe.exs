@@ -1230,7 +1230,9 @@ try do
   # app's source: the framework mounts carry it, which is the point.) Restored byte-exact.
   router_path = Path.join(app_dir, "lib/#{otp_app}_web/router.ex")
   router_pristine = File.read!(router_path)
-  auth_anchor = "    samen_auth_routes(namespace: #{module}.Operator, repo: #{module}.Repo)\n"
+  auth_anchor =
+    "    samen_auth_routes(\n      namespace: #{module}.Operator,\n      repo: #{module}.Repo,\n" <>
+      "      labels: %{tenant_landing: \"/home\"}\n    )\n"
 
   unless String.contains?(router_pristine, auth_anchor) do
     halt.(1, "FAIL (journey flip): could not find the samen_auth_routes line to remove in #{router_path}.")
