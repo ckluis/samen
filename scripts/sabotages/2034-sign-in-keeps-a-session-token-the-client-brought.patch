@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: is a new one: a session token the client brought is gone
 diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
-index a3d8125a..d842afee 100644
+index 3490d4f2..9a290a6c 100644
 --- a/samen_web/lib/samen/web/auth/session_controller.ex
 +++ b/samen_web/lib/samen/web/auth/session_controller.ex
-@@ -467,7 +467,7 @@ defmodule Samen.Web.Auth.SessionController do
-         # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
-         # (the legacy key is read first), so it goes with the old session.
-         |> Auth.clear_current_user()
+@@ -470,7 +470,7 @@ defmodule Samen.Web.Auth.SessionController do
+         # ...and so must another person's choice of organisation (the switcher's session key): the person who signs
+         # in starts in their own organisation.
+         |> delete_session(Samen.Web.CurrentOrg.session_key())
 -        |> Auth.put_session_token(raw_token)
 +        |> Auth.put_session_token(get_session(conn, Auth.session_token_key()) || raw_token)
          |> maybe_remember(remember?, raw_token)
