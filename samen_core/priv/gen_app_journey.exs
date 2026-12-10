@@ -524,8 +524,6 @@ defmodule Journey.Steps do
         _ -> fail!("the resend produced no second, different /verify/<token> link")
       end
 
-    # (A code minted in the same second as the resend is not revoked by it, like the link, so the earlier code is not
-    # asserted dead here; the kernel and controller tests age the earlier rows to prove the revoke.)
     first_code = need!(ctx, [:owner, :code], "t3")
 
     second_code =
@@ -533,6 +531,14 @@ defmodule Journey.Steps do
         [c] when c != first_code -> c
         _ -> fail!("the resend produced no second, different six-digit code")
       end
+
+    # the older code no longer works: it is refused on the code page (and the newest code is still the live one)
+    page = Http.get(:owner, "/verify/code") |> status!(200)
+    form = form!(page, &(&1.id == "confirm-code-form"), "code form")
+    old = submit(:owner, form, %{"code[code]" => first_code}, "/verify/code") |> redirect!("/verify/code?error=wrong")
+    Http.get(:owner, old.location) |> status!(200) |> has_text!("That code is not right")
+    # ...and so does the older link
+    Http.get(:anon, "/verify/#{first}") |> redirect!("/verify/#{first}?error=invalid_token")
 
     ctx |> put_in([:owner, :verify_token], second) |> put_in([:owner, :code], second_code)
   end
@@ -610,16 +616,18 @@ defmodule Journey.Steps do
       "registration[password]" => s.password
     }, "/signup") |> redirect!("/verify/code")
 
-    # the second account confirms its address by the code in its mail and is signed in by it
-    stranger_code =
-      case code_in(mail_since(mail_before)) do
-        [c] -> c
-        other -> fail!("the sign-up of #{s.email} sent #{length(other)} codes, expected exactly one")
+    # the second account confirms its address by the link in its mail (the link signs nobody in), then signs in
+    stranger_msgs = mail_since(mail_before)
+
+    stranger_token =
+      case token_in(stranger_msgs, "verify") do
+        [t] -> t
+        other -> fail!("the sign-up of #{s.email} sent #{length(other)} /verify/<token> links, expected exactly one")
       end
 
-    code_page = Http.get(:stranger, "/verify/code") |> status!(200)
-    code_form = form!(code_page, &(&1.id == "confirm-code-form"), "code form")
-    submit(:stranger, code_form, %{"code[code]" => stranger_code}, "/verify/code") |> redirect!("/home")
+    link = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?verified=1")
+    Http.get(:stranger, link.location) |> status!(200) |> has_text!("Email verified")
+    Http.get(:stranger, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
 
     r = login!(ctx, :stranger, s)
     if r.location != "/home", do: fail!("POST /login (second account) -> #{r.status} location #{inspect(r.location)}: not /home")

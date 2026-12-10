@@ -55,18 +55,18 @@ defmodule Samen.Auth.TokenConsume do
   end
 
   @doc """
-  Make every unused, unexpired `context` token of `credential_id` that was minted BEFORE `newest` unusable (strictly
-  older by `inserted_at`; a token minted in the same second is not revoked). `newest` is the token row just minted
-  and sent. The same atomic `:consume` statement as `consume_once/3`, so a revoked token answers exactly like a
-  consumed one. Because only older tokens are revoked, two resends that interleave always leave the newest link
-  working. Returns `{:ok, count}` or `{:error, reason}`.
+  Make every other unused, unexpired `context` token of `credential_id` that was minted at or before `newest`'s second
+  unusable (never `newest` itself; a token of a LATER second stays). `newest` is the token row just minted and sent.
+  The same atomic `:consume` statement as `consume_once/3`, so a revoked token answers exactly like a consumed one.
+  Two resends that interleave in different seconds leave the later one working; within one second the one that
+  revokes last is the one that works. Returns `{:ok, count}` or `{:error, reason}`.
   """
   @spec revoke_unused(module(), String.t(), atom(), map()) ::
           {:ok, non_neg_integer()} | {:error, term()}
   def revoke_unused(auth_token_mod, credential_id, context, %{id: newest_id})
       when is_binary(credential_id) and is_atom(context) do
     case minted_at(auth_token_mod, newest_id) do
-      {:ok, minted_at} -> revoke_before(auth_token_mod, credential_id, context, minted_at)
+      {:ok, minted_at} -> revoke_before(auth_token_mod, credential_id, context, minted_at, newest_id)
       {:error, _} = error -> error
     end
   end
@@ -127,13 +127,13 @@ defmodule Samen.Auth.TokenConsume do
     end
   end
 
-  defp revoke_before(auth_token_mod, credential_id, context, minted_at) do
+  defp revoke_before(auth_token_mod, credential_id, context, minted_at, newest_id) do
     now = DateTime.utc_now()
 
     auth_token_mod
     |> Ash.Query.filter(
-      credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
-        is_nil(consumed_at) and expires_at > ^now
+      credential_id == ^credential_id and context == ^context and inserted_at <= ^minted_at and
+        id != ^newest_id and is_nil(consumed_at) and expires_at > ^now
     )
     |> bulk_revoke(now)
   end

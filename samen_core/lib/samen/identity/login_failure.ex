@@ -48,7 +48,7 @@ defmodule Samen.Identity.LoginFailure do
 
   require Ash.Query
 
-  @type key_kind :: :email_bidx | :credential | :confirm_code
+  @type key_kind :: :email_bidx | :credential | :confirm_code | :confirm_code_account
 
   @doc """
   Atomically bump the durable failure counter for `{key_kind, key_value}` on
@@ -57,7 +57,7 @@ defmodule Samen.Identity.LoginFailure do
   """
   @spec bump!(module(), key_kind(), String.t(), pos_integer()) :: pos_integer()
   def bump!(resource, key_kind, key_value, window_seconds)
-      when key_kind in [:email_bidx, :credential, :confirm_code] and is_binary(key_value) and
+      when key_kind in [:email_bidx, :credential, :confirm_code, :confirm_code_account] and is_binary(key_value) and
              is_integer(window_seconds) and window_seconds > 0 do
     repo = repo!(resource)
     table = table!(resource)
@@ -96,7 +96,7 @@ defmodule Samen.Identity.LoginFailure do
   """
   @spec reset!(module(), key_kind(), String.t()) :: :ok
   def reset!(resource, key_kind, key_value)
-      when key_kind in [:email_bidx, :credential, :confirm_code] and is_binary(key_value) do
+      when key_kind in [:email_bidx, :credential, :confirm_code, :confirm_code_account] and is_binary(key_value) do
     repo = repo!(resource)
     table = table!(resource)
     c = columns(resource)
@@ -134,7 +134,7 @@ defmodule Samen.Identity.LoginFailure do
 
   @doc "The current durable `failure_count` for `{key_kind, key_value}` (0 if no row)."
   @spec count(module(), key_kind(), String.t()) :: non_neg_integer()
-  def count(resource, key_kind, key_value) when key_kind in [:email_bidx, :credential, :confirm_code] do
+  def count(resource, key_kind, key_value) when key_kind in [:email_bidx, :credential, :confirm_code, :confirm_code_account] do
     resource
     |> Ash.Query.filter(key_kind == ^key_kind and key_value == ^key_value)
     |> Ash.Query.select([:failure_count])

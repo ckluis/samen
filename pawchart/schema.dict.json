@@ -3635,7 +3635,7 @@
       "table_name": "pok_api_key"
     },
     {
-      "description": "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code id) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor.",
+      "description": "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor.",
       "fields": [
         {
           "column_name": "pol_failure_count",
@@ -3665,10 +3665,11 @@
           "allowed_values": [
             "email_bidx",
             "credential",
-            "confirm_code"
+            "confirm_code",
+            "confirm_code_account"
           ],
           "column_name": "pol_key_kind",
-          "description": "Kind of key the row counts failures for: email_bidx, credential or confirm_code (a confirmation code row's id); required.",
+          "description": "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (new codes minted for one account); required.",
           "label": "Key kind",
           "logical_name": "key_kind",
           "pii": false,

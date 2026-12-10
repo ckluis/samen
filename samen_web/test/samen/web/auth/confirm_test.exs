@@ -57,7 +57,7 @@ defmodule Samen.Web.Auth.ConfirmTest do
   end
 
   defp confirm_mods do
-    %{credential: Credential, auth_token: AuthToken, repo: Repo}
+    %{credential: Credential, auth_token: AuthToken, login_failure: Samen.WebTest.Operator.LoginFailure, repo: Repo}
   end
 
   defp unique_email, do: "confirm-#{System.unique_integer([:positive])}@example.test"

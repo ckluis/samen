@@ -40,6 +40,9 @@ defmodule Samen.Web.Auth.LoginLive do
   # The controller redirects with `?error=rate_limited` for an over-limit caller and
   # `?error=1` for a bad credential (one generic message — no account-existence oracle).
   defp error_copy("rate_limited"), do: "Too many sign-in attempts. Please wait a minute and try again."
+  defp error_copy("oidc_unconfirmed"),
+    do: "Confirm your email address first: sign in with your password and enter the code we send you."
+
   defp error_copy(_), do: "Invalid email or password."
 
   defp blank_form, do: to_form(%{}, as: :login)

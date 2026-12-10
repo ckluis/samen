@@ -90,6 +90,31 @@ defmodule Samen.Web.IdentityErasureTest do
     assert {:email_bidx, other_bidx} in keys
   end
 
+  test "RED: the confirmation-code counters of the erased account (per code row, per account, per id) are deleted" do
+    {result, _email} = register!()
+    {other, _} = register!()
+    cid = result.credential.id
+    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, repo: Repo}
+
+    # an attempt at the sign-up's code row (counter keyed "credential:row"), the per-account mint counter, and the
+    # counter an id with no live row gets
+    assert {:error, :invalid_code} = Samen.Identity.Confirm.consume_code(cid, wrong_for(result.raw_confirm_code), mods)
+    Samen.Identity.LoginFailure.bump!(LoginFailure, :confirm_code_account, cid, 86_400)
+    Samen.Identity.LoginFailure.bump!(LoginFailure, :confirm_code, cid, 900)
+    assert {:error, :invalid_code} = Samen.Identity.Confirm.consume_code(other.credential.id, wrong_for(other.raw_confirm_code), mods)
+
+    mine = fn -> LoginFailure |> Ash.read!(authorize?: false) |> Enum.filter(&String.starts_with?(&1.key_value, cid)) end
+    assert length(mine.()) == 3
+
+    assert {:ok, _} = Samen.Erasure.shred(cid, repo: Repo)
+
+    assert mine.() == []
+    # CONTROL: another person's code counter is untouched
+    assert Enum.any?(LoginFailure |> Ash.read!(authorize?: false), &String.starts_with?(&1.key_value, other.credential.id))
+  end
+
+  defp wrong_for(code), do: if(code == "000000", do: "000001", else: "000000")
+
   test "a per-tenant data-subject shred (the User) leaves the credential's email_bidx and the cross-org login alone" do
     {result, email} = register!()
     {:ok, bidx} = BlindIndex.compute(email)

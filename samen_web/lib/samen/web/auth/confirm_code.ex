@@ -10,12 +10,17 @@ defmodule Samen.Web.Auth.ConfirmCode do
   generated app), the way the TOTP pending token names the account of the second-factor page:
 
       %{cid: credential id, email: what the person typed, exp: unix seconds, tries: wrong codes shown,
-        remember: boolean, return_to: path or nil}
+        remember: boolean, return_to: path or nil, fp: fingerprint}
 
   A marker names a REAL credential only where this browser proved the password: it created the credential in this
   very request (sign-up), or it signed in with the right password for an unconfirmed account. Every other case gets a
   DECOY: a marker of the same shape whose `cid` is a fresh random id that names no credential, so the kernel never
   finds a code row for it and nothing typed can verify it. The marker carries nothing that tells the two apart.
+
+  A real marker is bound to the password it proved: `fp` is a truncated SHA-256 of the credential's stored password
+  hash (`Samen.Identity.Confirm.password_fingerprint/1`; never the hash). A decoy carries a random value of the same
+  length. `Samen.Web.Auth.SessionController.verify_code/2` treats a marker whose `fp` no longer matches the
+  credential's current hash (the password was reset) exactly like a decoy.
 
   `exp` is the code lifetime from when the marker was made (or refreshed by a new code). `tries` only chooses the
   wording after repeated wrong codes, the same for both kinds; the limit that holds is the code row's own attempt
@@ -47,7 +52,8 @@ defmodule Samen.Web.Auth.ConfirmCode do
           exp: integer(),
           tries: non_neg_integer(),
           remember: boolean(),
-          return_to: String.t() | nil
+          return_to: String.t() | nil,
+          fp: String.t()
         }
 
   @doc "Where the code page is mounted for this request's host."
@@ -56,8 +62,8 @@ defmodule Samen.Web.Auth.ConfirmCode do
 
   @doc """
   A marker for the credential `credential_id`, made now. `email` is what the person typed. Options: `:remember`
-  (the remember-me choice to carry through the sign-in) and `:return_to` (the requested landing, sanitised when the
-  sign-in finishes).
+  (the remember-me choice to carry through the sign-in), `:return_to` (the requested landing, sanitised when the
+  sign-in finishes) and `:fingerprint` (the password fingerprint a real marker proves; random when absent).
   """
   @spec marker(String.t(), String.t(), keyword()) :: marker()
   def marker(credential_id, email, opts \\ []) when is_binary(credential_id) and is_binary(email) do
@@ -67,7 +73,8 @@ defmodule Samen.Web.Auth.ConfirmCode do
       exp: now() + Confirm.code_ttl_seconds(),
       tries: 0,
       remember: Keyword.get(opts, :remember, false) == true,
-      return_to: opts |> Keyword.get(:return_to) |> bounded_return()
+      return_to: opts |> Keyword.get(:return_to) |> bounded_return(),
+      fp: Keyword.get_lazy(opts, :fingerprint, &Confirm.random_fingerprint/0)
     }
   end
 
@@ -89,9 +96,9 @@ defmodule Samen.Web.Auth.ConfirmCode do
   @spec fetch(map() | nil) :: {:ok, marker()} | :none
   def fetch(session) when is_map(session) do
     case Map.get(session, Auth.confirm_pending_key()) do
-      %{cid: cid, email: email, exp: exp, tries: tries, remember: remember, return_to: return_to} = marker
+      %{cid: cid, email: email, exp: exp, tries: tries, remember: remember, return_to: return_to, fp: fp} = marker
       when is_binary(cid) and is_binary(email) and is_integer(exp) and is_integer(tries) and tries >= 0 and
-             is_boolean(remember) and (is_binary(return_to) or is_nil(return_to)) ->
+             is_boolean(remember) and (is_binary(return_to) or is_nil(return_to)) and is_binary(fp) ->
         if exp > now(), do: {:ok, marker}, else: :none
 
       _ ->
@@ -126,23 +133,35 @@ defmodule Samen.Web.Auth.ConfirmCode do
 
   @doc """
   Ask for a new code and link for `email`: `:throttled` when the address is over its `:token_request_account` limit
-  (the limiter keys on the supplied address whether or not it has an account), otherwise `:sent`, for a known, an
-  unknown and an already-confirmed address alike. A failure of the mail dispatch is reported by name and never
-  changes the answer.
+  (the limiter keys on the supplied address whether or not it has an account) or, when a `key` is given (a marker's
+  `cid`: a credential id, or a decoy's id), when that key has spent its durable budget of new codes
+  (`Samen.Identity.Confirm.spend_mint/2`, 10 per 24 hours); otherwise `:sent`, for a known, an unknown and an
+  already-confirmed address alike. Without a key (`POST /verify/resend`) a credential over its own budget is also
+  answered `:sent`, so the answer tells nothing about the address. A failure of the mail dispatch is reported by name
+  and never changes the answer.
   """
-  @spec request(Mount.t(), String.t()) :: :sent | :throttled
-  def request(%Mount{} = mount, email) when is_binary(email) do
-    case rate_limit(email) do
-      {:error, :rate_limited} ->
-        :throttled
+  @spec request(Mount.t(), String.t(), String.t() | nil) :: :sent | :throttled
+  def request(%Mount{} = mount, email, key \\ nil) when is_binary(email) do
+    with :ok <- rate_limit(email),
+         :ok <- spend(mount, key) do
+      case safely(fn -> Confirm.resend(email, mods(mount), spent_key: key) end) do
+        {:ok, :sent} -> :sent
+        {:ok, :capped} -> if key, do: :throttled, else: :sent
+        {:error, reason} ->
+          Failure.report_write(:verify_mail_dispatch, nil, reason)
+          :sent
+      end
+    else
+      {:error, :rate_limited} -> :throttled
+    end
+  end
 
-      :ok ->
-        case safely(fn -> Confirm.resend(email, mods(mount)) end) do
-          {:ok, :sent} -> :ok
-          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
-        end
+  defp spend(_mount, nil), do: :ok
 
-        :sent
+  defp spend(mount, key) do
+    case Confirm.spend_mint(mods(mount), key) do
+      :ok -> :ok
+      :capped -> {:error, :rate_limited}
     end
   end
 

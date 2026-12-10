@@ -59,6 +59,13 @@ defmodule PawChart.AuthSpineSessionGateTest do
         }
       )
 
+    {:ok, _} =
+      Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{
+        credential: Credential,
+        auth_token: AuthToken,
+        repo: PawChart.Repo
+      })
+
     tenant
   end
 

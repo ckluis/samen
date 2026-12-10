@@ -47,6 +47,12 @@ defmodule Samen.Identity.Confirm do
   @email_verify_ttl_seconds 7 * 24 * 60 * 60
   @code_ttl_seconds 15 * 60
   @max_code_attempts 5
+  # At most this many new code rows per credential per window (the sign-up's first row is free).
+  @account_mint_limit 10
+  @account_mint_window_seconds 24 * 60 * 60
+  @fingerprint_bytes 8
+
+  require Ash.Expr
 
   @type mods :: %{
           required(:credential) => module(),
@@ -55,6 +61,46 @@ defmodule Samen.Identity.Confirm do
           optional(:user) => module(),
           optional(:login_failure) => module()
         }
+
+  @doc """
+  Whether a credential needs its address confirmed before it may have a session: it HAS a password and `verified_at` is
+  empty. An account with no password (created by an identity provider) is out of scope of the code step. This is the one
+  statement of the rule: the sign-in paths call it, and session resolve filters on `required_expr/0`, the same rule as
+  a query expression (a test pins the two against each other).
+  """
+  @spec required?(map()) :: boolean()
+  def required?(%{password_hash: hash, verified_at: nil}) when is_binary(hash), do: true
+  def required?(_credential), do: false
+
+  @doc "`required?/1` as a query expression over a credential (for `exists(credential, ^expr)` in a filter)."
+  @spec required_expr() :: Ash.Expr.t()
+  def required_expr, do: Ash.Expr.expr(not is_nil(password_hash) and is_nil(verified_at))
+
+  @doc """
+  The fingerprint of a stored password hash a real marker carries: a truncated SHA-256 of the hash (never the hash).
+  A password reset changes the hash, so a marker made before it no longer matches.
+  """
+  @spec password_fingerprint(term()) :: String.t()
+  def password_fingerprint(hash) when is_binary(hash),
+    do: :crypto.hash(:sha256, hash) |> binary_part(0, @fingerprint_bytes) |> Base.encode16(case: :lower)
+
+  def password_fingerprint(_), do: random_fingerprint()
+
+  @doc "A random value of the same shape as `password_fingerprint/1` (what a decoy marker carries)."
+  @spec random_fingerprint() :: String.t()
+  def random_fingerprint, do: :crypto.strong_rand_bytes(@fingerprint_bytes) |> Base.encode16(case: :lower)
+
+  @doc """
+  Spend one new-code mint of `key` (a credential id, or a decoy marker's id) from its durable per-24-hours budget:
+  `:ok` while at most #{@account_mint_limit} were spent in the window, `:capped` after. Every call counts, so a capped
+  caller cannot reset it. The count is one atomic upsert (`Samen.Identity.LoginFailure`, kind `:confirm_code_account`).
+  """
+  @spec spend_mint(map(), String.t()) :: :ok | :capped
+  def spend_mint(%{login_failure: login_failure}, key) when is_binary(key) do
+    if LoginFailure.bump!(login_failure, :confirm_code_account, key, @account_mint_window_seconds) <= @account_mint_limit,
+      do: :ok,
+      else: :capped
+  end
 
   @doc "How long a confirmation code stays usable, in seconds."
   @spec code_ttl_seconds() :: pos_integer()
@@ -79,7 +125,9 @@ defmodule Samen.Identity.Confirm do
   end
 
   @doc """
-  Mint + dispatch a fresh `:email_verify` token for `email`. Uniform response
+  Mint + dispatch a fresh `:email_verify` link and `:confirm_code` row for `email`. At most #{10} mints per credential per
+  24 hours (`spend_mint/2`); past that `{:ok, :capped}` is answered, nothing is minted or mailed and the live pair
+  stays usable. `opts`: `:spent_key` — the key the caller already spent. Uniform response
   regardless of whether the account exists or is already verified (no
   account-existence oracle, mirroring A1's duplicate-email discipline):
   `{:ok, :sent}` in both of those cases too. A resend that was sent makes the credential's unused verify tokens
@@ -88,15 +136,26 @@ defmodule Samen.Identity.Confirm do
   chokepoint itself is honestly blocked/failed — surfaced so a caller can
   show an operator-facing signal rather than a silently false `:sent`.
   """
-  @spec resend(String.t(), mods) :: {:ok, :sent} | {:error, term()}
-  def resend(email, %{} = mods) when is_binary(email) do
+  @spec resend(String.t(), mods, keyword()) :: {:ok, :sent | :capped} | {:error, term()}
+  def resend(email, %{} = mods, opts \\ []) when is_binary(email) do
     with {:ok, bidx} <- BlindIndex.compute(email) do
       case find_unverified_credential(mods, bidx) do
-        [credential] -> mint_and_dispatch(mods, credential, bidx)
-        [] -> {:ok, :sent}
+        [credential] ->
+          case mint_budget(mods, credential.id, Keyword.get(opts, :spent_key)) do
+            :ok -> mint_and_dispatch(mods, credential, bidx)
+            :capped -> {:ok, :capped}
+          end
+
+        [] ->
+          {:ok, :sent}
       end
     end
   end
+
+  # A caller that already spent the credential's own budget (the code page, under the marker's key) passes
+  # `spent_key:`; the budget is then not spent twice for the same credential.
+  defp mint_budget(_mods, credential_id, credential_id), do: :ok
+  defp mint_budget(mods, credential_id, _spent_key), do: spend_mint(mods, credential_id)
 
   @doc """
   Consume a raw `:email_verify` token (`GET /verify/:token`): atomic
@@ -158,7 +217,7 @@ defmodule Samen.Identity.Confirm do
   defp check_rows([], _candidate, _mods, result), do: result
 
   defp check_rows([row | rest], candidate, mods, result) do
-    count = LoginFailure.bump!(mods.login_failure, :confirm_code, row.id, @code_ttl_seconds)
+    count = LoginFailure.bump!(mods.login_failure, :confirm_code, "#{row.credential_id}:#{row.id}", @code_ttl_seconds)
 
     cond do
       count > @max_code_attempts ->

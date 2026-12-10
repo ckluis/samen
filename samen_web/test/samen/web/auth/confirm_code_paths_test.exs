@@ -166,7 +166,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   end
 
   describe "OIDC" do
-    test "an IdP email that names an unconfirmed account links nothing and starts no session; for a confirmed account it does" do
+    test "an IdP email that names an unconfirmed password account links nothing and starts no session; for a confirmed account it does" do
       unconfirmed = register!()
       before = sessions()
 
@@ -192,27 +192,39 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert length(identities(confirmed.credential.id)) == 1
     end
 
-    test "an account the IdP leg provisioned without a verified email gets no session until it is confirmed" do
+    test "an unconfirmed password account that already has an IdP identity gets no session from it either" do
+      account = register!()
+      c = claims(account.email, true)
+
+      Op.UserIdentity
+      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:credential_id, account.credential.id)
+      |> Ash.Changeset.force_change_attribute(:provider, :google)
+      |> Ash.Changeset.force_change_attribute(:provider_uid, c["sub"])
+      |> Ash.Changeset.force_change_attribute(:linked_at, DateTime.utc_now())
+      |> Ash.create!()
+
+      before = sessions()
+      conn = run_callback(c, true)
+      assert location(conn) == "/login?error=oidc_unconfirmed"
+      assert is_nil(get_session(conn, Auth.session_token_key()))
+      assert sessions() == before
+    end
+
+    test "the sign-in page tells that person what to do: sign in with the password and enter the code" do
+      page = client() |> get("/login?error=oidc_unconfirmed") |> html_response(200)
+      assert page =~ "Confirm your email address first: sign in with your password and enter the code we send you."
+    end
+
+    test "an account with no password that the IdP leg provisioned without a verified email signs in as before" do
       email = unique_email()
-      c = claims(email, false)
       before = sessions()
 
-      first = run_callback(c, true)
-      assert location(first) == "/login?error=oidc_unconfirmed"
-      assert is_nil(get_session(first, Auth.session_token_key()))
-      assert sessions() == before
-
-      credential = credential_for(email)
-      assert is_nil(credential.verified_at)
-
-      # the address is confirmed by the link; the same IdP identity then signs in (returning SSO)
-      {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, credential.id, :email_verify, bidx, 3600)
-      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
-
-      second = run_callback(c, true)
-      assert is_binary(get_session(second, Auth.session_token_key()))
+      conn = run_callback(claims(email, false), true)
+      assert is_binary(get_session(conn, Auth.session_token_key()))
       assert sessions() == before + 1
+      assert is_nil(credential_for(email).verified_at)
+      assert is_nil(Ash.get!(Op.Credential, credential_for(email).id, authorize?: false).password_hash)
     end
   end
 
@@ -293,6 +305,109 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       {:ok, _row, craw} = TokenMint.mint(Op.AuthToken, confirmed.credential.id, :password_reset, cbidx, 3600)
       post(client(), "/reset/#{craw}", %{"reset" => %{"password" => "a brand new password 123"}})
       assert location(login(client(), confirmed.email, "a brand new password 123")) == "/home"
+    end
+  end
+
+  describe "sessions that already exist" do
+    defp session_row_for!(credential_id) do
+      {:ok, _row, raw} =
+        Samen.Auth.SessionCreate.create(%{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}, credential_id)
+
+      raw
+    end
+
+    test "a live session row of an unconfirmed password account opens nothing; a confirmed account's opens /home" do
+      unconfirmed = register!()
+      confirmed = confirmed!()
+      token_key = Auth.session_token_key()
+
+      stale = client() |> Plug.Test.init_test_session(%{token_key => session_row_for!(unconfirmed.credential.id)}) |> get("/home")
+      assert location(stale) == "/login"
+
+      # positive control: the same kind of row for a confirmed account is signed in (a new owner goes to setup)
+      live = client() |> Plug.Test.init_test_session(%{token_key => session_row_for!(confirmed.credential.id)}) |> get("/home")
+      assert location(live) =~ "/onboarding"
+    end
+
+    test "the person whose session was ended signs in through the code page" do
+      account = register!()
+      _ = session_row_for!(account.credential.id)
+
+      logged = login(client(), account.email)
+      assert location(logged) == "/verify/code"
+      assert is_nil(get_session(logged, Auth.session_token_key()))
+    end
+
+    test "the remember-me cookie of an unconfirmed password account starts nothing; a confirmed account's does" do
+      unconfirmed = register!()
+      confirmed = confirmed!()
+      key = Auth.session_token_key()
+
+      resurrect = fn raw ->
+        signed =
+          Plug.Test.conn(:get, "/")
+          |> Map.put(:secret_key_base, @secret_key_base)
+          |> Auth.write_remember_cookie(raw)
+
+        cookie = signed.resp_cookies["samen_remember_token"].value
+        opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
+
+        Plug.Test.conn(:get, "/")
+        |> Map.put(:secret_key_base, @secret_key_base)
+        |> Plug.Test.put_req_cookie("samen_remember_token", cookie)
+        |> Plug.Session.call(opts)
+        |> Auth.Plug.call(Auth.Plug.init(namespace: Op))
+        |> get_session(key)
+      end
+
+      assert resurrect.(session_row_for!(unconfirmed.credential.id)) == nil
+      raw = session_row_for!(confirmed.credential.id)
+      assert resurrect.(raw) == raw
+    end
+
+    test "the second-factor step for a credential that needs confirmation starts no session; a confirmed one gets one" do
+      unconfirmed = register!()
+      confirmed = confirmed!()
+
+      totp = fn account ->
+        secret = Samen.Web.Auth.Totp.generate_secret()
+        code = NimbleTOTP.verification_code(secret)
+        {:ok, _c, _recovery} = Samen.Web.Auth.Totp.confirm_enrollment(%{credential: Op.Credential, repo: Repo}, account.credential.id, secret, code)
+        {:ok, bidx} = BlindIndex.compute(account.email)
+        {:ok, _row, pending} = TokenMint.mint(Op.AuthToken, account.credential.id, :totp_pending, bidx, 300)
+        NimbleTOTP.verification_code(secret) |> then(&{pending, &1})
+      end
+
+      post_2fa = fn {pending, code} ->
+        client() |> Plug.Test.init_test_session(%{Auth.totp_pending_key() => pending}) |> post("/2fa", %{"code" => code})
+      end
+
+      before = sessions()
+      refused = post_2fa.(totp.(unconfirmed))
+      assert is_nil(get_session(refused, Auth.session_token_key()))
+      assert location(refused) =~ "/login"
+      assert sessions() == before
+
+      ok = post_2fa.(totp.(confirmed))
+      assert is_binary(get_session(ok, Auth.session_token_key()))
+      assert sessions() == before + 1
+    end
+
+    test "an API key minted by an account whose address is not confirmed authenticates: key auth reads the key row and its membership, not the credential" do
+      account = register!()
+
+      assert {:ok, raw, _row} =
+               Samen.Web.Settings.ApiKeys.mint(
+                 Mount.new(:settings, Op, Repo, plane: Samen.Web.Plane.tenant()),
+                 %Samen.Scope{actor: %{id: account.user.id, org_id: account.org.id, role: :owner, kind: :tenant, plane: :tenant}},
+                 membership_id: account.membership.id,
+                 minter_role: :owner,
+                 scopes: %{all: [:read]}
+               )
+
+      digest = :crypto.hash(:sha256, raw) |> Base.encode16(case: :lower)
+      assert is_nil(credential_for(account.email).verified_at)
+      assert %{id: _} = Samen.Scope.ApiKey.active_query(Op.ApiKey, digest) |> Ash.read_one!(authorize?: false)
     end
   end
 

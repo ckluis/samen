@@ -133,6 +133,19 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
     token
   end
 
+  # What a real marker carries to prove the password it was made for (the stored hash, hashed).
+  defp fingerprint_of(email) do
+    {:ok, bidx} = BlindIndex.compute(email)
+
+    [c] =
+      Op.Credential
+      |> Ash.Query.filter(email_bidx == ^bidx)
+      |> Ash.Query.ensure_selected([:id, :password_hash])
+      |> Ash.read!(authorize?: false)
+
+    Samen.Identity.Confirm.password_fingerprint(c.password_hash)
+  end
+
   defp wrong(code), do: if(code == "000000", do: "000001", else: "000000")
 
   defp session_token(conn), do: Plug.Conn.get_session(conn, @token_key)
@@ -150,21 +163,6 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
   # What a person can tell about an answer.
   defp answer(conn), do: {conn.status, location(conn), conn.resp_cookies |> Map.keys() |> Enum.sort()}
-
-  # Age the sign-up pair of a credential, so a later mint is strictly newer than it.
-  defp age_tokens(credential_id) do
-    hour_ago = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
-
-    Op.AuthToken
-    |> Ash.Query.filter(credential_id == ^credential_id)
-    |> Ash.read!(authorize?: false)
-    |> Enum.each(fn t ->
-      t
-      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:inserted_at, hour_ago)
-      |> Ash.update!()
-    end)
-  end
 
   # ===========================================================================
   # 1. Sign-up → the code page
@@ -252,6 +250,30 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert elem(new.wrong, 1) =~ "That code is not right"
     end
 
+    test "the new-code cap per account answers the same for a new address, a confirmed account and an unconfirmed one" do
+      confirmed = confirmed!()
+      unconfirmed = register!()
+
+      transcripts =
+        for email <- [unique_email(), confirmed.email, unconfirmed.email] do
+          signed = signup(client(), email)
+
+          Enum.map(1..12, fn _ ->
+            # the 3-per-15-minutes request limit is not what is measured here
+            Samen.Web.RateLimit.reset()
+            r = signed |> next() |> post("/verify/code/resend", %{})
+            {answer(r), mask(r |> next() |> get(location(r)) |> Map.fetch!(:resp_body), email)}
+          end)
+        end
+
+      [new, conf, unconf] = transcripts
+      assert conf == new
+      assert unconf == new
+      locations = for {{_, loc, _}, _} <- new, do: loc
+      assert Enum.take(locations, 10) == List.duplicate("/verify/code?sent=1", 10)
+      assert Enum.drop(locations, 10) == List.duplicate("/verify/code?throttled=1", 2)
+    end
+
     test "the three cases do the same kind of work: one mail each, and no marker tells them apart" do
       confirmed = confirmed!()
       unconfirmed = register!()
@@ -271,7 +293,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       shapes =
         for email <- [fresh, confirmed.email, unconfirmed.email] do
           m = marker(signup(client(), email))
-          m |> Map.new(fn {k, v} -> {k, if(k in [:cid, :email, :exp], do: :x, else: v)} end)
+          m |> Map.new(fn {k, v} -> {k, if(k in [:cid, :email, :exp, :fp], do: :x, else: v)} end)
         end
 
       assert shapes |> Enum.uniq() |> length() == 1
@@ -294,7 +316,6 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       signed = signup(client(), email)
       credential = credential_for(email)
       before_rows = session_rows()
-      before_cookie = signed.resp_cookies["_samen_web_home_test"].value
 
       done = signed |> next() |> post_code(mail_code(credential.id))
 
@@ -303,7 +324,6 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert verified?(email)
       assert session_rows() == before_rows + 1
       assert is_binary(session_token(done))
-      assert done.resp_cookies["_samen_web_home_test"].value != before_cookie
       # the marker is spent
       assert is_nil(marker(done))
 
@@ -316,6 +336,25 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert home.status == 302
       assert location(home) =~ "/onboarding"
       assert done |> next() |> get(location(home)) |> html_response(200) =~ "Flow Co"
+    end
+
+    test "a session token the client brought is gone after sign-in by code; the one the code started opens /home" do
+      account = register!()
+      token_key = Auth.session_token_key()
+      marker = ConfirmCode.marker(account.credential.id, account.email, fingerprint: fingerprint_of(account.email))
+
+      brought =
+        client() |> Plug.Test.init_test_session(%{token_key => "a-token-the-client-brought", @marker_key => marker})
+
+      conn = post_code(brought, account.raw_confirm_code)
+      assert location(conn) == "/home"
+      minted = session_token(conn)
+      assert is_binary(minted)
+      refute minted == "a-token-the-client-brought"
+
+      assert location(brought |> get("/home")) == "/login"
+      # signed in: a new owner is sent to set up the organisation, not to the sign-in page
+      assert location(conn |> recycle() |> get("/home")) =~ "/onboarding"
     end
 
     test "the link of the same mail is refused after the code was used, and the code is refused after the link" do
@@ -465,6 +504,25 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert :none = ConfirmCode.fetch(Plug.Conn.get_session(conn))
     end
 
+    test "a marker made at sign-up stops verifying once the password was reset: same answer as a wrong code" do
+      email = unique_email()
+      signed = signup(client(), email)
+      credential = credential_for(email)
+      code = mail_code(credential.id)
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      reset = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+      assert location(reset) == "/reset/#{raw}?reset=1"
+
+      refused = signed |> next() |> post_code(code)
+      wrong_answer = signed |> next() |> post_code(wrong(code))
+      assert location(refused) == "/verify/code?error=wrong"
+      assert answer(refused) == answer(wrong_answer)
+      assert is_nil(session_token(refused))
+      refute verified?(email)
+    end
+
     test "signing out drops the marker" do
       email = unique_email()
       signed = signup(client(), email)
@@ -487,7 +545,6 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       credential = credential_for(email)
       old_code = mail_code(credential.id)
       old_token = mail_link_token(credential.id)
-      age_tokens(credential.id)
 
       resent = signed |> next() |> post("/verify/code/resend", %{})
       assert location(resent) == "/verify/code?sent=1"
@@ -582,27 +639,29 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert location(login(client(), confirmed.email)) == "/home"
     end
 
-    test "when the request limit holds, no new code is sent, the live code stays valid and the page says so" do
+    test "when the request limit holds, no new code is sent and the code of the latest mail is still the live one" do
       account = register!()
-      live_code = account.raw_confirm_code
 
-      # the limit is 3 per address in the window
+      # the limit is 3 per address in the window; each request mints a new pair
       for _ <- 1..3, do: post(client(), "/verify/resend", %{"resend" => %{"email" => account.email}})
       sent = length(mails(account.credential.id))
       assert sent == 3
+      latest_code = mail_code(account.credential.id)
 
       logged = login(client(), account.email)
       assert location(logged) == "/verify/code?throttled=1"
+      # nothing was minted or mailed: the latest mail is still the newest one
       assert length(mails(account.credential.id)) == sent
+      assert mail_code(account.credential.id) == latest_code
 
       page = logged |> next() |> get(location(logged)) |> html_response(200)
       assert page =~ "Use the code in the latest mail"
 
-      # the code minted by the sign-up is the oldest of the live ones: aged rows of the resends do not matter, the
-      # latest mail's code works
-      done = logged |> next() |> post_code(mail_code(account.credential.id))
+      # the sign-up's code was ended by the resends; the latest mail's code is the live one and signs in
+      refused = logged |> next() |> post_code(account.raw_confirm_code)
+      assert location(refused) == "/verify/code?error=wrong"
+      done = refused |> next() |> post_code(latest_code)
       assert location(done) == "/home"
-      assert is_binary(live_code)
     end
   end
 end

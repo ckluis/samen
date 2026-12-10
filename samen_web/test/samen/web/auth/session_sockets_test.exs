@@ -63,6 +63,7 @@ defmodule Samen.Web.Auth.SessionSocketsTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    Samen.WebTest.SpineAccounts.confirm!(result)
     Map.merge(result, %{email: attrs.email, password: attrs.password})
   end
 

@@ -234,7 +234,8 @@ defmodule Samen.Auth.BlindIndexErasure do
 
   @doc """
   The `LoginFailure`-shaped tables among `resources` (a `key_kind` + `key_value` pair): the counters
-  keyed on an email blind index or a credential id that a principal-account erasure must purge.
+  keyed on an email blind index or a credential id (and the confirmation-code counters keyed on a credential id or
+  prefixed by one) that a principal-account erasure must purge.
   """
   @spec login_failure_tables([module()]) :: [map()]
   def login_failure_tables(resources) do
@@ -260,8 +261,10 @@ defmodule Samen.Auth.BlindIndexErasure do
 
       Ecto.Adapters.SQL.query!(
         repo,
-        "DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) OR (#{kind} = 'credential' AND #{value} = $2)",
-        [old_values, subject_id]
+        "DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) " <>
+          "OR (#{kind} IN ('credential', 'confirm_code_account') AND #{value} = $2) " <>
+          "OR (#{kind} = 'confirm_code' AND (#{value} = $2 OR #{value} LIKE $3))",
+        [old_values, subject_id, subject_id <> ":%"]
       )
     end
 

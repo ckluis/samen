@@ -82,8 +82,8 @@ defmodule Samen.Identity.OidcLink do
     * `{:ok, %{status: :signed_in | :linked | :provisioned, credential_id: id}}`.
     * `{:error, :no_account}` — no `UserIdentity`, no email match, and the
       provider did not opt into signup (`signup: false`, the default).
-    * `{:error, :email_unconfirmed}` — the IdP email names an existing account whose own address is not
-      confirmed yet; nothing is bound to it.
+    * `{:error, :email_unconfirmed}` — the IdP email names an existing account with a password whose address is not
+      confirmed yet (`Samen.Identity.Confirm.required?/1`); nothing is bound to it.
     * `{:error, reason}` — a write/transaction failure (the provision
       transaction rolls back the whole set — no orphan org/credential).
 
@@ -117,9 +117,9 @@ defmodule Samen.Identity.OidcLink do
               # NOTHING to the victim credential, mint no session.
               cond do
                 not verified? -> {:error, :email_unverified}
-                # The existing account's own address is not confirmed yet (it has no session until it is), so
+                # An account with a password whose address is not confirmed yet has no session until it is, so
                 # nothing is bound to it: the IdP link waits until the account is confirmed.
-                is_nil(credential.verified_at) -> {:error, :email_unconfirmed}
+                Samen.Identity.Confirm.required?(credential) -> {:error, :email_unconfirmed}
                 true -> link_existing(mods, credential.id, provider, provider_uid)
               end
 

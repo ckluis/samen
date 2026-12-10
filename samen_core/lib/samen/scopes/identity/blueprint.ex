@@ -1767,7 +1767,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code id) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor."
+            "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes that credential's rows. Its policies refuse every actor."
           )
         end
 
@@ -1789,8 +1789,8 @@ defmodule Samen.Scopes.Identity.Blueprint do
           attribute(:key_kind, :atom,
             public?: false,
             allow_nil?: false,
-            constraints: [one_of: [:email_bidx, :credential, :confirm_code]],
-            description: "Kind of key the row counts failures for: email_bidx, credential or confirm_code (a confirmation code row's id); required."
+            constraints: [one_of: [:email_bidx, :credential, :confirm_code, :confirm_code_account]],
+            description: "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (new codes minted for one account); required."
           )
 
           # The non-reversible bidx OR a credential id (as a string) — never PII.

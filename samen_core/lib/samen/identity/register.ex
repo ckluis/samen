@@ -107,6 +107,9 @@ defmodule Samen.Identity.Register do
       constraint. `nil` (the default; every production caller, including
       `Samen.Web.Auth.RegistrationLive`, never sets it) runs the real path
       unmodified.
+    * `:after_precheck` — **TEST-ONLY** (a zero-arity function). Called after the address was found free and before
+      the transaction starts, so a test can hold two sign-ups for one new address at that point and prove how the
+      second one's unique violation is answered. `nil` (the default; every production caller) is a no-op.
   """
   @spec register(attrs, mods, keyword()) :: {:ok, map()} | {:error, term()}
   def register(%{} = attrs, %{} = mods, opts \\ []) do
@@ -126,6 +129,8 @@ defmodule Samen.Identity.Register do
           {:ok, %{status: :duplicate, credential_id: credential_id}}
 
         nil ->
+          # TEST-ONLY seam (see `:after_precheck` above): runs between the existence check and the write.
+          if hook = Keyword.get(opts, :after_precheck), do: hook.()
           do_register(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
       end
     end
@@ -189,9 +194,26 @@ defmodule Samen.Identity.Register do
         {:ok, registered}
 
       {:error, reason} ->
-        {:error, reason}
+        # Another sign-up for this same new address committed between the check above and this write: its row holds
+        # the address, so this one is the duplicate case (the whole transaction rolled back, no orphan rows).
+        with true <- address_taken?(reason),
+             id when is_binary(id) <- existing_credential_id(mods, bidx) do
+          Hasher.hash(@dummy_password)
+          {:ok, %{status: :duplicate, credential_id: id}}
+        else
+          _ -> {:error, reason}
+        end
     end
   end
+
+  # The error of a credential create that hit the unique index on the address blind index.
+  defp address_taken?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &address_taken?/1)
+  defp address_taken?(%{field: :email_bidx}), do: true
+
+  defp address_taken?(%{error: message}) when is_binary(message),
+    do: String.contains?(message, "email_bidx_index") and String.contains?(message, "unique_constraint")
+
+  defp address_taken?(_), do: false
 
   # ADR-035 §5 A10 (T09) — the audit HALF, atomic with the signup transaction
   # (see `do_register/4`'s `with` chain). Token-only: org id + credential id,

@@ -195,7 +195,7 @@ defmodule Samen.Web.Auth.SessionController do
 
     case ConfirmCode.fetch(get_session(conn)) do
       {:ok, marker} ->
-        case Confirm.consume_code(marker.cid, extract_confirm_code(params), ConfirmCode.mods(mount)) do
+        case Confirm.consume_code(code_subject(mount, marker), extract_confirm_code(params), ConfirmCode.mods(mount)) do
           {:ok, _credential} ->
             continue_after_confirmation(conn, mount, marker)
 
@@ -210,6 +210,16 @@ defmodule Samen.Web.Auth.SessionController do
 
       :none ->
         redirect(conn, to: login_path(conn))
+    end
+  end
+
+  # The id a typed code is compared under. A real marker names its credential only while the password it proved is
+  # still the credential's (`fp`); once that changed (the password was reset), or when it names no credential, the
+  # code is compared under a fresh id that has no code row: the same lookup and count, and no way to verify.
+  defp code_subject(mount, marker) do
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
+      %{fingerprint: fp} -> if Plug.Crypto.secure_compare(fp, marker.fp), do: marker.cid, else: Ecto.UUID.generate()
+      nil -> Ecto.UUID.generate()
     end
   end
 
@@ -234,12 +244,17 @@ defmodule Samen.Web.Auth.SessionController do
   # when that limit holds the live code stays valid and the page says to use the latest mail.
   defp start_confirmation(conn, mount, credential, email, remember?, return_to) do
     flag =
-      case ConfirmCode.request(mount, email) do
+      case ConfirmCode.request(mount, email, credential.id) do
         :throttled -> "?throttled=1"
         :sent -> ""
       end
 
-    marker = ConfirmCode.marker(credential.id, email, remember: remember?, return_to: return_to)
+    marker =
+      ConfirmCode.marker(credential.id, email,
+        remember: remember?,
+        return_to: return_to,
+        fingerprint: Confirm.password_fingerprint(credential.password_hash)
+      )
 
     conn
     |> ConfirmCode.start(marker)
@@ -520,6 +535,14 @@ defmodule Samen.Web.Auth.SessionController do
   # no-2FA password path and the post-2FA-verify path, so the cookie-writing
   # + fixation-defense discipline is identical either way.
   defp finish_login(conn, mount, credential_id, remember?, return_to) do
+    # The structural rule: whatever path reached here, a credential that needs its address confirmed starts no session.
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
+      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, remember?, return_to)
+      _ -> redirect(conn, to: login_path(conn))
+    end
+  end
+
+  defp start_session(conn, mount, credential_id, remember?, return_to) do
     case SessionCreate.create(session_create_mods(mount), credential_id,
            device_label: device_label(conn)
          ) do

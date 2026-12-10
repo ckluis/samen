@@ -110,7 +110,11 @@ defmodule Samen.Web.Auth.AccountController do
 
             # This request created the credential: its marker is the one real kind.
             conn
-            |> ConfirmCode.start(ConfirmCode.marker(registered.credential.id, attrs.email))
+            |> ConfirmCode.start(
+              ConfirmCode.marker(registered.credential.id, attrs.email,
+                fingerprint: Samen.Identity.Confirm.password_fingerprint(registered.credential.password_hash)
+              )
+            )
             |> redirect(to: ConfirmCode.code_path(conn))
 
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
@@ -166,7 +170,7 @@ defmodule Samen.Web.Auth.AccountController do
     case ConfirmCode.fetch(get_session(conn)) do
       {:ok, marker} ->
         flag =
-          case ConfirmCode.request(conn.private.samen_mount, marker.email) do
+          case ConfirmCode.request(conn.private.samen_mount, marker.email, marker.cid) do
             :throttled -> "throttled=1"
             :sent -> "sent=1"
           end

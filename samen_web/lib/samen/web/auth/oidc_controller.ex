@@ -96,11 +96,11 @@ defmodule Samen.Web.Auth.OidcController do
     mount = conn.private.samen_mount
 
     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
-      # No app access before the address is confirmed, whichever way the person arrives: an unconfirmed credential
-      # gets no session here either (it confirms with the code or the link, then signs in).
-      %{confirmed?: true, enrolled?: true} -> step_up(conn, mount, credential_id)
-      %{confirmed?: true} -> finish_login(conn, credential_id)
-      _ -> redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
+      # An account with a password whose address is not confirmed has no session here either
+      # (`Samen.Identity.Confirm.required?/1`); it confirms through the code page with its password.
+      %{confirmation_required?: true} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
+      %{enrolled?: true} -> step_up(conn, mount, credential_id)
+      _ -> finish_login(conn, credential_id)
     end
   end
 

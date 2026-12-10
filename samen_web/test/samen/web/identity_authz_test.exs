@@ -50,6 +50,7 @@ defmodule Samen.Web.IdentityAuthzTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    Samen.WebTest.SpineAccounts.confirm!(result)
     Map.put(result, :email, attrs.email)
   end
 
