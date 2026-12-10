@@ -11,6 +11,13 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Security: phoenix_live_view 1.2.16
+
+Every lockfile that locks `phoenix_live_view` moves it from 1.2.15 to 1.2.16, the release that carries the fix for EEF-CVE-2026-144442. No other
+package changes. The floor is `>= 1.2.16` in `samen_web`, `demo`, `driftwood`, `pawchart` and the two generated-app `mix.exs` templates (and
+their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Changed: the double sweep extracts its baseline from an archive file
 
 `scripts/double-sweep.sh` writes the archive of the base commit to a file (`git archive --format=tar -o`) and then extracts it, so each of

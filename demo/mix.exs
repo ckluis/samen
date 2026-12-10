@@ -50,7 +50,7 @@ defmodule Demo.MixProject do
       {:samen_core, path: "../samen_core"},
       # Phoenix + LiveView for the HEEx %Masked{} rendering proof (T1.9 acceptance)
       {:phoenix, "~> 1.8.9 and >= 1.8.17"},
-      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.14"},
+      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.16"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Stream-data for property tests (T1.9 acceptance)
       {:stream_data, "== 1.3.0"},
