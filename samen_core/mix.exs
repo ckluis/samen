@@ -110,7 +110,7 @@ defmodule SamenCore.MixProject do
       # hosts use. Optional floors: the packages this one brings into samen_core's own lockfile that have carried an advisory
       # (the floors samen_web declares), which `scripts/dep_audit` reads for samen_core's own lock and never for a dependent.
       {:ash_json_api, "~> 1.7", optional: true},
-      {:phoenix, "~> 1.8.9 and >= 1.8.17", optional: true},
+      {:phoenix, "~> 1.8.9 and >= 1.8.18", optional: true},
       # Floors for three packages Samen reaches only through AshPostgres, Postgrex/Ecto SQL and Plug: those allow releases that carry a
       # security advisory (db_connection below 2.10.3, plug_crypto below 2.2.1) or are retired (ash_sql 0.8.3 to 0.8.5); ash_sql below 0.9.1 carries EEF-CVE-2026-128360. samen_core is a
       # path dependency of every host and generated app, so the floors reach all of them; `scripts/dep_audit` checks the lockfiles.

@@ -49,7 +49,7 @@ defmodule Demo.MixProject do
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
       {:samen_core, path: "../samen_core"},
       # Phoenix + LiveView for the HEEx %Masked{} rendering proof (T1.9 acceptance)
-      {:phoenix, "~> 1.8.9 and >= 1.8.17"},
+      {:phoenix, "~> 1.8.9 and >= 1.8.18"},
       {:phoenix_live_view, "~> 1.2.9 and >= 1.2.16"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Stream-data for property tests (T1.9 acceptance)

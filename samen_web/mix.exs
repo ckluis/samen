@@ -68,7 +68,7 @@ defmodule SamenWeb.MixProject do
       # blueprints. No web dep flows back into it.
       {:samen_core, path: "../samen_core"},
       # Web deps — the reason this lib exists separately from samen_core.
-      {:phoenix, "~> 1.8.9 and >= 1.8.17"},
+      {:phoenix, "~> 1.8.9 and >= 1.8.18"},
       {:phoenix_live_view, "~> 1.2.9 and >= 1.2.16"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # AshPhoenix.Form — the A2 form-primitive contract (ADR-016 §2): `simple_form/1`
