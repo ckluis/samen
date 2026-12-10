@@ -1,0 +1,18 @@
+# SABOTAGE: The confirm page does not say that an account with no password has no sign-in method.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: says what is left to do after an account with no password is confirmed by link; a password account is not told it
+diff --git a/samen_web/lib/samen/web/auth/confirm_live.ex b/samen_web/lib/samen/web/auth/confirm_live.ex
+index fc4f30d0..247ec740 100644
+--- a/samen_web/lib/samen/web/auth/confirm_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_live.ex
+@@ -66,7 +66,6 @@ defmodule Samen.Web.Auth.ConfirmLive do
+     flag =
+       case Confirm.consume(token, mods(mount, socket)) do
+         # an account with no password has no way to sign in once its identities are gone: the page says so
+-        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
+         {:ok, _} -> "verified=1"
+         {:error, :invalid_token} -> "error=invalid_token"
+       end

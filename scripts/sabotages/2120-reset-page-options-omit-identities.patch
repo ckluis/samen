@@ -1,0 +1,18 @@
+# SABOTAGE: The reset page does not hand the identity resource to the reset.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the reset page removes the identity, revokes its sessions and confirms the account
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 6d97aefe..0f43d05f 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -300,7 +300,6 @@ defmodule Samen.Web.Auth.AccountController do
+       auth_token: Mount.resource(mount, AuthToken),
+       session: Mount.resource(mount, Session),
+       user: Mount.resource(mount, User),
+-      user_identity: Mount.resource(mount, UserIdentity),
+       repo: mount.repo
+     }
+   end

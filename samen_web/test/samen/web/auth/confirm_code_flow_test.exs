@@ -106,6 +106,22 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
   defp location(conn), do: conn |> Plug.Conn.get_resp_header("location") |> List.first()
 
+  # The new password a reset leaves, written to the credential without the reset's proof of the address (the
+  # reset itself confirms an address; what a marker bound to the old password must not survive is the new hash).
+  defp change_password!(credential_id, password) do
+    {hash, scheme} = Samen.Auth.Hasher.hash(password)
+
+    Op.Credential
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.ensure_selected([:id])
+    |> Ash.read!(authorize?: false)
+    |> List.first()
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+    |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+    |> Ash.update!()
+  end
+
   defp credential_for(email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
@@ -339,9 +355,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
         for _ <- 1..5, do: signed |> next() |> post_code(wrong(mail_code(credential.id)))
       end
 
-      {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
-      post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+      change_password!(credential.id, "a brand new password 123")
 
       Samen.Web.RateLimit.reset()
       logged = login(client(), email, "a brand new password 123")
@@ -598,10 +612,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       credential = credential_for(email)
       code = mail_code(credential.id)
 
-      {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
-      reset = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
-      assert location(reset) == "/reset/#{raw}?reset=1"
+      change_password!(credential.id, "a brand new password 123")
 
       refused = signed |> next() |> post_code(code)
       wrong_answer = signed |> next() |> post_code(wrong(code))

@@ -1,0 +1,19 @@
+# SABOTAGE: A returning identity must carry a verified claim to sign in.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: keeps signing in through its identity until the address is proved
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+index 9630c41d..56d75236 100644
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Identity.OidcLink do
+         [ui | _] ->
+           # Returning SSO — keyed on the STABLE `(provider, provider_uid)` sub,
+           # NOT the email. The link exists already, so the email is not re-checked here.
+-          {:ok, %{status: :signed_in, credential_id: ui.credential_id}}
++          if verified?, do: {:ok, %{status: :signed_in, credential_id: ui.credential_id}}, else: {:error, :email_unverified}
+ 
+         [] ->
+           case find_credential_by_bidx(mods, bidx) do

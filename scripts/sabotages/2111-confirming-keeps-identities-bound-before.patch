@@ -1,0 +1,21 @@
+# SABOTAGE: Proving an address by mail leaves the identities bound before it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the confirm link removes the identity and revokes its sessions; the identity then gets no session and links nothing
+# MUST_FAIL: the confirm code removes the identity and revokes its sessions
+# MUST_FAIL: a completed password reset removes the identity, revokes its sessions, confirms the account and sets the new password
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 7900e013..7730eb3e 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -343,7 +343,7 @@ defmodule Samen.Identity.Confirm do
+   end
+ 
+   # Identities bound while the address was not proved die with the proof; one bound after it is never here.
+-  defp retire_identities(mods, %{verified_at: nil, id: id}), do: OidcLink.remove_identities(mods, id)
++  defp retire_identities(_mods, %{verified_at: nil}), do: {:ok, 0}
+   defp retire_identities(_mods, _credential), do: {:ok, 0}
+ 
+   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit

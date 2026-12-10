@@ -1,0 +1,19 @@
+# SABOTAGE: A claim without a verified email provisions an account.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a claim whose email_verified is false, the string false, null or absent provisions nothing and writes no row
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+index 9630c41d..3bde346a 100644
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -124,7 +124,7 @@ defmodule Samen.Identity.OidcLink do
+               cond do
+                 not Keyword.get(opts, :signup, false) -> {:error, :no_account}
+                 # a provision holds the address's unique blind index, so it needs an email the IdP verified
+-                not verified? -> {:error, :email_unverified}
++                false -> {:error, :email_unverified}
+                 true -> provision(mods, claims, bidx, provider, provider_uid)
+               end
+           end

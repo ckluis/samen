@@ -177,6 +177,22 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       end
     end
 
+    test "a verified claim provisions nothing unless the provider opted into signup" do
+      before = counts()
+
+      assert {:error, :no_account} = OidcLink.link_or_provision(claims(unique_email(), uid(), true), link_mods())
+      assert counts() == before
+    end
+
+    test "the string true counts as a verified claim" do
+      email = unique_email()
+
+      assert {:ok, %{status: :provisioned}} =
+               OidcLink.link_or_provision(claims(email, uid(), "true"), link_mods(), signup: true)
+
+      refute is_nil(credential_for(email).verified_at)
+    end
+
     test "a verified claim with signup: true provisions a verified account (positive control)" do
       email = unique_email()
       before = counts()
@@ -306,6 +322,17 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       {:ok, _row, reset_raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       assert {:ok, _} = Reset.consume(reset_raw, @new_password, reset_mods())
       assert length(identities(a.credential.id)) == 1
+    end
+
+    test "proving the address of an account that is already confirmed removes no identity and revokes no session" do
+      account = confirmed_account!()
+      {:ok, %{status: :linked}} = OidcLink.link_or_provision(claims(account.email, uid(), true), link_mods(), signup: true)
+      session = live_session!(account.credential.id)
+
+      assert {:ok, _} = Confirm.verify_credential(confirm_mods(), account.credential.id)
+
+      assert length(identities(account.credential.id)) == 1
+      refute session_revoked?(session.id)
     end
 
     test "a confirmed account keeps its identity and its sessions through a password reset (positive control)" do

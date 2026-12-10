@@ -1,0 +1,19 @@
+# SABOTAGE: A provider declared trust_email counts an explicit false claim as verified.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: an explicit email_verified false or the string false is still unverified and writes no row
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+index 9630c41d..374789f8 100644
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -352,7 +352,7 @@ defmodule Samen.Identity.OidcLink do
+       # not asserted (an absent claim, or one the provider left null)
+       {:ok, nil} -> trust_email? == true
+       :error -> trust_email? == true
+-      _ -> false
++      _ -> trust_email? == true
+     end
+   end
+ 
