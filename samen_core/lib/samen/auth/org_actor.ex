@@ -184,7 +184,7 @@ defmodule Samen.Auth.OrgActor do
   def active_memberships(membership_mod, user_ids, org_ids) do
     membership_mod
     |> Ash.Query.filter(user_id in ^user_ids and org_id in ^org_ids and status == "active")
-    |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :role, :status])
+    |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :role, :status, :inserted_at])
     # a user holds one membership per org, a handful at the very most
     |> Ash.Query.limit(25 * length(user_ids))
     |> Ash.read(authorize?: false)
@@ -201,10 +201,21 @@ defmodule Samen.Auth.OrgActor do
   defp active_org_ids(mods, users) do
     case active_memberships(mods.membership, Enum.map(users, & &1.id), Enum.map(users, & &1.org_id)) do
       {:ok, rows} ->
-        active = MapSet.new(rows, &{&1.user_id, &1.org_id})
+        # One fixed order, so "the person's first organisation" is the same one on every request: the membership
+        # created first, then the membership id.
+        pairs =
+          rows
+          |> Enum.sort_by(&{&1.inserted_at, to_string(&1.id)}, fn {a_at, a_id}, {b_at, b_id} ->
+            case DateTime.compare(a_at, b_at) do
+              :lt -> true
+              :gt -> false
+              :eq -> a_id <= b_id
+            end
+          end)
+          |> Enum.map(&{&1.user_id, &1.org_id})
 
-        ids =
-          for user <- users, MapSet.member?(active, {user.id, user.org_id}), do: user.org_id
+        wanted = MapSet.new(users, &{&1.id, &1.org_id})
+        ids = for {_user_id, org_id} = pair <- pairs, MapSet.member?(wanted, pair), do: org_id
 
         {:ok, Enum.uniq(ids)}
 

@@ -18,7 +18,8 @@ defmodule AcmeWeb.HomeLive do
 
   @impl Phoenix.LiveView
   def mount(params, _session, socket) do
-    {:ok, assign(socket, org_id: params["org"])}
+    # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
+    {:ok, assign(socket, org_id: URI.encode_www_form(to_string(params["org"])))}
   end
 
   @impl Phoenix.LiveView

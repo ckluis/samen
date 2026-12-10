@@ -1742,9 +1742,12 @@ defmodule Samen.Web.Router do
     session_name = Keyword.get(opts, :session_name, session_name(:home, path))
 
     quote bind_quoted: [namespace: namespace, opts: opts, path: path, session_name: session_name] do
+      # The host's own `:onboarding_path` label wins over the option's default.
       labels =
-        (Keyword.get(opts, :labels) || %{})
-        |> Map.put(:onboarding_path, Keyword.get(opts, :onboarding_path, "/onboarding"))
+        Map.merge(
+          %{onboarding_path: Keyword.get(opts, :onboarding_path, "/onboarding")},
+          Keyword.get(opts, :labels) || %{}
+        )
 
       mount =
         Samen.Web.Mount.new(

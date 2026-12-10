@@ -512,6 +512,16 @@ try do
     System.halt(1)
   end
 
+  # The org id reaches every nav href as ONE query value: an `org` that itself carries `&` and `=` stays one value.
+  {enc_code, enc_body} = get.("/menu?org=a%26user%3Dx")
+
+  unless enc_code == 200 and String.contains?(enc_body, "?org=a%26user%3Dx") and
+           not String.contains?(enc_body, "org=a&amp;user=x") and not String.contains?(enc_body, "org=a&user=x") do
+    IO.puts("FLAGSHIP FAIL: GET /menu?org=a%26user%3Dx did not carry the org id URL-encoded in the nav hrefs (code " <> Integer.to_string(enc_code) <> ")")
+    IO.puts(String.slice(enc_body, 0, 2000))
+    System.halt(1)
+  end
+
   # --- X1 (luminary pre-merge HIGH — ADR-045 §4.1): the DURABLE dead-link guard. -----------
   # The ≈0-LOC adoption promise is load-bearing: the FIRST thing an adopter does is open `/`
   # and click a nav link. The prior nav rendered CRM/Support/Marketing/Automation groups the

@@ -534,7 +534,7 @@ defmodule Journey.Steps do
     landing = need!(ctx, [:owner, :landing], "t6")
 
     # a new owner is an admin of an organisation whose setup is not finished: the landing sends them to the wizard first
-    Http.get(:owner, landing) |> redirect!("/onboarding")
+    Http.get(:owner, landing) |> redirect!(&String.starts_with?(&1, "/onboarding?org="))
 
     # `/` is not a second landing: a signed-in person asking for it is sent to their own page
     Http.get(:owner, "/") |> redirect!(landing)
@@ -555,15 +555,16 @@ defmodule Journey.Steps do
 
     r = login!(ctx, :stranger, s)
     if r.location != "/home", do: fail!("POST /login (second account) -> #{r.status} location #{inspect(r.location)}: not /home")
-    Http.get(:stranger, "/home") |> redirect!("/onboarding")
-
     wizard = Http.get(:stranger, "/onboarding") |> status!(200)
     f = form!(wizard, &(&1.id == "onboarding-org-form"), "the second account's workspace-name form")
     org_id = elem(List.keyfind(f.fields, "org_id", 0) || fail!("GET /onboarding as the second account names no org"), 1)
 
+    # setup comes first, and the redirect names the organisation that needs it
+    Http.get(:stranger, "/home") |> redirect!("/onboarding?org=#{org_id}")
+
     done = Http.get(:stranger, "/onboarding?step=invite") |> status!(200)
     fin = form!(done, &(&1.id == "onboarding-finish-form"), "finish-setup form")
-    submit(:stranger, fin, %{}, "/onboarding/finish") |> redirect!(&is_binary/1)
+    submit(:stranger, fin, %{}, "/onboarding/finish") |> redirect!(&String.starts_with?(&1, "/onboarding?org=#{org_id}"))
 
     r = Http.get(:stranger, "/home") |> status!(200)
     r |> has_text!(s.org_name) |> has_text!("#{s.first} #{s.last}") |> has_text_ci!("owner")

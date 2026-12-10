@@ -32,16 +32,23 @@ their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app 
 
 ### Added: after sign-in a person lands on a page of their own
 
-`samen_home_routes/2` (`Samen.Web.Router`) mounts `GET /home` (`Samen.Web.Home.HomeLive`) behind the tenant gate every tenant mount carries: signed out on an
-enforcing host it is a redirect to `/login` and reads nothing. Signed in, it shows the person's own organisation, their name and their role (the name is the vault-routed `full_name`, resolved on
-the plane of the scope: clear on the tenant plane, `••••` elsewhere). `?org=` only selects among the organisations the person belongs to. An administrator of an
-organisation whose setup is not finished (`Org.onboarded_at`, the column the wizard records) is sent to `/onboarding`; a member below admin rank is not.
-A generated app's sign-in lands there (`tenant_landing: "/home"` on `samen_auth_routes`), its onboarding mount carries `@current_org_labels` (so `/onboarding` without `?org=` is the signed-in owner's own wizard and its saves land on that
-organisation), and `/` is a signed-out page (`Samen.Web.Home.RootPage`: the app's name, "Sign in", "Create account") that redirects a signed-in person to `/home`. A `--modules` app serves its `Samen.UI` menu at `/menu` instead of `/`.
-A return path at sign-in is accepted only when `Phoenix.URL.classify_local_path/1` calls it local; `//evil`, `https://evil`, `/\evil` and a path with a tab all land on `/home`.
-On a host that does not enforce sign-in, `Samen.Web.CurrentOrg.resolve/3` resolves an explicit `?org=`, then the signed-in person's own first organisation (read with `authorized_orgs/2`, as the enforcing path
-reads its set), then the session, default and directory organisations as before; the enforcing branches are unchanged. A tenant module mount (billing, CRM, ...) has no operator directory to read: `list_orgs/1` answers `[]` for it
-instead of a failed read. An app takes this with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B13. The generated app's signed-in journey now runs sign-in to the wizard's organisation name and plan step for real.
+`samen_home_routes/2` (`Samen.Web.Router`) mounts `GET /home` (`Samen.Web.Home.HomeLive`) behind the tenant gate every tenant mount carries: with sign-in enforced, a signed-out
+request is a redirect to `/login` and reads nothing. Signed in, the page shows the person's own organisation, their name and their role (the name is the vault-routed `full_name`, resolved on the plane of the
+scope: clear on the tenant plane, `••••` elsewhere). With sign-in enforced, `?org=` only selects among the organisations the person belongs to; in the development posture (sign-in not enforced) `?org=` chooses the organisation.
+An administrator of an organisation whose setup is not finished (`Samen.Web.Onboarding.needed?/3`, which reads `Org.onboarded_at`) is sent to `/onboarding?org=<that organisation>`; a member below admin rank is not.
+A host's own `:onboarding_path` label (or the `:onboarding_path` option) names where the wizard is mounted.
+A generated app's sign-in lands on `/home` (`tenant_landing: "/home"` on `samen_auth_routes`), its onboarding mount carries `@current_org_labels` (with sign-in enforced, `/onboarding` without `?org=` is the signed-in owner's own
+wizard and a wizard save names the owner's own organisation), and `/` is a signed-out page (`Samen.Web.Home.RootPage`: the app's name, "Sign in", "Create account") that redirects a signed-in person to `/home`.
+A `--modules` app serves its `Samen.UI` menu at `/menu`, with the organisation id URL-encoded in every nav href. The generated layout title is the app's name.
+One rule, `Samen.Web.ReturnPath`, decides which `return_to` is kept, for sign-in, the sign-in 2FA step-up and the workspace switcher (`POST /session/org/:org_id` and its stale `GET`): a same-site path is kept; a
+path with a backslash, a tab or `//` and an absolute URL answer the default (the landing, or `/crm/contacts` for the switcher) with a 302.
+`Samen.Web.CurrentOrg.resolve/3` in the development posture resolves, in order: an explicit `?org=`, the session's organisation, the signed-in person's own first organisation, the mount's default organisation, the first listed
+organisation. Signing in through the framework clears the session's organisation, so a person signing in starts in their own. "The person's first organisation" is the one whose membership was created first, then by membership id
+(`Samen.Auth.OrgActor.authorized_org_ids/2` and `authorized_org_ids_result/2` return that order, on the enforcing path too).
+`Samen.Web.CurrentOrg.list_orgs_result/1` answers `{:ok, []}` for a tenant module mount (billing, CRM, ...) whose namespace has no `Org` and no `:org_directory`, and `{:error, :unavailable}` (reported) for an operator or aggregate mount
+whose namespace has none. On an enforcing tenant mount with no organisation, the no-organisation card says "No workspace is linked to this account yet".
+A person's name that came back unresolved (the vault token as a plain string) renders as no name on `/home`, in object cards and on the operator pages: `Samen.Web.Settings.Profile.name_text/1` is the one reading they share.
+An app takes this with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B13. The generated app's signed-in journey runs sign-in to the wizard, the invite and the teammate's sign-in for real.
 
 ### Added: sign-up mail is produced and can be read in development
 

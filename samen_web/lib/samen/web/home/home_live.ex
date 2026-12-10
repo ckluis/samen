@@ -49,7 +49,9 @@ defmodule Samen.Web.Home.HomeLive do
     org_id = CurrentOrg.resolve(mount, params, session)
     user_id = Reads.current_user_id(mount, params, session)
 
-    {:ok, load(socket, org_id, user_id)}
+    # Mount only names who and which organisation; `handle_params/3` (which always follows, on the dead render and
+    # on the connected mount) is the one place the page is loaded.
+    {:ok, assign(socket, org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false) |> blank()}
   end
 
   @impl true
@@ -59,26 +61,22 @@ defmodule Samen.Web.Home.HomeLive do
     socket = load(socket, org_id, user_id)
 
     if socket.assigns.setup_due? do
-      {:noreply, push_navigate(socket, to: onboarding_path(socket.assigns.samen_mount, params))}
+      {:noreply, push_navigate(socket, to: onboarding_path(socket.assigns.samen_mount, org_id))}
     else
       {:noreply, socket}
     end
   end
 
+  # A person signed in with an authenticated principal (a spine credential or the legacy user key); the development
+  # posture's `?user=` leg is not "signed in".
+  defp signed_in?(socket), do: match?({kind, _id} when kind in [:credential, :user], socket.assigns[:principal_ref])
+
+  defp blank(socket),
+    do: assign(socket, org: nil, person_name: nil, role: nil, setup_due?: false, load_error: nil, acting_scope: nil, actor_state: :ok)
+
   @doc false
   def load(socket, org_id, user_id) do
-    socket =
-      assign(socket,
-        org_id: org_id,
-        user_id: user_id,
-        org: nil,
-        person_name: nil,
-        role: nil,
-        setup_due?: false,
-        load_error: nil,
-        acting_scope: nil,
-        actor_state: :ok
-      )
+    socket = socket |> blank() |> assign(org_id: org_id, user_id: user_id, loaded?: true)
 
     if is_nil(org_id) do
       socket
@@ -107,7 +105,7 @@ defmodule Samen.Web.Home.HomeLive do
         role: role,
         person_name: name,
         user_id: user_id,
-        setup_due?: setup_due?(org, role)
+        setup_due?: setup_due?(mount, scope, org_id, role)
       )
     else
       :unavailable -> assign(socket, load_error: Samen.Web.Reads.Guard.message())
@@ -141,17 +139,15 @@ defmodule Samen.Web.Home.HomeLive do
     end
   end
 
-  defp setup_due?(%{onboarded_at: nil}, role) when not is_nil(role), do: Samen.Scope.Role.at_least?(role, :admin)
-  defp setup_due?(_org, _role), do: false
+  # The wizard is offered by `Onboarding.needed?/3` (the fact it records); it is an administrator's to do.
+  defp setup_due?(_mount, _scope, _org_id, nil), do: false
 
-  defp onboarding_path(mount, params) do
-    path = Mount.label(mount, :onboarding_path, @default_onboarding_path)
+  defp setup_due?(mount, scope, org_id, role),
+    do: Samen.Scope.Role.at_least?(role, :admin) and Onboarding.needed?(mount, scope, org_id)
 
-    case params do
-      %{"org" => org} when is_binary(org) and org != "" -> "#{path}?org=#{URI.encode_www_form(org)}"
-      _ -> path
-    end
-  end
+  # The setup wizard, naming the organisation that needs it (URL-encoded), so it opens that one.
+  defp onboarding_path(mount, org_id),
+    do: "#{Mount.label(mount, :onboarding_path, @default_onboarding_path)}?org=#{URI.encode_www_form(org_id)}"
 
   # Acting again with no URL to patch to (the "Check again" button): the same load a navigation does.
   @doc false
@@ -159,9 +155,7 @@ defmodule Samen.Web.Home.HomeLive do
 
   # The refused state an OPEN page falls into when the guard stops an event: nothing the page loaded is kept.
   @doc false
-  def actor_lost(%{assigns: %{org_id: org_id, user_id: user_id}} = socket) do
-    assign(socket, org_id: org_id, user_id: user_id, org: nil, person_name: nil, role: nil, setup_due?: false, load_error: nil)
-  end
+  def actor_lost(socket), do: blank(socket)
 
   @impl true
   def handle_event("retry_load", _params, socket),
@@ -173,22 +167,16 @@ defmodule Samen.Web.Home.HomeLive do
     <div id="home" class="wrap" style="max-width:560px;margin:60px auto">
       <%= cond do %>
         <% is_nil(@org_id) -> %>
-          <div id="home-no-workspace" class="card" style="padding:28px 24px">
-            <h1 style="margin:0 0 6px;font-size:22px">You're signed in</h1>
-            <p style="margin:0;color:var(--muted)">No workspace is linked to this account yet.</p>
-          </div>
+          <.no_workspace signed_in?={@signed_in?} />
         <% @actor_state in [:denied, :unavailable] -> %>
           <.actor_refused state={@actor_state} title="Home" nothing="there is nothing to show here" />
         <% @load_error != nil -> %>
           <.error_state class="home-error" body={@load_error} retry_event="retry_load" />
         <% is_nil(@org) -> %>
-          <div id="home-no-workspace" class="card" style="padding:28px 24px">
-            <h1 style="margin:0 0 6px;font-size:22px">You're signed in</h1>
-            <p style="margin:0;color:var(--muted)">No workspace is linked to this account yet.</p>
-          </div>
+          <.no_workspace signed_in?={@signed_in?} />
         <% true -> %>
           <div id="home-summary" class="card" style="padding:28px 24px">
-            <p style="margin:0 0 4px;color:var(--muted);font-size:13px">Your workspace</p>
+            <p style="margin:0 0 4px;color:var(--muted);font-size:13px">{if @signed_in?, do: "Your workspace", else: "A development view of"}</p>
             <h1 id="home-org" style="margin:0 0 18px;font-size:24px">{@org.name}</h1>
             <dl style="margin:0">
               <div :if={@person_name} style="margin:0 0 8px">
@@ -202,6 +190,17 @@ defmodule Samen.Web.Home.HomeLive do
             </dl>
           </div>
       <% end %>
+    </div>
+    """
+  end
+
+  attr :signed_in?, :boolean, required: true
+
+  defp no_workspace(assigns) do
+    ~H"""
+    <div id="home-no-workspace" class="card" style="padding:28px 24px">
+      <h1 :if={@signed_in?} style="margin:0 0 6px;font-size:22px">You're signed in</h1>
+      <p style="margin:0;color:var(--muted)">No workspace is linked to this account yet.</p>
     </div>
     """
   end

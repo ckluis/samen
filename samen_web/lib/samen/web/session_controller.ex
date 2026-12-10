@@ -26,7 +26,7 @@ defmodule Samen.Web.SessionController do
 
   ## `return_to` is same-origin only (no open redirect)
 
-  `return_to` is sanitized to a same-origin ABSOLUTE PATH (must start with `/` and not `//`).
+  `return_to` is sanitized to a same-site path by `Samen.Web.ReturnPath` (the one rule sign-in uses too: a path with `//`, a backslash or a tab, and an absolute URL, are refused).
   A missing/foreign value falls back to `/crm/contacts`. So a crafted `?return_to=https://evil`
   can never bounce a viewer off-site.
   """
@@ -68,9 +68,5 @@ defmodule Samen.Web.SessionController do
 
   # Only a same-origin absolute path (starts with a single "/") is honored; anything else
   # (a scheme-relative "//host", an absolute URL, a blank) falls back to the default.
-  defp safe_return("/" <> rest = path) when rest != "" do
-    if String.starts_with?(path, "//"), do: @default_return, else: path
-  end
-
-  defp safe_return(_), do: @default_return
+  defp safe_return(path), do: Samen.Web.ReturnPath.safe(path, @default_return)
 end

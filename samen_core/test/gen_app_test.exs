@@ -1183,6 +1183,13 @@ defmodule Samen.Gen.AppTest do
     # renders a nav link to a route it never mounts (CRM/Support/Marketing/Automation) — the
     # first-click `NoRouteError` class. The router mounts billing + notifications always, so
     # `:inbox` + `:billing` are always present; `--modules settings` adds `:settings`.
+    test "the HomeLive menu URL-encodes the org id once, so every nav href carries it as one query value" do
+      home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))
+
+      assert home =~ ~s|org_id: URI.encode_www_form(to_string(params["org"]))|
+      refute home =~ ~s|assign(socket, org_id: params["org"])|
+    end
+
     test "the HomeLive menu constrains module_nav to the mounted surfaces (X1)" do
       # settings selected → the workspace :settings item is mounted, so it is included.
       with_settings = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))

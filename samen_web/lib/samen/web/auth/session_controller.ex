@@ -467,6 +467,9 @@ defmodule Samen.Web.Auth.SessionController do
         # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
         # (the legacy key is read first), so it goes with the old session.
         |> Auth.clear_current_user()
+        # ...and so must another person's choice of organisation (the switcher's session key): the person who signs
+        # in starts in their own organisation.
+        |> delete_session(Samen.Web.CurrentOrg.session_key())
         |> Auth.put_session_token(raw_token)
         |> maybe_remember(remember?, raw_token)
         |> Auth.clear_totp_pending_token()
@@ -768,14 +771,10 @@ defmodule Samen.Web.Auth.SessionController do
   # SaaS's own operator console (W3 BLOCKER-1). A host that wires nothing keeps the exact
   # previous behavior (`default_return/1` falls back to `@default_return` unchanged).
   #
-  # What counts as a same-site path is Phoenix's own rule (`Phoenix.URL.classify_local_path/1`): one leading
-  # "/", never "//", and none of the characters a browser reads as a second slash or drops (a backslash, a tab,
-  # a newline). Anything else is the landing, never the supplied value.
-  defp safe_return("/" <> rest = path, mount) when rest != "" do
-    if Phoenix.URL.classify_local_path(path) == :ok, do: path, else: default_return(mount)
-  end
-
-  defp safe_return(_, mount), do: default_return(mount)
+  # What counts as a same-site path is the one rule in `Samen.Web.ReturnPath` (Phoenix's
+  # `classify_local_path/1`): a path with `//`, a backslash or a tab, an absolute URL and a bare host are the
+  # landing, never the supplied value.
+  defp safe_return(path, mount), do: Samen.Web.ReturnPath.safe(path, default_return(mount))
 
   defp default_return(mount), do: Mount.label(mount, :tenant_landing, @default_return)
 end

@@ -41,6 +41,7 @@ defmodule Samen.Web.HomeMaskingTest do
     %Phoenix.LiveView.Socket{}
     |> Phoenix.Component.assign(:samen_mount, mount)
     |> Phoenix.Component.assign(:samen_acting_as, false)
+    |> Phoenix.Component.assign(:signed_in?, true)
     |> HomeLive.load(ctx.org_id, ctx.user_id)
   end
 

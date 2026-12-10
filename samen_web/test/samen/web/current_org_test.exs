@@ -1,7 +1,7 @@
 defmodule Samen.Web.CurrentOrgTest do
   @moduledoc """
   Framework CURRENT-ORG resolution tests (ADR-013 §4). Proves the single resolution order
-  (param → session → mount default label → first-listable → nil), the tenant directory + name
+  (param → session → the signed-in person's first organisation → mount default label → first-listable → nil), the tenant directory + name
   resolution, the switcher listing + session-write links, and the seed-state (never dead-end)
   empty rule. Pure/unit where possible; DB-backed for the directory over the operator accounts.
   """
@@ -10,6 +10,22 @@ defmodule Samen.Web.CurrentOrgTest do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
+  alias Samen.WebTest.SecurityHost
+
+  # Every mount below names its host (the fictional app the security suites arm and disarm) and the test sets the
+  # posture, so nothing here depends on unset global config.
+  setup do
+    prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
+    SecurityHost.disarm!()
+
+    on_exit(fn ->
+      if prev == nil,
+        do: Application.delete_env(SecurityHost.otp_app(), :auth_required?),
+        else: Application.put_env(SecurityHost.otp_app(), :auth_required?, prev)
+    end)
+
+    :ok
+  end
 
   # A directory MFA the test host wires — mirrors what Driftwood's `Driftwood.Directory.orgs/0`
   # does: a static `[{org_id, name}]` list. Public so the mount MFA can call it.
@@ -24,7 +40,10 @@ defmodule Samen.Web.CurrentOrgTest do
   def dir_raises, do: raise(RuntimeError, "directory down: secret-row-value")
 
   defp crm_mount(labels) do
-    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant(), labels: labels)
+    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      plane: Samen.Web.Plane.tenant(),
+      labels: Map.put(labels || %{}, :otp_app, SecurityHost.otp_app())
+    )
   end
 
   # ==========================================================================
@@ -404,6 +423,57 @@ defmodule Samen.Web.CurrentOrgTest do
     assert CurrentOrg.list_orgs(mount) == []
   end
 
+  test "list_orgs_result/1: an aggregate mount whose namespace holds no Org is misconfigured: it answers unavailable, not an empty directory" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    mount =
+      Mount.new(:aggregate, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        plane: Samen.Web.Plane.tenant(),
+        labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
+      )
+
+    assert {:error, :unavailable} = CurrentOrg.list_orgs_result(mount)
+  end
+
+  test "list_orgs_result/1: an operator mount whose namespace holds no Org is misconfigured: it answers unavailable" do
+    seed = OpSeeds.seed_all(tenants: 1)
+
+    mount =
+      Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        plane: Samen.Web.Plane.tenant(),
+        labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
+      )
+
+    assert {:error, :unavailable} = CurrentOrg.list_orgs_result(mount)
+  end
+
+  describe "no_org_card/1" do
+    import Phoenix.Component, only: [sigil_H: 2]
+    import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
+
+    defp card_html(mount) do
+      assigns = %{mount: mount}
+      rendered_to_string(~H"<CurrentOrg.no_org_card mount={@mount} />")
+    end
+
+    test "on an enforcing tenant mount it is the neutral no-workspace wording: no demo-seeding or operator copy" do
+      SecurityHost.arm!()
+      html = card_html(crm_mount(%{authn: {:app_env, SecurityHost.otp_app(), :auth_required?}}))
+
+      assert html =~ "No workspace is linked to this account yet"
+      refute html =~ "Seed the demo"
+      refute html =~ "Back to"
+      refute html =~ "/operator/accounts"
+    end
+
+    test "on a mount that does not enforce sign-in it still says to seed the demo (the control)" do
+      SecurityHost.disarm!()
+      html = card_html(crm_mount(%{}))
+
+      assert html =~ "Seed the demo"
+    end
+  end
+
   test "list_orgs_result/1: the operator mount over the same operator org still lists its accounts (the control)" do
     seed = OpSeeds.seed_all(tenants: 1)
 
@@ -438,19 +508,26 @@ defmodule Samen.Web.CurrentOrgTest do
 
       mount = fn labels ->
         Mount.new(:settings, Op, Samen.WebTest.Repo,
-          labels: Map.merge(%{authn: {:app_env, SecurityHost.otp_app(), :auth_required?}, identity_namespace: Op}, labels)
+          labels: Map.merge(%{otp_app: SecurityHost.otp_app(), authn: {:app_env, SecurityHost.otp_app(), :auth_required?}, identity_namespace: Op}, labels)
         )
       end
 
       %{mine: mine.org.id, session: session, mount: mount}
     end
 
-    test "disarmed: the person's own organisation comes before the session's, the default's and the directory's", ctx do
+    test "disarmed: the session's organisation comes before the person's own, and is not limited to the person's organisations", ctx do
       SecurityHost.disarm!()
       mount = ctx.mount.(%{default_org_id: "DEFAULT", org_directory: {__MODULE__, :dir_fixture, []}})
       session = Map.put(ctx.session, "samen_current_org", "FROM-SESSION")
 
-      assert CurrentOrg.resolve(mount, %{}, session) == ctx.mine
+      assert CurrentOrg.resolve(mount, %{}, session) == "FROM-SESSION"
+    end
+
+    test "disarmed: with no organisation in the session the person's own comes before the default's and the directory's", ctx do
+      SecurityHost.disarm!()
+      mount = ctx.mount.(%{default_org_id: "DEFAULT", org_directory: {__MODULE__, :dir_fixture, []}})
+
+      assert CurrentOrg.resolve(mount, %{}, ctx.session) == ctx.mine
     end
 
     test "disarmed: an explicit ?org= still comes first", ctx do

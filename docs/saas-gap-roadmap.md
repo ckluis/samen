@@ -463,7 +463,7 @@ but sabotage #15 was REFRESHED, see Unit 7).
    over `Operator` — all ≈0 authored LOC. `chat` is documented-with-prerequisite (needs a materialized
    `Samen.Scopes.Chat` mount + a `Chat.Presence` server the generated app doesn't author) — NOT half-mounted:
    requesting it writes a prerequisite comment + prints a notice. The menu is real: with a mountable surface
-   selected, `/` becomes `<App>Web.HomeLive` (`Samen.UI` `app_shell`+`module_nav`, a "Product" nav_group of
+   selected, `/menu` is `<App>Web.HomeLive` (`Samen.UI` `app_shell`+`module_nav`, a "Product" nav_group of
    the mounted surfaces). Surface→macro table in `docs/guides/generators.md`. `gen_app_flagship_probe.exs`
    generates with `--modules files,search,csv,settings` + asserts routes serve + menu renders. Off-by-default
    safe (no `--modules` output byte-identical to before). En route it fixed a genuine latent bug: framework

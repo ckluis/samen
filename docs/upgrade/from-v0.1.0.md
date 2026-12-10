@@ -553,25 +553,29 @@ If skipped: development sign-ups send no readable mail, and the early refusal ne
 **Not an operator step.** The agent edits the router and, if the app has its own root page, the page controller; nothing is done on the running deployment.
 
 Sign-in now lands on `/home`, a page that names the signed-in person's own organisation, their name and their role. An administrator of an
-organisation whose setup is not finished (`Org.onboarded_at` is empty) is sent to `/onboarding` first. `/` is a signed-out page (the app's name, "Sign in", "Create account");
+organisation whose setup is not finished (`Org.onboarded_at` is empty) is sent to `/onboarding?org=<that organisation>` first. `/` is a signed-out page (the app's name, "Sign in", "Create account");
 a signed-in person who asks for `/` is redirected to `/home`.
 
 - In the router, add the labels to the onboarding mount: `samen_onboarding_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)`, with the
-  same `@current_org_labels` map your other tenant mounts carry (`:authn`, `:identity_namespace`). Without the labels an enforcing host
-  cannot tell whose organisation `/onboarding` is for, so a request without `?org=` ends on the "no organisation" card and the wizard's writes are refused.
-- In the router, add `samen_home_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)` beside the onboarding line. It mounts `GET /home` behind the same tenant gate.
+  same `@current_org_labels` map your other tenant mounts carry (`:authn`, `:identity_namespace`). With the labels, an enforcing host knows whose organisation `/onboarding` is for: a request without `?org=` is the
+  signed-in owner's own wizard and a wizard save names the owner's own organisation.
+- In the router, add `samen_home_routes(MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)` beside the onboarding line. It mounts `GET /home` behind the same tenant gate. If the wizard is not at `/onboarding`, pass
+  `onboarding_path: "/where"` (or an `:onboarding_path` label of your own).
 - Point sign-in at it: add `labels: %{tenant_landing: "/home"}` to the `samen_auth_routes(...)` call. An app that already sets `tenant_landing` keeps its own landing and needs no change.
 - If the app serves its own `/`, make its controller action one call: `Samen.Web.Home.RootPage.render(conn, name: "MyApp", namespace: MyApp.Operator, repo: MyApp.Repo)`.
-  A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`.
-- A return path given at sign-in is now accepted only when Phoenix calls it a local path (`Phoenix.URL.classify_local_path/1`): a path with a backslash or a control character in it, which a
-  browser reads as a second slash, is answered with the landing page instead of the supplied value. Check any test of yours that signs in with a `return_to`.
-- On a host that does not enforce sign-in (`auth_required?` false, development and test), a signed-in person's own first organisation now comes before the session's organisation, the
-  default organisation and the directory; an explicit `?org=` still comes first. A host that sets `:default_org_id` and signs people in sees the person's own organisation instead.
+  A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`; in your own `HomeLive`, URL-encode the organisation id
+  you put in nav hrefs (`URI.encode_www_form/1`).
+- One rule now decides which `return_to` is kept (`Samen.Web.ReturnPath`, used by sign-in, the sign-in 2FA step-up and the workspace switcher): a same-site path is kept; a path with a backslash, a tab or `//`, and an
+  absolute URL, answer the default with a 302. Check any test of yours that signs in, or switches organisation, with a `return_to`.
+- In the development posture (`auth_required?` false) `?org=` chooses the organisation. `Samen.Web.CurrentOrg.resolve/3` there now resolves `?org=`, the session's organisation, the signed-in person's own first organisation, then
+  `:default_org_id`, then the first listed organisation; signing in through the framework clears the session's organisation. A host that sets `:default_org_id` and signs people in sees the person's own organisation
+  where the session names none. The person's first organisation is the one whose membership was created first (`Samen.Auth.OrgActor` returns that order).
+- `Samen.Web.CurrentOrg.list_orgs_result/1` answers `{:ok, []}` for a tenant module mount with no `Org` in its namespace and no `:org_directory`; an operator or aggregate mount with none answers `{:error, :unavailable}`.
 
 Find it: `rg -n 'samen_onboarding_routes|samen_auth_routes|tenant_landing|get\("/", PageController|live\("/", HomeLive' lib test`
 
-Why: without the labels the wizard cannot resolve the signed-in owner's organisation, without the home routes and the landing label a person lands on the developer page at `/`, and the old return-path rule let a
-backslash path through to `redirect/2`, which raises on it.
+Why: with the labels the wizard resolves the signed-in owner's organisation; with the home routes and the landing label a person lands on a page of their own at `/home`, and one return-path rule gives every sign-in and switcher
+redirect a safe local path or the default.
 If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host shows "no organisation".
 (CHANGELOG: "Added: after sign-in a person lands on a page of their own")
 

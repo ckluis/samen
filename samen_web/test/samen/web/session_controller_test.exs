@@ -55,6 +55,43 @@ defmodule Samen.Web.SessionControllerTest do
     assert redirected_to(conn) == "/crm/contacts"
   end
 
+  test "put_current_org/2 answers a backslash return_to with the safe default, a 302, and no raise" do
+    conn =
+      session_conn()
+      |> SessionController.put_current_org(%{"org_id" => "ORG-123", "return_to" => "/\\evil.example"})
+
+    assert conn.status == 302
+    assert redirected_to(conn) == "/crm/contacts"
+  end
+
+  test "put_current_org/2 answers a tab return_to with the safe default, a 302, and no raise" do
+    conn =
+      session_conn()
+      |> SessionController.put_current_org(%{"org_id" => "ORG-123", "return_to" => "/\t/evil.example"})
+
+    assert conn.status == 302
+    assert redirected_to(conn) == "/crm/contacts"
+  end
+
+  test "stale_get/2 answers a backslash return_to with the safe default, a 302, and no raise" do
+    conn = SessionController.stale_get(session_conn(), %{"return_to" => "/\\evil.example"})
+    assert conn.status == 302
+    assert redirected_to(conn) == "/crm/contacts"
+  end
+
+  test "stale_get/2 answers a tab, a scheme-relative and an absolute return_to with the safe default" do
+    for bad <- ["/\t/evil.example", "//evil.example", "https://evil.example"] do
+      conn = SessionController.stale_get(session_conn(), %{"return_to" => bad})
+      assert conn.status == 302
+      assert redirected_to(conn) == "/crm/contacts"
+    end
+  end
+
+  test "stale_get/2 keeps a normal local return_to" do
+    conn = SessionController.stale_get(session_conn(), %{"return_to" => "/billing/invoices"})
+    assert redirected_to(conn) == "/billing/invoices"
+  end
+
   defp redirected_to(conn) do
     assert conn.status in 300..399
     conn |> get_resp_header("location") |> List.first()

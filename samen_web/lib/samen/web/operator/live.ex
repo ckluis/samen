@@ -164,17 +164,9 @@ defmodule Samen.Web.Operator.Live do
   @doc "Render a resolved PII value (plaintext string or `%Samen.Masked{}`) — NEVER unwraps."
   def render_name(name) when opaque(name), do: name
 
-  def render_name(name) when is_binary(name) do
-    case Jason.decode(name) do
-      {:ok, %{"first" => first, "last" => last}} -> String.trim("#{first} #{last}")
-      _ -> name
-    end
-  end
+  def render_name(name) when is_binary(name) or is_struct(name, Samen.Type.FullName) or is_nil(name),
+    do: Samen.Web.Settings.Profile.name_text(name) || "—"
 
-  def render_name(%Samen.Type.FullName{first: first, last: last}),
-    do: String.trim("#{first} #{last}")
-
-  def render_name(nil), do: "—"
   def render_name(other), do: other
 
   @doc "Render the first email of a resolved emails value — NEVER unwraps a `%Masked{}`."

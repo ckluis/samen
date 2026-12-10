@@ -17,8 +17,11 @@ defmodule Samen.WebTest.HomeRouter do
   import Phoenix.LiveView.Router
   import Samen.Web.Router
 
+  # The host these mounts belong to is the fictional app `Samen.WebTest.SecurityHost` arms and disarms, so the
+  # posture is set by each test, never by unset global config.
   @current_org_labels %{
-    authn: {:app_env, :samen_web_security_test_host, :auth_required?},
+    otp_app: Samen.WebTest.SecurityHost.otp_app(),
+    authn: {:app_env, Samen.WebTest.SecurityHost.otp_app(), :auth_required?},
     identity_namespace: Samen.WebTest.Operator
   }
 
@@ -35,7 +38,7 @@ defmodule Samen.WebTest.HomeRouter do
     samen_auth_routes(
       namespace: Samen.WebTest.Operator,
       repo: Samen.WebTest.Repo,
-      labels: %{tenant_landing: "/home"}
+      labels: %{tenant_landing: "/home", otp_app: Samen.WebTest.SecurityHost.otp_app()}
     )
 
     samen_onboarding_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)

@@ -17,6 +17,8 @@ defmodule Samen.Web.HomeLandingTest do
 
   import Phoenix.ConnTest
 
+  require Ash.Query
+
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.WebTest.Operator, as: Op
@@ -94,6 +96,19 @@ defmodule Samen.Web.HomeLandingTest do
     invitee
   end
 
+  defp stamp_membership!(account, org_id, seconds_ago) do
+    {:ok, %{user_id: user_id}} = Samen.Auth.OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+    at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
+
+    Op.Membership
+    |> Ash.Query.filter(user_id == ^user_id)
+    |> Ash.read!(authorize?: false)
+    |> List.first()
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:inserted_at, at)
+    |> Ash.update!(authorize?: false)
+  end
+
   defp sign_in(account, extra \\ %{}) do
     conn = post(build_conn(), "/login", Map.merge(%{"login" => %{"email" => account.email, "password" => @password}}, extra))
     {conn, recycle(conn)}
@@ -102,6 +117,38 @@ defmodule Samen.Web.HomeLandingTest do
   defp signed_in(account), do: account |> sign_in() |> elem(1)
 
   defp org_name_in_db(org_id), do: Ash.get!(Op.Org, org_id, authorize?: false).name
+
+  # -- 0. the mount the macro builds ----------------------------------------------------
+
+  defmodule CustomPathRouter do
+    use Phoenix.Router
+    import Phoenix.LiveView.Router
+    import Samen.Web.Router
+
+    scope "/" do
+      samen_home_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, path: "/mine", labels: %{onboarding_path: "/setup"})
+    end
+
+    scope "/other" do
+      samen_home_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, path: "/home", onboarding_path: "/first-run")
+    end
+  end
+
+  defp mount_of(router, path) do
+    route = router |> Phoenix.Router.routes() |> Enum.find(&(&1.path == path))
+    {_view, _action, _opts, live_session} = route.metadata.phoenix_live_view
+    Samen.Web.Mount.from_session(get_in(live_session, [:extra, :session, "samen_mount"]))
+  end
+
+  describe "samen_home_routes/2 labels" do
+    test "a host's own :onboarding_path label wins over the option's default, and survives the session round trip" do
+      assert Samen.Web.Mount.label(mount_of(CustomPathRouter, "/mine"), :onboarding_path, nil) == "/setup"
+    end
+
+    test "the :onboarding_path option is the label when the host sets none" do
+      assert Samen.Web.Mount.label(mount_of(CustomPathRouter, "/other/home"), :onboarding_path, nil) == "/first-run"
+    end
+  end
 
   # -- 1. where sign-in lands ----------------------------------------------------------
 
@@ -155,7 +202,8 @@ defmodule Samen.Web.HomeLandingTest do
       assert is_binary(minted)
       refute minted == "a-token-the-client-brought"
 
-      # and the token it minted is the one that opens /home (the control: the brought one opened nothing)
+      # the token the client brought opens nothing; the one the sign-in minted opens /home
+      assert brought |> get("/home") |> redirected_to() == "/login"
       assert conn |> recycle() |> get("/home") |> html_response(200) =~ account.org_name
     end
 
@@ -244,7 +292,7 @@ defmodule Samen.Web.HomeLandingTest do
       refute html =~ ~r/id="home-role"[^>]*>owner</
     end
 
-    test "?org=<another organisation's id> never shows that organisation" do
+    test "?org=<another organisation's id> stays on the person's own organisation" do
       mine = onboarded!("Ada", "Lovelace")
       other = onboarded!("Grace", "Hopper")
 
@@ -272,7 +320,37 @@ defmodule Samen.Web.HomeLandingTest do
     test "sends its owner to /onboarding" do
       owner = register!()
       conn = owner |> signed_in() |> get("/home")
-      assert redirected_to(conn) == "/onboarding"
+      assert redirected_to(conn) == "/onboarding?org=#{owner.org.id}"
+    end
+
+    test "names the organisation that needs setup, whichever of the person's two organisations is first" do
+      person = register!()
+      host = onboarded!("Grace", "Hopper")
+
+      scope = %Samen.Scope{actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}}
+      {:ok, _i, raw} = Invite.create(invite_mods(), scope, %{email: person.email, role: :admin})
+      {:ok, _} = Invite.accept(invite_mods(), raw)
+
+      own = person.org.id
+      other = host.org.id
+
+      for {own_age, other_age} <- [{7200, 3600}, {3600, 7200}] do
+        stamp_membership!(person, own, own_age)
+        stamp_membership!(person, other, other_age)
+        client = signed_in(person)
+
+        # the unfinished organisation is named, whichever order the memberships are in
+        assert client |> get("/home?org=#{own}") |> redirected_to() == "/onboarding?org=#{own}"
+        # the finished one is served as the page
+        assert client |> get("/home?org=#{other}") |> html_response(200) =~ host.org_name
+
+        # with no ?org= the person's first organisation (the older membership) is the one /home shows or sends to setup
+        bare = get(client, "/home")
+
+        if own_age > other_age,
+          do: assert(redirected_to(bare) == "/onboarding?org=#{own}"),
+          else: assert(html_response(bare, 200) =~ host.org_name)
+      end
     end
 
     test "serves /home to the same owner once onboarding is finished (the control)" do
@@ -316,7 +394,7 @@ defmodule Samen.Web.HomeLandingTest do
       assert org_name_in_db(other.org.id) == other_name
     end
 
-    test "a wizard save that names another organisation in the form still lands on the owner's own" do
+    test "a wizard save that names another organisation in the form stays on the person's own organisation" do
       mine = register!()
       other = register!("Grace", "Hopper")
       other_name = other.org_name
@@ -344,6 +422,29 @@ defmodule Samen.Web.HomeLandingTest do
       html = mine |> signed_in() |> get("/home") |> html_response(200)
       assert html =~ mine.org_name
       assert html =~ "Ada Lovelace"
+    end
+
+    test "a person signing in on a browser that held another person's organisation choice starts in their own" do
+      a = onboarded!("Ada", "Lovelace")
+      b = onboarded!("Grace", "Hopper")
+
+      # the browser still carries A's choice of organisation when B signs in
+      held = build_conn() |> Plug.Test.init_test_session(%{Samen.Web.CurrentOrg.session_key() => a.org.id})
+      signed = post(held, "/login", %{"login" => %{"email" => b.email, "password" => @password}})
+      html = signed |> recycle() |> get("/home") |> html_response(200)
+
+      assert html =~ b.org_name
+      refute html =~ a.org_name
+    end
+
+    test "with nobody signed in it is a development view of the organisation, not a signed-in page" do
+      org = onboarded!()
+      html = build_conn() |> get("/home?org=#{org.org.id}") |> html_response(200)
+
+      assert html =~ org.org_name
+      assert html =~ "A development view of"
+      refute html =~ "You're signed in"
+      refute html =~ "Signed in as"
     end
 
     test "an explicit ?org= still wins there" do
