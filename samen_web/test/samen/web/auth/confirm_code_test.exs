@@ -180,6 +180,22 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       assert {:ok, _} = Confirm.consume_code(result.credential.id, spaced, confirm_mods())
     end
 
+    test "a credential id or a code that is not text is refused at the door, not compared" do
+      result = register!()
+      not_text = List.first([nil])
+
+      # refused by consume_code/3's own clause, not by a function it would have reached with the bad value
+      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/3/, fn ->
+        Confirm.consume_code(result.credential.id, not_text, confirm_mods())
+      end
+
+      assert_raise FunctionClauseError, ~r/Confirm\.consume_code\/3/, fn ->
+        Confirm.consume_code(not_text, result.raw_confirm_code, confirm_mods())
+      end
+
+      refute verified?(result.credential.id)
+    end
+
     test "using the code revokes the link; the link then verifies nothing" do
       result = register!()
       assert {:ok, _} = Confirm.consume_code(result.credential.id, result.raw_confirm_code, confirm_mods())
