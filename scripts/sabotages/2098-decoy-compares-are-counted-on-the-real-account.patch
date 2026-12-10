@@ -1,0 +1,26 @@
+# SABOTAGE: The compares of a decoy marker are counted, and made, under the real account of the address it 
+#   shows.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: a decoy marker's compares leave the real account of that address fully usable
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 3426a962..a1583409 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -219,7 +219,13 @@ defmodule Samen.Web.Auth.SessionController do
+   defp code_subject(mount, marker) do
+     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
+       %{fingerprint: fp} -> if Plug.Crypto.secure_compare(fp, marker.fp), do: marker.cid, else: Ecto.UUID.generate()
+-      nil -> Ecto.UUID.generate()
++      nil ->
++        {:ok, bidx} = Samen.Auth.BlindIndex.compute(marker.email)
++
++        case Mount.resource(mount, Credential) |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.select([:id]) |> Ash.read!(authorize?: false) do
++          [%{id: id}] -> id
++          _ -> Ecto.UUID.generate()
++        end
+     end
+   end
+ 
