@@ -1,0 +1,19 @@
+# SABOTAGE: The development view labels the line Signed in as although nobody is signed in.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: a ?user= naming a person does not make it a signed-in page either
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index 548a4884..2aa16169 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -195,7 +195,7 @@ defmodule Samen.Web.Home.HomeLive do
+             <h1 id="home-org" style="margin:0 0 18px;font-size:24px">{@org.name}</h1>
+             <dl style="margin:0">
+               <div :if={@person_name} style="margin:0 0 8px">
+-                <dt style="display:inline;color:var(--muted)">{if @signed_in?, do: "Signed in as", else: "Person"}</dt>
++                <dt style="display:inline;color:var(--muted)">Signed in as</dt>
+                 <dd id="home-person" style="display:inline;margin:0 0 0 6px;font-weight:600">{@person_name}</dd>
+               </div>
+               <div :if={@role} style="margin:0">

@@ -1,0 +1,28 @@
+# SABOTAGE: A failed read of the person's organisations answers an empty list, so /home says no workspace 
+#   is linked.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/home_landing_test.exs
+# MUST_FAIL: a failed read of the person's organisations is the error state, never 'no workspace'
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index f3873106..a809e363 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -229,8 +229,14 @@ defmodule Samen.Web.CurrentOrg do
+ 
+       _ ->
+         case spine_credential_id(mount, session) do
+-          {:ok, credential_id} -> spine_authorized_org_ids_result(mount, credential_id)
+-          _ -> {:ok, []}
++          {:ok, credential_id} ->
++            case spine_authorized_org_ids_result(mount, credential_id) do
++              {:error, _} -> {:ok, []}
++              ok -> ok
++            end
++
++          _ ->
++            {:ok, []}
+         end
+     end
+   end

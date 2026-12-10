@@ -1,0 +1,19 @@
+# SABOTAGE: The enforcing no-organisation card says no workspace is linked whatever the read answered.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: a failed read of the person's organisations keeps the directory-down wording
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index f3873106..90aa4810 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -1020,7 +1020,7 @@ defmodule Samen.Web.CurrentOrg do
+     if badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
+       case enforcing_tenant_orgs(mount) do
+         {:ok, []} -> assign(assigns, :signed_in_tenant, true)
+-        _ -> assign(assigns, :directory_down, true)
++        _ -> assign(assigns, :signed_in_tenant, true)
+       end
+     else
+       assigns
