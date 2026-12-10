@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/confirm_test.exs
 # MUST_FAIL: revoking for the older token leaves the newer one usable; revoking for the newer one kills the older
 diff --git a/samen_core/lib/samen/auth/token_consume.ex b/samen_core/lib/samen/auth/token_consume.ex
-index 9b85f05c..368ed8df 100644
+index 469475f2..ca13d924 100644
 --- a/samen_core/lib/samen/auth/token_consume.ex
 +++ b/samen_core/lib/samen/auth/token_consume.ex
 @@ -132,7 +132,7 @@ defmodule Samen.Auth.TokenConsume do
  
      auth_token_mod
      |> Ash.Query.filter(
--      credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
-+      credential_id == ^credential_id and context == ^context and inserted_at != ^minted_at and
-         is_nil(consumed_at) and expires_at > ^now
+-      credential_id == ^credential_id and context == ^context and inserted_at <= ^minted_at and
++      credential_id == ^credential_id and context == ^context and
+         id != ^newest_id and is_nil(consumed_at) and expires_at > ^now
      )
      |> bulk_revoke(now)

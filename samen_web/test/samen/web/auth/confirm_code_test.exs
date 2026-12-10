@@ -187,6 +187,44 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
   # 3. One consume path
   # ===========================================================================
 
+  describe "the rule for needing confirmation" do
+    test "required?/1 and required_expr/0 are one rule: a password and an address not confirmed" do
+      sso = fn verified_at ->
+        Credential
+        |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:email_bidx, elem(BlindIndex.compute("sso-#{System.unique_integer([:positive])}@example.test"), 1))
+        |> Ash.Changeset.force_change_attribute(:password_hash, nil)
+        |> Ash.Changeset.force_change_attribute(:verified_at, verified_at)
+        |> Ash.create!()
+      end
+
+      confirmed = register!()
+      {:ok, _} = Confirm.consume(confirmed.raw_verify_token, confirm_mods())
+
+      cases = [
+        {register!().credential.id, true},
+        {confirmed.credential.id, false},
+        {sso.(nil).id, false},
+        {sso.(DateTime.utc_now() |> DateTime.truncate(:second)).id, false}
+      ]
+
+      for {id, expected} <- cases do
+        credential =
+          Credential
+          |> Ash.Query.filter(id == ^id)
+          |> Ash.Query.ensure_selected([:id, :password_hash, :verified_at])
+          |> Ash.read_one!(authorize?: false)
+
+        assert Confirm.required?(credential) == expected
+
+        in_query? =
+          Credential |> Ash.Query.filter(id == ^id) |> Ash.Query.filter(^Confirm.required_expr()) |> Ash.read!(authorize?: false) != []
+
+        assert in_query? == expected
+      end
+    end
+  end
+
   describe "a right code" do
     test "verifies the credential once; replaying it is refused" do
       result = register!()
