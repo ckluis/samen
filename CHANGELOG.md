@@ -11,6 +11,12 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Security: nimble_csv 1.3.1 in the vault spike
+
+`spikes/s05_vault` moves `nimble_csv` from 1.3.0 to 1.3.1, the release that carries the fix for EEF-CVE-2026-143855, with the floor
+`>= 1.3.1` in its `mix.exs`. No other project locks the package and no other package changes. `scripts/dep_audit` passes for all 17 mix
+projects.
+
 ### Security: Phoenix 1.8.18
 
 Every lockfile that locks `phoenix` moves it from 1.8.17 to 1.8.18, the release that carries the fix for EEF-CVE-2026-121807. No other
