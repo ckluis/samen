@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: with nobody signed in it is a development view of the organisation, not a signed-in page
 diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
-index bbb33fb5..30093148 100644
+index 548a4884..900ed94a 100644
 --- a/samen_web/lib/samen/web/home/home_live.ex
 +++ b/samen_web/lib/samen/web/home/home_live.ex
-@@ -51,7 +51,7 @@ defmodule Samen.Web.Home.HomeLive do
- 
-     # Mount only names who and which organisation; `handle_params/3` (which always follows, on the dead render and
+@@ -53,7 +53,7 @@ defmodule Samen.Web.Home.HomeLive do
      # on the connected mount) is the one place the page is loaded.
--    {:ok, assign(socket, org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false) |> blank()}
-+    {:ok, assign(socket, org_id: org_id, user_id: user_id, signed_in?: true, loaded?: false) |> blank()}
+     {:ok,
+      socket
+-     |> assign(org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false)
++     |> assign(org_id: org_id, user_id: user_id, signed_in?: true, loaded?: false)
+      |> assign(orgs_read: orgs_read(mount, org_id, session))
+      |> blank()}
    end
- 
-   @impl true

@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the HomeLive menu URL-encodes the org id once
 diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
-index ab616865..2dfdc958 100644
+index 29f2ab99..ba9d2813 100644
 --- a/samen_core/priv/templates/home_live_ex.eex
 +++ b/samen_core/priv/templates/home_live_ex.eex
 @@ -19,7 +19,7 @@ defmodule <%= module %>Web.HomeLive do
    @impl Phoenix.LiveView
    def mount(params, _session, socket) do
      # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
--    {:ok, assign(socket, org_id: URI.encode_www_form(to_string(params["org"])))}
+-    {:ok, assign(socket, org_id: URI.encode_www_form(org_param(params)))}
 +    {:ok, assign(socket, org_id: params["org"])}
    end
  
-   @impl Phoenix.LiveView
+   # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.

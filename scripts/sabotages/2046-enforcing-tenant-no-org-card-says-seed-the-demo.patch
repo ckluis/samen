@@ -6,14 +6,15 @@
 # TEST_FILES: test/samen/web/current_org_test.exs
 # MUST_FAIL: on an enforcing tenant mount it is the neutral no-workspace wording
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
-index 9a71776e..e0676ad5 100644
+index f3873106..9e6d0987 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -1007,6 +1007,6 @@ defmodule Samen.Web.CurrentOrg do
- 
-   # A tenant mount whose host enforces sign-in only renders for a signed-in person, so "no organisation" there is a
-   # person with no workspace, not an unseeded development database: no seeding or operator wording.
--  defp signed_in_tenant?(%Mount{} = mount), do: badge_plane(mount) == :tenant and tenant_gate_armed?(mount)
-+  defp signed_in_tenant?(%Mount{} = _mount), do: false
-   defp signed_in_tenant?(_), do: false
- end
+@@ -1017,7 +1017,7 @@ defmodule Samen.Web.CurrentOrg do
+   # organisations (this mount just cannot resolve them) and a mount with no principal all keep the directory-down
+   # wording.
+   defp settle_enforcing_tenant(assigns, %Mount{} = mount) do
+-    if badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
++    if false and badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
+       case enforcing_tenant_orgs(mount) do
+         {:ok, []} -> assign(assigns, :signed_in_tenant, true)
+         _ -> assign(assigns, :directory_down, true)

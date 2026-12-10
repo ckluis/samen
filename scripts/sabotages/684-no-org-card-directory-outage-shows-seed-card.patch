@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/current_org_test.exs
 # MUST_FAIL: no_org_card/1: an unseeded directory shows the seed card
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
-index 9a71776e..110063e8 100644
+index f3873106..dbdbc98f 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -978,7 +978,7 @@ defmodule Samen.Web.CurrentOrg do
+@@ -982,7 +982,7 @@ defmodule Samen.Web.CurrentOrg do
        assigns
        |> assign(:operator_label, operator_label(assigns[:mount]))
        |> assign(:seed_command, seed_command(assigns[:mount]))
 -      |> assign(:directory_down, Guard.unavailable?(list_orgs_result(assigns[:mount])))
 +      |> assign(:directory_down, false)
-       |> assign(:signed_in_tenant, signed_in_tenant?(assigns[:mount]))
+       |> assign(:signed_in_tenant, false)
+       |> then(&settle_enforcing_tenant(&1, assigns[:mount]))
  
-     ~H"""
