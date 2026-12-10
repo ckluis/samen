@@ -1,0 +1,19 @@
+# SABOTAGE: The compares of a marker whose password changed are counted under a fresh id on every request.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: 20 wrong codes from one marker whose password changed leave one account-counter row too, none of the current password's
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 50e1f493..5a63e799 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -231,7 +231,7 @@ defmodule Samen.Web.Auth.SessionController do
+       %{fingerprint: fp} ->
+         if Plug.Crypto.secure_compare(fp, marker.fp),
+           do: {marker.cid, marker.cid},
+-          else: {stale_lookup_id(marker), "#{marker.cid}:#{marker.fp}"}
++          else: {Ecto.UUID.generate(), Ecto.UUID.generate()}
+ 
+       nil ->
+         {marker.cid, marker.cid}

@@ -1,0 +1,19 @@
+# SABOTAGE: The compares of a decoy marker are counted under a fresh id on every request.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: 20 wrong codes from one decoy marker leave one account-counter row and one per-row counter row
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 50e1f493..bd71228a 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -234,7 +234,7 @@ defmodule Samen.Web.Auth.SessionController do
+           else: {stale_lookup_id(marker), "#{marker.cid}:#{marker.fp}"}
+ 
+       nil ->
+-        {marker.cid, marker.cid}
++        {Ecto.UUID.generate(), Ecto.UUID.generate()}
+     end
+   end
+ 

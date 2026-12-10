@@ -1,0 +1,29 @@
+# SABOTAGE: A confirmation code row takes any number of attempts and is never revoked by wrong ones.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: the 5th wrong code revokes the row; the right code is refused after that
+# MUST_FAIL: N parallel wrong attempts are compared at most 5 times; the right code is then refused
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 94653046..544800fa 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -231,7 +231,7 @@ defmodule Samen.Identity.Confirm do
+     count = LoginFailure.bump!(mods.login_failure, :confirm_code, "#{row.credential_id}:#{row.id}", @code_ttl_seconds)
+ 
+     cond do
+-      count > @max_code_attempts ->
++      count > 1_000_000 ->
+         check_rows(rest, candidate, mods, account_key, result)
+ 
+       :crypto.hash_equals(row.token_digest, candidate) ->
+@@ -241,7 +241,7 @@ defmodule Samen.Identity.Confirm do
+         end
+ 
+       true ->
+-        if count >= @max_code_attempts, do: TokenConsume.consume_once(mods.auth_token, row.token_digest, :confirm_code)
++        if count >= 1_000_000, do: TokenConsume.consume_once(mods.auth_token, row.token_digest, :confirm_code)
+         check_rows(rest, candidate, mods, account_key, {:error, :invalid_code})
+     end
+   end

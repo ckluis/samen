@@ -1,0 +1,19 @@
+# SABOTAGE: A spent account budget is answered with the wrong-code answer, not the locked one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the account's compare cap answers the same at attempt 51 for a new address, a confirmed account, an unconfirmed one and a marker whose password changed
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 50e1f493..4012ab28 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -209,7 +209,7 @@ defmodule Samen.Web.Auth.SessionController do
+           {:error, reason} ->
+             marker = ConfirmCode.failed(marker)
+             # the per-row lock (shown after 5 wrong codes) and the account's budget answer alike
+-            flag = if reason == :account_locked or ConfirmCode.capped?(marker), do: "capped", else: "wrong"
++            flag = if ConfirmCode.capped?(marker), do: "capped", else: "wrong"
+ 
+             conn
+             |> ConfirmCode.put(marker)

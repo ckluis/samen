@@ -1,0 +1,18 @@
+# SABOTAGE: The code page has no link to the sign-in page.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the code page names the typed address and carries a numeric one-time-code field, a CSRF-token form, a new code and a way back
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index 2914177d..266599c8 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -104,7 +104,6 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+ 
+         <p style="margin:18px 0 0">
+           <a id="confirm-code-different-email" href={signup_action(@samen_mount)}>Use a different email</a>
+-          · <a id="confirm-code-sign-in" href={login_action(@samen_mount)}>Sign in</a>
+         </p>
+       </div>
+     </div>

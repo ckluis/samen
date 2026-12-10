@@ -1,0 +1,19 @@
+# SABOTAGE: Of two mints with the same instant, each one ends the other: no tie-break by id.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: rows with the same mint instant: the lower one's mint does not end the higher one
+diff --git a/samen_core/lib/samen/auth/token_consume.ex b/samen_core/lib/samen/auth/token_consume.ex
+index a26d13eb..00cb5845 100644
+--- a/samen_core/lib/samen/auth/token_consume.ex
++++ b/samen_core/lib/samen/auth/token_consume.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Auth.TokenConsume do
+     auth_token_mod
+     |> Ash.Query.filter(
+       credential_id == ^credential_id and context == ^context and
+-        (inserted_at < ^minted_at or (inserted_at == ^minted_at and id < ^newest_id)) and is_nil(consumed_at) and expires_at > ^now
++        inserted_at <= ^minted_at and id != ^newest_id and is_nil(consumed_at) and expires_at > ^now
+     )
+     |> bulk_revoke(now)
+   end

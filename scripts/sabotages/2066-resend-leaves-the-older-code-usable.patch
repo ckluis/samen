@@ -1,0 +1,19 @@
+# SABOTAGE: A resend makes the older link unusable but leaves the older code usable.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: a resend revokes the older pair and the newest pair works
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 94653046..460e7a29 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -274,7 +274,7 @@ defmodule Samen.Identity.Confirm do
+           # Only a pair that was SENT ends the pairs minted before it (in the strict order of mint instant, then
+           # id): a blocked or failed dispatch revokes nothing, and of requests made at the same instant exactly one
+           # pair works.
+-          for {context, row} <- [email_verify: minted.link_row, confirm_code: minted.code_row] do
++          for {context, row} <- [email_verify: minted.link_row] do
+             case TokenConsume.revoke_unused(mods.auth_token, credential.id, context, row) do
+               {:ok, _count} -> :ok
+               {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
