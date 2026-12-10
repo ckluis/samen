@@ -31,7 +31,7 @@ defmodule S05Vault.MixProject do
       {:ecto_sql, "== 3.14.0"},
       {:postgrex, "== 0.22.4"},
       {:jason, "~> 1.4"},
-      {:nimble_csv, "~> 1.2"}
+      {:nimble_csv, "~> 1.2 and >= 1.3.1"}
     ]
   end
 end

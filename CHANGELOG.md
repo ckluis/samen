@@ -36,6 +36,12 @@ contain the code.
 
 Upgrade steps: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14 and C12.
 
+### Security: nimble_csv 1.3.1 in the vault spike
+
+`spikes/s05_vault` moves `nimble_csv` from 1.3.0 to 1.3.1, the release that carries the fix for EEF-CVE-2026-143855, with the floor
+`>= 1.3.1` in its `mix.exs`. No other project locks the package and no other package changes. `scripts/dep_audit` passes for all 17 mix
+projects.
+
 ### Security: Phoenix 1.8.18
 
 Every lockfile that locks `phoenix` moves it from 1.8.17 to 1.8.18, the release that carries the fix for EEF-CVE-2026-121807. No other
