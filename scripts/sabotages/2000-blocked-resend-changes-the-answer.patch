@@ -5,15 +5,24 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: a blocked dispatch is reported by name and does not change the answer
 diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
-index 05f96c35..b4516908 100644
+index 08a3f5ef..93beefec 100644
 --- a/samen_web/lib/samen/web/auth/confirm_code.ex
 +++ b/samen_web/lib/samen/web/auth/confirm_code.ex
-@@ -149,7 +149,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
-         {:ok, :capped} -> if key, do: :throttled, else: :sent
-         {:error, reason} ->
-           Failure.report_write(:verify_mail_dispatch, nil, reason)
--          :sent
-+          :throttled
-       end
-     else
-       {:error, :rate_limited} -> :throttled
+@@ -146,11 +146,13 @@ defmodule Samen.Web.Auth.ConfirmCode do
+ 
+       :ok ->
+         case safely(fn -> Confirm.resend(email, mods(mount)) end) do
+-          {:ok, :sent} -> :ok
+-          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
+-        end
++          {:ok, :sent} ->
++            :sent
+ 
+-        :sent
++          {:error, reason} ->
++            Failure.report_write(:verify_mail_dispatch, nil, reason)
++            :throttled
++        end
+     end
+   end
+ 

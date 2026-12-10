@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: is rate limited by :token_request_account, for a known and an unknown address alike
 diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
-index 05f96c35..d478ede1 100644
+index 08a3f5ef..160ace53 100644
 --- a/samen_web/lib/samen/web/auth/confirm_code.ex
 +++ b/samen_web/lib/samen/web/auth/confirm_code.ex
-@@ -142,7 +142,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
+@@ -140,7 +140,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
    """
-   @spec request(Mount.t(), String.t(), String.t() | nil) :: :sent | :throttled
-   def request(%Mount{} = mount, email, key \\ nil) when is_binary(email) do
--    with :ok <- rate_limit(email),
-+    with :ok <- RateLimit.check(:token_request_account, :email_bidx, Ecto.UUID.generate()),
-          :ok <- spend(mount, key) do
-       case safely(fn -> Confirm.resend(email, mods(mount), spent_key: key) end) do
-         {:ok, :sent} -> :sent
+   @spec request(Mount.t(), String.t()) :: :sent | :throttled
+   def request(%Mount{} = mount, email) when is_binary(email) do
+-    case rate_limit(email) do
++    case RateLimit.check(:token_request_account, :email_bidx, Ecto.UUID.generate()) do
+       {:error, :rate_limited} ->
+         :throttled
+ 
