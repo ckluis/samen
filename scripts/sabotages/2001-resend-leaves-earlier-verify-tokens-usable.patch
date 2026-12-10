@@ -5,18 +5,20 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: makes the earlier unused verify token unusable and the new one work
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index 2ad878bd..b45b1c4a 100644
+index 7c666392..343f0061 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -105,10 +105,7 @@ defmodule Samen.Identity.Confirm do
-           # Only a link that was SENT replaces the earlier ones, and only the tokens minted in an earlier second: a
+@@ -201,13 +201,6 @@ defmodule Samen.Identity.Confirm do
+           # Only a pair that was SENT replaces the earlier ones, and only the rows minted in an earlier second: a
            # blocked or failed dispatch revokes nothing, and two resends that interleave leave the most recently
-           # minted link working.
--          case TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token) do
--            {:ok, _count} -> :ok
--            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+           # minted pair working.
+-          for {context, row} <- [email_verify: minted.link_row, confirm_code: minted.code_row] do
+-            case TokenConsume.revoke_unused(mods.auth_token, credential.id, context, row) do
+-              {:ok, _count} -> :ok
+-              {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+-            end
 -          end
-+          _ = auth_token
- 
+-
            {:ok, :sent}
  
+         {:error, reason} ->

@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: is a new one: a session token the client brought is gone
 diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
-index 4f890be2..7823ae20 100644
+index 32452c55..19aabb6a 100644
 --- a/samen_web/lib/samen/web/auth.ex
 +++ b/samen_web/lib/samen/web/auth.ex
-@@ -116,7 +116,7 @@ defmodule Samen.Web.Auth do
-     # (the legacy key is read first), and another person's choice of organisation is not theirs.
+@@ -126,7 +126,7 @@ defmodule Samen.Web.Auth do
      |> clear_current_user()
      |> delete_session(Samen.Web.CurrentOrg.session_key())
+     |> delete_session(@confirm_pending_key)
 -    |> put_session_token(raw_token)
 +    |> put_session_token(Plug.Conn.get_session(conn, @session_token_key) || raw_token)
    end

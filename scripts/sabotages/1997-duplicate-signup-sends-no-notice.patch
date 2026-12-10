@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: is answered exactly like a fresh sign-up and sends the account-exists notice
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 00c481f2..6af44e30 100644
+index 7d519cac..1d9435c5 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -103,7 +103,7 @@ defmodule Samen.Web.Auth.AccountController do
+@@ -116,7 +116,7 @@ defmodule Samen.Web.Auth.AccountController do
            {:ok, %{status: :duplicate, credential_id: credential_id}} ->
              # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
-             # exists. No token is minted for it.
+             # exists. No token is minted for it, and the marker is a decoy that names no credential.
 -            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
 +            _ = credential_id
-             redirect(conn, to: "#{path}?registered=1")
  
-           {:error, :weak_password} ->
+             conn
+             |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))

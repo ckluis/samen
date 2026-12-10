@@ -6,14 +6,19 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: produces exactly one verify message whose link verifies the account
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 2551d40c..7f2d039c 100644
+index 7d519cac..87ea7395 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -97,7 +97,6 @@ defmodule Samen.Web.Auth.AccountController do
-         case Register.register(attrs, register_mods(mount)) do
+@@ -102,12 +102,6 @@ defmodule Samen.Web.Auth.AccountController do
            {:ok, %{status: :registered} = registered} ->
-             # The verify link goes out in this request; the raw token stays on this stack and in the mail content.
--            send_mail(:email_verify, credential_id: registered.credential.id, raw_token: registered.raw_verify_token)
-             redirect(conn, to: "#{path}?registered=1")
- 
-           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
+             # The code and the verify link go out in this request; the raw token and the code stay on this stack
+             # and in the mail content.
+-            send_mail(:email_verify,
+-              credential_id: registered.credential.id,
+-              raw_token: registered.raw_verify_token,
+-              code: registered.raw_confirm_code
+-            )
+-
+             # This request created the credential: its marker is the one real kind.
+             conn
+             |> ConfirmCode.start(ConfirmCode.marker(registered.credential.id, attrs.email))

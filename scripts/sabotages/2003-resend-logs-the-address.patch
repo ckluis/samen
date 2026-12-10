@@ -4,17 +4,17 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: carry no raw token and no address on the sign-up, duplicate and resend paths
-diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 8c94f4e0..ba32b45d 100644
---- a/samen_web/lib/samen/web/auth/account_controller.ex
-+++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -136,6 +136,9 @@ defmodule Samen.Web.Auth.AccountController do
-         redirect(conn, to: "#{path}?throttled=1")
+diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
+index fda13399..39f4435c 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code.ex
+@@ -137,6 +137,9 @@ defmodule Samen.Web.Auth.ConfirmCode do
+         :throttled
  
        :ok ->
 +        require Logger
 +        Logger.info("verify resend requested for #{email}")
 +
-         case safely(fn -> Confirm.resend(email, resend_mods(mount)) end) do
+         case safely(fn -> Confirm.resend(email, mods(mount)) end) do
            {:ok, :sent} -> :ok
            {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
