@@ -216,6 +216,38 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert page =~ "Confirm your email address first: sign in with your password and enter the code we send you."
     end
 
+    test "an account with no password that the IdP leg provisioned without a verified email signs in as before" do
+      email = unique_email()
+      {:ok, bidx} = BlindIndex.compute(email)
+
+      credential =
+        Op.Credential
+        |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+        |> Ash.Changeset.force_change_attribute(:password_hash, nil)
+        |> Ash.Changeset.force_change_attribute(:hash_scheme, nil)
+        |> Ash.Changeset.force_change_attribute(:verified_at, nil)
+        |> Ash.create!()
+
+      c = claims(email, false)
+
+      Op.UserIdentity
+      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
+      |> Ash.Changeset.force_change_attribute(:provider, :google)
+      |> Ash.Changeset.force_change_attribute(:provider_uid, c["sub"])
+      |> Ash.Changeset.force_change_attribute(:linked_at, DateTime.utc_now())
+      |> Ash.create!()
+
+      before = sessions()
+
+      conn = run_callback(c, true)
+      assert is_binary(get_session(conn, Auth.session_token_key()))
+      assert sessions() == before + 1
+      assert is_nil(credential_for(email).verified_at)
+      assert is_nil(Ash.get!(Op.Credential, credential.id, authorize?: false).password_hash)
+    end
+
     test "an IdP claim without a verified email provisions nothing and starts no session" do
       email = unique_email()
       before = sessions()
