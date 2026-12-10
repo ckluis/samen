@@ -6,7 +6,6 @@ defmodule Samen.Web.OrgActorOrderTest do
   """
   use Samen.WebTest.DataCase, async: false
 
-  require Ash.Query
 
   alias Samen.Auth.OrgActor
   alias Samen.Identity.Invite
@@ -44,21 +43,6 @@ defmodule Samen.Web.OrgActorOrderTest do
     {:ok, _} = Invite.accept(mods(), raw)
   end
 
-  defp membership_in(credential_id, org_id) do
-    {:ok, %{user_id: user_id}} = OrgActor.resolve(mods(), credential_id, org_id)
-    # a person holds one user (and one membership) per organisation: the user id names the membership
-    Op.Membership |> Ash.Query.filter(user_id == ^user_id) |> Ash.read!(authorize?: false) |> List.first()
-  end
-
-  defp stamp!(membership, seconds_ago) do
-    at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
-
-    membership
-    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-    |> Ash.Changeset.force_change_attribute(:inserted_at, at)
-    |> Ash.update!(authorize?: false)
-  end
-
   test "the organisation whose membership was created first is first, and the reverse order reverses it" do
     person = register!()
     host = register!()
@@ -67,13 +51,13 @@ defmodule Samen.Web.OrgActorOrderTest do
     own = person.org.id
     other = host.org.id
 
-    stamp!(membership_in(person.credential.id, own), 7200)
-    stamp!(membership_in(person.credential.id, other), 3600)
+    Samen.WebTest.SpineAccounts.stamp_membership!(person, own, 7200)
+    Samen.WebTest.SpineAccounts.stamp_membership!(person, other, 3600)
     assert OrgActor.authorized_org_ids(mods(), person.credential.id) == [own, other]
     assert {:ok, [^own, ^other]} = OrgActor.authorized_org_ids_result(mods(), person.credential.id)
 
-    stamp!(membership_in(person.credential.id, own), 3600)
-    stamp!(membership_in(person.credential.id, other), 7200)
+    Samen.WebTest.SpineAccounts.stamp_membership!(person, own, 3600)
+    Samen.WebTest.SpineAccounts.stamp_membership!(person, other, 7200)
     assert OrgActor.authorized_org_ids(mods(), person.credential.id) == [other, own]
     assert {:ok, [^other, ^own]} = OrgActor.authorized_org_ids_result(mods(), person.credential.id)
   end

@@ -17,7 +17,6 @@ defmodule Samen.Web.HomeLandingTest do
 
   import Phoenix.ConnTest
 
-  require Ash.Query
 
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
@@ -96,18 +95,8 @@ defmodule Samen.Web.HomeLandingTest do
     invitee
   end
 
-  defp stamp_membership!(account, org_id, seconds_ago) do
-    {:ok, %{user_id: user_id}} = Samen.Auth.OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
-    at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
-
-    Op.Membership
-    |> Ash.Query.filter(user_id == ^user_id)
-    |> Ash.read!(authorize?: false)
-    |> List.first()
-    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-    |> Ash.Changeset.force_change_attribute(:inserted_at, at)
-    |> Ash.update!(authorize?: false)
-  end
+  defp stamp_membership!(account, org_id, seconds_ago),
+    do: Samen.WebTest.SpineAccounts.stamp_membership!(account, org_id, seconds_ago)
 
   defp sign_in(account, extra \\ %{}) do
     conn = post(build_conn(), "/login", Map.merge(%{"login" => %{"email" => account.email, "password" => @password}}, extra))

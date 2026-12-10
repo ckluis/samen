@@ -76,6 +76,11 @@ defmodule Samen.Web.TenantAnalyticsRouteE2ETest do
     org_a = owner_a.org.id
     org_b = owner_b.org.id
 
+    # The member's own organisation is their first (the older membership): a forged ?org= falls back to it, so the
+    # page is the empty state of an organisation with no funnel, whatever second the memberships were created in.
+    Samen.WebTest.SpineAccounts.stamp_membership!(member_a, member_a.org.id, 7200)
+    Samen.WebTest.SpineAccounts.stamp_membership!(member_a, org_a, 3600)
+
     # Org A's OWN funnel — all stages >= config k (=5), so they RELEASE (distinctive counts).
     insert_paf!(org_a, "signup", @own_signup)
     insert_paf!(org_a, "first_run", 55)
