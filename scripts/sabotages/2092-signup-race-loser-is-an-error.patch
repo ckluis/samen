@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-up that loses a race for a new address is answered with an error.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: the loser's unique violation on the address is answered as the duplicate case
+diff --git a/samen_core/lib/samen/identity/register.ex b/samen_core/lib/samen/identity/register.ex
+index d59e6d80..596720bc 100644
+--- a/samen_core/lib/samen/identity/register.ex
++++ b/samen_core/lib/samen/identity/register.ex
+@@ -196,7 +196,7 @@ defmodule Samen.Identity.Register do
+       {:error, reason} ->
+         # Another sign-up for this same new address committed between the check above and this write: its row holds
+         # the address, so this one is the duplicate case (the whole transaction rolled back, no orphan rows).
+-        with true <- address_taken?(reason),
++        with true <- false,
+              id when is_binary(id) <- existing_credential_id(mods, bidx) do
+           Hasher.hash(@dummy_password)
+           {:ok, %{status: :duplicate, credential_id: id}}

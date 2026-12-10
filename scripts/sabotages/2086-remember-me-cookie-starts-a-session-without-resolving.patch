@@ -1,0 +1,22 @@
+# SABOTAGE: The remember-me cookie puts its token in the session without resolving it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_paths_test.exs
+# MUST_FAIL: the remember-me cookie of an unconfirmed password account starts nothing; a confirmed account's does
+diff --git a/samen_web/lib/samen/web/auth/plug.ex b/samen_web/lib/samen/web/auth/plug.ex
+index c2dfe661..0d054b44 100644
+--- a/samen_web/lib/samen/web/auth/plug.ex
++++ b/samen_web/lib/samen/web/auth/plug.ex
+@@ -47,10 +47,7 @@ defmodule Samen.Web.Auth.Plug do
+   defp resurrect_from_remember_cookie(conn, session_mod) do
+     case Auth.read_remember_cookie(conn) do
+       raw when is_binary(raw) ->
+-        case SessionResolve.resolve(session_mod, raw) do
+-          {:ok, _session} -> Auth.put_session_token(conn, raw)
+-          :error -> conn
+-        end
++        Auth.put_session_token(conn, raw)
+ 
+       nil ->
+         conn

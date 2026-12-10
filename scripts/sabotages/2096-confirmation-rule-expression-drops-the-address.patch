@@ -1,0 +1,19 @@
+# SABOTAGE: The query form of the rule for needing confirmation ignores whether the address is confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: required?/1 and required_expr/0 are one rule: a password and an address not confirmed
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index e23d4f08..947bbab7 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Identity.Confirm do
+ 
+   @doc "`required?/1` as a query expression over a credential (for `exists(credential, ^expr)` in a filter)."
+   @spec required_expr() :: Ash.Expr.t()
+-  def required_expr, do: Ash.Expr.expr(not is_nil(password_hash) and is_nil(verified_at))
++  def required_expr, do: Ash.Expr.expr(not is_nil(password_hash))
+ 
+   @doc """
+   The fingerprint of a stored password hash a real marker carries: a truncated SHA-256 of the hash (never the hash).
