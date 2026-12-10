@@ -210,9 +210,28 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec authorized_orgs(Mount.t() | nil, map()) :: [String.t()]
   def authorized_orgs(mount, session) do
+    case authorized_orgs_result(mount, session) do
+      {:ok, ids} -> ids
+      {:error, :unavailable} -> []
+    end
+  end
+
+  @doc """
+  `authorized_orgs/2` as a tagged result: `{:ok, ids}` (an empty list is the honest "no organisation") or
+  `{:error, :unavailable}` when the read of the person's organisations FAILED (reported by `Guard`). A page that
+  says "no workspace is linked" asks this one, so an outage is never read as an empty list.
+  """
+  @spec authorized_orgs_result(Mount.t() | nil, map()) :: Guard.result([String.t()])
+  def authorized_orgs_result(mount, session) do
     case legacy_authorized_orgs(mount, session) do
-      [_ | _] = list -> list
-      _ -> spine_authorized_orgs(mount, session)
+      [_ | _] = list ->
+        {:ok, list}
+
+      _ ->
+        case spine_credential_id(mount, session) do
+          {:ok, credential_id} -> spine_authorized_org_ids_result(mount, credential_id)
+          _ -> {:ok, []}
+        end
     end
   end
 
@@ -228,13 +247,6 @@ defmodule Samen.Web.CurrentOrg do
   defp legacy_authorized_orgs(mount, session) do
     case Samen.Web.Auth.authenticated_user_id(session) do
       user_id when is_binary(user_id) -> authorized_org_ids(mount, user_id)
-      _ -> []
-    end
-  end
-
-  defp spine_authorized_orgs(mount, session) do
-    case spine_credential_id(mount, session) do
-      {:ok, credential_id} -> spine_authorized_org_ids(mount, credential_id)
       _ -> []
     end
   end
@@ -423,14 +435,6 @@ defmodule Samen.Web.CurrentOrg do
   end
 
   defp spine_credential_id(_mount, _session), do: :error
-
-  defp spine_authorized_org_ids(%Mount{} = mount, credential_id) do
-    case spine_authorized_org_ids_result(mount, credential_id) do
-      {:ok, ids} -> ids
-      # Fail-CLOSED (no authorized orgs ⇒ deny); already reported by name and exception module.
-      {:error, :unavailable} -> []
-    end
-  end
 
   @doc """
   The spine's authorized org ids for `credential_id` as a tagged result: `{:ok, ids}` or `{:error, :unavailable}`
@@ -979,7 +983,8 @@ defmodule Samen.Web.CurrentOrg do
       |> assign(:operator_label, operator_label(assigns[:mount]))
       |> assign(:seed_command, seed_command(assigns[:mount]))
       |> assign(:directory_down, Guard.unavailable?(list_orgs_result(assigns[:mount])))
-      |> assign(:signed_in_tenant, signed_in_tenant?(assigns[:mount]))
+      |> assign(:signed_in_tenant, false)
+      |> then(&settle_enforcing_tenant(&1, assigns[:mount]))
 
     ~H"""
     <div :if={@signed_in_tenant} class="wrap">
@@ -1006,7 +1011,28 @@ defmodule Samen.Web.CurrentOrg do
   end
 
   # A tenant mount whose host enforces sign-in only renders for a signed-in person, so "no organisation" there is a
-  # person with no workspace, not an unseeded development database: no seeding or operator wording.
-  defp signed_in_tenant?(%Mount{} = mount), do: badge_plane(mount) == :tenant and tenant_gate_armed?(mount)
-  defp signed_in_tenant?(_), do: false
+  # question about that person, not about an unseeded development database: no seeding or operator wording. The
+  # person is the principal the tenant gate pinned onto the mount; "No workspace is linked" is shown ONLY when the
+  # read of that person's organisations succeeded and answered an empty list. A failed read, a person who does hold
+  # organisations (this mount just cannot resolve them) and a mount with no principal all keep the directory-down
+  # wording.
+  defp settle_enforcing_tenant(assigns, %Mount{} = mount) do
+    if badge_plane(mount) == :tenant and tenant_gate_armed?(mount) do
+      case enforcing_tenant_orgs(mount) do
+        {:ok, []} -> assign(assigns, :signed_in_tenant, true)
+        _ -> assign(assigns, :directory_down, true)
+      end
+    else
+      assigns
+    end
+  end
+
+  defp settle_enforcing_tenant(assigns, _mount), do: assigns
+
+  defp enforcing_tenant_orgs(%Mount{labels: labels} = mount) do
+    case Map.get(labels || %{}, Samen.Web.TenantRole.principal_label()) do
+      principal when is_binary(principal) -> spine_authorized_org_ids_result(mount, principal)
+      _ -> {:error, :unavailable}
+    end
+  end
 end

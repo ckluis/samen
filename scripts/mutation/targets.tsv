@@ -99,3 +99,5 @@ samen_web/lib/samen/web/tenant_gate.ex	samen_web	test/samen/web/tenant_gate_prod
 samen_core/lib/samen/kms/key_dir.ex	samen_core	test/kms_key_dir_test.exs
 samen_core/lib/samen/kms/file_backed.ex	samen_core	test/kms_conformance_test.exs test/kms_file_backed_write_test.exs test/shred_key_material_test.exs test/vault_key_missing_test.exs
 samen_core/lib/samen/kms.ex	samen_core	test/kms_prod_guard_test.exs test/gen_deploy_bootability_test.exs test/kms_subject_id_test.exs
+# --- the one return_to rule: sign-in, the 2FA step-up and the workspace switcher all route a redirect through it ---
+samen_web/lib/samen/web/return_path.ex	samen_web	test/samen/web/return_path_test.exs

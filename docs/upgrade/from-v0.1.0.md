@@ -565,11 +565,11 @@ a signed-in person who asks for `/` is redirected to `/home`.
 - If the app serves its own `/`, make its controller action one call: `Samen.Web.Home.RootPage.render(conn, name: "MyApp", namespace: MyApp.Operator, repo: MyApp.Repo)`.
   A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`; in your own `HomeLive`, URL-encode the organisation id
   you put in nav hrefs (`URI.encode_www_form/1`).
-- One rule now decides which `return_to` is kept (`Samen.Web.ReturnPath`, used by sign-in, the sign-in 2FA step-up and the workspace switcher): a same-site path is kept; a path with a backslash, a tab or `//`, and an
+- One rule now decides which `return_to` is kept (`Samen.Web.ReturnPath`, used by sign-in, the sign-in 2FA step-up and the workspace switcher): a same-site path is kept; a path with a backslash or a tab directly after the slash, a path starting `//`, and an
   absolute URL, answer the default with a 302. Check any test of yours that signs in, or switches organisation, with a `return_to`.
 - In the development posture (`auth_required?` false) `?org=` chooses the organisation. `Samen.Web.CurrentOrg.resolve/3` there now resolves `?org=`, the session's organisation, the signed-in person's own first organisation, then
   `:default_org_id`, then the first listed organisation; signing in through the framework clears the session's organisation. A host that sets `:default_org_id` and signs people in sees the person's own organisation
-  where the session names none. The person's first organisation is the one whose membership was created first (`Samen.Auth.OrgActor` returns that order).
+  where the session names none. For `Samen.Auth.OrgActor` the person's first organisation is the one whose membership was created first (to the second; then by membership id); a host that answers through its own `:authorized_orgs` function decides its own order. Framework sign-in (password, 2FA, OIDC without 2FA) all start their session in `Samen.Web.Auth.start_signed_in_session/2`.
 - `Samen.Web.CurrentOrg.list_orgs_result/1` answers `{:ok, []}` for a tenant module mount with no `Org` in its namespace and no `:org_directory`; an operator or aggregate mount with none answers `{:error, :unavailable}`.
 
 Find it: `rg -n 'samen_onboarding_routes|samen_auth_routes|tenant_landing|get\("/", PageController|live\("/", HomeLive' lib test`

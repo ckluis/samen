@@ -925,8 +925,8 @@ defmodule Samen.Gen.App do
   end
 
   # The `<%= menu_route %>` seam: `/` is always the signed-out page (`PageController.index`, one call into
-  # `Samen.Web.Home.RootPage`). The `Samen.UI` menu (`HomeLive`) that `--modules` apps used to serve at `/` is
-  # served at `/menu` instead, and only when a mountable surface is selected; "" otherwise.
+  # `Samen.Web.Home.RootPage`). The `Samen.UI` menu (`HomeLive`) of a `--modules` app is served at `/menu`, and
+  # only when a mountable surface is selected; "" otherwise.
   # NB: the route lives inside `scope "/", <App>Web do`, which ALIASES the scope — so the LiveView is named
   # RELATIVE to `<App>Web` (a fully-qualified `<App>Web.HomeLive` would double-prefix to
   # `<App>Web.<App>Web.HomeLive`). Same reason `PageController` is bare here.

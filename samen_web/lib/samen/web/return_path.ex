@@ -6,8 +6,8 @@ defmodule Samen.Web.ReturnPath do
   disagree about what a safe path is.
 
   "Same-site" is Phoenix's own rule (`Phoenix.URL.classify_local_path/1`): one leading `/`, never `//`, and no
-  backslash or tab (a browser reads either as a second slash; these inputs are the ones the tests cover). `//host`, `https://host`, `/\\host`, a path with a
-  tab and a bare host all answer the default; `/` alone is not a path to keep either.
+  backslash or tab directly after the slash (a browser reads either as a second slash; these are the inputs the tests
+  cover). `//host`, `https://host`, `/\\host`, `/<tab>/host` and a bare host all answer the default; `/` alone is not a path to keep either.
   """
 
   @doc "`path` when it is a same-site path with something after the `/`, else `default`."

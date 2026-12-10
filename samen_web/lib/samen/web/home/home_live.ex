@@ -51,7 +51,11 @@ defmodule Samen.Web.Home.HomeLive do
 
     # Mount only names who and which organisation; `handle_params/3` (which always follows, on the dead render and
     # on the connected mount) is the one place the page is loaded.
-    {:ok, assign(socket, org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false) |> blank()}
+    {:ok,
+     socket
+     |> assign(org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false)
+     |> assign(orgs_read: orgs_read(mount, org_id, session))
+     |> blank()}
   end
 
   @impl true
@@ -66,6 +70,15 @@ defmodule Samen.Web.Home.HomeLive do
       {:noreply, socket}
     end
   end
+
+  # With no organisation resolved on an enforcing host, was that "the person has none" or "we could not tell"? The
+  # read of the person's organisations answers (`CurrentOrg.authorized_orgs_result/2`); anything but an empty list that
+  # was read successfully is the error state. Not asked when an organisation resolved, or when sign-in is not enforced.
+  defp orgs_read(mount, nil, session) do
+    if CurrentOrg.tenant_gate_armed?(mount), do: CurrentOrg.authorized_orgs_result(mount, session), else: {:ok, []}
+  end
+
+  defp orgs_read(_mount, _org_id, _session), do: {:ok, []}
 
   # A person signed in with an authenticated principal (a spine credential or the legacy user key); the development
   # posture's `?user=` leg is not "signed in".
@@ -166,6 +179,8 @@ defmodule Samen.Web.Home.HomeLive do
     ~H"""
     <div id="home" class="wrap" style="max-width:560px;margin:60px auto">
       <%= cond do %>
+        <% is_nil(@org_id) and @orgs_read != {:ok, []} -> %>
+          <.error_state class="home-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
         <% is_nil(@org_id) -> %>
           <.no_workspace signed_in?={@signed_in?} />
         <% @actor_state in [:denied, :unavailable] -> %>
@@ -180,7 +195,7 @@ defmodule Samen.Web.Home.HomeLive do
             <h1 id="home-org" style="margin:0 0 18px;font-size:24px">{@org.name}</h1>
             <dl style="margin:0">
               <div :if={@person_name} style="margin:0 0 8px">
-                <dt style="display:inline;color:var(--muted)">Signed in as</dt>
+                <dt style="display:inline;color:var(--muted)">{if @signed_in?, do: "Signed in as", else: "Person"}</dt>
                 <dd id="home-person" style="display:inline;margin:0 0 0 6px;font-weight:600">{@person_name}</dd>
               </div>
               <div :if={@role} style="margin:0">

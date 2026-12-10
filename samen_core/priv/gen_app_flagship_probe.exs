@@ -29,7 +29,7 @@
 #        * /operator/accounts    → 200                (the ADR-010 operator plane)
 #        * /assets/samen_ui.css  → 200                (the UI kit via samen_web priv)
 #        * /files · /search · /settings · /csv/import/record → 200  (WS-E --modules surfaces)
-#        * /menu                 → the Samen.UI HomeLive MENU listing every mounted surface
+#        * /menu                 → the Samen.UI HomeLive MENU listing the mounted surfaces
 #        * /api/v1/records       → key-less FAIL-CLOSED (no leak); tenant key → 200 with data;
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
 #   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
@@ -519,6 +519,14 @@ try do
            not String.contains?(enc_body, "org=a&amp;user=x") and not String.contains?(enc_body, "org=a&user=x") do
     IO.puts("FLAGSHIP FAIL: GET /menu?org=a%26user%3Dx did not carry the org id URL-encoded in the nav hrefs (code " <> Integer.to_string(enc_code) <> ")")
     IO.puts(String.slice(enc_body, 0, 2000))
+    System.halt(1)
+  end
+
+  # A non-text `org` (`?org[a]=b` is a map) is treated as absent: the menu still answers 200.
+  {map_code, _map_body} = get.("/menu?org%5Ba%5D=b")
+
+  unless map_code == 200 do
+    IO.puts("FLAGSHIP FAIL: GET /menu?org[a]=b answered " <> Integer.to_string(map_code) <> ", expected 200 (a non-text org is absent)")
     System.halt(1)
   end
 

@@ -48,7 +48,8 @@ defmodule Samen.WebTest.SpineAccounts do
     at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
 
     Op.Membership
-    |> Ash.Query.filter(user_id == ^user_id)
+    |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :inserted_at])
     |> Ash.read!(authorize?: false)
     |> List.first()
     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)

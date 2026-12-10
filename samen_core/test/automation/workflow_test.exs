@@ -132,8 +132,7 @@ defmodule Samen.Automation.WorkflowTest do
 
     # The scheduler selects workflows with next_fire_at <= now(), runs :dispatch_due,
     # which enqueues the schedule dispatch; drain runs dispatch → run → notify.
-    # The moment the scheduler runs: the next fire time is computed from it, so it is compared with it (comparing with
-    # a clock read after the drain fails whenever a minute boundary passes in between).
+    # The moment the scheduler runs: the next fire time is computed from it, so it is compared with it.
     dispatched_at = DateTime.utc_now()
     AshOban.Test.schedule_and_run_triggers(Workflow)
     drain()

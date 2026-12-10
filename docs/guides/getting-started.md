@@ -125,7 +125,7 @@ mix phx.server
 rest as `vt_*` vault tokens, never plaintext (the gate's `seeds_vault_test` proves it).
 Open `http://localhost:4050`:
 
-- `/` — the landing page, linking every mounted surface; `/healthz` — liveness
+- `/` — the signed-out page (the app's name, Sign in, Create account); `/home` — the signed-in landing; `/healthz` — liveness
 - `/billing?org=<the printed org id>` — the inherited Billing pages
 - `/notifications?org=<org id>` — the notifications inbox
 - `/operator/accounts` — the ADR-010 operator plane
@@ -133,8 +133,9 @@ Open `http://localhost:4050`:
   serves data; the vault field `secret` and `org_id` are **not** in the `show_fields`
   allowlist, so they appear in no payload (deny-by-default)
 
-Each of those routes is HTTP-probed (→ 200, with the deny-by-default payload
-assertions) by the flagship probe on every root CI run.
+Each of those routes is exercised by the flagship probe on every root CI run: the pages answer 200,
+`/api/v1/records` is probed with the deny-by-default payload assertions, and `/home` is reached by
+the probe's signed-in journey.
 
 ## 5 · Add your second scope + resource
 

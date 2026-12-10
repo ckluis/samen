@@ -202,7 +202,7 @@ defmodule Samen.Auth.OrgActor do
     case active_memberships(mods.membership, Enum.map(users, & &1.id), Enum.map(users, & &1.org_id)) do
       {:ok, rows} ->
         # One fixed order, so "the person's first organisation" is the same one on every request: the membership
-        # created first, then the membership id.
+        # created first (to the second), then the membership id.
         pairs =
           rows
           |> Enum.sort_by(&{&1.inserted_at, to_string(&1.id)}, fn {a_at, a_id}, {b_at, b_id} ->

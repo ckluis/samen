@@ -111,8 +111,7 @@ defmodule Samen.Web.Auth.OidcController do
     case SessionCreate.create(session_create_mods(conn), credential_id, device_label: device_label(conn)) do
       {:ok, _session, raw_token} ->
         conn
-        |> configure_session(renew: true)
-        |> Auth.put_session_token(raw_token)
+        |> Auth.start_signed_in_session(raw_token)
         |> redirect(to: @default_return)
 
       {:error, reason} ->

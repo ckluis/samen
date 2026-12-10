@@ -220,7 +220,7 @@ defmodule Samen.Web.CurrentOrgTest do
     op_mount =
       Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
-        labels: %{operator_workspace: "Driftwood Ops"}
+        labels: %{operator_workspace: "Driftwood Ops", otp_app: SecurityHost.otp_app()}
       )
 
     html = render_badge(%{mount: op_mount, org_id: "any", acting_as: false})
@@ -253,7 +253,8 @@ defmodule Samen.Web.CurrentOrgTest do
 
   test "plane_badge/1: the acting-as crossing marker never fires on the operator plane itself" do
     operator_plane = Samen.Web.Plane.operator("op-1", "11111111-0000-4000-8000-000000000001")
-    operator_mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: operator_plane)
+    operator_mount =
+      Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: operator_plane, labels: %{otp_app: SecurityHost.otp_app()})
     html = render_badge(%{mount: operator_mount, org_id: "any", acting_as: true})
 
     refute html =~ "acting-as-bar"
@@ -458,12 +459,45 @@ defmodule Samen.Web.CurrentOrgTest do
 
     test "on an enforcing tenant mount it is the neutral no-workspace wording: no demo-seeding or operator copy" do
       SecurityHost.arm!()
-      html = card_html(crm_mount(%{authn: {:app_env, SecurityHost.otp_app(), :auth_required?}}))
+      principal = %{Samen.Web.TenantRole.principal_label() => Ecto.UUID.generate(), identity_namespace: Samen.WebTest.Operator}
+      html = card_html(crm_mount(Map.put(principal, :authn, {:app_env, SecurityHost.otp_app(), :auth_required?})))
 
       assert html =~ "No workspace is linked to this account yet"
       refute html =~ "Seed the demo"
       refute html =~ "Back to"
       refute html =~ "/operator/accounts"
+    end
+
+    # An enforcing mount that carries no labels (a host that never adopted the `:authn` seam), seen by a person the
+    # session resolves: `principal` is the credential the tenant gate pinned onto the mount.
+    defp unlabelled_card(principal),
+      do: card_html(crm_mount(%{Samen.Web.TenantRole.principal_label() => principal, identity_namespace: Samen.WebTest.Operator}))
+
+    test "a person who HAS organisations on an unlabelled enforcing mount never sees the no-workspace text" do
+      SecurityHost.arm!()
+      mine = Samen.WebTest.SpineAccounts.register!()
+
+      html = unlabelled_card(mine.credential.id)
+
+      refute html =~ "No workspace is linked"
+      assert html =~ "no-org-unavailable"
+    end
+
+    test "a failed read of the person's organisations keeps the directory-down wording" do
+      SecurityHost.arm!()
+      mine = Samen.WebTest.SpineAccounts.register!()
+      inject_read_faults([:current_org_spine_authorized_orgs])
+
+      html = unlabelled_card(mine.credential.id)
+
+      refute html =~ "No workspace is linked"
+      assert html =~ "no-org-unavailable"
+    end
+
+    test "a successful read that answers no organisation says no workspace is linked" do
+      SecurityHost.arm!()
+
+      assert unlabelled_card(Ecto.UUID.generate()) =~ "No workspace is linked to this account yet"
     end
 
     test "on a mount that does not enforce sign-in it still says to seed the demo (the control)" do

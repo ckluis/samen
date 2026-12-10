@@ -26,7 +26,7 @@ defmodule Samen.Web.SessionController do
 
   ## `return_to` is same-origin only (no open redirect)
 
-  `return_to` is sanitized to a same-site path by `Samen.Web.ReturnPath` (the one rule sign-in uses too: a path with `//`, a backslash or a tab, and an absolute URL, are refused).
+  `return_to` is sanitized to a same-site path by `Samen.Web.ReturnPath` (the one rule sign-in uses too: a path starting `//`, a backslash or a tab directly after the slash, and an absolute URL, are refused).
   A missing/foreign value falls back to `/crm/contacts`. So a crafted `?return_to=https://evil`
   can never bounce a viewer off-site.
   """

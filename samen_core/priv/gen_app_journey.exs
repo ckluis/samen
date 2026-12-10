@@ -534,7 +534,11 @@ defmodule Journey.Steps do
     landing = need!(ctx, [:owner, :landing], "t6")
 
     # a new owner is an admin of an organisation whose setup is not finished: the landing sends them to the wizard first
-    Http.get(:owner, landing) |> redirect!(&String.starts_with?(&1, "/onboarding?org="))
+    # ...and the redirect names the owner's own organisation
+    wiz = Http.get(:owner, "/onboarding") |> status!(200)
+    wf = form!(wiz, &(&1.id == "onboarding-org-form"), "the owner's workspace-name form")
+    owner_org = elem(List.keyfind(wf.fields, "org_id", 0) || fail!("GET /onboarding as the owner names no org"), 1)
+    Http.get(:owner, landing) |> redirect!("/onboarding?org=#{owner_org}")
 
     # `/` is not a second landing: a signed-in person asking for it is sent to their own page
     Http.get(:owner, "/") |> redirect!(landing)
@@ -608,7 +612,12 @@ defmodule Journey.Steps do
     sent = submit(:owner, inv, %{"invitation[email]" => mate.email, "invitation[role]" => "member"}, "/onboarding/invite")
 
     redirect!(sent, &(is_binary(&1) and String.contains?(&1, "invited=1")))
-    Http.get(:owner, sent.location) |> status!(200) |> has_raw!("onboarding-invite-sent")
+    invited_page = Http.get(:owner, sent.location) |> status!(200) |> has_raw!("onboarding-invite-sent")
+
+    # the owner finishes setup: from here the owner's landing is the page, not the wizard
+    owner_org = need!(ctx, [:owner, :org_id], "t8")
+    fin = form!(invited_page, &(&1.id == "onboarding-finish-form"), "finish-setup form")
+    submit(:owner, fin, %{}, "/onboarding/finish") |> redirect!(&String.starts_with?(&1, "/onboarding?org=#{owner_org}"))
 
     msgs = mail_since(before)
 
@@ -649,8 +658,7 @@ defmodule Journey.Steps do
     s = person(ctx, :stranger)
     other = need!(ctx, [:stranger, :org_id], "t7")
 
-    own_form = form!(Http.get(:owner, "/onboarding") |> status!(200), &(&1.id == "onboarding-org-form"), "the owner's workspace-name form")
-    own = elem(List.keyfind(own_form.fields, "org_id", 0) || fail!("the owner's wizard names no org"), 1)
+    own = need!(ctx, [:owner, :org_id], "t8")
     if own == other, do: fail!("the owner and the stranger share an org")
 
     # control: the teammate IS served their own org through the same selector
@@ -679,8 +687,14 @@ defmodule Journey.Steps do
     landing = need!(ctx, [:teammate, :landing], "t11")
     name = cookie_name(ctx)
 
+    sign_out = &(&1.action == "/logout" and &1.method == "post")
+
+    # the form is on the owner's landing and on the teammate's
+    owner_landing = need!(ctx, [:owner, :landing], "t6")
+    follow(:owner, Http.get(:owner, owner_landing)) |> status!(200) |> form!(sign_out, "sign-out form (POST /logout)")
+
     page = follow(:teammate, Http.get(:teammate, landing)) |> status!(200)
-    form = form!(page, &(&1.action == "/logout" and &1.method == "post"), "sign-out form (POST /logout)")
+    form = form!(page, sign_out, "sign-out form (POST /logout)")
     {"_csrf_token", token} = List.keyfind(form.fields, "_csrf_token", 0) || fail!("the sign-out form carries no _csrf_token")
     old_cookie = Http.cookie(:teammate, name)
 

@@ -1186,7 +1186,8 @@ defmodule Samen.Gen.AppTest do
     test "the HomeLive menu URL-encodes the org id once, so every nav href carries it as one query value" do
       home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))
 
-      assert home =~ ~s|org_id: URI.encode_www_form(to_string(params["org"]))|
+      assert home =~ ~s|org_id: URI.encode_www_form(org_param(params))|
+      assert home =~ ~s|defp org_param(%{"org" => org}) when is_binary(org), do: org|
       refute home =~ ~s|assign(socket, org_id: params["org"])|
     end
 

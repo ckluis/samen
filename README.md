@@ -233,8 +233,8 @@ MIX_ENV=dev mix harbor.seed
 mix phx.server
 ```
 
-Then open `http://localhost:4050` (the landing page links every mounted surface; `/healthz`
-is the liveness probe).
+Then open `http://localhost:4050` (`/` is the signed-out page with Sign in and Create account, `/home` is where a signed-in
+person lands, and `/healthz` is the liveness probe).
 
 To run the whole foundry gate (spikes + kernel + both generative probes + framework + all
 three verticals — takes minutes, must end `ROOT CI: ALL PASSED`):

@@ -265,6 +265,24 @@ defmodule Samen.Web.Auth.OidcTotpStepUpTest do
     end
   end
 
+  describe "an OIDC sign-in without 2FA starts a fresh signed-in session" do
+    test "the legacy user key and the previous person's organisation choice are gone, the new token is in" do
+      c = claims(unique_email(), unique_uid())
+      _cid = provision!(c)
+      state = "state-#{System.unique_integer([:positive])}"
+
+      conn =
+        callback_conn(mount(), stub_config(c, state), state)
+        |> put_session(Samen.Web.CurrentOrg.session_key(), "ORG-OF-THE-PREVIOUS-PERSON")
+        |> put_session(Auth.session_user_key(), "USER-OF-THE-PREVIOUS-PERSON")
+        |> OidcController.callback(%{"provider" => "google", "state" => state, "code" => "abc"})
+
+      assert is_binary(get_session(conn, Auth.session_token_key()))
+      assert is_nil(get_session(conn, Samen.Web.CurrentOrg.session_key()))
+      assert is_nil(get_session(conn, Auth.session_user_key()))
+    end
+  end
+
   # ===========================================================================
   # 2. Mechanism reuse — the T07 red pattern holds on the OIDC-originated detour
   # ===========================================================================

@@ -463,14 +463,7 @@ defmodule Samen.Web.Auth.SessionController do
         reset_login_failures(mount, credential_id)
 
         conn
-        |> configure_session(renew: true)
-        # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
-        # (the legacy key is read first), so it goes with the old session.
-        |> Auth.clear_current_user()
-        # ...and so must another person's choice of organisation (the switcher's session key): the person who signs
-        # in starts in their own organisation.
-        |> delete_session(Samen.Web.CurrentOrg.session_key())
-        |> Auth.put_session_token(raw_token)
+        |> Auth.start_signed_in_session(raw_token)
         |> maybe_remember(remember?, raw_token)
         |> Auth.clear_totp_pending_token()
         |> delete_session(@pending_remember_key)
@@ -772,7 +765,7 @@ defmodule Samen.Web.Auth.SessionController do
   # previous behavior (`default_return/1` falls back to `@default_return` unchanged).
   #
   # What counts as a same-site path is the one rule in `Samen.Web.ReturnPath` (Phoenix's
-  # `classify_local_path/1`): a path with `//`, a backslash or a tab, an absolute URL and a bare host are the
+  # `classify_local_path/1`): a path starting `//`, a backslash or a tab directly after the slash, an absolute URL and a bare host are the
   # landing, never the supplied value.
   defp safe_return(path, mount), do: Samen.Web.ReturnPath.safe(path, default_return(mount))
 

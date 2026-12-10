@@ -303,6 +303,33 @@ defmodule Samen.Web.HomeLandingTest do
     end
   end
 
+  # -- 3b. the person's organisations cannot be read, or there are none ------------------
+
+  describe "/home when the person's organisations are not known" do
+    test "a failed read of the person's organisations is the error state, never 'no workspace'" do
+      account = onboarded!()
+      client = signed_in(account)
+
+      inject_read_faults([:current_org_spine_authorized_orgs])
+      html = client |> get("/home") |> html_response(200)
+
+      assert html =~ "home-error"
+      refute html =~ "No workspace is linked"
+      refute html =~ account.org_name
+    end
+
+    test "a person whose read succeeded and answered no organisation is told no workspace is linked" do
+      account = onboarded!()
+      client = signed_in(account)
+      Samen.WebTest.SpineAccounts.suspend!(account, account.org.id)
+
+      html = client |> get("/home") |> html_response(200)
+
+      assert html =~ "No workspace is linked to this account yet"
+      refute html =~ "home-error"
+    end
+  end
+
   # -- 4. the wizard first -------------------------------------------------------------
 
   describe "an organisation that has not finished onboarding" do
@@ -434,6 +461,16 @@ defmodule Samen.Web.HomeLandingTest do
       assert html =~ "A development view of"
       refute html =~ "You're signed in"
       refute html =~ "Signed in as"
+    end
+
+    test "a ?user= naming a person does not make it a signed-in page either: the line says Person" do
+      org = onboarded!()
+      html = build_conn() |> get("/home?org=#{org.org.id}&user=#{org.user.id}") |> html_response(200)
+
+      assert html =~ "A development view of"
+      refute html =~ "Signed in as"
+      refute html =~ "You're signed in"
+      assert html =~ "Person"
     end
 
     test "an explicit ?org= still wins there" do

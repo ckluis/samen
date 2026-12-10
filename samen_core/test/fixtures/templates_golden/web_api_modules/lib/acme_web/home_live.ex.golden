@@ -4,7 +4,7 @@ defmodule AcmeWeb.HomeLive do
 
   Surfaces the mounted framework surfaces as real NAVIGATION using the Samen UI kit
   (`Samen.UI.app_shell`/`sidebar`/`module_nav`/`nav_group`/`nav_item`) — so a builder SEES
-  every mounted surface as a menu, not an orphaned route. The inherited groups come from the
+  the mounted surfaces as a menu, not an orphaned route. The inherited groups come from the
   framework `module_nav/1`, CONSTRAINED to the surfaces THIS router actually mounts via
   `surfaces={[:inbox, :billing, :settings]}` (X1 / ADR-045 §4.1): this app mounts billing +
   notifications always, plus the selected `--modules`, and never CRM/Support/Marketing/
@@ -19,8 +19,12 @@ defmodule AcmeWeb.HomeLive do
   @impl Phoenix.LiveView
   def mount(params, _session, socket) do
     # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
-    {:ok, assign(socket, org_id: URI.encode_www_form(to_string(params["org"])))}
+    {:ok, assign(socket, org_id: URI.encode_www_form(org_param(params)))}
   end
+
+  # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
+  defp org_param(%{"org" => org}) when is_binary(org), do: org
+  defp org_param(_params), do: ""
 
   @impl Phoenix.LiveView
   def render(assigns) do
