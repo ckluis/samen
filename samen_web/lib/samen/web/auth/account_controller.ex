@@ -18,6 +18,7 @@ defmodule Samen.Web.Auth.AccountController do
 
     * `POST /signup`         → `register/2`      — `Samen.Identity.Register.register/2` (A1)
     * `POST /verify/resend`  → `resend_verification/2` — `Samen.Identity.Confirm.resend/2` (A2)
+    * `POST /verify/code/resend` → `resend_code/2` — the same request, from the code page
     * `POST /reset`          → `request_reset/2`  — `Samen.Identity.Reset.request/2` (A3)
     * `POST /reset/:token`   → `reset/2`          — `Samen.Identity.Reset.consume/3` (A3)
     * `POST /invite/:token`  → `accept_invite/2`  — `Samen.Identity.Invite.accept/3` (A5)
@@ -32,7 +33,7 @@ defmodule Samen.Web.Auth.AccountController do
   Every credential/token BODY value (`registration[password]`, the new/reset
   password, the invite password) rides the POST **body**, never a query string.
   This controller only ever `redirect/2`s to a path plus NON-secret status
-  flags (`?registered=1`, `?error=weak_password`, `?reset=1`, `?joined=1`),
+  flags (`?error=weak_password`, `?reset=1`, `?joined=1`),
   never echoing a password/token into the redirect target. Verify/reset/invite
   tokens that are PART of the URL path (`/reset/:token`, `/invite/:token`) are
   how the token *arrives* — legitimate, unchanged here.
@@ -48,7 +49,7 @@ defmodule Samen.Web.Auth.AccountController do
   ## No account-existence oracle (ADR-035 §5 A1/A3)
 
   Registration and reset-request return the SAME generic outcome whether or not
-  the email already exists — `register/2` redirects to `?registered=1` for both
+  the email already exists — `register/2` redirects to the code page for both
   a fresh signup AND a duplicate (`Register.register/2`'s `:registered` and
   `:duplicate` collapse to one `{:ok, _}` shape); `request_reset/2` always
   redirects to `?requested=1`. A weak password is the one non-oracle-leaking
@@ -59,11 +60,11 @@ defmodule Samen.Web.Auth.AccountController do
   import Plug.Conn
 
   alias Samen.Delivery.AuthMailer
-  alias Samen.Identity.Confirm
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.Identity.Reset
   alias Samen.Observability.Failure
+  alias Samen.Web.Auth.ConfirmCode
   alias Samen.Web.Mount
   alias Samen.Web.RateLimit
 
@@ -73,9 +74,12 @@ defmodule Samen.Web.Auth.AccountController do
   `POST /signup`. Params: `registration[org_name|first_name|last_name|email|password]`.
   Enforces the `:registration_ip` limit (5/hr per IP, ADR-038 §6.3) HERE — the
   no-JS path never runs the LiveView's guard — then the atomic A1 transaction.
-  Redirects to the signup page with a NON-secret status flag: `?registered=1`
-  (fresh OR duplicate — no oracle), `?error=weak_password`, `?error=rate_limited`,
-  or `?error=1`. The password never leaves the POST body.
+  A new account, a duplicate address (confirmed or not) and any other accepted request redirect to the SAME place,
+  the code page (`Samen.Web.Auth.ConfirmCodeLive`), with a pending marker in the session
+  (`Samen.Web.Auth.ConfirmCode`): a real one only for the credential this very request created, a decoy of the same
+  shape for every other address (no oracle). A weak password, an over-limit caller and a failed request redirect
+  back to the signup page with a NON-secret status flag: `?error=weak_password`, `?error=rate_limited` or
+  `?error=1`. The password never leaves the POST body.
   """
   def register(conn, %{"registration" => params}) do
     mount = conn.private.samen_mount
@@ -96,15 +100,31 @@ defmodule Samen.Web.Auth.AccountController do
 
         case Register.register(attrs, register_mods(mount)) do
           {:ok, %{status: :registered} = registered} ->
-            # The verify link goes out in this request; the raw token stays on this stack and in the mail content.
-            send_mail(:email_verify, credential_id: registered.credential.id, raw_token: registered.raw_verify_token)
-            redirect(conn, to: "#{path}?registered=1")
+            # The code and the verify link go out in this request; the raw token and the code stay on this stack
+            # and in the mail content.
+            send_mail(:email_verify,
+              credential_id: registered.credential.id,
+              raw_token: registered.raw_verify_token,
+              code: registered.raw_confirm_code
+            )
+
+            # This request created the credential: its marker is the one real kind.
+            conn
+            |> ConfirmCode.start(
+              ConfirmCode.marker(registered.credential.id, attrs.email,
+                fingerprint: Samen.Identity.Confirm.password_fingerprint(registered.credential.password_hash)
+              )
+            )
+            |> redirect(to: ConfirmCode.code_path(conn))
 
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
-            # exists. No token is minted for it.
+            # exists. No token is minted for it, and the marker is a decoy that names no credential.
             send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
-            redirect(conn, to: "#{path}?registered=1")
+
+            conn
+            |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))
+            |> redirect(to: ConfirmCode.code_path(conn))
 
           {:error, :weak_password} ->
             redirect(conn, to: "#{path}?error=weak_password")
@@ -128,24 +148,41 @@ defmodule Samen.Web.Auth.AccountController do
   """
   def resend_verification(conn, %{"resend" => %{"email" => email}}) when is_binary(email) do
     path = signup_path(conn)
-    mount = conn.private.samen_mount
-    email = trim(email)
 
-    case reset_rate_limit(email) do
-      {:error, :rate_limited} ->
-        redirect(conn, to: "#{path}?throttled=1")
-
-      :ok ->
-        case safely(fn -> Confirm.resend(email, resend_mods(mount)) end) do
-          {:ok, :sent} -> :ok
-          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
-        end
-
-        redirect(conn, to: "#{path}?resent=1")
+    case ConfirmCode.request(conn.private.samen_mount, trim(email)) do
+      :throttled -> redirect(conn, to: "#{path}?throttled=1")
+      :sent -> redirect(conn, to: "#{path}?resent=1")
     end
   end
 
   def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
+
+  @doc """
+  `POST /verify/code/resend` — "Send a new code" on the code page. The address is the one in the pending marker
+  (what the person typed in this session); without a live marker the answer is the sign-in page. The request is
+  `ConfirmCode.request/2` (the `:token_request_account` limit, then `Confirm.resend/2`), and the answer is the same
+  for a real marker and a decoy: back to the code page with `?sent=1`, or `?throttled=1`. A new code starts the
+  marker's lifetime and its wrong-code wording again.
+  """
+  def resend_code(conn, _params) do
+    conn = fetch_session(conn)
+
+    case ConfirmCode.fetch(get_session(conn)) do
+      {:ok, marker} ->
+        flag =
+          case ConfirmCode.request(conn.private.samen_mount, marker.email) do
+            :throttled -> "throttled=1"
+            :sent -> "sent=1"
+          end
+
+        conn
+        |> ConfirmCode.put(ConfirmCode.refresh(marker))
+        |> redirect(to: "#{ConfirmCode.code_path(conn)}?#{flag}")
+
+      :none ->
+        redirect(conn, to: conn.private[:samen_login_path] || "/login")
+    end
+  end
 
   # -- A3 password reset ------------------------------------------------------
 
@@ -247,10 +284,6 @@ defmodule Samen.Web.Auth.AccountController do
       auth_token: Mount.resource(mount, AuthToken),
       repo: mount.repo
     }
-  end
-
-  defp resend_mods(%Mount{} = mount) do
-    %{credential: Mount.resource(mount, Credential), auth_token: Mount.resource(mount, AuthToken), repo: mount.repo}
   end
 
   defp reset_request_mods(%Mount{} = mount) do

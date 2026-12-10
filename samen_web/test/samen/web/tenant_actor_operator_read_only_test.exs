@@ -285,14 +285,6 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     assert refused?(op)
     assert op.assigns.invited_raw_token == nil
 
-    # the inviter's account is a verified one (the invite's capability gate): confirm the admin's address
-    {:ok, _} =
-      Samen.Identity.Confirm.consume(ctx.admin.raw_verify_token, %{
-        credential: Samen.WebTest.Operator.Credential,
-        auth_token: Samen.WebTest.Operator.AuthToken,
-        repo: Samen.WebTest.Repo
-      })
-
     admin = H.live_event(InvitationsLive, "invite", invite, tenant_socket(ctx, InvitationsLive, "/settings/invitations"))
     refute refused?(admin), "the tenant admin's event is not the operator refusal (positive control)"
     assert is_binary(admin.assigns.invited_raw_token), "the tenant admin's invitation was created (positive control)"

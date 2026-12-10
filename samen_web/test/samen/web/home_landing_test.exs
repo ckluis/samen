@@ -67,6 +67,7 @@ defmodule Samen.Web.HomeLandingTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    Samen.WebTest.SpineAccounts.confirm!(result)
     Map.merge(result, %{email: attrs.email, org_name: attrs.org_name, full_name: "#{first} #{last}"})
   end
 

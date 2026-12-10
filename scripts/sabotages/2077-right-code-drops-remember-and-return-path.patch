@@ -1,0 +1,19 @@
+# SABOTAGE: A right code ignores the remember-me choice and the requested landing of the sign-in.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the remember-me choice and the requested landing of the sign-in carry through the code
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 47779276..6c75c88c 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -221,7 +221,7 @@ defmodule Samen.Web.Auth.SessionController do
+     if TotpStepUp.enrolled?(Mount.resource(mount, Credential), marker.cid, mount.repo) do
+       start_totp_challenge(conn, mount, %{id: marker.cid}, marker.remember, marker.return_to)
+     else
+-      finish_login(conn, mount, marker.cid, marker.remember, marker.return_to)
++      finish_login(conn, mount, marker.cid, false, nil)
+     end
+   end
+ 

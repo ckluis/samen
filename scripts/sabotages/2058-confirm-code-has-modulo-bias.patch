@@ -1,0 +1,20 @@
+# SABOTAGE: The confirmation code generator keeps every 32-bit value, so low codes are more likely than 
+#   high ones.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: the rejection limit is the largest multiple of 10^6 in 32 bits: every code is equally likely
+diff --git a/samen_core/lib/samen/auth/token_mint.ex b/samen_core/lib/samen/auth/token_mint.ex
+index 94c12166..8bb3e3d5 100644
+--- a/samen_core/lib/samen/auth/token_mint.ex
++++ b/samen_core/lib/samen/auth/token_mint.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Auth.TokenMint do
+   is what makes every code equally likely.
+   """
+   @spec code_from_bytes(binary()) :: {:ok, String.t()} | :reject
+-  def code_from_bytes(<<n::unsigned-32>>) when n < @code_limit do
++  def code_from_bytes(<<n::unsigned-32>>) when n < 4_294_967_296 do
+     {:ok, n |> rem(@code_modulus) |> Integer.to_string() |> String.pad_leading(6, "0")}
+   end
+ 

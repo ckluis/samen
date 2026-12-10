@@ -1377,6 +1377,8 @@ defmodule Samen.Web.Router do
   Declares:
 
     * `GET /signup`        → `Samen.Web.Auth.RegistrationLive` (ADR-035 §5 A1)
+    * `GET /verify/code`   → `Samen.Web.Auth.ConfirmCodeLive` — the six-digit code step shown right after sign-up and
+      before the first sign-in (declared before `/verify/:token`, which would otherwise take `code` for a token)
     * `GET /verify/:token` → `Samen.Web.Auth.ConfirmLive` (ADR-035 §5 A2)
     * `GET /reset`         → `Samen.Web.Auth.ResetRequestLive` (ADR-035 §5 A3)
     * `GET /reset/:token`  → `Samen.Web.Auth.ResetLive` (ADR-035 §5 A3)
@@ -1402,6 +1404,8 @@ defmodule Samen.Web.Router do
   submit leaks credentials into the URL as a GET):
 
     * `POST /signup`        → `Samen.Web.Auth.AccountController.register/2` (A1)
+    * `POST /verify/code`   → `Samen.Web.Auth.SessionController.verify_code/2` (the code page; a right code signs in)
+    * `POST /verify/code/resend` → `Samen.Web.Auth.AccountController.resend_code/2` ("Send a new code")
     * `POST /reset`         → `Samen.Web.Auth.AccountController.request_reset/2` (A3)
     * `POST /reset/:token`  → `Samen.Web.Auth.AccountController.reset/2` (A3)
     * `POST /invite/:token` → `Samen.Web.Auth.AccountController.accept_invite/2` (A5)
@@ -1497,7 +1501,9 @@ defmodule Samen.Web.Router do
               # T126 — `ConfirmLive` rebuilds its own `/verify/:token` path off this
               # label to redirect to the `?verified=1`/`?error=` status flag after
               # the single-use consume (the double-mount guard).
-              verify_path: verify_path
+              verify_path: verify_path,
+              # The six-digit code page; `ConfirmCodeLive` builds its form actions off this label.
+              confirm_code_path: "#{verify_path}/code"
             })
         )
 
@@ -1505,6 +1511,7 @@ defmodule Samen.Web.Router do
         layout: {Samen.Web.Layouts, :app},
         session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
         live(signup_path, Samen.Web.Auth.RegistrationLive)
+        live("#{verify_path}/code", Samen.Web.Auth.ConfirmCodeLive)
         live("#{verify_path}/:token", Samen.Web.Auth.ConfirmLive)
         live(reset_path, Samen.Web.Auth.ResetRequestLive)
         live("#{reset_path}/:token", Samen.Web.Auth.ResetLive)
@@ -1520,11 +1527,27 @@ defmodule Samen.Web.Router do
       # carries, without a hardcoded host module (the `samen_module_routes`
       # pattern, for a Plug route).
       post(login_path, Samen.Web.Auth.SessionController, :create,
-        private: %{samen_mount: mount, samen_login_path: login_path, samen_totp_path: totp_path}
+        private: %{
+          samen_mount: mount,
+          samen_login_path: login_path,
+          samen_totp_path: totp_path,
+          samen_code_path: "#{verify_path}/code"
+        }
       )
 
       post(totp_path, Samen.Web.Auth.SessionController, :verify_totp,
         private: %{samen_mount: mount, samen_login_path: login_path, samen_totp_path: totp_path}
+      )
+
+      # The six-digit code step before the first sign-in: a right code continues through the SAME `finish_login` a
+      # right password does; the sign-in of an unconfirmed account is sent to this page by `create/2`.
+      post("#{verify_path}/code", Samen.Web.Auth.SessionController, :verify_code,
+        private: %{
+          samen_mount: mount,
+          samen_login_path: login_path,
+          samen_totp_path: totp_path,
+          samen_code_path: "#{verify_path}/code"
+        }
       )
 
       # R6 (the S7 class, logout instance): logout is a session-row REVOKE + audit
@@ -1554,7 +1577,7 @@ defmodule Samen.Web.Router do
       # enforces the ADR-038 §6.3 rate limits at this authoritative site (a
       # no-JS POST bypasses the LiveView's inline guard entirely).
       post(signup_path, Samen.Web.Auth.AccountController, :register,
-        private: %{samen_mount: mount, samen_signup_path: signup_path}
+        private: %{samen_mount: mount, samen_signup_path: signup_path, samen_code_path: "#{verify_path}/code"}
       )
 
       post(reset_path, Samen.Web.Auth.AccountController, :request_reset,
@@ -1565,6 +1588,11 @@ defmodule Samen.Web.Router do
       # already-verified address; rate-limited by `:token_request_account`.
       post("#{verify_path}/resend", Samen.Web.Auth.AccountController, :resend_verification,
         private: %{samen_mount: mount, samen_signup_path: signup_path}
+      )
+
+      # A new code from the code page (the marker in the session names the address); the same request limit.
+      post("#{verify_path}/code/resend", Samen.Web.Auth.AccountController, :resend_code,
+        private: %{samen_mount: mount, samen_login_path: login_path, samen_code_path: "#{verify_path}/code"}
       )
 
       post("#{reset_path}/:token", Samen.Web.Auth.AccountController, :reset,

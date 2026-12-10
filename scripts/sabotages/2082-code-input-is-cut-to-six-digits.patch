@@ -1,0 +1,19 @@
+# SABOTAGE: Anything typed in the code field is cut to its first six digits.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: digits typed with spaces around them count; anything but six digits does not
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 7c666392..424aa064 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -149,7 +149,7 @@ defmodule Samen.Identity.Confirm do
+   # and is compared (and counted) as the same wrong answer.
+   defp normalize_code(code) do
+     squeezed = String.replace(code, ~r/\s+/u, "")
+-    if Regex.match?(~r/\A[0-9]{6}\z/, squeezed), do: squeezed, else: "not-a-code"
++    String.slice(squeezed, 0, 6)
+   end
+ 
+   defp live_code_rows(mods, credential_id),

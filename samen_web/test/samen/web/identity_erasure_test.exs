@@ -90,6 +90,34 @@ defmodule Samen.Web.IdentityErasureTest do
     assert {:email_bidx, other_bidx} in keys
   end
 
+  test "RED: the compare counters of the erased account (per code row, per password, per id) are deleted" do
+    {result, _email} = register!()
+    {other, _} = register!()
+    cid = result.credential.id
+    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, repo: Repo}
+
+    # a compare at the sign-up's code row (counters "credential:row" and "credential:fingerprint"), the counters a
+    # marker whose password changed keeps ("credential:fingerprint:fingerprint"), and the one an id with no live row gets
+    assert {:error, :invalid_code} = Samen.Identity.Confirm.consume_code(cid, wrong_for(result.raw_confirm_code), mods, fingerprint: "fp")
+
+    assert {:error, :locked} =
+             Samen.Identity.Confirm.consume_code(Ecto.UUID.generate(), "123456", mods, fingerprint: "old", counter_id: "#{cid}:old")
+
+    Samen.Identity.LoginFailure.bump!(LoginFailure, :confirm_code, cid, 900)
+    assert {:error, :invalid_code} = Samen.Identity.Confirm.consume_code(other.credential.id, wrong_for(other.raw_confirm_code), mods, fingerprint: "fp")
+
+    mine = fn -> LoginFailure |> Ash.read!(authorize?: false) |> Enum.filter(&String.starts_with?(&1.key_value, cid)) end
+    assert length(mine.()) == 5
+
+    assert {:ok, _} = Samen.Erasure.shred(cid, repo: Repo)
+
+    assert mine.() == []
+    # CONTROL: another person's compare counters are untouched
+    assert Enum.any?(LoginFailure |> Ash.read!(authorize?: false), &String.starts_with?(&1.key_value, other.credential.id))
+  end
+
+  defp wrong_for(code), do: if(code == "000000", do: "000001", else: "000000")
+
   test "a per-tenant data-subject shred (the User) leaves the credential's email_bidx and the cross-org login alone" do
     {result, email} = register!()
     {:ok, bidx} = BlindIndex.compute(email)

@@ -1,0 +1,19 @@
+# SABOTAGE: The code page answers a locked row or a spent account with the wording of a wrong code.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the account's compare cap answers the same at attempt 51 for a new address, a confirmed account, an unconfirmed one and a marker whose password changed
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index 2914177d..f70fc433 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+   end
+ 
+   defp apply_status(socket, %{"error" => "capped"}),
+-    do: assign(socket, notice: nil, error: "Too many tries. Use the link in the mail we sent you, or ask for a new code.")
++    do: assign(socket, notice: nil, error: "That code is not right. Check the latest mail, or send a new code.")
+ 
+   defp apply_status(socket, %{"error" => _}),
+     do: assign(socket, notice: nil, error: "That code is not right. Check the latest mail, or send a new code.")

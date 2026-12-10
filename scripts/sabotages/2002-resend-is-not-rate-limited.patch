@@ -4,16 +4,16 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: is rate limited by :token_request_account, for a known and an unknown address alike
-diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 8c94f4e0..f295e553 100644
---- a/samen_web/lib/samen/web/auth/account_controller.ex
-+++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -131,7 +131,7 @@ defmodule Samen.Web.Auth.AccountController do
-     mount = conn.private.samen_mount
-     email = trim(email)
- 
--    case reset_rate_limit(email) do
+diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
+index 08a3f5ef..160ace53 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code.ex
+@@ -140,7 +140,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
+   """
+   @spec request(Mount.t(), String.t()) :: :sent | :throttled
+   def request(%Mount{} = mount, email) when is_binary(email) do
+-    case rate_limit(email) do
 +    case RateLimit.check(:token_request_account, :email_bidx, Ecto.UUID.generate()) do
        {:error, :rate_limited} ->
-         redirect(conn, to: "#{path}?throttled=1")
+         :throttled
  

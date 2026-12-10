@@ -1,0 +1,19 @@
+# SABOTAGE: A right code starts the session of an account with a second factor without the step-up.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: an account with a second factor steps up to /2fa after the code and has no session yet
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 47779276..aa34285a 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -218,7 +218,7 @@ defmodule Samen.Web.Auth.SessionController do
+   defp continue_after_confirmation(conn, mount, marker) do
+     conn = delete_session(conn, Auth.confirm_pending_key())
+ 
+-    if TotpStepUp.enrolled?(Mount.resource(mount, Credential), marker.cid, mount.repo) do
++    if false do
+       start_totp_challenge(conn, mount, %{id: marker.cid}, marker.remember, marker.return_to)
+     else
+       finish_login(conn, mount, marker.cid, marker.remember, marker.return_to)

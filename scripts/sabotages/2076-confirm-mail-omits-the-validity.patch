@@ -1,0 +1,19 @@
+# SABOTAGE: The confirmation mail does not say how long the code is valid.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: the resend mail carries the code and the link, and the subject has no code
+diff --git a/samen_core/lib/samen/delivery/rendering.ex b/samen_core/lib/samen/delivery/rendering.ex
+index 57e662c1..c43329c6 100644
+--- a/samen_core/lib/samen/delivery/rendering.ex
++++ b/samen_core/lib/samen/delivery/rendering.ex
+@@ -272,7 +272,7 @@ defmodule Samen.Delivery.Rendering do
+ 
+   defp code_text(code, intro),
+     do:
+-      "Your confirmation code is #{code}\n\nThe code is valid for #{code_minutes()} minutes.\n\n" <>
++      "Your confirmation code is #{code}\n\nThe code is valid.\n\n" <>
+         intro <> "\n\nYou can also confirm with the link below, on any device.\n\n"
+ 
+   defp code_html(nil, intro), do: "<p>#{intro}</p>"

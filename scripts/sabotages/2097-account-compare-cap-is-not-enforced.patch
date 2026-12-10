@@ -1,0 +1,20 @@
+# SABOTAGE: An account takes any number of code compares in a 24-hour window.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: after 50 wrong compares the 51st attempt, with the RIGHT code, is refused and the account stays unconfirmed; the link still confirms
+# MUST_FAIL: parallel wrong compares never exceed the account's 50: with 47 spent, exactly 3 more are compared
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 94653046..1a606e52 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -196,7 +196,7 @@ defmodule Samen.Identity.Confirm do
+   # One comparison of a guess with a live code, counted against the account's window (a fixed 24-hour window).
+   defp spend_compare(%{login_failure: login_failure}, account_key) do
+     if LoginFailure.bump!(login_failure, :confirm_code_account, account_key, @account_compare_window_seconds) <=
+-         @account_compare_limit,
++         1_000_000,
+        do: :ok,
+        else: :spent
+   end

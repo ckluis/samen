@@ -264,10 +264,10 @@ defmodule Journey.Steps do
     tenant: [
       t0: "anonymous /billing and /billing?org=x are sent to /login",
       t1: "GET /signup serves the form",
-      t2: "POST /signup says to check the inbox",
-      t3: "exactly one verification message with a /verify/<token> link can be read",
-      t4: "POST /verify/resend answers alike for a known and an unknown address and sends a second message",
-      t5: "the verify link verifies once and not twice",
+      t2: "POST /signup sends the person to the code page, which says where the code was sent",
+      t3: "exactly one verification message with a six-digit code and a /verify/<token> link can be read",
+      t4: "POST /verify/resend answers alike for a known and an unknown address and sends a second message with a new code and link",
+      t5: "a wrong code is refused, the right code signs in and lands on /home, and the link of the same mail is then refused",
       t6: "POST /login renews the session and lands on the person's page, not on /",
       t7: "a new owner's landing is the setup wizard; a person whose setup is done lands on the org, the person and the role, and no developer text; / sends a signed-in person there",
       t8: "/onboarding with no ?org= is the owner's wizard",
@@ -393,6 +393,11 @@ defmodule Journey.Steps do
     end
   end
 
+  # The six-digit codes the messages carry (the mailbox page shows the mail's text).
+  defp code_in(messages) do
+    for m <- messages, [_, c] <- [Regex.run(~r/confirmation code is ([0-9]{6})/, Html.text(m.body))], do: c
+  end
+
   defp token_in(messages, kind) do
     for m <- messages, [_, t] <- [Regex.run(~r|/#{kind}/([A-Za-z0-9_\-]{16,})|, m.body)], do: t
   end
@@ -443,8 +448,8 @@ defmodule Journey.Steps do
         "registration[password]" => p.password
       }, "/signup")
 
-    redirect!(r, "/signup?registered=1")
-    Http.get(:owner, r.location) |> status!(200) |> has_text!("Check your inbox")
+    redirect!(r, "/verify/code")
+    Http.get(:owner, r.location) |> status!(200) |> has_text!("We sent a code to") |> has_text!(p.email)
     ctx
   end
 
@@ -456,9 +461,24 @@ defmodule Journey.Steps do
     unless length(msgs) == 1,
       do: fail!("GET /dev/mailbox lists #{length(msgs)} new messages after the sign-up of #{p.email}, expected exactly one")
 
+    code =
+      case code_in(msgs) do
+        [code] -> code
+        other -> fail!("the message after the sign-up of #{p.email} carries #{length(other)} six-digit codes, expected exactly one")
+      end
+
+    has_valid? = Enum.all?(msgs, &String.contains?(Html.text(&1.body), "valid for 15 minutes"))
+    unless has_valid?, do: fail!("the sign-up message does not say how long the code is valid (15 minutes)")
+
     case token_in(msgs, "verify") do
-      [token] -> ctx |> put_in([:owner, :verify_token], token) |> put_in([:owner, :recipient], recipient_of(hd(msgs)))
-      other -> fail!("the message after the sign-up of #{p.email} carries #{length(other)} /verify/<token> links, expected exactly one")
+      [token] ->
+        ctx
+        |> put_in([:owner, :verify_token], token)
+        |> put_in([:owner, :code], code)
+        |> put_in([:owner, :recipient], recipient_of(hd(msgs)))
+
+      other ->
+        fail!("the message after the sign-up of #{p.email} carries #{length(other)} /verify/<token> links, expected exactly one")
     end
   end
 
@@ -504,18 +524,56 @@ defmodule Journey.Steps do
         _ -> fail!("the resend produced no second, different /verify/<token> link")
       end
 
-    put_in(ctx, [:owner, :verify_token], second)
+    first_code = need!(ctx, [:owner, :code], "t3")
+
+    second_code =
+      case code_in(msgs) do
+        [c] when c != first_code -> c
+        _ -> fail!("the resend produced no second, different six-digit code")
+      end
+
+    # the older code no longer works: it is refused on the code page (and the newest code is still the live one)
+    page = Http.get(:owner, "/verify/code") |> status!(200)
+    form = form!(page, &(&1.id == "confirm-code-form"), "code form")
+    old = submit(:owner, form, %{"code[code]" => first_code}, "/verify/code") |> redirect!("/verify/code?error=wrong")
+    Http.get(:owner, old.location) |> status!(200) |> has_text!("That code is not right")
+    # ...and so does the older link
+    Http.get(:anon, "/verify/#{first}") |> redirect!("/verify/#{first}?error=invalid_token")
+
+    ctx |> put_in([:owner, :verify_token], second) |> put_in([:owner, :code], second_code)
   end
 
   def t5(ctx) do
     token = need!(ctx, [:owner, :verify_token], "t4")
-    # (A link minted in the same second as the resend is not revoked by it, so the earlier link is not asserted dead
-    # here; the controller and kernel tests age the earlier token to prove the revoke.)
+    code = need!(ctx, [:owner, :code], "t4")
+    wrong = if code == "000000", do: "000001", else: "000000"
 
-    r = Http.get(:owner, "/verify/#{token}") |> redirect!("/verify/#{token}?verified=1")
-    Http.get(:owner, r.location) |> status!(200) |> has_text!("Email verified")
-    again = Http.get(:owner, "/verify/#{token}") |> redirect!("/verify/#{token}?error=invalid_token")
-    Http.get(:owner, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
+    # not signed in yet: the tenant pages are behind the sign-in
+    Http.get(:owner, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
+
+    # a wrong code is refused, in words, and signs nobody in
+    page = Http.get(:owner, "/verify/code") |> status!(200)
+    form = form!(page, &(&1.id == "confirm-code-form"), "code form")
+    bad = submit(:owner, form, %{"code[code]" => wrong}, "/verify/code") |> redirect!("/verify/code?error=wrong")
+    Http.get(:owner, bad.location) |> status!(200) |> has_text!("That code is not right")
+    Http.get(:owner, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
+
+    # the right code signs the person in: a new session cookie, and the landing a right password lands on
+    before = Http.cookie(:owner, cookie_name(ctx))
+    page = Http.get(:owner, "/verify/code") |> status!(200)
+    form = form!(page, &(&1.id == "confirm-code-form"), "code form")
+    ok = submit(:owner, form, %{"code[code]" => code}, "/verify/code") |> redirect!("/home")
+    after_cookie = Http.cookie(:owner, cookie_name(ctx))
+
+    if after_cookie == nil or after_cookie == before,
+      do: fail!("#{ok.req} -> #{ok.status}: the session cookie did not change when the code signed the person in")
+
+    # signed in: the page is not the sign-in page (a new owner is sent to set up the organisation first)
+    Http.get(:owner, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/onboarding")))
+
+    # the link of the same mail was ended by the code
+    again = Http.get(:anon, "/verify/#{token}") |> redirect!("/verify/#{token}?error=invalid_token")
+    Http.get(:anon, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
     ctx
   end
 
@@ -548,6 +606,7 @@ defmodule Journey.Steps do
     s = ctx.stranger
     page = Http.get(:stranger, "/signup") |> status!(200)
     form = form!(page, &(&1.id == "registration-form"), "sign-up form")
+    mail_before = mailbox_paths()
 
     submit(:stranger, form, %{
       "registration[org_name]" => s.org_name,
@@ -555,7 +614,23 @@ defmodule Journey.Steps do
       "registration[last_name]" => s.last,
       "registration[email]" => s.email,
       "registration[password]" => s.password
-    }, "/signup") |> redirect!("/signup?registered=1")
+    }, "/signup") |> redirect!("/verify/code")
+
+    # the second account confirms its address by the link in its mail (the link signs nobody in), then signs in
+    stranger_msgs = mail_since(mail_before)
+
+    stranger_token =
+      case token_in(stranger_msgs, "verify") do
+        [t] -> t
+        other -> fail!("the sign-up of #{s.email} sent #{length(other)} /verify/<token> links, expected exactly one")
+      end
+
+    link = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?verified=1")
+    Http.get(:stranger, link.location) |> status!(200) |> has_text!("Email verified")
+    # the used link is refused on a second visit
+    again = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?error=invalid_token")
+    Http.get(:stranger, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
+    Http.get(:stranger, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
 
     r = login!(ctx, :stranger, s)
     if r.location != "/home", do: fail!("POST /login (second account) -> #{r.status} location #{inspect(r.location)}: not /home")

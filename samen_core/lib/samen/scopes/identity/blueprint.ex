@@ -1336,7 +1336,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "A single-use, expiring token issued to a credential: emailed for email verification or password reset, or held in the browser session for a pending two-factor step (email_change is a permitted context value). Only the SHA-256 digest is stored; its policies refuse every actor."
+            "A single-use, expiring token issued to a credential: emailed for email verification (a link or a six-digit code) or password reset, or held for a pending two-factor step. Only the SHA-256 digest is stored; its policies refuse every actor."
           )
         end
 
@@ -1368,8 +1368,8 @@ defmodule Samen.Scopes.Identity.Blueprint do
           attribute(:context, :atom,
             public?: false,
             allow_nil?: false,
-            constraints: [one_of: [:email_verify, :password_reset, :email_change, :totp_pending]],
-            description: "What the token is for: email_verify, password_reset, email_change or totp_pending; required. Consuming a token matches its context as well as its digest."
+            constraints: [one_of: [:email_verify, :confirm_code, :password_reset, :email_change, :totp_pending]],
+            description: "What the token is for: email_verify, confirm_code, password_reset, email_change or totp_pending; required. Consuming a token matches its context as well as its digest."
           )
 
           # Binds the token to the address it was emailed to (ADR-035 §4.2) — an
@@ -1390,6 +1390,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
             public?: false,
             allow_nil?: true,
             description: "When the token was consumed, set by the atomic consume action; a token with this set no longer matches. Empty while unused."
+          )
+
+          # Microsecond precision, like Session: a new code or link ends the ones minted before it in the strict order
+          # `{inserted_at, id}` (`Samen.Auth.TokenConsume.revoke_unused/4`), so requests made in one second are ordered.
+          # `CoreAttributes` is additive-only and skips `inserted_at` because this resource declares it. Only the
+          # precision widens: not writable, filled by the default at create.
+          attribute(:inserted_at, :utc_datetime_usec,
+            public?: true,
+            allow_nil?: false,
+            writable?: false,
+            default: &DateTime.utc_now/0,
+            description: "When the token was minted, with microsecond precision; set by default and not writable. A newer mint ends the unused tokens minted before it, ordered by this and then by id."
           )
         end
 
@@ -1767,7 +1779,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "Brute-force counter: one row per failure key, an email blind index or a credential id, holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful password or two-factor sign-in deletes that credential's rows. Its policies refuse every actor."
+            "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes the account's email-index and credential rows, not its code counters."
           )
         end
 
@@ -1789,8 +1801,8 @@ defmodule Samen.Scopes.Identity.Blueprint do
           attribute(:key_kind, :atom,
             public?: false,
             allow_nil?: false,
-            constraints: [one_of: [:email_bidx, :credential]],
-            description: "Kind of key the row counts failures for: email_bidx or credential; required."
+            constraints: [one_of: [:email_bidx, :credential, :confirm_code, :confirm_code_account]],
+            description: "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (code compares for one account); required."
           )
 
           # The non-reversible bidx OR a credential id (as a string) — never PII.

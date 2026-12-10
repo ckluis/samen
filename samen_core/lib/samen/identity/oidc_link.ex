@@ -82,6 +82,8 @@ defmodule Samen.Identity.OidcLink do
     * `{:ok, %{status: :signed_in | :linked | :provisioned, credential_id: id}}`.
     * `{:error, :no_account}` — no `UserIdentity`, no email match, and the
       provider did not opt into signup (`signup: false`, the default).
+    * `{:error, :email_unconfirmed}` — the IdP email names an existing account with a password whose address is not
+      confirmed yet (`Samen.Identity.Confirm.required?/1`); nothing is bound to it.
     * `{:error, reason}` — a write/transaction failure (the provision
       transaction rolls back the whole set — no orphan org/credential).
 
@@ -113,10 +115,12 @@ defmodule Samen.Identity.OidcLink do
               # Google" account-takeover vector (an attacker asserts a victim's
               # email it does not control). REFUSE the email-based link — bind
               # NOTHING to the victim credential, mint no session.
-              if verified? do
-                link_existing(mods, credential.id, provider, provider_uid)
-              else
-                {:error, :email_unverified}
+              cond do
+                not verified? -> {:error, :email_unverified}
+                # An account with a password whose address is not confirmed yet has no session until it is, so
+                # nothing is bound to it: the IdP link waits until the account is confirmed.
+                Samen.Identity.Confirm.required?(credential) -> {:error, :email_unconfirmed}
+                true -> link_existing(mods, credential.id, provider, provider_uid)
               end
 
             [] ->
@@ -168,7 +172,7 @@ defmodule Samen.Identity.OidcLink do
   defp find_credential_by_bidx(mods, bidx) do
     mods.credential
     |> Ash.Query.filter(email_bidx == ^bidx)
-    |> Ash.Query.ensure_selected([:id, :password_hash])
+    |> Ash.Query.ensure_selected([:id, :password_hash, :verified_at])
     |> Ash.Query.limit(1)
     # authz-scope: pre-auth boot-path credential lookup keyed on the unique email blind index (<=1 row)
     |> Ash.read!(authorize?: false)

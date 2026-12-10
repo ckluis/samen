@@ -3635,7 +3635,7 @@
       "table_name": "pok_api_key"
     },
     {
-      "description": "Brute-force counter: one row per failure key, an email blind index or a credential id, holding the failure count and window. Samen.Identity.LoginFailure upserts it atomically; a successful password or two-factor sign-in deletes that credential's rows. Its policies refuse every actor.",
+      "description": "Brute-force counter: one row per failure key (an email blind index, a credential id or a confirmation code key) holding the count and window. Samen.Identity.LoginFailure upserts it atomically; a successful sign-in deletes the account's email-index and credential rows, not its code counters.",
       "fields": [
         {
           "column_name": "pol_failure_count",
@@ -3664,10 +3664,12 @@
         {
           "allowed_values": [
             "email_bidx",
-            "credential"
+            "credential",
+            "confirm_code",
+            "confirm_code_account"
           ],
           "column_name": "pol_key_kind",
-          "description": "Kind of key the row counts failures for: email_bidx or credential; required.",
+          "description": "Kind of key the row counts failures for: email_bidx, credential, confirm_code (attempts at one code row) or confirm_code_account (code compares for one account); required.",
           "label": "Key kind",
           "logical_name": "key_kind",
           "pii": false,
@@ -4176,7 +4178,7 @@
       "table_name": "pos_session"
     },
     {
-      "description": "A single-use, expiring token issued to a credential: emailed for email verification or password reset, or held in the browser session for a pending two-factor step (email_change is a permitted context value). Only the SHA-256 digest is stored; its policies refuse every actor.",
+      "description": "A single-use, expiring token issued to a credential: emailed for email verification (a link or a six-digit code) or password reset, or held for a pending two-factor step. Only the SHA-256 digest is stored; its policies refuse every actor.",
       "fields": [
         {
           "column_name": "pot_consumed_at",
@@ -4189,12 +4191,13 @@
         {
           "allowed_values": [
             "email_verify",
+            "confirm_code",
             "password_reset",
             "email_change",
             "totp_pending"
           ],
           "column_name": "pot_context",
-          "description": "What the token is for: email_verify, password_reset, email_change or totp_pending; required. Consuming a token matches its context as well as its digest.",
+          "description": "What the token is for: email_verify, confirm_code, password_reset, email_change or totp_pending; required. Consuming a token matches its context as well as its digest.",
           "label": "Context",
           "logical_name": "context",
           "pii": false,
@@ -4226,11 +4229,11 @@
         },
         {
           "column_name": "pot_inserted_at",
-          "description": "When the record was created.",
+          "description": "When the token was minted, with microsecond precision; set by default and not writable. A newer mint ends the unused tokens minted before it, ordered by this and then by id.",
           "label": "Inserted at",
           "logical_name": "inserted_at",
           "pii": false,
-          "type": "UtcDatetime"
+          "type": "UtcDatetimeUsec"
         },
         {
           "column_name": "pot_org_id",

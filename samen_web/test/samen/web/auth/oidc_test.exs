@@ -494,17 +494,22 @@ defmodule Samen.Web.Auth.OidcTest do
 
   # -- registration helper (password credential, for the link/control cases) ---
 
+  # An account whose address is confirmed: an IdP identity is only linked to a confirmed account.
   defp register!(email) do
-    Register.register(
-      %{
-        org_name: "OIDC Co #{System.unique_integer([:positive])}",
-        first_name: "Grace",
-        last_name: "Hopper",
-        email: email,
-        password: "correct horse battery staple"
-      },
-      register_mods()
-    )
+    {:ok, result} =
+      Register.register(
+        %{
+          org_name: "OIDC Co #{System.unique_integer([:positive])}",
+          first_name: "Grace",
+          last_name: "Hopper",
+          email: email,
+          password: "correct horse battery staple"
+        },
+        register_mods()
+      )
+
+    Samen.WebTest.SpineAccounts.confirm!(result)
+    {:ok, result}
   end
 
   defp owner_user_id(credential_id) do

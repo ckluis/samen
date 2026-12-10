@@ -13,3 +13,4 @@
 # raise a rate to make a job pass without one. `scripts/mutation_lint.sh` refuses a row whose path is not a tier-1 target in
 # targets.tsv (a renamed or dropped target must not leave a stale rate behind that the plan then silently ignores).
 samen_core/lib/samen/vault.ex	49	PR #177 mutation_changed[1/2]: 679.4 s for 14 vault.ex mutants on Actions = 48.5 s each (the job was cancelled at its 1,120 s flat-rate limit)
+samen_core/lib/samen/identity/confirm.ex	84	PR #215 mutation_changed[1/2]: 668.0 s for 8 confirm.ex mutants on Actions = 83.5 s each (the next slice was cancelled at the 15 min limit the flat rate had sized)

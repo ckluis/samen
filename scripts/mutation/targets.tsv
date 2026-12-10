@@ -101,3 +101,4 @@ samen_core/lib/samen/kms/file_backed.ex	samen_core	test/kms_conformance_test.exs
 samen_core/lib/samen/kms.ex	samen_core	test/kms_prod_guard_test.exs test/gen_deploy_bootability_test.exs test/kms_subject_id_test.exs
 # --- the one return_to rule: sign-in, the 2FA step-up and the workspace switcher all route a redirect through it ---
 samen_web/lib/samen/web/return_path.ex	samen_web	test/samen/web/return_path_test.exs
+samen_core/lib/samen/identity/confirm.ex	samen_web	test/samen/web/auth/confirm_code_test.exs test/samen/web/auth/confirm_test.exs

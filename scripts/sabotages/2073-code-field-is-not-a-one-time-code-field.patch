@@ -1,0 +1,18 @@
+# SABOTAGE: The code field does not ask the browser to offer a one-time code.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the code page names the typed address and carries a numeric one-time-code field, a CSRF-token form, a new code and a way back
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index cb4ee844..88220448 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -86,7 +86,6 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+             type="text"
+             name="code[code]"
+             inputmode="numeric"
+-            autocomplete="one-time-code"
+             pattern="[0-9 ]*"
+             maxlength="12"
+             required

@@ -1,0 +1,19 @@
+# SABOTAGE: The new-code button of the code page always answers as sent, whatever the request limit.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: the request limit holds on the code page: the 4th request in the window is throttled and mails nothing
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 0f43d05f..947f7e54 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Web.Auth.AccountController do
+     case ConfirmCode.fetch(get_session(conn)) do
+       {:ok, marker} ->
+         flag =
+-          case ConfirmCode.request(conn.private.samen_mount, marker.email) do
++          case {ConfirmCode.request(conn.private.samen_mount, marker.email), :sent} |> elem(1) do
+             :throttled -> "throttled=1"
+             :sent -> "sent=1"
+           end

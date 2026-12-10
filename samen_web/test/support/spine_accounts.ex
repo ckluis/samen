@@ -34,7 +34,18 @@ defmodule Samen.WebTest.SpineAccounts do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    confirm!(result)
     Map.put(result, :email, attrs.email)
+  end
+
+  @doc """
+  Confirm the address of a freshly registered account (the link its sign-up mail carries), so it can sign in:
+  no one signs in before the address is confirmed.
+  """
+  def confirm!(%{raw_verify_token: raw}) do
+    mods = %{credential: Op.Credential, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    {:ok, _} = Samen.Identity.Confirm.consume(raw, mods)
+    :ok
   end
 
   @doc """

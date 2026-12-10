@@ -65,14 +65,32 @@ defmodule Samen.Web.Auth.TotpStepUp do
   """
   @spec enrolled?(module(), String.t(), module()) :: boolean()
   def enrolled?(credential_mod, credential_id, _repo) when is_binary(credential_id) do
+    match?(%{enrolled?: true}, sign_in_state(credential_mod, credential_id))
+  end
+
+  @doc """
+  What a sign-in leg that has resolved `credential_id` needs to know before it starts a session, from ONE read:
+  `%{confirmation_required?: boolean, enrolled?: boolean, fingerprint: String.t()}` (the credential needs its address
+  confirmed first, per `Samen.Identity.Confirm.required?/1`; a TOTP second factor is required; the fingerprint of the
+  stored password hash), or `nil` for an unknown credential.
+  """
+  @spec sign_in_state(module(), String.t()) ::
+          %{confirmation_required?: boolean(), enrolled?: boolean(), fingerprint: String.t()} | nil
+  def sign_in_state(credential_mod, credential_id) when is_binary(credential_id) do
     credential_mod
-    |> Ash.Query.filter(id == ^credential_id and not is_nil(totp_enabled_at))
-    |> Ash.Query.select([:id])
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.select([:id, :verified_at, :password_hash, :totp_enabled_at])
     |> Ash.Query.limit(1)
     |> Ash.read!(authorize?: false)
     |> case do
-      [_ | _] -> true
-      [] -> false
+      [c | _] ->
+        %{
+          confirmation_required?: Samen.Identity.Confirm.required?(c),
+          enrolled?: not is_nil(c.totp_enabled_at),
+          fingerprint: Samen.Identity.Confirm.password_fingerprint(c.password_hash)
+        }
+
+      [] -> nil
     end
   end
 

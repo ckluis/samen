@@ -537,6 +537,8 @@ defmodule Samen.Web.CurrentOrgTest do
       {:ok, mine} =
         Register.register(%{org_name: "Mine #{n}", first_name: "Ada", last_name: "Lovelace", email: "co-mine-#{n}@example.test", password: "correct horse battery staple"}, mods)
 
+      Samen.WebTest.SpineAccounts.confirm!(mine)
+
       conn = post(build_conn(), "/login", %{"login" => %{"email" => "co-mine-#{n}@example.test", "password" => "correct horse battery staple"}})
       session = Plug.Conn.get_session(conn)
 

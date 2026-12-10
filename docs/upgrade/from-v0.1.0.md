@@ -36,6 +36,7 @@ steps, in order:
 - **C7** API-key scopes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
+- **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
@@ -516,7 +517,7 @@ Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 **Not an operator step.** The agent edits config, the router and `application.ex`; nothing is done on the running deployment, and a production start that the new check refuses is resolved by removing the sink or the flag from the config, not by a person on the host.
 
 Sign-up now dispatches its mail through the Delivery chokepoint: the verification email on a new address, an "account exists" notice on a known one (at most once an hour per
-address), and `POST /verify/resend` for a new link. In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the
+address), and `POST /verify/resend` for a new link (the mail carries a six-digit code as well as the link; see B14). In development and test the mail goes to `Samen.Delivery.LocalSink`, which keeps the
 newest 50 messages in memory, and the mailbox pages show them. In a production build the sink refuses every send
 (`{:error, :sink_in_production}`), and the production check below refuses to start when it finds the sink or the flag in the places it reads;
 production is classified as the key-store guard classifies it.
@@ -578,6 +579,39 @@ Why: with the labels the wizard resolves the signed-in owner's organisation; wit
 redirect a safe local path or the default.
 If skipped: sign-in lands on `/` and the onboarding wizard of an enforcing host shows "no organisation".
 (CHANGELOG: "Added: after sign-in a person lands on a page of their own")
+
+### B14. A new person confirms the email by a six-digit code before the first sign-in
+
+**Not an operator step.** The agent edits the app's source and tests; nothing is done on the running deployment by this step. Its one migration is step C12.
+
+After `POST /signup` the browser is redirected to `GET /verify/code`, a page that says "We sent a code to <the address typed>" and takes the six digits. The same mail carries the code and the
+`/verify/<token>` link; either confirms the address and ends the other. A right code signs the person in through the same step a right password uses (the two-factor step-up, the landing path, remember-me). The link opened on another
+device confirms the address and does not sign anyone in. An account with a password whose address is not confirmed has no session: its right password sends the person to the code page with a new code, its existing sessions and
+remember-me cookie are treated as signed out until the address is confirmed (an earlier session on another device works again once it is), and an OIDC sign-in of such an account starts no session. A code lives 15 minutes and takes 5 attempts; an account takes at most 50 comparisons of a guess with a live code per 24-hour window (a fixed window; kind `:confirm_code_account` of
+`Identity.LoginFailure`, under the credential id and the password fingerprint). Mails have their own limit: `:token_request_account` (3 per 15 minutes per address) is shared by confirmation mails and password-reset mails; comparisons are limited per code (5) and per window (50). The link is not counted against the comparison limits. Accounts created through an identity provider (no password) are not changed by this step.
+
+What the people of an existing deployment meet:
+
+- (a) A person who registered with a password and never confirmed the address is signed out at the deploy and meets the code page at the next sign-in; the mail that code arrives in must be deliverable.
+- (b) This needs working mail delivery in production: an app that cannot send mail cannot confirm anyone. Delivery is configured through the Delivery adapter of the app (`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: ...`; see step B12 for the development sink and the production check). No delivery provider was tested for this step.
+- (c) Accounts created through an identity provider are not changed by this step.
+- (d) An API key authenticates by the key itself: a key an account created stays valid, whether or not the account's address is confirmed, until an administrator of that organisation removes it on the organisation's API-key page (`Samen.Web.Settings.ApiKeysLive`, administrators only).
+
+- Routes: `samen_auth_routes/1` mounts `GET /verify/code`, `POST /verify/code` and `POST /verify/code/resend`. An app that mounts the auth routes by hand adds them before `live("/verify/:token", ...)`
+  (otherwise `code` is read as a token), with `private: %{samen_mount: mount, samen_login_path: "/login", samen_totp_path: "/2fa", samen_code_path: "/verify/code"}`, and gives the `POST /signup` and `POST /login` routes the same `samen_code_path`.
+  The mount's labels gain `confirm_code_path` (`"#{verify_path}/code"`).
+- Mail: an app with its own sign-up controller sends the code with the link: `Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: ..., raw_token: ..., code: ...)`; `Samen.Identity.Register.register/3` returns the code as
+  `raw_confirm_code` next to `raw_verify_token`. Both come from the one mint `Samen.Identity.Confirm.mint/3`.
+- Tests that register an account and then sign in, or hold a session for it, now meet the code page or a signed-out answer: confirm the account first (`Samen.Identity.Confirm.consume(result.raw_verify_token, mods)`). Tests that expected
+  `?registered=1` after sign-up expect a redirect to `/verify/code`. A test that counts `AuthToken` rows after a registration or a resend expects two (the link and the code).
+- `Samen.Identity.LoginFailure` accepts the key kinds `:confirm_code` (attempts at one code row) and `:confirm_code_account` (comparisons for one account), and the `AuthToken` context `:confirm_code`: those are text columns, so they need no migration. `AuthToken.inserted_at` becomes microsecond precision: that is the migration of step C12. Regenerate `schema.dict.json`
+  (`mix samen.catalog.dump --output schema.dict.json`) because descriptions and a type changed.
+
+Find it: `rg -n 'registered=1|raw_verify_token|samen_auth_routes|post\("/login"|:email_verify|Confirm.resend|consume_code' config lib test`
+
+Why: a person whose address nobody has proved gets no app access, and the code step lets the person finish on the same device without opening a link.
+If skipped: sign-up redirects to a page your app does not route, and tests that sign in a freshly registered account end on the code page.
+(CHANGELOG: "Changed: a new person confirms the email by a six-digit code before the first sign-in")
 
 ## C. Generators and migrations
 
@@ -649,6 +683,7 @@ gap in the C1 output:
 | `20261114110000_work_task_crm_ref_indexes` | Work `Task` `crm_refs` expression indexes | you mount Work |
 | `20261201200000_reveal_grant_expiry_index` | partial index on unrevoked `rvg_reveal_grant` rows by `rvg_expires_at` | you use reveal grants |
 | `20261201300000_reveal_chain_sweep_indexes` | `rvl_reveal_audit (rvl_grant_id)` and a partial index on revoked `rvg_reveal_grant` rows | you use reveal grants |
+| `20261210100000_widen_auth_token_inserted_at_usec` | auth-token mint timestamp precision (see C12) | Identity |
 
 Two kinds of gap have no incremental migration to copy; write the migration yourself.
 
@@ -920,6 +955,20 @@ Why: without the suspension table every reveal is denied (the check fails closed
 `{:error, :audit_chain_unavailable}` and `Samen.AuditChain.verify_chain/2` raises; the two rollups feed the operator revenue and
 analytics panes. If skipped: those operations fail as described, and an app that ends `start/2` with the boot check refuses to boot. (CHANGELOG: "Changed (breaking): one framework-owned, versioned kernel
 schema (ADR-055)")
+
+### C12. Auth-token timestamp precision (Identity)
+
+**Operator part.** The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
+
+`Identity.AuthToken.inserted_at` is now `:utc_datetime_usec`, so that a new confirmation code or link ends the ones minted before it in a strict order (the mint instant, then the id) and requests made in one second no longer tie (step B14).
+Copy the reference migration `20261210100000_widen_auth_token_inserted_at_usec` from `driftwood/priv/repo/migrations/` (see the table in C2), replacing driftwood's abbrev `dot` with the one your Identity mount gives `AuthToken`
+(`<abbrev>_auth_token`, column `<abbrev>_inserted_at`), and `Driftwood.` with `<App>.`. It alters the column type to `timestamp(6)` (`modify ... :utc_datetime_usec`); existing values keep
+their second precision (`.000000`). An app generated after this change has the column at microsecond precision from the start. Run it with the other C migrations (C8).
+
+Find it: `rg -n 'auth_token' priv/repo/migrations`
+
+Why: with whole-second mint times two requests in one second cannot be told apart in the order, and the older of two codes could survive. If skipped: the application writes microsecond values into a second-precision column (rounded), and the order within one second is not strict.
+(CHANGELOG: "Changed: a new person confirms the email by a six-digit code before the first sign-in")
 
 ## D. Code changes
 
@@ -1558,7 +1607,7 @@ D7, D8, E4, F1 to F4 and F6 to F8 (F1, F2, F3 and F6 against rows planted for th
 The key-scopes backfill (C7) was run on planted keys: empty scopes became read and write for an admin key and read for a viewer key, a key that
 already had scopes was left alone, and a key with no minter role stayed empty.
 
-**Not run by the upgrade test:** A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
+**Not run by the upgrade test:** B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.

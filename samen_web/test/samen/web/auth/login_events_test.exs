@@ -116,6 +116,7 @@ defmodule Samen.Web.Auth.LoginEventsTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    Samen.WebTest.SpineAccounts.confirm!(result)
     result |> Map.put(:email, attrs.email) |> Map.put(:password, password)
   end
 

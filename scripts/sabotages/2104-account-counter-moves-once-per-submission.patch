@@ -1,0 +1,20 @@
+# SABOTAGE: The account's compare counter moves once per submission, however many live rows it is compared 
+#   against.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: moves once per live row a submission is compared against: two live rows, one submission, two comparisons
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 94653046..50d23555 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -217,7 +217,7 @@ defmodule Samen.Identity.Confirm do
+ 
+   defp check_rows([row | rest], candidate, mods, account_key, result) do
+     # the account's budget moves once per live row compared; once it is spent nothing is compared
+-    case spend_compare(mods, account_key) do
++    case (if result == {:error, :locked}, do: spend_compare(mods, account_key), else: :ok) do
+       :spent ->
+         _ = :crypto.hash_equals(candidate, candidate)
+         {:error, :account_locked}

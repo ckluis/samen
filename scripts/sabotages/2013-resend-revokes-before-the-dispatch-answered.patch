@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/confirm_test.exs
 # MUST_FAIL: a blocked dispatch revokes nothing: the earlier link still verifies
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index 2ad878bd..5a1c1956 100644
+index 7c666392..5723d36c 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -100,6 +100,8 @@ defmodule Samen.Identity.Confirm do
-       # logged nor returned from this function (`resend/2`'s public contract is
-       # the uniform `{:ok, :sent}`; the token exists only on this stack and in
-       # the transient, non-persisted delivery content AuthMailer builds).
-+      _ = TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token)
+@@ -192,6 +192,8 @@ defmodule Samen.Identity.Confirm do
+       # (the code, and the `/verify/:token` link) — neither is logged nor returned from this function (`resend/2`'s
+       # public contract is the uniform `{:ok, :sent}`; they exist only on this stack and in the transient,
+       # non-persisted delivery content AuthMailer builds).
++      _ = TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, minted.link_row)
 +
-       case AuthMailer.dispatch(:email_verify, credential_id: credential.id, raw_token: raw_token) do
-         {:ok, _receipt} ->
-           # Only a link that was SENT replaces the earlier ones, and only the tokens minted in an earlier second: a
+       case AuthMailer.dispatch(:email_verify,
+              credential_id: credential.id,
+              raw_token: minted.raw_token,

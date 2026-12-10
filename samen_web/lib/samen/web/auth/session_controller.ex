@@ -19,6 +19,10 @@ defmodule Samen.Web.Auth.SessionController do
       carries it + the `remember_me`/`return_to` choices in the signed Plug
       session, and redirects to `/2fa` — **no `Identity.Session` row exists
       yet** ("no half-authenticated session rows exist").
+    * `POST /verify/code` → `verify_code/2` — the six-digit code step an unconfirmed account takes before its
+      first sign-in: a right code confirms the address and continues through the SAME `finish_login/5` a right
+      password does (2FA step-up included). `create/2` sends an unconfirmed account's right password here instead
+      of minting a session.
     * `POST /2fa`     → `verify_totp/2` — consumes the `:totp_pending`
       interstitial: verifies a 6-digit TOTP code OR a recovery code, THEN
       (only on success) consumes the pending token and mints the real
@@ -105,10 +109,12 @@ defmodule Samen.Web.Auth.SessionController do
   alias Samen.Auth.SessionRevoke
   alias Samen.Auth.TokenConsume
   alias Samen.Auth.TokenMint
+  alias Samen.Identity.Confirm
   alias Samen.Identity.SignIn
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
   alias Samen.Web.Auth
+  alias Samen.Web.Auth.ConfirmCode
   alias Samen.Web.Auth.SessionSockets
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Auth.TotpStepUp
@@ -153,11 +159,8 @@ defmodule Samen.Web.Auth.SessionController do
     case rate_limit_signin(conn, mount, email) do
       :ok ->
         case SignIn.authenticate(email, password, sign_in_mods(mount)) do
-          {:ok, %{totp_enabled_at: enabled_at} = credential} when not is_nil(enabled_at) ->
-            start_totp_challenge(conn, mount, credential, remember?, params["return_to"])
-
           {:ok, credential} ->
-            finish_login(conn, mount, credential.id, remember?, params["return_to"])
+            after_password(conn, mount, credential, email, remember?, params["return_to"])
 
           _ ->
             audit_login_failed(mount, email)
@@ -167,6 +170,118 @@ defmodule Samen.Web.Auth.SessionController do
       {:error, :rate_limited} ->
         rate_limited(conn, login_path(conn))
     end
+  end
+
+  # The right password. For an account that needs its address confirmed (`Confirm.required?/1`) there is no session:
+  # the person is sent to the code page, with a new code on its way. Otherwise the second-factor step or the session.
+  defp after_password(conn, mount, credential, email, remember?, return_to) do
+    cond do
+      Confirm.required?(credential) -> start_confirmation(conn, mount, credential, email, remember?, return_to)
+      not is_nil(credential.totp_enabled_at) -> start_totp_challenge(conn, mount, credential, remember?, return_to)
+      true -> finish_login(conn, mount, credential.id, remember?, return_to)
+    end
+  end
+
+  @doc """
+  `POST /verify/code`. Params: `code[code]`. The account is the one the pending marker in the session names
+  (`Samen.Web.Auth.ConfirmCode`); without a live marker the answer is the sign-in page. A right code
+  (`Samen.Identity.Confirm.consume_code/3`: this credential's live code row, counted and compared in constant time)
+  confirms the address and the person continues exactly as after a right password: the 2FA step-up when the account
+  has it, otherwise `finish_login/5` (session start through `Samen.Web.Auth.start_signed_in_session/2`, the landing
+  through `Samen.Web.ReturnPath`). Any other outcome redirects back to the code page with one answer
+  (`?error=wrong`, `?error=capped` after repeated wrong codes), whatever the marker names, and mints no session.
+  """
+  def verify_code(conn, params) do
+    mount = conn.private.samen_mount
+    conn = fetch_session(conn)
+
+    case ConfirmCode.fetch(get_session(conn)) do
+      {:ok, marker} ->
+        {subject, counter_id} = code_subject(mount, marker)
+
+        case Confirm.consume_code(subject, extract_confirm_code(params), ConfirmCode.mods(mount),
+               fingerprint: marker.fp,
+               counter_id: counter_id
+             ) do
+          {:ok, _credential} ->
+            continue_after_confirmation(conn, mount, marker)
+
+          {:error, reason} ->
+            marker = ConfirmCode.failed(marker)
+            # the per-row lock (shown after 5 wrong codes) and the account's budget answer alike
+            flag = if reason == :account_locked or ConfirmCode.capped?(marker), do: "capped", else: "wrong"
+
+            conn
+            |> ConfirmCode.put(marker)
+            |> redirect(to: "#{ConfirmCode.code_path(conn)}?error=#{flag}")
+        end
+
+      :none ->
+        redirect(conn, to: login_path(conn))
+    end
+  end
+
+  # The ids a typed code is compared under: `{lookup id, counter id}`. A real marker names its credential only while the password it proved is
+  # still the credential's (`fp`). A marker that names no credential (a decoy) is compared under its own id. A marker
+  # whose password changed is compared under ONE stable id derived from the marker (its id and fingerprint, never the
+  # real credential's id alone): the same lookup and count as any other marker, no code row to find, no way to
+  # verify, and the real account's budget is not touched.
+  defp code_subject(mount, marker) do
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
+      %{fingerprint: fp} ->
+        if Plug.Crypto.secure_compare(fp, marker.fp),
+          do: {marker.cid, marker.cid},
+          else: {stale_lookup_id(marker), "#{marker.cid}:#{marker.fp}"}
+
+      nil ->
+        {marker.cid, marker.cid}
+    end
+  end
+
+  # A stable id (the same for every request of one marker) that no code row carries, formatted as an id.
+  defp stale_lookup_id(marker) do
+    <<a::binary-size(4), b::binary-size(2), c::binary-size(2), d::binary-size(2), e::binary-size(6), _::binary>> =
+      :crypto.hash(:sha256, "stale:#{marker.cid}:#{marker.fp}")
+
+    [a, b, c, d, e] |> Enum.map_join("-", &Base.encode16(&1, case: :lower))
+  end
+
+  # The confirmed person continues like a person who typed the right password: the marker is spent (and
+  # `start_signed_in_session/2` would drop it as well), then the same step-up / `finish_login/5` pair `create/2` uses.
+  defp continue_after_confirmation(conn, mount, marker) do
+    conn = delete_session(conn, Auth.confirm_pending_key())
+
+    if TotpStepUp.enrolled?(Mount.resource(mount, Credential), marker.cid, mount.repo) do
+      start_totp_challenge(conn, mount, %{id: marker.cid}, marker.remember, marker.return_to)
+    else
+      finish_login(conn, mount, marker.cid, marker.remember, marker.return_to)
+    end
+  end
+
+  defp extract_confirm_code(%{"code" => %{"code" => code}}) when is_binary(code), do: code
+  defp extract_confirm_code(%{"code" => code}) when is_binary(code), do: code
+  defp extract_confirm_code(_), do: ""
+
+  # The right password, an address not confirmed yet: no session row and no session cookie. A real marker (this browser
+  # proved the password) names the credential; a new code and link are requested under the usual request limit, and
+  # when that limit holds the live code stays valid and the page says to use the latest mail.
+  defp start_confirmation(conn, mount, credential, email, remember?, return_to) do
+    flag =
+      case ConfirmCode.request(mount, email) do
+        :throttled -> "?throttled=1"
+        :sent -> ""
+      end
+
+    marker =
+      ConfirmCode.marker(credential.id, email,
+        remember: remember?,
+        return_to: return_to,
+        fingerprint: Confirm.password_fingerprint(credential.password_hash)
+      )
+
+    conn
+    |> ConfirmCode.start(marker)
+    |> redirect(to: ConfirmCode.code_path(conn) <> flag)
   end
 
   @doc """
@@ -443,6 +558,14 @@ defmodule Samen.Web.Auth.SessionController do
   # no-2FA password path and the post-2FA-verify path, so the cookie-writing
   # + fixation-defense discipline is identical either way.
   defp finish_login(conn, mount, credential_id, remember?, return_to) do
+    # The structural rule: whatever path reached here, a credential that needs its address confirmed starts no session.
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
+      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, remember?, return_to)
+      _ -> redirect(conn, to: login_path(conn))
+    end
+  end
+
+  defp start_session(conn, mount, credential_id, remember?, return_to) do
     case SessionCreate.create(session_create_mods(mount), credential_id,
            device_label: device_label(conn)
          ) do
@@ -604,19 +727,7 @@ defmodule Samen.Web.Auth.SessionController do
   # here: consuming happens only AFTER the code verifies (see `verify_totp/2`'s
   # moduledoc — a wrong guess must not burn the token).
   defp peek_pending(mount, digest) do
-    now = DateTime.utc_now()
-
-    Mount.resource(mount, AuthToken)
-    |> Ash.Query.filter(
-      token_digest == ^digest and context == :totp_pending and is_nil(consumed_at) and
-        expires_at > ^now
-    )
-    |> Ash.Query.select([:id, :credential_id])
-    |> Ash.Query.limit(1)
-    # authz-scope: pre-auth 2FA pending-token peek keyed on the unique token digest (<=1 row);
-    # the second factor is not verified yet — no actor exists
-    |> Ash.read!(authorize?: false)
-    |> case do
+    case TokenConsume.live_rows(Mount.resource(mount, AuthToken), :totp_pending, {:digest, digest}) do
       [%{credential_id: credential_id}] -> {:ok, credential_id}
       _ -> :error
     end

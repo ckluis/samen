@@ -95,19 +95,34 @@ defmodule Samen.Web.Auth.OidcController do
   defp finish_or_step_up(conn, credential_id) do
     mount = conn.private.samen_mount
 
-    if TotpStepUp.enrolled?(Mount.resource(mount, Credential), credential_id, mount.repo) do
-      case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
-        {:ok, conn} -> redirect(conn, to: totp_path(conn))
-        {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
-      end
-    else
-      finish_login(conn, credential_id)
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
+      %{enrolled?: true, confirmation_required?: false} -> step_up(conn, mount, credential_id)
+      %{enrolled?: true} -> unconfirmed(conn)
+      _ -> finish_login(conn, credential_id)
+    end
+  end
+
+  defp unconfirmed(conn), do: redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
+
+  defp step_up(conn, mount, credential_id) do
+    case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
+      {:ok, conn} -> redirect(conn, to: totp_path(conn))
+      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
     end
   end
 
   # The no-2FA path: mint the real `Identity.Session` and write the session
   # token on the HTTP response (unchanged from the pre-T100 direct mint).
   defp finish_login(conn, credential_id) do
+    # The structural rule, as for the password sign-in: an account with a password whose address is not confirmed
+    # (`Samen.Identity.Confirm.required?/1`) starts no session here either; it confirms through the code page.
+    case TotpStepUp.sign_in_state(Mount.resource(conn.private.samen_mount, Credential), credential_id) do
+      %{confirmation_required?: true} -> unconfirmed(conn)
+      _ -> start_session(conn, credential_id)
+    end
+  end
+
+  defp start_session(conn, credential_id) do
     case SessionCreate.create(session_create_mods(conn), credential_id, device_label: device_label(conn)) do
       {:ok, _session, raw_token} ->
         conn
@@ -229,6 +244,8 @@ defmodule Samen.Web.Auth.OidcController do
   # ADR-035 §5 A6 — an unverified IdP email that matched an existing account was
   # refused (the takeover control): a generic marker, no account-existence oracle.
   defp error_code(:email_unverified), do: "oidc_email_unverified"
+  # The IdP email names an existing account whose address is not confirmed yet: nothing was linked, no session.
+  defp error_code(:email_unconfirmed), do: "oidc_unconfirmed"
   defp error_code(_), do: "oidc_failed"
 
   defp stringify(%{} = m), do: Map.new(m, fn {k, v} -> {to_string(k), v} end)

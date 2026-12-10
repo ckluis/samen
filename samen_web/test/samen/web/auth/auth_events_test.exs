@@ -506,6 +506,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   describe "ADR-035 A10 — auth.recovery_code_used (the /2fa recovery-code login path)" do
     test "notified + audited when a recovery code completes login" do
       result = register!()
+      Samen.WebTest.SpineAccounts.confirm!(result)
       user = user_for!(result.credential.id)
       %{recovery_codes: [recovery_code | _]} = enroll!(result.credential.id)
       m = mount()
@@ -535,6 +536,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
 
     test "RED path (anti-tautology): a TOTP code (not recovery) does not emit auth.recovery_code_used" do
       result = register!()
+      Samen.WebTest.SpineAccounts.confirm!(result)
       user = user_for!(result.credential.id)
       %{secret: secret} = enroll!(result.credential.id)
       m = mount()

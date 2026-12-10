@@ -1,0 +1,19 @@
+# SABOTAGE: The confirmation code is not padded to six digits.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: six digits, leading zeros kept, from the low end to the top of the range
+diff --git a/samen_core/lib/samen/auth/token_mint.ex b/samen_core/lib/samen/auth/token_mint.ex
+index 94c12166..ac93c0b5 100644
+--- a/samen_core/lib/samen/auth/token_mint.ex
++++ b/samen_core/lib/samen/auth/token_mint.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Auth.TokenMint do
+   """
+   @spec code_from_bytes(binary()) :: {:ok, String.t()} | :reject
+   def code_from_bytes(<<n::unsigned-32>>) when n < @code_limit do
+-    {:ok, n |> rem(@code_modulus) |> Integer.to_string() |> String.pad_leading(6, "0")}
++    {:ok, n |> rem(@code_modulus) |> Integer.to_string()}
+   end
+ 
+   def code_from_bytes(<<_::unsigned-32>>), do: :reject

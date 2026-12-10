@@ -7,15 +7,15 @@ defmodule Samen.Web.Auth.RegistrationLive do
 
   Submitting the form calls `Samen.Identity.Register.register/2` — the ONE
   atomic transaction creating Org + Credential + User (PII vaulted at write) +
-  owner Membership + the `:email_verify` AuthToken. The response is the SAME
-  generic "check your inbox" copy whether the email was fresh or already
+  owner Membership + the `:email_verify` AuthToken and its six-digit code. The response is the SAME
+  redirect to the code page (`Samen.Web.Auth.ConfirmCodeLive`) whether the email was fresh or already
   registered (ADR-035 §5 A1 — no account-existence oracle); a weak password is
   the one distinguishable, non-oracle-leaking rejection (it says nothing about
   whether the account exists).
 
   The verify email (or, for an address that already has an account, the "account exists" notice) is sent
-  by `Samen.Web.Auth.AccountController.register/2` through the Delivery chokepoint. The "check your inbox"
-  state carries a form that posts to `POST /verify/resend` for a new link.
+  by `Samen.Web.Auth.AccountController.register/2` through the Delivery chokepoint. The page also serves the
+  state after `POST /verify/resend` (`?resent=1`, `?throttled=1`), with a form to ask for a new link.
 
   ## No-JS HTTP fallback (T110)
 
@@ -30,7 +30,7 @@ defmodule Samen.Web.Auth.RegistrationLive do
   on success, arms `phx-trigger-action` to fire that SAME real POST (the
   authoritative rate-limit + `Register.register/2` mutation lives in the
   controller, the ONE enforcement point a no-JS submit also hits). Status flows
-  back as NON-secret query flags (`?registered=1`, `?error=weak_password`,
+  back as NON-secret query flags (`?error=weak_password`,
   `?error=rate_limited`) read in `handle_params/3` — never a credential.
   """
   use Phoenix.LiveView
@@ -59,14 +59,6 @@ defmodule Samen.Web.Auth.RegistrationLive do
   # T110 — the controller redirects back here with a NON-secret status flag; a
   # weak-password retry is re-shown for the caller to fix (no credential is ever
   # echoed into these params).
-  defp apply_status(socket, %{"registered" => "1"}) do
-    assign(socket,
-      registered?: true,
-      error: nil,
-      flash_ok: "Check your inbox to verify your email and finish setting up your account."
-    )
-  end
-
   # `POST /verify/resend` answers every address alike, so this copy never says whether a link was sent.
   defp apply_status(socket, %{"resent" => "1"}) do
     assign(socket,

@@ -87,6 +87,7 @@ defmodule Samen.Web.Auth.LogoutCsrfTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
+    Samen.WebTest.SpineAccounts.confirm!(result)
     result
   end
 

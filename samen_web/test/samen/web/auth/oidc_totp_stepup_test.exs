@@ -336,7 +336,7 @@ defmodule Samen.Web.Auth.OidcTotpStepUpTest do
       src = File.read!("lib/samen/web/auth/oidc_controller.ex")
 
       # The account-property fork is the shared step-up seam, not a direct mint.
-      assert src =~ "TotpStepUp.enrolled?"
+      assert src =~ "TotpStepUp.sign_in_state"
       assert src =~ "TotpStepUp.challenge"
 
       # No parallel pending-token context and no second interstitial were introduced.

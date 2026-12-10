@@ -1,0 +1,19 @@
+# SABOTAGE: The erasure purge leaves the attempt counters of the person's confirmation code rows.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/identity_erasure_test.exs
+# MUST_FAIL: the compare counters of the erased account (per code row, per password, per id) are deleted
+diff --git a/samen_core/lib/samen/auth/blind_index_erasure.ex b/samen_core/lib/samen/auth/blind_index_erasure.ex
+index 18d57532..583ca53e 100644
+--- a/samen_core/lib/samen/auth/blind_index_erasure.ex
++++ b/samen_core/lib/samen/auth/blind_index_erasure.ex
+@@ -264,7 +264,7 @@ defmodule Samen.Auth.BlindIndexErasure do
+         "DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) " <>
+           "OR (#{kind} = 'credential' AND #{value} = $2) " <>
+           "OR (#{kind} = 'confirm_code_account' AND #{value} LIKE $3) " <>
+-          "OR (#{kind} = 'confirm_code' AND (#{value} = $2 OR #{value} LIKE $3))",
++          "OR (#{kind} = 'confirm_code' AND #{value} = $2 AND #{value} LIKE $3)",
+         [old_values, subject_id, subject_id <> ":%"]
+       )
+     end

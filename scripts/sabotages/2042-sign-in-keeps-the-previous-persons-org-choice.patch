@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: a person signing in on a browser that held another person's organisation choice starts in their own
 diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
-index 4f890be2..a083da89 100644
+index 32452c55..fbff9ad5 100644
 --- a/samen_web/lib/samen/web/auth.ex
 +++ b/samen_web/lib/samen/web/auth.ex
-@@ -115,7 +115,6 @@ defmodule Samen.Web.Auth do
+@@ -124,7 +124,6 @@ defmodule Samen.Web.Auth do
      # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
      # (the legacy key is read first), and another person's choice of organisation is not theirs.
      |> clear_current_user()
 -    |> delete_session(Samen.Web.CurrentOrg.session_key())
+     |> delete_session(@confirm_pending_key)
      |> put_session_token(raw_token)
    end
- 

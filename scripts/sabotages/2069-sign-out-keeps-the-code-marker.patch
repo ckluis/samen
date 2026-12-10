@@ -1,0 +1,18 @@
+# SABOTAGE: Signing out leaves the confirm-code marker in the session.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: signing out drops the marker
+diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
+index 32452c55..2ebd606e 100644
+--- a/samen_web/lib/samen/web/auth.ex
++++ b/samen_web/lib/samen/web/auth.ex
+@@ -145,7 +145,6 @@ defmodule Samen.Web.Auth do
+     |> delete_session(@session_token_key)
+     |> delete_session("live_socket_id")
+     |> delete_session(@totp_pending_key)
+-    |> delete_session(@confirm_pending_key)
+     |> clear_remember_cookie()
+   end
+ 

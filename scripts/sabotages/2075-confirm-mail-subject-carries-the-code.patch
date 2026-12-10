@@ -1,0 +1,19 @@
+# SABOTAGE: The subject of the confirmation mail carries the code.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: the resend mail carries the code and the link, and the subject has no code
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index 692d515d..5a47d6bd 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -145,7 +145,7 @@ defmodule Samen.Delivery.AuthMailer do
+         {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
+ 
+         Map.merge(base, %{
+-          subject: subject,
++          subject: subject <> " " <> (Keyword.get(opts, :code) || ""),
+           text_body: text_body,
+           html_body: html_body,
+           action_link: Rendering.auth_link(context, token, link_opts)

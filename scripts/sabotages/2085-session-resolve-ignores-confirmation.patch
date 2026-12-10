@@ -1,0 +1,20 @@
+# SABOTAGE: Session resolve opens the session of an account with a password whose address is not confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_paths_test.exs
+# MUST_FAIL: a live session row of an unconfirmed password account opens nothing; a confirmed account's opens /home
+diff --git a/samen_core/lib/samen/auth/session_resolve.ex b/samen_core/lib/samen/auth/session_resolve.ex
+index 6a156cd8..b648abb7 100644
+--- a/samen_core/lib/samen/auth/session_resolve.ex
++++ b/samen_core/lib/samen/auth/session_resolve.ex
+@@ -37,8 +37,7 @@ defmodule Samen.Auth.SessionResolve do
+ 
+     session_mod
+     |> Ash.Query.filter(
+-      token_digest == ^digest and is_nil(revoked_at) and expires_at > ^now and
+-        not exists(credential, ^Confirm.required_expr())
++      token_digest == ^digest and is_nil(revoked_at) and expires_at > ^now
+     )
+     |> Ash.Query.limit(1)
+     # authz-scope: session AUTH-STEP resolve keyed on the unique token digest — no actor exists

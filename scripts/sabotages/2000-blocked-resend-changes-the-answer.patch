@@ -4,24 +4,24 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: a blocked dispatch is reported by name and does not change the answer
-diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 2551d40c..8a048690 100644
---- a/samen_web/lib/samen/web/auth/account_controller.ex
-+++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -137,11 +137,13 @@ defmodule Samen.Web.Auth.AccountController do
+diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
+index 08a3f5ef..93beefec 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code.ex
+@@ -146,11 +146,13 @@ defmodule Samen.Web.Auth.ConfirmCode do
  
        :ok ->
-         case safely(fn -> Confirm.resend(email, resend_mods(mount)) end) do
+         case safely(fn -> Confirm.resend(email, mods(mount)) end) do
 -          {:ok, :sent} -> :ok
 -          {:error, reason} -> Failure.report_write(:verify_mail_dispatch, nil, reason)
 -        end
 +          {:ok, :sent} ->
-+            redirect(conn, to: "#{path}?resent=1")
++            :sent
  
--        redirect(conn, to: "#{path}?resent=1")
+-        :sent
 +          {:error, reason} ->
 +            Failure.report_write(:verify_mail_dispatch, nil, reason)
-+            redirect(conn, to: "#{path}?error=1")
++            :throttled
 +        end
      end
    end

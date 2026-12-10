@@ -6,7 +6,7 @@ defmodule Samen.Identity.Register do
   `Credential` (password hashed §4.4, `email_bidx` §4.1, `verified_at: nil`),
   `User` (PII vaulted at write via the existing `pii_attribute` path —
   `full_name`, `emails`; `credential_id` set), the owner `Membership`
-  (`role: :owner`), and the `:email_verify` `AuthToken`. Any failure rolls the
+  (`role: :owner`), and the `:email_verify` `AuthToken` and its six-digit `:confirm_code` row (`Samen.Identity.Confirm.mint/3`, the one confirm mint). Any failure rolls the
   WHOLE set back — no orphan orgs, no credential-less users (the atomicity
   contract T02's `registration_test.exs` proves directly).
 
@@ -53,10 +53,9 @@ defmodule Samen.Identity.Register do
   alias Samen.Auth.BlindIndex
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
+  alias Samen.Identity.Confirm
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
-
-  @email_verify_ttl_seconds 7 * 24 * 60 * 60
 
   # Fixed dummy password for the duplicate-email timing-parity hash (§below).
   # Never compared against, never stored — its only purpose is to burn the
@@ -88,8 +87,8 @@ defmodule Samen.Identity.Register do
 
   Returns:
     * `{:ok, %{status: :registered, org: org, user: user, membership: membership,
-      credential: credential, auth_token: auth_token, raw_verify_token: token}}`
-      on a fresh signup.
+      credential: credential, auth_token: auth_token, raw_verify_token: token,
+      raw_confirm_code: code}}` on a fresh signup.
     * `{:ok, %{status: :duplicate, credential_id: id}}` when the email is already registered — the
       SAME shape class (`{:ok, _}`) so a caller renders the identical generic
       "check your inbox" response either way (no account-existence oracle). `credential_id` is the
@@ -108,6 +107,9 @@ defmodule Samen.Identity.Register do
       constraint. `nil` (the default; every production caller, including
       `Samen.Web.Auth.RegistrationLive`, never sets it) runs the real path
       unmodified.
+    * `:after_precheck` — **TEST-ONLY** (a zero-arity function). Called after the address was found free and before
+      the transaction starts, so a test can hold two sign-ups for one new address at that point and prove how the
+      second one's unique violation is answered. `nil` (the default; every production caller) is a no-op.
   """
   @spec register(attrs, mods, keyword()) :: {:ok, map()} | {:error, term()}
   def register(%{} = attrs, %{} = mods, opts \\ []) do
@@ -127,6 +129,8 @@ defmodule Samen.Identity.Register do
           {:ok, %{status: :duplicate, credential_id: credential_id}}
 
         nil ->
+          # TEST-ONLY seam (see `:after_precheck` above): runs between the existence check and the write.
+          if hook = Keyword.get(opts, :after_precheck), do: hook.()
           do_register(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
       end
     end
@@ -162,7 +166,7 @@ defmodule Samen.Identity.Register do
              :ok <- maybe_inject(inject_failure_after, :user),
              {:ok, membership} <- create_owner_membership(mods, org, user),
              :ok <- maybe_inject(inject_failure_after, :membership),
-             {:ok, auth_token, raw_token} <- mint_email_verify_token(mods, credential, bidx),
+             {:ok, minted} <- Confirm.mint(mods, credential.id, bidx),
              # ADR-035 §5 A10 (T09) — `auth.signup`'s audit landing is the LAST
              # step INSIDE this same atomic transaction: a failed audit write
              # rolls the whole registration back via the SAME `{:error, reason}
@@ -175,8 +179,9 @@ defmodule Samen.Identity.Register do
             credential: credential,
             user: user,
             membership: membership,
-            auth_token: auth_token,
-            raw_verify_token: raw_token
+            auth_token: minted.link_row,
+            raw_verify_token: minted.raw_token,
+            raw_confirm_code: minted.code
           }
         else
           {:error, reason} -> mods.repo.rollback(reason)
@@ -189,9 +194,26 @@ defmodule Samen.Identity.Register do
         {:ok, registered}
 
       {:error, reason} ->
-        {:error, reason}
+        # Another sign-up for this same new address committed between the check above and this write: its row holds
+        # the address, so this one is the duplicate case (the whole transaction rolled back, no orphan rows).
+        with true <- address_taken?(reason),
+             id when is_binary(id) <- existing_credential_id(mods, bidx) do
+          Hasher.hash(@dummy_password)
+          {:ok, %{status: :duplicate, credential_id: id}}
+        else
+          _ -> {:error, reason}
+        end
     end
   end
+
+  # The error of a credential create that hit the unique index on the address blind index.
+  defp address_taken?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &address_taken?/1)
+  defp address_taken?(%{field: :email_bidx}), do: true
+
+  defp address_taken?(%{error: message}) when is_binary(message),
+    do: String.contains?(message, "email_bidx_index") and String.contains?(message, "unique_constraint")
+
+  defp address_taken?(_), do: false
 
   # ADR-035 §5 A10 (T09) — the audit HALF, atomic with the signup transaction
   # (see `do_register/4`'s `with` chain). Token-only: org id + credential id,
@@ -280,34 +302,6 @@ defmodule Samen.Identity.Register do
       authorize?: false
     )
     |> Ash.create()
-  end
-
-  # ADR-035 §4.2 mint discipline: 32 random bytes, URL-safe base64 (the RAW
-  # token — appears only in the caller's return value, never persisted); at
-  # rest ONLY the SHA-256 digest. Context :email_verify, 7-day expiry,
-  # sent_to_bidx binds the token to the address it was minted for.
-  defp mint_email_verify_token(mods, credential, bidx) do
-    raw_token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
-    digest = :crypto.hash(:sha256, raw_token) |> Base.encode16(case: :lower)
-    expires_at = DateTime.utc_now() |> DateTime.add(@email_verify_ttl_seconds, :second)
-
-    # Every AuthToken column is private (ADR-035 §4.2 — the ApiKey `token_digest`
-    # precedent) — force_change, same as create_credential/2 above.
-    result =
-      mods.auth_token
-      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
-      |> Ash.Changeset.force_change_attribute(:token_digest, digest)
-      |> Ash.Changeset.force_change_attribute(:context, :email_verify)
-      |> Ash.Changeset.force_change_attribute(:sent_to_bidx, bidx)
-      |> Ash.Changeset.force_change_attribute(:expires_at, expires_at)
-      |> Ash.Changeset.force_change_attribute(:consumed_at, nil)
-      |> Ash.create()
-
-    case result do
-      {:ok, auth_token} -> {:ok, auth_token, raw_token}
-      {:error, reason} -> {:error, reason}
-    end
   end
 
   defp user_handle(attrs) do

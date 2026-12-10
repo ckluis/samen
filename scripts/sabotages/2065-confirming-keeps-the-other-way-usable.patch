@@ -1,0 +1,20 @@
+# SABOTAGE: Confirming an address leaves its unused link and code usable.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_test.exs
+# MUST_FAIL: using the code revokes the link; the link then verifies nothing
+# MUST_FAIL: using the link revokes the code; the code then verifies nothing
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 7c666392..35570b69 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -237,7 +237,7 @@ defmodule Samen.Identity.Confirm do
+           )
+ 
+           # The link and the code the person did not use die with the confirmation.
+-          case TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:email_verify, :confirm_code]) do
++          case {:ok, 0} do
+             {:ok, _count} -> :ok
+             {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+           end
