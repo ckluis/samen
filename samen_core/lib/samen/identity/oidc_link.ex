@@ -166,35 +166,28 @@ defmodule Samen.Identity.OidcLink do
   """
   @spec remove_identities(map(), String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
   def remove_identities(%{user_identity: user_identity} = mods, credential_id) when is_binary(credential_id) do
-    # authz-scope: per-credential read keyed on the credential whose address was just proved
-    rows = user_identity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    digests = Samen.Auth.SessionRevoke.live_token_digests(mods.session, credential_id)
 
-    case rows do
-      [] ->
+    result =
+      user_identity
+      |> Ash.Query.filter(credential_id == ^credential_id)
+      |> Ash.bulk_destroy(:destroy, %{}, authorize?: false, return_records?: true, return_errors?: true, strategy: :stream)
+
+    case result do
+      %Ash.BulkResult{status: :success, records: records} when records in [nil, []] ->
         {:ok, 0}
 
-      rows ->
-        digests = Samen.Auth.SessionRevoke.live_token_digests(mods.session, credential_id)
+      %Ash.BulkResult{status: :success, records: records} ->
+        :ok = Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id)
+        Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
+        {:ok, length(records)}
 
-        with :ok <- destroy_all(rows),
-             :ok <- Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id) do
-          Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
-          {:ok, length(rows)}
-        end
+      %Ash.BulkResult{errors: errors} ->
+        {:error, errors}
     end
   end
 
   def remove_identities(_mods, _credential_id), do: {:ok, 0}
-
-  defp destroy_all(rows) do
-    Enum.reduce_while(rows, :ok, fn row, :ok ->
-      case Ash.destroy(row, authorize?: false) do
-        :ok -> {:cont, :ok}
-        {:ok, _} -> {:cont, :ok}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
-    end)
-  end
 
   # -- lookups -----------------------------------------------------------------
 

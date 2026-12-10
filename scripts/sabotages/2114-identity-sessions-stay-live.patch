@@ -6,15 +6,14 @@
 # MUST_FAIL: the confirm code removes the identity and revokes its sessions
 # MUST_FAIL: the confirm link page removes the identity and revokes its sessions
 diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
-index 9630c41d..767dcd88 100644
 --- a/samen_core/lib/samen/identity/oidc_link.ex
 +++ b/samen_core/lib/samen/identity/oidc_link.ex
-@@ -177,7 +177,7 @@ defmodule Samen.Identity.OidcLink do
-         digests = Samen.Auth.SessionRevoke.live_token_digests(mods.session, credential_id)
+@@ -178,7 +178,7 @@
+         {:ok, 0}
  
-         with :ok <- destroy_all(rows),
--             :ok <- Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id) do
-+             :ok <- :ok do
-           Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
-           {:ok, length(rows)}
-         end
+       %Ash.BulkResult{status: :success, records: records} ->
+-        :ok = Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id)
++        :ok
+         Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
+         {:ok, length(records)}
+ 
