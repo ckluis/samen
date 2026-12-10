@@ -4,16 +4,16 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: is a new one: a session token the client brought is gone
-diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
-index 3490d4f2..9a290a6c 100644
---- a/samen_web/lib/samen/web/auth/session_controller.ex
-+++ b/samen_web/lib/samen/web/auth/session_controller.ex
-@@ -470,7 +470,7 @@ defmodule Samen.Web.Auth.SessionController do
-         # ...and so must another person's choice of organisation (the switcher's session key): the person who signs
-         # in starts in their own organisation.
-         |> delete_session(Samen.Web.CurrentOrg.session_key())
--        |> Auth.put_session_token(raw_token)
-+        |> Auth.put_session_token(get_session(conn, Auth.session_token_key()) || raw_token)
-         |> maybe_remember(remember?, raw_token)
-         |> Auth.clear_totp_pending_token()
-         |> delete_session(@pending_remember_key)
+diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
+index 4f890be2..7823ae20 100644
+--- a/samen_web/lib/samen/web/auth.ex
++++ b/samen_web/lib/samen/web/auth.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Web.Auth do
+     # (the legacy key is read first), and another person's choice of organisation is not theirs.
+     |> clear_current_user()
+     |> delete_session(Samen.Web.CurrentOrg.session_key())
+-    |> put_session_token(raw_token)
++    |> put_session_token(Plug.Conn.get_session(conn, @session_token_key) || raw_token)
+   end
+ 
+   @doc """

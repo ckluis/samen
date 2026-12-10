@@ -4,15 +4,15 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/home_landing_test.exs
 # MUST_FAIL: a person signing in on a browser that held another person's organisation choice starts in their own
-diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
-index 3490d4f2..51625a5d 100644
---- a/samen_web/lib/samen/web/auth/session_controller.ex
-+++ b/samen_web/lib/samen/web/auth/session_controller.ex
-@@ -469,7 +469,6 @@ defmodule Samen.Web.Auth.SessionController do
-         |> Auth.clear_current_user()
-         # ...and so must another person's choice of organisation (the switcher's session key): the person who signs
-         # in starts in their own organisation.
--        |> delete_session(Samen.Web.CurrentOrg.session_key())
-         |> Auth.put_session_token(raw_token)
-         |> maybe_remember(remember?, raw_token)
-         |> Auth.clear_totp_pending_token()
+diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
+index 4f890be2..a083da89 100644
+--- a/samen_web/lib/samen/web/auth.ex
++++ b/samen_web/lib/samen/web/auth.ex
+@@ -115,7 +115,6 @@ defmodule Samen.Web.Auth do
+     # A new sign-in IS the person now: a legacy `samen_current_user` left by a previous sign-in must not outrank it
+     # (the legacy key is read first), and another person's choice of organisation is not theirs.
+     |> clear_current_user()
+-    |> delete_session(Samen.Web.CurrentOrg.session_key())
+     |> put_session_token(raw_token)
+   end
+ 
