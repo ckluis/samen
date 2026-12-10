@@ -54,6 +54,14 @@ defmodule Samen.Web.Auth do
   # rows exist").
   @totp_pending_key "samen_totp_pending_token"
 
+  # The SIGNED (encrypted, in generated apps) session key holding the confirm-code marker: which account the code
+  # page is about, between "this browser proved the password (or created the account)" and "the code was entered".
+  # Like the key above it authenticates no one; `Samen.Web.Auth.ConfirmCode` owns its shape.
+  @confirm_pending_key "samen_confirm_pending"
+
+  @doc "The session key holding the confirm-code marker (`Samen.Web.Auth.ConfirmCode`)."
+  def confirm_pending_key, do: @confirm_pending_key
+
   @doc "The session key naming the authenticated principal (aligned with the settings surface)."
   def session_user_key, do: @session_user_key
 
@@ -104,7 +112,8 @@ defmodule Samen.Web.Auth do
 
   @doc """
   Start a fresh signed-in session for the person whose session token is `raw_token`: renew the session, drop what an
-  earlier person left in it (the legacy BYO-auth user key and the workspace switcher's choice of organisation), and
+  earlier person left in it (the legacy BYO-auth user key, the workspace switcher's choice of organisation and the
+  confirm-code marker), and
   write the new token. Every framework sign-in (password, 2FA, OIDC) starts its session here, so what a sign-in
   clears is listed once.
   """
@@ -116,6 +125,7 @@ defmodule Samen.Web.Auth do
     # (the legacy key is read first), and another person's choice of organisation is not theirs.
     |> clear_current_user()
     |> delete_session(Samen.Web.CurrentOrg.session_key())
+    |> delete_session(@confirm_pending_key)
     |> put_session_token(raw_token)
   end
 
@@ -135,6 +145,7 @@ defmodule Samen.Web.Auth do
     |> delete_session(@session_token_key)
     |> delete_session("live_socket_id")
     |> delete_session(@totp_pending_key)
+    |> delete_session(@confirm_pending_key)
     |> clear_remember_cookie()
   end
 

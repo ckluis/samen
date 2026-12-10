@@ -71,6 +71,8 @@ defmodule Samen.Delivery.AuthMailer do
       `/verify|/reset|/invite` link) via `Samen.Delivery.Rendering.auth_content/3`
       and threads it onto the send config. When absent, the send carries no
       rendered content (bare token-only envelope) — never a crash.
+    * `:code` — for `:email_verify`, the six-digit confirmation code minted with the link; the mail leads with it
+      (`Samen.Delivery.Rendering.auth_content/3`). It is rendered into the transient content only, like the token.
     * `:base_url` — optional link prefix (falls back to
       `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, then a
       site-relative path).
@@ -140,7 +142,7 @@ defmodule Samen.Delivery.AuthMailer do
     case Keyword.get(opts, :raw_token) do
       token when is_binary(token) ->
         link_opts = [base_url: base_url(opts)]
-        {subject, text_body, html_body} = Rendering.auth_content(context, token, link_opts)
+        {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
 
         Map.merge(base, %{
           subject: subject,

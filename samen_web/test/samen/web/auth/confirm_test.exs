@@ -227,7 +227,8 @@ defmodule Samen.Web.Auth.ConfirmTest do
       before = Ash.count!(AuthToken, authorize?: false)
 
       assert {:ok, :sent} = Confirm.resend(result.email, confirm_mods())
-      assert Ash.count!(AuthToken, authorize?: false) == before + 1
+      # the link token and the six-digit code row
+      assert Ash.count!(AuthToken, authorize?: false) == before + 2
     end
 
     test "a non-existent email ALSO gets {:ok, :sent} — no account-existence oracle" do

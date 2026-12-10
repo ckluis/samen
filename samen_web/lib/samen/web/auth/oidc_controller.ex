@@ -95,13 +95,19 @@ defmodule Samen.Web.Auth.OidcController do
   defp finish_or_step_up(conn, credential_id) do
     mount = conn.private.samen_mount
 
-    if TotpStepUp.enrolled?(Mount.resource(mount, Credential), credential_id, mount.repo) do
-      case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
-        {:ok, conn} -> redirect(conn, to: totp_path(conn))
-        {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
-      end
-    else
-      finish_login(conn, credential_id)
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
+      # No app access before the address is confirmed, whichever way the person arrives: an unconfirmed credential
+      # gets no session here either (it confirms with the code or the link, then signs in).
+      %{confirmed?: true, enrolled?: true} -> step_up(conn, mount, credential_id)
+      %{confirmed?: true} -> finish_login(conn, credential_id)
+      _ -> redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
+    end
+  end
+
+  defp step_up(conn, mount, credential_id) do
+    case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
+      {:ok, conn} -> redirect(conn, to: totp_path(conn))
+      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
     end
   end
 
@@ -229,6 +235,8 @@ defmodule Samen.Web.Auth.OidcController do
   # ADR-035 §5 A6 — an unverified IdP email that matched an existing account was
   # refused (the takeover control): a generic marker, no account-existence oracle.
   defp error_code(:email_unverified), do: "oidc_email_unverified"
+  # The IdP email names an existing account whose address is not confirmed yet: nothing was linked, no session.
+  defp error_code(:email_unconfirmed), do: "oidc_unconfirmed"
   defp error_code(_), do: "oidc_failed"
 
   defp stringify(%{} = m), do: Map.new(m, fn {k, v} -> {to_string(k), v} end)

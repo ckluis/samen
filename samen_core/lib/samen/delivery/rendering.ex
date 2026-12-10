@@ -171,6 +171,9 @@ defmodule Samen.Delivery.Rendering do
   carrying the actionable link to the correct T110 route (`/verify/:token`,
   `/reset/:token`, `/invite/:token`) (F1, T111).
 
+  An `:email_verify` mail may carry a six-digit confirmation code (`:code`): the code comes first, in plain text,
+  with how long it is valid, and the link below it is the other way to confirm. The subject never contains it.
+
   The raw token rides IN the URL path (that is how it arrives at the browser
   route — the objection is a credential/password appearing in a URL, never a
   bearer token that IS the URL's subject). The link is escaped through
@@ -188,10 +191,10 @@ defmodule Samen.Delivery.Rendering do
     base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
     link = "#{base_url}/#{Map.fetch!(@auth_link_segments, context)}/#{raw_token}"
     {subject, intro, cta} = auth_copy(context)
+    code = auth_code(opts)
 
     text_body =
-      intro <>
-        "\n\n" <>
+      code_text(code, intro) <>
         cta <>
         ":\n" <>
         link <>
@@ -199,7 +202,7 @@ defmodule Samen.Delivery.Rendering do
         "If you did not request this, you can safely ignore this email.\n"
 
     html_body =
-      "<p>#{intro}</p>" <>
+      code_html(code, intro) <>
         "<p><a href=\"#{html_safe(link)}\">#{cta}</a></p>" <>
         "<p>If the button above does not work, copy and paste this link into your " <>
         "browser:<br>#{html_safe(link)}</p>" <>
@@ -255,6 +258,31 @@ defmodule Samen.Delivery.Rendering do
     {"#{base_url}#{Keyword.get(opts, :sign_in_path, "/login")}",
      "#{base_url}#{Keyword.get(opts, :reset_path, "/reset")}"}
   end
+
+  # The six digits a confirmation mail leads with (a `:code` option holding exactly six digits; anything else is no
+  # code and the mail is the link-only mail).
+  defp auth_code(opts) do
+    case Keyword.get(opts, :code) do
+      code when is_binary(code) -> if Regex.match?(~r/\A[0-9]{6}\z/, code), do: code
+      _ -> nil
+    end
+  end
+
+  defp code_text(nil, intro), do: intro <> "\n\n"
+
+  defp code_text(code, intro),
+    do:
+      "Your confirmation code is #{code}\n\nThe code is valid for #{code_minutes()} minutes.\n\n" <>
+        intro <> "\n\nYou can also confirm with the link below, on any device.\n\n"
+
+  defp code_html(nil, intro), do: "<p>#{intro}</p>"
+
+  defp code_html(code, intro),
+    do:
+      "<p>Your confirmation code is <strong>#{code}</strong></p>" <>
+        "<p>The code is valid for #{code_minutes()} minutes.</p><p>#{intro} You can also confirm with the link below, on any device.</p>"
+
+  defp code_minutes, do: div(Samen.Identity.Confirm.code_ttl_seconds(), 60)
 
   defp auth_copy(:email_verify),
     do:

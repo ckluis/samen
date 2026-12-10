@@ -131,7 +131,7 @@ defmodule Samen.Web.Auth.AccountControllerTest do
   # ===========================================================================
 
   describe "AccountController.register/2 (POST /signup)" do
-    test "creates the org+user and redirects with ?registered=1 — the password NEVER in the URL" do
+    test "creates the org+user and redirects to the code page — the password NEVER in the URL" do
       name = "URL Leak Guard #{System.unique_integer([:positive])}"
 
       params = %{
@@ -146,7 +146,7 @@ defmodule Samen.Web.Auth.AccountControllerTest do
         arc_conn(:post, "/signup", %{samen_mount: mount(), samen_signup_path: "/signup"})
         |> AccountController.register(%{"registration" => params})
 
-      assert location(conn) == "/signup?registered=1"
+      assert location(conn) == "/verify/code"
       # THE INVARIANT: the plaintext password is nowhere in the redirect target.
       refute location(conn) =~ @strong_password
       refute location(conn) =~ "password"
@@ -154,7 +154,7 @@ defmodule Samen.Web.Auth.AccountControllerTest do
       assert [_org] = find_org(name)
     end
 
-    test "a duplicate email is the SAME ?registered=1 outcome (no account-existence oracle)" do
+    test "a duplicate email is the SAME redirect to the code page (no account-existence oracle)" do
       existing = register!()
 
       params = %{
@@ -167,7 +167,7 @@ defmodule Samen.Web.Auth.AccountControllerTest do
         arc_conn(:post, "/signup", %{samen_mount: mount(), samen_signup_path: "/signup"})
         |> AccountController.register(%{"registration" => params})
 
-      assert location(conn) == "/signup?registered=1"
+      assert location(conn) == "/verify/code"
     end
 
     test "a weak password redirects with ?error=weak_password and creates NOTHING" do

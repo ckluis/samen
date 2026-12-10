@@ -13,6 +13,16 @@ defmodule Samen.Identity.Confirm do
   best-effort (see `Notify`'s moduledoc: a notify failure never unwinds the
   verify).
 
+  ## The code and the link
+
+  One mint (`mint/3`, used by sign-up and by `resend/2`) makes both ways to confirm: the `:email_verify` link token
+  and a six-digit `:confirm_code` row, stored as the digest of the credential id together with the code
+  (`Samen.Auth.TokenMint.code_digest/2`). `consume_code/3` takes the code: it reads THIS credential's live code
+  rows (never a lookup by digest alone), counts the attempt against the row in the durable
+  `Samen.Identity.LoginFailure` counter (one atomic upsert per attempt; the 5th wrong attempt revokes the row), then
+  compares the digests in constant time. The code and the link end in the same `mark_verified/2`, which makes
+  whatever the person did not use unusable.
+
   ## `mods[:user]` — OPTIONAL (A10 notify seam)
 
   `mods.user` is not required by `consume/2`'s core contract (every caller
@@ -28,19 +38,45 @@ defmodule Samen.Identity.Confirm do
   alias Samen.Auth.TokenConsume
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
+  alias Samen.Identity.LoginFailure
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
   require Ash.Query
 
   @email_verify_ttl_seconds 7 * 24 * 60 * 60
+  @code_ttl_seconds 15 * 60
+  @max_code_attempts 5
 
   @type mods :: %{
           required(:credential) => module(),
           required(:auth_token) => module(),
           required(:repo) => module(),
-          optional(:user) => module()
+          optional(:user) => module(),
+          optional(:login_failure) => module()
         }
+
+  @doc "How long a confirmation code stays usable, in seconds."
+  @spec code_ttl_seconds() :: pos_integer()
+  def code_ttl_seconds, do: @code_ttl_seconds
+
+  @doc "How many attempts one confirmation code row takes before it is revoked."
+  @spec max_code_attempts() :: pos_integer()
+  def max_code_attempts, do: @max_code_attempts
+
+  @doc """
+  The one confirm mint: the `:email_verify` link token and the `:confirm_code` row of `credential_id`, bound to the
+  address blind index `bidx`. Returns `{:ok, %{link_row:, raw_token:, code_row:, code:}}`; the raw token and the code
+  exist only in this return value (and the mail the caller builds from it). Sign-up calls it inside its transaction.
+  """
+  @spec mint(mods, String.t(), String.t() | nil) :: {:ok, map()} | {:error, term()}
+  def mint(%{} = mods, credential_id, bidx) when is_binary(credential_id) do
+    with {:ok, link_row, raw_token} <-
+           TokenMint.mint(mods.auth_token, credential_id, :email_verify, bidx, @email_verify_ttl_seconds),
+         {:ok, code_row, code} <- TokenMint.mint_code(mods.auth_token, credential_id, bidx, @code_ttl_seconds) do
+      {:ok, %{link_row: link_row, raw_token: raw_token, code_row: code_row, code: code}}
+    end
+  end
 
   @doc """
   Mint + dispatch a fresh `:email_verify` token for `email`. Uniform response
@@ -80,7 +116,65 @@ defmodule Samen.Identity.Confirm do
     end
   end
 
+  @doc """
+  Consume the six-digit code a person typed for `credential_id`: `{:ok, credential}` when it is the right code of one
+  of the credential's live code rows, after counting the attempt (see the moduledoc).
+
+    * `{:error, :invalid_code}` — the code was compared and is wrong;
+    * `{:error, :locked}` — nothing was compared: the credential has no live code row (none minted, used, revoked or
+      expired) or every live row has used its attempts.
+
+  `mods` needs `:login_failure` (the host's `Identity.LoginFailure`) as well as `:credential`/`:auth_token`. An id that
+  names no credential gets the same lookup, count and compare as a real one and never verifies.
+  """
+  @spec consume_code(String.t(), String.t(), map()) :: {:ok, term()} | {:error, :invalid_code | :locked}
+  def consume_code(credential_id, code, %{login_failure: login_failure} = mods)
+      when is_binary(credential_id) and is_binary(code) do
+    candidate = TokenMint.code_digest(credential_id, normalize_code(code))
+
+    case live_code_rows(mods, credential_id) do
+      [] ->
+        _ = LoginFailure.bump!(login_failure, :confirm_code, credential_id, @code_ttl_seconds)
+        _ = :crypto.hash_equals(candidate, candidate)
+        {:error, :locked}
+
+      rows ->
+        check_rows(rows, candidate, mods, {:error, :locked})
+    end
+  end
+
   # -- private -----------------------------------------------------------------
+
+  # Whitespace a person may type around or inside the digits is dropped; anything but six digits cannot be a code,
+  # and is compared (and counted) as the same wrong answer.
+  defp normalize_code(code) do
+    squeezed = String.replace(code, ~r/\s+/u, "")
+    if Regex.match?(~r/\A[0-9]{6}\z/, squeezed), do: squeezed, else: "not-a-code"
+  end
+
+  defp live_code_rows(mods, credential_id),
+    do: TokenConsume.live_rows(mods.auth_token, :confirm_code, {:credential, credential_id})
+
+  defp check_rows([], _candidate, _mods, result), do: result
+
+  defp check_rows([row | rest], candidate, mods, result) do
+    count = LoginFailure.bump!(mods.login_failure, :confirm_code, row.id, @code_ttl_seconds)
+
+    cond do
+      count > @max_code_attempts ->
+        check_rows(rest, candidate, mods, result)
+
+      :crypto.hash_equals(row.token_digest, candidate) ->
+        case TokenConsume.consume_once(mods.auth_token, row.token_digest, :confirm_code) do
+          {:ok, auth_token} -> mark_verified(mods, auth_token)
+          :error -> check_rows(rest, candidate, mods, {:error, :invalid_code})
+        end
+
+      true ->
+        if count >= @max_code_attempts, do: TokenConsume.consume_once(mods.auth_token, row.token_digest, :confirm_code)
+        check_rows(rest, candidate, mods, {:error, :invalid_code})
+    end
+  end
 
   defp find_unverified_credential(mods, bidx) do
     mods.credential
@@ -93,21 +187,25 @@ defmodule Samen.Identity.Confirm do
   end
 
   defp mint_and_dispatch(mods, credential, bidx) do
-    with {:ok, auth_token, raw_token} <-
-           TokenMint.mint(mods.auth_token, credential.id, :email_verify, bidx, @email_verify_ttl_seconds) do
-      # The raw token is threaded into `AuthMailer.dispatch/2`, which renders it
-      # into the email body's `/verify/:token` link (F1/T111) — it is never
-      # logged nor returned from this function (`resend/2`'s public contract is
-      # the uniform `{:ok, :sent}`; the token exists only on this stack and in
-      # the transient, non-persisted delivery content AuthMailer builds).
-      case AuthMailer.dispatch(:email_verify, credential_id: credential.id, raw_token: raw_token) do
+    with {:ok, minted} <- mint(mods, credential.id, bidx) do
+      # The raw token and the code are threaded into `AuthMailer.dispatch/2`, which renders them into the email body
+      # (the code, and the `/verify/:token` link) — neither is logged nor returned from this function (`resend/2`'s
+      # public contract is the uniform `{:ok, :sent}`; they exist only on this stack and in the transient,
+      # non-persisted delivery content AuthMailer builds).
+      case AuthMailer.dispatch(:email_verify,
+             credential_id: credential.id,
+             raw_token: minted.raw_token,
+             code: minted.code
+           ) do
         {:ok, _receipt} ->
-          # Only a link that was SENT replaces the earlier ones, and only the tokens minted in an earlier second: a
+          # Only a pair that was SENT replaces the earlier ones, and only the rows minted in an earlier second: a
           # blocked or failed dispatch revokes nothing, and two resends that interleave leave the most recently
-          # minted link working.
-          case TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, auth_token) do
-            {:ok, _count} -> :ok
-            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+          # minted pair working.
+          for {context, row} <- [email_verify: minted.link_row, confirm_code: minted.code_row] do
+            case TokenConsume.revoke_unused(mods.auth_token, credential.id, context, row) do
+              {:ok, _count} -> :ok
+              {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+            end
           end
 
           {:ok, :sent}
@@ -137,6 +235,12 @@ defmodule Samen.Identity.Confirm do
             subject_id: credential.id,
             actor_id: credential.id
           )
+
+          # The link and the code the person did not use die with the confirmation.
+          case TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:email_verify, :confirm_code]) do
+            {:ok, _count} -> :ok
+            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+          end
 
           notify_verified(mods, credential.id)
 

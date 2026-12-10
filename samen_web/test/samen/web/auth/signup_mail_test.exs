@@ -193,7 +193,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
       email = unique_email()
       conn = signup(email)
 
-      assert location(conn) == "/signup?registered=1"
+      assert location(conn) == "/verify/code"
       credential = credential_for(email)
       assert credential.verified_at == nil
 

@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a new person confirms the email by a six-digit code before the first sign-in
+
+After `POST /signup` the browser goes to `GET /verify/code`, a server-rendered page (plain forms, CSRF tokens, no JavaScript needed) that says "We sent a code to" the address typed in that session, takes the code
+(`inputmode="numeric"`, `autocomplete="one-time-code"`), and offers "Send a new code" and "Use a different email". The one mail carries the code and the `/verify/<token>` link, and says the code is valid for 15 minutes; its subject does not
+contain the code. Sign-up, sign-in and the new-code button give the same answer for a new address, a confirmed account and an unconfirmed account that already existed: the page, its status codes, redirects, wording and the
+5-attempt cap are the same, and only the credential a sign-up created gets a marker in the session that can verify. The code is six decimal digits from the system's cryptographic random source (every code equally likely),
+minted with the link by `Samen.Identity.Confirm.mint/3` and stored only as the SHA-256 digest of the credential id and the code. A code lives 15 minutes and takes at most 5 attempts per row, counted atomically in the durable
+`Identity.LoginFailure` table keyed by the code row's id (no schema change); the 5th wrong attempt revokes the row. Using the code or the link ends the other; a new code or link ends the earlier ones.
+A right code signs the person in through the same step a right password takes (two-factor step-up, landing path, remember-me); the link opened on another device confirms and signs in nobody. An account whose address is not
+confirmed has no session: its right password sends the person to the code page and mails a new code, and an OIDC sign-in of such an account starts no session and links no identity to it. A wrong password answers the
+same for every account state. Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B14.
+
 ### Security: phoenix_live_view 1.2.16
 
 Every lockfile that locks `phoenix_live_view` moves it from 1.2.15 to 1.2.16, the release that carries the fix for EEF-CVE-2026-144442. No other

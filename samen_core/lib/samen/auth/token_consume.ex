@@ -71,6 +71,49 @@ defmodule Samen.Auth.TokenConsume do
     end
   end
 
+  @doc """
+  The unused, unexpired `context` tokens (`:id`, `:credential_id`, `:token_digest` selected) that `where` names,
+  WITHOUT consuming any: `{:digest, digest}` the one token with that digest, or `{:credential, credential_id}` that
+  credential's own tokens. A read for a caller that must check something before it consumes (a second factor, a
+  code), so a wrong guess burns nothing.
+  """
+  @spec live_rows(module(), atom(), {:digest, String.t()} | {:credential, String.t()}) :: [map()]
+  def live_rows(auth_token_mod, context, where) when is_atom(context) do
+    now = DateTime.utc_now()
+
+    query =
+      case where do
+        {:digest, digest} ->
+          Ash.Query.filter(auth_token_mod, token_digest == ^digest and context == ^context and is_nil(consumed_at) and expires_at > ^now)
+
+        {:credential, credential_id} ->
+          Ash.Query.filter(auth_token_mod, credential_id == ^credential_id and context == ^context and is_nil(consumed_at) and expires_at > ^now)
+      end
+
+    query
+    |> Ash.Query.select([:id, :credential_id, :token_digest])
+    # authz-scope: pre-auth peek at the live tokens of ONE token digest or ONE credential (the second factor or the
+    # code is not verified yet, so no actor exists); nothing is consumed
+    |> Ash.read!(authorize?: false)
+  end
+
+  @doc """
+  Make every unused, unexpired token of `credential_id` in any of `contexts` unusable, whenever it was minted. The
+  same atomic `:consume` statement as `consume_once/3`. Used when a credential is confirmed: the link and the code
+  that were not used die with it. Returns `{:ok, count}` or `{:error, reason}`.
+  """
+  @spec revoke_all_unused(module(), String.t(), [atom()]) :: {:ok, non_neg_integer()} | {:error, term()}
+  def revoke_all_unused(auth_token_mod, credential_id, contexts)
+      when is_binary(credential_id) and is_list(contexts) do
+    now = DateTime.utc_now()
+
+    auth_token_mod
+    |> Ash.Query.filter(
+      credential_id == ^credential_id and context in ^contexts and is_nil(consumed_at) and expires_at > ^now
+    )
+    |> bulk_revoke(now)
+  end
+
   # The mint time is read from the row (the record a create returns need not carry it).
   defp minted_at(auth_token_mod, id) do
     auth_token_mod
@@ -87,13 +130,18 @@ defmodule Samen.Auth.TokenConsume do
   defp revoke_before(auth_token_mod, credential_id, context, minted_at) do
     now = DateTime.utc_now()
 
+    auth_token_mod
+    |> Ash.Query.filter(
+      credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
+        is_nil(consumed_at) and expires_at > ^now
+    )
+    |> bulk_revoke(now)
+  end
+
+  # The one atomic `:consume` statement over an already-narrowed query, for every revoke.
+  defp bulk_revoke(query, now) do
     result =
-      auth_token_mod
-      |> Ash.Query.filter(
-        credential_id == ^credential_id and context == ^context and inserted_at < ^minted_at and
-          is_nil(consumed_at) and expires_at > ^now
-      )
-      |> Ash.bulk_update(:consume, %{consumed_at: now},
+      Ash.bulk_update(query, :consume, %{consumed_at: now},
         authorize?: false,
         strategy: [:atomic],
         return_records?: true,

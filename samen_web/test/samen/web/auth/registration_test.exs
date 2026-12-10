@@ -172,7 +172,8 @@ defmodule Samen.Web.Auth.RegistrationTest do
       assert after_counts.credential == before.credential + 1
       assert after_counts.user == before.user + 1
       assert after_counts.membership == before.membership + 1
-      assert after_counts.auth_token == before.auth_token + 1
+      # the verify link and the six-digit code
+      assert after_counts.auth_token == before.auth_token + 2
       assert find_org_by_name(attrs.org_name) != []
     end
   end

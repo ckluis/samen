@@ -155,14 +155,6 @@ defmodule Samen.Web.TenantRoleSettingsTest do
       assert socket.assigns.invited_raw_token == nil
     end
 
-    # the inviter's account is a verified one (the invite's capability gate): confirm the owner's address
-    {:ok, _} =
-      Samen.Identity.Confirm.consume(ctx.owner.raw_verify_token, %{
-        credential: Samen.WebTest.Operator.Credential,
-        auth_token: Samen.WebTest.Operator.AuthToken,
-        repo: Samen.WebTest.Repo
-      })
-
     admin = page(H.log_in(ctx.owner), InvitationsLive, path, ctx.org_id)
     assert html(InvitationsLive, admin) =~ ~s(id="invite-form")
     admin = H.event(InvitationsLive, "invite", params, admin)
@@ -170,13 +162,6 @@ defmodule Samen.Web.TenantRoleSettingsTest do
   end
 
   test "invitations: an invite acts as the person the role was resolved for, not as a stale session user id", ctx do
-    {:ok, _} =
-      Samen.Identity.Confirm.consume(ctx.owner.raw_verify_token, %{
-        credential: Samen.WebTest.Operator.Credential,
-        auth_token: Samen.WebTest.Operator.AuthToken,
-        repo: Samen.WebTest.Repo
-      })
-
     params = %{"invitation" => %{"email" => "stale-id-#{System.unique_integer([:positive])}@example.test", "role" => "member"}}
     owner = page(H.log_in(ctx.owner), InvitationsLive, "/settings/invitations", ctx.org_id)
     assert owner.assigns.acting_scope.actor.id == owner.assigns.user_id, "the page starts out consistent"
