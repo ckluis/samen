@@ -354,6 +354,36 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:error, :recipient_unresolved} = AuthMailer.dispatch(:email_verify, credential_id: account.credential.id, raw_token: "t", code: "111111")
     end
 
+    test "a send the provider refuses leaves one warning with the context, the subject id and the reason's tag, never its text" do
+      defmodule RefusingProvider do
+        use Samen.Delivery.Provider
+        @impl true
+        def configured?(_), do: true
+        @impl true
+        def deliver(message, config) do
+          {:ok, address} = config.resolve_recipient.(message)
+          {:error, {:rejected, 422, "provider says no to #{address} for #{config.text_body}"}}
+        end
+      end
+
+      account = SpineAccounts.register!()
+      use_provider!({RefusingProvider, %{}})
+      token = "REFUSEDTOKEN" <> String.duplicate("q", 12)
+
+      log =
+        capture_log(fn ->
+          assert {:error, {:rejected, 422, _}} =
+                   AuthMailer.dispatch(:email_verify, credential_id: account.credential.id, raw_token: token, code: "246810", mods: mods())
+        end)
+
+      warnings = log |> String.split("\n") |> Enum.filter(&(&1 =~ "[AuthMailer]" and &1 =~ "FAILED"))
+      assert [line] = Enum.uniq(warnings)
+      assert line =~ "context=email_verify"
+      assert line =~ "subscriber_id=#{account.credential.id}"
+      assert line =~ "reason=rejected"
+      for secret <- [account.email, token, "246810", "provider says no"], do: refute(log =~ secret)
+    end
+
     test "no outcome logs an address, a token or a code" do
       defmodule MixedOutcomes do
         use Samen.Delivery.Provider

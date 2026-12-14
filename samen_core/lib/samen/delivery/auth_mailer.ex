@@ -135,10 +135,24 @@ defmodule Samen.Delivery.AuthMailer do
 
         err
 
+      {:error, reason} = err ->
+        Logger.warning(
+          "[AuthMailer] auth token email FAILED at the provider " <>
+            "context=#{context} subscriber_id=#{subscriber_id} reason=#{reason_tag(reason)}"
+        )
+
+        err
+
       other ->
         other
     end
   end
+
+  # Only the name of a failure is logged: an atom, or the leading atom of a tuple. A provider's reason can hold the
+  # provider's own text (an address, a message), so the term itself is never written.
+  defp reason_tag(reason) when is_atom(reason), do: reason
+  defp reason_tag(reason) when is_tuple(reason) and tuple_size(reason) > 0 and is_atom(elem(reason, 0)), do: elem(reason, 0)
+  defp reason_tag(_reason), do: :unknown
 
   # The rendered auth-email content is the `:content` of this send (subject, both bodies, the actionable link) plus the
   # framework's recipient resolver; the chokepoint merges it onto whichever provider config the send resolved. Built
