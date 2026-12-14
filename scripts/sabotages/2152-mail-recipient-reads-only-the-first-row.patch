@@ -1,0 +1,21 @@
+# SABOTAGE: the resolver reads one User row of the credential, so the address depends on which row comes 
+#   first
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: with one of two rows edited, the registered address still resolves
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index c555eac8..a1924d73 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -69,7 +69,8 @@ defmodule Samen.Identity.MailRecipient do
+       user
+       |> Ash.Query.filter(credential_id == ^credential_id)
+       |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails])
+-      |> Ash.Query.limit(@max_users)
++      |> Ash.Query.sort(id: :asc)
++      |> Ash.Query.limit(@max_users - @max_users + 1)
+       # authz-scope: system mail recipient resolve keyed on the unique credential id (one User row per org of that
+       # credential); the address is accepted only if it matches the credential's own blind index
+       |> Ash.read!(authorize?: false)
