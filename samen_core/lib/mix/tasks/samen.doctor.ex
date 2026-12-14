@@ -145,12 +145,17 @@ defmodule Mix.Tasks.Samen.Doctor do
   defp delivery_provider_row do
     case Application.get_env(:samen_core, :delivery_provider) do
       nil ->
-        status =
-          if Application.get_env(:samen_core, :mail_declared_none) == true,
-            do: "mail: declared none",
-            else: "not configured"
+        cond do
+          Application.get_env(:samen_core, :mail_declared_none) == true ->
+            %{plane: "delivery_provider", adapter: "(none)", status: "mail: declared none"}
 
-        %{plane: "delivery_provider", adapter: "(none)", status: status}
+          # a provider the app wired through the per-worker config keeps working: the row names it
+          adapter = Samen.Delivery.Lifecycle.EmailWorker.resolve_adapter() ->
+            %{plane: "delivery_provider", adapter: inspect(adapter), status: "configured by the app (per-worker config)"}
+
+          true ->
+            %{plane: "delivery_provider", adapter: "(none)", status: "not configured"}
+        end
 
       {module, config} when is_atom(module) and is_map(config) ->
         status = delivery_configured_status(module, config)

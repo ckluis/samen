@@ -189,6 +189,31 @@ defmodule SamenCore.DoctorTaskTest do
       assert row.status == "not configured"
     end
 
+    test "a provider the app wired through the per-worker config is named, as configured by the app" do
+      Application.delete_env(:samen_core, :delivery_provider)
+      prev = Application.get_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker)
+      prev_none = Application.get_env(:samen_core, :mail_declared_none)
+
+      on_exit(fn ->
+        if prev == nil, do: Application.delete_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker), else: Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, prev)
+        if prev_none == nil, do: Application.delete_env(:samen_core, :mail_declared_none), else: Application.put_env(:samen_core, :mail_declared_none, prev_none)
+      end)
+
+      Application.delete_env(:samen_core, :mail_declared_none)
+      Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: SpyDeliveryAdapter, adapter_config: %{})
+
+      row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
+      assert row.status == "configured by the app (per-worker config)"
+      assert row.adapter =~ "SpyDeliveryAdapter"
+    end
+
+    test "a provider selected by :delivery_provider is named by its module (the Postmark tuple of a generated app shows as its adapter)" do
+      Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{}})
+      row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
+      assert row.adapter =~ "SpyDeliveryAdapter"
+      assert row.status =~ "configured"
+    end
+
     test "a missing-creds delivery adapter is reported honestly, not as configured" do
       Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{}})
 
