@@ -14,7 +14,7 @@ index 9280ff12..734b15b3 100644
  
          case page do
            [] -> nil
--          rows -> {rows, if(length(rows) < @walk_page, do: :done, else: List.last(rows).id)}
+-          rows -> {rows, if(length(rows) < page_size, do: :done, else: List.last(rows).id)}
 +          rows -> {rows, :done}
          end
      end)

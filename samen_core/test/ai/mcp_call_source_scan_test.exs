@@ -83,8 +83,14 @@ defmodule Samen.AI.McpCallSourceScanTest do
     @repo Path.expand("../../..", __DIR__)
     @apps ~w(samen_core samen_web demo driftwood pawchart samen_anthropic)
 
-    # Does the source name the entry anywhere in its syntax tree (a call, a capture, an `apply` atom)?
+    # Does the source name the entry anywhere in its syntax tree (a call, a capture, an `apply` atom)? A syntax-tree node
+    # that is the atom `:run_ash_alone_for_test` is spelled out in the text, so a file whose text lacks the name is not parsed:
+    # parsing every lib file of six apps was this test's whole cost (~2,000 parses for the 2 files that name it).
     defp mentions?(source, file) do
+      String.contains?(source, Atom.to_string(@entry)) and parses_to_a_mention?(source, file)
+    end
+
+    defp parses_to_a_mention?(source, file) do
       {:ok, ast} = Code.string_to_quoted(source, file: file, columns: false)
       {_ast, found} = Macro.prewalk(ast, false, fn node, acc -> {node, acc or node == @entry or match?({@entry, _, _}, node)} end)
       found

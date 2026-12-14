@@ -68,10 +68,15 @@ defmodule Samen.Meta.ScriptedAsyncIsolationTest do
   # which hold COPIES of real test files) are not the test tree.
   @excluded_fragments ~w(/_build/ /deps/ /_orch/ /_orch-runs/ /spec/)
 
+  # ONE scan for both tests that read the tree (each used to parse every test file of the repo on its own).
+  setup_all do
+    %{infos: scan()}
+  end
+
   describe "Scripted's :persistent_term seam is never driven from an async: true module" do
-    test "no async: true test module references Samen.AI.Provider.Scripted (issue #13)" do
+    test "no async: true test module references Samen.AI.Provider.Scripted (issue #13)", %{infos: infos} do
       offenders =
-        scan()
+        infos
         |> Enum.filter(fn info -> info.async? and info.scripted_lines != [] end)
         |> Enum.map(fn info -> {info.path, info.scripted_lines} end)
 
@@ -97,9 +102,7 @@ defmodule Samen.Meta.ScriptedAsyncIsolationTest do
       """
     end
 
-    test "the scan is not vacuous: it sees the tree, the async modules, and the consumers" do
-      infos = scan()
-
+    test "the scan is not vacuous: it sees the tree, the async modules, and the consumers", %{infos: infos} do
       assert length(infos) > 200,
              "the test-file scan found only #{length(infos)} files — the globs are not " <>
                "reaching the test tree, so the guard above would pass vacuously"
