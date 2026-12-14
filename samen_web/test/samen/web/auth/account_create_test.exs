@@ -154,6 +154,16 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert counts() == before
     end
 
+    test "a taken address is answered before anything is written, even with a failure injected after the first write" do
+      address = email()
+      attrs = %{email: address, password: "a long enough password", org_name: "Taken Co"}
+      assert {:ok, _} = AccountCreate.create(attrs, mods())
+      before = counts()
+
+      assert {:error, :address_taken} = AccountCreate.create(attrs, mods(), inject_failure_after: :org)
+      assert counts() == before
+    end
+
     test "a weak password on stdin is refused and nothing is written; a good one on stdin is accepted and not printed" do
       address = email()
       before = counts()
