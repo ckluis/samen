@@ -1,0 +1,20 @@
+# SABOTAGE: MAIL_PROVIDER=none is accepted together with a Postmark variable, so a half-declared mail 
+#   setting starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: the start is refused, naming the variables
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 6b36a7ea..4e5bdff5 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -136,7 +136,7 @@ if config_env() == :prod do
+       config :samen_core, :delivery_provider,
+         {SamenPostmark.Provider, %{server_token: token, from: from}}
+ 
+-    {"none", nil, nil} ->
++    {"none", _, _} ->
+       config :samen_core, :mail_declared_none, true
+ 
+     {nil, nil, nil} ->
