@@ -6,11 +6,10 @@
 # MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
 # MUST_FAIL: the retirement runs once and an identity bound after the first proof survives the second
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index 08b834a8..764ecf9f 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -392,7 +392,7 @@ defmodule Samen.Identity.Confirm do
-     # authz-scope: reads the credential whose address a mail token or identity claim just named, by id
+@@ -391,7 +391,7 @@
+     |> Ash.Query.lock(:for_update)
      |> Ash.read!(authorize?: false)
      |> case do
 -      [%{verified_at: nil} = credential] ->
