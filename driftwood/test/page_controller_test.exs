@@ -65,7 +65,7 @@ defmodule DriftwoodWeb.PageControllerTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Credential, auth_token: AuthToken, repo: Driftwood.Repo})
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Driftwood.Operator.UserIdentity, session: Session, repo: Driftwood.Repo})
     result
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: A proof through a provider sign-in does not close the sockets of the sessions it revoked.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: sends the socket notice for the sessions it revoked, once, after commit
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index 0f04d9fc..cc6e38ea 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -204,7 +204,7 @@ defmodule Samen.Web.Auth.OidcController do
+       auth_token: Mount.resource(mount, AuthToken),
+       # the sockets of the sessions a proof revokes are closed once it has committed (a host may set
+       # `private: %{samen_on_sessions_revoked: fun}` to take the digests itself)
+-      on_sessions_revoked: conn.private[:samen_on_sessions_revoked] || (&Samen.Web.Auth.SessionSockets.disconnect(conn, &1)),
++
+       repo: mount.repo
+     }
+   end

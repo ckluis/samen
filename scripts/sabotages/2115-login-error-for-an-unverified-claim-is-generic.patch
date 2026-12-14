@@ -1,0 +1,19 @@
+# SABOTAGE: A refused unverified claim lands on the login page with the generic sign-in failure.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a claim without a verified email redirects to the login page with the reason and starts no session
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index f27b98ae..1f459fc4 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Web.Auth.OidcController do
+   defp error_code(:not_configured), do: "oidc_not_configured"
+   defp error_code(:no_account), do: "oidc_no_account"
+   # The IdP did not confirm the email: nothing was linked or provisioned, and the login page says so.
+-  defp error_code(:email_unverified), do: "email_unverified"
++  defp error_code(:email_unverified), do: "oidc_failed"
+   # The IdP email names an existing account whose address is not confirmed yet: nothing was linked, no session.
+   defp error_code(:email_unconfirmed), do: "oidc_unconfirmed"
+   defp error_code(_), do: "oidc_failed"

@@ -121,14 +121,19 @@ defmodule Samen.Web.Auth.ConfirmCode do
   def capped?(%{tries: tries}), do: tries >= Confirm.max_code_attempts()
 
   @doc "The kernel mods a confirm call needs, from the host's mount."
-  @spec mods(Mount.t()) :: map()
-  def mods(%Mount{} = mount) do
-    %{
+  @spec mods(Mount.t(), Plug.Conn.t() | nil) :: map()
+  def mods(%Mount{} = mount, conn \\ nil) do
+    base = %{
       credential: Mount.resource(mount, Credential),
       auth_token: Mount.resource(mount, AuthToken),
       login_failure: Mount.resource(mount, LoginFailure),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
+
+    # the sockets the revoked sessions hold open are closed once the proof has committed
+    if conn, do: Map.put(base, :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1)), else: base
   end
 
   @doc """

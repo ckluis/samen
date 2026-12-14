@@ -1,0 +1,20 @@
+# SABOTAGE: The sign-in page has no copy for a claim the provider did not verify.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a claim without a verified email redirects to the login page with the reason and starts no session
+diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
+index a3716b20..8649cddb 100644
+--- a/samen_web/lib/samen/web/auth/login_live.ex
++++ b/samen_web/lib/samen/web/auth/login_live.ex
+@@ -43,9 +43,6 @@ defmodule Samen.Web.Auth.LoginLive do
+   defp error_copy("oidc_unconfirmed"),
+     do: "Confirm your email address first: sign in with your password and enter the code we send you."
+ 
+-  defp error_copy("email_unverified"),
+-    do: "Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator."
+-
+   defp error_copy(_), do: "Invalid email or password."
+ 
+   defp blank_form, do: to_form(%{}, as: :login)

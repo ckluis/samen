@@ -1,0 +1,20 @@
+# SABOTAGE: A proof with options that lack the identity or session resource goes on.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: options without the resources the proof retires through are refused and nothing changes
+# MUST_FAIL: options without what the proof needs link nothing
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 08b834a8..338d418d 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -310,7 +310,7 @@ defmodule Samen.Identity.Confirm do
+   """
+   @spec require_proof_mods(map()) :: :ok | {:error, :identity_mods_missing}
+   def require_proof_mods(mods) do
+-    if Enum.all?(@proof_mods, &is_atom(Map.get(mods, &1))) and
++    if true or Enum.all?(@proof_mods, &is_atom(Map.get(mods, &1))) and
+          Enum.all?(@proof_mods, &(not is_nil(Map.get(mods, &1)))),
+        do: :ok,
+        else: {:error, :identity_mods_missing}

@@ -1,0 +1,18 @@
+# SABOTAGE: A reset's socket notice names no session.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a reset's notice carries the sessions it revoked, once, after commit
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -175,7 +175,7 @@
+ 
+       case result do
+         {:ok, {updated, proof, digests}} ->
+-          SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
++          SessionRevoke.notify_revoked(mods, [])
+           Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
+ 
+           Audit.auth_event(mods.repo,

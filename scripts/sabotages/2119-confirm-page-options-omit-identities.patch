@@ -1,0 +1,18 @@
+# SABOTAGE: The confirm link page does not hand the identity resource to the confirmation.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the confirm link page removes the identity and revokes its sessions
+diff --git a/samen_web/lib/samen/web/auth/confirm_live.ex b/samen_web/lib/samen/web/auth/confirm_live.ex
+index fc4f30d0..ddf30785 100644
+--- a/samen_web/lib/samen/web/auth/confirm_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_live.ex
+@@ -88,7 +88,6 @@ defmodule Samen.Web.Auth.ConfirmLive do
+       # `mods[:user]`): wires the real `GET /verify/:token` surface to the
+       # welcome notification, in addition to the existing `email_verified` audit.
+       user: Mount.resource(mount, User),
+-      user_identity: Mount.resource(mount, UserIdentity),
+       session: Mount.resource(mount, Session),
+       on_sessions_revoked: &Samen.Web.Auth.SessionSockets.disconnect(socket.endpoint, &1),
+       repo: mount.repo

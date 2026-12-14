@@ -1,0 +1,19 @@
+# SABOTAGE: The code page does not tell the web layer which sockets to close.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: tell the web layer which sockets to close
+diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
+index e59cc7e0..2f0be411 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Web.Auth.ConfirmCode do
+     }
+ 
+     # the sockets the revoked sessions hold open are closed once the proof has committed
+-    if conn, do: Map.put(base, :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1)), else: base
++    if false, do: Map.put(base, :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1)), else: base
+   end
+ 
+   @doc """

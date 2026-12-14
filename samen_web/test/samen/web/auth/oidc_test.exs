@@ -78,6 +78,8 @@ defmodule Samen.Web.Auth.OidcTest do
       user: User,
       membership: Membership,
       user_identity: UserIdentity,
+      session: Samen.WebTest.Operator.Session,
+      auth_token: Samen.WebTest.Operator.AuthToken,
       repo: Repo
     }
 
@@ -467,18 +469,16 @@ defmodule Samen.Web.Auth.OidcTest do
       assert user_identities(victim.id) == []
     end
 
-    test "F1 RED: an email_verified:false FRESH signup provisions an UNVERIFIED credential (verified_at nil)" do
+    test "F1 RED: an email_verified:false FRESH signup is refused and writes nothing" do
       c = claims(unique_email(), "google-sub-#{System.unique_integer([:positive])}", email_verified: false)
+      {:ok, bidx} = BlindIndex.compute(c.email)
 
-      {:ok, %{status: :provisioned, credential_id: cid}} =
-        OidcLink.link_or_provision(c, link_mods(), signup: true)
+      assert {:error, :email_unverified} = OidcLink.link_or_provision(c, link_mods(), signup: true)
 
-      cred = Ash.get!(Credential, cid, authorize?: false)
-      # The unverified IdP email must NOT auto-verify the account — it follows the
-      # normal capability-limited unverified path (Policy.Verified, T03).
-      assert is_nil(cred.verified_at)
-      # Still a passwordless SSO credential.
-      assert is_nil(cred.password_hash)
+      assert [] ==
+               Credential
+               |> Ash.Query.filter(email_bidx == ^bidx)
+               |> Ash.read!(authorize?: false)
     end
 
     test "F1 CONTROL: an email_verified:true FRESH signup provisions a VERIFIED credential" do

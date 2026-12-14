@@ -1,0 +1,19 @@
+# SABOTAGE: A provider option is on for any truthy value.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a flag is on only for the boolean true
+diff --git a/samen_web/lib/samen/web/auth/oidc.ex b/samen_web/lib/samen/web/auth/oidc.ex
+index 0111223c..e1f3f3bc 100644
+--- a/samen_web/lib/samen/web/auth/oidc.ex
++++ b/samen_web/lib/samen/web/auth/oidc.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Web.Auth.Oidc do
+   def provider_option(config, provider, key) when is_atom(key) do
+     case provider_config(config, provider) do
+       nil -> false
+-      pcfg -> get(pcfg, key) == true
++      pcfg -> !!get(pcfg, key)
+     end
+   end
+ 

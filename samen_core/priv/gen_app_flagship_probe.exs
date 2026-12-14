@@ -1019,6 +1019,8 @@ try do
     credential: #{module}.Operator.Credential,
     auth_token: #{module}.Operator.AuthToken,
     user: #{module}.Operator.User,
+    user_identity: #{module}.Operator.UserIdentity,
+    session: #{module}.Operator.Session,
     repo: #{module}.Repo
   }
 

@@ -1,0 +1,19 @@
+# SABOTAGE: The code page stays for an account whose address is already confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_code_flow_test.exs
+# MUST_FAIL: a real reset of an unconfirmed account ends the old code and the old link, and the pending code page sends to sign-in
+diff --git a/samen_web/lib/samen/web/auth/confirm_code_live.ex b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+index 07063a71..43b6dbc7 100644
+--- a/samen_web/lib/samen/web/auth/confirm_code_live.ex
++++ b/samen_web/lib/samen/web/auth/confirm_code_live.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
+   defp pending?(mount, marker) do
+     case Samen.Web.Auth.TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
+       nil -> true
+-      %{confirmation_required?: required?} -> required?
++      %{confirmation_required?: _required?} -> true
+     end
+   end
+ 
