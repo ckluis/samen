@@ -92,7 +92,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     |> Ash.read!(authorize?: false)
   end
 
-  # how many times the vault table was read for tokens while `fun` ran (each revealed row costs one such read)
+  # how many vault tokens were looked up while `fun` ran (each revealed row costs one token, however the reads are batched)
   defp count_vault_reads(fun) do
     me = self()
     id = {__MODULE__, make_ref()}
@@ -100,8 +100,10 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     :telemetry.attach(
       id,
       [:samen, :web_test, :repo, :query],
-      fn _event, _measurements, %{query: query}, _config ->
-        if query =~ "pii_vault" and query =~ "token", do: send(me, {:vault_read, id})
+      fn _event, _measurements, %{query: query, params: params}, _config ->
+        if query =~ "pii_vault" and query =~ "token" do
+          for list <- params, is_list(list), _token <- list, do: send(me, {:vault_read, id})
+        end
       end,
       nil
     )
@@ -193,7 +195,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       {result, vault_reads} = count_vault_reads(fn -> MailRecipient.resolve(message(:email_verify, account.credential.id), mods()) end)
 
       assert result == {:ok, account.email}
-      assert vault_reads == 1, "one row was revealed, #{vault_reads} vault reads happened"
+      assert vault_reads == 1, "one row was revealed, #{vault_reads} tokens were looked up"
     end
 
     test "the walk goes in order of creation then id: when the first row does not list the address the next one is revealed" do
@@ -276,6 +278,14 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:ok, second_address} = MailRecipient.resolve(message(:invite, second.id), mods())
       assert first_address =~ "first-"
       assert second_address =~ "second-"
+    end
+
+    test "a padded address on the invitation resolves trimmed" do
+      invitation = invite!("  padded-#{System.unique_integer([:positive])}@example.test \n")
+
+      assert {:ok, address} = MailRecipient.resolve(message(:invite, invitation.id), mods())
+      assert address == String.trim(address)
+      assert address =~ "padded-"
     end
 
     test "an unknown invitation or missing modules resolve nothing" do
