@@ -791,7 +791,10 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
         end
       end
 
-      counting = fn -> send(parent, :second_claimed) && :ok end
+      counting = fn ->
+        send(parent, :second_claimed)
+        :ok
+      end
 
       first = Task.async(fn -> Confirm.verify_credential(Map.put(confirm_mods(), :after_claim, hook), a.credential.id) end)
       assert_receive {:claimed, holder}, 10_000
