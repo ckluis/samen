@@ -1,0 +1,24 @@
+# SABOTAGE: every row of the credential is revealed before the walk, so later organizations' rows are 
+#   decrypted too
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: a later row holding another spelling is never the answer and is never decrypted
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index ae97d0a6..47d2094a 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -89,9 +89,10 @@ defmodule Samen.Identity.MailRecipient do
+   # index is the credential's. The rows come back with their values still masked; nothing is decrypted until a row's
+   # turn. At most `@max_users` rows are walked.
+   defp first_matching_address(rows, resource, repo, bidx) do
+-    Enum.find_value(rows, :error, fn row ->
++    revealed = resolve_plaintext(rows, resource, repo)
++
++    Enum.find_value(revealed, :error, fn row ->
+       [row]
+-      |> resolve_plaintext(resource, repo)
+       |> Enum.flat_map(&addresses(Map.get(&1, :emails)))
+       |> Enum.find(&matches?(&1, bidx))
+       |> case do
