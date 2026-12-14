@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: the confirm code removes the identity and revokes its sessions
 # MUST_FAIL: the confirm link page removes the identity and revokes its sessions
-diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
---- a/samen_core/lib/samen/identity/oidc_link.ex
-+++ b/samen_core/lib/samen/identity/oidc_link.ex
-@@ -178,7 +178,7 @@
-         {:ok, 0}
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -424,7 +424,7 @@
+     digests = SessionRevoke.live_token_digests(mods.session, cid)
  
-       %Ash.BulkResult{status: :success, records: records} ->
--        :ok = Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id)
-+        :ok
-         Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
-         {:ok, length(records)}
- 
+     with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+-         :ok <- SessionRevoke.revoke_all(mods.session, cid),
++         :ok <- SessionRevoke.revoke_all(mods.session, "00000000-0000-0000-0000-000000000000"),
+          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
+          {:ok, factors} <- retire_factors(mods, credential, factors?) do
+       {:ok, digests, %{identities: identities, sessions: length(digests), pending: pending, factors: factors}}

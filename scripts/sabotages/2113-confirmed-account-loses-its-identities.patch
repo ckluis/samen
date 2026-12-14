@@ -5,15 +5,14 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index 7900e013..7ffdd9f1 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -343,7 +343,7 @@ defmodule Samen.Identity.Confirm do
-   end
+@@ -403,7 +403,7 @@
+         end
  
-   # Identities bound while the address was not proved die with the proof; one bound after it is never here.
--  defp retire_identities(mods, %{verified_at: nil, id: id}), do: OidcLink.remove_identities(mods, id)
-+  defp retire_identities(mods, %{id: id}), do: OidcLink.remove_identities(mods, id)
-   defp retire_identities(_mods, _credential), do: {:ok, 0}
+       [credential] ->
+-        {:ok, :unchanged, credential}
++        {:ok, :changed, credential}
  
-   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
+       [] ->
+         {:error, :invalid_token}

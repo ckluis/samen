@@ -8,12 +8,12 @@
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -328,7 +328,7 @@
-           actor_id: credential_id
-         )
+@@ -466,7 +466,7 @@
+     end
  
--        case TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_verify, :confirm_code]) do
-+        case {:ok, 0} do
-           {:ok, _count} -> :ok
-           {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
-         end
+     # The link and the code the person did not use die with the confirmation.
+-    case TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_verify, :confirm_code]) do
++    case {:ok, 0} do
+       {:ok, _count} -> :ok
+       {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+     end

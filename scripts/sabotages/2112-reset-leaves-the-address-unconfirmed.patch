@@ -6,15 +6,14 @@
 # MUST_FAIL: the reset page removes the identity, revokes its sessions and confirms the account
 # MUST_FAIL: resetting the password of an unconfirmed account starts no session and confirms the address; the next sign-in goes straight in
 diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
-index 1fba5a30..6cbe37c1 100644
 --- a/samen_core/lib/samen/identity/reset.ex
 +++ b/samen_core/lib/samen/identity/reset.ex
-@@ -195,7 +195,7 @@ defmodule Samen.Identity.Reset do
-     end
-   end
- 
--  defp confirm_if_unconfirmed(mods, %{verified_at: nil, id: id}, _updated), do: Confirm.verify_credential(mods, id)
-+  defp confirm_if_unconfirmed(_mods, %{verified_at: nil}, updated), do: {:ok, updated}
-   defp confirm_if_unconfirmed(_mods, _credential, updated), do: {:ok, updated}
- 
-   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
+@@ -165,7 +165,7 @@
+                  |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+                  |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+                  |> Ash.update(),
+-               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true) do
++               {:ok, proof} <- {:ok, %{credential: updated, changed?: false, digests: [], retired: %{}}} do
+             {updated, proof}
+           else
+             {:error, reason} -> mods.repo.rollback(reason)
