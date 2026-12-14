@@ -1701,18 +1701,20 @@ try do
   base_mail = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
   no_mail = [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}]
 
-  for {label, mail, needles} <- [
-        {"nothing set", no_mail, ["POSTMARK_SERVER_TOKEN", "MAIL_FROM", "MAIL_PROVIDER=none"]},
-        {"only POSTMARK_SERVER_TOKEN", [{"MAIL_FROM", nil}], ["MAIL_FROM is missing", "MAIL_PROVIDER=none"]},
-        {"only MAIL_FROM", [{"POSTMARK_SERVER_TOKEN", nil}], ["POSTMARK_SERVER_TOKEN is missing", "MAIL_PROVIDER=none"]},
-        {"MAIL_PROVIDER=none with a Postmark variable", [{"MAIL_PROVIDER", "none"}], ["MAIL_PROVIDER=none", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"]},
-        {"MAIL_PROVIDER=smtp", no_mail ++ [{"MAIL_PROVIDER", "smtp"}], ["MAIL_PROVIDER=smtp", "none"]}
+  for {label, mail, needle} <- [
+        {"nothing set", no_mail, "has no mail setting"},
+        {"only POSTMARK_SERVER_TOKEN", [{"MAIL_FROM", nil}], "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing"},
+        {"only MAIL_FROM", [{"POSTMARK_SERVER_TOKEN", nil}], "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing"},
+        {"MAIL_PROVIDER=none with both Postmark variables", [{"MAIL_PROVIDER", "none"}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM."},
+        {"MAIL_PROVIDER=none with the token", [{"MAIL_PROVIDER", "none"}, {"MAIL_FROM", nil}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN."},
+        {"another MAIL_PROVIDER value", no_mail ++ [{"MAIL_PROVIDER", "smtp-probe-value"}], "MAIL_PROVIDER value this app does not accept"},
+        {"whitespace-only values", [{"MAIL_PROVIDER", " "}, {"POSTMARK_SERVER_TOKEN", "  "}, {"MAIL_FROM", "\t"}], "has no mail setting"}
       ] do
     {out_k, _} = prod_run.(["-e", start_script], base_mail ++ mail)
 
-    if out_k =~ "PROD-STARTED" or Enum.any?(needles, &(not (out_k =~ &1))) do
+    if out_k =~ "PROD-STARTED" or not (out_k =~ needle) or out_k =~ "smtp-probe-value" do
       IO.puts(out_k)
-      halt.(1, "FAIL (prod k): a production start with #{label} was not refused naming the variables and both ways out.")
+      halt.(1, "FAIL (prod k): a production start with #{label} was not refused with its own sentence (#{needle}).")
     end
   end
 
@@ -1725,8 +1727,8 @@ try do
     Application.get_env(:samen_core, :delivery_provider) != nil -> IO.puts("NONE-FAIL a provider is configured")
     Application.get_env(:samen_core, :mail_declared_none) != true -> IO.puts("NONE-FAIL mail is not declared none")
     true ->
-      msg = %Samen.Delivery.Message{send_id: Ecto.UUID.generate(), org_id: nil, to_subscriber_id: Ecto.UUID.generate(), template_id: "email_verify"}
-      IO.puts("NONE-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :prod, content: %{subject: "s", text_body: "t"})))
+      # the app's real path: the mailer the sign-up, reset and invitation flows use
+      IO.puts("NONE-SEND " <> inspect(Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: Ecto.UUID.generate(), raw_token: "none-probe-token", code: "000000")))
   end
   """
 

@@ -147,15 +147,27 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
         assert err.message =~ "PHX_HOST"
       end
 
-      # exactly one of two mail states is accepted; the refusal names the variables at fault and both ways out
-      for {case_name, env, needles} <- [
-            {"nothing set", %{}, ["POSTMARK_SERVER_TOKEN", "MAIL_FROM", "MAIL_PROVIDER=none"]},
-            {"only the token", %{"POSTMARK_SERVER_TOKEN" => "t"}, ["MAIL_FROM is missing", "MAIL_PROVIDER=none"]},
-            {"only the from address", %{"MAIL_FROM" => "a@b.test"}, ["POSTMARK_SERVER_TOKEN is missing", "MAIL_PROVIDER=none"]},
-            {"none with the token", %{"MAIL_PROVIDER" => "none", "POSTMARK_SERVER_TOKEN" => "t"}, ["MAIL_PROVIDER=none", "POSTMARK_SERVER_TOKEN"]},
-            {"none with the from address", %{"MAIL_PROVIDER" => "none", "MAIL_FROM" => "a@b.test"}, ["MAIL_PROVIDER=none", "MAIL_FROM"]},
-            {"another provider", %{"MAIL_PROVIDER" => "smtp", "POSTMARK_SERVER_TOKEN" => "t", "MAIL_FROM" => "a@b.test"}, ["MAIL_PROVIDER=smtp", "only accepted value is none"]},
-            {"an empty value counts as unset", %{"MAIL_PROVIDER" => "", "POSTMARK_SERVER_TOKEN" => "", "MAIL_FROM" => ""}, ["MAIL_PROVIDER=none"]}
+      # exactly one of two mail states is accepted; each refusal has its own sentence, and a needle that is in
+      # another branch's message would prove nothing, so the other sentences are refused too
+      @refusal_sentences [
+        "has no mail setting",
+        "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing",
+        "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing",
+        "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN.",
+        "MAIL_PROVIDER=none together with MAIL_FROM.",
+        "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM.",
+        "MAIL_PROVIDER value this app does not accept"
+      ]
+
+      for {case_name, env, own, hidden} <- [
+            {"nothing set", %{}, "has no mail setting", []},
+            {"only the token", %{"POSTMARK_SERVER_TOKEN" => "t"}, "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing", ["secret-t"]},
+            {"only the from address", %{"MAIL_FROM" => "a@b.test"}, "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing", []},
+            {"none with the token", %{"MAIL_PROVIDER" => "none", "POSTMARK_SERVER_TOKEN" => "t"}, "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN.", []},
+            {"none with the from address", %{"MAIL_PROVIDER" => "none", "MAIL_FROM" => "a@b.test"}, "MAIL_PROVIDER=none together with MAIL_FROM.", []},
+            {"none with both", %{"MAIL_PROVIDER" => "none", "POSTMARK_SERVER_TOKEN" => "t", "MAIL_FROM" => "a@b.test"}, "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM.", []},
+            {"another provider", %{"MAIL_PROVIDER" => "smtp-secret-value", "POSTMARK_SERVER_TOKEN" => "t", "MAIL_FROM" => "a@b.test"}, "MAIL_PROVIDER value this app does not accept", ["smtp-secret-value"]},
+            {"whitespace only", %{"MAIL_PROVIDER" => "  ", "POSTMARK_SERVER_TOKEN" => "\t", "MAIL_FROM" => " \n "}, "has no mail setting", []}
           ] do
         test "#{label}: mail with #{case_name}: the start is refused, naming the variables" do
           {src, _} = rendered_runtime(unquote(opts))
@@ -165,8 +177,27 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
           System.put_env(unquote(Macro.escape(env)))
 
           err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
-          for needle <- unquote(needles), do: assert(err.message =~ needle, "#{needle} missing from: #{err.message}")
+          assert err.message =~ unquote(own), "#{unquote(own)} missing from: #{err.message}"
+
+          for other <- @refusal_sentences, other != unquote(own), not String.contains?(unquote(own), other) and not String.contains?(other, unquote(own)) do
+            refute err.message =~ other, "another branch's sentence #{other} is in: #{err.message}"
+          end
+
+          for value <- unquote(hidden), do: refute(err.message =~ value)
+          assert err.message =~ "MAIL_PROVIDER"
         end
+      end
+
+      test "#{label}: values are trimmed: padded Postmark settings build the provider" do
+        {src, _} = rendered_runtime(unquote(opts))
+        System.put_env(unquote(Macro.escape(extra)))
+        System.put_env(@var, @value)
+        System.delete_env("MAIL_PROVIDER")
+        System.put_env("POSTMARK_SERVER_TOKEN", "  padded-token \n")
+        System.put_env("MAIL_FROM", " a@b.test ")
+
+        cfg = src |> write_tmp() |> eval(:prod)
+        assert {SamenPostmark.Provider, %{server_token: "padded-token", from: "a@b.test"}} = cfg[:samen_core][:delivery_provider]
       end
 
       test "#{label}: MAIL_PROVIDER=none starts with no provider and declares it" do

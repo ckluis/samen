@@ -72,11 +72,11 @@ if config_env() == :prod do
   #   (b) MAIL_PROVIDER=none (exactly `none`) and neither Postmark variable set: the app starts with no mail provider.
   #       Every send answers the honest blocked result (`{:error, :adapter_unconfigured}`); no sign-up, reset or
   #       invitation mail is sent.
-  # An empty value counts as unset.
+  # Values are trimmed; an empty or whitespace-only value counts as unset.
   mail_var = fn var ->
     case System.get_env(var) do
-      value when value in [nil, ""] -> nil
-      value -> value
+      nil -> nil
+      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
     end
   end
 
@@ -97,18 +97,27 @@ if config_env() == :prod do
       config :samen_core, :mail_declared_none, true
 
     {nil, nil, nil} ->
-      raise "Acme has no mail setting: none of POSTMARK_SERVER_TOKEN, MAIL_FROM and MAIL_PROVIDER is set. " <>
+      raise "Acme has no mail setting. " <> mail_ways_out
+
+    {nil, _token, nil} ->
+      raise "Acme mail is half set: POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing. " <> mail_ways_out
+
+    {nil, nil, _from} ->
+      raise "Acme mail is half set: MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing. " <> mail_ways_out
+
+    {"none", token, from} ->
+      set =
+        cond do
+          is_binary(token) and is_binary(from) -> "POSTMARK_SERVER_TOKEN and MAIL_FROM"
+          is_binary(token) -> "POSTMARK_SERVER_TOKEN"
+          true -> "MAIL_FROM"
+        end
+
+      raise "Acme mail is set both ways: MAIL_PROVIDER=none together with #{set}. " <>
+              "Unset MAIL_PROVIDER to use Postmark, or unset #{set} to run without mail."
+
+    {_other, _token, _from} ->
+      raise "Acme has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
               mail_ways_out
-
-    {nil, token, _from} ->
-      missing = if is_nil(token), do: "POSTMARK_SERVER_TOKEN", else: "MAIL_FROM"
-      raise "Acme mail is half set: #{missing} is missing (POSTMARK_SERVER_TOKEN and MAIL_FROM go together). " <> mail_ways_out
-
-    {"none", _token, _from} ->
-      raise "Acme mail is set both ways: MAIL_PROVIDER=none with POSTMARK_SERVER_TOKEN or MAIL_FROM set. " <>
-              "Unset MAIL_PROVIDER to use Postmark, or unset POSTMARK_SERVER_TOKEN and MAIL_FROM to run without mail."
-
-    {other, _token, _from} ->
-      raise "Acme does not know MAIL_PROVIDER=#{other}: the only accepted value is none. " <> mail_ways_out
   end
 end

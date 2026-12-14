@@ -171,12 +171,14 @@ end
 # ambient env afterward. This is the load-bearing fail-closed check — NO app boot, NO live
 # infra, just the config evaluation the release runs at boot.
 required_secrets = ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST POSTMARK_SERVER_TOKEN MAIL_FROM SAMEN_KMS_KEY_ID SAMEN_KMS_REGION)
+# what a probe evaluation saves, clears and restores: the required secrets and the variable that chooses the mail state
+saved_vars = required_secrets ++ ["MAIL_PROVIDER"]
 
 eval_runtime = fn path, config_env, env_map ->
-  saved = Map.new(required_secrets, fn k -> {k, System.get_env(k)} end)
+  saved = Map.new(saved_vars, fn k -> {k, System.get_env(k)} end)
 
   try do
-    for k <- required_secrets, do: System.delete_env(k)
+    for k <- saved_vars, do: System.delete_env(k)
     for {k, v} <- env_map, do: System.put_env(k, v)
 
     try do
@@ -286,11 +288,34 @@ try do
       halt.(1, "FAIL (AC-G16-2): runtime.exs raised even with ALL secrets set:\n#{msg}")
   end
 
+  # (green) MAIL_PROVIDER=none in place of the two Postmark variables → no raise, no provider, declared none.
+  none_env = all_secrets |> Map.drop(["POSTMARK_SERVER_TOKEN", "MAIL_FROM"]) |> Map.put("MAIL_PROVIDER", "none")
+
+  case eval_runtime.(runtime_path, :prod, none_env) do
+    :ok ->
+      IO.puts("DEPLOY: runtime.exs with MAIL_PROVIDER=none and no Postmark variable → boots (no raise). [green path, no mail]")
+
+    {:raised, msg} ->
+      halt.(1, "FAIL (AC-G16-2): runtime.exs raised with MAIL_PROVIDER=none and no Postmark variable:\n#{msg}")
+  end
+
+  # (RED) MAIL_PROVIDER=none together with a Postmark variable → refused, naming it.
+  case eval_runtime.(runtime_path, :prod, Map.put(all_secrets, "MAIL_PROVIDER", "none")) do
+    {:raised, msg} ->
+      unless msg =~ "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM.",
+        do: halt.(1, "FAIL (AC-G16-2): the none-with-Postmark refusal did not say so:\n#{msg}")
+
+      IO.puts("DEPLOY: runtime.exs with MAIL_PROVIDER=none and the Postmark variables → RAISED. [fail-closed]")
+
+    :ok ->
+      halt.(1, "FAIL (AC-G16-2): runtime.exs accepted MAIL_PROVIDER=none together with the Postmark variables.")
+  end
+
   # (ARCH-12) the rendered prod config VERIFIES the database server certificate by default, the
   # explicit opt-out is the only way to turn that off, and an unrecognised value fails closed. Config
   # evaluation only — no TLS handshake.
   tls_prod_cfg = fn extra ->
-    saved = Map.new(required_secrets ++ ~w(DATABASE_SSL_VERIFY DATABASE_SSL_CACERTFILE DATABASE_DIRECT_URL), fn k -> {k, System.get_env(k)} end)
+    saved = Map.new(saved_vars ++ ~w(DATABASE_SSL_VERIFY DATABASE_SSL_CACERTFILE DATABASE_DIRECT_URL), fn k -> {k, System.get_env(k)} end)
 
     try do
       for k <- Map.keys(saved), do: System.delete_env(k)
@@ -463,10 +488,10 @@ try do
   # when the skeleton adapter is selected — with a working adapter as the anti-tautology control.
   runtime_prod_cfg =
     (fn ->
-       saved = Map.new(required_secrets, fn k -> {k, System.get_env(k)} end)
+       saved = Map.new(saved_vars, fn k -> {k, System.get_env(k)} end)
 
        try do
-         for k <- required_secrets, do: System.delete_env(k)
+         for k <- saved_vars, do: System.delete_env(k)
          for {k, v} <- all_secrets, do: System.put_env(k, v)
          Config.Reader.read!(runtime_path, env: :prod)
        after
