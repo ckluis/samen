@@ -18,6 +18,10 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
 
   The request is the rendered `:email_verify` mail (no real address, no project or owner name).
 
+  The task refuses to run (`POSTMARK-SMOKE: REFUSED`) when the app configures a delivery provider itself
+  (`config :samen_core, :delivery_provider`, or `:delivery_provider_overrides`): the send would go through that
+  provider, not the test token.
+
   Usage: `SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`
   """
   use Mix.Task
@@ -39,6 +43,24 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
   # Sends the rendered `:email_verify` mail (subject, text and HTML bodies of `Samen.Delivery.Rendering.auth_content/3`
   # with a placeholder code and token) through the delivery chokepoint to `SamenPostmark.Provider`, from and to example.com addresses.
   defp do_smoke do
+    if app_provider_configured?() do
+      Mix.shell().info(
+        "POSTMARK-SMOKE: REFUSED (this app configures a delivery provider: `config :samen_core, :delivery_provider` or " <>
+          ":delivery_provider_overrides is set, and the smoke would send through it. Run the smoke where none is set.)"
+      )
+
+      exit({:shutdown, 1})
+    end
+
+    send_smoke()
+  end
+
+  defp app_provider_configured? do
+    Application.get_env(:samen_core, :delivery_provider) != nil or
+      Application.get_env(:samen_core, :delivery_provider_overrides, %{}) not in [nil, %{}]
+  end
+
+  defp send_smoke do
     {subject, text_body, html_body} =
       Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token",
         code: "000000",
