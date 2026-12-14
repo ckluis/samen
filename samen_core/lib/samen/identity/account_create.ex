@@ -41,10 +41,10 @@ defmodule Samen.Identity.AccountCreate do
 
   @doc """
   A random password from the system's cryptographic source: #{@password_bytes} random bytes, URL-safe base64 (24
-  characters, well above the password policy's floor).
+  characters, no padding: 18 is a multiple of 3, well above the password policy's floor).
   """
   @spec generate_password() :: String.t()
-  def generate_password, do: :crypto.strong_rand_bytes(@password_bytes) |> Base.url_encode64(padding: false)
+  def generate_password, do: :crypto.strong_rand_bytes(@password_bytes) |> Base.url_encode64()
 
   @doc """
   Create the account. `attrs`: `:email`, `:password`, `:org_name`, optional `:first_name` / `:last_name`.

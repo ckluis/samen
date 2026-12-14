@@ -114,7 +114,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
       assert result.code == 0
       password = printed_password(result)
-      assert String.length(password) >= 20
+      assert password =~ ~r/\A[A-Za-z0-9_-]{24}\z/
       assert "email: #{address}" in result.out
 
       conn = sign_in(address, password)

@@ -1,0 +1,19 @@
+# SABOTAGE: The create-account function no longer looks for an existing account before writing.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_create_test.exs
+# MUST_FAIL: a taken address is answered before anything is written, even with a failure injected after the first write
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index b688cd12..50fa3e73 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -60,7 +60,7 @@ defmodule Samen.Identity.AccountCreate do
+          :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
+          :ok <- Confirm.require_proof_mods(mods),
+          {:ok, bidx} <- BlindIndex.compute(email),
+-         nil <- Register.existing_credential_id(mods, bidx) do
++         _ <- Register.existing_credential_id(mods, bidx) do
+       write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
+     else
+       id when is_binary(id) -> {:error, :address_taken}
