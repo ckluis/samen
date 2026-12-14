@@ -63,7 +63,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
     do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
 
   defp confirm_mods,
-    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, repo: Repo}
+    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo}
 
   defp unique_email, do: "code-flow-#{System.unique_integer([:positive])}@example.test"
 
@@ -280,9 +280,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
           real = credential_for(email)
 
           if kind == :stale do
-            {:ok, bidx} = BlindIndex.compute(email)
-            {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, real.id, :password_reset, bidx, 3600)
-            post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+            change_password!(real.id, "a brand new password 123")
           end
 
           # 10 rounds of a new code and 5 wrong compares: 50, with the row's own limit never ending it first
@@ -620,6 +618,30 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert answer(refused) == answer(wrong_answer)
       assert is_nil(session_token(refused))
       refute verified?(email)
+    end
+
+    test "a real reset of an unconfirmed account ends the old code and the old link, and the pending code page sends to sign-in" do
+      email = unique_email()
+      signed = signup(client(), email)
+      credential = credential_for(email)
+      code = mail_code(credential.id)
+      link = mail_link_token(credential.id)
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      reset = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+      assert location(reset) == "/reset/#{raw}?reset=1"
+      assert verified?(email)
+
+      # the code of the mail sent before the reset verifies nothing and starts no session
+      refused = signed |> next() |> post_code(code)
+      assert is_nil(session_token(refused))
+
+      # the link of that mail is spent
+      assert {:error, :invalid_token} = Confirm.consume(link, confirm_mods())
+
+      # the page the person was on now sends to sign-in
+      assert location(signed |> next() |> get("/verify/code")) == "/login"
     end
 
     test "signing out drops the marker" do

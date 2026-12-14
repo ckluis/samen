@@ -54,7 +54,7 @@ defmodule Samen.Identity.Reset do
           required(:session) => module(),
           required(:repo) => module(),
           optional(:user) => module(),
-          optional(:user_identity) => module(),
+          required(:user_identity) => module(),
           optional(:on_sessions_revoked) => ([String.t()] -> any())
         }
 
@@ -102,7 +102,8 @@ defmodule Samen.Identity.Reset do
   @spec consume(String.t(), String.t(), mods) ::
           {:ok, term()} | {:error, :weak_password | :invalid_token | term()}
   def consume(raw_token, new_password, %{} = mods) when is_binary(raw_token) do
-    with :ok <- PasswordPolicy.validate(new_password) do
+    with :ok <- Confirm.require_proof_mods(mods),
+         :ok <- PasswordPolicy.validate(new_password) do
       digest = TokenMint.digest(raw_token)
 
       case TokenConsume.consume_once(mods.auth_token, digest, :password_reset) do
@@ -147,13 +148,15 @@ defmodule Samen.Identity.Reset do
     with [credential] <-
            mods.credential
            |> Ash.Query.filter(id == ^auth_token.credential_id)
-           |> Ash.Query.ensure_selected([:id, :verified_at])
+           |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
+      # The sessions the reset revokes, read before it so the socket notice names them.
+      digests = SessionRevoke.live_token_digests(mods.session, credential.id)
 
-      # The reset mail proved the mailbox: an unconfirmed address is confirmed in the same transaction as the new
-      # password, through the one confirm write (`Confirm.verify_credential/2`, which also removes the identities and
-      # sessions bound while the address was not proved).
+      # The new password and the proof of the address (when it was not proved yet) are one transaction: the reset
+      # mail reached the mailbox, so an unconfirmed address is confirmed through the one proof
+      # (`Confirm.prove/3`), which also retires what was attached before it, the second factor included.
       result =
         mods.repo.transaction(fn ->
           with {:ok, updated} <-
@@ -162,20 +165,20 @@ defmodule Samen.Identity.Reset do
                  |> Ash.Changeset.force_change_attribute(:password_hash, hash)
                  |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
                  |> Ash.update(),
-               {:ok, updated} <- confirm_if_unconfirmed(mods, credential, updated) do
-            updated
+               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true) do
+            {updated, proof}
           else
             {:error, reason} -> mods.repo.rollback(reason)
           end
         end)
 
       case result do
-        {:ok, updated} ->
+        {:ok, {updated, proof}} ->
           # c3 — revoke EVERY session, including the one that requested the
           # reset (the user re-authenticates).
-          digests = SessionRevoke.live_token_digests(mods.session, credential.id)
           :ok = SessionRevoke.revoke_all(mods.session, credential.id)
-          SessionRevoke.notify_revoked(mods, digests)
+          SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
+          Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
 
           Audit.auth_event(mods.repo,
             event: "password_reset",
@@ -194,9 +197,6 @@ defmodule Samen.Identity.Reset do
       [] -> {:error, :invalid_token}
     end
   end
-
-  defp confirm_if_unconfirmed(mods, %{verified_at: nil, id: id}, _updated), do: Confirm.verify_credential(mods, id)
-  defp confirm_if_unconfirmed(_mods, _credential, updated), do: {:ok, updated}
 
   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
   # write above. `mods[:user]` is OPTIONAL (see moduledoc): absent means "no

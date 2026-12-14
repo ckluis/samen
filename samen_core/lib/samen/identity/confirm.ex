@@ -35,6 +35,7 @@ defmodule Samen.Identity.Confirm do
   """
 
   alias Samen.Auth.BlindIndex
+  alias Samen.Auth.SessionRevoke
   alias Samen.Auth.TokenConsume
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
@@ -59,10 +60,11 @@ defmodule Samen.Identity.Confirm do
           required(:credential) => module(),
           required(:auth_token) => module(),
           required(:repo) => module(),
+          required(:user_identity) => module(),
+          required(:session) => module(),
           optional(:user) => module(),
           optional(:login_failure) => module(),
-          optional(:user_identity) => module(),
-          optional(:session) => module(),
+          optional(:after_claim) => (-> :ok | {:error, term()}),
           optional(:on_sessions_revoked) => ([String.t()] -> any())
         }
 
@@ -147,11 +149,13 @@ defmodule Samen.Identity.Confirm do
   """
   @spec consume(String.t(), mods) :: {:ok, term()} | {:error, :invalid_token}
   def consume(raw_token, %{} = mods) when is_binary(raw_token) do
-    digest = TokenMint.digest(raw_token)
+    with :ok <- require_proof_mods(mods) do
+      digest = TokenMint.digest(raw_token)
 
-    case TokenConsume.consume_once(mods.auth_token, digest, :email_verify) do
-      {:ok, auth_token} -> mark_verified(mods, auth_token)
-      :error -> {:error, :invalid_token}
+      case TokenConsume.consume_once(mods.auth_token, digest, :email_verify) do
+        {:ok, auth_token} -> mark_verified(mods, auth_token)
+        :error -> {:error, :invalid_token}
+      end
     end
   end
 
@@ -174,9 +178,15 @@ defmodule Samen.Identity.Confirm do
   names no credential gets the same lookup, count and compare as a real one and never verifies.
   """
   @spec consume_code(String.t(), String.t(), map(), keyword()) ::
-          {:ok, term()} | {:error, :invalid_code | :locked | :account_locked}
+          {:ok, term()} | {:error, :invalid_code | :locked | :account_locked | :identity_mods_missing}
   def consume_code(credential_id, code, %{login_failure: _} = mods, opts \\ [])
       when is_binary(credential_id) and is_binary(code) do
+    with :ok <- require_proof_mods(mods) do
+      consume_code_checked(credential_id, code, mods, opts)
+    end
+  end
+
+  defp consume_code_checked(credential_id, code, mods, opts) do
     candidate = TokenMint.code_digest(credential_id, normalize_code(code))
     # what the counters are kept under: the credential id unless the caller says otherwise (a marker whose password
     # changed looks up a stable id with no code row, and keeps its counters under its own `cid:fp`)
@@ -291,60 +301,180 @@ defmodule Samen.Identity.Confirm do
 
   defp mark_verified(mods, auth_token), do: verify_credential(mods, auth_token.credential_id)
 
+  @proof_mods [:credential, :auth_token, :repo, :user_identity, :session]
+
   @doc """
-  Prove the address of `credential_id` (the one `verified_at` write: the confirm link, the confirm code and a completed
-  password reset all end here). When `verified_at` was empty, every identity bound to the credential before this moment
-  is removed and its sessions are revoked in the same transaction (`Samen.Identity.OidcLink.remove_identities/2`, which
-  reads `mods[:user_identity]` and `mods[:session]`); a credential whose address was already confirmed loses nothing.
-  The link and the code the person did not use die with the confirmation.
+  The options every proof of an address needs: the credential and token resources, the repo, and the identity and
+  session resources the proof retires through. A missing key is `{:error, :identity_mods_missing}` before anything is
+  written or spent.
   """
-  @spec verify_credential(map(), String.t()) :: {:ok, term()} | {:error, term()}
-  def verify_credential(mods, credential_id) when is_binary(credential_id) do
-    result =
-      mods.repo.transaction(fn ->
-        with [credential] <-
-               mods.credential
-               |> Ash.Query.filter(id == ^credential_id)
-               |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash])
-               |> Ash.read!(authorize?: false),
-             {:ok, updated} <-
-               credential
-               |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-               |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now())
-               |> Ash.update(),
-             {:ok, _removed} <- retire_identities(mods, credential) do
-          updated
-        else
-          [] -> mods.repo.rollback(:invalid_token)
-          {:error, reason} -> mods.repo.rollback(reason)
-        end
-      end)
+  @spec require_proof_mods(map()) :: :ok | {:error, :identity_mods_missing}
+  def require_proof_mods(mods) do
+    if Enum.all?(@proof_mods, &is_atom(Map.get(mods, &1))) and
+         Enum.all?(@proof_mods, &(not is_nil(Map.get(mods, &1)))),
+       do: :ok,
+       else: {:error, :identity_mods_missing}
+  end
 
-    case result do
-      {:ok, updated} ->
-        Audit.auth_event(mods.repo,
-          event: "email_verified",
-          subject_id: credential_id,
-          actor_id: credential_id
-        )
+  @doc """
+  Prove the address of `credential_id`: the ONE event `verified_at` nil to set. The confirm link, the confirm code, a
+  completed password reset and a verified identity-provider claim all end here (`Samen.Identity.Reset` and
+  `Samen.Identity.OidcLink` call `prove/3` inside their own transaction and `finish_proof/4` after it commits).
 
-        case TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_verify, :confirm_code]) do
-          {:ok, _count} -> :ok
-          {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
-        end
+  The credential row is locked and `verified_at` is written only where it is empty; whether this call wrote it
+  decides whether the retirement runs, so two proofs at once retire exactly once and an identity bound after the first proof is never touched. A
+  credential that was already confirmed is not rewritten and loses nothing.
 
-        notify_verified(mods, credential_id)
+  What a proof retires (in the same transaction, all or nothing): every identity bound to the credential; every
+  session of it and every pending second-factor sign-in; and, when the credential had no password before the proof or
+  the proof is a completed password reset (`reset: true`), its second factor (secret and recovery codes). A proof by
+  the code or the link on a credential that has a password keeps its second factor. API keys an account created are
+  not touched.
 
-        {:ok, updated}
-
-      {:error, reason} ->
-        {:error, reason}
+  `{:ok, updated}`; the socket notice of the revoked sessions (`mods[:on_sessions_revoked]`) goes out after the
+  transaction committed.
+  """
+  @spec verify_credential(map(), String.t(), keyword()) :: {:ok, term()} | {:error, term()}
+  def verify_credential(mods, credential_id, opts \\ []) when is_binary(credential_id) do
+    with :ok <- require_proof_mods(mods),
+         {:ok, proof} <- in_transaction(mods, fn -> prove(mods, credential_id, opts) end) do
+      finish_proof(mods, credential_id, proof, opts)
+      {:ok, proof.credential}
     end
   end
 
-  # Identities bound while the address was not proved die with the proof; one bound after it is never here.
-  defp retire_identities(mods, %{verified_at: nil, id: id}), do: OidcLink.remove_identities(mods, id)
-  defp retire_identities(_mods, _credential), do: {:ok, 0}
+  defp in_transaction(mods, fun) do
+    case mods.repo.transaction(fn ->
+           case fun.() do
+             {:ok, value} -> value
+             {:error, reason} -> mods.repo.rollback(reason)
+           end
+         end) do
+      {:ok, value} -> {:ok, value}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  The transactional half of `verify_credential/3`; call it inside a transaction. Returns
+  `{:ok, %{credential:, changed?:, digests:, retired:}}`: `changed?` says whether this call set `verified_at`,
+  `digests` are the token digests of the sessions it revoked, `retired` counts what went (for the audit row).
+  """
+  @spec prove(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  def prove(mods, credential_id, opts \\ []) do
+    with :ok <- require_proof_mods(mods),
+         {:ok, state, credential} <- claim(mods, credential_id) do
+      case state do
+        :unchanged ->
+          {:ok, %{credential: credential, changed?: false, digests: [], retired: %{}}}
+
+        :changed ->
+          factors? = Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
+
+          with :ok <- after_claim(mods),
+               {:ok, digests, retired} <- retire(mods, credential, factors?) do
+            {:ok, %{credential: credential, changed?: true, digests: digests, retired: retired}}
+          end
+      end
+    end
+  end
+
+  # The one decision: the credential row is read under `FOR UPDATE` (the `Samen.Identity.Totp` / `Invite` precedent),
+  # so a second proof of the same address waits for the first to commit and then reads `verified_at` set: only the
+  # call that finds it empty writes it and retires. (An atomic `UPDATE ... WHERE verified_at IS NULL` is not available
+  # on a credential: `Samen.Vault.Change` is on every update action of a resource with vaulted fields and is not
+  # atomic.)
+  defp claim(mods, credential_id) do
+    mods.credential
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at])
+    |> Ash.Query.lock(:for_update)
+    # authz-scope: reads the credential whose address a mail token or identity claim just named, by id
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [%{verified_at: nil} = credential] ->
+        credential
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
+        |> Ash.update()
+        |> case do
+          {:ok, updated} -> {:ok, :changed, updated}
+          {:error, reason} -> {:error, reason}
+        end
+
+      [credential] ->
+        {:ok, :unchanged, credential}
+
+      [] ->
+        {:error, :invalid_token}
+    end
+  end
+
+  # TEST-ONLY seam (the `Register` `:after_precheck` precedent): `mods[:after_claim]`, a zero-arity function, runs
+  # between the claim and the retirement; it returns `:ok` or `{:error, reason}` (which rolls the proof back).
+  defp after_claim(mods) do
+    case Map.get(mods, :after_claim) do
+      fun when is_function(fun, 0) -> fun.()
+      _ -> :ok
+    end
+  end
+
+  defp retire(mods, credential, factors?) do
+    cid = credential.id
+    digests = SessionRevoke.live_token_digests(mods.session, cid)
+
+    with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+         :ok <- SessionRevoke.revoke_all(mods.session, cid),
+         {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
+         {:ok, factors} <- retire_factors(mods, credential, factors?) do
+      {:ok, digests, %{identities: identities, sessions: length(digests), pending: pending, factors: factors}}
+    end
+  end
+
+  defp retire_factors(mods, %{totp_enabled_at: at} = credential, true) when not is_nil(at) do
+    case Samen.Identity.Totp.disable(mods, credential.id) do
+      {:ok, _} -> {:ok, 1}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp retire_factors(_mods, _credential, _factors?), do: {:ok, 0}
+
+  @doc """
+  The effects of a proof that follow its commit: the audit rows, the unused link and code, the welcome notice and the
+  socket notice of the revoked sessions (once per session). `opts[:notify_sessions]` (default `true`) is turned off by
+  a caller that sends the socket notice itself (`Samen.Identity.Reset`).
+  """
+  @spec finish_proof(map(), String.t(), map(), keyword()) :: :ok
+  def finish_proof(_mods, _credential_id, %{changed?: false}, _opts), do: :ok
+
+  def finish_proof(mods, credential_id, %{changed?: true} = proof, opts) do
+    Audit.auth_event(mods.repo,
+      event: "email_verified",
+      subject_id: credential_id,
+      actor_id: credential_id
+    )
+
+    if Enum.any?(proof.retired, fn {_what, count} -> count > 0 end) do
+      Audit.auth_event(mods.repo,
+        event: "address_proof_retired",
+        subject_id: credential_id,
+        actor_id: credential_id,
+        detail:
+          "identities=#{proof.retired.identities} sessions=#{proof.retired.sessions} pending=#{proof.retired.pending} factors=#{proof.retired.factors}"
+      )
+    end
+
+    # The link and the code the person did not use die with the confirmation.
+    case TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_verify, :confirm_code]) do
+      {:ok, _count} -> :ok
+      {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
+    end
+
+    notify_verified(mods, credential_id)
+    if Keyword.get(opts, :notify_sessions, true), do: SessionRevoke.notify_revoked(mods, proof.digests)
+    :ok
+  end
 
   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit
   # write above. `mods[:user]` is OPTIONAL (see moduledoc): absent means "no

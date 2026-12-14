@@ -57,7 +57,15 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
   defp register_mods,
     do: %{org: Org, credential: Credential, user: User, membership: Membership, auth_token: AuthToken, repo: Repo}
 
-  defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailureResource, repo: Repo}
+  defp confirm_mods,
+    do: %{
+      credential: Credential,
+      auth_token: AuthToken,
+      login_failure: LoginFailureResource,
+      user_identity: Samen.WebTest.Operator.UserIdentity,
+      session: Samen.WebTest.Operator.Session,
+      repo: Repo
+    }
 
   defp register! do
     attrs = %{

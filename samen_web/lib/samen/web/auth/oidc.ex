@@ -60,6 +60,19 @@ defmodule Samen.Web.Auth.Oidc do
   end
 
   @doc """
+  One option of a provider's entry (`:signup`, `:trust_email`), read where the provider config itself is read: the
+  mount's `oidc_config:` when given, else the app's `config :samen_web, Samen.Web.Auth.Oidc, providers: ...`. A flag is
+  on only when its value is the boolean `true`; every other value, and an unconfigured provider, is off.
+  """
+  @spec provider_option(map() | keyword() | nil, provider(), atom()) :: boolean()
+  def provider_option(config, provider, key) when is_atom(key) do
+    case provider_config(config, provider) do
+      nil -> false
+      pcfg -> get(pcfg, key) == true
+    end
+  end
+
+  @doc """
   Build the IdP authorization redirect for `provider`. Returns `{:ok, url,
   session_params}` — the caller redirects the browser to `url` and stashes
   `session_params` (`%{state:, nonce:, ...}`) in the signed session for

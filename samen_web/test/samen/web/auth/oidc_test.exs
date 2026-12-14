@@ -78,6 +78,8 @@ defmodule Samen.Web.Auth.OidcTest do
       user: User,
       membership: Membership,
       user_identity: UserIdentity,
+      session: Samen.WebTest.Operator.Session,
+      auth_token: Samen.WebTest.Operator.AuthToken,
       repo: Repo
     }
 

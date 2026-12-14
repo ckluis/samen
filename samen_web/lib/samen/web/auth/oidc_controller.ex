@@ -82,10 +82,25 @@ defmodule Samen.Web.Auth.OidcController do
 
       conn
       |> delete_session(@session_params_key)
-      |> finish_or_step_up(result.credential_id)
+      |> start_for_identity(claims, result)
     else
       {:error, reason} ->
         redirect(conn, to: "#{login_path(conn)}?error=#{error_code(reason)}")
+    end
+  end
+
+  @doc false
+  # Start the sign-in of an identity the link step resolved. The identity row is read again with a share lock inside
+  # the transaction that starts the session (or arms the second-factor step), so an identity retired in between has no
+  # session started for it.
+  def start_for_identity(conn, claims, %{credential_id: credential_id}) do
+    mods = oidc_link_mods(conn)
+
+    case OidcLink.with_live_identity(mods, claims.provider, claims.provider_uid, fn ->
+           finish_or_step_up(conn, credential_id)
+         end) do
+      {:ok, conn} -> conn
+      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
     end
   end
 
@@ -173,36 +188,8 @@ defmodule Samen.Web.Auth.OidcController do
 
   defp oidc_config(conn), do: conn.private[:samen_oidc_config]
 
-  # A boolean provider option (`signup:`, `trust_email:`), false unless the provider entry sets it.
-  defp provider_flag(conn, provider, option) do
-    conn
-    |> oidc_config()
-    |> provider_option(provider, option)
-  end
-
-  defp provider_option(nil, _provider, _option), do: false
-
-  defp provider_option(config, provider, option) do
-    key = provider_atom(provider)
-    providers = config[:providers] || config
-
-    pcfg =
-      cond do
-        is_map(providers) -> Map.get(providers, key) || Map.get(providers, to_string(key))
-        is_list(providers) -> Keyword.get(providers, key)
-        true -> nil
-      end
-
-    case pcfg do
-      nil -> false
-      %{} = m -> !!Map.get(m, option)
-      kw when is_list(kw) -> !!Keyword.get(kw, option)
-      _ -> false
-    end
-  end
-
-  defp provider_atom(p) when is_atom(p), do: p
-  defp provider_atom(p) when is_binary(p), do: String.to_existing_atom(p)
+  # A boolean provider option (`signup:`, `trust_email:`), read where the provider config is read (`Oidc`).
+  defp provider_flag(conn, provider, option), do: Oidc.provider_option(oidc_config(conn), provider, option)
 
   defp oidc_link_mods(conn) do
     mount = conn.private.samen_mount
@@ -213,6 +200,8 @@ defmodule Samen.Web.Auth.OidcController do
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
       user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
+      auth_token: Mount.resource(mount, AuthToken),
       repo: mount.repo
     }
   end

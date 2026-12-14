@@ -32,19 +32,25 @@ defmodule Samen.Identity.OidcLink do
 
   ## Email verification
 
-  An address belongs to an account only when the identity provider confirmed it. Linking to an existing credential and
-  provisioning a new one both require a verified email claim: `true` or the string `"true"`. `false` and `"false"`
-  are unverified, and so is a claim that is absent or null. A provider the operator declares `trust_email: true` (a
-  directory the operator controls, which never sends `email_verified`) counts an ABSENT or null claim as verified; an explicit `false`
-  stays unverified. `email_verified?/2` is the one decision; both branches call it. Returning-SSO is keyed on the
-  stable `(provider, provider_uid)` sub (never the email), so it needs no re-check.
+  A new sign-in takes an address only when the identity provider confirmed it, or the provider is declared
+  `trust_email`. Linking to an existing credential and provisioning a new one both need a confirmed claim: `true` or
+  the string `"true"`. `false` and `"false"` are unconfirmed, and so is a claim that is absent or null, unless the
+  provider is `trust_email: true` (a directory the operator controls, which never sends `email_verified`): there an
+  absent or null claim counts as confirmed and an explicit `false` never does. `email_verified?/2` is the one decision.
+  An unconfirmed claim with no identity bound answers `{:error, :email_unverified}` before anything depends on whether
+  an account holds the address or on `signup`. Returning-SSO is keyed on the stable `(provider, provider_uid)` sub
+  (never the email), so it needs no re-check.
 
   ## Identities bound to an address that is not yet proved
 
-  An account whose address was never confirmed by mail keeps signing in through the identity bound to it until the
-  address is proved (`Samen.Identity.Confirm` link or code, or a completed `Samen.Identity.Reset`). At that moment
-  `remove_identities/2` removes every identity bound to the credential and revokes its sessions, in the same
-  transaction; an identity bound after the address is confirmed is never touched.
+  An account created earlier without a confirmed address keeps signing in through the identity bound to it until the
+  address is proved. A proof (`Samen.Identity.Confirm.verify_credential/3`: the mail link, the code, a completed
+  `Samen.Identity.Reset`, or a confirmed claim here) retires, in one transaction, every identity bound before it, the
+  sessions and pending second-factor sign-ins and, for an account without a password or on a reset, the second factor.
+  A confirmed claim on an account with no password and no confirmed address is such a proof: it replaces the earlier
+  identity with the new one in one transaction and the result is `:linked`. An account with a password that is not
+  confirmed is not linked (`{:error, :email_unconfirmed}`). An identity bound after the address is confirmed is never
+  touched.
 
   ## Unlink lockout guard (ADR-035 §5 A6, §8 red test)
 
@@ -99,6 +105,7 @@ defmodule Samen.Identity.OidcLink do
     provider = normalize_provider(Map.fetch!(claims, :provider))
     provider_uid = Map.fetch!(claims, :provider_uid)
     verified? = email_verified?(claims, Keyword.get(opts, :trust_email, false))
+    signup? = Keyword.get(opts, :signup, false)
 
     with {:ok, bidx} <- BlindIndex.compute(Map.fetch!(claims, :email)) do
       case find_user_identity(mods, provider, provider_uid) do
@@ -107,29 +114,81 @@ defmodule Samen.Identity.OidcLink do
           # NOT the email. The link exists already, so the email is not re-checked here.
           {:ok, %{status: :signed_in, credential_id: ui.credential_id}}
 
+        [] when not verified? ->
+          # An address a provider did not confirm is answered one way, whether or not an account holds it and
+          # whether or not the provider may sign people up.
+          {:error, :email_unverified}
+
         [] ->
           case find_credential_by_bidx(mods, bidx) do
-            [credential | _] ->
-              # Link-to-existing binds an IdP `sub` to a credential on email equality, so it needs
-              # an email the IdP verified. An unverified claim binds nothing and mints no session.
-              cond do
-                not verified? -> {:error, :email_unverified}
-                # An account with a password whose address is not confirmed yet has no session until it is, so
-                # nothing is bound to it: the IdP link waits until the account is confirmed.
-                Samen.Identity.Confirm.required?(credential) -> {:error, :email_unconfirmed}
-                true -> link_existing(mods, credential.id, provider, provider_uid)
-              end
-
-            [] ->
-              cond do
-                not Keyword.get(opts, :signup, false) -> {:error, :no_account}
-                # a provision holds the address's unique blind index, so it needs an email the IdP verified
-                not verified? -> {:error, :email_unverified}
-                true -> provision(mods, claims, bidx, provider, provider_uid)
-              end
+            [credential | _] -> link_to_credential(mods, credential, provider, provider_uid)
+            [] when signup? -> provision(mods, claims, bidx, provider, provider_uid)
+            [] -> {:error, :no_account}
           end
       end
     end
+  end
+
+  # Link-to-existing binds an IdP `sub` to a credential on email equality, so it needs an email the IdP verified
+  # (the caller has checked that).
+  defp link_to_credential(mods, credential, provider, provider_uid) do
+    cond do
+      # An account with a password whose address is not confirmed yet has no session until it is, so
+      # nothing is bound to it: the IdP link waits until the account is confirmed.
+      Samen.Identity.Confirm.required?(credential) ->
+        {:error, :email_unconfirmed}
+
+      # An account with no password whose address was never confirmed: the verified claim proves the address
+      # (retiring what was attached before) and binds the new identity, in one transaction.
+      is_nil(credential.verified_at) ->
+        prove_and_link(mods, credential.id, provider, provider_uid)
+
+      true ->
+        link_existing(mods, credential.id, provider, provider_uid)
+    end
+  end
+
+  defp prove_and_link(mods, credential_id, provider, provider_uid) do
+    with :ok <- Samen.Identity.Confirm.require_proof_mods(mods),
+         {:ok, proof} <-
+           transaction(mods, fn ->
+             with {:ok, proof} <- Samen.Identity.Confirm.prove(mods, credential_id),
+                  {:ok, _ui} <- create_user_identity(mods, credential_id, provider, provider_uid) do
+               {:ok, proof}
+             end
+           end) do
+      Samen.Identity.Confirm.finish_proof(mods, credential_id, proof, [])
+      {:ok, %{status: :linked, credential_id: credential_id}}
+    end
+  end
+
+  defp transaction(mods, fun) do
+    case mods.repo.transaction(fn ->
+           case fun.() do
+             {:ok, value} -> value
+             {:error, reason} -> mods.repo.rollback(reason)
+           end
+         end) do
+      {:ok, value} -> {:ok, value}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  Run `fun` inside a transaction only while the identity `(provider, provider_uid)` still exists: the row is read
+  with a share lock, so the retirement of an identity (which destroys it) waits for `fun` to finish, and `fun` runs
+  only on a row the retirement has not removed. `{:error, :identity_gone}` when it is gone; otherwise `fun`'s result.
+  """
+  @spec with_live_identity(mods(), provider(), String.t(), (-> term())) :: {:ok, term()} | {:error, term()}
+  def with_live_identity(mods, provider, provider_uid, fun) when is_function(fun, 0) do
+    provider = normalize_provider(provider)
+
+    transaction(mods, fn ->
+      case find_user_identity(mods, provider, provider_uid, lock: "FOR SHARE") do
+        [] -> {:error, :identity_gone}
+        [_ui | _] -> {:ok, fun.()}
+      end
+    end)
   end
 
   @doc """
@@ -158,43 +217,29 @@ defmodule Samen.Identity.OidcLink do
   end
 
   @doc """
-  Remove every identity bound to `credential_id` and revoke the credential's sessions, called by the paths that prove
-  an address by mail (`Samen.Identity.Confirm`, `Samen.Identity.Reset`) for a credential whose address was not
-  confirmed before. `mods` carries `:user_identity` and `:session`; without `:user_identity` there is nothing to
-  remove. Returns `{:ok, removed_count}`. Sessions are revoked only when an identity was removed, and the optional
-  `mods[:on_sessions_revoked]` hook is told their token digests (`Samen.Auth.SessionRevoke.notify_revoked/2`).
+  Remove every identity bound to `credential_id`; called by `Samen.Identity.Confirm.prove/3` when an address is
+  proved. `mods` carries `:user_identity`. Returns `{:ok, removed_count}`.
   """
   @spec remove_identities(map(), String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
-  def remove_identities(%{user_identity: user_identity} = mods, credential_id) when is_binary(credential_id) do
-    digests = Samen.Auth.SessionRevoke.live_token_digests(mods.session, credential_id)
-
+  def remove_identities(%{user_identity: user_identity}, credential_id) when is_binary(credential_id) do
     result =
       user_identity
       |> Ash.Query.filter(credential_id == ^credential_id)
       |> Ash.bulk_destroy(:destroy, %{}, authorize?: false, return_records?: true, return_errors?: true, strategy: :stream)
 
     case result do
-      %Ash.BulkResult{status: :success, records: records} when records in [nil, []] ->
-        {:ok, 0}
-
-      %Ash.BulkResult{status: :success, records: records} ->
-        :ok = Samen.Auth.SessionRevoke.revoke_all(mods.session, credential_id)
-        Samen.Auth.SessionRevoke.notify_revoked(mods, digests)
-        {:ok, length(records)}
-
-      %Ash.BulkResult{errors: errors} ->
-        {:error, errors}
+      %Ash.BulkResult{status: :success, records: records} -> {:ok, length(records || [])}
+      %Ash.BulkResult{errors: errors} -> {:error, errors}
     end
   end
 
-  def remove_identities(_mods, _credential_id), do: {:ok, 0}
-
   # -- lookups -----------------------------------------------------------------
 
-  defp find_user_identity(mods, provider, provider_uid) do
+  defp find_user_identity(mods, provider, provider_uid, opts \\ []) do
     mods.user_identity
     |> Ash.Query.filter(provider == ^provider and provider_uid == ^provider_uid)
     |> Ash.Query.limit(1)
+    |> then(fn query -> if lock = opts[:lock], do: Ash.Query.lock(query, lock), else: query end)
     # authz-scope: pre-auth OIDC lookup keyed on the unique (provider, provider_uid) pair (<=1 row)
     |> Ash.read!(authorize?: false)
   end

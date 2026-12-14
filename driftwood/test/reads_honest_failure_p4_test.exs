@@ -788,7 +788,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
         )
 
       {:ok, _} =
-        Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{credential: Credential, auth_token: AuthToken, repo: Driftwood.Repo})
+        Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Driftwood.Operator.UserIdentity, session: Session, repo: Driftwood.Repo})
 
       {:ok, _session, raw} =
         SessionCreate.create(

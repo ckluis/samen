@@ -94,7 +94,7 @@ defmodule Samen.Web.IdentityErasureTest do
     {result, _email} = register!()
     {other, _} = register!()
     cid = result.credential.id
-    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, repo: Repo}
+    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, user_identity: Samen.WebTest.Operator.UserIdentity, session: Samen.WebTest.Operator.Session, repo: Repo}
 
     # a compare at the sign-up's code row (counters "credential:row" and "credential:fingerprint"), the counters a
     # marker whose password changed keeps ("credential:fingerprint:fingerprint"), and the one an id with no live row gets

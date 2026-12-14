@@ -178,7 +178,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
     end
   end
 
-  defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, repo: Repo}
+  defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, user_identity: Samen.WebTest.Operator.UserIdentity, session: Samen.WebTest.Operator.Session, repo: Repo}
 
   defp tokens_for(credential_id) do
     AuthToken

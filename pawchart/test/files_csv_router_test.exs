@@ -72,7 +72,7 @@ defmodule PawChart.FilesCsvRouterTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.take(register_mods(), [:credential, :auth_token, :repo]))
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: PawChart.Operator.UserIdentity, session: PawChart.Operator.Session}))
     Map.put(result, :email, attrs.email)
   end
 

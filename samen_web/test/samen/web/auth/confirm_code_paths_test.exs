@@ -68,7 +68,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
     do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
 
   defp confirm_mods,
-    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, repo: Repo}
+    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo}
 
   defp invite_mods,
     do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Repo}
@@ -179,7 +179,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert identities(unconfirmed.credential.id) == []
 
       # the kernel answer behind it
-      link_mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, user_identity: Op.UserIdentity, repo: Repo}
+      link_mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, user_identity: Op.UserIdentity, session: Op.Session, auth_token: Op.AuthToken, repo: Repo}
 
       assert {:error, :email_unconfirmed} =
                OidcLink.link_or_provision(%{provider: "google", provider_uid: "u-1", email: unconfirmed.email, email_verified: true}, link_mods)

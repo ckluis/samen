@@ -43,7 +43,7 @@ defmodule Samen.WebTest.SpineAccounts do
   no one signs in before the address is confirmed.
   """
   def confirm!(%{raw_verify_token: raw}) do
-    mods = %{credential: Op.Credential, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    mods = %{credential: Op.Credential, auth_token: Op.AuthToken, user_identity: Op.UserIdentity, session: Op.Session, repo: Samen.WebTest.Repo}
     {:ok, _} = Samen.Identity.Confirm.consume(raw, mods)
     :ok
   end

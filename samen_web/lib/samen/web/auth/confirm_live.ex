@@ -107,7 +107,7 @@ defmodule Samen.Web.Auth.ConfirmLive do
           Your email address is confirmed — you're all set.
         </p>
         <p :if={@verified? and @no_sign_in?} id="confirm-no-sign-in" style="margin:12px 0 0">
-          You have no sign-in method yet: set a password with "Forgot password", or sign in with a verified identity provider.
+          Sign in with your identity provider, or set a password with "Forgot password".
         </p>
 
         <h2 :if={not @verified?} id="confirm-error-title" style="margin:0 0 4px">

@@ -51,15 +51,18 @@ config :samen_web, Samen.Web.Auth.Oidc,
   }
 ```
 
-Provider options: `signup: true` lets a verified, unknown email provision an account;
-`trust_email: true` (default `false`) makes an absent or null `email_verified` claim count as
-verified (an explicit `false` stays unverified). Set `trust_email: true` only for a provider
-that is a directory the operator controls and whose addresses the operator controls (a company
-directory that never sends `email_verified`); a public provider keeps the default.
+Provider options (each is on only for the boolean `true`; the string `"true"`, `1` and every other value are off):
+`signup: true` lets a verified, unknown email provision an account; `trust_email: true` (default `false`) makes an
+absent or null `email_verified` claim count as confirmed (an explicit `false` never does). Set `trust_email: true`
+only for a provider that is a directory the operator controls and whose addresses the operator controls (a company
+directory that never sends `email_verified`); a public provider keeps the default. The options are read from the
+provider's entry in the config above.
 
-An account an identity provider created with no confirmed address keeps signing in through its
-identity until the address is proved by mail (the confirm link or code, or a password reset);
-then the identities bound before that moment are removed and their sessions revoked.
+A new sign-in takes an address only when the provider confirmed it or the provider is `trust_email`; otherwise nothing is
+provisioned or linked and the login page says so. An account created earlier without a confirmed address keeps signing in
+through its identity until the address is proved (the mail link, the code, a completed password reset, or a sign-in
+through a provider that confirms it); the proof retires the identities, sessions and pending second-factor sign-ins that
+were there before it, and, for an account without a password or on a reset, the second factor.
 
 For a **live** Google sign-in the host also adds assent's optional runtime deps to
 its own `mix.exs` — an HTTP client and JWT verifier: `{:req, "~> 0.4"}` and

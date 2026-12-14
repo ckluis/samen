@@ -29,12 +29,28 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
   def mount(_params, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
 
+    mount = socket.assigns.samen_mount
+
     case ConfirmCode.fetch(session) do
       {:ok, marker} ->
-        {:ok, assign(socket, email: marker.email, notice: nil, error: nil)}
+        if pending?(mount, marker) do
+          {:ok, assign(socket, email: marker.email, notice: nil, error: nil)}
+        else
+          {:ok, redirect(socket, to: Mount.label(mount, :login_path, "/login"))}
+        end
 
       :none ->
-        {:ok, redirect(socket, to: Mount.label(socket.assigns.samen_mount, :login_path, "/login"))}
+        {:ok, redirect(socket, to: Mount.label(mount, :login_path, "/login"))}
+    end
+  end
+
+  # A marker that names a credential whose address is already confirmed has nothing left to confirm here: the person
+  # signs in. A marker that names no credential (a decoy) keeps the page, and so does one whose password changed while
+  # the address is still unconfirmed (it answers like any other marker).
+  defp pending?(mount, marker) do
+    case Samen.Web.Auth.TotpStepUp.sign_in_state(Mount.resource(mount, Credential), marker.cid) do
+      nil -> true
+      %{confirmation_required?: required?} -> required?
     end
   end
 

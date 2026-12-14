@@ -1420,8 +1420,8 @@ defmodule Samen.Web.Router do
   An ABSENT/empty `oidc:` emits NEITHER route (the module-absent contract). IdP
   credentials come from app config (`config :samen_web, Samen.Web.Auth.Oidc,
   providers: %{google: [client_id: ..., client_secret: ..., signup: true]}`; a
-  provider entry also takes `trust_email: true` (default `false`) for a directory the operator controls that never
-  sends `email_verified`, whose absent claim then counts as verified); an
+  provider entry also takes `trust_email: true` (the boolean, default `false`) for a directory the operator controls that
+  never sends `email_verified`, whose absent claim then counts as confirmed); an
   unconfigured provider fail-honests `{:error, :not_configured}` (never a dead
   button). `oidc_config:` is an optional compile-time literal override (tests) and
   `oidc_path:` overrides the `/auth/oidc` prefix.

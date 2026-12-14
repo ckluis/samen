@@ -65,7 +65,16 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   # -- harness ------------------------------------------------------------------------
 
   defp link_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, user_identity: Op.UserIdentity, repo: Repo}
+    do: %{
+      org: Op.Org,
+      credential: Op.Credential,
+      user: Op.User,
+      membership: Op.Membership,
+      user_identity: Op.UserIdentity,
+      session: Op.Session,
+      auth_token: Op.AuthToken,
+      repo: Repo
+    }
 
   defp register_mods,
     do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
@@ -394,13 +403,13 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
       page = client() |> get(location(get(client(), "/verify/#{raw}"))) |> html_response(200)
       assert page =~ "Email verified"
-      assert page =~ "You have no sign-in method yet"
+      assert page =~ "Sign in with your identity provider"
       assert page =~ "Forgot password"
 
       account = register_only!()
       confirmed = client() |> get(location(get(client(), "/verify/#{account.raw_verify_token}"))) |> html_response(200)
       assert confirmed =~ "Email verified"
-      refute confirmed =~ "You have no sign-in method yet"
+      refute confirmed =~ "Sign in with your identity provider"
     end
   end
 
@@ -485,6 +494,474 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       assert location(refused) == "/login?error=email_unverified"
       assert is_nil(get_session(refused, Auth.session_token_key()))
       assert sessions() == before + 1
+    end
+  end
+
+  # ===========================================================================
+  # Round 2
+  # ===========================================================================
+
+  # -- one place reads a provider's options -----------------------------------------------
+
+  defp with_app_providers(provider_opts, fun) do
+    prev = Application.get_env(:samen_web, Samen.Web.Auth.Oidc)
+    state = "state-#{System.unique_integer([:positive])}"
+    raw = fn email, verified -> raw_claims(email, verified) end
+
+    on_exit(fn -> restore(:samen_web, Samen.Web.Auth.Oidc, prev) end)
+
+    fun.(fn email, verified ->
+      claims = raw.(email, verified)
+
+      Application.put_env(:samen_web, Samen.Web.Auth.Oidc,
+        providers: %{
+          google:
+            [
+              strategy: StubStrategy,
+              client_id: "test-client",
+              client_secret: "test-secret",
+              redirect_uri: "https://app.test/auth/oidc/google/callback",
+              strategy_opts: [test_claims: claims, test_state: state]
+            ] ++ provider_opts
+        }
+      )
+
+      run_callback_from_app_env(state)
+    end)
+  end
+
+  defp run_callback_from_app_env(state) do
+    opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
+
+    conn =
+      Plug.Test.conn(:get, "/auth/oidc/google/callback")
+      |> Map.put(:secret_key_base, @secret_key_base)
+      |> Plug.Session.call(opts)
+      |> fetch_session()
+      |> put_session(@session_params_key, %{"state" => state, "nonce" => "stub-nonce"})
+      |> put_private(:samen_mount, Mount.new(:auth, Samen.WebTest.Operator, Repo))
+      |> put_private(:samen_login_path, "/login")
+      |> put_private(:samen_totp_path, "/2fa")
+
+    OidcController.callback(conn, %{"provider" => "google", "state" => state, "code" => "abc"})
+  end
+
+  describe "provider options are read where the provider config is read" do
+    test "trust_email: true in the app config provisions an account on an absent claim" do
+      with_app_providers([signup: true, trust_email: true], fn call ->
+        before = sessions()
+        conn = call.(unique_email(), :absent)
+        assert is_binary(get_session(conn, Auth.session_token_key()))
+        assert sessions() == before + 1
+      end)
+    end
+
+    test "signup: true in the app config provisions an account on a verified claim; without it no account is made" do
+      with_app_providers([signup: true], fn call ->
+        email = unique_email()
+        conn = call.(email, true)
+        assert is_binary(get_session(conn, Auth.session_token_key()))
+        refute is_nil(credential_for(email))
+      end)
+
+      with_app_providers([], fn call ->
+        email = unique_email()
+        conn = call.(email, true)
+        assert location(conn) == "/login?error=oidc_no_account"
+        assert is_nil(credential_for(email))
+      end)
+    end
+
+    test "a flag is on only for the boolean true" do
+      for off <- ["false", "true", "0", 0, 1, nil] do
+        with_app_providers([signup: true, trust_email: off], fn call ->
+          email = unique_email()
+          conn = call.(email, :absent)
+          assert location(conn) == "/login?error=email_unverified"
+          assert is_nil(credential_for(email))
+        end)
+      end
+
+      for off <- ["true", 1] do
+        with_app_providers([signup: off], fn call ->
+          email = unique_email()
+          conn = call.(email, true)
+          assert location(conn) == "/login?error=oidc_no_account"
+          assert is_nil(credential_for(email))
+        end)
+      end
+    end
+  end
+
+  # -- one answer for an unverified claim -------------------------------------------------
+
+  describe "an unverified claim is answered alike" do
+    test "signup on or off, address known or new: the same redirect and the same page" do
+      existing = confirmed_account!()
+
+      answers =
+        for signup <- [true, false], email <- [existing.email, unique_email()] do
+          conn = run_callback(raw_claims(email, false), signup: signup)
+          location(conn)
+        end
+
+      assert Enum.uniq(answers) == ["/login?error=email_unverified"]
+    end
+  end
+
+  # -- the proof of an address is one event -----------------------------------------------
+
+  defp enroll_totp!(credential_id) do
+    {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Op.Credential, repo: Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
+  end
+
+  defp totp_on?(credential_id) do
+    [c] = Op.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id, :totp_enabled_at]) |> Ash.read!(authorize?: false)
+    not is_nil(c.totp_enabled_at)
+  end
+
+  defp pending_token!(credential_id) do
+    {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, credential_id, :totp_pending, nil, 300)
+    raw
+  end
+
+  defp pending_usable?(raw), do: match?({:ok, _}, Samen.Auth.TokenConsume.consume_once(Op.AuthToken, TokenMint.digest(raw), :totp_pending))
+
+  describe "what the proof of an address retires" do
+    test "a reset of an account with no password ends its second factor and its pending sign-in" do
+      a = sso_only_account!()
+      enroll_totp!(a.credential.id)
+      pending = pending_token!(a.credential.id)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
+
+      refute pending_usable?(pending)
+      refute totp_on?(a.credential.id)
+      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Op.Credential, a.credential.id)
+      assert identities(a.credential.id) == []
+    end
+
+    test "the confirm link on an account with no password ends its second factor and its pending sign-in" do
+      a = sso_only_account!()
+      enroll_totp!(a.credential.id)
+      pending = pending_token!(a.credential.id)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+
+      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
+
+      refute pending_usable?(pending)
+      refute totp_on?(a.credential.id)
+      assert identities(a.credential.id) == []
+
+      # "forgot password" then signs in without a second factor
+      {:ok, _row, reset_raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      assert {:ok, _} = Reset.consume(reset_raw, @new_password, reset_mods())
+      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Op.Credential, a.credential.id)
+    end
+
+    test "a reset of a password account that was already confirmed keeps its second factor" do
+      account = confirmed_account!()
+      enroll_totp!(account.credential.id)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
+      assert totp_on?(account.credential.id)
+    end
+
+    test "a reset of an unconfirmed password account ends its second factor" do
+      account = register_only!()
+      enroll_totp!(account.credential.id)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
+      refute totp_on?(account.credential.id)
+    end
+
+    test "the code on a password account removes its identities and sessions and keeps its second factor" do
+      account = register_only!()
+      enroll_totp!(account.credential.id)
+      bind_identity!(account.credential.id, uid())
+      session = live_session!(account.credential.id)
+      pending = pending_token!(account.credential.id)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+
+      assert {:ok, _} = Confirm.consume_code(account.credential.id, code, confirm_mods())
+
+      assert totp_on?(account.credential.id)
+      assert identities(account.credential.id) == []
+      assert session_revoked?(session.id)
+      refute pending_usable?(pending)
+    end
+
+    test "options without the resources the proof retires through are refused and nothing changes" do
+      a = sso_only_account!()
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+
+      for key <- [:user_identity, :session, :auth_token] do
+        assert {:error, :identity_mods_missing} = Confirm.consume(raw, Map.delete(confirm_mods(), key))
+      end
+
+      assert {:error, :identity_mods_missing} = Confirm.verify_credential(Map.delete(confirm_mods(), :session), a.credential.id)
+      assert {:error, :identity_mods_missing} = Reset.consume("not-a-token", @new_password, Map.delete(reset_mods(), :user_identity))
+
+      assert is_nil(credential_for(a.email).verified_at)
+      assert length(identities(a.credential.id)) == 1
+      refute session_revoked?(a.session.id)
+
+      # the token was not spent: the same link works with complete options
+      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
+    end
+
+    test "a failure inside the proof leaves the address unconfirmed, the identity bound and the password unchanged" do
+      a = sso_only_account!()
+      fail = Map.put(confirm_mods(), :after_claim, fn -> {:error, :injected_test_failure} end)
+
+      assert {:error, :injected_test_failure} = Confirm.verify_credential(fail, a.credential.id)
+      assert is_nil(credential_for(a.email).verified_at)
+      assert length(identities(a.credential.id)) == 1
+      refute session_revoked?(a.session.id)
+
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      fail_reset = Map.put(reset_mods(), :after_claim, fn -> {:error, :injected_test_failure} end)
+
+      assert {:error, :injected_test_failure} = Reset.consume(raw, @new_password, fail_reset)
+      credential = credential_for(a.email)
+      assert is_nil(credential.verified_at)
+      assert is_nil(credential.password_hash)
+      assert length(identities(a.credential.id)) == 1
+    end
+
+    test "the proof is audited once, and a proof that retires nothing writes no retirement row" do
+      a = sso_only_account!()
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
+
+      details = Enum.map(Samen.AuditEvent.for_subject(Repo, a.credential.id), & &1.detail)
+      assert Enum.count(details, &(&1 =~ "identity.address_proof_retired")) == 1
+
+      plain = register_only!()
+      {:ok, _} = Confirm.consume(plain.raw_verify_token, confirm_mods())
+      details = Enum.map(Samen.AuditEvent.for_subject(Repo, plain.credential.id), & &1.detail)
+      refute Enum.any?(details, &(&1 =~ "identity.address_proof_retired"))
+    end
+
+    test "a reset of an account that was already confirmed writes no confirmation row and sends no welcome" do
+      account = confirmed_account!()
+      before = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
+
+      after_count = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+      assert after_count == before
+    end
+
+    test "the count of removed identities and the empty case" do
+      a = sso_only_account!()
+      bind_identity!(a.credential.id, uid())
+      assert {:ok, 2} = OidcLink.remove_identities(confirm_mods(), a.credential.id)
+      assert {:ok, 0} = OidcLink.remove_identities(confirm_mods(), a.credential.id)
+    end
+  end
+
+  # -- exactly one proof ------------------------------------------------------------------
+
+  describe "two proofs of one address (committed rows, two processes)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      :ok
+    end
+
+    test "the retirement runs once and an identity bound after the first proof survives the second" do
+      a = sso_only_account!()
+      parent = self()
+
+      hook = fn ->
+        send(parent, {:claimed, self()})
+
+        receive do
+          :go -> :ok
+        after
+          10_000 -> {:error, :timed_out}
+        end
+      end
+
+      counting = fn -> send(parent, :second_claimed) && :ok end
+
+      first = Task.async(fn -> Confirm.verify_credential(Map.put(confirm_mods(), :after_claim, hook), a.credential.id) end)
+      assert_receive {:claimed, holder}, 10_000
+      second = Task.async(fn -> Confirm.verify_credential(Map.put(confirm_mods(), :after_claim, counting), a.credential.id) end)
+      send(holder, :go)
+
+      assert {:ok, _} = Task.await(first, 30_000)
+      assert {:ok, _} = Task.await(second, 30_000)
+      refute_received :second_claimed
+      assert identities(a.credential.id) == []
+
+      # an identity bound after the first proof is not touched by a later proof
+      bind_identity!(a.credential.id, uid())
+      assert {:ok, _} = Confirm.verify_credential(Map.put(confirm_mods(), :after_claim, counting), a.credential.id)
+      refute_received :second_claimed
+      assert length(identities(a.credential.id)) == 1
+
+      purge!(a)
+    end
+
+    test "the socket notice goes out once per revoked session, after the proof committed" do
+      a = sso_only_account!()
+      parent = self()
+
+      hook = fn digests ->
+        send(parent, {:revoked, digests, Repo.in_transaction?()})
+      end
+
+      assert {:ok, _} = Confirm.verify_credential(Map.put(confirm_mods(), :on_sessions_revoked, hook), a.credential.id)
+
+      assert_received {:revoked, digests, false}
+      assert digests == [a.session.token_digest]
+      refute_received {:revoked, _, _}
+
+      purge!(a)
+    end
+
+    test "a reset's notice carries the sessions it revoked, once, after commit" do
+      a = sso_only_account!()
+      parent = self()
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      hook = fn digests -> send(parent, {:revoked, digests, Repo.in_transaction?()}) end
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, Map.put(reset_mods(), :on_sessions_revoked, hook))
+
+      assert_received {:revoked, digests, false}
+      assert digests == [a.session.token_digest]
+      refute_received {:revoked, _, _}
+
+      purge!(a)
+    end
+  end
+
+  defp purge!(%{credential: credential}) do
+    for table <- ["wot_auth_token", "woi_user_identity", "wos_session"] do
+      Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{table} WHERE #{table_credential_column(table)} = $1", [Ecto.UUID.dump!(credential.id)])
+    end
+
+    Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1", [Ecto.UUID.dump!(credential.id)])
+  end
+
+  defp table_credential_column("wot_auth_token"), do: "wot_credential_id"
+  defp table_credential_column("woi_user_identity"), do: "woi_credential_id"
+  defp table_credential_column("wos_session"), do: "wos_credential_id"
+  defp id_column(resource), do: Ash.Resource.Info.attribute(resource, :id).source |> to_string()
+
+  # -- a verified claim is a proof --------------------------------------------------------
+
+  describe "a verified claim on an account with an identity and no confirmed address" do
+    test "proves the address, replaces the earlier identity and starts a session" do
+      a = sso_only_account!()
+      y = uid()
+
+      assert {:ok, %{status: :linked, credential_id: cid}} =
+               OidcLink.link_or_provision(claims(a.email, y, true), link_mods(), signup: true)
+
+      assert cid == a.credential.id
+      refute is_nil(credential_for(a.email).verified_at)
+      assert [%{provider_uid: ^y}] = identities(a.credential.id)
+      assert session_revoked?(a.session.id)
+
+      # the earlier identity gets nothing now
+      assert {:error, :email_unverified} =
+               OidcLink.link_or_provision(claims(a.email, a.provider_uid, false), link_mods(), signup: true)
+
+      assert [%{provider_uid: ^y}] = identities(a.credential.id)
+    end
+
+    test "through the callback: the new identity has a session, the earlier one is refused and writes nothing" do
+      a = sso_only_account!()
+      y = uid()
+      before = counts()
+
+      ok = run_callback(Map.put(raw_claims(a.email, true), "sub", y), signup: true)
+      assert is_binary(get_session(ok, Auth.session_token_key()))
+
+      refused = run_callback(Map.put(raw_claims(a.email, false), "sub", a.provider_uid), signup: true)
+      assert location(refused) == "/login?error=email_unverified"
+      assert is_nil(get_session(refused, Auth.session_token_key()))
+      assert counts() == before
+    end
+
+    test "an account with a password that is not confirmed is still refused" do
+      account = register_only!()
+
+      assert {:error, :email_unconfirmed} =
+               OidcLink.link_or_provision(claims(account.email, uid(), true), link_mods(), signup: true)
+
+      assert identities(account.credential.id) == []
+    end
+
+    test "options without what the proof needs link nothing" do
+      a = sso_only_account!()
+
+      assert {:error, :identity_mods_missing} =
+               OidcLink.link_or_provision(claims(a.email, uid(), true), Map.delete(link_mods(), :session), signup: true)
+
+      assert is_nil(credential_for(a.email).verified_at)
+      assert [%{provider_uid: uid}] = identities(a.credential.id)
+      assert uid == a.provider_uid
+    end
+  end
+
+  # -- a session starts only for an identity that still exists ---------------------------
+
+  describe "the session of an identity sign-in" do
+    test "is not started when the identity was retired after it was resolved" do
+      a = sso_only_account!()
+      c = claims(a.email, a.provider_uid, false)
+
+      assert {:ok, %{status: :signed_in} = result} = OidcLink.link_or_provision(c, link_mods(), signup: true)
+
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
+
+      before = sessions()
+      conn = OidcController.start_for_identity(callback_conn(), c, result)
+
+      assert location(conn) == "/login?error=oidc_failed"
+      assert is_nil(get_session(conn, Auth.session_token_key()))
+      assert sessions() == before
+    end
+
+    test "is started for an identity that still exists (positive control)" do
+      a = sso_only_account!()
+      c = claims(a.email, a.provider_uid, false)
+      assert {:ok, %{status: :signed_in} = result} = OidcLink.link_or_provision(c, link_mods(), signup: true)
+
+      conn = OidcController.start_for_identity(callback_conn(), c, result)
+      assert is_binary(get_session(conn, Auth.session_token_key()))
+    end
+  end
+
+  defp callback_conn do
+    opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
+
+    Plug.Test.conn(:get, "/auth/oidc/google/callback")
+    |> Map.put(:secret_key_base, @secret_key_base)
+    |> Plug.Session.call(opts)
+    |> fetch_session()
+    |> put_private(:samen_mount, Mount.new(:auth, Samen.WebTest.Operator, Repo))
+    |> put_private(:samen_login_path, "/login")
+    |> put_private(:samen_totp_path, "/2fa")
+  end
+
+  describe "the code page's options" do
+    test "tell the web layer which sockets to close" do
+      conn = %Plug.Conn{private: %{phoenix_endpoint: Samen.WebTest.HomeEndpoint}}
+      mods = Auth.ConfirmCode.mods(Mount.new(:auth, Samen.WebTest.Operator, Repo), conn)
+      assert is_function(mods.on_sessions_revoked, 1)
     end
   end
 end
