@@ -61,7 +61,7 @@ provider's entry in the config above.
 A new sign-in takes an address only when the provider confirmed it or the provider is `trust_email`; otherwise nothing is
 provisioned or linked and the login page says so. An account created earlier without a confirmed address keeps signing in
 through its identity until the address is proved (the mail link, the code, a completed password reset, or a sign-in
-through a provider that confirms it); the proof retires the identities, sessions and pending second-factor sign-ins that
+through a provider identity that is not bound to the account yet and whose claim is confirmed); the proof retires the identities, sessions and pending second-factor sign-ins that have not been completed and that
 were there before it, and, for an account without a password or on a reset, the second factor.
 
 For a **live** Google sign-in the host also adds assent's optional runtime deps to

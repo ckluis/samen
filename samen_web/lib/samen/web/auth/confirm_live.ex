@@ -68,7 +68,8 @@ defmodule Samen.Web.Auth.ConfirmLive do
         # an account with no password has no way to sign in once its identities are gone: the page says so
         {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
         {:ok, _} -> "verified=1"
-        {:error, :invalid_token} -> "error=invalid_token"
+        # a token that is not valid and any other refusal of the proof read alike: no crash page, no detail
+        {:error, _reason} -> "error=invalid_token"
       end
 
     {:ok, redirect(socket, to: "#{verify_action(mount, token)}?#{flag}")}

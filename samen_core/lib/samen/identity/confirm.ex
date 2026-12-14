@@ -326,7 +326,7 @@ defmodule Samen.Identity.Confirm do
   credential that was already confirmed is not rewritten and loses nothing.
 
   What a proof retires (in the same transaction, all or nothing): every identity bound to the credential; every
-  session of it and every pending second-factor sign-in; and, when the credential had no password before the proof or
+  session of it and every pending second-factor sign-in that has not been completed; and, when the credential had no password before the proof or
   the proof is a completed password reset (`reset: true`), its second factor (secret and recovery codes). A proof by
   the code or the link on a credential that has a password keeps its second factor. API keys an account created are
   not touched.
@@ -363,6 +363,7 @@ defmodule Samen.Identity.Confirm do
   @spec prove(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prove(mods, credential_id, opts \\ []) do
     with :ok <- require_proof_mods(mods),
+         :ok <- require_transaction(mods),
          {:ok, state, credential} <- claim(mods, credential_id) do
       case state do
         :unchanged ->
@@ -371,34 +372,31 @@ defmodule Samen.Identity.Confirm do
         :changed ->
           factors? = Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
 
-          with :ok <- after_claim(mods),
-               {:ok, digests, retired} <- retire(mods, credential, factors?) do
+          with {:ok, digests, retired} <- retire(mods, credential, factors?) do
             {:ok, %{credential: credential, changed?: true, digests: digests, retired: retired}}
           end
       end
     end
   end
 
-  # The one decision: the credential row is read under `FOR UPDATE` (the `Samen.Identity.Totp` / `Invite` precedent),
-  # so a second proof of the same address waits for the first to commit and then reads `verified_at` set: only the
-  # call that finds it empty writes it and retires. (An atomic `UPDATE ... WHERE verified_at IS NULL` is not available
+  defp require_transaction(mods), do: if(mods.repo.in_transaction?(), do: :ok, else: {:error, :not_in_transaction})
+
+  # The one decision: the credential row is read under `FOR NO KEY UPDATE` (the lock the write of `verified_at` needs
+  # anyway; unlike `FOR UPDATE` it does not make an insert of a session or token row that references the credential
+  # wait), so a second proof of the same address waits for the first to commit and then reads `verified_at` set: only
+  # the call that finds it empty writes it and retires. (An atomic `UPDATE ... WHERE verified_at IS NULL` is not available
   # on a credential: `Samen.Vault.Change` is on every update action of a resource with vaulted fields and is not
   # atomic.)
   defp claim(mods, credential_id) do
     mods.credential
     |> Ash.Query.filter(id == ^credential_id)
-    |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at])
-    |> Ash.Query.lock(:for_update)
+    |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at, :totp_secret])
+    |> Ash.Query.lock("FOR NO KEY UPDATE")
     |> Ash.read!(authorize?: false)
     |> case do
       [%{verified_at: nil} = credential] ->
-        credential
-        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-        |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
-        |> Ash.update()
-        |> case do
-          {:ok, updated} -> {:ok, :changed, updated}
-          {:error, reason} -> {:error, reason}
+        with :ok <- after_claim(mods) do
+          write_proof(credential)
         end
 
       [credential] ->
@@ -409,8 +407,19 @@ defmodule Samen.Identity.Confirm do
     end
   end
 
+  defp write_proof(credential) do
+    credential
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
+    |> Ash.update()
+    |> case do
+      {:ok, updated} -> {:ok, :changed, updated}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   # TEST-ONLY seam (the `Register` `:after_precheck` precedent): `mods[:after_claim]`, a zero-arity function, runs
-  # between the claim and the retirement; it returns `:ok` or `{:error, reason}` (which rolls the proof back).
+  # while the credential row is locked, between the read that finds `verified_at` empty and its write; it returns `:ok` or `{:error, reason}` (which rolls the proof back).
   defp after_claim(mods) do
     case Map.get(mods, :after_claim) do
       fun when is_function(fun, 0) -> fun.()
@@ -420,9 +429,11 @@ defmodule Samen.Identity.Confirm do
 
   defp retire(mods, credential, factors?) do
     cid = credential.id
-    digests = SessionRevoke.live_token_digests(mods.session, cid)
 
     with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+         # read after the identities are gone: a sign-in that held an identity row committed its session before the
+         # removal could proceed, so the notice names it as well as the revoke
+         digests = SessionRevoke.live_token_digests(mods.session, cid),
          :ok <- SessionRevoke.revoke_all(mods.session, cid),
          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
          {:ok, factors} <- retire_factors(mods, credential, factors?) do
@@ -430,7 +441,9 @@ defmodule Samen.Identity.Confirm do
     end
   end
 
-  defp retire_factors(mods, %{totp_enabled_at: at} = credential, true) when not is_nil(at) do
+  # An enrollment that was started and not finished (a stored secret, `totp_enabled_at` empty) goes with a finished one.
+  defp retire_factors(mods, %{totp_enabled_at: at, totp_secret: secret} = credential, true)
+       when not is_nil(at) or not is_nil(secret) do
     case Samen.Identity.Totp.disable(Map.take(mods, [:credential, :repo]), credential.id) do
       {:ok, _} -> {:ok, 1}
       {:error, reason} -> {:error, reason}
@@ -448,6 +461,9 @@ defmodule Samen.Identity.Confirm do
   def finish_proof(_mods, _credential_id, %{changed?: false}, _opts), do: :ok
 
   def finish_proof(mods, credential_id, %{changed?: true} = proof, opts) do
+    # first: the sockets of the revoked sessions close before anything else that follows the commit can fail
+    if Keyword.get(opts, :notify_sessions, true), do: SessionRevoke.notify_revoked(mods, proof.digests)
+
     Audit.auth_event(mods.repo,
       event: "email_verified",
       subject_id: credential_id,
@@ -471,7 +487,6 @@ defmodule Samen.Identity.Confirm do
     end
 
     notify_verified(mods, credential_id)
-    if Keyword.get(opts, :notify_sessions, true), do: SessionRevoke.notify_revoked(mods, proof.digests)
     :ok
   end
 

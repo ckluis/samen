@@ -151,9 +151,6 @@ defmodule Samen.Identity.Reset do
            |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
-      # The sessions the reset revokes, read before it so the socket notice names them.
-      digests = SessionRevoke.live_token_digests(mods.session, credential.id)
-
       # The new password and the proof of the address (when it was not proved yet) are one transaction: the reset
       # mail reached the mailbox, so an unconfirmed address is confirmed through the one proof
       # (`Confirm.prove/3`), which also retires what was attached before it, the second factor included.
@@ -165,18 +162,19 @@ defmodule Samen.Identity.Reset do
                  |> Ash.Changeset.force_change_attribute(:password_hash, hash)
                  |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
                  |> Ash.update(),
-               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true) do
-            {updated, proof}
+               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
+               # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
+               # the digests are read in this transaction, immediately before the revoke
+               digests = SessionRevoke.live_token_digests(mods.session, credential.id),
+               :ok <- SessionRevoke.revoke_all(mods.session, credential.id) do
+            {updated, proof, digests}
           else
             {:error, reason} -> mods.repo.rollback(reason)
           end
         end)
 
       case result do
-        {:ok, {updated, proof}} ->
-          # c3 — revoke EVERY session, including the one that requested the
-          # reset (the user re-authenticates).
-          :ok = SessionRevoke.revoke_all(mods.session, credential.id)
+        {:ok, {updated, proof, digests}} ->
           SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
           Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
 

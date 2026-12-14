@@ -436,7 +436,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
     if verified == :absent, do: base, else: Map.put(base, "email_verified", verified)
   end
 
-  defp run_callback(raw, provider_opts) do
+  defp run_callback(raw, provider_opts, privates \\ []) do
     state = "state-#{System.unique_integer([:positive])}"
     opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
 
@@ -463,6 +463,8 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       |> put_private(:samen_oidc_config, config)
       |> put_private(:samen_login_path, "/login")
       |> put_private(:samen_totp_path, "/2fa")
+
+    conn = Enum.reduce(privates, conn, fn {key, value}, acc -> put_private(acc, key, value) end)
 
     OidcController.callback(conn, %{"provider" => "google", "state" => state, "code" => "abc"})
   end
@@ -962,9 +964,226 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
   describe "the code page's options" do
     test "tell the web layer which sockets to close" do
+      account = register_only!()
+      session = live_session!(account.credential.id)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+
+      topic = Auth.SessionSockets.live_socket_id(session.token_digest)
+      Samen.WebTest.HomeEndpoint.subscribe(topic)
+
       conn = %Plug.Conn{private: %{phoenix_endpoint: Samen.WebTest.HomeEndpoint}}
       mods = Auth.ConfirmCode.mods(Mount.new(:auth, Samen.WebTest.Operator, Repo), conn)
-      assert is_function(mods.on_sessions_revoked, 1)
+
+      assert {:ok, _} = Confirm.consume_code(account.credential.id, code, mods)
+      assert_receive %Phoenix.Socket.Broadcast{topic: ^topic, event: "disconnect"}
+      refute_receive %Phoenix.Socket.Broadcast{topic: ^topic}, 0
+    end
+  end
+
+  # ===========================================================================
+  # Round 3
+  # ===========================================================================
+
+  defp lock_error?(sql, params) do
+    case Ecto.Adapters.SQL.query(Repo, sql, params) do
+      {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> true
+      {:ok, _} -> false
+    end
+  end
+
+  defp credential_lock_sql(mode),
+    do: "SELECT #{id_column(Op.Credential)} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1 #{mode} NOWAIT"
+
+  defp hold_inside(fun) do
+    parent = self()
+
+    task =
+      Task.async(fn ->
+        fun.(fn ->
+          send(parent, {:held, self()})
+
+          receive do
+            :go -> :ok
+          end
+        end)
+      end)
+
+    assert_receive {:held, holder}, 10_000
+    {task, holder}
+  end
+
+  describe "a proof through a provider sign-in (committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      :ok
+    end
+
+    test "sends the socket notice for the sessions it revoked, once, after commit" do
+      a = sso_only_account!()
+      parent = self()
+      hook = fn digests -> send(parent, {:revoked, digests, Repo.in_transaction?()}) end
+
+      conn = run_callback(Map.put(raw_claims(a.email, true), "sub", uid()), [signup: true], samen_on_sessions_revoked: hook)
+
+      assert is_binary(get_session(conn, Auth.session_token_key()))
+      assert_received {:revoked, digests, false}
+      assert digests == [a.session.token_digest]
+      refute_received {:revoked, _, _}
+
+      purge!(a)
+    end
+  end
+
+  describe "the proof's locks (committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      :ok
+    end
+
+    test "a proof in progress holds the credential row against another lock; once it committed the row is free" do
+      a = sso_only_account!()
+      id = Ecto.UUID.dump!(a.credential.id)
+
+      {task, holder} =
+        hold_inside(fn hold ->
+          Confirm.verify_credential(Map.put(confirm_mods(), :after_claim, fn -> hold.() end), a.credential.id)
+        end)
+
+      assert lock_error?(credential_lock_sql("FOR NO KEY UPDATE"), [id])
+      send(holder, :go)
+      assert {:ok, _} = Task.await(task, 30_000)
+      refute lock_error?(credential_lock_sql("FOR NO KEY UPDATE"), [id])
+
+      purge!(a)
+    end
+
+    test "an identity sign-in in progress holds the identity row against an update" do
+      a = sso_only_account!()
+      id = Ecto.UUID.dump!(a.identity.id)
+
+      {task, holder} =
+        hold_inside(fn hold ->
+          OidcLink.with_live_identity(link_mods(), :google, a.provider_uid, hold)
+        end)
+
+      sql = "SELECT woi_id FROM woi_user_identity WHERE woi_id = $1 FOR UPDATE NOWAIT"
+      assert lock_error?(sql, [id])
+      send(holder, :go)
+      assert {:ok, :ok} = Task.await(task, 30_000)
+      refute lock_error?(sql, [id])
+
+      purge!(a)
+    end
+
+    test "the notice names a session a concurrent sign-in committed while it held the identity" do
+      a = sso_only_account!()
+      parent = self()
+      hook = fn digests -> send(parent, {:revoked, digests}) end
+
+      {signin, holder} =
+        hold_inside(fn hold ->
+          OidcLink.with_live_identity(link_mods(), :google, a.provider_uid, fn ->
+            hold.()
+            live_session!(a.credential.id)
+          end)
+        end)
+
+      # the proof runs in this process: once it holds the credential it lets the sign-in go on, and its retirement
+      # then waits for the sign-in's identity lock, so the sign-in's session is committed before the notice is read
+      mods =
+        confirm_mods()
+        |> Map.put(:on_sessions_revoked, hook)
+        |> Map.put(:after_claim, fn ->
+          send(holder, :go)
+          :ok
+        end)
+
+      assert {:ok, _} = Confirm.verify_credential(mods, a.credential.id)
+      assert {:ok, late} = Task.await(signin, 30_000)
+      assert_received {:revoked, digests}
+      assert Enum.sort(digests) == Enum.sort([a.session.token_digest, late.token_digest])
+      assert session_revoked?(late.id)
+
+      purge!(a)
+    end
+
+    test "a proof outside a transaction is refused" do
+      a = sso_only_account!()
+      assert {:error, :not_in_transaction} = Confirm.prove(confirm_mods(), a.credential.id)
+      assert is_nil(credential_for(a.email).verified_at)
+      purge!(a)
+    end
+  end
+
+  describe "what follows a proof, in order" do
+    test "the socket notice goes out before the audit rows, the unused link and the welcome" do
+      a = sso_only_account!()
+      parent = self()
+
+      hook = fn _digests ->
+        rows = Samen.AuditEvent.for_subject(Repo, a.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+        send(parent, {:audit_rows_at_notice, rows})
+      end
+
+      assert {:ok, _} = Confirm.verify_credential(Map.put(confirm_mods(), :on_sessions_revoked, hook), a.credential.id)
+      assert_received {:audit_rows_at_notice, 0}
+    end
+
+    test "a reset reads the sessions it revokes inside its transaction" do
+      a = sso_only_account!()
+      parent = self()
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      hook = fn digests -> send(parent, {:revoked, digests}) end
+
+      assert {:ok, _} = Reset.consume(raw, @new_password, Map.put(reset_mods(), :on_sessions_revoked, hook))
+      assert_received {:revoked, [digest]}
+      assert digest == a.session.token_digest
+    end
+  end
+
+  describe "an enrollment that was started and not finished" do
+    defp half_enroll!(credential_id) do
+      [c] = Op.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+
+      c
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:totp_secret, Base.encode64("half-secret"))
+      |> Ash.update!()
+    end
+
+    defp secret_stored?(credential_id) do
+      %{rows: [[secret]]} =
+        Repo.query!("SELECT #{Ash.Resource.Info.attribute(Op.Credential, :totp_secret).source} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1", [
+          Ecto.UUID.dump!(credential_id)
+        ])
+
+      not is_nil(secret)
+    end
+
+    test "is cleared by the proof of an account with no password" do
+      a = sso_only_account!()
+      half_enroll!(a.credential.id)
+      assert secret_stored?(a.credential.id)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+
+      assert {:ok, _} = Confirm.consume(raw, confirm_mods())
+      refute secret_stored?(a.credential.id)
+    end
+
+    test "is cleared by a reset, and kept by the code on an account with a password" do
+      a = sso_only_account!()
+      half_enroll!(a.credential.id)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
+      refute secret_stored?(a.credential.id)
+
+      account = register_only!()
+      half_enroll!(account.credential.id)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+      assert {:ok, _} = Confirm.consume_code(account.credential.id, code, confirm_mods())
+      assert secret_stored?(account.credential.id)
     end
   end
 end

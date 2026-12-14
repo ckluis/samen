@@ -202,6 +202,9 @@ defmodule Samen.Web.Auth.OidcController do
       user_identity: Mount.resource(mount, UserIdentity),
       session: Mount.resource(mount, Session),
       auth_token: Mount.resource(mount, AuthToken),
+      # the sockets of the sessions a proof revokes are closed once it has committed (a host may set
+      # `private: %{samen_on_sessions_revoked: fun}` to take the digests itself)
+      on_sessions_revoked: conn.private[:samen_on_sessions_revoked] || (&Samen.Web.Auth.SessionSockets.disconnect(conn, &1)),
       repo: mount.repo
     }
   end

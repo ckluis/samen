@@ -644,6 +644,27 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert location(signed |> next() |> get("/verify/code")) == "/login"
     end
 
+    test "after a real reset the code answers of a real marker and of a decoy marker are equal" do
+      # The GET of the code page differs for the two markers (a real one is sent to sign-in once its account is
+      # confirmed); only the person who proved the earlier password holds a real marker and sees that. The POST
+      # answers compared here are what anybody can see.
+      real_email = unique_email()
+      real = signup(client(), real_email)
+      real_credential = credential_for(real_email)
+
+      held = register!()
+      decoy = signup(client(), held.email)
+
+      for {credential, email} <- [{real_credential, real_email}, {held.credential, held.email}] do
+        {:ok, bidx} = BlindIndex.compute(email)
+        {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+        post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
+      end
+
+      answers = for marker <- [real, decoy], do: marker |> next() |> post_code("123456") |> answer()
+      assert [same, same] = answers
+    end
+
     test "signing out drops the marker" do
       email = unique_email()
       signed = signup(client(), email)

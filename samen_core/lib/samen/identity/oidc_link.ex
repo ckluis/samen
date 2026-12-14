@@ -46,7 +46,7 @@ defmodule Samen.Identity.OidcLink do
   An account created earlier without a confirmed address keeps signing in through the identity bound to it until the
   address is proved. A proof (`Samen.Identity.Confirm.verify_credential/3`: the mail link, the code, a completed
   `Samen.Identity.Reset`, or a confirmed claim here) retires, in one transaction, every identity bound before it, the
-  sessions and pending second-factor sign-ins and, for an account without a password or on a reset, the second factor.
+  sessions and pending second-factor sign-ins that have not been completed and, for an account without a password or on a reset, the second factor.
   A confirmed claim on an account with no password and no confirmed address is such a proof: it replaces the earlier
   identity with the new one in one transaction and the result is `:linked`. An account with a password that is not
   confirmed is not linked (`{:error, :email_unconfirmed}`). An identity bound after the address is confirmed is never
