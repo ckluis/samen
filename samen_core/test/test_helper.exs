@@ -25,6 +25,12 @@ System.at_exit(fn _ -> File.rm_rf!(kms_key_dir) end)
 
 {:ok, _} = TestRepo.start_link()
 
+# Load every module of the app once, before any test starts. A test that walks the app's modules (`Samen.Jobs.QueueParity`
+# discovers the Oban workers with `Code.ensure_loaded?/1` on each) paid the cold load of ~650 modules inside its own timeout,
+# in whichever test ran first: 0.7 s on a quiet machine, a timeout when the machine was starved. A release loads everything
+# at boot (embedded mode), so this is the state production code runs in.
+_ = Code.ensure_all_loaded(Application.spec(:samen_core, :modules))
+
 # T140: friendlier pgvector pre-check. The AI-embeddings migration (ADR-043 §7.1/M3) runs
 # `CREATE EXTENSION vector`, which otherwise fails with an opaque "could not open extension
 # control file .../vector.control" error on a server without pgvector. Fail early with a

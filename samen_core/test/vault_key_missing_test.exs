@@ -152,12 +152,15 @@ defmodule Samen.VaultKeyMissingTest do
       # shows the access path that exists for it: this proves an index is usable by that exact statement. Which of
       # the table's subject_id-led indexes the planner picks (`subject_id`, `subject_id, vault_name` or
       # `subject_id, state`) depends on the table's statistics, so the assertion names the condition, not the index.
+      # The access path depends on them too: an empty table plans an (Only) Index Scan, a table whose statistics say it
+      # holds thousands of rows (committed rows from other modules, an autoanalyze that ran meanwhile) plans a Bitmap Index
+      # Scan under a Bitmap Heap Scan. Both are an index serving this statement; a Seq Scan is the failure.
       @repo.transaction(fn ->
         @repo.query!("SET LOCAL enable_seqscan = off")
         %{rows: rows} = @repo.query!("EXPLAIN " <> query, params)
 
         plan = rows |> List.flatten() |> Enum.join("\n")
-        assert plan =~ ~r/Index (Only )?Scan using pii_vault_subject_id\w*_index/
+        assert plan =~ ~r/(Index (Only )?Scan using|Bitmap Index Scan on) pii_vault_subject_id\w*_index/
         assert plan =~ ~r/Index Cond: .*subject_id/
         refute plan =~ "Seq Scan"
       end)

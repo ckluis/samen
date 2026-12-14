@@ -52,6 +52,10 @@ defmodule Samen.Web.Operator.Reads do
   # walked to its end, so a book with more than one page of tenants is summed, scored and listed in full.
   @walk_page 200
 
+  # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
+  # seeding 200+ tenants (tens of thousands of sequential database round trips, each one slow on a busy machine).
+  defp walk_page, do: Application.get_env(:samen_web, :operator_walk_page, @walk_page)
+
   @doc """
   Assemble the operator's ACCOUNTS (ADR-010 §4a). Each account IS a tenant org
   (`Identity.Org` in the operator namespace), joined to:
@@ -982,6 +986,8 @@ defmodule Samen.Web.Operator.Reads do
   # Every row of `query`, read in keyset pages of `@walk_page` on `id` (the page bounds a read, not the set). The
   # caller orders the result in memory where order matters: the walk itself is ordered by `id`.
   defp read_all!(query, read_opts) do
+    page_size = walk_page()
+
     Stream.unfold(:start, fn
       :done ->
         nil
@@ -991,12 +997,12 @@ defmodule Samen.Web.Operator.Reads do
           query
           |> then(&if(cursor == :start, do: &1, else: Ash.Query.filter(&1, id > ^cursor)))
           |> Ash.Query.sort(id: :asc)
-          |> Ash.Query.limit(@walk_page)
+          |> Ash.Query.limit(page_size)
           |> Ash.read!(read_opts)
 
         case page do
           [] -> nil
-          rows -> {rows, if(length(rows) < @walk_page, do: :done, else: List.last(rows).id)}
+          rows -> {rows, if(length(rows) < page_size, do: :done, else: List.last(rows).id)}
         end
     end)
     |> Enum.concat()

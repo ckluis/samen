@@ -46,7 +46,11 @@
 #       what makes the ledger safe to have at all: an exemption cannot outlive the
 #       code it was written about.
 #
-# Usage: scripts/mutation_lint.sh [--targets <file>] [--ledger <file>] [--steps <file>]
+# `--rates-only` checks ONLY the rates file against the targets file's rows (no engine run, no MUTATION_OWNS scan, no
+# ledger): the full lint starts one BEAM per watch-list target (~12 s of CPU, minutes on a loaded machine), and a test
+# of the rates check has no use for any of that.
+#
+# Usage: scripts/mutation_lint.sh [--targets <file>] [--ledger <file>] [--steps <file>] [--rates <file>] [--rates-only]
 # Exit:  0 all clean · 1 one or more refusals · 2 usage
 set -uo pipefail
 
@@ -56,6 +60,7 @@ TARGETS_FILE="$REPO_ROOT/scripts/mutation/targets.tsv"
 LEDGER_FILE="$REPO_ROOT/scripts/mutation/ledger.tsv"
 RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"
 STEPS_FILE="$REPO_ROOT/ci/steps.conf"
+RATES_ONLY=""
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/samen_mutation_lint.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
@@ -70,6 +75,7 @@ while [[ $# -gt 0 ]]; do
                LEDGER_FILE="$1"; shift ;;
     --steps)   shift; [[ $# -gt 0 ]] || { echo "mutation_lint.sh: --steps requires a file" >&2; exit 2; }
                STEPS_FILE="$1"; shift ;;
+    --rates-only) RATES_ONLY=1; shift ;;
     --rates)   shift; [[ $# -gt 0 ]] || { echo "mutation_lint.sh: --rates requires a file" >&2; exit 2; }
                RATES_FILE="$1"; RATES_GIVEN=1; shift ;;
     *) echo "mutation_lint.sh: unknown flag: $1" >&2; exit 2 ;;
@@ -119,6 +125,8 @@ while IFS= read -r row; do
     printf '%s\n' "$relpath" >> "$SEEN_TARGETS"
   fi
 
+  [[ -z "$RATES_ONLY" ]] || continue
+
   if [[ ! -f "$REPO_ROOT/$relpath" ]]; then
     refuse "target file does not exist: $relpath"
     continue
@@ -155,7 +163,8 @@ done < <(data_rows "$TARGETS_FILE")
 
 [[ "$targets_total" -gt 0 ]] || refuse "targets file $TARGETS_FILE has no data rows"
 
-# ── MUTATION_OWNS declarations ───────────────────────────────────────────────
+# ── MUTATION_OWNS declarations + ledger (skipped by --rates-only) ────────────
+if [[ -z "$RATES_ONLY" ]]; then
 # The scan is over the files git knows (tracked + untracked-not-ignored), NUL-delimited, so a path with a space,
 # a quote or a parenthesis can never truncate it (a `find | xargs` over ExUnit's quoted :tmp_dir names did: xargs
 # aborted on the unmatched quote, `2>/dev/null` hid it, and the lint PASSED having read nothing after that point),
@@ -263,6 +272,8 @@ if [[ -f "$LEDGER_FILE" ]]; then
   done < <(data_rows "$LEDGER_FILE")
 fi
 
+fi
+
 # ── rates.tsv (measured seconds per mutant; sizes the Actions job - see the file's header) ──
 rates_total=0
 SEEN_RATES="$WORK/seen_rates"
@@ -290,5 +301,9 @@ echo ""
 if [[ "$bad" -gt 0 ]]; then
   echo "MUTATION LINT: FAILED — $bad refusal(s) over $targets_total target row(s), $ledger_total ledger row(s) and $rates_total rate row(s)"
   exit 1
+fi
+if [[ -n "$RATES_ONLY" ]]; then
+  echo "MUTATION LINT: ALL PASSED (rates only: $rates_total rate row(s) naming a target; targets, MUTATION_OWNS and ledger not checked)"
+  exit 0
 fi
 echo "MUTATION LINT: ALL PASSED ($targets_total target row(s) resolvable + mutable, $owns_total MUTATION_OWNS declaration(s) resolvable, $ledger_total ledger row(s) well-formed and live, $rates_total rate row(s) naming a target)"

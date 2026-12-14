@@ -9,15 +9,25 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
   alias Samen.Web.Operator.Reads
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
-  @tenants 203
+  # The walk's page is shrunk to 5 and the book holds 13 tenants: two full pages and a partial one prove "past the first
+  # page" with a few hundred queries. The production page (200) needed 203 tenants, ~17,000 sequential round trips per test,
+  # and a busy machine (load 28) ran the module past its 60 s timeout.
+  @page 5
+  @tenants 13
 
   # The seed creates a key for every subject of every tenant. This module proves paging, not key storage, so it uses the
   # in-memory key store: the file-backed one syncs every new key to disk, and several hundred syncs take as long as the disk allows.
   setup do
     previous = Application.get_env(:samen_core, :kms_adapter)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
+    previous_page = Application.get_env(:samen_web, :operator_walk_page)
+    Application.put_env(:samen_web, :operator_walk_page, @page)
 
     on_exit(fn ->
+      if previous_page,
+        do: Application.put_env(:samen_web, :operator_walk_page, previous_page),
+        else: Application.delete_env(:samen_web, :operator_walk_page)
+
       if previous,
         do: Application.put_env(:samen_core, :kms_adapter, previous),
         else: Application.delete_env(:samen_core, :kms_adapter)
@@ -26,6 +36,32 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
     seed = OpSeeds.seed_all(tenants: @tenants)
     mount = build_operator_mount(seed.operator_org_id)
     %{seed: seed, mount: mount, scope: Operator.scope(mount)}
+  end
+
+  # Control for the shrunken page: the walk really read in pages of @page. Without it the module would still pass if the
+  # config seam were ignored (13 rows fit in one production page) and would then prove nothing about paging.
+  test "the walk reads in pages of the configured size (the shrunken page is in force)", ctx do
+    me = self()
+    id = {__MODULE__, make_ref()}
+
+    :telemetry.attach(
+      id,
+      [:samen, :web_test, :repo, :query],
+      fn _event, _measurements, %{query: query, params: params}, _config -> send(me, {:query, query, params}) end,
+      nil
+    )
+
+    try do
+      assert length(Reads.account_names(ctx.mount, ctx.seed.operator_org_id)) == @tenants
+    after
+      :telemetry.detach(id)
+    end
+
+    queries = Stream.repeatedly(fn -> receive do {:query, q, p} -> {q, p} after 0 -> nil end end) |> Enum.take_while(& &1)
+
+    # one page query per full page, plus the last partial one: ceil(13 / 5) = 3 reads of the account table, each limited to 5
+    paged = for {q, params} <- queries, q =~ "woo_org", @page in params, do: q
+    assert length(paged) >= div(@tenants, @page) + 1
   end
 
   test "the accounts header counts every account past the first page", ctx do
@@ -45,7 +81,7 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
 
   test "the desk lists every ticket past the first page", ctx do
     expected = ctx.seed.accounts |> Enum.map(&length(&1.tickets)) |> Enum.sum()
-    assert expected > 200
+    assert expected > @page
     assert length(Reads.desk(ctx.mount, ctx.scope)) == expected
   end
 end
