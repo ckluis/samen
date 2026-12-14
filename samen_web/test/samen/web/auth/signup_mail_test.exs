@@ -434,6 +434,128 @@ defmodule Samen.Web.Auth.SignupMailTest do
     end
   end
 
+  # A provider whose send waits for the test to release it (and gives up after a bound so a broken run fails rather than
+  # hangs), and one whose send raises.
+  defmodule Holding do
+    @moduledoc false
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(config), do: is_pid(Map.get(config, :notify))
+    @impl true
+    def deliver(%Samen.Delivery.Message{} = message, config) do
+      send(config.notify, {:in_deliver, self(), message})
+
+      receive do
+        :release -> {:ok, %{provider_message_id: "held-1"}}
+      after
+        3_000 -> {:error, :never_released}
+      end
+    end
+  end
+
+  defmodule Raising do
+    @moduledoc false
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(config), do: is_pid(Map.get(config, :notify))
+    @impl true
+    def deliver(%Samen.Delivery.Message{} = message, config) do
+      {:ok, address} = config.resolve_recipient.(message)
+      send(config.notify, {:raising, self()})
+      raise "provider exploded for #{address} with #{config.text_body}"
+    end
+  end
+
+  describe "mail is sent after the answer, off the request" do
+    setup do
+      prev = Application.get_env(:samen_core, Samen.Delivery.AuthMailer)
+      Application.put_env(:samen_core, Samen.Delivery.AuthMailer, async: true)
+      on_exit(fn -> restore(Samen.Delivery.AuthMailer, prev) end)
+
+      me = self()
+      id = {__MODULE__, make_ref()}
+
+      :telemetry.attach(id, [:samen, :core, :write, :error], fn _e, _m, meta, _c -> send(me, {:write_error, meta}) end, nil)
+      on_exit(fn -> :telemetry.detach(id) end)
+      :ok
+    end
+
+    defp registered_account do
+      Application.put_env(:samen_core, :delivery_provider, {Holding, %{notify: self()}})
+      email = unique_email()
+      signup(email)
+      # the verify mail of the sign-up is held too: it is sent by a process of its own, which the test releases
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      refute pid == self()
+      send(pid, :release)
+      email
+    end
+
+    test "a password reset for an existing account answers before the provider is released, like an unknown address" do
+      email = registered_account()
+
+      known = post("/reset", %{"reset" => %{"email" => email}}, fresh_ip())
+      assert_receive {:in_deliver, pid, %{template_id: "password_reset"}}
+      refute pid == self(), "the mail was sent by the request's own process"
+
+      unknown = post("/reset", %{"reset" => %{"email" => unique_email()}}, fresh_ip())
+      assert answer(known) == answer(unknown)
+
+      send(pid, :release)
+    end
+
+    test "a sign-up answers before its verify mail is sent" do
+      Application.put_env(:samen_core, :delivery_provider, {Holding, %{notify: self()}})
+      conn = signup(unique_email())
+
+      assert location(conn) == "/verify/code"
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      refute pid == self()
+      send(pid, :release)
+    end
+
+    test "a duplicate sign-up answers before its notice is sent" do
+      email = registered_account()
+      conn = signup(email)
+
+      assert location(conn) == "/verify/code"
+      assert_receive {:in_deliver, pid, %{template_id: "account_exists"}}
+      refute pid == self()
+      send(pid, :release)
+    end
+
+    test "a resend answers before its mail is sent" do
+      email = registered_account()
+      credential = credential_for(email)
+      age_verify_tokens(credential.id)
+
+      conn = resend(email)
+      assert location(conn) =~ "resent=1"
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      refute pid == self()
+      send(pid, :release)
+    end
+
+    test "a provider that raises changes no answer and leaves one ids-only report" do
+      email = registered_account()
+      Application.put_env(:samen_core, :delivery_provider, {Raising, %{notify: self()}})
+
+      {answers, log} =
+        ExUnit.CaptureLog.with_log(fn ->
+          known = post("/reset", %{"reset" => %{"email" => email}}, fresh_ip())
+          assert_receive {:raising, _pid}
+          assert_receive {:write_error, %{write: :auth_mail_dispatch}}
+          unknown = post("/reset", %{"reset" => %{"email" => unique_email()}}, fresh_ip())
+          {answer(known), answer(unknown)}
+        end)
+
+      assert elem(answers, 0) == elem(answers, 1)
+      assert log =~ "auth_mail_dispatch"
+      refute log =~ email
+      refute log =~ "exploded"
+    end
+  end
+
   describe "logs" do
     test "carry no raw token and no address on the sign-up, duplicate and resend paths" do
       email = unique_email()

@@ -271,31 +271,29 @@ defmodule Samen.Identity.Confirm do
 
   defp mint_and_dispatch(mods, credential, bidx) do
     with {:ok, minted} <- mint(mods, credential.id, bidx) do
-      # The raw token and the code are threaded into `AuthMailer.dispatch/2`, which renders them into the email body
+      # The raw token and the code are threaded into `AuthMailer.dispatch_later/3`, which renders them into the email body
       # (the code, and the `/verify/:token` link) — neither is logged nor returned from this function (`resend/2`'s
       # public contract is the uniform `{:ok, :sent}`; they exist only on this stack and in the transient,
       # non-persisted delivery content AuthMailer builds).
-      case AuthMailer.dispatch(:email_verify,
-             credential_id: credential.id,
-             raw_token: minted.raw_token,
-             code: minted.code,
-             mods: mods
-           ) do
-        {:ok, _receipt} ->
-          # Only a pair that was SENT ends the pairs minted before it (in the strict order of mint instant, then
-          # id): a blocked or failed dispatch revokes nothing, and of requests made at the same instant exactly one
-          # pair works.
-          for {context, row} <- [email_verify: minted.link_row, confirm_code: minted.code_row] do
-            case TokenConsume.revoke_unused(mods.auth_token, credential.id, context, row) do
-              {:ok, _count} -> :ok
-              {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
-            end
+      # The send happens after the caller's answer (`AuthMailer.dispatch_later/3`); only a pair that was SENT ends the
+      # pairs minted before it (in the strict order of mint instant, then id): a blocked or failed dispatch revokes
+      # nothing, and of requests made at the same instant exactly one pair works.
+      revoke_older = fn ->
+        for {context, row} <- [email_verify: minted.link_row, confirm_code: minted.code_row] do
+          case TokenConsume.revoke_unused(mods.auth_token, credential.id, context, row) do
+            {:ok, _count} -> :ok
+            {:error, reason} -> Samen.Observability.Failure.report_write(:verify_token_revoke, nil, reason)
           end
+        end
+      end
 
-          {:ok, :sent}
-
-        {:error, reason} ->
-          {:error, reason}
+      case AuthMailer.dispatch_later(
+             :email_verify,
+             [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods],
+             revoke_older
+           ) do
+        {:ok, _receipt_or_queued} -> {:ok, :sent}
+        {:error, reason} -> {:error, reason}
       end
     end
   end

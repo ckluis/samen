@@ -209,7 +209,12 @@ defmodule Samen.Web.Auth.AccountController do
         redirect(conn, to: "#{path}?throttled=1")
 
       :ok ->
-        _ = Reset.request(email, reset_request_mods(mount))
+        # A failure of the request is reported by name and never changes the answer, like sign-up's and the resend's.
+        case safely(fn -> Reset.request(email, reset_request_mods(mount)) end) do
+          {:ok, :sent} -> :ok
+          {:error, reason} -> Failure.report_write(:reset_mail_dispatch, nil, reason)
+        end
+
         redirect(conn, to: "#{path}?requested=1")
     end
   end
@@ -339,7 +344,7 @@ defmodule Samen.Web.Auth.AccountController do
   # `allowed?` (the notice limiter) runs inside the same guarded call as the dispatch: a limiter that fails leaves the
   # answer unchanged, like a dispatch that fails.
   defp send_mail(context, opts, allowed? \\ fn -> true end) do
-    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
+    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch_later(context, opts), else: {:ok, :skipped} end) do
       {:ok, _receipt} -> :ok
       {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
     end

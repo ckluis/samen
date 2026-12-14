@@ -60,6 +60,54 @@ defmodule Samen.Delivery.AuthMailer do
   def contexts, do: @contexts
 
   @doc """
+  Dispatch an auth-token email AFTER the caller's answer is decided, off the caller's process.
+
+  For the flows whose HTTP answer is uniform by design (password-reset request, resend of the confirmation, sign-up's
+  verify mail and "account exists" notice): the answer must not wait on the mail provider and must not differ by
+  whether the account exists. The send runs in a child of `Samen.Delivery.TaskSupervisor` (started by `samen_core`):
+  fire and forget, the raw token and the code live only in that process's memory (never a job argument, never
+  persisted). `on_sent` (an arity-0 function) runs in that process after a send that returned `{:ok, _}`. A send that
+  returns an error, raises or exits is reported by name and failure kind only (`Samen.Observability.Failure`, the
+  write `:auth_mail_dispatch`: no address, token, code or provider text) and reaches nobody.
+
+  Returns `{:ok, :queued}` at once. With `config :samen_core, Samen.Delivery.AuthMailer, async: false` the send runs
+  inline instead and the result is `dispatch/2`'s (a test host's switch, so a test reads what was sent right after its
+  request).
+  """
+  @spec dispatch_later(atom(), keyword(), (-> any()) | nil) :: {:ok, term()} | {:error, term()}
+  def dispatch_later(context, opts, on_sent \\ nil) when context in @contexts do
+    if async?() do
+      run = fn -> run_detached(context, opts, on_sent) end
+
+      try do
+        {:ok, _pid} = Task.Supervisor.start_child(Samen.Delivery.TaskSupervisor, run)
+      catch
+        kind, _ -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+      end
+
+      {:ok, :queued}
+    else
+      with {:ok, _receipt} = sent <- dispatch(context, opts) do
+        if on_sent, do: on_sent.()
+        sent
+      end
+    end
+  end
+
+  defp async?, do: Application.get_env(:samen_core, __MODULE__, [])[:async] != false
+
+  defp run_detached(context, opts, on_sent) do
+    case dispatch(context, opts) do
+      {:ok, _receipt} -> if on_sent, do: on_sent.()
+      {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
+    end
+  rescue
+    e -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
+  catch
+    kind, _ -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+  end
+
+  @doc """
   Dispatch an auth-token email through the fail-honest chokepoint.
 
   `opts`:

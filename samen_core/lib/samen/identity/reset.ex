@@ -137,8 +137,8 @@ defmodule Samen.Identity.Reset do
       # into the email body's `/reset/:token` link (F1/T111) — never logged nor
       # returned (the public contract is the uniform `{:ok, :sent}`; the token
       # lives only on this stack and in the transient delivery content).
-      case AuthMailer.dispatch(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
-        {:ok, _receipt} -> {:ok, :sent}
+      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
+        {:ok, _receipt_or_queued} -> {:ok, :sent}
         {:error, reason} -> {:error, reason}
       end
     end

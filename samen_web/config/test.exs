@@ -145,3 +145,7 @@ config :samen_web, :read_fault_seam, true
 # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
 # production has no key unless config/runtime.exs sets one.
 config :ash, keyset_signing_secret: "samen_web_local_dogfood_keyset_signing_secret_at_least_32_bytes"
+
+# A test reads the mail a request sent right after the request: the auth mail is sent inline here (production sends it
+# after the answer, off the request: `Samen.Delivery.AuthMailer.dispatch_later/3`).
+config :samen_core, Samen.Delivery.AuthMailer, async: false
