@@ -212,7 +212,7 @@ defmodule Samen.Sequences.SendWorker do
   defp content(step) do
     subject = Map.get(step, "subject", "")
     body = Map.get(step, "body", "")
-    %{subject: subject, text_body: body, html_body: body}
+    %{subject: subject, text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
   end
 
   defp resolve_adapter(cfg), do: cfg.adapter

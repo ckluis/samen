@@ -160,6 +160,20 @@ defmodule Samen.Delivery.Rendering do
     |> IO.iodata_to_binary()
   end
 
+  @doc """
+  The HTML form of a plain-text body: the text escaped through `html_safe/1`, a blank line starting a new paragraph
+  (`<p>`) and a single line break a `<br>`. Plain text is never handed to a provider as HTML.
+  """
+  @spec html_from_text(String.t()) :: String.t()
+  def html_from_text(text) when is_binary(text) do
+    text
+    |> String.replace("\r\n", "\n")
+    |> String.split(~r/\n{2,}/, trim: true)
+    |> Enum.map_join(fn paragraph ->
+      "<p>" <> (paragraph |> String.split("\n") |> Enum.map_join("<br>", &html_safe/1)) <> "</p>"
+    end)
+  end
+
   # The T110 route segment each auth context links to: `GET /verify/:token`,
   # `GET /reset/:token`, `GET /invite/:token` (the token legitimately rides IN
   # the URL path — that is how it arrives; a credential/password never does).
