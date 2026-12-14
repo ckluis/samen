@@ -6,7 +6,7 @@
 # TEST_FILES: test/samen/web/auth/confirm_code_paths_test.exs
 # MUST_FAIL: the sign-in page tells that person what to do: sign in with the password and enter the code
 diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
-index 8649cddb..ad0cdc53 100644
+index a3716b2..9197ed8 100644
 --- a/samen_web/lib/samen/web/auth/login_live.ex
 +++ b/samen_web/lib/samen/web/auth/login_live.ex
 @@ -40,7 +40,7 @@ defmodule Samen.Web.Auth.LoginLive do
@@ -17,4 +17,4 @@ index 8649cddb..ad0cdc53 100644
 +  defp error_copy("oidc_unconfirmed_"),
      do: "Confirm your email address first: sign in with your password and enter the code we send you."
  
-   defp error_copy(_), do: "Invalid email or password."
+   defp error_copy("email_unverified"),

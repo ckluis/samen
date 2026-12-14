@@ -54,6 +54,28 @@ defmodule Samen.Auth.SessionRevoke do
   end
 
   @doc """
+  Tell the host's optional `mods[:on_sessions_revoked]` hook (a 1-arity fun over the revoked sessions' token digests)
+  which sessions were revoked, so the web layer can disconnect the LiveView sockets they hold open. Best-effort: a
+  failing hook is reported and never fails the revoke it follows.
+  """
+  @spec notify_revoked(map(), [String.t()]) :: :ok
+  def notify_revoked(mods, digests) do
+    case Map.get(mods, :on_sessions_revoked) do
+      fun when is_function(fun, 1) ->
+        try do
+          fun.(digests)
+        rescue
+          e -> Samen.Observability.Failure.report_write(:session_revoke_notify, nil, e)
+        end
+
+        :ok
+
+      _ ->
+        :ok
+    end
+  end
+
+  @doc """
   Revoke every live (`revoked_at IS NULL`) `Identity.Session` row belonging
   to `credential_id`. Idempotent — a credential with zero live sessions is a
   no-op, not an error.

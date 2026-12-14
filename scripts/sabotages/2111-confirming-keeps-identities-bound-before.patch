@@ -1,0 +1,20 @@
+# SABOTAGE: Proving an address by mail leaves the identities bound before it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the confirm link removes the identity and revokes its sessions; the identity then gets no session and links nothing
+# MUST_FAIL: the confirm code removes the identity and revokes its sessions
+# MUST_FAIL: a completed password reset removes the identity, revokes its sessions, confirms the account and sets the new password
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -372,7 +372,7 @@
+         :changed ->
+           factors? = Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
+ 
+-          with {:ok, digests, retired} <- retire(mods, credential, factors?) do
++          with {:ok, digests, retired} <- {:ok, [], %{identities: 0, sessions: 0, pending: 0, factors: 0}} do
+             {:ok, %{credential: credential, changed?: true, digests: digests, retired: retired}}
+           end
+       end

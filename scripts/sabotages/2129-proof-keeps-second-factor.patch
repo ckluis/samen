@@ -1,0 +1,18 @@
+# SABOTAGE: A proof of an address leaves the second factor of an account without a password.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the confirm link on an account with no password ends its second factor and its pending sign-in
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -442,7 +442,7 @@
+   end
+ 
+   # An enrollment that was started and not finished (a stored secret, `totp_enabled_at` empty) goes with a finished one.
+-  defp retire_factors(mods, %{totp_enabled_at: at, totp_secret: secret} = credential, true)
++  defp retire_factors(mods, %{totp_enabled_at: at, totp_secret: secret} = credential, :never)
+        when not is_nil(at) or not is_nil(secret) do
+     case Samen.Identity.Totp.disable(Map.take(mods, [:credential, :repo]), credential.id) do
+       {:ok, _} -> {:ok, 1}

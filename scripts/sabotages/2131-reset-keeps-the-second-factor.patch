@@ -1,0 +1,18 @@
+# SABOTAGE: A completed reset of an account with a password leaves its second factor.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a reset of an unconfirmed password account ends its second factor
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -162,7 +162,7 @@
+                  |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+                  |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+                  |> Ash.update(),
+-               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
++               {:ok, proof} <- Confirm.prove(mods, credential.id),
+                # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
+                # the digests are read in this transaction, immediately before the revoke
+                digests = SessionRevoke.live_token_digests(mods.session, credential.id),

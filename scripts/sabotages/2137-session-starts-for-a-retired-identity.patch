@@ -1,0 +1,21 @@
+# SABOTAGE: A session starts for an identity that was retired after it was resolved.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: is not started when the identity was retired after it was resolved
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index ffce6410..508d2d54 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -96,9 +96,7 @@ defmodule Samen.Web.Auth.OidcController do
+   def start_for_identity(conn, claims, %{credential_id: credential_id}) do
+     mods = oidc_link_mods(conn)
+ 
+-    case OidcLink.with_live_identity(mods, claims.provider, claims.provider_uid, fn ->
+-           finish_or_step_up(conn, credential_id)
+-         end) do
++    case {:ok, finish_or_step_up(conn, credential_id)} do
+       {:ok, conn} -> conn
+       {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
+     end

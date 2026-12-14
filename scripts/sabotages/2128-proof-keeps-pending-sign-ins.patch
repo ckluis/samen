@@ -1,0 +1,18 @@
+# SABOTAGE: A proof of an address leaves a pending second-factor sign-in usable.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a reset of an account with no password ends its second factor and its pending sign-in
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -435,7 +435,7 @@
+          # removal could proceed, so the notice names it as well as the revoke
+          digests = SessionRevoke.live_token_digests(mods.session, cid),
+          :ok <- SessionRevoke.revoke_all(mods.session, cid),
+-         {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
++         {:ok, pending} <- {:ok, 0},
+          {:ok, factors} <- retire_factors(mods, credential, factors?) do
+       {:ok, digests, %{identities: identities, sessions: length(digests), pending: pending, factors: factors}}
+     end

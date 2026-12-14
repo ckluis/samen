@@ -40,6 +40,7 @@ defmodule Samen.Identity.Reset do
   alias Samen.Auth.TokenConsume
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
+  alias Samen.Identity.Confirm
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -53,6 +54,7 @@ defmodule Samen.Identity.Reset do
           required(:session) => module(),
           required(:repo) => module(),
           optional(:user) => module(),
+          required(:user_identity) => module(),
           optional(:on_sessions_revoked) => ([String.t()] -> any())
         }
 
@@ -100,7 +102,8 @@ defmodule Samen.Identity.Reset do
   @spec consume(String.t(), String.t(), mods) ::
           {:ok, term()} | {:error, :weak_password | :invalid_token | term()}
   def consume(raw_token, new_password, %{} = mods) when is_binary(raw_token) do
-    with :ok <- PasswordPolicy.validate(new_password) do
+    with :ok <- Confirm.require_proof_mods(mods),
+         :ok <- PasswordPolicy.validate(new_password) do
       digest = TokenMint.digest(raw_token)
 
       case TokenConsume.consume_once(mods.auth_token, digest, :password_reset) do
@@ -148,19 +151,32 @@ defmodule Samen.Identity.Reset do
            |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
+      # The new password and the proof of the address (when it was not proved yet) are one transaction: the reset
+      # mail reached the mailbox, so an unconfirmed address is confirmed through the one proof
+      # (`Confirm.prove/3`), which also retires what was attached before it, the second factor included.
+      result =
+        mods.repo.transaction(fn ->
+          with {:ok, updated} <-
+                 credential
+                 |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+                 |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+                 |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+                 |> Ash.update(),
+               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
+               # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
+               # the digests are read in this transaction, immediately before the revoke
+               digests = SessionRevoke.live_token_digests(mods.session, credential.id),
+               :ok <- SessionRevoke.revoke_all(mods.session, credential.id) do
+            {updated, proof, digests}
+          else
+            {:error, reason} -> mods.repo.rollback(reason)
+          end
+        end)
 
-      credential
-      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:password_hash, hash)
-      |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
-      |> Ash.update()
-      |> case do
-        {:ok, updated} ->
-          # c3 — revoke EVERY session, including the one that requested the
-          # reset (the user re-authenticates).
-          digests = SessionRevoke.live_token_digests(mods.session, credential.id)
-          :ok = SessionRevoke.revoke_all(mods.session, credential.id)
-          notify_sessions_revoked(mods, digests)
+      case result do
+        {:ok, {updated, proof, digests}} ->
+          SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
+          Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
 
           Audit.auth_event(mods.repo,
             event: "password_reset",
@@ -193,23 +209,4 @@ defmodule Samen.Identity.Reset do
   end
 
   defp notify_reset(_mods, _credential_id), do: :ok
-
-  # Optional host seam: `mods[:on_sessions_revoked]` (a 1-arity fun over the revoked sessions'
-  # token digests) lets the web layer disconnect the LiveView sockets those sessions hold
-  # open — the row is revoked for new requests either way. Best-effort: never fails a reset.
-  defp notify_sessions_revoked(mods, digests) do
-    case Map.get(mods, :on_sessions_revoked) do
-      fun when is_function(fun, 1) ->
-        try do
-          fun.(digests)
-        rescue
-          e ->
-            Samen.Observability.Failure.report_write(:reset_notify_sessions_revoked, nil, e)
-            :ok
-        end
-
-      _ ->
-        :ok
-    end
-  end
 end

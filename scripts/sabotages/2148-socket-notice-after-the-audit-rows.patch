@@ -1,0 +1,28 @@
+# SABOTAGE: The socket notice goes out after the audit rows and the welcome.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the socket notice goes out before the audit rows, the unused link and the welcome
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 3c8b54b9..1c989455 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -461,9 +461,6 @@ defmodule Samen.Identity.Confirm do
+   def finish_proof(_mods, _credential_id, %{changed?: false}, _opts), do: :ok
+ 
+   def finish_proof(mods, credential_id, %{changed?: true} = proof, opts) do
+-    # first: the sockets of the revoked sessions close before anything else that follows the commit can fail
+-    if Keyword.get(opts, :notify_sessions, true), do: SessionRevoke.notify_revoked(mods, proof.digests)
+-
+     Audit.auth_event(mods.repo,
+       event: "email_verified",
+       subject_id: credential_id,
+@@ -487,6 +484,7 @@ defmodule Samen.Identity.Confirm do
+     end
+ 
+     notify_verified(mods, credential_id)
++    if Keyword.get(opts, :notify_sessions, true), do: SessionRevoke.notify_revoked(mods, proof.digests)
+     :ok
+   end
+ 

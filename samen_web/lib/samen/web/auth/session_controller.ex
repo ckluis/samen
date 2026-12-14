@@ -199,7 +199,7 @@ defmodule Samen.Web.Auth.SessionController do
       {:ok, marker} ->
         {subject, counter_id} = code_subject(mount, marker)
 
-        case Confirm.consume_code(subject, extract_confirm_code(params), ConfirmCode.mods(mount),
+        case Confirm.consume_code(subject, extract_confirm_code(params), ConfirmCode.mods(mount, conn),
                fingerprint: marker.fp,
                counter_id: counter_id
              ) do

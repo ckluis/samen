@@ -1,0 +1,19 @@
+# SABOTAGE: A verified claim links to an account with no confirmed address without proving it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: proves the address, replaces the earlier identity and starts a session
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+index 1f00ee65..40693925 100644
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -140,7 +140,7 @@ defmodule Samen.Identity.OidcLink do
+ 
+       # An account with no password whose address was never confirmed: the verified claim proves the address
+       # (retiring what was attached before) and binds the new identity, in one transaction.
+-      is_nil(credential.verified_at) ->
++      false ->
+         prove_and_link(mods, credential.id, provider, provider_uid)
+ 
+       true ->

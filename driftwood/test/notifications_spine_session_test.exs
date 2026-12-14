@@ -64,7 +64,7 @@ defmodule Driftwood.NotificationsSpineSessionTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.take(register_mods(), [:credential, :auth_token, :repo]))
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: Driftwood.Operator.UserIdentity, session: Driftwood.Operator.Session}))
     Map.put(result, :email, attrs.email)
   end
 
