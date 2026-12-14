@@ -1,0 +1,23 @@
+# SABOTAGE: The sessions named in the notice are read before the identities are removed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the notice names a session a concurrent sign-in committed while it held the identity
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 3c8b54b9..6b030f60 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -430,10 +430,9 @@ defmodule Samen.Identity.Confirm do
+   defp retire(mods, credential, factors?) do
+     cid = credential.id
+ 
++    digests = SessionRevoke.live_token_digests(mods.session, cid)
++
+     with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+-         # read after the identities are gone: a sign-in that held an identity row committed its session before the
+-         # removal could proceed, so the notice names it as well as the revoke
+-         digests = SessionRevoke.live_token_digests(mods.session, cid),
+          :ok <- SessionRevoke.revoke_all(mods.session, cid),
+          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
+          {:ok, factors} <- retire_factors(mods, credential, factors?) do

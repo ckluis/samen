@@ -74,15 +74,33 @@ defmodule Samen.Web.Auth.OidcController do
 
     with {:ok, claims} <- Oidc.handle_callback(provider, params, session_params, config),
          {:ok, result} <-
-           OidcLink.link_or_provision(claims, oidc_link_mods(conn), signup: signup?(conn, provider)) do
+           OidcLink.link_or_provision(claims, oidc_link_mods(conn),
+             signup: provider_flag(conn, provider, :signup),
+             trust_email: provider_flag(conn, provider, :trust_email)
+           ) do
       audit_link(conn, result)
 
       conn
       |> delete_session(@session_params_key)
-      |> finish_or_step_up(result.credential_id)
+      |> start_for_identity(claims, result)
     else
       {:error, reason} ->
         redirect(conn, to: "#{login_path(conn)}?error=#{error_code(reason)}")
+    end
+  end
+
+  @doc false
+  # Start the sign-in of an identity the link step resolved. The identity row is read again with a share lock inside
+  # the transaction that starts the session (or arms the second-factor step), so an identity retired in between has no
+  # session started for it.
+  def start_for_identity(conn, claims, %{credential_id: credential_id}) do
+    mods = oidc_link_mods(conn)
+
+    case OidcLink.with_live_identity(mods, claims.provider, claims.provider_uid, fn ->
+           finish_or_step_up(conn, credential_id)
+         end) do
+      {:ok, conn} -> conn
+      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
     end
   end
 
@@ -170,35 +188,8 @@ defmodule Samen.Web.Auth.OidcController do
 
   defp oidc_config(conn), do: conn.private[:samen_oidc_config]
 
-  defp signup?(conn, provider) do
-    conn
-    |> oidc_config()
-    |> provider_signup(provider)
-  end
-
-  defp provider_signup(nil, _provider), do: false
-
-  defp provider_signup(config, provider) do
-    key = provider_atom(provider)
-    providers = config[:providers] || config
-
-    pcfg =
-      cond do
-        is_map(providers) -> Map.get(providers, key) || Map.get(providers, to_string(key))
-        is_list(providers) -> Keyword.get(providers, key)
-        true -> nil
-      end
-
-    case pcfg do
-      nil -> false
-      %{} = m -> !!Map.get(m, :signup)
-      kw when is_list(kw) -> !!Keyword.get(kw, :signup)
-      _ -> false
-    end
-  end
-
-  defp provider_atom(p) when is_atom(p), do: p
-  defp provider_atom(p) when is_binary(p), do: String.to_existing_atom(p)
+  # A boolean provider option (`signup:`, `trust_email:`), read where the provider config is read (`Oidc`).
+  defp provider_flag(conn, provider, option), do: Oidc.provider_option(oidc_config(conn), provider, option)
 
   defp oidc_link_mods(conn) do
     mount = conn.private.samen_mount
@@ -209,6 +200,11 @@ defmodule Samen.Web.Auth.OidcController do
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
       user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
+      auth_token: Mount.resource(mount, AuthToken),
+      # the sockets of the sessions a proof revokes are closed once it has committed (a host may set
+      # `private: %{samen_on_sessions_revoked: fun}` to take the digests itself)
+      on_sessions_revoked: conn.private[:samen_on_sessions_revoked] || (&Samen.Web.Auth.SessionSockets.disconnect(conn, &1)),
       repo: mount.repo
     }
   end
@@ -241,9 +237,8 @@ defmodule Samen.Web.Auth.OidcController do
   defp error_code(:invalid_state), do: "oidc_state"
   defp error_code(:not_configured), do: "oidc_not_configured"
   defp error_code(:no_account), do: "oidc_no_account"
-  # ADR-035 §5 A6 — an unverified IdP email that matched an existing account was
-  # refused (the takeover control): a generic marker, no account-existence oracle.
-  defp error_code(:email_unverified), do: "oidc_email_unverified"
+  # The IdP did not confirm the email: nothing was linked or provisioned, and the login page says so.
+  defp error_code(:email_unverified), do: "email_unverified"
   # The IdP email names an existing account whose address is not confirmed yet: nothing was linked, no session.
   defp error_code(:email_unconfirmed), do: "oidc_unconfirmed"
   defp error_code(_), do: "oidc_failed"

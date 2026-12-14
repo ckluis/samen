@@ -1,0 +1,18 @@
+# SABOTAGE: Proving an address removes the identities of an account that was already confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -403,7 +403,7 @@
+         end
+ 
+       [credential] ->
+-        {:ok, :unchanged, credential}
++        {:ok, :changed, credential}
+ 
+       [] ->
+         {:error, :invalid_token}

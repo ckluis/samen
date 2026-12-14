@@ -1,0 +1,19 @@
+# SABOTAGE: Every proof of an address retires, whether or not the address was already confirmed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
+# MUST_FAIL: the retirement runs once and an identity bound after the first proof survives the second
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -394,7 +394,7 @@
+     |> Ash.Query.lock("FOR NO KEY UPDATE")
+     |> Ash.read!(authorize?: false)
+     |> case do
+-      [%{verified_at: nil} = credential] ->
++      [%{verified_at: _} = credential] ->
+         with :ok <- after_claim(mods) do
+           write_proof(credential)
+         end

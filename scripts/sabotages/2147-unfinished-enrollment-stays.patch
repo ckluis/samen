@@ -1,0 +1,21 @@
+# SABOTAGE: A proof leaves a second-factor enrollment that was started and not finished.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: is cleared by the proof of an account with no password
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 3c8b54b9..7ac02707 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -442,8 +442,8 @@ defmodule Samen.Identity.Confirm do
+   end
+ 
+   # An enrollment that was started and not finished (a stored secret, `totp_enabled_at` empty) goes with a finished one.
+-  defp retire_factors(mods, %{totp_enabled_at: at, totp_secret: secret} = credential, true)
+-       when not is_nil(at) or not is_nil(secret) do
++  defp retire_factors(mods, %{totp_enabled_at: at, totp_secret: _secret} = credential, true)
++       when not is_nil(at) do
+     case Samen.Identity.Totp.disable(Map.take(mods, [:credential, :repo]), credential.id) do
+       {:ok, _} -> {:ok, 1}
+       {:error, reason} -> {:error, reason}

@@ -63,7 +63,7 @@ defmodule Samen.Web.Auth.ResetTest do
   end
 
   defp reset_mods do
-    %{credential: Credential, auth_token: AuthToken, session: Session, repo: Repo}
+    %{credential: Credential, auth_token: AuthToken, session: Session, user_identity: Samen.WebTest.Operator.UserIdentity, repo: Repo}
   end
 
   defp unique_email, do: "reset-#{System.unique_integer([:positive])}@example.test"

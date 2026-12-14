@@ -1,0 +1,19 @@
+# SABOTAGE: The callback does not pass a provider's trust_email option on.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the same claim from a provider with trust_email: true signs in; an explicit false does not
+diff --git a/samen_web/lib/samen/web/auth/oidc_controller.ex b/samen_web/lib/samen/web/auth/oidc_controller.ex
+index f27b98ae..c4cfbeea 100644
+--- a/samen_web/lib/samen/web/auth/oidc_controller.ex
++++ b/samen_web/lib/samen/web/auth/oidc_controller.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Web.Auth.OidcController do
+          {:ok, result} <-
+            OidcLink.link_or_provision(claims, oidc_link_mods(conn),
+              signup: provider_flag(conn, provider, :signup),
+-             trust_email: provider_flag(conn, provider, :trust_email)
++             trust_email: false
+            ) do
+       audit_link(conn, result)
+ 

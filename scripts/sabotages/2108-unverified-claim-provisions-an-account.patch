@@ -1,0 +1,18 @@
+# SABOTAGE: A claim without a verified email provisions an account.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a claim whose email_verified is false, the string false, null or absent provisions nothing and writes no row
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -114,7 +114,7 @@
+           # NOT the email. The link exists already, so the email is not re-checked here.
+           {:ok, %{status: :signed_in, credential_id: ui.credential_id}}
+ 
+-        [] when not verified? ->
++        [] when false ->
+           # An address a provider did not confirm is answered one way, whether or not an account holds it and
+           # whether or not the provider may sign people up.
+           {:error, :email_unverified}
