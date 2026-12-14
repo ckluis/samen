@@ -236,6 +236,18 @@ defmodule Samen.KmsFileBackedCannotTellTest do
 
       assert FileBacked.key_material_present?(s, env_reader: prod()) == true
       refute File.exists?(Path.join(dir, "subjects"))
+
+      # The same rule inside the readers: a key name that is `:enoent` below a `subjects/` that cannot be seen is
+      # "cannot tell" in production (the store's own health check is not what answers here: `subjects/` exists).
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      gone = fn path -> if String.ends_with?(path, ["subjects", ".dek", ".tombstone"]), do: {:error, :enoent}, else: File.lstat(path) end
+
+      capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.attest(s, env_reader: prod(), lstat: gone)
+        assert {:error, :unavailable} = FileBacked.unwrap(s, env_reader: prod(), lstat: gone)
+      end)
+
+      assert FileBacked.key_material_present?(s, env_reader: prod(), lstat: gone) == true
     end
 
     test "development keeps its behaviour: the name is absent", %{s: s} do
