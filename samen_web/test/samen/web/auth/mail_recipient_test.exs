@@ -93,7 +93,9 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     host = SpineAccounts.register!()
     account = SpineAccounts.register!()
     SpineAccounts.also_accept_into!(host, account, :member)
-    assert [_, _] = users_of(account.credential.id)
+    assert [_, _] = users = users_of(account.credential.id)
+    # both rows of the credential hold the registered address (the row an invitation created holds none until it is set)
+    for user <- users, do: set_profile_email!(user, account.email)
     account
   end
 
@@ -241,6 +243,22 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:ok, _} = AuthMailer.dispatch(:invite, invitation_id: invitation.id, org_id: invitation.org_id, raw_token: "tok-i", mods: mods())
       assert_received {:recorded_delivery, m, config}
       assert {:ok, "invitee-" <> _} = config.resolve_recipient.(m)
+    end
+
+    test "an invitation made by Invite.create reaches the provider with a resolver that yields the invitee's address" do
+      host = SpineAccounts.register!()
+      invitee = "invitee-#{System.unique_integer([:positive])}@example.test"
+
+      scope = %Samen.Scope{
+        actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
+      }
+
+      provider!()
+      invite_mods = %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+
+      assert {:ok, _invitation, _raw} = Invite.create(invite_mods, scope, %{email: invitee, role: :member})
+      assert_received {:recorded_delivery, %Message{template_id: "invite"} = m, config}
+      assert config.resolve_recipient.(m) == {:ok, invitee}
     end
 
     test "a send with no resolvable address is {:error, :recipient_unresolved} through an adapter that calls the resolver" do
