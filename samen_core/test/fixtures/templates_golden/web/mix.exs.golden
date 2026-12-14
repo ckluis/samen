@@ -44,7 +44,7 @@ defmodule Acme.MixProject do
       {:samen_web, path: "../samen_web"},
       # The production mail adapter: `config/runtime.exs` selects `SamenPostmark.Provider` from POSTMARK_SERVER_TOKEN
       # and MAIL_FROM, so sign-up, "account exists", password-reset and invitation mail reaches the address registered.
-      {:samen_postmark, path: "../samen_postmark"},
+      {:samen_postmark, path: "../samen_web/../samen_postmark"},
       # `mix format`'s `import_deps` needs a DIRECT dep — pinned to the SAME exact
       # versions samen_core/samen_web declare (see `mix_exs/0`).
       {:ash, "== 3.40.1"},

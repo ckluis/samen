@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
   end
 
   # Sends the rendered `:email_verify` mail (subject, text and HTML bodies of `Samen.Delivery.Rendering.auth_content/3`
-  # with a placeholder code and token) through `SamenPostmark.Provider.deliver/2`, from and to example.com addresses.
+  # with a placeholder code and token) through the delivery chokepoint to `SamenPostmark.Provider`, from and to example.com addresses.
   defp do_smoke do
     {subject, text_body, html_body} =
       Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token",
@@ -66,7 +66,16 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
       template_id: "email_verify"
     }
 
-    message |> SamenPostmark.Provider.deliver(config) |> report()
+    # through the delivery chokepoint, like every send; the adapter is the provider of this one call
+    {provider_config, content} = Map.split(config, [:server_token, :from, :transport])
+
+    Samen.Delivery.Chokepoint.send(message,
+      env: :prod,
+      fallback_adapter: SamenPostmark.Provider,
+      fallback_config: provider_config,
+      content: content
+    )
+    |> report()
   end
 
   defp report({:ok, %{provider_message_id: id}}) do

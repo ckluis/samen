@@ -179,7 +179,10 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # for a couple marker→genuine-pin conversions before a conscious band update —
     # shrinking the sanctioned set further is a deliberate posture change and SHOULD
     # re-open this test. (At S15 this set was 49; the R3/R4 addendum added 3.)
-    assert sanctioned in 47..60
+    # (Now 61: the auth-mail recipient resolver, `Samen.Identity.MailRecipient`, adds three — the credential's blind
+    # index, the credential's User rows and the invitation row, each keyed on one opaque id with its `# authz-scope:`
+    # reason at the read site; the ceiling moved from 60 to 61 for them and for nothing else.)
+    assert sanctioned in 47..61
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

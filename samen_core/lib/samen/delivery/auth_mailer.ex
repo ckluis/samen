@@ -32,7 +32,7 @@ defmodule Samen.Delivery.AuthMailer do
   actionable `/verify|/reset|/invite` link, F1/T111) and hands to the chokepoint as
   the `:content` of this send — the SAME seam `Samen.Notifications.Digest` uses to
   carry rendered digest content: `LocalSink` captures it in test, a real adapter
-  (`SamenPostmark.Provider` in production) mails it. A caller that does not thread a
+  (the provider a host configures, an ESP adapter package in production) mails it. A caller that does not thread a
   `:raw_token` gets a bare send (no content) — never a crash.
 
   ## The recipient
