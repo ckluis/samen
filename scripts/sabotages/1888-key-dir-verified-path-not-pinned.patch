@@ -6,14 +6,14 @@
 # TEST_FILES: test/kms_prod_guard_test.exs
 # MUST_FAIL: in production the verified path is pinned and then used
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index b72098ea..d9a476a4 100644
+index e657e4a8..6d9dc153 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -86,7 +86,6 @@ defmodule Samen.Kms.FileBacked do
+@@ -130,7 +130,6 @@ defmodule Samen.Kms.FileBacked do
    def prod_readiness(opts \\ []) do
      case KeyDir.check(configured_key_dir(), opts) do
        {:ok, verified} ->
 -        :persistent_term.put(@verified_key, verified)
+         pin_identity(verified)
          :ok
  
-       error ->
