@@ -1,0 +1,19 @@
+# SABOTAGE: the reset mail is dispatched without the identity modules, so its recipient cannot be resolved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: a password reset request resolves to the registered address
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+index 7d6d1f0a..23209add 100644
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -137,7 +137,7 @@ defmodule Samen.Identity.Reset do
+       # into the email body's `/reset/:token` link (F1/T111) — never logged nor
+       # returned (the public contract is the uniform `{:ok, :sent}`; the token
+       # lives only on this stack and in the transient delivery content).
+-      case AuthMailer.dispatch(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
++      case AuthMailer.dispatch(:password_reset, credential_id: credential.id, raw_token: raw_token) do
+         {:ok, _receipt} -> {:ok, :sent}
+         {:error, reason} -> {:error, reason}
+       end

@@ -1,0 +1,21 @@
+# SABOTAGE: the resent verify mail is dispatched without the identity modules, so its recipient cannot be 
+#   resolved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: a resend resolves to the registered address
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index c9de2614..3c8b54b9 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -278,8 +278,7 @@ defmodule Samen.Identity.Confirm do
+       case AuthMailer.dispatch(:email_verify,
+              credential_id: credential.id,
+              raw_token: minted.raw_token,
+-             code: minted.code,
+-             mods: mods
++             code: minted.code
+            ) do
+         {:ok, _receipt} ->
+           # Only a pair that was SENT ends the pairs minted before it (in the strict order of mint instant, then
