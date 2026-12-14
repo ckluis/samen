@@ -21,7 +21,9 @@ defmodule Samen.Identity.MailRecipient do
   only (`Samen.Observability.Failure`).
 
   `mods` is the map of identity modules the identity flows already carry: `:credential`, `:user`, `:invitation` and
-  `:repo`; a key the context does not use may be absent.
+  `:repo`; a key the context does not use may be absent. A module or repo that cannot be read through (a `nil`, a
+  module that is not a resource) makes the read raise, which is reported and answers `{:error, :recipient_unresolved}`;
+  a missing repo reveals nothing (the value stays masked), so no address qualifies.
   """
 
   require Ash.Query
@@ -63,8 +65,7 @@ defmodule Samen.Identity.MailRecipient do
 
   # -- a credential's registered address -------------------------------------------------------------------------
 
-  defp credential_address(%{credential: credential, user: user, repo: repo}, credential_id)
-       when is_atom(credential) and is_atom(user) and not is_nil(repo) do
+  defp credential_address(%{credential: credential, user: user, repo: repo}, credential_id) do
     with {:ok, bidx} <- credential_bidx(credential, credential_id) do
       user
       |> Ash.Query.filter(credential_id == ^credential_id)
@@ -93,7 +94,7 @@ defmodule Samen.Identity.MailRecipient do
     # authz-scope: system mail recipient resolve keyed on the credential's primary key (<=1 row)
     |> Ash.read!(authorize?: false)
     |> case do
-      [%{email_bidx: bidx}] when is_binary(bidx) and bidx != "" -> {:ok, bidx}
+      [%{email_bidx: bidx}] when is_binary(bidx) -> {:ok, bidx}
       _ -> :error
     end
   end
@@ -107,8 +108,7 @@ defmodule Samen.Identity.MailRecipient do
 
   # -- an invitation's own address -------------------------------------------------------------------------------
 
-  defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id)
-       when is_atom(invitation) and not is_nil(repo) do
+  defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id) do
     invitation
     |> Ash.Query.filter(id == ^invitation_id)
     |> Ash.Query.ensure_selected([:id, :org_id, :email])

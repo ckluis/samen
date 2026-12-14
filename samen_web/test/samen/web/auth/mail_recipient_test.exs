@@ -166,6 +166,9 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), Map.delete(mods(), :user))
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), Map.delete(mods(), :repo))
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:digest, account.credential.id), mods())
+      # a repo that is nil reveals nothing, a user module that is nil cannot be read: both answer unresolved
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), %{mods() | repo: nil})
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), %{mods() | user: nil})
 
       for user <- users_of(account.credential.id) do
         user_id = user.id
