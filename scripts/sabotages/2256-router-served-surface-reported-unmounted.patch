@@ -1,0 +1,19 @@
+# SABOTAGE: a surface the router serves is reported unmounted, so its page is never linked
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/no_dead_links_test.exs
+# MUST_FAIL: names no page that is not mounted and has no search box
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 6a14f1ef..8ea8c18c 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -335,7 +335,7 @@ defmodule Samen.UI.Nav do
+   def mounted_surfaces(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> mounted_surfaces()
+ 
+   def mounted_surfaces(router) when is_atom(router) and not is_nil(router) do
+-    for {surface, path} <- @surface_paths, route?(router, path), do: surface
++    for {surface, path} <- @surface_paths, route?(router, path), surface != :billing, do: surface
+   end
+ 
+   def mounted_surfaces(_), do: :all

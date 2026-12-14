@@ -1,0 +1,19 @@
+# SABOTAGE: the sign-out form posts to /logout whatever path the router mounted sign-out at
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: follows the router
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 6a14f1ef..3169d352 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -385,7 +385,7 @@ defmodule Samen.UI.Nav do
+ 
+   def logout_path(router) when is_atom(router) and not is_nil(router) do
+     Enum.find_value(Phoenix.Router.routes(router), @default_logout_path, fn
+-      %{verb: :post, plug: Samen.Web.Auth.SessionController, plug_opts: :delete, path: path} -> path
++      %{verb: :post, plug: Samen.Web.Auth.SessionController, plug_opts: :nope, path: path} -> path
+       _ -> nil
+     end)
+   end
