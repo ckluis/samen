@@ -365,9 +365,10 @@ error; a FILTERED run certifies only its subset; the header preflight still lint
 or `SAMEN_SABOTAGE=1 ./ci.sh`.
 
 **Lanes — `scripts/sabotage-lanes.sh [--lanes N] [--working-tree] [selection flags]`.** The replay as N
-concurrent `sabotage.sh --shard k/N` lanes, each in a git worktree under `.git/samen-lanes/<b|c|d…>` with
+concurrent `sabotage.sh --shard k/N` lanes, each in a git worktree under `.git/samen-lanes/<key>/<b|c|d…>` (`<key>` = first 12 hex of the SHA-256 of the
+checkout's physical path, so two checkouts of one repository never share a lane tree) with
 its own databases (`SAMEN_TEST_DB_SUFFIX`, each app's `config/test.exs` appends it; lane k>1 uses the
-inherited suffix + `_lane<k>`). Default N = `min(cores/2, RAM GB/3, free Postgres connections/22, 8)`,
+inherited suffix + `_scratch_lane_<k>`, never `_lane<k>`, which a builder checkout exports for itself). Default N = `min(cores/2, RAM GB/3, free Postgres connections/22, 8)`,
 never more than selection/12; `SAMEN_LANES=N` overrides (`1` = plain harness). It refuses a dirty tree
 unless `--working-tree` syncs your edits into every lane (the driver passes it). It FAILS unless every
 lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection. In the
@@ -647,7 +648,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)`, `could not be audited: <why>` or `<package> has advisories up to <v> and no requirement ... reaches <fixed>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Missing floor: add `"~> x.y and >= x.y.z"` to samen_core's `mix.exs`. Could not be audited: reach repo.hex.pm (proxy, VPN), have `openssl` on PATH, and re-run; "the registry signature does not verify" after a hex.pm key rotation means replacing `scripts/dep_audit_hexpm_public_key.pem`. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |
-| lane leftovers | lane trees `.git/samen-lanes/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/b` (then `git worktree prune`) and the `*_lane<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_lane[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
+| lane leftovers | lane trees `.git/samen-lanes/<key>/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/<key>/b` (then `git worktree prune`) and the `*_scratch_lane_<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_scratch_lane_[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
 | a chunk passed earlier is re-running | its inputs changed (any edit re-keys a `**` step), or `--no-cache` was given: a rising per-item rate alone no longer voids finished chunks (§3, `_ci/partition/`). |
 | patch N fails once under lanes, passes alone | the lanes print `scripts/sabotage.sh --range N-N` to re-check it alone; a flaky guard still fails the run — fix the timing dependence (patch 368 is a known compile-vs-run race). |
 | a gen probe is slow, or you suspect its dependency cache | each probe prints `gen_deps_cache: HIT|MISS|STORED|CORRUPT …` in `_ci/logs/<probe>.log`. `rm -rf ~/.cache/samen/gen_deps` (or `python3 scripts/gen_deps_cache.py clear`) forgets every entry; `SAMEN_GEN_DEPS_CACHE=off scripts/ci pr --only gen_post_probe --no-cache` proves a result without it. A stale entry cannot be served (a different lock/toolchain/env/dependency config is a different key; a damaged entry fails its MANIFEST check), so this is for disk space or curiosity, not correctness. |
