@@ -65,7 +65,7 @@ defmodule Driftwood.MixProject do
       # serves the tenant + operator LiveView planes over localhost. phoenix_pubsub is
       # pulled transitively by phoenix; declared explicitly for the Endpoint's PubSub.
       {:bandit, "~> 1.14 and >= 1.14.1"},
-      {:hpax, "~> 1.0 and >= 1.0.4"},
+      {:hpax, "~> 1.0 and >= 1.1.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.4"},
       {:stream_data, "== 1.3.0"},

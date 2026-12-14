@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Security: decimal 3.2.1, hpax 1.1.1, mint 1.12.0
+
+`decimal` moves from 3.2.0 to 3.2.1 in all 16 lockfiles that lock it (the release that carries the fix for EEF-CVE-2026-137152), `hpax`
+from 1.1.0 to 1.1.1 in the 7 that lock it (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527) and `mint` from 1.11.0 to
+1.12.0 in the 5 adapter packages that lock it (EEF-CVE-2026-144982, EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018,
+EEF-CVE-2026-140329, EEF-CVE-2026-134902). No other package changes. The floors are `decimal >= 3.2.1` in `samen_core`, `hpax >= 1.1.1`
+in `driftwood`, `pawchart`, the five adapters and the generated-app `mix.exs` templates (and their golden files), and `mint >= 1.12.0` in the
+five adapters. `scripts/dep_audit` passes for all 17 mix projects (671 locked packages, no advisories, no retired packages). An app built on
+Samen takes the releases with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Changed: a new person confirms the email by a six-digit code before the first sign-in
 
 After `POST /signup` the browser goes to `GET /verify/code`, a server-rendered page (plain forms, CSRF tokens, no JavaScript needed) that says "We sent a code to" the address typed in that session, takes the code

@@ -52,7 +52,7 @@ defmodule <%= module %>.MixProject do
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Bandit: the HTTP adapter behind <%= module %>Web.Endpoint.
       {:bandit, "~> 1.14 and >= 1.14.1"},
-      {:hpax, "~> 1.0 and >= 1.0.4"},
+      {:hpax, "~> 1.0 and >= 1.1.1"},
       {:phoenix_pubsub, "~> 2.1"},
       # The public JSON:API surface (OD-6 — AshJsonApi ONLY): the generated
       # `/api/v1` router + serializer over the SAME Ash resources the UI uses.
