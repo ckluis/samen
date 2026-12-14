@@ -34,6 +34,8 @@ defmodule Samen.Web.Operator.Reads do
   domain-defined actions: the Org anchor create (account provisioning — always-authorized
   by the identity blueprint's bootstrap policy) and the desk `Ticket` create/destroy
   (member-gated). No account-org destroy is offered — see the write-side section note.
+
+  Setting: `config :samen_web, :operator_walk_page, n` (positive integer, default 200) is the page size of the join walks; invalid values are ignored.
   """
 
   require Ash.Query
@@ -54,7 +56,13 @@ defmodule Samen.Web.Operator.Reads do
 
   # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
   # seeding 200+ tenants (tens of thousands of sequential database round trips, each one slow on a busy machine).
-  defp walk_page, do: Application.get_env(:samen_web, :operator_walk_page, @walk_page)
+  defp walk_page, do: walk_page_size(Application.get_env(:samen_web, :operator_walk_page))
+
+  @doc false
+  # Setting `config :samen_web, :operator_walk_page, n` (a positive integer) sets the page size of the operator joins' keyset
+  # walk, default 200; anything else (nil, 0, negative, not an integer) is ignored and the default stays.
+  def walk_page_size(n) when is_integer(n) and n > 0, do: n
+  def walk_page_size(_), do: @walk_page
 
   @doc """
   Assemble the operator's ACCOUNTS (ADR-010 §4a). Each account IS a tenant org

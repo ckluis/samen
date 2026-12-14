@@ -38,6 +38,11 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
     %{seed: seed, mount: mount, scope: Operator.scope(mount)}
   end
 
+  test "the page-size setting is a positive integer; anything else keeps the default 200" do
+    assert Reads.walk_page_size(5) == 5
+    for bad <- [nil, 0, -3, 2.5, "7", :five], do: assert(Reads.walk_page_size(bad) == 200)
+  end
+
   # Control for the shrunken page: the walk really read in pages of @page. Without it the module would still pass if the
   # config seam were ignored (13 rows fit in one production page) and would then prove nothing about paging.
   test "the walk reads in pages of the configured size (the shrunken page is in force)", ctx do
@@ -59,7 +64,7 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
 
     queries = Stream.repeatedly(fn -> receive do {:query, q, p} -> {q, p} after 0 -> nil end end) |> Enum.take_while(& &1)
 
-    # one page query per full page, plus the last partial one: ceil(13 / 5) = 3 reads of the account table, each limited to 5
+    # 13 tenants at page 5 = 3 pages (5 + 5 + 3), so each walk crosses two page boundaries; each read is limited to 5
     paged = for {q, params} <- queries, q =~ "woo_org", @page in params, do: q
     assert length(paged) >= div(@tenants, @page) + 1
   end

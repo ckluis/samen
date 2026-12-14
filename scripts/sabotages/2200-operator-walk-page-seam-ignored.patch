@@ -13,7 +13,7 @@ index e79c2bcc..018c315b 100644
  
    # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
    # seeding 200+ tenants (tens of thousands of sequential database round trips, each one slow on a busy machine).
--  defp walk_page, do: Application.get_env(:samen_web, :operator_walk_page, @walk_page)
+-  defp walk_page, do: walk_page_size(Application.get_env(:samen_web, :operator_walk_page))
 +  defp walk_page, do: @walk_page
  
    @doc """
