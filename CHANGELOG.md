@@ -29,6 +29,26 @@ the Settings page's sessions section and its copy are true for a generated app. 
 crawls from `/home` as the owner and the teammate (step C1: a redirect is followed once, a redirect to sign-in or reaching the page cap fails); the operator's crawl is a separate step (C3) that waits for the operator sign-in. An upgraded app takes the change with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B17.
 
+### Changed: an identity provider's unverified email holds no address
+
+A new sign-in through an identity provider takes an address only when the provider confirmed it (`email_verified` is `true` or `"true"`), or when the provider is declared `trust_email`. Otherwise it provisions and links nothing: no
+organisation, user, credential, membership or identity is written, and the browser goes to `/login?error=email_unverified`, which says "Your identity provider did not confirm your email address. Sign up with a password, or ask your
+administrator." The answer is the same whether or not an account holds the address and whether or not the provider may sign people up. "Confirmed" means `verified_at` is set, by mail or by a provider's confirmed claim.
+
+- A provider entry takes `trust_email: true` (the boolean; default `false`; `"true"`, `1` and every other value are off) for a directory the operator controls that never sends `email_verified`: its absent or null claim counts as confirmed,
+  for linking and for provisioning alike; an explicit `false` never does. `signup:` is read the same way. Both options are read where the provider config is read: the mount's `oidc_config:`, else `config :samen_web, Samen.Web.Auth.Oidc,
+  providers: ...` (`Samen.Web.Auth.Oidc.provider_option/3`).
+- An account created earlier without a confirmed address keeps signing in through its identity until the address is proved. A proof (the mail link, the code, a completed password reset, or a sign-in through a provider identity that is not bound to the account yet and whose claim is confirmed) is one event, `Samen.Identity.Confirm.verify_credential/3`: it runs once per credential and retires, in one transaction, every identity bound before it, every session and pending second-factor sign-in that has not been completed, and, for an account
+  without a password or on a reset, the second factor. A proof by the code or the link on an account with a password keeps its second factor. API keys an account created are not touched. The socket notice of the revoked sessions goes out
+  after the transaction commits. One audit row, `identity.address_proof_retired`, records what went.
+- A verified claim on an account with no password and no confirmed address proves the address, replaces the earlier identity with the new one and signs the person in. An account with a password that is not confirmed is still not linked.
+- A session or second-factor step for an identity sign-in starts only while the identity row still exists (read again under a share lock in the transaction that starts it).
+- The confirm page of an account with no password says: Sign in with your identity provider, or set a password with "Forgot password". The code page of a marker whose account is already confirmed sends to sign-in.
+- `Samen.Identity.Confirm` and `Samen.Identity.Reset` options require `:user_identity` and `:session` (the mount's resources) besides `:credential`, `:auth_token` and `:repo`; without them the call answers `{:error, :identity_mods_missing}` and
+  changes nothing. The optional `:on_sessions_revoked` hook receives the digests of the revoked sessions.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B15.
+
 ### Security: decimal 3.2.1, hpax 1.1.1, mint 1.12.0
 
 `decimal` moves from 3.2.0 to 3.2.1 in all 16 lockfiles that lock it (the release that carries the fix for EEF-CVE-2026-137152), `hpax`
