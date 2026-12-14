@@ -1130,15 +1130,17 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       assert_received {:audit_rows_at_notice, 0}
     end
 
-    test "a reset reads the sessions it revokes inside its transaction" do
-      a = sso_only_account!()
+    test "a reset of a confirmed account names the sessions it revoked" do
+      account = confirmed_account!()
+      session = live_session!(account.credential.id)
       parent = self()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, bidx} = BlindIndex.compute(account.email)
+      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
       hook = fn digests -> send(parent, {:revoked, digests}) end
 
       assert {:ok, _} = Reset.consume(raw, @new_password, Map.put(reset_mods(), :on_sessions_revoked, hook))
       assert_received {:revoked, [digest]}
-      assert digest == a.session.token_digest
+      assert digest == session.token_digest
     end
   end
 
