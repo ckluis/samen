@@ -1,0 +1,20 @@
+# SABOTAGE: Provider options are not read from the app's provider config.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: trust_email: true in the app config provisions an account on an absent claim
+# MUST_FAIL: signup: true in the app config provisions an account on a verified claim; without it no account is made
+diff --git a/samen_web/lib/samen/web/auth/oidc.ex b/samen_web/lib/samen/web/auth/oidc.ex
+index 0111223c..72847820 100644
+--- a/samen_web/lib/samen/web/auth/oidc.ex
++++ b/samen_web/lib/samen/web/auth/oidc.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Web.Auth.Oidc do
+   """
+   @spec provider_option(map() | keyword() | nil, provider(), atom()) :: boolean()
+   def provider_option(config, provider, key) when is_atom(key) do
+-    case provider_config(config, provider) do
++    case provider_config(config || %{}, provider) do
+       nil -> false
+       pcfg -> get(pcfg, key) == true
+     end

@@ -1,0 +1,19 @@
+# SABOTAGE: A proof by code on an account with a password ends its second factor.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the code on a password account removes its identities and sessions and keeps its second factor
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 08b834a8..0fae6958 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -369,7 +369,7 @@ defmodule Samen.Identity.Confirm do
+           {:ok, %{credential: credential, changed?: false, digests: [], retired: %{}}}
+ 
+         :changed ->
+-          factors? = Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
++          factors? = true or Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
+ 
+           with :ok <- after_claim(mods),
+                {:ok, digests, retired} <- retire(mods, credential, factors?) do

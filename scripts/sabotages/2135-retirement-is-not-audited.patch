@@ -1,0 +1,19 @@
+# SABOTAGE: The retirement of what a proof ends is not audited.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the proof is audited once, and a proof that retires nothing writes no retirement row
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 08b834a8..bf4c3df7 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -455,7 +455,7 @@ defmodule Samen.Identity.Confirm do
+       actor_id: credential_id
+     )
+ 
+-    if Enum.any?(proof.retired, fn {_what, count} -> count > 0 end) do
++    if false and Enum.any?(proof.retired, fn {_what, count} -> count > 0 end) do
+       Audit.auth_event(mods.repo,
+         event: "address_proof_retired",
+         subject_id: credential_id,

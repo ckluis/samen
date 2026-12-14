@@ -1,0 +1,20 @@
+# SABOTAGE: The socket notice of the revoked sessions goes out inside the proof's transaction.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the socket notice goes out once per revoked session, after the proof committed
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 08b834a8..f0cea4ee 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -423,7 +423,8 @@ defmodule Samen.Identity.Confirm do
+     cid = credential.id
+     digests = SessionRevoke.live_token_digests(mods.session, cid)
+ 
+-    with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
++    with :ok <- SessionRevoke.notify_revoked(mods, digests),
++         {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+          :ok <- SessionRevoke.revoke_all(mods.session, cid),
+          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
+          {:ok, factors} <- retire_factors(mods, credential, factors?) do

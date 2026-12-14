@@ -1,0 +1,19 @@
+# SABOTAGE: A proof of an address leaves the identities bound before it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: the code on a password account removes its identities and sessions and keeps its second factor
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 08b834a8..b73136ee 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -423,7 +423,7 @@ defmodule Samen.Identity.Confirm do
+     cid = credential.id
+     digests = SessionRevoke.live_token_digests(mods.session, cid)
+ 
+-    with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
++    with {:ok, identities} <- {:ok, 0},
+          :ok <- SessionRevoke.revoke_all(mods.session, cid),
+          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
+          {:ok, factors} <- retire_factors(mods, credential, factors?) do

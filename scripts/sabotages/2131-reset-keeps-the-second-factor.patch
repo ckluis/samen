@@ -1,0 +1,19 @@
+# SABOTAGE: A completed reset of an account with a password leaves its second factor.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a reset of an unconfirmed password account ends its second factor
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+index 246173d8..c049e8ea 100644
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Identity.Reset do
+                  |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+                  |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+                  |> Ash.update(),
+-               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true) do
++               {:ok, proof} <- Confirm.prove(mods, credential.id) do
+             {updated, proof}
+           else
+             {:error, reason} -> mods.repo.rollback(reason)
