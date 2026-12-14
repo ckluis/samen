@@ -389,7 +389,6 @@ defmodule Samen.Identity.Confirm do
     |> Ash.Query.filter(id == ^credential_id)
     |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at])
     |> Ash.Query.lock(:for_update)
-    # authz-scope: reads the credential whose address a mail token or identity claim just named, by id
     |> Ash.read!(authorize?: false)
     |> case do
       [%{verified_at: nil} = credential] ->
