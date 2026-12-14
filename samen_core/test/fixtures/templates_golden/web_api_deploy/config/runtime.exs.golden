@@ -89,17 +89,43 @@ if config_env() == :prod do
 
   config :acme, AcmeWeb.Endpoint, secret_key_base: secret_key_base
 
-  # --- endpoint (PHX_HOST) -------------------------------------------------------------
+  # --- public host (PHX_HOST) ----------------------------------------------------------
+  # The one source of the app's public hostname: the endpoint's URL and the base of every link in the mail the app
+  # sends (the sign-up code and link, the password-reset link, the invitation).
   host =
     fetch_secret!.(
       "PHX_HOST",
       "Set it to the public hostname, e.g. acme.fly.dev"
     )
 
+  config :acme, AcmeWeb.Endpoint, url: [host: host, port: 443, scheme: "https"]
+  config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host
+
+  # --- mail (Postmark) -----------------------------------------------------------------
+  # Sign-up, "account exists", password-reset and invitation mail goes out through Postmark. FAIL-CLOSED like the
+  # secrets above: the app refuses to start without the server token and the "from" address, never boots into a
+  # state where no sign-up mail reaches anyone. Create the sender signature (or domain) for MAIL_FROM in Postmark
+  # first. To use another provider, replace this tuple with that adapter's module and config
+  # (`config :samen_core, :delivery_provider, {Module, %{...}}`).
+  postmark_server_token =
+    fetch_secret!.(
+      "POSTMARK_SERVER_TOKEN",
+      "The Postmark server token (Servers -> your server -> API Tokens). Sign-up and password-reset mail is sent with it."
+    )
+
+  mail_from =
+    fetch_secret!.(
+      "MAIL_FROM",
+      "The address mail is sent from, e.g. no-reply@yourdomain.com. It must have a sender signature or a verified domain in Postmark."
+    )
+
+  config :samen_core, :delivery_provider,
+    {SamenPostmark.Provider, %{server_token: postmark_server_token, from: mail_from}}
+
+  # --- endpoint (PORT) -----------------------------------------------------------------
   port = String.to_integer(System.get_env("PORT") || "4050")
 
   config :acme, AcmeWeb.Endpoint,
-    url: [host: host, port: 443, scheme: "https"],
     http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: port],
     server: true
 

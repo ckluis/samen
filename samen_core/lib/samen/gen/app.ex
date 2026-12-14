@@ -790,6 +790,7 @@ defmodule Samen.Gen.App do
 
     %{
       "samen_web_path" => samen_web_rel_path(s),
+      "samen_postmark_path" => samen_postmark_rel_path(s),
       "http_port" => to_string(s.port),
       # ≥64 bytes by construction (pad to 72), deterministic per app.
       "secret_key_base" =>
@@ -987,6 +988,12 @@ defmodule Samen.Gen.App do
   def samen_web_rel_path(%__MODULE__{app_dir: app_dir}) do
     samen_web_root = Path.join(default_target(), "samen_web") |> Path.expand()
     rel_path(Path.expand(app_dir), samen_web_root)
+  end
+
+  @doc "Relative path from the app directory to the in-repo `samen_postmark` package (the Postmark delivery adapter)."
+  def samen_postmark_rel_path(%__MODULE__{app_dir: app_dir}) do
+    root = Path.join(default_target(), "samen_postmark") |> Path.expand()
+    rel_path(Path.expand(app_dir), root)
   end
 
   # Relative path FROM `from_dir` TO `to_dir`, emitting `..` segments as needed (unlike

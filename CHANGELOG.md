@@ -11,6 +11,29 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a generated web app mails sign-up, notice, reset and invitation mail through Postmark in production
+
+A production build of a generated web app, given `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the "from" address), sends the sign-up code and link, the "account exists" notice, the password-reset link and the
+invitation, as text and HTML, to the address the person registered with. Without either variable the production start is refused with a message that names it (`config/runtime.exs`, like `SECRET_KEY_BASE`). `PHX_HOST`, the public hostname, is read
+for every generated web app now (it was read only with `--deploy`): it is the endpoint's URL and the base of every mail link (`https://<PHX_HOST>/verify/...`). Development and test keep the local sink.
+
+- A send's content is separate from the provider's configuration. `Samen.Delivery.Chokepoint.send/2` takes `:content` (`:subject`, `:text_body`, `:html_body`, `:action_link`, `:resolve_recipient`) and merges it onto the provider it
+  resolved, from `config :samen_core, :delivery_provider` or from the per-worker config alike. `AuthMailer`, the digest, the lifecycle mail, the CSAT survey and the sequence steps pass their rendered content that way; a provider that is not
+  the local sink therefore receives it. An app that wired a provider through the per-worker `adapter:` / `adapter_config:` keys keeps working.
+- Auth mail goes to the registered address, resolved by `Samen.Identity.MailRecipient`: for a credential it is revealed from the vault (through `Samen.Api.PiiResolution` on the send plane) from the credential's `User` rows and accepted only
+  when its blind index is the credential's own `email_bidx`, so an address edited on a profile never receives it and the answer does not depend on row order; for an invitation it is the invitation's own address. No match is
+  `{:error, :recipient_unresolved}` and nothing is sent. A `:resolve_recipient` in a host's provider config does not apply to auth mail. `AuthMailer.dispatch/2` takes the identity modules as `mods:` (`Confirm`, `Reset`, `Invite` and the
+  account controller pass theirs; `ConfirmCode.mods/2` and the reset request now carry `:user`). Its log lines name ids only.
+- `SamenPostmark.Provider` sends `HtmlBody` when the content has one, and a send with no subject or no text body is `{:error, :no_content}`: no placeholder text is mailed. An error answer or a failing transport is returned with the
+  recipient, the server token and the content replaced by `[redacted]`; the adapter logs nothing.
+- `mix samen.smoke.postmark` sends the rendered verify mail with Postmark's test token (`POSTMARK_API_TEST`; nothing is delivered).
+- `docs/guides/byo-esp.md` names only keys the code reads and has a "Postmark in production" section; the deploy runbook lists the new variables.
+
+Not covered: `samen_resend` and `samen_ses` still send no HTML body and fall back to placeholder text for a send with no content; the marketing send worker, the notification email worker, the send-email automation action, the chat
+escalation and the support reply handler carry no rendered content, so a Postmark provider answers `{:error, :no_content}` for them. Delivery to a real inbox is not tested (it needs a server token).
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B16.
+
 ### Changed: an identity provider's unverified email holds no address
 
 A new sign-in through an identity provider takes an address only when the provider confirmed it (`email_verified` is `true` or `"true"`), or when the provider is declared `trust_email`. Otherwise it provisions and links nothing: no

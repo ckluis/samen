@@ -22,7 +22,7 @@ defmodule SamenPostmark.ThrottleTest do
   end
 
   defp config(response) do
-    %{server_token: "tok", from: "sender@example.test"}
+    %{server_token: "tok", from: "sender@example.test", subject: "Subject", text_body: "Body"}
     |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
     |> Map.put(:transport, fn _req -> response end)
   end

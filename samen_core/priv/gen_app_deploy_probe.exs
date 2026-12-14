@@ -170,7 +170,7 @@ end
 # `:ok` if it evaluated without raising, or `{:raised, message}` if it raised. Restores the
 # ambient env afterward. This is the load-bearing fail-closed check — NO app boot, NO live
 # infra, just the config evaluation the release runs at boot.
-required_secrets = ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SAMEN_KMS_KEY_ID SAMEN_KMS_REGION)
+required_secrets = ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST POSTMARK_SERVER_TOKEN MAIL_FROM SAMEN_KMS_KEY_ID SAMEN_KMS_REGION)
 
 eval_runtime = fn path, config_env, env_map ->
   saved = Map.new(required_secrets, fn k -> {k, System.get_env(k)} end)
@@ -196,6 +196,8 @@ all_secrets = %{
   "DATABASE_URL" => "postgres://u:p@h/db?sslmode=require",
   "SECRET_KEY_BASE" => String.duplicate("z", 64),
   "PHX_HOST" => "example.fly.dev",
+  "POSTMARK_SERVER_TOKEN" => "postmark-server-token-for-the-probe",
+  "MAIL_FROM" => "no-reply@example.test",
   "SAMEN_KMS_KEY_ID" => "arn:aws:kms:us-east-1:0:key/abc",
   "SAMEN_KMS_REGION" => "us-east-1"
 }

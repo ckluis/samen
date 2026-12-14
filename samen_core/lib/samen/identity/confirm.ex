@@ -278,7 +278,8 @@ defmodule Samen.Identity.Confirm do
       case AuthMailer.dispatch(:email_verify,
              credential_id: credential.id,
              raw_token: minted.raw_token,
-             code: minted.code
+             code: minted.code,
+             mods: mods
            ) do
         {:ok, _receipt} ->
           # Only a pair that was SENT ends the pairs minted before it (in the strict order of mint instant, then

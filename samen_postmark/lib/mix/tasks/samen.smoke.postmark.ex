@@ -16,6 +16,8 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
     * `POSTMARK-SMOKE: FAILED (<reason>)` — the API was reachable but the
       adapter's request/response handling is wrong (exit 1).
 
+  The request is the rendered `:email_verify` mail (no real address, no project or owner name).
+
   Usage: `SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`
   """
   use Mix.Task
@@ -34,27 +36,45 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
     end
   end
 
+  # Sends the rendered `:email_verify` mail (subject, text and HTML bodies of `Samen.Delivery.Rendering.auth_content/3`
+  # with a placeholder code and token) through `SamenPostmark.Provider.deliver/2`, from and to example.com addresses.
   defp do_smoke do
-    body = %{
-      "From" => "smoke-test@example.com",
-      "To" => "smoke-test@example.com",
-      "Subject" => "samen_postmark smoke (SAMEN_POSTMARK_SMOKE)",
-      "TextBody" => "POSTMARK_API_TEST probe — validates, nothing delivered.",
-      "MessageStream" => "outbound"
+    {subject, text_body, html_body} =
+      Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token",
+        code: "000000",
+        base_url: "https://app.example.com"
+      )
+
+    config = %{
+      server_token: "POSTMARK_API_TEST",
+      from: "sender@example.com",
+      subject: subject,
+      text_body: text_body,
+      html_body: html_body,
+      resolve_recipient: fn _message -> {:ok, "recipient@example.com"} end,
+      transport: fn request ->
+        response = SamenPostmark.Transport.live(request)
+        Mix.shell().info("POSTMARK-SMOKE: response #{inspect(response)}")
+        response
+      end
     }
 
-    "POSTMARK_API_TEST"
-    |> then(&%{server_token: &1, body: body})
-    |> SamenPostmark.Transport.live()
-    |> report()
+    message = %Samen.Delivery.Message{
+      send_id: Ecto.UUID.generate(),
+      org_id: Ecto.UUID.generate(),
+      to_subscriber_id: Ecto.UUID.generate(),
+      template_id: "email_verify"
+    }
+
+    message |> SamenPostmark.Provider.deliver(config) |> report()
   end
 
-  defp report({:ok, %{status: 200, body: %{"ErrorCode" => 0}}}) do
-    Mix.shell().info("POSTMARK-SMOKE: PASSED")
+  defp report({:ok, %{provider_message_id: id}}) do
+    Mix.shell().info("POSTMARK-SMOKE: PASSED (MessageID #{id})")
   end
 
-  defp report({:ok, %{status: status, body: resp_body}}) do
-    Mix.shell().info("POSTMARK-SMOKE: FAILED (unexpected status=#{status} body=#{inspect(resp_body)})")
+  defp report({:error, {:postmark_error, status, code, msg}}) do
+    Mix.shell().info("POSTMARK-SMOKE: FAILED (status=#{status} ErrorCode=#{code} Message=#{inspect(msg)})")
     exit({:shutdown, 1})
   end
 

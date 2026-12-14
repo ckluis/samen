@@ -16,13 +16,14 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
   # The rest of the deploy layer's variables, set so the `--deploy` shape evaluates past its own reads.
   @deploy_env %{
     "DATABASE_URL" => "postgres://u:p@ep-1-pooler.eu-central-1.aws.neon.tech/acme?sslmode=require",
-    "PHX_HOST" => "acme.example",
     "SAMEN_KMS_KEY_ID" => "kms-key",
     "SAMEN_KMS_REGION" => "eu-west-1"
   }
+  # Every generated web shape reads the public host and the two mail settings in production.
+  @mail_env %{"PHX_HOST" => "acme.example", "POSTMARK_SERVER_TOKEN" => "pm-server-token", "MAIL_FROM" => "no-reply@acme.example"}
 
   setup do
-    keys = [@var | Map.keys(@deploy_env)] ++ ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
+    keys = [@var | Map.keys(@deploy_env) ++ Map.keys(@mail_env)] ++ ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
     prev = Map.new(keys, &{&1, System.get_env(&1)})
     Enum.each(keys, &System.delete_env/1)
 
@@ -63,9 +64,9 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
   defp keyset(value), do: :crypto.mac(:hmac, :sha256, value, "ash keyset signing")
 
   @shapes [
-    {"web", [web: true, api: false], %{}},
-    {"web + api", [web: true, api: true], %{}},
-    {"web + api + deploy", [web: true, api: true, deploy: true], @deploy_env}
+    {"web", [web: true, api: false], @mail_env},
+    {"web + api", [web: true, api: true], @mail_env},
+    {"web + api + deploy", [web: true, api: true, deploy: true], Map.merge(@mail_env, @deploy_env)}
   ]
 
   for {label, opts, extra} <- @shapes do
@@ -107,15 +108,61 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
     end
   end
 
-  test "a web app without --deploy asks for SECRET_KEY_BASE only; the deploy shape also asks for DATABASE_URL" do
+  test "a web app without --deploy asks for the secret, the public host and the mail settings; the deploy shape also asks for DATABASE_URL" do
     {web, _} = rendered_runtime(web: true, api: false)
     {deploy, _} = rendered_runtime(web: true, api: true, deploy: true)
 
     System.put_env(@var, @value)
+    System.put_env(@mail_env)
     assert %{} = web |> write_tmp() |> eval(:prod) |> Map.new()
 
     err = assert_raise RuntimeError, fn -> deploy |> write_tmp() |> eval(:prod) end
     assert err.message =~ "DATABASE_URL"
+  end
+
+  describe "mail in production (every generated web shape)" do
+    for {label, opts, extra} <- @shapes do
+      test "#{label}: the delivery provider is Postmark from the two settings, and links are based on the public host" do
+        {src, _} = rendered_runtime(unquote(opts))
+        System.put_env(unquote(Macro.escape(extra)))
+        System.put_env(@var, @value)
+        cfg = src |> write_tmp() |> eval(:prod)
+
+        assert {SamenPostmark.Provider, %{server_token: "pm-server-token", from: "no-reply@acme.example"} = provider} =
+                 cfg[:samen_core][:delivery_provider]
+
+        assert map_size(provider) == 2
+        assert cfg[:samen_core][Samen.Delivery.AuthMailer][:base_url] == "https://acme.example"
+        assert cfg[:acme][AcmeWeb.Endpoint][:url] == [host: "acme.example", port: 443, scheme: "https"]
+      end
+
+      for missing <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM PHX_HOST) do
+        test "#{label}: without #{missing} the start is refused, naming it" do
+          {src, _} = rendered_runtime(unquote(opts))
+          System.put_env(unquote(Macro.escape(extra)))
+          System.put_env(@var, @value)
+          System.delete_env(unquote(missing))
+
+          err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
+          assert err.message =~ unquote(missing)
+
+          System.put_env(unquote(missing), "")
+          err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
+          assert err.message =~ unquote(missing)
+          assert err.message =~ "EMPTY"
+        end
+      end
+
+      test "#{label}: dev and test set no delivery provider (the local sink stays)" do
+        {src, _} = rendered_runtime(unquote(opts))
+        path = write_tmp(src)
+
+        for env <- [:dev, :test] do
+          cfg = eval(path, env)
+          refute cfg[:samen_core][:delivery_provider]
+        end
+      end
+    end
   end
 
   describe "the in-repo hosts' config/runtime.exs" do

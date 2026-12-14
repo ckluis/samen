@@ -29,15 +29,20 @@ defmodule Samen.Delivery.AuthMailer do
   stays token/PII-free. The raw token lives only on the caller's stack and in
   the transient, non-persisted delivery CONTENT this module renders through
   `Samen.Delivery.Rendering.auth_content/3` (subject + text/html body + the
-  actionable `/verify|/reset|/invite` link, F1/T111) and threads onto the send
-  config — the SAME seam `Samen.Notifications.Digest` uses to carry rendered
-  digest content: `LocalSink` captures it in test, a real adapter consumes it
-  in prod. `Smtp`/`Api` are still skeletons returning
-  `{:error, :not_implemented}`/`{:error, :not_configured}`, so no genuinely
-  delivered email exists yet in a non-test env — captured by `LocalSink` in
-  test, honestly blocked everywhere else, exactly per the task contract. A
-  caller that does not thread a `:raw_token` gets a bare send (no content) —
-  never a crash.
+  actionable `/verify|/reset|/invite` link, F1/T111) and hands to the chokepoint as
+  the `:content` of this send — the SAME seam `Samen.Notifications.Digest` uses to
+  carry rendered digest content: `LocalSink` captures it in test, a real adapter
+  (`SamenPostmark.Provider` in production) mails it. A caller that does not thread a
+  `:raw_token` gets a bare send (no content) — never a crash.
+
+  ## The recipient
+
+  The content carries the resolver the adapter calls for the address:
+  `Samen.Identity.MailRecipient.resolve/2`, over the identity modules the caller
+  passes as `:mods`. The framework's resolver is the only one auth mail uses; a
+  `:resolve_recipient` a host put in its provider config does not apply. A send whose
+  address cannot be resolved is `{:error, :recipient_unresolved}`: nothing is sent.
+  Every log line of this module names ids only.
   """
 
   require Logger
@@ -46,6 +51,7 @@ defmodule Samen.Delivery.AuthMailer do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.Message
   alias Samen.Delivery.Rendering
+  alias Samen.Identity.MailRecipient
 
   @contexts [:email_verify, :password_reset, :invite, :account_exists]
 
@@ -73,6 +79,9 @@ defmodule Samen.Delivery.AuthMailer do
       rendered content (bare token-only envelope) — never a crash.
     * `:code` — for `:email_verify`, the six-digit confirmation code minted with the link; the mail leads with it
       (`Samen.Delivery.Rendering.auth_content/3`). It is rendered into the transient content only, like the token.
+    * `:mods` — the identity modules the recipient is resolved through (`:credential`, `:user`, `:invitation`,
+      `:repo`; see `Samen.Identity.MailRecipient`). Without them a provider that asks for the address gets
+      `{:error, :recipient_unresolved}`.
     * `:base_url` — optional link prefix (falls back to
       `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, then a
       site-relative path).
@@ -98,7 +107,8 @@ defmodule Samen.Delivery.AuthMailer do
 
     case Chokepoint.send(message,
            fallback_adapter: EmailWorker.resolve_adapter(),
-           fallback_config: dispatch_config(context, opts),
+           fallback_config: EmailWorker.adapter_config() || %{},
+           content: content(context, opts),
            env: EmailWorker.env()
          ) do
       {:error, :adapter_unconfigured} = err ->
@@ -117,42 +127,51 @@ defmodule Samen.Delivery.AuthMailer do
 
         err
 
+      {:error, :recipient_unresolved} = err ->
+        Logger.warning(
+          "[AuthMailer] auth token email NOT SENT (no recipient address resolved) " <>
+            "context=#{context} subscriber_id=#{subscriber_id}"
+        )
+
+        err
+
       other ->
         other
     end
   end
 
-  # The rendered auth-email content rides on the send config the SAME way
-  # `Samen.Notifications.Digest` threads its digest content — merged ONTO the
-  # configured adapter's config (`LocalSink` captures it in test; a real adapter
-  # consumes it in prod). Built ONLY when a `:raw_token` is threaded through; a
-  # tokenless caller gets the bare adapter config (no content, no crash).
-  defp dispatch_config(:account_exists, opts) do
-    base = EmailWorker.adapter_config() || %{}
+  # The rendered auth-email content is the `:content` of this send (subject, both bodies, the actionable link) plus the
+  # framework's recipient resolver; the chokepoint merges it onto whichever provider config the send resolved. Built
+  # with the content ONLY when a `:raw_token` is threaded through (a tokenless caller gets the resolver alone: a bare
+  # envelope, no crash). The resolver replaces any a host put in its provider config.
+  defp content(context, opts) do
+    mods = Keyword.get(opts, :mods)
+    Map.put(rendered(context, opts), :resolve_recipient, fn %Message{} = m -> MailRecipient.resolve(m, mods) end)
+  end
+
+  defp rendered(:account_exists, opts) do
     link_opts = [base_url: base_url(opts)]
     {subject, text_body, html_body} = Rendering.account_exists_content(link_opts)
     {sign_in, _reset} = Rendering.account_exists_links(link_opts)
 
-    Map.merge(base, %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in})
+    %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in}
   end
 
-  defp dispatch_config(context, opts) do
-    base = EmailWorker.adapter_config() || %{}
-
+  defp rendered(context, opts) do
     case Keyword.get(opts, :raw_token) do
       token when is_binary(token) ->
         link_opts = [base_url: base_url(opts)]
         {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
 
-        Map.merge(base, %{
+        %{
           subject: subject,
           text_body: text_body,
           html_body: html_body,
           action_link: Rendering.auth_link(context, token, link_opts)
-        })
+        }
 
       _ ->
-        base
+        %{}
     end
   end
 

@@ -1,0 +1,329 @@
+# MUTATION_OWNS: samen_core/lib/samen/identity/mail_recipient.ex
+defmodule Samen.Web.Auth.MailRecipientTest do
+  @moduledoc """
+  The address an auth mail goes to (`Samen.Identity.MailRecipient`), over the real identity resources:
+
+    * the registered address of a credential, revealed from the vault and accepted only when its blind index is the
+      credential's own;
+    * an address edited on a profile is never the recipient, whichever of a credential's rows was edited and
+      whichever row is read first;
+    * an invitation's own address, not another invitation's;
+    * nothing resolves without the modules of the app, for an unknown subject, or for an unmatched address;
+    * `Samen.Delivery.AuthMailer` reaches a provider with the resolved address and logs ids only.
+  """
+  use Samen.WebTest.DataCase, async: false
+
+  import ExUnit.CaptureLog
+
+  require Ash.Query
+
+  alias Samen.Delivery.{AuthMailer, Message}
+  alias Samen.Delivery.Lifecycle.EmailWorker
+  alias Samen.Identity.{Invite, MailRecipient}
+  alias Samen.WebTest.Operator, as: Op
+  alias Samen.WebTest.SpineAccounts
+
+  setup do
+    prev = for k <- [:delivery_provider, :delivery_env], do: {k, Application.get_env(:samen_core, k)}
+    prev_worker = Application.get_env(:samen_core, EmailWorker)
+    prev_mkt = Application.get_env(:samen_core, Samen.Scopes.Marketing.SendWorker)
+    prev_chokepoint = Application.get_env(:samen_core, Samen.Delivery.Chokepoint)
+    prev_level = Logger.level()
+
+    # accounts and invitations are made with the local sink; a test that needs another provider switches after them
+    Application.put_env(:samen_core, :delivery_env, :test)
+    Application.put_env(:samen_core, EmailWorker, adapter: Samen.Delivery.LocalSink)
+    Application.delete_env(:samen_core, Samen.Scopes.Marketing.SendWorker)
+    Application.delete_env(:samen_core, :delivery_provider)
+    Logger.configure(level: :debug)
+
+    on_exit(fn ->
+      Logger.configure(level: prev_level)
+      for {k, v} <- prev, do: restore(k, v)
+      restore(EmailWorker, prev_worker)
+      restore(Samen.Scopes.Marketing.SendWorker, prev_mkt)
+      restore(Samen.Delivery.Chokepoint, prev_chokepoint)
+    end)
+
+    :ok
+  end
+
+  defp restore(key, nil), do: Application.delete_env(:samen_core, key)
+  defp restore(key, val), do: Application.put_env(:samen_core, key, val)
+
+  defp use_provider!(provider) do
+    Application.delete_env(:samen_core, EmailWorker)
+    Application.put_env(:samen_core, :delivery_env, :prod)
+    Application.put_env(:samen_core, :delivery_provider, provider)
+  end
+
+  defmodule Recorder do
+    @moduledoc false
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(config), do: is_pid(Map.get(config, :notify))
+    @impl true
+    def deliver(%Samen.Delivery.Message{} = message, config) do
+      send(config.notify, {:recorded_delivery, message, config})
+      {:ok, %{provider_message_id: "rec-#{message.send_id}"}}
+    end
+  end
+
+  defp mods,
+    do: %{credential: Op.Credential, user: Op.User, invitation: Op.Invitation, repo: Samen.WebTest.Repo}
+
+  defp message(context, subject_id),
+    do: %Message{send_id: Ecto.UUID.generate(), org_id: nil, to_subscriber_id: subject_id, template_id: to_string(context)}
+
+  defp users_of(credential_id) do
+    Op.User
+    |> Ash.Query.filter(credential_id == ^credential_id)
+    |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails])
+    |> Ash.Query.sort(id: :asc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp set_profile_email!(user, address) do
+    user
+    |> Ash.Changeset.for_update(:update, %{emails: [%{label: "primary", address: address}]}, authorize?: false)
+    |> Ash.update!(authorize?: false)
+  end
+
+  defp two_org_account do
+    host = SpineAccounts.register!()
+    account = SpineAccounts.register!()
+    SpineAccounts.also_accept_into!(host, account, :member)
+    assert [_, _] = users_of(account.credential.id)
+    account
+  end
+
+  describe "a credential's registered address" do
+    for context <- [:email_verify, :password_reset, :account_exists] do
+      test "#{context} resolves to the address the person registered with" do
+        account = SpineAccounts.register!()
+
+        assert {:ok, address} = MailRecipient.resolve(message(unquote(context), account.credential.id), mods())
+        assert address == account.email
+      end
+    end
+
+    test "a profile email that was edited is never the recipient" do
+      account = SpineAccounts.register!()
+      [user] = users_of(account.credential.id)
+      set_profile_email!(user, "changed-#{System.unique_integer([:positive])}@example.test")
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:password_reset, account.credential.id), mods())
+    end
+
+    test "with one of two rows edited, the registered address still resolves, whichever row was edited" do
+      for edit <- [:first, :last] do
+        account = two_org_account()
+        users = users_of(account.credential.id)
+        target = if edit == :first, do: List.first(users), else: List.last(users)
+        set_profile_email!(target, "elsewhere-#{System.unique_integer([:positive])}@example.test")
+
+        assert {:ok, address} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
+        assert address == account.email
+      end
+    end
+
+    test "with every row edited nothing resolves" do
+      account = two_org_account()
+      for user <- users_of(account.credential.id), do: set_profile_email!(user, "x-#{System.unique_integer([:positive])}@example.test")
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
+    end
+
+    test "an address that differs only in case and spacing from the registered one is accepted as the same address" do
+      account = SpineAccounts.register!()
+      [user] = users_of(account.credential.id)
+      set_profile_email!(user, "  " <> String.upcase(account.email) <> " ")
+
+      assert {:ok, address} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
+      assert String.downcase(String.trim(address)) == account.email
+    end
+
+    test "the address of another credential is never returned for this one" do
+      one = SpineAccounts.register!()
+      two = SpineAccounts.register!()
+      [user_two] = users_of(two.credential.id)
+      # a row of credential two carries credential one's address; credential two's own index does not match it
+      set_profile_email!(user_two, one.email)
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, two.credential.id), mods())
+      assert {:ok, address} = MailRecipient.resolve(message(:email_verify, one.credential.id), mods())
+      assert address == one.email
+    end
+
+    test "an unknown credential, a credential without rows, missing modules and a foreign context resolve nothing" do
+      account = SpineAccounts.register!()
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, Ecto.UUID.generate()), mods())
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), nil)
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), %{})
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), Map.delete(mods(), :user))
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), Map.delete(mods(), :repo))
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:digest, account.credential.id), mods())
+
+      for user <- users_of(account.credential.id) do
+        user_id = user.id
+        Op.Membership |> Ash.Query.filter(user_id == ^user_id) |> Ash.read!(authorize?: false) |> Enum.each(&Ash.destroy!(&1, authorize?: false))
+        Ash.destroy!(user, authorize?: false)
+      end
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
+    end
+
+    test "a failed read resolves nothing instead of raising" do
+      account = SpineAccounts.register!()
+      broken = %{mods() | user: Samen.WebTest.NoSuchResource}
+
+      assert capture_log(fn ->
+               assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), broken)
+             end) =~ ""
+    end
+  end
+
+  describe "an invitation's address" do
+    defp invite!(email) do
+      host = SpineAccounts.register!()
+
+      scope = %Samen.Scope{
+        actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
+      }
+
+      {:ok, invitation, _raw} = Invite.create(%{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}, scope, %{email: email, role: :member})
+      invitation
+    end
+
+    test "is the invitation row's own vaulted address, not another row's" do
+      first = invite!("first-#{System.unique_integer([:positive])}@example.test")
+      second = invite!("second-#{System.unique_integer([:positive])}@example.test")
+
+      assert {:ok, first_address} = MailRecipient.resolve(message(:invite, first.id), mods())
+      assert {:ok, second_address} = MailRecipient.resolve(message(:invite, second.id), mods())
+      assert first_address =~ "first-"
+      assert second_address =~ "second-"
+    end
+
+    test "an unknown invitation or missing modules resolve nothing" do
+      invitation = invite!("third-#{System.unique_integer([:positive])}@example.test")
+
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, Ecto.UUID.generate()), mods())
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, invitation.id), %{})
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, invitation.id), Map.delete(mods(), :invitation))
+    end
+  end
+
+  describe "through the mailer" do
+    defp provider!, do: use_provider!({Recorder, %{notify: self(), from: "noreply@example.test"}})
+
+    test "the provider's resolver yields the registered address for every context, and the host's own resolver for auth mail is not honoured" do
+      account = SpineAccounts.register!()
+      use_provider!({Recorder, %{notify: self(), resolve_recipient: fn _ -> {:ok, "host@example.test"} end}})
+
+      for {context, opts} <- [
+            email_verify: [raw_token: "tok-v", code: "654321"],
+            password_reset: [raw_token: "tok-r"],
+            account_exists: []
+          ] do
+        assert {:ok, _} = AuthMailer.dispatch(context, [credential_id: account.credential.id, mods: mods()] ++ opts)
+        assert_received {:recorded_delivery, %Message{} = m, config}
+        assert m.template_id == to_string(context)
+        assert config.resolve_recipient.(m) == {:ok, account.email}
+      end
+    end
+
+    test "an invite reaches the provider's resolver with the invitation's address" do
+      invitation = invite!("invitee-#{System.unique_integer([:positive])}@example.test")
+      provider!()
+
+      assert {:ok, _} = AuthMailer.dispatch(:invite, invitation_id: invitation.id, org_id: invitation.org_id, raw_token: "tok-i", mods: mods())
+      assert_received {:recorded_delivery, m, config}
+      assert {:ok, "invitee-" <> _} = config.resolve_recipient.(m)
+    end
+
+    test "a send with no resolvable address is {:error, :recipient_unresolved} through an adapter that calls the resolver" do
+      defmodule CallsResolver do
+        use Samen.Delivery.Provider
+        @impl true
+        def configured?(_), do: true
+        @impl true
+        def deliver(message, config) do
+          with {:ok, _address} <- config.resolve_recipient.(message), do: {:ok, %{provider_message_id: "x"}}
+        end
+      end
+
+      account = SpineAccounts.register!()
+      use_provider!({CallsResolver, %{}})
+      [user] = users_of(account.credential.id)
+      set_profile_email!(user, "other-#{System.unique_integer([:positive])}@example.test")
+
+      assert {:error, :recipient_unresolved} =
+               AuthMailer.dispatch(:email_verify, credential_id: account.credential.id, raw_token: "t", code: "111111", mods: mods())
+
+      # without the modules of the app the answer is the same
+      assert {:error, :recipient_unresolved} = AuthMailer.dispatch(:email_verify, credential_id: account.credential.id, raw_token: "t", code: "111111")
+    end
+
+    test "no outcome logs an address, a token or a code" do
+      defmodule MixedOutcomes do
+        use Samen.Delivery.Provider
+        @impl true
+        def configured?(config), do: Map.get(config, :configured, true)
+        @impl true
+        def deliver(message, config) do
+          case config.resolve_recipient.(message) do
+            {:ok, _address} -> {:ok, %{provider_message_id: "ok"}}
+            {:error, reason} -> {:error, reason}
+          end
+        end
+      end
+
+      account = SpineAccounts.register!()
+      token = "SECRETTOKEN" <> String.duplicate("z", 20)
+      code = "918273"
+      opts = [credential_id: account.credential.id, raw_token: token, code: code, mods: mods()]
+
+      sent =
+        capture_log(fn ->
+          use_provider!({MixedOutcomes, %{}})
+          assert {:ok, _} = AuthMailer.dispatch(:email_verify, opts)
+        end)
+
+      blocked =
+        capture_log(fn ->
+          use_provider!({MixedOutcomes, %{configured: false}})
+          assert {:error, :adapter_unconfigured} = AuthMailer.dispatch(:email_verify, opts)
+        end)
+
+      unresolved =
+        capture_log(fn ->
+          use_provider!({MixedOutcomes, %{}})
+          assert {:error, :recipient_unresolved} = AuthMailer.dispatch(:email_verify, Keyword.delete(opts, :mods))
+        end)
+
+      suppressed =
+        capture_log(fn ->
+          Application.put_env(:samen_core, Samen.Delivery.Chokepoint, suppression_module: AlwaysSuppressed)
+          use_provider!({MixedOutcomes, %{}})
+          assert {:error, :suppressed} = AuthMailer.dispatch(:email_verify, opts)
+        end)
+
+      for {name, log} <- [sent: sent, blocked: blocked, unresolved: unresolved, suppressed: suppressed] do
+        refute log =~ account.email, "#{name}: the address was logged"
+        refute log =~ token, "#{name}: the token was logged"
+        refute log =~ code, "#{name}: the code was logged"
+      end
+
+      assert blocked =~ account.credential.id
+      assert unresolved =~ account.credential.id
+      assert suppressed =~ account.credential.id
+    end
+  end
+end
+
+defmodule AlwaysSuppressed do
+  @moduledoc false
+  def suppressed?(_org_id, _subscriber_id), do: true
+end

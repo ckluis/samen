@@ -15,6 +15,7 @@ and renamed) — and the kernel ships:
 Additionally, first-party-but-separate real ESP adapter packages (`samen_postmark`, and
 `samen_ses`/`samen_resend` following the same shape) ship as standalone mix projects (ADR-038
 §8.1) implementing this SAME behaviour — pick one of those instead of BYO-ing your own if it fits.
+A generated web app is wired for Postmark already: see "Postmark in production" below.
 
 The load-bearing rule (Invariant D1, enforced by `Samen.Scopes.Marketing.SendWorker`): a send
 reaches `:delivered` **if and only if** a *configured* adapter returned `{:ok, receipt}`. Your job
@@ -44,8 +45,17 @@ only implements TWO functions: `configured?/1` + `deliver/2`.
   return `{:ok, _}` for a no-op — that is the exact lie the contract abolishes.
 
 The `%Samen.Delivery.Message{}` you receive is **token-only**: the recipient is a vault reference,
-not plaintext. Reveal the recipient email through the vault at the point of dispatch (governed
-read) — do not expect a plaintext address on the struct.
+not plaintext. Do not expect an address on the struct.
+
+What the send carries arrives on the `config` map `deliver/2` is given: `Samen.Delivery.Chokepoint`
+merges the content of THIS send (`:subject`, `:text_body`, `:html_body`, `:action_link` and
+`:resolve_recipient`) onto the provider config, whichever way the provider was selected. Call
+`config.resolve_recipient.(message)` for the address: it answers `{:ok, address}` or `{:error, reason}`
+(for the mail of sign-up, "account exists", password reset and invitations it is the framework's own
+resolver, `Samen.Identity.MailRecipient`, which reveals the registered address through the vault at
+that moment and answers `{:error, :recipient_unresolved}` when none qualifies). Mail a person has
+not been sent content for (a subject and a text body) must not be mailed with placeholder text:
+`SamenPostmark.Provider` answers `{:error, :no_content}`.
 
 ---
 
@@ -72,9 +82,10 @@ read) — do not expect a plaintext address on the struct.
 
      @impl true
      def deliver(%Samen.Delivery.Message{} = msg, config) do
-       # Reveal the recipient through the vault at dispatch (governed read), build the RFC822
-       # body from msg, then hand to gen_smtp. Return {:ok, receipt} ONLY on a real send.
-       to = Driftwood.Delivery.recipient_email!(msg)   # your governed vault reveal
+       # Ask for the recipient (the framework resolver reveals it from the vault at this moment),
+       # build the RFC822 body from config.subject / config.text_body / config.html_body, then hand
+       # to gen_smtp. Return {:ok, receipt} ONLY on a real send.
+       {:ok, to} = config.resolve_recipient.(msg)
 
        email = {config.username, [to], :binary.bin_to_list(render(msg))}
 
@@ -92,18 +103,18 @@ read) — do not expect a plaintext address on the struct.
    end
    ```
 
-3. Point the kernel at your adapter + creds via config (creds from the environment, never
-   committed):
+3. Point the kernel at your adapter + creds via config (creds from the environment in
+   `config/runtime.exs`, never committed):
 
    ```elixir
-   config :samen_core, Samen.Delivery,
-     adapter: Driftwood.Delivery.GenSmtp,
-     config: %{
-       host: System.get_env("SMTP_HOST"),
-       username: System.get_env("SMTP_USER"),
-       password: System.get_env("SMTP_PASS"),
-       port: 587
-     }
+   config :samen_core, :delivery_provider,
+     {Driftwood.Delivery.GenSmtp,
+      %{
+        host: System.get_env("SMTP_HOST"),
+        username: System.get_env("SMTP_USER"),
+        password: System.get_env("SMTP_PASS"),
+        port: 587
+      }}
    ```
 
 ## Option B — HTTP ESP (SendGrid / Postmark / SES)
@@ -120,12 +131,12 @@ defmodule Driftwood.Delivery.Esp do
   def configured?(_), do: false
 
   @impl true
-  def deliver(%Samen.Delivery.Message{} = msg, %{api_key: key, endpoint: endpoint}) do
-    to = Driftwood.Delivery.recipient_email!(msg)      # governed vault reveal
+  def deliver(%Samen.Delivery.Message{} = msg, %{api_key: key, endpoint: endpoint} = config) do
+    {:ok, to} = config.resolve_recipient.(msg)         # governed vault reveal, done by the framework
 
     case Req.post(endpoint,
            auth: {:bearer, key},
-           json: %{to: to, subject: msg.subject, body: msg.rendered_body}) do
+           json: %{to: to, subject: config.subject, text: config.text_body, html: config[:html_body]}) do
       {:ok, %{status: s, body: body}} when s in 200..299 -> {:ok, %{esp: true, id: body["id"]}}
       {:ok, %{status: s}} -> {:error, {:esp_status, s}}
       {:error, reason} -> {:error, reason}
@@ -135,10 +146,61 @@ end
 ```
 
 ```elixir
-config :samen_core, Samen.Delivery,
-  adapter: Driftwood.Delivery.Esp,
-  config: %{api_key: System.get_env("ESP_API_KEY"), endpoint: System.get_env("ESP_ENDPOINT")}
+config :samen_core, :delivery_provider,
+  {Driftwood.Delivery.Esp, %{api_key: System.get_env("ESP_API_KEY"), endpoint: System.get_env("ESP_ENDPOINT")}}
 ```
+
+A host that wired a provider through the per-worker config instead
+(`config :samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: ..., adapter_config: ...`, or the same
+keys on `Samen.Scopes.Marketing.SendWorker`) keeps working: the content of a send is merged onto that
+adapter's config exactly as it is onto `:delivery_provider`
+(`samen_core/test/delivery/chokepoint_content_test.exs`, "an app that wired a provider through the per-worker config").
+`:delivery_provider` wins when both are set; `:delivery_provider_overrides` (a map of org id to
+`{module, config}`) overrides it for one organisation.
+
+---
+
+## Postmark in production
+
+A generated web app depends on `samen_postmark`, and its `config/runtime.exs` reads two settings in
+production:
+
+| Variable | What it is |
+|---|---|
+| `POSTMARK_SERVER_TOKEN` | the Postmark server token (Servers, your server, API Tokens) |
+| `MAIL_FROM` | the address mail is sent from; it needs a sender signature or a verified domain in Postmark |
+
+(`PHX_HOST`, the public hostname, is also read there: it is the base of every link in the mail.)
+With both set, the app mails the sign-up code and link, the "account exists" notice, the password-reset
+link and the invitation, as text and HTML, to the address the person registered with. Without either, the
+production start is refused with a message that names it:
+
+    Acme is missing the required secret environment variable MAIL_FROM.
+
+To use another provider replace the tuple in `config/runtime.exs`:
+
+```elixir
+config :samen_core, :delivery_provider, {SamenPostmark.Provider, %{server_token: token, from: from}}
+```
+
+Development and test keep the local sink (`Samen.Delivery.LocalSink`); `Samen.Delivery.ProdGuard` refuses
+a production start that routes mail to it.
+
+What is tested, and what is not:
+
+- Tested without network: the recipient resolution (the registered address, never an edited profile
+  email), the content the adapter sends (subject, text and HTML bodies; `{:error, :no_content}` without a
+  subject or a text body), that error answers and logs hold no recipient, token, code or body, the
+  generated `config/runtime.exs` of every web shape, and on a generated app in production a sign-up that
+  reaches the adapter's transport (injected through the provider config) with the registered address, the
+  subject, the code and the link (the flagship probe, `scripts/ci pr --only gen_flagship_probe`).
+- Run once against Postmark with its test token (`SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`, in
+  `samen_postmark`): the API validated the rendered verify mail and answered `Test job accepted`; nothing is
+  delivered with that token.
+- Not tested: delivery to a real inbox. It needs your server token and a sender signature; send yourself a
+  sign-up code after the first deploy.
+- `samen_resend` and `samen_ses` do not send an HTML body yet and still fall back to placeholder text for a send
+  without a subject or text body; use `samen_postmark` for the mail above.
 
 ---
 

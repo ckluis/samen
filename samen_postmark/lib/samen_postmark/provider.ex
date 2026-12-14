@@ -10,21 +10,24 @@ defmodule SamenPostmark.Provider do
   CAPABILITY-SPECIFIC creds/glue it needs -> `{:error, :not_implemented}` (the
   honest "not wired yet", never a fake accept); else the real implementation runs.
 
-  ## `deliver/2` — real HTTP mechanics, honest recipient-resolution gap
+  ## `deliver/2` — what was rendered, or nothing
 
   `Samen.Delivery.Message` is token-only by design (ADR-014) — it carries NO
-  recipient email. Resolving `to_subscriber_id -> plaintext email` requires a
-  vault reveal under a grant that only the HOST (which owns the concrete
-  subscriber schema) can perform; no generic ESP adapter package can do this
-  itself. So `deliver/2` accepts an injectable `config[:resolve_recipient]`
-  (an arity-1 function `message -> {:ok, email} | {:error, reason}`) — ABSENT
-  in any real host wiring today, so `deliver/2` is honestly
-  `{:error, :not_implemented}` in production until an operator wires it
-  (exactly like `Samen.Delivery.Smtp`/`Samen.Delivery.Api`'s standing "operator
-  TODO"). The conformance/fixture harness supplies `:resolve_recipient` (and
-  `:transport`, §7.2) to prove the REST of the pipeline — request building,
-  the real Postmark HTTP call shape, response parsing, receipt shape — works,
-  without claiming production wiring that does not exist yet.
+  recipient email. `deliver/2` takes the recipient from `config[:resolve_recipient]`
+  (an arity-1 function `message -> {:ok, email} | {:error, reason}`), which
+  `Samen.Delivery.Chokepoint` merges into the config with the content of the send
+  (`Samen.Delivery.AuthMailer` supplies the framework's own resolver for auth mail);
+  without one `deliver/2` is honestly `{:error, :not_implemented}`.
+
+  The mail is the content the send carries: `config[:subject]`, `config[:text_body]`
+  and, when present, `config[:html_body]` (sent as `HtmlBody`). A send with no
+  subject or no text body is `{:error, :no_content}` BEFORE the recipient is resolved
+  and before any request is built: no placeholder text is ever mailed.
+
+  An error answer (a Postmark error, an unexpected answer, a transport failure) is
+  returned with the recipient address, the server token and the subject, text and HTML
+  bodies of the send replaced by `[redacted]` wherever they occur in it, so a caller that
+  logs the reason never writes them. The adapter itself logs nothing.
 
   `verify_and_parse_event/3` and `parse_inbound/3` need NO such host glue (the
   vendor payload IS the input) and are FULLY implemented: Postmark's real
@@ -109,6 +112,9 @@ defmodule SamenPostmark.Provider do
       not is_function(Map.get(config, :resolve_recipient), 1) ->
         {:error, :not_implemented}
 
+      not (present?(config, :subject) and present?(config, :text_body)) ->
+        {:error, :no_content}
+
       true ->
         case config.resolve_recipient.(message) do
           {:ok, to_email} when is_binary(to_email) -> do_deliver(message, to_email, config)
@@ -171,23 +177,54 @@ defmodule SamenPostmark.Provider do
   # ---------------------------------------------------------------------------
   # deliver/2
 
-  defp do_deliver(message, to_email, config) do
+  defp do_deliver(_message, to_email, config) do
     transport = Map.get(config, :transport, &Transport.live/1)
-    body = build_request_body(message, to_email, config)
+    body = build_request_body(to_email, config)
     request = %{server_token: Map.fetch!(config, :server_token), body: body}
 
-    transport.(request) |> handle_response()
+    transport.(request) |> handle_response() |> redact_error([to_email, config.server_token | content_secrets(config)])
   end
 
-  defp build_request_body(message, to_email, config) do
+  defp build_request_body(to_email, config) do
     %{
       "From" => Map.fetch!(config, :from),
       "To" => to_email,
-      "Subject" => Map.get(config, :subject, "(rendering pending — template #{message.template_id || "none"})"),
-      "TextBody" => Map.get(config, :text_body, "(rendering pending — ADR-038 C3/T29)"),
+      "Subject" => Map.fetch!(config, :subject),
+      "TextBody" => Map.fetch!(config, :text_body),
       "MessageStream" => Map.get(config, :message_stream, "outbound")
     }
+    |> put_html(config)
   end
+
+  defp put_html(body, config) do
+    if present?(config, :html_body), do: Map.put(body, "HtmlBody", config.html_body), else: body
+  end
+
+  defp content_secrets(config), do: for(key <- [:subject, :text_body, :html_body], present?(config, key), do: Map.fetch!(config, key))
+
+  # An error answer never carries what the send holds: wherever the recipient, the token or a body occurs in the
+  # reason (a Postmark message that names the rejected address, an echoed request) it is replaced. A success is
+  # untouched. Longest first, so a secret that contains another is replaced whole.
+  defp redact_error({:error, reason}, secrets) do
+    secrets = secrets |> Enum.filter(&(is_binary(&1) and &1 != "")) |> Enum.sort_by(&(-byte_size(&1)))
+    {:error, redact(reason, secrets)}
+  end
+
+  defp redact_error(other, _secrets), do: other
+
+  defp redact(term, secrets) when is_binary(term) do
+    Enum.reduce(secrets, term, fn secret, acc -> String.replace(acc, secret, "[redacted]") end)
+  end
+
+  defp redact(%{__struct__: module} = struct, secrets) do
+    fields = struct |> Map.from_struct() |> redact(secrets)
+    struct(module, fields)
+  end
+
+  defp redact(map, secrets) when is_map(map), do: Map.new(map, fn {k, v} -> {k, redact(v, secrets)} end)
+  defp redact(list, secrets) when is_list(list), do: Enum.map(list, &redact(&1, secrets))
+  defp redact(tuple, secrets) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> redact(secrets) |> List.to_tuple()
+  defp redact(other, _secrets), do: other
 
   defp handle_response({:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => id}}})
        when is_binary(id) do

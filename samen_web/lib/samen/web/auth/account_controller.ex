@@ -105,7 +105,8 @@ defmodule Samen.Web.Auth.AccountController do
             send_mail(:email_verify,
               credential_id: registered.credential.id,
               raw_token: registered.raw_verify_token,
-              code: registered.raw_confirm_code
+              code: registered.raw_confirm_code,
+              mods: register_mods(mount)
             )
 
             # This request created the credential: its marker is the one real kind.
@@ -120,7 +121,7 @@ defmodule Samen.Web.Auth.AccountController do
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
             # exists. No token is minted for it, and the marker is a decoy that names no credential.
-            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
+            send_mail(:account_exists, [credential_id: credential_id, mods: register_mods(mount)], fn -> notice_allowed?(attrs.email) end)
 
             conn
             |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))
@@ -289,6 +290,7 @@ defmodule Samen.Web.Auth.AccountController do
   defp reset_request_mods(%Mount{} = mount) do
     %{
       credential: Mount.resource(mount, Credential),
+      user: Mount.resource(mount, User),
       auth_token: Mount.resource(mount, AuthToken),
       repo: mount.repo
     }

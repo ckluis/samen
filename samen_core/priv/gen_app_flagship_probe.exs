@@ -1485,7 +1485,11 @@ try do
       {"MIX_ENV", "prod"},
       {"PGDATABASE", prod_db},
       {"SECRET_KEY_BASE", nil},
-      {"SAMEN_KMS_KEY_DIR", nil}
+      {"SAMEN_KMS_KEY_DIR", nil},
+      # the public host and the two mail settings every production start needs
+      {"PHX_HOST", "probe.example.test"},
+      {"POSTMARK_SERVER_TOKEN", "probe-postmark-token"},
+      {"MAIL_FROM", "no-reply@probe.example.test"}
     ]
 
     Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
@@ -1686,6 +1690,128 @@ try do
   end
 
   IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback")
+
+  # (k) mail in production. Without the Postmark server token or the "from" address the production start is refused,
+  # naming the variable. With both, the application starts and a sign-up through the real HTTP surface reaches the
+  # adapter's transport (injected through the provider config, so nothing is sent over the network) addressed to the
+  # address that signed up, with the verify subject, the six-digit code and a link on the public host.
+  for var <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM) do
+    {out_k, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {var, nil}])
+
+    if out_k =~ "PROD-STARTED" or not (out_k =~ "PROD-NOT-STARTED" or out_k =~ "is missing the required secret environment variable #{var}") or not (out_k =~ var) do
+      IO.puts(out_k)
+      halt.(1, "FAIL (prod k): a production start without #{var} was not refused naming it.")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production start without POSTMARK_SERVER_TOKEN, or without MAIL_FROM, is refused naming the variable")
+
+  mail_port = http_port + 1001
+
+  mail_script = """
+  cfg = Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)
+  Application.put_env(:#{otp_app}, #{module}Web.Endpoint, Keyword.merge(cfg, server: true, http: [ip: {127, 0, 0, 1}, port: #{mail_port}]))
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+
+  # The provider comes from the two settings; the probe adds only the transport (no network).
+  {SamenPostmark.Provider, provider} = Application.fetch_env!(:samen_core, :delivery_provider)
+
+  unless provider.server_token == "probe-postmark-token" and provider.from == "no-reply@probe.example.test" do
+    IO.puts("MAIL-FAIL the provider is not built from the two settings: " <> inspect(Map.delete(provider, :server_token)))
+    System.halt(1)
+  end
+
+  unless Application.fetch_env!(:samen_core, Samen.Delivery.AuthMailer)[:base_url] == "https://probe.example.test" do
+    IO.puts("MAIL-FAIL the base url of mail links is not the public host")
+    System.halt(1)
+  end
+
+  parent = self()
+
+  transport = fn request ->
+    send(parent, {:postmark_request, request})
+    {:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => "probe-message-1"}}}
+  end
+
+  Application.put_env(:samen_core, :delivery_provider, {SamenPostmark.Provider, Map.put(provider, :transport, transport)})
+
+  base = "http://127.0.0.1:#{mail_port}"
+  {:ok, {{_, 200, _}, page_headers, page}} = :httpc.request(:get, {String.to_charlist(base <> "/signup"), []}, [], [])
+
+  [_, csrf] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, List.to_string(page))
+
+  cookie =
+    for {~c"set-cookie", v} <- page_headers, reduce: nil do
+      _ -> v |> List.to_string() |> String.split(";") |> hd()
+    end
+
+  address = "signup-probe-\#{System.unique_integer([:positive])}@example.com"
+
+  form =
+    URI.encode_query(%{
+      "_csrf_token" => csrf,
+      "registration[org_name]" => "Probe Org",
+      "registration[first_name]" => "Probe",
+      "registration[last_name]" => "Person",
+      "registration[email]" => address,
+      "registration[password]" => "correct horse battery staple"
+    })
+
+  {:ok, {{_, status, _}, _, _}} =
+    :httpc.request(
+      :post,
+      {String.to_charlist(base <> "/signup"), [{~c"cookie", String.to_charlist(cookie)}], ~c"application/x-www-form-urlencoded", form},
+      [autoredirect: false],
+      []
+    )
+
+  unless status in [302, 303] do
+    IO.puts("MAIL-FAIL the sign-up answered " <> Integer.to_string(status))
+    System.halt(1)
+  end
+
+  receive do
+    {:postmark_request, %{server_token: token, body: body}} ->
+      checks = [
+        {"server token", token == "probe-postmark-token"},
+        {"recipient", body["To"] == address},
+        {"from", body["From"] == "no-reply@probe.example.test"},
+        {"subject", is_binary(body["Subject"]) and body["Subject"] =~ "Verify"},
+        {"code", is_binary(body["TextBody"]) and Regex.match?(~r/\\b\\d{6}\\b/, body["TextBody"])},
+        {"link in text", is_binary(body["TextBody"]) and body["TextBody"] =~ "https://probe.example.test/verify/"},
+        {"html body", is_binary(body["HtmlBody"]) and body["HtmlBody"] =~ "https://probe.example.test/verify/"}
+      ]
+
+      case Enum.reject(checks, &elem(&1, 1)) do
+        [] -> IO.puts("MAIL-OK sign-up mail reached the adapter transport with the registered address, the verify subject, the code and the link")
+        bad -> IO.puts("MAIL-FAIL " <> inspect(Enum.map(bad, &elem(&1, 0)))); System.halt(1)
+      end
+  after
+    15_000 -> IO.puts("MAIL-FAIL no request reached the adapter transport"); System.halt(1)
+  end
+  """
+
+  mail_path = Path.join(app_dir, "_flagship_mail_probe.exs")
+  File.write!(mail_path, mail_script)
+
+  {out_m, code_m} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_mail_probe.exs"],
+      cd: app_dir,
+      env: prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(mail_path)
+
+  if code_m != 0 or not (out_m =~ "MAIL-OK") do
+    IO.puts(out_m)
+    halt.(1, "FAIL (prod k): a production sign-up did not reach the Postmark adapter transport as expected.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production sign-up reaches the Postmark adapter transport: registered address, verify subject, code, link on the public host")
 
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)

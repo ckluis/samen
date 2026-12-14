@@ -147,7 +147,8 @@ defmodule Samen.Sequences.SendWorker do
     result =
       Chokepoint.send(message,
         fallback_adapter: resolve_adapter(cfg),
-        fallback_config: render_config(step, cfg),
+        fallback_config: cfg.adapter_config,
+        content: content(step),
         env: env()
       )
 
@@ -208,10 +209,10 @@ defmodule Samen.Sequences.SendWorker do
       :ok
   end
 
-  defp render_config(step, cfg) do
+  defp content(step) do
     subject = Map.get(step, "subject", "")
     body = Map.get(step, "body", "")
-    Map.merge(cfg.adapter_config, %{subject: subject, text_body: body, html_body: body})
+    %{subject: subject, text_body: body, html_body: body}
   end
 
   defp resolve_adapter(cfg), do: cfg.adapter
