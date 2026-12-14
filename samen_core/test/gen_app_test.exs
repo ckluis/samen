@@ -80,7 +80,10 @@ defmodule Samen.Gen.AppTest do
     "lib/<%= otp_app %>_web/router.ex",
     "lib/<%= otp_app %>_web/layouts.ex",
     "lib/<%= otp_app %>_web/page_controller.ex",
-    "lib/<%= otp_app %>_web/error_html.ex"
+    "lib/<%= otp_app %>_web/error_html.ex",
+    # An account without mail: the create-account command and the demo account (`mix setup` in development).
+    "lib/mix/tasks/<%= otp_app %>.account.create.ex",
+    "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
   ]
 
   # WS-D D3 (AC-G4-2): the api-only emissions. The PageLimitClamp is deliberately ABSENT
@@ -474,7 +477,7 @@ defmodule Samen.Gen.AppTest do
       assert Samen.Gen.Templates.files(false) == Samen.Gen.Templates.files(false, false)
     end
 
-    test "web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)" do
+    test "web-only file set = the headless paths + the 13 web emissions, in order (AC-G4-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, false), &elem(&1, 0)) ==
                @headless_paths ++ @web_only_paths
     end

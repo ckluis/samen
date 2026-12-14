@@ -587,6 +587,52 @@ try do
       halt.(1, "FAIL (§2.1): the generated config/prod.exs did not load in :prod:\n#{msg}")
   end
 
+  # --- an account without mail: the release functions `bin/#{otp_app} eval` calls ---------------------------------------
+  # `Release.create_account/1` and `Release.demo_account/1` run here as the release's eval runs them (the app started
+  # without its listener), in the test database the gate just migrated: a generated password is printed once, the
+  # demo command prints the production line only in a production build (this is test), and a taken address exits 1.
+  account_keys = Path.join(scratch_parent, "account_keys")
+
+  account_script = """
+  Application.put_env(:samen_core, :kms_key_dir, #{inspect(account_keys)})
+  Application.put_env(:samen_core, :delivery_env, :test)
+  Application.put_env(:#{otp_app}, :start_repo?, true)
+  repo_cfg = Application.get_env(:#{otp_app}, #{module}.Repo) |> Keyword.put(:pool, DBConnection.ConnectionPool)
+  Application.put_env(:#{otp_app}, #{module}.Repo, repo_cfg)
+
+  case System.argv() do
+    ["create"] -> #{module}.Release.create_account(["release-made@example.test", "--org", "Release Co"])
+    ["taken"] -> #{module}.Release.create_account(["release-made@example.test"])
+    ["demo"] -> #{module}.Release.demo_account([])
+  end
+  """
+
+  account_path = Path.join(app_dir, "_deploy_account_probe.exs")
+  File.write!(account_path, account_script)
+
+  run_account = fn mode ->
+    System.cmd("mix", ["run", "--no-start", "_deploy_account_probe.exs", mode], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  end
+
+  {created_out, created_code} = run_account.("create")
+  {taken_out, taken_code} = run_account.("taken")
+  {demo_out, demo_code} = run_account.("demo")
+  File.rm(account_path)
+
+  password_lines = for line <- String.split(created_out, "\n"), String.starts_with?(line, "password: "), do: line
+
+  ok? =
+    created_code == 0 and length(password_lines) == 1 and created_out =~ "email: release-made@example.test" and
+      taken_code == 1 and taken_out =~ "already has an account" and
+      demo_code == 0 and demo_out =~ "demo@example.com" and not (demo_out =~ "before real use")
+
+  unless ok? do
+    IO.puts(created_out <> taken_out <> demo_out)
+    halt.(1, "FAIL (account without mail): the release functions create_account/1 and demo_account/1 did not behave as declared.")
+  end
+
+  IO.puts("DEPLOY: Release.create_account/1 printed one generated password; a taken address exited 1; Release.demo_account/1 created the demo account.")
+
   elapsed = System.monotonic_time(:millisecond) - t0
 
   IO.puts("\nRESULT: DEPLOY PROBE CONFIRMED (AC-G16-1/2/3) — `mix samen.gen.app --deploy` emitted")

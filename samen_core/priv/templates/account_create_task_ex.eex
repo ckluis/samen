@@ -1,0 +1,31 @@
+defmodule Mix.Tasks.<%= module %>.Account.Create do
+  @shortdoc "Create an account that is ready to sign in (no mail needed)"
+  @moduledoc """
+  Create an owner account that is ready to sign in: organisation, user, password and a confirmed address, in one
+  step, with no mail service. Run it on the server, not from the web.
+
+      mix <%= otp_app %>.account.create <email> [--name NAME] [--org ORG_NAME] [--password-stdin]
+
+  Without `--password-stdin` it generates a password and prints it once with the email and the sign-in path. With it,
+  the password is read from standard input (never from an argument, which shows in the process list):
+
+      printf '%s\\n' "$PASSWORD" | mix <%= otp_app %>.account.create ada@example.com --password-stdin
+
+  It refuses an address that already has an account, a weak password and a bad address (exit code 1, nothing written).
+  A release does the same through `<%= module %>.Release.create_account/1` when the deploy layer is generated.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # No HTTP listener: the dev config serves, which would collide with a running dev server.
+    Samen.SeedBoot.start!(:<%= otp_app %>, <%= module %>Web.Endpoint)
+
+    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+
+    case Samen.Identity.AccountCommand.account_create(args, mods, Samen.Identity.AccountCommand.stdio()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

@@ -1,0 +1,27 @@
+defmodule Mix.Tasks.Acme.Demo.Account do
+  @shortdoc "Create the demo account (demo@example.com) with a generated password"
+  @moduledoc """
+  Create the demo account: `demo@example.com`, "Demo Owner", organisation "Demo Company", with a generated password
+  that is printed once. No mail service is needed. In development `mix setup` runs it after the migrations.
+
+      mix acme.demo.account                 # create it, or say it exists
+      mix acme.demo.account --new-password  # set and print a new password (signs every session out)
+
+  `--setup` is what `mix setup` passes: it acts in development only. A production build runs this command only when
+  you call it, and prints one more line: the account is a normal owner account, so remove it or change its password
+  before real use. The password is generated each time; nothing in this app holds a fixed one.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    Samen.SeedBoot.start!(:acme, AcmeWeb.Endpoint)
+
+    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+
+    case Samen.Identity.AccountCommand.demo_account(args, mods, Samen.Identity.AccountCommand.stdio()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

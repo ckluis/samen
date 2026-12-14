@@ -1357,6 +1357,96 @@ try do
 
   IO.puts("FLAGSHIP: empty key directory — a sign-up is refused with key_missing, nothing is created, no key is written")
 
+  # --- 1d. AN ACCOUNT WITHOUT MAIL: the demo account and the create-account command ----------------------------------
+  # `mix setup` (development) creates the demo account through `mix <app>.demo.account --setup`; the same command
+  # called explicitly works in any build. Here, in the test database that already holds the seed and the journey's
+  # accounts: the generated `mix help setup` names the alias, the demo account is created with a generated password
+  # that signs in with no code step, a second call says it exists, `--setup` outside development does nothing, and
+  # `account.create` takes a password on standard input and refuses an address that is taken. The journey ran before
+  # this block, so its sign-up and its row counts never see these accounts.
+  {help_out, help_code} = System.cmd("mix", ["help", "setup"], cd: app_dir, env: [{"MIX_ENV", "dev"}], stderr_to_stdout: true)
+
+  unless help_code == 0 and help_out =~ "#{otp_app}.demo.account --setup" do
+    IO.puts(help_out)
+    halt.(1, "FAIL (demo account): the generated `mix setup` does not run `#{otp_app}.demo.account --setup`.")
+  end
+
+  demo_script = """
+  Application.put_env(:samen_core, :kms_key_dir, #{inspect(app_keys)})
+  Application.put_env(:samen_core, :delivery_env, :test)
+  Application.put_env(:#{otp_app}, :start_repo?, true)
+
+  repo_cfg = Application.get_env(:#{otp_app}, #{module}.Repo) |> Keyword.put(:pool, DBConnection.ConnectionPool)
+  Application.put_env(:#{otp_app}, #{module}.Repo, repo_cfg)
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  alias Samen.Identity.AccountCommand
+  mods = AccountCommand.mods(#{module}.Operator, #{module}.Repo)
+
+  fail = fn why -> IO.puts("DEMOACCOUNT-FAIL " <> why); System.halt(1) end
+
+  run = fn fun, argv, stdin, opts ->
+    {:ok, agent} = Agent.start_link(fn -> [] end)
+    io = %{stdin: fn -> stdin end, out: fn l -> Agent.update(agent, &(&1 ++ [l])) end, err: fn l -> Agent.update(agent, &(&1 ++ ["ERR " <> l])) end}
+    code = fun.(argv, mods, io, opts)
+    out = Agent.get(agent, & &1)
+    Agent.stop(agent)
+    {code, out}
+  end
+
+  password_of = fn out ->
+    case Enum.filter(out, &String.starts_with?(&1, "password: ")) do
+      [line] -> String.replace_prefix(line, "password: ", "")
+      other -> fail.("expected exactly one password line, got " <> inspect(length(other)))
+    end
+  end
+
+  # `mix setup` outside development does nothing
+  {0, skipped} = run.(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: false)
+  if Samen.Identity.AccountCreate.credential_id("demo@example.com", mods), do: fail.("--setup outside development created the account")
+  unless Enum.any?(skipped, &(&1 =~ "development only")), do: fail.("--setup outside development said nothing")
+
+  # the call `mix setup` makes in development
+  {0, out} = run.(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: true, prod?: false)
+  password = password_of.(out)
+  if String.length(password) < 20, do: fail.("the demo password is short")
+
+  case Samen.Identity.SignIn.authenticate("demo@example.com", password, mods) do
+    {:ok, credential} ->
+      if is_nil(credential.verified_at), do: fail.("the demo address is not confirmed")
+
+    other -> fail.("the demo account does not sign in: " <> inspect(other, limit: 3))
+  end
+
+  {0, again} = run.(&AccountCommand.demo_account/4, [], nil, prod?: false)
+  unless Enum.any?(again, &(&1 =~ "exists")), do: fail.("a second call did not say the account exists")
+
+  # account.create: a password on standard input, then the same address refused
+  {0, made} = run.(&AccountCommand.account_create/4, ["probe-made@example.test", "--password-stdin", "--org", "Probe Co"], "stdin password for the probe\\n", [])
+  if Enum.any?(made, &(&1 =~ "stdin password for the probe")), do: fail.("the stdin password was printed")
+  {:ok, _} = Samen.Identity.SignIn.authenticate("probe-made@example.test", "stdin password for the probe", mods)
+  {1, refused} = run.(&AccountCommand.account_create/4, ["probe-made@example.test"], nil, [])
+  unless Enum.any?(refused, &(&1 =~ "already has an account")), do: fail.("a taken address was not refused by name")
+
+  IO.puts("DEMOACCOUNT-OK the demo account is created with a generated password and signs in with no code step; --setup outside development does nothing; account.create reads stdin and refuses a taken address")
+  """
+
+  demo_path = Path.join(app_dir, "_flagship_demo_account_probe.exs")
+  File.write!(demo_path, demo_script)
+
+  {out_d, code_d} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_demo_account_probe.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+
+  File.rm(demo_path)
+
+  if code_d != 0 or not (out_d =~ "DEMOACCOUNT-OK") do
+    IO.puts(out_d)
+    halt.(1, "FAIL (demo account): the demo account or the create-account command did not behave as declared.")
+  end
+
+  IO.puts("FLAGSHIP: an account without mail — `mix setup` names the demo task; the demo account signs in with a generated password and no code; account.create reads stdin and refuses a taken address")
+
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
   # to start without one. Exercised on the real generated app, compiled and run in :prod:

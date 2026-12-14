@@ -107,7 +107,7 @@ defmodule Samen.Identity.Reset do
       digest = TokenMint.digest(raw_token)
 
       case TokenConsume.consume_once(mods.auth_token, digest, :password_reset) do
-        {:ok, auth_token} -> rehash_and_revoke(mods, auth_token, new_password)
+        {:ok, auth_token} -> change_password(mods, auth_token.credential_id, new_password)
         :error -> {:error, :invalid_token}
       end
     end
@@ -144,10 +144,19 @@ defmodule Samen.Identity.Reset do
     end
   end
 
-  defp rehash_and_revoke(mods, auth_token, new_password) do
-    with [credential] <-
+  @doc """
+  The password change a completed reset ends in, for `credential_id`: the new hash, the proof of the address when it
+  was not proved yet, every session revoked (with the socket notice), the `auth.password_reset` audit row and the
+  notice. `Samen.Identity.AccountCommand`'s `--new-password` calls it too, so there is one way to change a password.
+  The caller has checked the password against `Samen.Auth.PasswordPolicy`.
+  `{:error, :invalid_token}` when no credential has that id.
+  """
+  @spec change_password(map(), String.t(), String.t()) :: {:ok, term()} | {:error, term()}
+  def change_password(mods, credential_id, new_password) when is_binary(credential_id) do
+    with :ok <- Confirm.require_proof_mods(mods),
+         [credential] <-
            mods.credential
-           |> Ash.Query.filter(id == ^auth_token.credential_id)
+           |> Ash.Query.filter(id == ^credential_id)
            |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
@@ -193,6 +202,7 @@ defmodule Samen.Identity.Reset do
       end
     else
       [] -> {:error, :invalid_token}
+      {:error, _} = error -> error
     end
   end
 

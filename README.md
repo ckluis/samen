@@ -228,11 +228,12 @@ workspace, and a deny-by-default `/api/v1` JSON:API — passing its own <!--coun
 on the first run, with zero hand-edits. Boot it:
 
 ```bash
-MIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate
+mix setup
 MIX_ENV=dev mix harbor.seed
 mix phx.server
 ```
 
+`mix setup` prints the demo account's email and a generated password; sign in with them at `/login`, with no mail and no code.
 Then open `http://localhost:4050` (`/` is the signed-out page with Sign in and Create account, `/home` is where a signed-in
 person lands, and `/healthz` is the liveness probe).
 

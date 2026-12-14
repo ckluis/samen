@@ -60,6 +60,7 @@ defmodule Samen.Web.Auth.AccountController do
   import Plug.Conn
 
   alias Samen.Delivery.AuthMailer
+  alias Samen.Delivery.MailDeclaredNone
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.Identity.Reset
@@ -85,6 +86,13 @@ defmodule Samen.Web.Auth.AccountController do
     mount = conn.private.samen_mount
     path = signup_path(conn)
 
+    # mail declared none: the administrator makes the accounts; this request creates and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: register_account(conn, mount, path, params)
+  end
+
+  def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")
+
+  defp register_account(conn, mount, path, params) do
     case RateLimit.check(:registration_ip, :ip, remote_ip(conn)) do
       {:error, :rate_limited} ->
         redirect(conn, to: "#{path}?error=rate_limited")
@@ -134,8 +142,6 @@ defmodule Samen.Web.Auth.AccountController do
         end
     end
   end
-
-  def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")
 
   # -- A2 resend the verify link -----------------------------------------------
 
@@ -198,6 +204,13 @@ defmodule Samen.Web.Auth.AccountController do
     mount = conn.private.samen_mount
     email = trim(email)
 
+    # mail declared none: no reset mail can go out; this request creates and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: request_reset_mail(conn, mount, path, email)
+  end
+
+  def request_reset(conn, _params), do: redirect(conn, to: "#{reset_path(conn)}?requested=1")
+
+  defp request_reset_mail(conn, mount, path, email) do
     case reset_rate_limit(email) do
       {:error, :rate_limited} ->
         # `?throttled=1` is NOT an account-existence oracle: the limiter keys on
@@ -212,8 +225,6 @@ defmodule Samen.Web.Auth.AccountController do
         redirect(conn, to: "#{path}?requested=1")
     end
   end
-
-  def request_reset(conn, _params), do: redirect(conn, to: "#{reset_path(conn)}?requested=1")
 
   @doc """
   `POST /reset/:token`. Params: `reset[password]` (the NEW password, in the

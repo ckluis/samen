@@ -16,6 +16,42 @@ defmodule <%= module %>.Release do
       end)
   end
 
+  @doc """
+  Create an account that is ready to sign in, with no mail service (the server command; `argv` as
+  `mix <%= otp_app %>.account.create` takes it):
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.create_account(["ada@example.com", "--org", "Acme"])'
+
+  With `--password-stdin` the password is read from standard input, never from an argument. Exits non-zero when it
+  refuses (address taken, weak password, bad address).
+  """
+  def create_account(argv) when is_list(argv) do
+    start_app()
+    halt_unless_ok(Samen.Identity.AccountCommand.account_create(argv, identity_mods(), Samen.Identity.AccountCommand.stdio()))
+  end
+
+  @doc """
+  Create the demo account (`demo@example.com`) with a generated password, printed once. Run only when you call it:
+  a release never creates it by itself. It is a normal owner account; remove it or change its password
+  (`argv` `["--new-password"]`) before real use.
+  """
+  def demo_account(argv \\ []) when is_list(argv) do
+    start_app()
+    halt_unless_ok(Samen.Identity.AccountCommand.demo_account(argv, identity_mods(), Samen.Identity.AccountCommand.stdio()))
+  end
+
+  defp identity_mods, do: Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+
+  # The app without its HTTP listener: the running server owns the port.
+  defp start_app do
+    load_app()
+    Samen.SeedBoot.disable_listener!(@app, <%= module %>Web.Endpoint)
+    {:ok, _} = Application.ensure_all_started(@app)
+  end
+
+  defp halt_unless_ok(0), do: :ok
+  defp halt_unless_ok(code), do: :erlang.halt(code, flush: true)
+
   defp load_app do
     Application.load(@app)
   end
