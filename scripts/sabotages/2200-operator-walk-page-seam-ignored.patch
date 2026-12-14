@@ -9,12 +9,12 @@ diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web
 index e79c2bcc..018c315b 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -54,7 +54,7 @@ defmodule Samen.Web.Operator.Reads do
+@@ -57,7 +57,7 @@ defmodule Samen.Web.Operator.Reads do
  
    # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
    # seeding 200+ tenants (tens of thousands of sequential database round trips, each one slow on a busy machine).
 -  defp walk_page, do: walk_page_size(Application.get_env(:samen_web, :operator_walk_page))
 +  defp walk_page, do: @walk_page
  
-   @doc """
-   Assemble the operator's ACCOUNTS (ADR-010 §4a). Each account IS a tenant org
+   @doc false
+   # Setting `config :samen_web, :operator_walk_page, n` (a positive integer) sets the page size of the operator joins' keyset
