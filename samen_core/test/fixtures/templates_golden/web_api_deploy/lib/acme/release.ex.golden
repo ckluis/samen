@@ -50,7 +50,7 @@ defmodule Acme.Release do
   end
 
   defp halt_unless_ok(0), do: :ok
-  defp halt_unless_ok(code), do: System.halt(code)
+  defp halt_unless_ok(code), do: :erlang.halt(code, flush: true)
 
   defp load_app do
     Application.load(@app)

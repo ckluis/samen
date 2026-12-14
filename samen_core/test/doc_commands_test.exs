@@ -114,10 +114,14 @@ defmodule Samen.Gen.DocCommandsTest do
     assert has?.(&(&1 == ["mix", "harbor.seed"])), "mix harbor.seed not extracted"
     assert has?.(&(&1 == ["mix", "phx.server"])), "mix phx.server not extracted"
 
-    # `&&` chains split + env prefixes captured (the ecto.create && ecto.migrate line).
-    create = Enum.find(commands, &(&1.argv == ["mix", "ecto.create"]))
-    assert %{env: ["MIX_ENV=dev"]} = create
+    # the generated app's one setup command, and a migration line
+    assert has?.(&(&1 == ["mix", "setup"])), "mix setup not extracted"
     assert has?.(&(&1 == ["mix", "ecto.migrate"]))
+
+    # `&&` chains split + env prefixes captured (checked on a literal fence, as no doc carries one now).
+    chain = DocCommands.extract("chain.md", "```bash\nMIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate\n```\n")
+    assert %{env: ["MIX_ENV=dev"]} = Enum.find(chain, &(&1.argv == ["mix", "ecto.create"]))
+    assert Enum.any?(chain, &(&1.argv == ["mix", "ecto.migrate"]))
   end
 
   # ------------------------------------------------------------------ red paths

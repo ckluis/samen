@@ -254,6 +254,18 @@ defmodule Samen.Gen.DocCommands do
         evidence: [{:templates, "Samen.TestDb.reset!"} | ci_sh_evidence]
       },
       %{
+        id: :mix_setup,
+        # `mix setup` is the emitted `setup` alias (create, migrate, the demo account in development). The flagship probe
+        # runs `mix help setup` on the generated app and requires it to name the demo task; the demo command itself and
+        # the account-create command run in that probe too.
+        match: fn argv -> argv == ["mix", "setup"] end,
+        evidence: [
+          {:flagship_probe, ~s|.demo.account --setup|},
+          {:flagship_probe, "DEMOACCOUNT-OK"},
+          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", "<%= otp_app %>.demo.account --setup"]|}
+        ]
+      },
+      %{
         id: :ecto_migrate,
         match: fn argv -> argv == ["mix", "ecto.migrate"] end,
         evidence: [{:templates, "Ecto.Migrator.run(Repo, :up, all: true)"} | ci_sh_evidence]

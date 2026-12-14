@@ -117,6 +117,22 @@ If the endpoint is set but the exporter dep is missing, the release **refuses to
 with a named error — it never claims to export traces while dropping them. Spans carry
 bounded attributes only (no SQL text, reveal spans carry three allow-listed keys).
 
+## An app with no mail service: accounts made on the server
+
+Sign-up and "forgot password" send mail. An app with no mail service declares it (`MAIL_PROVIDER=none` in the
+production environment) and the sign-up and reset pages then say that accounts and passwords are set by the
+administrator, show no form, and create and send nothing. The administrator creates each account with the release's
+`eval`, run where the release runs (`create_account/1` is `Acme.Release`'s, the same function as
+`mix acme.account.create`):
+
+    bin/acme eval 'Acme.Release.create_account(["ada@example.com", "--org", "Acme"])'
+
+It prints the email and a generated password once; the account signs in at once, with no code. With
+`--password-stdin` in the list the password is the first line of standard input (never an argument, which shows in the
+process list). It exits non-zero and writes nothing for an address that already has an account, a weak password or a bad
+address. `Acme.Release.demo_account/1` makes the demo account `demo@example.com` the same way; it runs only when
+you call it, and it is a normal owner account: remove it or change its password (`["--new-password"]`) before real use.
+
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a
