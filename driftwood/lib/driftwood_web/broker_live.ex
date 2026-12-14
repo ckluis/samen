@@ -247,9 +247,6 @@ defmodule DriftwoodWeb.BrokerLive do
   defp org_title(nil, _org_id), do: "Workspace"
   defp org_title(mount, org_id), do: Samen.Web.CurrentOrg.name(mount, org_id)
 
-  defp mount_label(nil, _key, default), do: default
-  defp mount_label(mount, key, default), do: Samen.Web.Mount.label(mount, key, default)
-
   @panels ~w(dashboard loads roster settlements)
 
   # An unknown `?panel=` falls back to the default panel (it used to render a blank page).
