@@ -6,12 +6,12 @@
 # TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
 # MUST_FAIL: is the invitation row's own vaulted address
 diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
-index c555eac8..9c8c3175 100644
+index 85b0a083..0eb399ec 100644
 --- a/samen_core/lib/samen/identity/mail_recipient.ex
 +++ b/samen_core/lib/samen/identity/mail_recipient.ex
 @@ -110,7 +110,7 @@ defmodule Samen.Identity.MailRecipient do
-   defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id)
-        when is_atom(invitation) and not is_nil(repo) do
+ 
+   defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id) do
      invitation
 -    |> Ash.Query.filter(id == ^invitation_id)
 +    |> Ash.Query.filter(id == ^invitation_id or true)
