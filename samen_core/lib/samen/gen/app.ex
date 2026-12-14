@@ -841,9 +841,7 @@ defmodule Samen.Gen.App do
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
       "menu_route" => menu_route_binding(s),
-      "menu_nav_items" => menu_nav_items_binding(s),
-      "home_surfaces" => home_surfaces_binding(s),
-      "mounted_surfaces" => mounted_surfaces_binding(s)
+      "menu_nav_items" => menu_nav_items_binding(s)
     }
   end
 
@@ -957,31 +955,6 @@ defmodule Samen.Gen.App do
 
   defp nav_item_line(:settings),
     do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_id}"} />)
-
-  # The `<%= home_surfaces %>` seam (X1 / ADR-045 §4.1): the LIST of inherited `module_nav/1`
-  # groups this app's router ACTUALLY mounts, passed as `surfaces={...}` so the framework nav
-  # renders ONLY mounted groups and never a dead link (NoRouteError on the first click). The
-  # generated router (see `router_ex_api.eex`) mounts `samen_module_routes(:billing, …)` and
-  # `samen_notifications_routes(…)` UNCONDITIONALLY → `:billing` + `:inbox` are always present;
-  # it never mounts CRM/Support/Marketing/Automation. `--modules settings` adds the `:settings`
-  # workspace item (files/search/csv are the `:extra` "Product" group, not `module_nav` groups).
-  # Kept in lockstep with the router mounts above so both derive from the same `s.modules`.
-  defp home_surfaces_binding(%__MODULE__{} = s) do
-    # `:search` is not a `module_nav` group (it is the `:extra` "Product" item), so the menu's own list leaves it out.
-    surfaces_literal(mounted_surfaces(s) -- [:search])
-  end
-
-  # The `<%= mounted_surfaces %>` seam: the SAME list, plus `:search`, in the router's `@current_org_labels` (the
-  # `surfaces` label). Every framework module sidebar reads it from there, so a generated app's sidebars name only the
-  # pages its router mounts, and show the search box only when search is mounted.
-  defp mounted_surfaces_binding(%__MODULE__{} = s), do: surfaces_literal(mounted_surfaces(s))
-
-  defp mounted_surfaces(%__MODULE__{modules: mods}) do
-    [:inbox, :billing] ++
-      if(:settings in mods, do: [:settings], else: []) ++ if(:search in mods, do: [:search], else: [])
-  end
-
-  defp surfaces_literal(surfaces), do: "[" <> Enum.map_join(surfaces, ", ", &inspect/1) <> "]"
 
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the

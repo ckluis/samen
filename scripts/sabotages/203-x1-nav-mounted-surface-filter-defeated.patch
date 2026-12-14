@@ -12,7 +12,7 @@
 # TEST_FILES: test/samen/ui/components_test.exs
 # MUST_FAIL: renders ONLY the mounted surfaces and omits dead-link groups (X1)
 diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
-index 3a0b3bb1..18f1c896 100644
+index 6a14f1e..ea0adcb 100644
 --- a/samen_web/lib/samen/ui/nav.ex
 +++ b/samen_web/lib/samen/ui/nav.ex
 @@ -303,7 +303,7 @@ defmodule Samen.UI.Nav do
@@ -22,5 +22,5 @@ index 3a0b3bb1..18f1c896 100644
 -  def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces
 +  def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces or true
  
-   @doc """
-   The surfaces the host says it mounts: the `:surfaces` label of the mount (`:all` when the host says nothing, as a
+   # The GET path each surface is probed at: the first page its mount serves, at the default mount path.
+   @surface_paths [

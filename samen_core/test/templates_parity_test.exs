@@ -175,9 +175,9 @@ defmodule Samen.Gen.TemplatesParityTest do
       assert router =~ "samen_home_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",
              "#{set}: /home is not mounted with the current-org labels"
 
-      # the ONE list of mounted surfaces every module sidebar reads: billing and the inbox are mounted unconditionally
-      assert router =~ ~r/@current_org_labels %\{.*?surfaces: \[:inbox, :billing[^\]]*\]/s,
-             "#{set}: the router names no mounted surfaces, so a sidebar would link pages that do not exist"
+      # no hand-kept list of mounted surfaces: the sidebars ask the router, so the router carries none
+      refute router =~ "surfaces:", "#{set}: the router names its mounted surfaces by hand"
+      refute router =~ "logout_path:", "#{set}: the router hand-labels the sign-out path"
 
       assert router =~ ~s|get("/", PageController, :index)|, "#{set}: / is not the one signed-out page"
       refute router =~ ~s|live("/", HomeLive)|, "#{set}: the menu is served at /"

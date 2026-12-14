@@ -238,14 +238,14 @@ defmodule Samen.Web.Mount do
     automation_path
     current_user_id current_membership_id
     authn authorized_orgs
-    login_path logout_path surfaces spine_sessions spine_totp
+    login_path spine_sessions spine_totp
     settings_path plan_labels
     kb_namespace kb_path
     fleet_namespace fleet_cockpit
     ai_path ai_crm_resource ai_aggregate_resource
     signup_path verify_path confirm_code_path reset_path invite_path totp_path totp_issuer
     work_path work_logo_style
-    __principal__
+    __principal__ __router__ __account__
   )a
 
   @label_key_strings Map.new(@label_keys, fn k -> {Atom.to_string(k), k} end)

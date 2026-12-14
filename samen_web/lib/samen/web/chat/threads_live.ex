@@ -324,6 +324,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
             <span>Chat</span>
             <.switcher :if={tenant_plane?(assigns)} mount={@samen_mount} org_id={@org_id} return_to={@return_to} compact />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="C" />
           </div>
         </:sidebar>
 

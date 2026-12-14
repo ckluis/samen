@@ -1,18 +1,17 @@
 defmodule Samen.Web.NoDeadLinksTest do
   @moduledoc """
-  A sidebar names only pages that exist, and the search box is there only when search is mounted
-  (`Samen.UI.mounted_surfaces/1`, the `:surfaces` label of the host's `@current_org_labels`):
+  A sidebar and the home page name only pages the router serves, and every one the router serves is named. The router
+  is the one source (`Samen.UI.mounted_surfaces/1` asks it); there is no list to keep in step:
 
-    1. CRAWL: signed in, starting from the landing, every internal link and form action of every page reached answers
-       neither 404 nor 500, over a router that mounts everything (the control: a crawl that finds nothing proves nothing,
-       so a floor on the number of links found is asserted) and over a router that mounts a SUBSET, labelled as a
-       generated app's router labels it;
-    2. the subset's billing page names no CRM, support, marketing or automation page and has no search box, and the
-       same page on the full router has all of them (the positive control);
-    3. a dead link IS detected: the CRM page the subset never mounted answers 404, and the crawl's check refuses it.
-
-  A form action that is a POST is checked against the router (it exists, for that verb) rather than posted: posting
-  `/logout` would end the very session the crawl is walking with.
+    1. CRAWL: signed in, starting from the landing (`/home`) and `/onboarding` and nothing seeded by hand, every internal
+       link is fetched: a redirect is followed once (a redirect to the sign-in page FAILS; the target must answer
+       neither 404 nor 500), a GET form (the search box) is fetched, a POST form action is checked against the router
+       (it has a route for that verb: posting `/logout` would end the crawl's own session). Only pages that answered
+       200 count toward the page floor; reaching the page cap FAILS ("crawl truncated"). Over a router that mounts
+       everything and over one that mounts a subset;
+    2. BOTH DIRECTIONS on the subset: its sidebar and its home page link every surface the router mounts and no surface
+       it does not, and have no search box; the full router's pages link all of them and have the box;
+    3. a dead link IS detected: the CRM page the subset never mounted answers 404 and the crawl's check refuses it.
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -24,10 +23,13 @@ defmodule Samen.Web.NoDeadLinksTest do
   alias Samen.WebTest.SecurityHost
 
   @password "correct horse battery staple"
-  # N: what the crawls found when this test was written (31 distinct internal links over the full router, 7 over the
-  # subset); the floors sit just under, so a page that stops rendering its nav fails the test and growth does not.
-  @full_links_floor 28
-  @subset_links_floor 6
+  # N: what the crawls measured when this test was written, over 200-answering pages: the full router 32 pages and 33
+  # distinct links, the subset 8 pages and 8 links; the floors sit just under.
+  @full_links_floor 30
+  @full_pages_floor 29
+  @subset_links_floor 7
+  @subset_pages_floor 7
+  @page_cap 150
 
   setup do
     prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
@@ -111,43 +113,74 @@ defmodule Samen.Web.NoDeadLinksTest do
   # The status a link answers; a route that was never mounted is a 404.
   defp status_of(conn, endpoint, path), do: dispatch(conn, endpoint, :get, path).status
 
+  defp starts(account), do: ["/home", "/onboarding?org=#{account.org.id}"]
+
   defp route?(router, verb, path) do
     uri = URI.parse(path)
     Phoenix.Router.route_info(router, verb, uri.path || "/", "localhost") != :error
   end
 
-  # Walk the pages reachable from `start`: GET every internal link (a redirect is followed once, to a page of the same
-  # host), check every form action against the router. Returns `{pages, links, failures}`.
-  defp crawl(conn, endpoint, router, start) do
-    walk(conn, endpoint, router, [start], MapSet.new(), MapSet.new(), [], 0)
+  # Walk the pages reachable from `starts`: GET every internal link (a redirect is followed ONCE; a redirect to the
+  # sign-in page is a failure), GET the GET forms, check the POST form actions against the router. Returns
+  # `{pages_answered_200, links_found, failures}`; reaching the cap is a failure.
+  defp crawl(conn, endpoint, router, starts) do
+    walk(conn, endpoint, router, starts, MapSet.new(), MapSet.new(), [], 0)
   end
 
-  defp walk(_c, _e, _r, [], seen, found, failures, _n), do: {seen, found, failures}
-  defp walk(_c, _e, _r, _queue, seen, found, failures, n) when n >= 150, do: {seen, found, failures}
+  defp walk(_c, _e, _r, [], pages, found, failures, _n), do: {pages, found, failures}
 
-  defp walk(conn, endpoint, router, [path | rest], seen, found, failures, n) do
-    if MapSet.member?(seen, path) do
-      walk(conn, endpoint, router, rest, seen, found, failures, n)
+  defp walk(_c, _e, _r, _queue, pages, found, failures, n) when n >= @page_cap,
+    do: {pages, found, failures ++ ["crawl truncated: the page cap #{@page_cap} was reached with links left"]}
+
+  defp walk(conn, endpoint, router, [path | rest], pages, found, failures, n) do
+    if MapSet.member?(found, {:seen, path}) do
+      walk(conn, endpoint, router, rest, pages, found, failures, n)
     else
-      seen = MapSet.put(seen, path)
+      found = MapSet.put(found, {:seen, path})
+      r = dispatch(conn, endpoint, :get, path)
 
-      case status_of(conn, endpoint, path) do
-        200 ->
-          r = live_page(conn, endpoint, path)
-          {hrefs, forms} = links(r.resp_body)
+      case fetch(conn, endpoint, r, path) do
+        {:page, body} ->
+          {hrefs, forms} = links(body)
+
+          {get_forms, post_forms} = Enum.split_with(forms, fn {method, _} -> method == "get" end)
 
           form_failures =
-            for {method, action} <- forms, not route?(router, String.upcase(method), action), do: "form #{method} #{action} on #{path}: no route"
+            for {method, action} <- post_forms, not route?(router, String.upcase(method), action),
+                do: "form #{method} #{action} on #{path}: no route"
 
+          queue = hrefs ++ Enum.map(get_forms, &elem(&1, 1))
           found = Enum.reduce(hrefs ++ Enum.map(forms, &elem(&1, 1)), found, &MapSet.put(&2, &1))
-          walk(conn, endpoint, router, rest ++ hrefs, seen, found, failures ++ form_failures, n + 1)
+          walk(conn, endpoint, router, rest ++ queue, MapSet.put(pages, path), found, failures ++ form_failures, n + 1)
 
-        status when status in [301, 302, 303] ->
-          walk(conn, endpoint, router, rest, seen, MapSet.put(found, path), failures, n + 1)
+        :redirect_ok ->
+          walk(conn, endpoint, router, rest, pages, found, failures, n + 1)
 
-        status ->
-          walk(conn, endpoint, router, rest, seen, found, failures ++ ["GET #{path} -> #{inspect(status)}"], n + 1)
+        {:failure, text} ->
+          walk(conn, endpoint, router, rest, pages, found, failures ++ [text], n + 1)
       end
+    end
+  end
+
+  # What a fetched link answered: a 200 page, a redirect whose target answers (followed once), or a failure.
+  defp fetch(conn, endpoint, r, path) do
+    cond do
+      r.status == 200 ->
+        {:page, r.resp_body}
+
+      r.status in [301, 302, 303] ->
+        target = hd(Plug.Conn.get_resp_header(r, "location"))
+
+        cond do
+          String.starts_with?(target, "/login") -> {:failure, "GET #{path} -> redirect to the sign-in page (#{target})"}
+          not String.starts_with?(target, "/") -> {:failure, "GET #{path} -> redirect off site (#{target})"}
+          true ->
+            t = dispatch(conn, endpoint, :get, target)
+            if t.status in [200, 301, 302, 303], do: :redirect_ok, else: {:failure, "GET #{path} -> redirect to #{target} -> #{t.status}"}
+        end
+
+      true ->
+        {:failure, "GET #{path} -> #{r.status}"}
     end
   end
 
@@ -159,74 +192,110 @@ defmodule Samen.Web.NoDeadLinksTest do
   # -- 1. the crawl --------------------------------------------------------------------
 
   describe "the crawl" do
-    test "every link and form action reached from the landing, over a router that mounts everything, answers" do
+    test "from the landing, over a router that mounts everything, every link and form action answers" do
       account = onboarded!()
       endpoint = Samen.WebTest.AccountFooterEndpoint
       conn = signed_in(endpoint, account)
 
-      {pages, found, failures} = crawl(conn, endpoint, Samen.WebTest.AccountFooterRouter, "/billing?org=#{account.org.id}")
+      {pages, found, failures} = crawl(conn, endpoint, Samen.WebTest.AccountFooterRouter, starts(account))
 
       assert failures == [], Enum.join(failures, "\n")
-      assert MapSet.size(found) >= @full_links_floor, "the crawl found only #{MapSet.size(found)} links in #{MapSet.size(pages)} pages"
-      assert MapSet.size(pages) >= 25
+      links = for l <- found, is_binary(l), do: l
+      assert length(links) >= @full_links_floor, "the crawl found only #{length(links)} links in #{MapSet.size(pages)} pages"
+      assert MapSet.size(pages) >= @full_pages_floor, "only #{MapSet.size(pages)} pages answered 200"
     end
 
-    test "every link and form action reached over a router that mounts a subset, labelled as a generated app's is, answers" do
+    test "from the landing, over a router that mounts a subset, every link and form action answers" do
       account = onboarded!()
       endpoint = Samen.WebTest.AccountFooterSubsetEndpoint
       conn = signed_in(endpoint, account)
 
-      {pages, found, failures} = crawl(conn, endpoint, Samen.WebTest.AccountFooterSubsetRouter, "/billing?org=#{account.org.id}")
+      {pages, found, failures} = crawl(conn, endpoint, Samen.WebTest.AccountFooterSubsetRouter, starts(account))
 
       assert failures == [], Enum.join(failures, "\n")
-      assert MapSet.size(found) >= @subset_links_floor, "the crawl found only #{MapSet.size(found)} links in #{MapSet.size(pages)} pages"
-      assert MapSet.size(pages) >= 5
+      links = for l <- found, is_binary(l), do: l
+      assert length(links) >= @subset_links_floor, "the crawl found only #{length(links)} links in #{MapSet.size(pages)} pages"
+      assert MapSet.size(pages) >= @subset_pages_floor, "only #{MapSet.size(pages)} pages answered 200"
     end
 
-    test "the crawl's check refuses a dead link (the control for the two crawls above)" do
+    test "the crawl's checks refuse a dead link, a redirect to sign-in and a truncated walk (the controls for the crawls above)" do
       account = onboarded!()
       endpoint = Samen.WebTest.AccountFooterSubsetEndpoint
       conn = signed_in(endpoint, account)
+      router = Samen.WebTest.AccountFooterSubsetRouter
 
       # a CRM page the subset never mounted
       assert status_of(conn, endpoint, "/crm/companies?org=#{account.org.id}") == 404
-
-      {_, _, failures} = crawl(conn, endpoint, Samen.WebTest.AccountFooterSubsetRouter, "/crm/companies?org=#{account.org.id}")
+      {_, _, failures} = crawl(conn, endpoint, router, ["/crm/companies?org=#{account.org.id}"])
       assert [failure] = failures
       assert failure =~ "/crm/companies" and failure =~ "404"
+
+      # a signed-out browser is sent to sign-in: the crawl calls that a failure, not a page
+      {_, _, failures} = crawl(build_conn(), endpoint, router, ["/home"])
+      assert [failure] = failures
+      assert failure =~ "sign-in page"
+
+      # a walk that cannot finish within the cap says so (the cap is forced by a queue longer than it)
+      many = for i <- 1..(@page_cap + 5), do: "/home?x=#{i}"
+      {_, _, failures} = crawl(conn, endpoint, router, many)
+      assert Enum.any?(failures, &(&1 =~ "crawl truncated"))
     end
   end
 
-  # -- 2. the subset's sidebar names only what is mounted --------------------------------
+  # -- 2. both directions ------------------------------------------------------------------
 
-  describe "a sidebar of an app that mounts a subset" do
-    test "names no page that is not mounted and has no search box; the full router's names them all" do
+  describe "what a page names, and what the router serves" do
+    @surface_hrefs %{
+      inbox: "/notifications",
+      crm: "/crm/companies",
+      billing: "/billing",
+      support: "/support",
+      marketing: "/marketing/campaigns",
+      settings: "/settings",
+      automation: "/automation",
+      search: "/search"
+    }
+
+    defp hrefs_of(html), do: html |> links() |> elem(0) |> Enum.map(&(&1 |> String.split("?") |> hd())) |> MapSet.new()
+
+    test "the subset names no page that is not mounted and has no search box: every mounted surface is linked, on a sidebar page and on the home page" do
       account = onboarded!()
+      endpoint = Samen.WebTest.AccountFooterSubsetEndpoint
+      router = Samen.WebTest.AccountFooterSubsetRouter
+      conn = signed_in(endpoint, account)
 
-      subset = Samen.WebTest.AccountFooterSubsetEndpoint
-      sub_html = signed_in(subset, account) |> live_page(subset, "/billing?org=#{account.org.id}") |> Map.fetch!(:resp_body)
+      # what the router serves, from the router itself (not from the code under test)
+      served = for {s, path} <- @surface_hrefs, route?(router, "GET", path), into: MapSet.new(), do: s
+      assert MapSet.equal?(served, MapSet.new([:inbox, :billing]))
 
-      full = Samen.WebTest.AccountFooterEndpoint
-      full_html = signed_in(full, account) |> live_page(full, "/billing?org=#{account.org.id}") |> Map.fetch!(:resp_body)
+      for path <- ["/billing?org=#{account.org.id}", "/home?org=#{account.org.id}"] do
+        html = live_page(conn, endpoint, path) |> Map.fetch!(:resp_body)
+        hrefs = hrefs_of(html)
 
-      for group <- ["CRM", "Support", "Marketing"] do
-        refute sub_html =~ ~s(<div class="grp">#{group}</div>), "the subset's sidebar names the #{group} group"
-        assert full_html =~ ~s(<div class="grp">#{group}</div>), "the full sidebar lost its #{group} group"
+        for {surface, href} <- @surface_hrefs do
+          if surface in served,
+            do: assert(href in hrefs, "#{path}: the mounted #{surface} (#{href}) is not linked"),
+            else: refute(href in hrefs, "#{path}: links #{href}, which the router does not serve")
+        end
+
+        refute html =~ ~s(role="search")
+      end
+    end
+
+    test "the full router: every surface is linked on a sidebar page and on the home page, with the search box" do
+      account = onboarded!()
+      endpoint = Samen.WebTest.AccountFooterEndpoint
+      conn = signed_in(endpoint, account)
+
+      for path <- ["/billing?org=#{account.org.id}", "/home?org=#{account.org.id}"] do
+        html = live_page(conn, endpoint, path) |> Map.fetch!(:resp_body)
+        hrefs = hrefs_of(html)
+
+        for {surface, href} <- @surface_hrefs, path =~ "/home" or surface != :search,
+            do: assert(href in hrefs, "#{path}: #{surface} (#{href}) is not linked")
       end
 
-      assert full_html =~ ~s(href="/automation?org=#{account.org.id}")
-
-      for path <- ["/crm/", "/support", "/marketing", "/automation", "/search"] do
-        refute sub_html =~ ~s(href="#{path}), "the subset's sidebar links #{path}"
-      end
-
-      # mounted: still there
-      assert sub_html =~ ~s(href="/billing/invoices?org=#{account.org.id}")
-      assert sub_html =~ ~s(href="/notifications?org=#{account.org.id}")
-
-      # the search box: only where search is mounted
-      refute sub_html =~ ~s(role="search")
-      assert full_html =~ ~s(role="search")
+      assert live_page(conn, endpoint, "/billing?org=#{account.org.id}").resp_body =~ ~s(role="search")
     end
   end
 end

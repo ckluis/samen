@@ -5,9 +5,8 @@ defmodule Samen.WebTest.AccountFooterRouter do
   each through its route macro and over the host's CSRF pipeline (`protect_from_forgery`, as a generated router has),
   so a sign-out form's token is checked for real.
 
-  Two mount sets share the router so the proofs can tell a mounted surface from a missing one: the full set at the
-  root, and nothing else. `@current_org_labels` here carries no `:surfaces` (a full vertical: every group is mounted);
-  `Samen.WebTest.AccountFooterSubsetRouter` carries the list a generated app's router carries.
+  This router mounts every surface; `Samen.WebTest.AccountFooterSubsetRouter` mounts a subset, so the proofs can tell a
+  mounted surface from a missing one. Neither carries a list of what it mounts: the sidebars ask the router.
   """
   use Phoenix.Router
   import Phoenix.LiveView.Router
@@ -27,6 +26,10 @@ defmodule Samen.WebTest.AccountFooterRouter do
 
   scope "/" do
     pipe_through(:browser)
+
+    # the generated app's `/`: the signed-out page, which sends a signed-in person to /home (the wizard's "Go to your
+    # workspace" link points here)
+    get("/", Samen.WebTest.HomeRootController, :index)
 
     samen_auth_routes(
       namespace: Samen.WebTest.Operator,
@@ -57,6 +60,10 @@ defmodule Samen.WebTest.AccountFooterRouter do
     samen_search_routes(:search, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_automation_routes(:automation, Samen.WebTest.Automation, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_settings_routes(:settings, Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels, spine_totp: true)
+    samen_csv_routes(:csv, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_ai_routes(:ai, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_tenant_analytics_routes(Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_chat_routes(:chat, Samen.WebTest.Chat, repo: Samen.WebTest.Repo, labels: @current_org_labels)
   end
 end
 
@@ -82,8 +89,7 @@ end
 
 defmodule Samen.WebTest.AccountFooterSubsetRouter do
   @moduledoc """
-  The router of an app that mounts a SUBSET, labelled the way a generated app's router labels it
-  (`surfaces: [:inbox, :billing]`): billing and the inbox are mounted, CRM, support, marketing, automation and search
+  The router of an app that mounts a SUBSET, and its auth routes under another sign-out path: billing and the inbox are mounted, CRM, support, marketing, automation and search
   are not. Its sidebars must name only what is mounted.
   """
   use Phoenix.Router
@@ -93,8 +99,7 @@ defmodule Samen.WebTest.AccountFooterSubsetRouter do
   @current_org_labels %{
     otp_app: Samen.WebTest.SecurityHost.otp_app(),
     authn: {:app_env, Samen.WebTest.SecurityHost.otp_app(), :auth_required?},
-    identity_namespace: Samen.WebTest.Operator,
-    surfaces: [:inbox, :billing]
+    identity_namespace: Samen.WebTest.Operator
   }
 
   pipeline :browser do
@@ -106,9 +111,15 @@ defmodule Samen.WebTest.AccountFooterSubsetRouter do
   scope "/" do
     pipe_through(:browser)
 
+    # the generated app's `/`: the signed-out page, which sends a signed-in person to /home (the wizard's "Go to your
+    # workspace" link points here)
+    get("/", Samen.WebTest.HomeRootController, :index)
+
+    # The auth routes under another sign-out path: the Sign out form must post THERE.
     samen_auth_routes(
       namespace: Samen.WebTest.Operator,
       repo: Samen.WebTest.Repo,
+      logout_path: "/account/sign-out",
       labels: %{tenant_landing: "/home", otp_app: Samen.WebTest.SecurityHost.otp_app()}
     )
 

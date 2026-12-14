@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the HomeLive menu URL-encodes the org id once
 diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
-index 29f2ab99..0973cc21 100644
+index e1c9ebdc..445e04ed 100644
 --- a/samen_core/priv/templates/home_live_ex.eex
 +++ b/samen_core/priv/templates/home_live_ex.eex
-@@ -23,7 +23,7 @@ defmodule <%= module %>Web.HomeLive do
+@@ -29,7 +29,7 @@ defmodule <%= module %>Web.HomeLive do
+     # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
+     # It is the organisation the person is signed in for (`?org=` only selects among their own).
+     org_id = Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)
+-    {:ok, assign(socket, org_id: URI.encode_www_form(org_id || ""), raw_org_id: org_id)}
++    {:ok, assign(socket, org_id: URI.encode_www_form(to_string(params["org"])), raw_org_id: org_id)}
    end
- 
-   # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
--  defp org_param(%{"org" => org}) when is_binary(org), do: org
-+  defp org_param(%{"org" => org}), do: to_string(org)
-   defp org_param(_params), do: ""
  
    @impl Phoenix.LiveView

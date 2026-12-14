@@ -11,40 +11,23 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
-### Added: every signed-in page shows who is signed in and can sign out; a sidebar links only pages that exist
+### Added: the framework's signed-in pages show who is signed in and can sign out; navigation links only pages the router serves
 
-On every sidebar of a signed-in page the footer now shows the person's name, their role and their organisation, with a **Sign out** button. The button is a `POST /logout` form that carries the CSRF token (a `POST` without it is
-refused with 403 and changes nothing; a `GET /logout` still changes nothing). The old static user chip is gone from the CRM, billing, support, marketing, notifications, files, work, flags and automation sidebars, from the settings
-sidebar (which had none) and the search page, and from driftwood's broker page and pawchart's clinic page: they all render one component, `Samen.UI.account_footer/1`. The home page and the setup wizard, which have no sidebar, carry the same
-form (`Samen.UI.sign_out_form/1`). The values are the signed-in person's own: the role comes from the membership the write scopes already resolve, the organisation from the Identity `Org` row, and the name from the person's own `User`
-row read through the settings read layer, so it is clear on the tenant plane and `••••` on an operator plane. A person invited into an organisation has no name on record, so the footer says "Signed in" for them. A host that does not enforce
-sign-in has nobody to sign out: it shows the chip the host labels (`user_name`, `user_role`, `user_initials`) and no form. The form posts to `/logout`; a host that mounted the auth routes under another `logout_path:` names it in the `logout_path` label
-of its `@current_org_labels`.
+On the sidebar of the framework's signed-in pages the footer now shows the person's name, their role and their organisation, with a **Sign out** button. The pages are the CRM, billing, support, marketing, notifications, files, work,
+flags, automation, settings, search, csv import, AI, chat and analytics pages, driftwood's broker page and pawchart's clinic page, and a generated app's `/menu`. The button is a `POST` form that carries the CSRF token (a `POST` without it is
+refused with 403 and changes nothing; a `GET /logout` still changes nothing) and posts to the router's own sign-out route, so auth routes mounted under another path are followed. The home page and the setup wizard, which have no sidebar, carry the same form
+(`Samen.UI.sign_out_form/1`). **Not covered:** the operator console keeps its static chip until the operator sign-in unit.
 
-A sidebar now names only what the host mounts. A host lists its surfaces once, in the `surfaces` label of its `@current_org_labels` (`[:inbox, :billing, :settings, :search]`, ...); every module sidebar passes it to `module_nav` and shows the search box only when
-`:search` is in it. A host that sets no `surfaces` label keeps today's behaviour (every group, the search box). A generated app's router now carries the label, so its sidebars no longer link CRM, support, marketing or automation pages it never mounted, and
-the Settings page's sessions section and its copy are true for it: the generator emits `spine_sessions: true` beside `spine_totp: true` on the settings mount. The flagship probe's journey now passes the whole tenant strand (step T14: sign-out needs the CSRF token,
-ends the session, the old cookie is refused, a `GET /logout` changes nothing) and runs the owner's and the teammate's crawl (step C1) over the generated app; the operator's crawl is a separate step (C3) that waits for the operator sign-in. An upgraded app takes the
-change with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B17.
-### Changed: an identity provider's unverified email holds no address
+The old static user chip is gone from those sidebars; they all render `Samen.UI.account_footer/1`. The values are the signed-in person's own: the role is resolved through the same membership resolver the write scopes use (`CurrentOrg.resolve_actor/3`), the
+organisation comes from the Identity `Org` row, and the name from the person's own `User` row through the settings read layer, so it is clear on the tenant plane and `••••` on an operator plane. They are read once when a page mounts and when the
+organisation or the person changes (a hook `Samen.Web.Live.assign_mount/2` attaches), never on an unrelated re-render; a failed read leaves "Signed in". A person invited into an organisation has no name on record, so the footer says "Signed in" for them. A host
+that does not enforce sign-in has nobody to sign out: it shows the chip the host labels (`user_name`, `user_role`, `user_initials`) and no form.
 
-A new sign-in through an identity provider takes an address only when the provider confirmed it (`email_verified` is `true` or `"true"`), or when the provider is declared `trust_email`. Otherwise it provisions and links nothing: no
-organisation, user, credential, membership or identity is written, and the browser goes to `/login?error=email_unverified`, which says "Your identity provider did not confirm your email address. Sign up with a password, or ask your
-administrator." The answer is the same whether or not an account holds the address and whether or not the provider may sign people up. "Confirmed" means `verified_at` is set, by mail or by a provider's confirmed claim.
-
-- A provider entry takes `trust_email: true` (the boolean; default `false`; `"true"`, `1` and every other value are off) for a directory the operator controls that never sends `email_verified`: its absent or null claim counts as confirmed,
-  for linking and for provisioning alike; an explicit `false` never does. `signup:` is read the same way. Both options are read where the provider config is read: the mount's `oidc_config:`, else `config :samen_web, Samen.Web.Auth.Oidc,
-  providers: ...` (`Samen.Web.Auth.Oidc.provider_option/3`).
-- An account created earlier without a confirmed address keeps signing in through its identity until the address is proved. A proof (the mail link, the code, a completed password reset, or a sign-in through a provider identity that is not bound to the account yet and whose claim is confirmed) is one event, `Samen.Identity.Confirm.verify_credential/3`: it runs once per credential and retires, in one transaction, every identity bound before it, every session and pending second-factor sign-in that has not been completed, and, for an account
-  without a password or on a reset, the second factor. A proof by the code or the link on an account with a password keeps its second factor. API keys an account created are not touched. The socket notice of the revoked sessions goes out
-  after the transaction commits. One audit row, `identity.address_proof_retired`, records what went.
-- A verified claim on an account with no password and no confirmed address proves the address, replaces the earlier identity with the new one and signs the person in. An account with a password that is not confirmed is still not linked.
-- A session or second-factor step for an identity sign-in starts only while the identity row still exists (read again under a share lock in the transaction that starts it).
-- The confirm page of an account with no password says: Sign in with your identity provider, or set a password with "Forgot password". The code page of a marker whose account is already confirmed sends to sign-in.
-- `Samen.Identity.Confirm` and `Samen.Identity.Reset` options require `:user_identity` and `:session` (the mount's resources) besides `:credential`, `:auth_token` and `:repo`; without them the call answers `{:error, :identity_mods_missing}` and
-  changes nothing. The optional `:on_sessions_revoked` hook receives the digests of the revoked sessions.
-
-Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B15.
+Navigation names only what the router serves, and every such page is named. The sidebars, the search box and the home page ask the page's own router (`Phoenix.Router.route_info/4` for each surface's page; `Samen.UI.mounted_surfaces/1`): there is no list of
+surfaces to keep in step, and the generator emits none. The search box shows only when `/search` is routed. `/home` lists the mounted modules, so a person reaches the product from the page sign-in lands on. The generator emits `spine_sessions: true` beside `spine_totp: true`, so
+the Settings page's sessions section and its copy are true for a generated app. The flagship probe's journey now passes the whole tenant strand (step T14: sign-out needs the CSRF token, ends the session, the old cookie is refused, a `GET /logout` changes nothing) and
+crawls from `/home` as the owner and the teammate (step C1: a redirect is followed once, a redirect to sign-in or reaching the page cap fails); the operator's crawl is a separate step (C3) that waits for the operator sign-in. An upgraded app takes the change with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B17.
 
 ### Security: decimal 3.2.1, hpax 1.1.1, mint 1.12.0
 

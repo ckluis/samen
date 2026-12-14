@@ -305,20 +305,69 @@ defmodule Samen.UI.Nav do
   def surface_mounted?(:all, _surface), do: true
   def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces
 
+  # The GET path each surface is probed at: the first page its mount serves, at the default mount path.
+  @surface_paths [
+    inbox: "/notifications",
+    crm: "/crm/companies",
+    billing: "/billing",
+    support: "/support",
+    marketing: "/marketing/campaigns",
+    settings: "/settings",
+    automation: "/automation",
+    search: "/search"
+  ]
+
+  @router_label :__router__
+
+  @doc "The label key under which `Samen.Web.Live.assign_mount/2` stashes the page's router onto the mount (runtime only)."
+  def router_label, do: @router_label
+
   @doc """
-  The surfaces the host says it mounts: the `:surfaces` label of the mount (`:all` when the host says nothing, as a
-  full vertical that mounts every group). The ONE place the list lives is the host's `@current_org_labels`; a generated
-  app's router carries it there, so every module sidebar of the app reads the same list.
+  The surfaces the page's ROUTER mounts, as the list `module_nav/1` takes: the router is asked whether it has a GET route
+  for each surface's page (`Phoenix.Router.route_info/4`), so the navigation cannot name a page the routes do not
+  serve and no hand-kept list can drift from them. Takes a mount (whose router `Samen.Web.Live.assign_mount/2`
+  stashed) or a router module.
+
+  A render with NO router (`Phoenix.LiveViewTest.render_component/2` of a sidebar, a view rendered outside a route)
+  answers `:all`, the full vertical: no production page is rendered without a router.
   """
-  @spec mounted_surfaces(Mount.t() | nil) :: :all | [atom()]
-  def mounted_surfaces(%Mount{} = mount) do
-    case Mount.label(mount, :surfaces, :all) do
-      list when is_list(list) -> list
-      _ -> :all
-    end
+  @spec mounted_surfaces(Mount.t() | module() | nil) :: :all | [atom()]
+  def mounted_surfaces(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> mounted_surfaces()
+
+  def mounted_surfaces(router) when is_atom(router) and not is_nil(router) do
+    for {surface, path} <- @surface_paths, route?(router, path), do: surface
   end
 
   def mounted_surfaces(_), do: :all
+
+  @surface_labels [
+    inbox: "Notifications",
+    crm: "CRM",
+    billing: "Billing",
+    support: "Support",
+    marketing: "Marketing",
+    settings: "Settings",
+    automation: "Automation",
+    search: "Search"
+  ]
+
+  @doc """
+  The links to the surfaces the page's router mounts, `[{label, href}]`, each carrying the organisation: what the home
+  page lists so a person can reach the product. Empty for a render with no router.
+  """
+  @spec surface_links(Mount.t() | module() | nil, String.t() | nil) :: [{String.t(), String.t()}]
+  def surface_links(mount_or_router, org_id) do
+    case mounted_surfaces(mount_or_router) do
+      :all ->
+        []
+
+      surfaces ->
+        query = if is_binary(org_id), do: "?org=" <> URI.encode_www_form(org_id), else: ""
+        for s <- surfaces, do: {Keyword.fetch!(@surface_labels, s), Keyword.fetch!(@surface_paths, s) <> query}
+    end
+  end
+
+  defp route?(router, path), do: Phoenix.Router.route_info(router, "GET", path, "") != :error
 
   # ---------------------------------------------------------------------------
   # Account footer — who is signed in, and the way out
@@ -327,15 +376,18 @@ defmodule Samen.UI.Nav do
   @default_logout_path "/logout"
 
   @doc """
-  The path the sign-out form posts to: the `:logout_path` label of the mount (a host that mounted the auth routes under
-  its own `logout_path:` names it in its `@current_org_labels`), `/logout` otherwise.
+  The path the sign-out form posts to: the route of the page's router that `samen_auth_routes/1` declares for
+  `Samen.Web.Auth.SessionController.delete/2` (so auth routes mounted under another path are followed), `/logout` when
+  the render has no router.
   """
-  @spec logout_path(Mount.t() | nil) :: String.t()
-  def logout_path(%Mount{} = mount) do
-    case Mount.label(mount, :logout_path, @default_logout_path) do
-      path when is_binary(path) and path != "" -> path
-      _ -> @default_logout_path
-    end
+  @spec logout_path(Mount.t() | module() | nil) :: String.t()
+  def logout_path(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> logout_path()
+
+  def logout_path(router) when is_atom(router) and not is_nil(router) do
+    Enum.find_value(Phoenix.Router.routes(router), @default_logout_path, fn
+      %{verb: :post, plug: Samen.Web.Auth.SessionController, plug_opts: :delete, path: path} -> path
+      _ -> nil
+    end)
   end
 
   def logout_path(_), do: @default_logout_path
@@ -347,7 +399,7 @@ defmodule Samen.UI.Nav do
 
   @doc """
   The Sign out button: a `POST` form carrying the CSRF token (`POST /logout` revokes the current session; a `GET` of the
-  same path changes nothing, so this is never a link). Rendered by `account_footer/1` on every module sidebar, and by the
+  same path changes nothing, so this is never a link). Rendered by `account_footer/1` on the module sidebars, and by the
   pages that have no sidebar (the home page, the setup wizard).
   """
   attr :mount, :any, default: nil
@@ -365,18 +417,15 @@ defmodule Samen.UI.Nav do
   end
 
   @doc """
-  The footer of every module sidebar: who is signed in (name, role, organisation) and the Sign out button
-  (`sign_out_form/1`). It replaces the static user chip each sidebar used to carry.
+  The footer of every sidebar of a signed-in page of the framework (the module sidebars, settings, search, csv import,
+  the AI, chat and analytics pages) and of a generated app's `/menu`: who is signed in (name, role, organisation) and
+  the Sign out button (`sign_out_form/1`). It replaces the static user chip. NOT covered: the operator console, whose
+  sign-in is a later unit.
 
-  Everything comes from what the page already resolves: the person is the principal `Samen.Web.Live.assign_mount/2`
-  stashed on the mount, the role and the per-org user id come from the same membership resolver the write scopes use
-  (`Samen.Web.CurrentOrg.resolve_actor/3`), the organisation name from the Identity `Org` row (the read the home page makes; a module mount has no directory
-  of its own), and the name from the person's own `User` row read through the settings read
-  layer, which resolves it on the plane of the scope: clear on the tenant plane, a `%Samen.Masked{}` (rendering `••••`)
-  anywhere else. Nothing here reveals, and no actor is built by hand (`Samen.Web.TenantActor.user_scope/4`).
-
-  With no signed-in person (the development posture of a host that does not enforce sign-in) there is nobody to sign
-  out: the chip the host labels (`:user_name`, `:user_role`, `:user_initials`) is shown, with no form.
+  It reads nothing. The account is resolved ONCE per page mount and per change of organisation or person, by the hook
+  `Samen.Web.Live.assign_mount/2` attaches, and carried on the mount (`:__account__`); a re-render that changes neither
+  reuses it. A footer rendered for another organisation than the one resolved, or with nothing resolved, says only
+  "Signed in" (it never shows another organisation's name), and a failed read leaves the same.
 
     * `av_style` - the avatar's colours (each module keeps its own).
   """
@@ -386,7 +435,7 @@ defmodule Samen.UI.Nav do
   attr :initials, :string, default: "S"
 
   def account_footer(assigns) do
-    assigns = assign(assigns, :account, account(assigns.mount, assigns.org_id))
+    assigns = assign(assigns, :account, resolved_account(assigns.mount, assigns.org_id))
 
     ~H"""
     <div class="foot" id="account-footer" style="flex-wrap:wrap">
@@ -401,9 +450,27 @@ defmodule Samen.UI.Nav do
     """
   end
 
+  @account_label :__account__
+
+  @doc false
+  def account_label, do: @account_label
+
+  # The account the hook resolved, when it is for THIS organisation; otherwise nothing is known and nothing is read.
+  defp resolved_account(%Mount{} = mount, org_id) do
+    case Mount.label(mount, @account_label, nil) do
+      {^org_id, account} -> account
+      _ -> if account_signed_in?(mount), do: unknown_account(), else: chip_account(mount)
+    end
+  end
+
+  defp resolved_account(_, _), do: unknown_account()
+
+  defp unknown_account, do: %{signed_in?: true, name: "Signed in", role: nil, org: nil, initials: nil}
+
   @doc false
   # The footer's facts. `signed_in?` is whether a principal is behind the page; the rest are display values (a name
-  # may be a `%Samen.Masked{}`, which renders `••••`).
+  # may be a `%Samen.Masked{}`, which renders `••••`). A failed read leaves the name and organisation out: the footer
+  # says "Signed in" and the page is untouched.
   def account(%Mount{} = mount, org_id) do
     if account_signed_in?(mount),
       do: signed_in_account(mount, org_id, Mount.label(mount, Samen.Web.TenantRole.principal_label(), nil)),

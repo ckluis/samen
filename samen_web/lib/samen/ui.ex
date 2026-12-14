@@ -135,6 +135,7 @@ defmodule Samen.UI do
   defdelegate sign_out_form(assigns), to: Samen.UI.Nav
   defdelegate account_signed_in?(mount), to: Samen.UI.Nav
   defdelegate mounted_surfaces(mount), to: Samen.UI.Nav
+  defdelegate surface_links(mount, org_id), to: Samen.UI.Nav
   defdelegate surface_mounted?(surfaces, surface), to: Samen.UI.Nav
   defdelegate topbar(assigns), to: Samen.UI.Nav
   defdelegate tabs(assigns), to: Samen.UI.Nav

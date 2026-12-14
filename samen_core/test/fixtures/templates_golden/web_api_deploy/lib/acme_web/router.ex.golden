@@ -65,10 +65,7 @@ defmodule AcmeWeb.Router do
   # route-macro expansions; both values are session-safe.
   @current_org_labels %{
     authn: {:app_env, :acme, :auth_required?},
-    identity_namespace: Acme.Operator,
-    # The surfaces this app mounts: the ONE list every module sidebar reads, so its navigation names only pages that
-    # exist and its search box shows only when search is mounted. Add a surface here when you mount it.
-    surfaces: [:inbox, :billing]
+    identity_namespace: Acme.Operator
   }
 
   pipeline :browser do

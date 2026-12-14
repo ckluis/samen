@@ -203,6 +203,10 @@ defmodule Samen.Web.Home.HomeLive do
                 <dd id="home-role" style="display:inline;margin:0 0 0 6px;font-weight:600">{@role}</dd>
               </div>
             </dl>
+            <nav :if={surface_links(@samen_mount, @org_id) != []} id="home-modules" aria-label="Your workspace" style="margin-top:18px">
+              <p style="margin:0 0 6px;color:var(--muted);font-size:13px">Go to</p>
+              <a :for={{label, href} <- surface_links(@samen_mount, @org_id)} href={href} style="display:inline-block;margin:0 12px 6px 0">{label}</a>
+            </nav>
             <div style="margin-top:18px"><.sign_out_form mount={@samen_mount} /></div>
           </div>
       <% end %>
