@@ -17,13 +17,14 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 
 ## Build context
 
-<%= module %> depends on `samen_core` (and `samen_web`) via `{:_, path: "..."}`. The
+<%= module %> depends on `samen_core`, `samen_web` and `samen_postmark` via `{:_, path: "..."}`. The
 Docker build therefore needs the **monorepo root** (the dir containing `samen_core/`,
-`samen_web/`, and `<%= otp_app %>/`) as its build context, not the app dir alone:
+`samen_web/`, `samen_postmark/` and `<%= otp_app %>/`) as its build context, not the app dir alone:
 
     fly deploy --dockerfile <%= otp_app %>/Dockerfile --config <%= otp_app %>/fly.toml .
 
-run from the monorepo root (`.`).
+run from the monorepo root (`.`). Every `path:` dependency of `mix.exs` has its `COPY` in the Dockerfile; the
+templates test checks that by reading both files (an image build is not run in any gate).
 
 ## ONE instance per database (ADR-054)
 

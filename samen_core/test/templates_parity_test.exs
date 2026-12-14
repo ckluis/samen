@@ -126,6 +126,39 @@ defmodule Samen.Gen.TemplatesParityTest do
            "orphaned golden fixtures (an emitter was removed/renamed without re-capture)"
   end
 
+  # Every `path:` dependency of a generated app's mix.exs must be copied into the image the generated Dockerfile builds,
+  # or `mix deps.get` in the image cannot find it. (Docker itself is not run in a gate: this reads both files.)
+  defp path_dep_dirs(mix_exs) do
+    for [_, path] <- Regex.scan(~r/\{:\w+, path: "([^"]+)"/, mix_exs) |> Enum.map(fn [m, p] -> [m, p] end) do
+      # "../samen_web/../samen_postmark" and "../samen_core" name directories next to the app: the first one that is
+      # not a ".." and, after resolving, the directory the path ends in
+      path |> Path.expand("/monorepo/app") |> Path.relative_to("/monorepo") |> Path.split() |> hd()
+    end
+    |> Enum.uniq()
+  end
+
+  defp copied_dirs(dockerfile) do
+    for [_, dir] <- Regex.scan(~r/^COPY (\S+) \S+$/m, dockerfile), do: dir
+  end
+
+  defp uncopied_path_deps(mix_exs, dockerfile), do: path_dep_dirs(mix_exs) -- copied_dirs(dockerfile)
+
+  test "every path dependency of a generated --deploy app's mix.exs has its COPY in the generated Dockerfile" do
+    actual = render_all()
+    deploy = actual["web_api_deploy"]
+
+    mix_exs = deploy["mix.exs"]
+    dockerfile = deploy["Dockerfile"]
+
+    # the dependencies are really found (a matcher that finds none would pass for nothing)
+    assert Enum.sort(path_dep_dirs(mix_exs)) == ["samen_core", "samen_postmark", "samen_web"]
+    assert uncopied_path_deps(mix_exs, dockerfile) == []
+
+    # positive control: a Dockerfile without the adapter's COPY is caught
+    without = String.replace(dockerfile, ~r/^COPY samen_postmark samen_postmark\n/m, "")
+    assert uncopied_path_deps(mix_exs, without) == ["samen_postmark"]
+  end
+
   # The mailbox flag and the mailbox routes go together in EVERY generated variant: a variant whose config sets
   # `config :samen_web, dev_mailbox: true` mounts `samen_dev_mailbox_routes()` in its router, and a variant whose
   # router mounts it sets the flag in its dev and test config.
