@@ -373,7 +373,7 @@ defmodule DriftwoodWeb.BrokerLive do
             <%!-- ADR-009: the inherited CRM/Billing/Support groups come from the framework
                   `Samen.UI.module_nav`; Driftwood's OWN freight 20% ("Operations") is
                   passed as the `:extra` slot (a vertical's own nav is its business). --%>
-            <.module_nav org_id={@org_id} active={nil}>
+            <.module_nav surfaces={mounted_surfaces(@samen_mount)} org_id={@org_id} active={nil}>
               <:extra>
                 <.nav_group label="Operations">
                   <.nav_item label="Dispatch board" href={"/broker?panel=dashboard&org=#{@org_id}"} active={@panel == "dashboard"}>
@@ -401,12 +401,7 @@ defmodule DriftwoodWeb.BrokerLive do
             </.module_nav>
 
             <:footer>
-              <div class="foot">
-                <div class="av" style="background:#D6E9DF;color:#1E7A45">{mount_label(@samen_mount, :user_initials, "S")}</div>
-                <div class="m">
-                  <b>{mount_label(@samen_mount, :user_name, "Signed in")}</b><span>{mount_label(@samen_mount, :user_role, "member")}</span>
-                </div>
-              </div>
+              <.account_footer mount={@samen_mount} org_id={@org_id} av_style="background:#D6E9DF;color:#1E7A45" initials="S" />
             </:footer>
           </.sidebar>
         </:sidebar>

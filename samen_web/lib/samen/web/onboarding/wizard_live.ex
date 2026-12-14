@@ -468,6 +468,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
             </div>
           </div>
       <% end %>
+      <div style="margin-top:14px"><.sign_out_form mount={@samen_mount} /></div>
     </div>
     """
   end

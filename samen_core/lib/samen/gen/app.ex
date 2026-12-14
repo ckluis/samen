@@ -842,7 +842,8 @@ defmodule Samen.Gen.App do
       "module_mounts" => module_mounts_binding(s),
       "menu_route" => menu_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s),
-      "home_surfaces" => home_surfaces_binding(s)
+      "home_surfaces" => home_surfaces_binding(s),
+      "mounted_surfaces" => mounted_surfaces_binding(s)
     }
   end
 
@@ -913,7 +914,8 @@ defmodule Samen.Gen.App do
       "    samen_settings_routes(:settings, #{mod}.Operator,\n" <>
         "      repo: #{mod}.Repo,\n" <>
         "      labels: @current_org_labels,\n" <>
-        "      spine_totp: true\n" <>
+        "      spine_totp: true,\n" <>
+        "      spine_sessions: true\n" <>
         "    )"
 
   defp chat_prerequisite_comment(mod) do
@@ -964,10 +966,22 @@ defmodule Samen.Gen.App do
   # it never mounts CRM/Support/Marketing/Automation. `--modules settings` adds the `:settings`
   # workspace item (files/search/csv are the `:extra` "Product" group, not `module_nav` groups).
   # Kept in lockstep with the router mounts above so both derive from the same `s.modules`.
-  defp home_surfaces_binding(%__MODULE__{modules: mods}) do
-    surfaces = [:inbox, :billing] ++ if :settings in mods, do: [:settings], else: []
-    "[" <> Enum.map_join(surfaces, ", ", &inspect/1) <> "]"
+  defp home_surfaces_binding(%__MODULE__{} = s) do
+    # `:search` is not a `module_nav` group (it is the `:extra` "Product" item), so the menu's own list leaves it out.
+    surfaces_literal(mounted_surfaces(s) -- [:search])
   end
+
+  # The `<%= mounted_surfaces %>` seam: the SAME list, plus `:search`, in the router's `@current_org_labels` (the
+  # `surfaces` label). Every framework module sidebar reads it from there, so a generated app's sidebars name only the
+  # pages its router mounts, and show the search box only when search is mounted.
+  defp mounted_surfaces_binding(%__MODULE__{} = s), do: surfaces_literal(mounted_surfaces(s))
+
+  defp mounted_surfaces(%__MODULE__{modules: mods}) do
+    [:inbox, :billing] ++
+      if(:settings in mods, do: [:settings], else: []) ++ if(:search in mods, do: [:search], else: [])
+  end
+
+  defp surfaces_literal(surfaces), do: "[" <> Enum.map_join(surfaces, ", ", &inspect/1) <> "]"
 
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the

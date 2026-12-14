@@ -1134,6 +1134,8 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_csv_routes(:csv, Widgetco.Vertical, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_settings_routes(:settings, Widgetco.Operator,"
       assert router =~ "spine_totp: true"
+      # ...and the sessions section of that page is real (the identity spine's own sessions), not "managed by your provider"
+      assert router =~ "spine_sessions: true"
       # The Samen.UI menu LiveView is served at /menu (bare name — the scope aliases it); `/` stays the signed-out page.
       assert router =~ ~s{live("/menu", HomeLive)}
       refute router =~ ~s{live("/", HomeLive)}

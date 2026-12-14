@@ -286,8 +286,9 @@ defmodule Journey.Steps do
       o4: "New account with an owner email sends an invite the owner accepts; the account is listed"
     ],
     crawl: [
-      c1: "every link and form action on every signed-in page answers without a 404 or 500",
-      c2: "the websocket upgrade answers 101 for the app's own origin and 403 for a foreign one"
+      c1: "every link and form action on every signed-in page of the owner and the teammate answers without a 404 or 500",
+      c2: "the websocket upgrade answers 101 for the app's own origin and 403 for a foreign one",
+      c3: "every link and form action on every signed-in page of the operator answers without a 404 or 500"
     ],
     record: [
       r1: "the generated screen creates a record whose secret is a vault token at rest",
@@ -908,9 +909,9 @@ defmodule Journey.Steps do
 
   # ---------------------------------------------------------------------------- crawl
 
-  defp crawl(ctx, who, p, found) do
+  defp crawl(ctx, who, p, found, seeds) do
     r0 = login!(ctx, who, p)
-    start = [r0.location, "/"]
+    start = [r0.location, "/"] ++ seeds
     walk(who, start, MapSet.new(), found, 0)
   end
 
@@ -950,13 +951,21 @@ defmodule Journey.Steps do
     end
   end
 
+  # Pages a person can open by typing the address, whatever the landing links to: the mounted module pages. The crawl
+  # starts from these as well as from the landing, because the landing is a page of its own and does not link into them.
+  # Both people are members of the owner's organisation.
+  defp seeds(ctx) do
+    org = need!(ctx, [:owner, :org_id], "t8")
+    ["/billing?org=#{org}", "/notifications?org=#{org}"]
+  end
+
   def c1(ctx) do
     _ = need!(ctx, [:owner, :landing], "t6")
-    people = [owner: person(ctx, :owner), teammate: person(ctx, :teammate), operator: person(ctx, :operator)]
+    people = [owner: person(ctx, :owner), teammate: person(ctx, :teammate)]
 
     {_, found} =
       Enum.reduce(people, {MapSet.new(), MapSet.new()}, fn {key, p}, {_s, f} ->
-        crawl(ctx, :"crawl_#{key}", p, f)
+        crawl(ctx, :"crawl_#{key}", p, f, seeds(ctx))
       end)
 
     if MapSet.size(found) < @links_floor,
@@ -975,6 +984,14 @@ defmodule Journey.Steps do
 
     unless ok == 101, do: fail!("GET /live/websocket with the app's own Origin (#{origin}) -> #{ok} (expected 101)")
     unless foreign == 403, do: fail!("GET /live/websocket with a foreign Origin -> #{foreign} (expected 403)")
+    ctx
+  end
+
+  def c3(ctx) do
+    p = person(ctx, :operator)
+    {_, found} = crawl(ctx, :crawl_operator, p, MapSet.new(), [])
+
+    if MapSet.size(found) < 1, do: fail!("the operator's crawl found no internal link")
     ctx
   end
 

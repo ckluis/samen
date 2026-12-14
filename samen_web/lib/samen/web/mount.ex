@@ -238,7 +238,7 @@ defmodule Samen.Web.Mount do
     automation_path
     current_user_id current_membership_id
     authn authorized_orgs
-    login_path spine_sessions spine_totp
+    login_path logout_path surfaces spine_sessions spine_totp
     settings_path plan_labels
     kb_namespace kb_path
     fleet_namespace fleet_cockpit

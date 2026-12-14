@@ -65,7 +65,10 @@ defmodule AcmeWeb.Router do
   # route-macro expansions; both values are session-safe.
   @current_org_labels %{
     authn: {:app_env, :acme, :auth_required?},
-    identity_namespace: Acme.Operator
+    identity_namespace: Acme.Operator,
+    # The surfaces this app mounts: the ONE list every module sidebar reads, so its navigation names only pages that
+    # exist and its search box shows only when search is mounted. Add a surface here when you mount it.
+    surfaces: [:inbox, :billing, :settings, :search]
   }
 
   pipeline :browser do
@@ -184,7 +187,8 @@ defmodule AcmeWeb.Router do
     samen_settings_routes(:settings, Acme.Operator,
       repo: Acme.Repo,
       labels: @current_org_labels,
-      spine_totp: true
+      spine_totp: true,
+      spine_sessions: true
     )
     # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a
     # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:

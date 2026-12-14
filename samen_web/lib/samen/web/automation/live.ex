@@ -60,12 +60,7 @@ defmodule Samen.Web.Automation.Live do
       </Samen.UI.nav_group>
 
       <:footer>
-        <div class="foot">
-          <div class="av" style="background:#DDE2F5;color:#3B4CCA">{Samen.Web.Mount.label(@mount, :user_initials, "S")}</div>
-          <div class="m">
-            <b>{Samen.Web.Mount.label(@mount, :user_name, "Signed in")}</b><span>{Samen.Web.Mount.label(@mount, :user_role, "admin")}</span>
-          </div>
-        </div>
+        <Samen.UI.account_footer mount={@mount} org_id={@org_id} av_style="background:#DDE2F5;color:#3B4CCA" initials="S" />
       </:footer>
     </Samen.UI.sidebar>
     """

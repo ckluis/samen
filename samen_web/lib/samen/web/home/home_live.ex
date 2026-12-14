@@ -182,13 +182,13 @@ defmodule Samen.Web.Home.HomeLive do
         <% is_nil(@org_id) and @orgs_read != {:ok, []} -> %>
           <.error_state class="home-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
         <% is_nil(@org_id) -> %>
-          <.no_workspace signed_in?={@signed_in?} />
+          <.no_workspace signed_in?={@signed_in?} mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
           <.actor_refused state={@actor_state} title="Home" nothing="there is nothing to show here" />
         <% @load_error != nil -> %>
           <.error_state class="home-error" body={@load_error} retry_event="retry_load" />
         <% is_nil(@org) -> %>
-          <.no_workspace signed_in?={@signed_in?} />
+          <.no_workspace signed_in?={@signed_in?} mount={@samen_mount} />
         <% true -> %>
           <div id="home-summary" class="card" style="padding:28px 24px">
             <p style="margin:0 0 4px;color:var(--muted);font-size:13px">{if @signed_in?, do: "Your workspace", else: "A development view of"}</p>
@@ -203,6 +203,7 @@ defmodule Samen.Web.Home.HomeLive do
                 <dd id="home-role" style="display:inline;margin:0 0 0 6px;font-weight:600">{@role}</dd>
               </div>
             </dl>
+            <div style="margin-top:18px"><.sign_out_form mount={@samen_mount} /></div>
           </div>
       <% end %>
     </div>
@@ -210,12 +211,14 @@ defmodule Samen.Web.Home.HomeLive do
   end
 
   attr :signed_in?, :boolean, required: true
+  attr :mount, :any, default: nil
 
   defp no_workspace(assigns) do
     ~H"""
     <div id="home-no-workspace" class="card" style="padding:28px 24px">
       <h1 :if={@signed_in?} style="margin:0 0 6px;font-size:22px">You're signed in</h1>
-      <p style="margin:0;color:var(--muted)">No workspace is linked to this account yet.</p>
+      <p style="margin:0 0 14px;color:var(--muted)">No workspace is linked to this account yet.</p>
+      <.sign_out_form mount={@mount} />
     </div>
     """
   end

@@ -61,18 +61,12 @@ defmodule Samen.Web.Files.Live do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
 
-      <.module_nav org_id={@org_id} active={@active}>
+      <.module_nav surfaces={mounted_surfaces(@mount)} org_id={@org_id} active={@active}>
         <:extra><.host_nav_extra mount={@mount} org_id={@org_id} /></:extra>
       </.module_nav>
 
       <:footer>
-        <div class="foot">
-          <div class="av" style="background:#FDE9D2;color:#B45309">{Mount.label(@mount, :user_initials, "S")}</div>
-          <div class="m">
-            <b>{Mount.label(@mount, :user_name, "Signed in")}</b>
-            <span>{Mount.label(@mount, :user_role, "member")}</span>
-          </div>
-        </div>
+        <.account_footer mount={@mount} org_id={@org_id} av_style="background:#FDE9D2;color:#B45309" initials="S" />
       </:footer>
     </.sidebar>
     """

@@ -56,6 +56,14 @@ case Samen.WebTest.HomeEndpoint.start_link() do
   {:error, {:already_started, _}} -> :ok
 end
 
+# The account-footer and dead-link proofs drive these two endpoints (`account_footer_test.exs`, `no_dead_links_test.exs`).
+for endpoint <- [Samen.WebTest.AccountFooterEndpoint, Samen.WebTest.AccountFooterSubsetEndpoint] do
+  case endpoint.start_link() do
+    {:ok, _} -> :ok
+    {:error, {:already_started, _}} -> :ok
+  end
+end
+
 # ARCH-13: the PubSub behind `SecurityEndpoint.broadcast/3` / `subscribe/1` — session-revocation
 # tests subscribe to a session's live_socket_id exactly as a connected LiveView socket does.
 case Phoenix.PubSub.Supervisor.start_link(name: Samen.WebTest.PubSub) do

@@ -11,6 +11,22 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: every signed-in page shows who is signed in and can sign out; a sidebar links only pages that exist
+
+On every sidebar of a signed-in page the footer now shows the person's name, their role and their organisation, with a **Sign out** button. The button is a `POST /logout` form that carries the CSRF token (a `POST` without it is
+refused with 403 and changes nothing; a `GET /logout` still changes nothing). The old static user chip is gone from the CRM, billing, support, marketing, notifications, files, work, flags and automation sidebars, from the settings
+sidebar (which had none) and the search page, and from driftwood's broker page and pawchart's clinic page: they all render one component, `Samen.UI.account_footer/1`. The home page and the setup wizard, which have no sidebar, carry the same
+form (`Samen.UI.sign_out_form/1`). The values are the signed-in person's own: the role comes from the membership the write scopes already resolve, the organisation from the Identity `Org` row, and the name from the person's own `User`
+row read through the settings read layer, so it is clear on the tenant plane and `••••` on an operator plane. A person invited into an organisation has no name on record, so the footer says "Signed in" for them. A host that does not enforce
+sign-in has nobody to sign out: it shows the chip the host labels (`user_name`, `user_role`, `user_initials`) and no form. The form posts to `/logout`; a host that mounted the auth routes under another `logout_path:` names it in the `logout_path` label
+of its `@current_org_labels`.
+
+A sidebar now names only what the host mounts. A host lists its surfaces once, in the `surfaces` label of its `@current_org_labels` (`[:inbox, :billing, :settings, :search]`, ...); every module sidebar passes it to `module_nav` and shows the search box only when
+`:search` is in it. A host that sets no `surfaces` label keeps today's behaviour (every group, the search box). A generated app's router now carries the label, so its sidebars no longer link CRM, support, marketing or automation pages it never mounted, and
+the Settings page's sessions section and its copy are true for it: the generator emits `spine_sessions: true` beside `spine_totp: true` on the settings mount. The flagship probe's journey now passes the whole tenant strand (step T14: sign-out needs the CSRF token,
+ends the session, the old cookie is refused, a `GET /logout` changes nothing) and runs the owner's and the teammate's crawl (step C1) over the generated app; the operator's crawl is a separate step (C3) that waits for the operator sign-in. An upgraded app takes the
+change with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B17.
+
 ### Security: decimal 3.2.1, hpax 1.1.1, mint 1.12.0
 
 `decimal` moves from 3.2.0 to 3.2.1 in all 16 lockfiles that lock it (the release that carries the fix for EEF-CVE-2026-137152), `hpax`
