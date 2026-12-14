@@ -10,10 +10,13 @@ defmodule Samen.Identity.MailRecipient do
 
     * `email_verify`, `password_reset`, `account_exists` (the subject is a credential): the credential holds only the
       keyed blind index of its address (`email_bidx`), so the address comes from the `User` rows of that credential,
-      one per organization, and is accepted ONLY when `Samen.Auth.BlindIndex.compute/1` of it equals the credential's
-      `email_bidx`. An address edited on a profile therefore never receives the mail, and the answer does not depend
-      on which row is read first (of several equal-index spellings the least is taken).
-    * `invite` (the subject is an invitation): the invitation row's own vaulted address.
+      one per organization, and an address is accepted ONLY when `Samen.Auth.BlindIndex.compute/1` of it equals the credential's
+      `email_bidx`. The rows are walked in order of creation, then id, one row revealed at a time, and the walk stops at
+      the first row that lists such an address: that address, trimmed, is the recipient. A profile edited to another
+      address therefore never receives the mail, and a later row is not decrypted when an earlier one matches. At most
+      `100` rows of a credential are walked. An account none of whose profiles lists the registered address receives
+      no auth mail, and each attempt leaves a warning for the operator.
+    * `invite` (the subject is an invitation): the invitation row's own vaulted address, trimmed.
 
   `{:error, :recipient_unresolved}` whenever no address qualifies (no row, no match, a shredded subject, the modules
   of the app not given, a failed read); nothing is sent then. The address is returned to the adapter that calls the
@@ -69,29 +72,40 @@ defmodule Samen.Identity.MailRecipient do
     with {:ok, bidx} <- credential_bidx(credential, credential_id) do
       user
       |> Ash.Query.filter(credential_id == ^credential_id)
-      |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails])
+      |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
+      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
       |> Ash.Query.limit(@max_users)
-      # authz-scope: system mail recipient resolve keyed on the unique credential id (one User row per org of that
-      # credential); the address is accepted only if it matches the credential's own blind index
+      # authz-scope: system mail recipient resolve keyed on the unique credential id (a credential has no organization;
+      # one User row per organization it belongs to); an address is accepted only if it matches the credential's own
+      # blind index
       |> Ash.read!(authorize?: false)
-      |> resolve_plaintext(user, repo)
-      |> Enum.flat_map(&addresses(Map.get(&1, :emails)))
-      |> Enum.filter(&matches?(&1, bidx))
-      |> case do
-        [] -> :error
-        matching -> {:ok, Enum.min(matching)}
-      end
+      |> first_matching_address(user, repo, bidx)
     end
   end
 
   defp credential_address(_mods, _credential_id), do: :error
+
+  # Walks the rows in order, revealing ONE at a time, and stops at the first row that lists an address whose blind
+  # index is the credential's. The rows come back with their values still masked; nothing is decrypted until a row's
+  # turn. At most `@max_users` rows are walked.
+  defp first_matching_address(rows, resource, repo, bidx) do
+    Enum.find_value(rows, :error, fn row ->
+      [row]
+      |> resolve_plaintext(resource, repo)
+      |> Enum.flat_map(&addresses(Map.get(&1, :emails)))
+      |> Enum.find(&matches?(&1, bidx))
+      |> case do
+        nil -> nil
+        address -> {:ok, String.trim(address)}
+      end
+    end)
+  end
 
   defp credential_bidx(credential, credential_id) do
     credential
     |> Ash.Query.filter(id == ^credential_id)
     |> Ash.Query.ensure_selected([:id, :email_bidx])
     |> Ash.Query.limit(1)
-    # authz-scope: system mail recipient resolve keyed on the credential's primary key (<=1 row)
     |> Ash.read!(authorize?: false)
     |> case do
       [%{email_bidx: bidx}] when is_binary(bidx) -> {:ok, bidx}
@@ -113,13 +127,12 @@ defmodule Samen.Identity.MailRecipient do
     |> Ash.Query.filter(id == ^invitation_id)
     |> Ash.Query.ensure_selected([:id, :org_id, :email])
     |> Ash.Query.limit(1)
-    # authz-scope: system mail recipient resolve keyed on the invitation's primary key (<=1 row)
     |> Ash.read!(authorize?: false)
     |> resolve_plaintext(invitation, repo)
     |> case do
       [%{email: email}] ->
         case addresses(email) do
-          [address | _] -> {:ok, address}
+          [address | _] -> {:ok, String.trim(address)}
           [] -> :error
         end
 

@@ -83,6 +83,45 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     |> Ash.read!(authorize?: false)
   end
 
+  # the rows of a credential in the order the resolver walks them: creation instant, then id
+  defp users_in_order(credential_id) do
+    Op.User
+    |> Ash.Query.filter(credential_id == ^credential_id)
+    |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  # how many times the vault table was read for tokens while `fun` ran (each revealed row costs one such read)
+  defp count_vault_reads(fun) do
+    me = self()
+    id = {__MODULE__, make_ref()}
+
+    :telemetry.attach(
+      id,
+      [:samen, :web_test, :repo, :query],
+      fn _event, _measurements, %{query: query}, _config ->
+        if query =~ "pii_vault" and query =~ "token", do: send(me, {:vault_read, id})
+      end,
+      nil
+    )
+
+    try do
+      result = fun.()
+      {result, drain(id, 0)}
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp drain(id, n) do
+    receive do
+      {:vault_read, ^id} -> drain(id, n + 1)
+    after
+      0 -> n
+    end
+  end
+
   defp set_profile_email!(user, address) do
     user
     |> Ash.Changeset.for_update(:update, %{emails: [%{label: "primary", address: address}]}, authorize?: false)
@@ -136,13 +175,37 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
     end
 
-    test "an address that differs only in case and spacing from the registered one is accepted as the same address" do
+    test "a profile that lists the registered address padded with whitespace resolves to the trimmed address" do
       account = SpineAccounts.register!()
       [user] = users_of(account.credential.id)
-      set_profile_email!(user, "  " <> String.upcase(account.email) <> " ")
+      set_profile_email!(user, "  " <> account.email <> " \n")
 
       assert {:ok, address} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
-      assert String.downcase(String.trim(address)) == account.email
+      assert address == account.email
+    end
+
+    test "the first profile that matches wins; a later row holding another spelling is never the answer and is never decrypted" do
+      account = two_org_account()
+      [first, second] = users_in_order(account.credential.id)
+      set_profile_email!(first, account.email)
+      set_profile_email!(second, "  " <> String.upcase(account.email) <> " ")
+
+      {result, vault_reads} = count_vault_reads(fn -> MailRecipient.resolve(message(:email_verify, account.credential.id), mods()) end)
+
+      assert result == {:ok, account.email}
+      assert vault_reads == 1, "one row was revealed, #{vault_reads} vault reads happened"
+    end
+
+    test "the walk goes in order of creation then id: when the first row does not list the address the next one is revealed" do
+      account = two_org_account()
+      [first, second] = users_in_order(account.credential.id)
+      set_profile_email!(first, "else-#{System.unique_integer([:positive])}@example.test")
+      set_profile_email!(second, "  " <> String.upcase(account.email) <> " ")
+
+      {result, vault_reads} = count_vault_reads(fn -> MailRecipient.resolve(message(:email_verify, account.credential.id), mods()) end)
+
+      assert result == {:ok, String.upcase(account.email)}
+      assert vault_reads == 2
     end
 
     test "the address of another credential is never returned for this one" do
@@ -179,13 +242,17 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), mods())
     end
 
-    test "a failed read resolves nothing instead of raising" do
+    test "a failed read resolves nothing instead of raising, and reports the operation by name" do
       account = SpineAccounts.register!()
       broken = %{mods() | user: Samen.WebTest.NoSuchResource}
 
-      assert capture_log(fn ->
-               assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), broken)
-             end) =~ ""
+      log =
+        capture_log(fn ->
+          assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_verify, account.credential.id), broken)
+        end)
+
+      assert log =~ "mail_recipient_resolve"
+      refute log =~ account.email
     end
   end
 

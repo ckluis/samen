@@ -179,9 +179,9 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # for a couple marker→genuine-pin conversions before a conscious band update —
     # shrinking the sanctioned set further is a deliberate posture change and SHOULD
     # re-open this test. (At S15 this set was 49; the R3/R4 addendum added 3.)
-    # (Now 61: the auth-mail recipient resolver, `Samen.Identity.MailRecipient`, adds three — the credential's blind
-    # index, the credential's User rows and the invitation row, each keyed on one opaque id with its `# authz-scope:`
-    # reason at the read site; the ceiling moved from 60 to 61 for them and for nothing else.)
+    # (The ceiling is 61: the sanctioned set was at 60 and the auth-mail recipient resolver adds one, its read of a credential's User rows,
+    # keyed on the credential id with no organization pin because a credential has no organization. The credential
+    # and invitation reads it makes are pinned by id.)
     assert sanctioned in 47..61
   end
 
