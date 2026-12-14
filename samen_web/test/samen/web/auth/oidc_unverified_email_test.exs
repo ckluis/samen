@@ -995,6 +995,27 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   defp credential_lock_sql(mode),
     do: "SELECT #{id_column(Op.Credential)} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1 #{mode} NOWAIT"
 
+  # Runs inside a transaction: returns once another backend is blocked on a lock this backend holds. The bound is a
+  # failure bound only (the test fails with a message when it is reached); it is never a way to pass.
+  defp await_blocked_by_me!(checks_left \\ 400) do
+    %{rows: [[blocked]]} =
+      Repo.query!("SELECT count(*) FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))")
+
+    cond do
+      blocked >= 1 ->
+        :ok
+
+      checks_left == 0 ->
+        raise "no other backend became blocked on this transaction's locks within the bound"
+
+      true ->
+        receive do
+        after
+          25 -> await_blocked_by_me!(checks_left - 1)
+        end
+    end
+  end
+
   defp hold_inside(fun) do
     parent = self()
 
@@ -1085,6 +1106,10 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
         hold_inside(fn hold ->
           OidcLink.with_live_identity(link_mods(), :google, a.provider_uid, fn ->
             hold.()
+            # The session is created only once the proof is waiting for this identity lock. The wait is on that
+            # database state, not on time: how long the proof side takes to get there differs from machine to
+            # machine, and the order of what each side reads is what this test pins.
+            await_blocked_by_me!()
             live_session!(a.credential.id)
           end)
         end)
