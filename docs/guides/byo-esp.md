@@ -162,20 +162,20 @@ adapter's config exactly as it is onto `:delivery_provider`
 
 ## Postmark in production
 
-A generated web app depends on `samen_postmark`, and its `config/runtime.exs` reads two settings in
-production:
+A generated web app depends on `samen_postmark`, and its `config/runtime.exs` accepts exactly one of two
+mail states in production:
 
-| Variable | What it is |
-|---|---|
-| `POSTMARK_SERVER_TOKEN` | the Postmark server token (Servers, your server, API Tokens) |
-| `MAIL_FROM` | the address mail is sent from; it needs a sender signature or a verified domain in Postmark |
+| State | Variables | What happens |
+|---|---|---|
+| Postmark | `POSTMARK_SERVER_TOKEN` (the Postmark server token: Servers, your server, API Tokens) and `MAIL_FROM` (the address mail is sent from; it needs a sender signature or a verified domain in Postmark), both set | the app mails the sign-up code and link, the "account exists" notice, the password-reset link and the invitation, as text and HTML, to the address the person registered with |
+| No mail | `MAIL_PROVIDER=none` (exactly `none`), neither Postmark variable set | the app starts with no provider; every send answers `{:error, :adapter_unconfigured}`, and no sign-up, password-reset or invitation mail is sent (accounts are created by the operator); `config :samen_core, :mail_declared_none, true` is set and `mix samen.doctor` reports `mail: declared none` |
 
 (`PHX_HOST`, the public hostname, is also read there: it is the base of every link in the mail.)
-With both set, the app mails the sign-up code and link, the "account exists" notice, the password-reset
-link and the invitation, as text and HTML, to the address the person registered with. Without either, the
-production start is refused with a message that names it:
+Anything else refuses the production start, naming the variables at fault and both ways out: nothing set;
+only one of the two Postmark variables; `MAIL_PROVIDER=none` together with a Postmark variable; any other
+`MAIL_PROVIDER` value. An empty variable counts as unset. For example, with only the token set:
 
-    Acme is missing the required secret environment variable MAIL_FROM.
+    Acme mail is half set: MAIL_FROM is missing (POSTMARK_SERVER_TOKEN and MAIL_FROM go together). Set POSTMARK_SERVER_TOKEN and MAIL_FROM to send mail through Postmark, or set MAIL_PROVIDER=none to start without mail (no sign-up, password-reset or invitation mail is then sent).
 
 To use another provider replace the tuple in `config/runtime.exs`:
 
@@ -191,8 +191,8 @@ What is tested, and what is not:
 - Tested without network: the recipient resolution (the registered address, never an edited profile
   email), the content the adapter sends (subject, text and HTML bodies; `{:error, :no_content}` without a
   subject or a text body), that error answers and logs hold no recipient, token, code or body, the
-  generated `config/runtime.exs` of every web shape, and on a generated app in production a sign-up that
-  reaches the adapter's transport (injected through the provider config) with the registered address, the
+  generated `config/runtime.exs` of every web shape (all five refusals, both accepted states), and on a generated
+  app in production the five mail cases and a sign-up that reaches the adapter's transport (injected through the provider config) with the registered address, the
   subject, the code and the link (the flagship probe, `scripts/ci pr --only gen_flagship_probe`).
 - Run once against Postmark with its test token (`SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`, in
   `samen_postmark`): the API validated the rendered verify mail and answered `Test job accepted`; nothing is

@@ -175,6 +175,20 @@ defmodule SamenCore.DoctorTaskTest do
       refute_received {:vendor_callback_invoked, _}
     end
 
+    test "mail declared none is reported as such, and only when no provider is configured" do
+      Application.delete_env(:samen_core, :delivery_provider)
+      prev = Application.get_env(:samen_core, :mail_declared_none)
+      on_exit(fn -> if prev == nil, do: Application.delete_env(:samen_core, :mail_declared_none), else: Application.put_env(:samen_core, :mail_declared_none, prev) end)
+      Application.put_env(:samen_core, :mail_declared_none, true)
+
+      row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
+      assert row.status == "mail: declared none"
+
+      Application.put_env(:samen_core, :mail_declared_none, "true")
+      row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
+      assert row.status == "not configured"
+    end
+
     test "a missing-creds delivery adapter is reported honestly, not as configured" do
       Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{}})
 

@@ -14,7 +14,9 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: a generated web app mails sign-up, notice, reset and invitation mail through Postmark in production
 
 A production build of a generated web app, given `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the "from" address), sends the sign-up code and link, the "account exists" notice, the password-reset link and the
-invitation, as text and HTML, to the address the person registered with. Without either variable the production start is refused with a message that names it (`config/runtime.exs`, like `SECRET_KEY_BASE`). `PHX_HOST`, the public hostname, is read
+invitation, as text and HTML, to the address the person registered with. `MAIL_PROVIDER=none` (exactly `none`, with neither Postmark variable set) starts the app with no mail provider instead: every send answers
+`{:error, :adapter_unconfigured}`, no sign-up, reset or invitation mail is sent, `config :samen_core, :mail_declared_none, true` is set and `mix samen.doctor` reports `mail: declared none`. Exactly one of the two states is accepted;
+nothing set, only one Postmark variable, `none` together with a Postmark variable and any other `MAIL_PROVIDER` value refuse the production start, naming the variables at fault and both ways out (`config/runtime.exs`). `PHX_HOST`, the public hostname, is read
 for every generated web app now (it was read only with `--deploy`): it is the endpoint's URL and the base of every mail link (`https://<PHX_HOST>/verify/...`). Development and test keep the local sink.
 
 - A send's content is separate from the provider's configuration. `Samen.Delivery.Chokepoint.send/2` takes `:content` (`:subject`, `:text_body`, `:html_body`, `:action_link`, `:resolve_recipient`) and merges it onto the provider it

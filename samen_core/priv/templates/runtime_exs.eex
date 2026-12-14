@@ -107,26 +107,53 @@ if config_env() == :prod do
   config :<%= otp_app %>, <%= module %>Web.Endpoint, url: [host: host, port: 443, scheme: "https"]
   config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host
 
-  # --- mail (Postmark) -----------------------------------------------------------------
-  # Sign-up, "account exists", password-reset and invitation mail goes out through Postmark. FAIL-CLOSED like the
-  # secrets above: the app refuses to start without the server token and the "from" address, never boots into a
-  # state where no sign-up mail reaches anyone. Create the sender signature (or domain) for MAIL_FROM in Postmark
-  # first. To use another provider, replace this tuple with that adapter's module and config
-  # (`config :samen_core, :delivery_provider, {Module, %{...}}`).
-  postmark_server_token =
-    fetch_secret!.(
-      "POSTMARK_SERVER_TOKEN",
-      "The Postmark server token (Servers -> your server -> API Tokens). Sign-up and password-reset mail is sent with it."
-    )
+  # --- mail ----------------------------------------------------------------------------
+  # Exactly one of two states is accepted; anything else refuses the start, naming both ways out.
+  #   (a) POSTMARK_SERVER_TOKEN and MAIL_FROM both set: sign-up, "account exists", password-reset and invitation mail
+  #       goes out through Postmark. Create the sender signature (or domain) for MAIL_FROM in Postmark first. To use
+  #       another provider replace the tuple (`config :samen_core, :delivery_provider, {Module, %{...}}`).
+  #   (b) MAIL_PROVIDER=none (exactly `none`) and neither Postmark variable set: the app starts with no mail provider.
+  #       Every send answers the honest blocked result (`{:error, :adapter_unconfigured}`); no sign-up, reset or
+  #       invitation mail is sent.
+  # An empty value counts as unset.
+  mail_var = fn var ->
+    case System.get_env(var) do
+      value when value in [nil, ""] -> nil
+      value -> value
+    end
+  end
 
-  mail_from =
-    fetch_secret!.(
-      "MAIL_FROM",
-      "The address mail is sent from, e.g. no-reply@yourdomain.com. It must have a sender signature or a verified domain in Postmark."
-    )
+  mail_provider = mail_var.("MAIL_PROVIDER")
+  postmark_server_token = mail_var.("POSTMARK_SERVER_TOKEN")
+  mail_from = mail_var.("MAIL_FROM")
 
-  config :samen_core, :delivery_provider,
-    {SamenPostmark.Provider, %{server_token: postmark_server_token, from: mail_from}}
+  mail_ways_out =
+    "Set POSTMARK_SERVER_TOKEN and MAIL_FROM to send mail through Postmark, or set MAIL_PROVIDER=none to start " <>
+      "without mail (no sign-up, password-reset or invitation mail is then sent)."
+
+  case {mail_provider, postmark_server_token, mail_from} do
+    {nil, token, from} when is_binary(token) and is_binary(from) ->
+      config :samen_core, :delivery_provider,
+        {SamenPostmark.Provider, %{server_token: token, from: from}}
+
+    {"none", nil, nil} ->
+      config :samen_core, :mail_declared_none, true
+
+    {nil, nil, nil} ->
+      raise "<%= module %> has no mail setting: none of POSTMARK_SERVER_TOKEN, MAIL_FROM and MAIL_PROVIDER is set. " <>
+              mail_ways_out
+
+    {nil, token, _from} ->
+      missing = if is_nil(token), do: "POSTMARK_SERVER_TOKEN", else: "MAIL_FROM"
+      raise "<%= module %> mail is half set: #{missing} is missing (POSTMARK_SERVER_TOKEN and MAIL_FROM go together). " <> mail_ways_out
+
+    {"none", _token, _from} ->
+      raise "<%= module %> mail is set both ways: MAIL_PROVIDER=none with POSTMARK_SERVER_TOKEN or MAIL_FROM set. " <>
+              "Unset MAIL_PROVIDER to use Postmark, or unset POSTMARK_SERVER_TOKEN and MAIL_FROM to run without mail."
+
+    {other, _token, _from} ->
+      raise "<%= module %> does not know MAIL_PROVIDER=#{other}: the only accepted value is none. " <> mail_ways_out
+  end
   # @@deploy-begin@@
 
   # --- endpoint (PORT) -----------------------------------------------------------------

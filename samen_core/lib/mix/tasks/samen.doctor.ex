@@ -145,7 +145,12 @@ defmodule Mix.Tasks.Samen.Doctor do
   defp delivery_provider_row do
     case Application.get_env(:samen_core, :delivery_provider) do
       nil ->
-        %{plane: "delivery_provider", adapter: "(none)", status: "not configured"}
+        status =
+          if Application.get_env(:samen_core, :mail_declared_none) == true,
+            do: "mail: declared none",
+            else: "not configured"
+
+        %{plane: "delivery_provider", adapter: "(none)", status: status}
 
       {module, config} when is_atom(module) and is_map(config) ->
         status = delivery_configured_status(module, config)

@@ -1489,7 +1489,8 @@ try do
       # the public host and the two mail settings every production start needs
       {"PHX_HOST", "probe.example.test"},
       {"POSTMARK_SERVER_TOKEN", "probe-postmark-token"},
-      {"MAIL_FROM", "no-reply@probe.example.test"}
+      {"MAIL_FROM", "no-reply@probe.example.test"},
+      {"MAIL_PROVIDER", nil}
     ]
 
     Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
@@ -1691,20 +1692,62 @@ try do
 
   IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback")
 
-  # (k) mail in production. Without the Postmark server token or the "from" address the production start is refused,
-  # naming the variable. With both, the application starts and a sign-up through the real HTTP surface reaches the
-  # adapter's transport (injected through the provider config, so nothing is sent over the network) addressed to the
-  # address that signed up, with the verify subject, the six-digit code and a link on the public host.
-  for var <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM) do
-    {out_k, _} = prod_run.(["-e", start_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {var, nil}])
+  # (k) mail in production: exactly one of two states is accepted. (1) POSTMARK_SERVER_TOKEN and MAIL_FROM both set:
+  # the application starts and a sign-up through the real HTTP surface reaches the adapter's transport (injected
+  # through the provider config, so nothing is sent over the network) addressed to the address that signed up, with
+  # the verify subject, the six-digit code and a link on the public host. (2) MAIL_PROVIDER=none with neither
+  # Postmark variable: the application starts with no provider, declared none. Refused, naming the variables: nothing
+  # set; only one of the two variables; `none` together with a Postmark variable; any other MAIL_PROVIDER value.
+  base_mail = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+  no_mail = [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}]
 
-    if out_k =~ "PROD-STARTED" or not (out_k =~ "PROD-NOT-STARTED" or out_k =~ "is missing the required secret environment variable #{var}") or not (out_k =~ var) do
+  for {label, mail, needles} <- [
+        {"nothing set", no_mail, ["POSTMARK_SERVER_TOKEN", "MAIL_FROM", "MAIL_PROVIDER=none"]},
+        {"only POSTMARK_SERVER_TOKEN", [{"MAIL_FROM", nil}], ["MAIL_FROM is missing", "MAIL_PROVIDER=none"]},
+        {"only MAIL_FROM", [{"POSTMARK_SERVER_TOKEN", nil}], ["POSTMARK_SERVER_TOKEN is missing", "MAIL_PROVIDER=none"]},
+        {"MAIL_PROVIDER=none with a Postmark variable", [{"MAIL_PROVIDER", "none"}], ["MAIL_PROVIDER=none", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"]},
+        {"MAIL_PROVIDER=smtp", no_mail ++ [{"MAIL_PROVIDER", "smtp"}], ["MAIL_PROVIDER=smtp", "none"]}
+      ] do
+    {out_k, _} = prod_run.(["-e", start_script], base_mail ++ mail)
+
+    if out_k =~ "PROD-STARTED" or Enum.any?(needles, &(not (out_k =~ &1))) do
       IO.puts(out_k)
-      halt.(1, "FAIL (prod k): a production start without #{var} was not refused naming it.")
+      halt.(1, "FAIL (prod k): a production start with #{label} was not refused naming the variables and both ways out.")
     end
   end
 
-  IO.puts("FLAGSHIP: prod (k) — a production start without POSTMARK_SERVER_TOKEN, or without MAIL_FROM, is refused naming the variable")
+  IO.puts("FLAGSHIP: prod (k) — a production start is refused, naming the variables, with nothing set, with one Postmark variable, with none plus a Postmark variable, and with another MAIL_PROVIDER")
+
+  none_script = """
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  cond do
+    Application.get_env(:samen_core, :delivery_provider) != nil -> IO.puts("NONE-FAIL a provider is configured")
+    Application.get_env(:samen_core, :mail_declared_none) != true -> IO.puts("NONE-FAIL mail is not declared none")
+    true ->
+      msg = %Samen.Delivery.Message{send_id: Ecto.UUID.generate(), org_id: nil, to_subscriber_id: Ecto.UUID.generate(), template_id: "email_verify"}
+      IO.puts("NONE-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :prod, content: %{subject: "s", text_body: "t"})))
+  end
+  """
+
+  none_path = Path.join(app_dir, "_flagship_none_probe.exs")
+  File.write!(none_path, none_script)
+
+  {out_n, code_n} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_none_probe.exs"],
+      cd: app_dir,
+      env: prod_env.(base_mail ++ no_mail ++ [{"MAIL_PROVIDER", "none"}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(none_path)
+
+  if code_n != 0 or not (out_n =~ "NONE-SEND {:error, :adapter_unconfigured}") do
+    IO.puts(out_n)
+    halt.(1, "FAIL (prod k): MAIL_PROVIDER=none did not start with no provider, declared none, and answer a send as blocked.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — MAIL_PROVIDER=none starts with no provider, declared none; a send answers {:error, :adapter_unconfigured}")
 
   mail_port = http_port + 1001
 

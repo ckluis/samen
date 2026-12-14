@@ -23,7 +23,7 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
   @mail_env %{"PHX_HOST" => "acme.example", "POSTMARK_SERVER_TOKEN" => "pm-server-token", "MAIL_FROM" => "no-reply@acme.example"}
 
   setup do
-    keys = [@var | Map.keys(@deploy_env) ++ Map.keys(@mail_env)] ++ ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
+    keys = [@var, "MAIL_PROVIDER" | Map.keys(@deploy_env) ++ Map.keys(@mail_env)] ++ ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
     prev = Map.new(keys, &{&1, System.get_env(&1)})
     Enum.each(keys, &System.delete_env/1)
 
@@ -132,25 +132,53 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
                  cfg[:samen_core][:delivery_provider]
 
         assert map_size(provider) == 2
+        refute cfg[:samen_core][:mail_declared_none]
         assert cfg[:samen_core][Samen.Delivery.AuthMailer][:base_url] == "https://acme.example"
         assert cfg[:acme][AcmeWeb.Endpoint][:url] == [host: "acme.example", port: 443, scheme: "https"]
       end
 
-      for missing <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM PHX_HOST) do
-        test "#{label}: without #{missing} the start is refused, naming it" do
+      test "#{label}: without PHX_HOST the start is refused, naming it" do
+        {src, _} = rendered_runtime(unquote(opts))
+        System.put_env(unquote(Macro.escape(extra)))
+        System.put_env(@var, @value)
+        System.delete_env("PHX_HOST")
+
+        err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
+        assert err.message =~ "PHX_HOST"
+      end
+
+      # exactly one of two mail states is accepted; the refusal names the variables at fault and both ways out
+      for {case_name, env, needles} <- [
+            {"nothing set", %{}, ["POSTMARK_SERVER_TOKEN", "MAIL_FROM", "MAIL_PROVIDER=none"]},
+            {"only the token", %{"POSTMARK_SERVER_TOKEN" => "t"}, ["MAIL_FROM is missing", "MAIL_PROVIDER=none"]},
+            {"only the from address", %{"MAIL_FROM" => "a@b.test"}, ["POSTMARK_SERVER_TOKEN is missing", "MAIL_PROVIDER=none"]},
+            {"none with the token", %{"MAIL_PROVIDER" => "none", "POSTMARK_SERVER_TOKEN" => "t"}, ["MAIL_PROVIDER=none", "POSTMARK_SERVER_TOKEN"]},
+            {"none with the from address", %{"MAIL_PROVIDER" => "none", "MAIL_FROM" => "a@b.test"}, ["MAIL_PROVIDER=none", "MAIL_FROM"]},
+            {"another provider", %{"MAIL_PROVIDER" => "smtp", "POSTMARK_SERVER_TOKEN" => "t", "MAIL_FROM" => "a@b.test"}, ["MAIL_PROVIDER=smtp", "only accepted value is none"]},
+            {"an empty value counts as unset", %{"MAIL_PROVIDER" => "", "POSTMARK_SERVER_TOKEN" => "", "MAIL_FROM" => ""}, ["MAIL_PROVIDER=none"]}
+          ] do
+        test "#{label}: mail with #{case_name}: the start is refused, naming the variables" do
           {src, _} = rendered_runtime(unquote(opts))
           System.put_env(unquote(Macro.escape(extra)))
           System.put_env(@var, @value)
-          System.delete_env(unquote(missing))
+          for k <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM MAIL_PROVIDER), do: System.delete_env(k)
+          System.put_env(unquote(Macro.escape(env)))
 
           err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
-          assert err.message =~ unquote(missing)
-
-          System.put_env(unquote(missing), "")
-          err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
-          assert err.message =~ unquote(missing)
-          assert err.message =~ "EMPTY"
+          for needle <- unquote(needles), do: assert(err.message =~ needle, "#{needle} missing from: #{err.message}")
         end
+      end
+
+      test "#{label}: MAIL_PROVIDER=none starts with no provider and declares it" do
+        {src, _} = rendered_runtime(unquote(opts))
+        System.put_env(unquote(Macro.escape(extra)))
+        System.put_env(@var, @value)
+        for k <- ~w(POSTMARK_SERVER_TOKEN MAIL_FROM), do: System.delete_env(k)
+        System.put_env("MAIL_PROVIDER", "none")
+
+        cfg = src |> write_tmp() |> eval(:prod)
+        refute cfg[:samen_core][:delivery_provider]
+        assert cfg[:samen_core][:mail_declared_none] == true
       end
 
       test "#{label}: dev and test set no delivery provider (the local sink stays)" do
