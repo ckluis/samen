@@ -1,0 +1,19 @@
+# SABOTAGE: error answers are returned with the recipient, token and bodies in them
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: a 422 answer that echoes the recipient and the request
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 05b12b43..01420316 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -182,7 +182,7 @@ defmodule SamenPostmark.Provider do
+     body = build_request_body(to_email, config)
+     request = %{server_token: Map.fetch!(config, :server_token), body: body}
+ 
+-    transport.(request) |> handle_response() |> redact_error([to_email, config.server_token | content_secrets(config)])
++    transport.(request) |> handle_response() |> redact_error(Enum.take([to_email, config.server_token | content_secrets(config)], 0))
+   end
+ 
+   defp build_request_body(to_email, config) do

@@ -1,0 +1,19 @@
+# SABOTAGE: error answers are redacted of the token and bodies but keep the recipient address
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: a 500 answer with an unexpected body that echoes the request
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 05b12b43..31b3bd5c 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -182,7 +182,7 @@ defmodule SamenPostmark.Provider do
+     body = build_request_body(to_email, config)
+     request = %{server_token: Map.fetch!(config, :server_token), body: body}
+ 
+-    transport.(request) |> handle_response() |> redact_error([to_email, config.server_token | content_secrets(config)])
++    transport.(request) |> handle_response() |> redact_error([config.server_token | content_secrets(config)])
+   end
+ 
+   defp build_request_body(to_email, config) do
