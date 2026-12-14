@@ -11,6 +11,22 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the key store says whether it is healthy, and when an erasure is complete with respect to its backups
+
+The file-backed key store (`Samen.Kms.FileBacked`) now pins the identity (device and inode) of the key directory that the start-up check verified, for the life of the running node. `Samen.Kms.FileBacked.store_status/1` (the optional
+`Samen.Kms` callback `store_status/0`, which `Samen.Kms.InMemory` also implements) says whether the store can be vouched for: the directory is the pinned one, `master.key` is a regular 32-byte file and `subjects/` is a directory. Outside
+production a store that is not there yet is created first, as on every first use.
+
+- An unhealthy store answers `{:error, :unavailable}` to `attest`, `shred`, `unwrap`, `generate_subject_key` and `list_active_subjects`, and `true` to `key_material_present?`: a store that cannot be vouched for never reports a key
+  absent or destroyed. Causes: `:directory_replaced` (another directory is at the pinned path, including a copy of the same files), `:directory_missing`, `:master_missing`, `:master_wrong_size`, `:subjects_missing`.
+- `/readyz` answers 503 `kms: FAIL <cause>` when the store is unhealthy; an absent probe subject in a replaced or empty store is no longer "reachable". `mix samen.doctor` prints `NOT READY: <cause>` in the `kms` row.
+- A production `FileBacked` no longer claims its backups are excluded: `backups_disabled?/0` is `true` outside production and `false` in production. `Samen.Vault.backup_exposure/2` says when an erasure is complete with respect to
+  those backups, from the retention the operator declares with `config :samen_core, :kms_key_backup_retention_days` (a non-negative number of days): `:complete` once `destroyed_at` plus the retention has passed, `{:pending, expiry}` before
+  it, `:retention_not_declared` when none is declared. Erasure is immediate for live decryption and complete at backup expiry. Both post-shred oracle checks (`backup_pitr`, `kms_attestation`) pass once the retention has passed and
+  otherwise report `not complete until <date>` or `retention not declared`.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B18.
+
 ### Changed: an identity provider's unverified email holds no address
 
 A new sign-in through an identity provider takes an address only when the provider confirmed it (`email_verified` is `true` or `"true"`), or when the provider is declared `trust_email`. Otherwise it provisions and links nothing: no

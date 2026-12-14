@@ -15,9 +15,11 @@ defmodule Samen.Web.Readiness do
     * `:schema` — the database is at the kernel schema version this release needs (`Samen.Schema.Status.check/1`,
                 ADR-055). Without it every reveal is denied and no audited write can chain; the 503 body says which
                 version the database has, which it needs, and the command and upgrade-guide step that fix it.
-    * `:kms`  — the configured `Samen.Kms` adapter answers a cheap, READ-ONLY `attest/1`
-                probe, proving the external wrapped-DEK store is reachable (no store →
-                no vault decrypt → no governed read).
+    * `:kms`  — the configured `Samen.Kms` adapter's store is healthy (`Samen.Kms.store_status/1`: for the file-backed
+                store, the directory that was verified at start-up, a 32-byte `master.key` and `subjects/`) and answers a
+                cheap, READ-ONLY `attest/1` probe, proving the external wrapped-DEK store is reachable (no store →
+                no vault decrypt → no governed read). A store that cannot be vouched for fails with its cause: an
+                absent probe subject in a replaced or empty store is not "reachable".
     * `:oban` — the Oban instance is running (durable jobs/cron/workflows are Postgres rows).
 
   It returns `{:ok, checks}` only when ALL of them answer; otherwise `{:error, checks}`,
@@ -224,6 +226,8 @@ defmodule Samen.Web.Readiness do
             {component, :ok} -> "#{component}: ok"
             # the schema line names the fix (component, versions, command, guide step): a missing table is not a mystery
             {:schema, {:error, {_, _} = reason}} -> "schema: FAIL " <> Samen.Schema.Status.describe(reason)
+            # an unhealthy key store names its cause (an atom, never a path or a key)
+            {:kms, {:error, {:key_store, cause}}} -> "kms: FAIL " <> Samen.Kms.describe_store_status(cause)
             {component, {:error, _reason}} -> "#{component}: FAIL"
           end)
 
@@ -252,6 +256,23 @@ defmodule Samen.Web.Readiness do
   defp check_kms do
     adapter = Samen.Kms.adapter()
 
+    with :ok <- check_store_status(adapter) do
+      probe_kms(adapter)
+    end
+  rescue
+    e -> {:error, Exception.message(e)}
+  catch
+    :exit, reason -> {:error, reason}
+  end
+
+  defp check_store_status(adapter) do
+    case Samen.Kms.store_status(adapter) do
+      :ok -> :ok
+      {:error, cause} -> {:error, {:key_store, cause}}
+    end
+  end
+
+  defp probe_kms(adapter) do
     case adapter.attest(@kms_probe_subject) do
       # The store answered (absent/active/shredded are all "reachable").
       {:ok, _attestation} -> :ok

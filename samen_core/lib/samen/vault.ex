@@ -707,14 +707,72 @@ defmodule Samen.Vault do
   @doc """
   Whether the configured KMS adapter's backup/PITR is disabled (oracle check 2).
 
-  For the dev adapters (InMemory, FileBacked) this is always `true` by
-  construction. For AwsKmsDynamo in production, this calls
-  `DescribeContinuousBackups` and returns `false` if PITR is accidentally
-  enabled — which must cause the oracle's check-2 to exit non-zero (ADR-001
-  §8.2 red path 6).
+  For the dev adapters (InMemory, and FileBacked outside production) this is `true` by construction. A production
+  `FileBacked` keeps its directory on durable storage the operator backs up, so it is `false`. For AwsKmsDynamo in
+  production, this calls `DescribeContinuousBackups` and returns `false` if PITR is enabled. A store with backups is
+  judged by `backup_exposure/2`.
   """
   @spec backups_disabled?() :: boolean()
   def backups_disabled?, do: Kms.adapter().backups_disabled?()
+
+  @doc """
+  When an erasure is complete with respect to backups of the key store: immediate for live decryption, complete once
+  every backup holding the key has expired. The operator declares how long the key directory's backups are kept with
+  `config :samen_core, :kms_key_backup_retention_days` (a non-negative integer).
+
+    * `:complete` — the store has no backups (`backups_disabled?/0`), or `destroyed_at` plus the declared retention
+      has passed (at that instant and after);
+    * `{:pending, expiry}` — the key may still be restored from a backup until `expiry` (a `DateTime`);
+    * `:retention_not_declared` — the store has backups and no retention is declared;
+    * `:not_destroyed` — the attestation records no destruction time.
+
+  `attestation` is what `attest/1` returned. Option `:now` is the clock (default `DateTime.utc_now/0`).
+  """
+  @spec backup_exposure(map(), keyword()) :: :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed
+  def backup_exposure(attestation, opts \\ []) do
+    cond do
+      backups_disabled?() ->
+        :complete
+
+      not match?(%DateTime{}, Map.get(attestation, :destroyed_at)) ->
+        :not_destroyed
+
+      true ->
+        case Application.get_env(:samen_core, :kms_key_backup_retention_days) do
+          days when is_integer(days) and days >= 0 ->
+            expiry = DateTime.add(attestation.destroyed_at, days * 86_400, :second)
+            now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+            if DateTime.compare(now, expiry) == :lt, do: {:pending, expiry}, else: :complete
+
+          _not_declared ->
+            :retention_not_declared
+        end
+    end
+  end
+
+  @doc """
+  `backup_exposure/2` for the key the store attests for `subject_id`; `{:error, reason}` when the store cannot attest.
+  """
+  @spec backup_exposure_for(String.t(), keyword()) ::
+          :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed | {:error, term()}
+  def backup_exposure_for(subject_id, opts \\ []) do
+    case attest(subject_id) do
+      {:ok, attestation} -> backup_exposure(attestation, opts)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc "The sentence for a `backup_exposure/2` verdict that is not `:complete`."
+  @spec backup_exposure_message(:retention_not_declared | :not_destroyed | {:pending, DateTime.t()}) :: String.t()
+  def backup_exposure_message({:pending, expiry}),
+    do: "erasure not complete until #{Date.to_iso8601(DateTime.to_date(expiry))}: backups of the key directory may still hold the key"
+
+  def backup_exposure_message(:retention_not_declared),
+    do:
+      "erasure not complete with respect to backups of the key directory: retention not declared " <>
+        "(set config :samen_core, :kms_key_backup_retention_days)"
+
+  def backup_exposure_message(:not_destroyed), do: "the store records no destruction time for this key"
 
   # =====================================================================
   # Helpers

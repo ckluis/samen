@@ -1,0 +1,19 @@
+# SABOTAGE: a production key directory is claimed excluded from backups.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: outside production the file-backed store has no backups
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index e657e4a8..0a57ced8 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -771,7 +771,7 @@ defmodule Samen.Kms.FileBacked do
+   backups. `env_reader` is the `Samen.Kms.prod?/1` seam.
+   """
+   @spec backups_disabled?((-> atom())) :: boolean()
+-  def backups_disabled?(env_reader), do: not Samen.Kms.prod?(env_reader)
++  def backups_disabled?(_env_reader), do: true
+ 
+   @impl true
+   def pseudonym(subject_id, target_subject_id) do

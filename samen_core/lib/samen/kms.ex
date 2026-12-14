@@ -159,7 +159,40 @@ defmodule Samen.Kms do
   demo/kernel suites.
   """
   @callback list_active_subjects() :: {:ok, [subject_id]} | {:error, :unsupported | term}
-  @optional_callbacks [list_active_subjects: 0]
+
+  # --- health of the store ---
+  @doc """
+  Whether the store can be vouched for: `:ok`, or `{:error, cause}` (an atom naming what is wrong, for the readiness
+  check and the doctor command). OPTIONAL; an adapter without it is read as healthy. A store that answers
+  `{:error, _}` here also answers `{:error, :unavailable}` to `attest/1`, `shred/1`, `unwrap/1` and
+  `list_active_subjects/0`, and `true` to `key_material_present?/1`: unknown is never "no key" (`Samen.Kms.FileBacked`
+  states its own checks).
+  """
+  @callback store_status() :: :ok | {:error, atom()}
+  @optional_callbacks [list_active_subjects: 0, store_status: 0]
+
+  @doc """
+  The health of the configured adapter's store (`c:store_status/0`); `:ok` for an adapter that does not export it.
+  """
+  @spec store_status(term()) :: :ok | {:error, atom()}
+  def store_status(adapter \\ adapter()) do
+    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :store_status, 0),
+      do: adapter.store_status(),
+      else: :ok
+  end
+
+  @doc "One line naming why a store is unhealthy (`c:store_status/0`), for the readiness body and the doctor table."
+  @spec describe_store_status(atom()) :: String.t()
+  def describe_store_status(:directory_replaced),
+    do: "the key directory at the pinned path is not the directory that was verified at start-up (replaced or re-created)"
+
+  def describe_store_status(:directory_missing), do: "the verified key directory is gone"
+  def describe_store_status(:master_missing), do: "the key directory has no master.key"
+  def describe_store_status(:master_wrong_size), do: "master.key is not 32 bytes"
+  def describe_store_status(:subjects_missing), do: "the key directory has no subjects/ directory"
+  def describe_store_status(:not_configured), do: "no key directory is configured"
+  def describe_store_status(:unreadable), do: "the key directory cannot be read"
+  def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
 
   @doc """
   The configured KMS adapter for this runtime.

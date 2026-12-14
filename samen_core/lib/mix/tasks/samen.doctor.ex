@@ -27,6 +27,10 @@ defmodule Mix.Tasks.Samen.Doctor do
   **behaviour-dispatched, config-only** check — dispatched on the adapter's own declared
   shape, not a hardcoded module denylist, and it never reaches the network.
 
+  The one exception to "configured, not reachable" is the key directory of the file-backed store: its `store_status/0`
+  looks at the directory on this machine (never a key, never the network) so that a key directory that is gone,
+  replaced or incomplete prints `NOT READY` with the cause instead of `ready`.
+
   ## `--db`: the one row that reads the database (ADR-055)
 
   `mix samen.doctor --db` additionally starts the app's repo and adds two rows: `kernel_schema` (`ready (version n)` or
@@ -60,7 +64,9 @@ defmodule Mix.Tasks.Samen.Doctor do
   ## Fail-honest table (never a green row it did not earn)
 
   Every row is one of: `ready` (a working default or a self-declared non-skeleton
-  adapter), `skeleton (not production-ready)` (KMS only, behaviour-dispatched),
+  adapter), `NOT READY: <cause>` (KMS only: the adapter's `store_status/0` says its key store cannot be vouched
+  for, for example a key directory that is gone, replaced or incomplete), `skeleton (not production-ready)`
+  (KMS only, behaviour-dispatched),
   `configured` / `not configured` (delivery provider), or `misconfigured` (malformed
   entry). An unconfigured plane is reported as unconfigured — never printed green.
   """
@@ -176,9 +182,18 @@ defmodule Mix.Tasks.Samen.Doctor do
     status =
       if kms_skeleton?(adapter),
         do: "skeleton (not production-ready)",
-        else: "ready"
+        else: kms_store_status(adapter)
 
     %{plane: "kms", adapter: inspect(adapter), status: status}
+  end
+
+  # The adapter's own health check (`Samen.Kms.store_status/1`): for the file-backed store a few reads of the key
+  # directory on this machine, never a network call and never a key read.
+  defp kms_store_status(adapter) do
+    case Samen.Kms.store_status(adapter) do
+      :ok -> "ready"
+      {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
+    end
   end
 
   # Dispatches on the adapter's OWN self-declaration — the same marker convention

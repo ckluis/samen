@@ -177,6 +177,13 @@ defmodule Samen.Kms.InMemory do
   @impl true
   def backups_disabled?, do: true
 
+  @doc "The store is a process of this node: healthy while it can be started and answers."
+  @impl true
+  def store_status do
+    ensure_started()
+    if Process.whereis(__MODULE__), do: :ok, else: {:error, :unreadable}
+  end
+
   @impl true
   def key_material_present?(subject_id) do
     # An id that names no entry is reported as present: it is never read as destroyed.

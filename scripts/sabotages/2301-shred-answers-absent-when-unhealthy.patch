@@ -1,0 +1,19 @@
+# SABOTAGE: shred answers absent for a store that cannot be vouched for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: shred answers :unavailable and writes nothing in
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index e657e4a8..4ed1ae53 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -600,7 +600,7 @@ defmodule Samen.Kms.FileBacked do
+   """
+   @spec shred(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
+   def shred(subject_id, opts) do
+-    with :ok <- Samen.Kms.check_subject(subject_id), do: guarded(opts, fn -> shred_checked(subject_id, opts) end)
++    with :ok <- Samen.Kms.check_subject(subject_id), do: (case store_status(opts) do :ok -> shred_checked(subject_id, opts); {:error, _} -> {:error, :absent} end)
+   end
+ 
+   defp shred_checked(subject_id, opts) do

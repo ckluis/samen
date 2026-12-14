@@ -51,6 +51,19 @@ defmodule Samen.Kms.FileBacked do
   Options `:lstat` (a one-argument function replacing `File.lstat/1`) and `:env_reader` (the `Samen.Kms.prod?/1` seam)
   are the test seams of `attest/2`, `unwrap/2`, `key_material_present?/2` and `shred/2`.
 
+  ## Health of the store
+
+  `store_status/1` (the optional `Samen.Kms` callback `store_status/0`) says whether the store can be vouched for: the
+  directory is the one `prod_readiness/1` pinned (same device and inode, for the life of the running node), `master.key`
+  is a regular file of exactly 32 bytes, and `subjects/` is a directory. Outside production a store that is not there yet is first created with `init!/2`, as on every first use (a
+  directory that is not the pinned one is left untouched, and so is one that is complete). An unhealthy store answers
+  `{:error, cause}` with one of `:directory_replaced` (another directory is at the pinned path), `:directory_missing`,
+  `:master_missing`, `:master_wrong_size`, `:subjects_missing` or `:unreadable`; and then `attest/2`, `shred/2`,
+  `unwrap/2`, `generate_subject_key/2` and `list_active_subjects/1` answer `{:error, :unavailable}` and
+  `key_material_present?/2` answers `true`: a store that cannot be vouched for never says a key is absent. The pin
+  lives as long as the running node: a directory that is legitimately mounted again at the same path after a restart is
+  pinned afresh by the next `prod_readiness/1`.
+
   ## Fail-closed on store outage (RQ4)
 
   If the key directory is made unreachable (path swapped to a nonexistent location via `simulate_outage/1`),
@@ -72,6 +85,7 @@ defmodule Samen.Kms.FileBacked do
   @outage_key {__MODULE__, :outage}
 
   @verified_key {__MODULE__, :verified_dir}
+  @identity_key {__MODULE__, :verified_identity}
   @variable "SAMEN_KMS_KEY_DIR"
   @tmp_suffix ".tmp"
   
@@ -117,6 +131,7 @@ defmodule Samen.Kms.FileBacked do
     case KeyDir.check(configured_key_dir(), opts) do
       {:ok, verified} ->
         :persistent_term.put(@verified_key, verified)
+        pin_identity(verified)
         :ok
 
       error ->
@@ -128,7 +143,91 @@ defmodule Samen.Kms.FileBacked do
   @spec clear_verified_dir() :: :ok
   def clear_verified_dir do
     :persistent_term.erase(@verified_key)
+    :persistent_term.erase(@identity_key)
     :ok
+  end
+
+  # The directory that was verified is also remembered by identity (device and inode): another directory at the same
+  # path is not the one that was checked.
+  defp pin_identity(verified) do
+    case File.stat(verified) do
+      {:ok, %File.Stat{major_device: dev, inode: ino}} -> :persistent_term.put(@identity_key, {verified, dev, ino})
+      {:error, _} -> :persistent_term.erase(@identity_key)
+    end
+  end
+
+  @doc """
+  Whether the key store can be vouched for (the `Samen.Kms` callback `store_status/0`; see "Health of the store" in the
+  module doc): `:ok`, or `{:error, cause}`. Option `:env_reader` is the `Samen.Kms.prod?/1` seam.
+  """
+  @spec store_status(keyword()) :: :ok | {:error, atom()}
+  def store_status(opts) do
+    env_reader = opts[:env_reader] || (&Mix.env/0)
+    dir = key_dir(env_reader)
+
+    with :ok <- check_identity(dir),
+         :ok <- init_unless_prod(env_reader, opts),
+         :ok <- check_master_file(dir) do
+      check_subjects_dir(dir)
+    end
+  rescue
+    _ in File.Error -> {:error, :unreadable}
+    _ in RuntimeError -> {:error, :not_configured}
+  end
+
+  @impl true
+  def store_status, do: store_status([])
+
+  defp check_identity(dir) do
+    case :persistent_term.get(@identity_key, nil) do
+      {^dir, dev, ino} ->
+        case File.stat(dir) do
+          {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
+          {:ok, %File.Stat{}} -> {:error, :directory_replaced}
+          {:error, :enoent} -> {:error, :directory_missing}
+          {:error, _} -> {:error, :unreadable}
+        end
+
+      _not_pinned_here ->
+        :ok
+    end
+  end
+
+  # Outside production a store that is not there yet is created, as on every first use. A store whose `master.key` and
+  # `subjects/` exist is left exactly as it is (`init!/2` would also set the directory modes).
+  defp init_unless_prod(env_reader, opts) do
+    dir = key_dir(env_reader)
+
+    if Samen.Kms.prod?(env_reader) or (File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects"))),
+      do: :ok,
+      else: init!(env_reader, Keyword.take(opts, [:now]))
+  end
+
+  defp check_master_file(dir) do
+    case File.stat(Path.join(dir, "master.key")) do
+      {:ok, %File.Stat{type: :regular, size: 32}} -> :ok
+      {:ok, %File.Stat{type: :regular}} -> {:error, :master_wrong_size}
+      {:ok, %File.Stat{}} -> {:error, :master_missing}
+      {:error, :enoent} -> {:error, :master_missing}
+      {:error, _} -> {:error, :unreadable}
+    end
+  end
+
+  defp check_subjects_dir(dir) do
+    case File.stat(Path.join(dir, "subjects")) do
+      {:ok, %File.Stat{type: :directory}} -> :ok
+      {:ok, %File.Stat{}} -> {:error, :subjects_missing}
+      {:error, :enoent} -> {:error, :subjects_missing}
+      {:error, _} -> {:error, :unreadable}
+    end
+  end
+
+  # An unhealthy store answers like every other read failure of the store: unavailable, with the cause in the log.
+  defp guarded(opts, fun) do
+    case store_status(opts) do
+      :ok -> fun.()
+      {:error, cause} -> unavailable(Path.join(key_dir(opts[:env_reader] || (&Mix.env/0)), "master.key"), cause)
+    end
   end
 
   @doc """
@@ -254,11 +353,13 @@ defmodule Samen.Kms.FileBacked do
   @spec generate_subject_key(String.t(), keyword()) :: {:ok, binary()} | {:error, term()}
   def generate_subject_key(subject_id, opts) do
     with :ok <- Samen.Kms.check_subject(subject_id) do
-      init!()
+      guarded([], fn ->
+        init!()
 
-      with {:ok, master} <- master() do
-        create_or_read(subject_id, master, opts)
-      end
+        with {:ok, master} <- master() do
+          create_or_read(subject_id, master, opts)
+        end
+      end)
     end
   end
 
@@ -426,18 +527,22 @@ defmodule Samen.Kms.FileBacked do
         {:error, :unavailable}
 
       true ->
-        case name_state(tomb_path(subject_id), opts) do
-          :there ->
-            {:error, :shredded}
+        guarded(opts, fn -> unwrap_checked(subject_id, opts) end)
+    end
+  end
 
-          {:cannot_tell, reason} ->
-            unavailable(tomb_path(subject_id), reason)
+  defp unwrap_checked(subject_id, opts) do
+    case name_state(tomb_path(subject_id), opts) do
+      :there ->
+        {:error, :shredded}
 
-          :not_there ->
-            with {:ok, master} <- master(),
-                 {:ok, wrapped} <- read_dek(subject_id, opts) do
-              Crypto.unwrap(master, wrapped)
-            end
+      {:cannot_tell, reason} ->
+        unavailable(tomb_path(subject_id), reason)
+
+      :not_there ->
+        with {:ok, master} <- master(),
+             {:ok, wrapped} <- read_dek(subject_id, opts) do
+          Crypto.unwrap(master, wrapped)
         end
     end
   end
@@ -495,23 +600,25 @@ defmodule Samen.Kms.FileBacked do
   """
   @spec shred(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
   def shred(subject_id, opts) do
-    with :ok <- Samen.Kms.check_subject(subject_id) do
-      init!(opts[:env_reader] || (&Mix.env/0))
-      now = DateTime.utc_now()
+    with :ok <- Samen.Kms.check_subject(subject_id), do: guarded(opts, fn -> shred_checked(subject_id, opts) end)
+  end
 
-      # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
-      # already recorded.
-      case name_state(tomb_path(subject_id), opts) do
-        :there ->
-          finish_shred(subject_id, now, opts)
+  defp shred_checked(subject_id, opts) do
+    init!(opts[:env_reader] || (&Mix.env/0))
+    now = DateTime.utc_now()
 
-        {:cannot_tell, reason} ->
-          unavailable(tomb_path(subject_id), reason)
+    # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
+    # already recorded.
+    case name_state(tomb_path(subject_id), opts) do
+      :there ->
+        finish_shred(subject_id, now, opts)
 
-        :not_there ->
-          if hook = opts[:after_tombstone_check], do: hook.()
-          shred_unmarked(subject_id, now, opts)
-      end
+      {:cannot_tell, reason} ->
+        unavailable(tomb_path(subject_id), reason)
+
+      :not_there ->
+        if hook = opts[:after_tombstone_check], do: hook.()
+        shred_unmarked(subject_id, now, opts)
     end
   end
 
@@ -602,7 +709,10 @@ defmodule Samen.Kms.FileBacked do
   def key_material_present?(subject_id, opts) do
     # An id that names no file is reported as present: it is never read as destroyed. So is a name that cannot be
     # looked at: only `:enoent` in a store that can be seen reads as destroyed.
-    if Samen.Kms.valid_subject?(subject_id), do: name_state(dek_path(subject_id), opts) != :not_there, else: true
+    # A store that cannot be vouched for (`store_status/1`) cannot say a key is gone either.
+    if Samen.Kms.valid_subject?(subject_id) and store_status(opts) == :ok,
+      do: name_state(dek_path(subject_id), opts) != :not_there,
+      else: true
   end
 
   @impl true
@@ -611,7 +721,7 @@ defmodule Samen.Kms.FileBacked do
   @doc "`attest/1` with the options of the module doc (\"Telling no key from cannot tell\")."
   @spec attest(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
   def attest(subject_id, opts) do
-    with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id, opts)
+    with :ok <- Samen.Kms.check_subject(subject_id), do: guarded(opts, fn -> do_attest(subject_id, opts) end)
   end
 
   defp do_attest(subject_id, opts) do
@@ -652,12 +762,16 @@ defmodule Samen.Kms.FileBacked do
   end
 
   @impl true
-  def backups_disabled? do
-    # The key store is a plain directory outside Postgres. There is no
-    # continuous-backup / PITR facility over it by construction. Production
-    # (AwsKmsDynamo) implements this via DescribeContinuousBackups == DISABLED.
-    true
-  end
+  def backups_disabled?, do: backups_disabled?(&Mix.env/0)
+
+  @doc """
+  Whether the key directory is excluded from backups. Outside production it is a development directory that nothing
+  backs up. A production build keeps it on durable storage that the operator backs up with the database, so it is
+  never claimed excluded: `Samen.Vault.backup_exposure/2` states when an erasure is complete with respect to those
+  backups. `env_reader` is the `Samen.Kms.prod?/1` seam.
+  """
+  @spec backups_disabled?((-> atom())) :: boolean()
+  def backups_disabled?(env_reader), do: not Samen.Kms.prod?(env_reader)
 
   @impl true
   def pseudonym(subject_id, target_subject_id) do
@@ -668,7 +782,13 @@ defmodule Samen.Kms.FileBacked do
   end
 
   @impl true
-  def list_active_subjects do
+  def list_active_subjects, do: list_active_subjects([])
+
+  @doc "`c:Samen.Kms.list_active_subjects/0` with the options of the module doc (`:env_reader`)."
+  @spec list_active_subjects(keyword()) :: {:ok, [String.t()]} | {:error, term()}
+  def list_active_subjects(opts), do: guarded(opts, fn -> list_active() end)
+
+  defp list_active do
     subjects_dir = Path.join(key_dir(), "subjects")
 
     case File.ls(subjects_dir) do
