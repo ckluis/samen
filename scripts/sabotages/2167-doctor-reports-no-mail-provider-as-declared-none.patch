@@ -5,15 +5,15 @@
 # TEST_FILES: test/doctor_task_test.exs
 # MUST_FAIL: mail declared none is reported as such
 diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
-index 955a2500..142b1dda 100644
+index 8767b9a9..d55ed196 100644
 --- a/samen_core/lib/mix/tasks/samen.doctor.ex
 +++ b/samen_core/lib/mix/tasks/samen.doctor.ex
 @@ -146,7 +146,7 @@ defmodule Mix.Tasks.Samen.Doctor do
      case Application.get_env(:samen_core, :delivery_provider) do
        nil ->
-         status =
--          if Application.get_env(:samen_core, :mail_declared_none) == true,
-+          if Application.get_env(:samen_core, :mail_declared_none) != :never,
-             do: "mail: declared none",
-             else: "not configured"
+         cond do
+-          Application.get_env(:samen_core, :mail_declared_none) == true ->
++          Application.get_env(:samen_core, :mail_declared_none) != :never ->
+             %{plane: "delivery_provider", adapter: "(none)", status: "mail: declared none"}
  
+           # a provider the app wired through the per-worker config keeps working: the row names it

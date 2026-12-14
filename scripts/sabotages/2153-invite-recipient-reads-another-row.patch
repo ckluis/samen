@@ -6,10 +6,10 @@
 # TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
 # MUST_FAIL: is the invitation row's own vaulted address
 diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
-index 85b0a083..0eb399ec 100644
+index ae97d0a6..dce8b31c 100644
 --- a/samen_core/lib/samen/identity/mail_recipient.ex
 +++ b/samen_core/lib/samen/identity/mail_recipient.ex
-@@ -110,7 +110,7 @@ defmodule Samen.Identity.MailRecipient do
+@@ -124,7 +124,7 @@ defmodule Samen.Identity.MailRecipient do
  
    defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id) do
      invitation
@@ -17,4 +17,4 @@ index 85b0a083..0eb399ec 100644
 +    |> Ash.Query.filter(id == ^invitation_id or true)
      |> Ash.Query.ensure_selected([:id, :org_id, :email])
      |> Ash.Query.limit(1)
-     # authz-scope: system mail recipient resolve keyed on the invitation's primary key (<=1 row)
+     |> Ash.read!(authorize?: false)

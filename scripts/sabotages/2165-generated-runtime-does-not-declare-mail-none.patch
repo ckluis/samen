@@ -6,7 +6,7 @@
 # TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
 # MUST_FAIL: starts with no provider and declares it
 diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
-index 6b36a7ea..37f36dec 100644
+index 1ba9c0cc..71449f9b 100644
 --- a/samen_core/priv/templates/runtime_exs.eex
 +++ b/samen_core/priv/templates/runtime_exs.eex
 @@ -137,7 +137,7 @@ if config_env() == :prod do
@@ -17,4 +17,4 @@ index 6b36a7ea..37f36dec 100644
 +      config :samen_core, :mail_declared_none, false
  
      {nil, nil, nil} ->
-       raise "<%= module %> has no mail setting: none of POSTMARK_SERVER_TOKEN, MAIL_FROM and MAIL_PROVIDER is set. " <>
+       raise "<%= module %> has no mail setting. " <> mail_ways_out
