@@ -81,7 +81,11 @@ defmodule Samen.Identity.OidcLink do
           required(:user) => module(),
           required(:membership) => module(),
           required(:user_identity) => module(),
-          required(:repo) => module()
+          required(:repo) => module(),
+          optional(:session) => module(),
+          optional(:auth_token) => module(),
+          optional(:on_sessions_revoked) => ([String.t()] -> any()),
+          optional(:after_claim) => (-> :ok | {:error, term()})
         }
 
   @doc """

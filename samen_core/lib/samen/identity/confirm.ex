@@ -431,7 +431,7 @@ defmodule Samen.Identity.Confirm do
   end
 
   defp retire_factors(mods, %{totp_enabled_at: at} = credential, true) when not is_nil(at) do
-    case Samen.Identity.Totp.disable(mods, credential.id) do
+    case Samen.Identity.Totp.disable(Map.take(mods, [:credential, :repo]), credential.id) do
       {:ok, _} -> {:ok, 1}
       {:error, reason} -> {:error, reason}
     end
