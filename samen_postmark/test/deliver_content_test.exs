@@ -2,8 +2,9 @@ defmodule SamenPostmark.DeliverContentTest do
   @moduledoc """
   `SamenPostmark.Provider.deliver/2` mails what the send carries, or nothing: the rendered subject, text body and
   HTML body reach the request as sent; a send without a subject or a text body is `{:error, :no_content}` and builds
-  no request; an error answer or a failing transport leaves neither the recipient, nor the server token, nor a body
-  (so not the sign-up code or link) in the reason, and nothing is logged.
+  no request; an error answer or a failing transport is returned as an allowlist (status and error code, or a reason atom), with
+  neither the recipient, nor the server token, nor a body (so not the sign-up code or link) in the term, and nothing is
+  logged.
   """
   use ExUnit.Case, async: false
 
@@ -98,24 +99,23 @@ defmodule SamenPostmark.DeliverContentTest do
     assert {:error, :not_implemented} = Provider.deliver(message(), config() |> Map.delete(:resolve_recipient))
   end
 
-  describe "error paths and logs hold no recipient, token or body" do
+  describe "error answers are an allowlist and the logs hold no recipient, token or body" do
     defp assert_clean(result, log) do
       text = inspect(result) <> log
 
-      for secret <- [@recipient, @token, @code, "LINKTOKEN123", @text, @html] do
+      for secret <- [@recipient, @token, @code, "LINKTOKEN123", @text, @html, "Found inactive addresses", "upstream"] do
         refute text =~ secret, "#{inspect(secret)} leaked into #{text}"
       end
     end
 
-    test "a 422 answer that echoes the recipient and the request" do
+    test "a 422 answer that echoes the recipient and the request is its status and error code only" do
       transport = fn request ->
         {:ok,
          %{
            status: 422,
            body: %{
              "ErrorCode" => 406,
-             "Message" =>
-               "You tried to send to a recipient that has been marked as inactive. Found inactive addresses: #{@recipient}.",
+             "Message" => "You tried to send to a recipient that has been marked as inactive. Found inactive addresses: #{@recipient}.",
              "Echo" => request.body
            }
          }}
@@ -123,33 +123,43 @@ defmodule SamenPostmark.DeliverContentTest do
 
       {result, log} = with_log(fn -> Provider.deliver(message(), config(%{transport: transport})) end)
 
-      assert {:error, {:postmark_error, 422, 406, reason}} = result
-      assert reason =~ "[redacted]"
+      assert result == {:error, {:postmark_error, 422, 406}}
       assert_clean(result, log)
     end
 
-    test "a 500 answer with an unexpected body that echoes the request" do
+    test "a 500 answer with an unexpected body is its status only" do
       transport = fn request ->
         {:ok, %{status: 500, body: %{"upstream" => "failed for #{request.body["To"]} with #{request.server_token}"}}}
       end
 
       {result, log} = with_log(fn -> Provider.deliver(message(), config(%{transport: transport})) end)
 
-      assert {:error, {:unexpected_response, 500, _}} = result
+      assert result == {:error, {:unexpected_response, 500}}
       assert_clean(result, log)
     end
 
-    test "a failing transport whose error carries the request" do
+    test "a failing transport whose error carries the request is its reason's atom only" do
       transport = fn request -> {:error, %{reason: :timeout, request: request}} end
 
       {result, log} = with_log(fn -> Provider.deliver(message(), config(%{transport: transport})) end)
 
-      assert {:error, %{reason: :timeout}} = result
+      assert result == {:error, {:transport, :timeout}}
       assert_clean(result, log)
     end
 
-    test "a failing transport that answers a bare reason is returned as it is" do
-      assert {:error, :timeout} = Provider.deliver(message(), config(%{transport: fn _ -> {:error, :timeout} end}))
+    test "a transport error of another shape is unknown, a bare atom is itself" do
+      assert {:error, {:transport, :unknown}} = Provider.deliver(message(), config(%{transport: fn _ -> {:error, {:weird, @recipient}} end}))
+      assert {:error, {:transport, :timeout}} = Provider.deliver(message(), config(%{transport: fn _ -> {:error, :timeout} end}))
+    end
+
+    test "a recipient resolver's unexpected answer carries no value" do
+      result = Provider.deliver(message(), config(%{resolve_recipient: fn _ -> {:ok, 42} end}))
+      assert result == {:error, :invalid_resolve_recipient_result}
+
+      result = Provider.deliver(message(), config(%{resolve_recipient: fn _ -> {:error, "text with #{@recipient}"} end}))
+      assert result == {:error, :invalid_resolve_recipient_result}
+
+      assert {:error, :recipient_unresolved} = Provider.deliver(message(), config(%{resolve_recipient: fn _ -> {:error, :recipient_unresolved} end}))
     end
 
     test "a successful send logs nothing" do

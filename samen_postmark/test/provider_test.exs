@@ -79,7 +79,7 @@ defmodule SamenPostmark.ProviderTest do
           {:ok, %{status: 422, body: %{"ErrorCode" => 300, "Message" => "Invalid email request"}}}
         end)
 
-      assert {:error, {:postmark_error, 422, 300, "Invalid email request"}} = Provider.deliver(msg(), config)
+      assert {:error, {:postmark_error, 422, 300}} = Provider.deliver(msg(), config)
     end
 
     test "a transport-level failure (network) is surfaced, never {:ok, _}" do
@@ -88,7 +88,7 @@ defmodule SamenPostmark.ProviderTest do
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req -> {:error, :timeout} end)
 
-      assert {:error, :timeout} = Provider.deliver(msg(), config)
+      assert {:error, {:transport, :timeout}} = Provider.deliver(msg(), config)
     end
   end
 

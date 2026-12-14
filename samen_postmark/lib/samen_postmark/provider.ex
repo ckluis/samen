@@ -24,10 +24,11 @@ defmodule SamenPostmark.Provider do
   subject or no text body is `{:error, :no_content}` BEFORE the recipient is resolved
   and before any request is built: no placeholder text is ever mailed.
 
-  An error answer (a Postmark error, an unexpected answer, a transport failure) is
-  returned with the recipient address, the server token and the subject, text and HTML
-  bodies of the send replaced by `[redacted]` wherever they occur in it, so a caller that
-  logs the reason never writes them. The adapter itself logs nothing.
+  The error answers are an allowlist: a Postmark refusal is `{:error, {:postmark_error, status, error_code}}`
+  (integers), an answer that is not Postmark's shape `{:error, {:unexpected_response, status}}`, a transport failure
+  `{:error, {:transport, reason_atom}}`, a throttle `{:error, {:throttled, seconds}}`, a resolver that answers an
+  unexpected shape `{:error, :invalid_resolve_recipient_result}`. No provider message text, request, recipient or
+  token is in any returned term, and the adapter logs nothing.
 
   `verify_and_parse_event/3` and `parse_inbound/3` need NO such host glue (the
   vendor payload IS the input) and are FULLY implemented: Postmark's real
@@ -118,8 +119,8 @@ defmodule SamenPostmark.Provider do
       true ->
         case config.resolve_recipient.(message) do
           {:ok, to_email} when is_binary(to_email) -> do_deliver(message, to_email, config)
-          {:error, reason} -> {:error, reason}
-          other -> {:error, {:invalid_resolve_recipient_result, other}}
+          {:error, reason} when is_atom(reason) -> {:error, reason}
+          _other -> {:error, :invalid_resolve_recipient_result}
         end
     end
   end
@@ -182,7 +183,7 @@ defmodule SamenPostmark.Provider do
     body = build_request_body(to_email, config)
     request = %{server_token: Map.fetch!(config, :server_token), body: body}
 
-    transport.(request) |> handle_response() |> redact_error([to_email, config.server_token | content_secrets(config)])
+    transport.(request) |> handle_response()
   end
 
   defp build_request_body(to_email, config) do
@@ -200,32 +201,6 @@ defmodule SamenPostmark.Provider do
     if present?(config, :html_body), do: Map.put(body, "HtmlBody", config.html_body), else: body
   end
 
-  defp content_secrets(config), do: for(key <- [:subject, :text_body, :html_body], present?(config, key), do: Map.fetch!(config, key))
-
-  # An error answer never carries what the send holds: wherever the recipient, the token or a body occurs in the
-  # reason (a Postmark message that names the rejected address, an echoed request) it is replaced. A success is
-  # untouched. Longest first, so a secret that contains another is replaced whole.
-  defp redact_error({:error, reason}, secrets) do
-    secrets = secrets |> Enum.filter(&(is_binary(&1) and &1 != "")) |> Enum.sort_by(&(-byte_size(&1)))
-    {:error, redact(reason, secrets)}
-  end
-
-  defp redact_error(other, _secrets), do: other
-
-  defp redact(term, secrets) when is_binary(term) do
-    Enum.reduce(secrets, term, fn secret, acc -> String.replace(acc, secret, "[redacted]") end)
-  end
-
-  defp redact(%{__struct__: module} = struct, secrets) do
-    fields = struct |> Map.from_struct() |> redact(secrets)
-    struct(module, fields)
-  end
-
-  defp redact(map, secrets) when is_map(map), do: Map.new(map, fn {k, v} -> {k, redact(v, secrets)} end)
-  defp redact(list, secrets) when is_list(list), do: Enum.map(list, &redact(&1, secrets))
-  defp redact(tuple, secrets) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> redact(secrets) |> List.to_tuple()
-  defp redact(other, _secrets), do: other
-
   defp handle_response({:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => id}}})
        when is_binary(id) do
     {:ok, %{provider_message_id: id}}
@@ -241,15 +216,23 @@ defmodule SamenPostmark.Provider do
     Throttle.throttled(headers(response))
   end
 
-  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code, "Message" => msg}}}) do
-    {:error, {:postmark_error, status, code, msg}}
+  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code}}}) when is_integer(status) and is_integer(code) do
+    {:error, {:postmark_error, status, code}}
   end
 
-  defp handle_response({:ok, %{status: status, body: body}}) do
-    {:error, {:unexpected_response, status, body}}
+  defp handle_response({:ok, %{status: status}}) when is_integer(status) do
+    {:error, {:unexpected_response, status}}
   end
 
-  defp handle_response({:error, reason}), do: {:error, reason}
+  defp handle_response({:ok, _other}), do: {:error, {:unexpected_response, 0}}
+
+  # A transport failure is reported by its reason's atom only: the reason itself (an exception, a request) can hold
+  # the request.
+  defp handle_response({:error, reason}), do: {:error, {:transport, transport_reason(reason)}}
+
+  defp transport_reason(reason) when is_atom(reason), do: reason
+  defp transport_reason(%{reason: reason}) when is_atom(reason), do: reason
+  defp transport_reason(_reason), do: :unknown
 
   # A fake transport (the §7.2 injectable hook, used by every hermetic test) may omit
   # `:headers`; an absent header set is not an error, it just means the wait falls back

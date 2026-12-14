@@ -74,7 +74,7 @@ defmodule SamenPostmark.ThrottleTest do
     result =
       deliver({:ok, %{status: 500, body: %{"ErrorCode" => 10, "Message" => "server error"}}})
 
-    assert {:error, {:postmark_error, 500, 10, "server error"}} = result
+    assert {:error, {:postmark_error, 500, 10}} = result
     refute match?({:error, {:throttled, _}}, result)
   end
 
@@ -82,7 +82,7 @@ defmodule SamenPostmark.ThrottleTest do
     result =
       deliver({:ok, %{status: 422, body: %{"ErrorCode" => 300, "Message" => "invalid email"}}})
 
-    assert {:error, {:postmark_error, 422, 300, "invalid email"}} = result
+    assert {:error, {:postmark_error, 422, 300}} = result
   end
 
   test "T170 POSITIVE CONTROL: a 2xx still delivers" do
@@ -93,6 +93,6 @@ defmodule SamenPostmark.ThrottleTest do
   end
 
   test "T170 POSITIVE CONTROL: a transport-level failure is unchanged" do
-    assert {:error, :econnrefused} = deliver({:error, :econnrefused})
+    assert {:error, {:transport, :econnrefused}} = deliver({:error, :econnrefused})
   end
 end
