@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: the confirm code options the code page builds remove the identity of an account with a password
 diff --git a/samen_web/lib/samen/web/auth/confirm_code.ex b/samen_web/lib/samen/web/auth/confirm_code.ex
-index 796b0c20..b7dba374 100644
+index ee79dabd..69eb1e46 100644
 --- a/samen_web/lib/samen/web/auth/confirm_code.ex
 +++ b/samen_web/lib/samen/web/auth/confirm_code.ex
-@@ -127,7 +127,6 @@ defmodule Samen.Web.Auth.ConfirmCode do
-       credential: Mount.resource(mount, Credential),
+@@ -128,7 +128,6 @@ defmodule Samen.Web.Auth.ConfirmCode do
        auth_token: Mount.resource(mount, AuthToken),
        login_failure: Mount.resource(mount, LoginFailure),
+       user: Mount.resource(mount, User),
 -      user_identity: Mount.resource(mount, UserIdentity),
        session: Mount.resource(mount, Session),
        repo: mount.repo
