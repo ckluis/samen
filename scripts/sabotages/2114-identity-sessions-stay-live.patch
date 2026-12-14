@@ -8,10 +8,10 @@
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -424,7 +424,7 @@
-     digests = SessionRevoke.live_token_digests(mods.session, cid)
- 
-     with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
+@@ -434,7 +434,7 @@
+          # read after the identities are gone: a sign-in that held an identity row committed its session before the
+          # removal could proceed, so the notice names it as well as the revoke
+          digests = SessionRevoke.live_token_digests(mods.session, cid),
 -         :ok <- SessionRevoke.revoke_all(mods.session, cid),
 +         :ok <- SessionRevoke.revoke_all(mods.session, "00000000-0000-0000-0000-000000000000"),
           {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),

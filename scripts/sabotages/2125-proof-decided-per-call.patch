@@ -8,12 +8,12 @@
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -391,7 +391,7 @@
-     |> Ash.Query.lock(:for_update)
+@@ -394,7 +394,7 @@
+     |> Ash.Query.lock("FOR NO KEY UPDATE")
      |> Ash.read!(authorize?: false)
      |> case do
 -      [%{verified_at: nil} = credential] ->
 +      [%{verified_at: _} = credential] ->
-         credential
-         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-         |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
+         with :ok <- after_claim(mods) do
+           write_proof(credential)
+         end

@@ -10,11 +10,11 @@ diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/ide
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
 @@ -372,7 +372,7 @@
+         :changed ->
            factors? = Keyword.get(opts, :reset, false) or is_nil(credential.password_hash)
  
-           with :ok <- after_claim(mods),
--               {:ok, digests, retired} <- retire(mods, credential, factors?) do
-+               {:ok, digests, retired} <- {:ok, [], %{identities: 0, sessions: 0, pending: 0, factors: 0}} do
+-          with {:ok, digests, retired} <- retire(mods, credential, factors?) do
++          with {:ok, digests, retired} <- {:ok, [], %{identities: 0, sessions: 0, pending: 0, factors: 0}} do
              {:ok, %{credential: credential, changed?: true, digests: digests, retired: retired}}
            end
        end

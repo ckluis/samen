@@ -22,22 +22,20 @@
 diff --git a/samen_web/lib/samen/web/auth/confirm_live.ex b/samen_web/lib/samen/web/auth/confirm_live.ex
 --- a/samen_web/lib/samen/web/auth/confirm_live.ex
 +++ b/samen_web/lib/samen/web/auth/confirm_live.ex
-@@ -61,17 +61,9 @@
-     socket = Samen.Web.Live.assign_mount(socket, session)
-     mount = socket.assigns.samen_mount
+@@ -63,16 +63,8 @@
  
--    # The ONE mutating consume, on the dead render only, then redirect to the
--    # status flag (see moduledoc "Double-mount guard").
+     # The ONE mutating consume, on the dead render only, then redirect to the
+     # status flag (see moduledoc "Double-mount guard").
 -    flag =
 -      case Confirm.consume(token, mods(mount, socket)) do
 -        # an account with no password has no way to sign in once its identities are gone: the page says so
 -        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
 -        {:ok, _} -> "verified=1"
--        {:error, :invalid_token} -> "error=invalid_token"
+-        # a token that is not valid and any other refusal of the proof read alike: no crash page, no detail
+-        {:error, _reason} -> "error=invalid_token"
 -      end
 -
 -    {:ok, redirect(socket, to: "#{verify_action(mount, token)}?#{flag}")}
-+    # SABOTAGE (T126): double-mount guard removed — consume-and-render on every mount.
 +    result = Confirm.consume(token, mods(mount, socket))
 +    {:ok, assign(socket, verified?: match?({:ok, _}, result), no_sign_in?: false, error: nil)}
    end
