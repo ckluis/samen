@@ -54,7 +54,7 @@ echo "    PASSED"
 #     columns are treated as pre-existing (not flagged as all-new).
 echo "--- step 1b/18: schema.dict.json drift check"
 COMMITTED_DICT="$DEMO_DIR/schema.dict.json"
-FRESH_DICT="$(mktemp /tmp/samen_schema_dict_XXXXXX.json)"
+FRESH_DICT="$(mktemp "${TMPDIR:-/tmp}/samen_schema_dict.XXXXXX")"
 trap 'rm -f "$FRESH_DICT"' EXIT
 
 mix samen.catalog.dump --output "$FRESH_DICT"
