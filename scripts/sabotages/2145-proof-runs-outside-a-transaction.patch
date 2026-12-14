@@ -1,0 +1,19 @@
+# SABOTAGE: A proof runs outside a transaction.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
+# MUST_FAIL: a proof outside a transaction is refused
+diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 3c8b54b9..61175e3d 100644
+--- a/samen_core/lib/samen/identity/confirm.ex
++++ b/samen_core/lib/samen/identity/confirm.ex
+@@ -379,7 +379,7 @@ defmodule Samen.Identity.Confirm do
+     end
+   end
+ 
+-  defp require_transaction(mods), do: if(mods.repo.in_transaction?(), do: :ok, else: {:error, :not_in_transaction})
++  defp require_transaction(_mods), do: :ok
+ 
+   # The one decision: the credential row is read under `FOR NO KEY UPDATE` (the lock the write of `verified_at` needs
+   # anyway; unlike `FOR UPDATE` it does not make an insert of a session or token row that references the credential
