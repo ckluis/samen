@@ -118,10 +118,10 @@ defmodule SamenCore.MixProject do
       {:db_connection, "~> 2.9 and >= 2.10.3"},
       {:plug_crypto, "~> 2.0 and >= 2.2.1"},
       # Floors for four more packages every host locks through Ash, Ecto, Oban and Spark; each had releases with a published advisory
-      # (ecto below 3.14.3, decimal below 3.1.2, ymlr below 5.1.6, yaml_elixir below 2.13.0). `scripts/dep_audit` fails when a package that has an advisory
+      # (ecto below 3.14.3, decimal below 3.2.1, ymlr below 5.1.6, yaml_elixir below 2.13.0). `scripts/dep_audit` fails when a package that has an advisory
       # has no requirement that reaches its first fixed release.
       {:ecto, "~> 3.14 and >= 3.14.3"},
-      {:decimal, "~> 3.0 and >= 3.1.2"},
+      {:decimal, "~> 3.0 and >= 3.2.1"},
       {:ymlr, "~> 5.0 and >= 5.1.6"},
       {:yaml_elixir, "~> 2.12 and >= 2.13.0"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;

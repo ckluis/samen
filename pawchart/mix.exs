@@ -71,7 +71,7 @@ defmodule PawChart.MixProject do
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Bandit: the HTTP adapter behind PawChartWeb.Endpoint.
       {:bandit, "~> 1.14 and >= 1.14.1"},
-      {:hpax, "~> 1.0 and >= 1.0.4"},
+      {:hpax, "~> 1.0 and >= 1.1.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.4"},
       {:stream_data, "== 1.3.0"},
