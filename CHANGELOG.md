@@ -96,6 +96,13 @@ package changes. The floor is `>= 1.8.18` in `samen_web`, `samen_core`, `demo`, 
 templates (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
+### Changed: Ash 3.42.1
+
+Every lockfile moves `ash` from 3.40.1 to 3.42.1, the release the registry's advisories for Ash name as fixed, and `phoenix_live_view` moves from 1.2.16 to 1.2.17 for the same reason. Ash 3.42 needs Ecto 3.15, so `ecto` and
+`ecto_sql` move to 3.15.0 (`samen_core` pins `ecto_sql == 3.15.0`), and the packages that ride along (`plug`, `yaml_elixir`, `phoenix`, `websock`, `websock_adapter`, `bandit`) move to their current releases in the projects that lock them. The exact Ash pin is
+`== 3.42.1` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates, and the `phoenix_live_view` floor is `>= 1.2.17` (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen updates its
+own Ash pin and floor with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Security: phoenix_live_view 1.2.16
 
 Every lockfile that locks `phoenix_live_view` moves it from 1.2.15 to 1.2.16, the release that carries the fix for EEF-CVE-2026-144442. No other
