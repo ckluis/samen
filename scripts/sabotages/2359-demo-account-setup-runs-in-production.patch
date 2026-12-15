@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/auth/account_create_test.exs
 # MUST_FAIL: setup acts in development only
 diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
-index 3f7cd81d..f2de9ed9 100644
+index 4849ba43..da95b937 100644
 --- a/samen_core/lib/samen/identity/account_command.ex
 +++ b/samen_core/lib/samen/identity/account_command.ex
-@@ -92,7 +92,7 @@ defmodule Samen.Identity.AccountCommand do
+@@ -132,7 +132,7 @@ defmodule Samen.Identity.AccountCommand do
      case OptionParser.parse(argv, strict: switches) do
        {parsed, [], []} ->
          cond do
--          parsed[:setup] && not dev? ->
+-          parsed[:setup] && env != :dev ->
 +          parsed[:setup] && false ->
              io.out.("demo account: not created (it is created by `mix setup` in development only)")
              0

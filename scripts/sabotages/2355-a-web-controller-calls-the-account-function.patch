@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/account_create_reach_test.exs
-# MUST_FAIL: no web, API, MCP or automation source calls the account-creating commands
+# MUST_FAIL: no web, API, MCP or automation source uses the account-creating and password-setting names
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
 index 9fc5b4b4..8fd723d9 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
