@@ -1,0 +1,19 @@
+# SABOTAGE: the route table links each surface at its default path instead of the path its route has
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/no_dead_links_test.exs
+# MUST_FAIL: linked where it really is
+diff --git a/samen_web/lib/samen/ui/routes.ex b/samen_web/lib/samen/ui/routes.ex
+index 3d40eadd..078e5d9c 100644
+--- a/samen_web/lib/samen/ui/routes.ex
++++ b/samen_web/lib/samen/ui/routes.ex
+@@ -83,7 +83,7 @@ defmodule Samen.UI.Routes do
+ 
+     surfaces =
+       for {key, label, module, nav?} <- @surfaces, {^module, path} <- [List.keyfind(gets, module, 0)] do
+-        %{key: key, label: label, path: path, nav?: nav?}
++        %{key: key, label: label, path: "/" <> Atom.to_string(key), nav?: nav?}
+       end
+ 
+     logout =

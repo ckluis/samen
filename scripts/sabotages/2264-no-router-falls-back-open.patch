@@ -1,0 +1,19 @@
+# SABOTAGE: a render with no router falls back to /logout instead of rendering no form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/no_dead_links_test.exs
+# MUST_FAIL: fails closed
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 54d7f301..7d4f8e49 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -393,7 +393,7 @@ defmodule Samen.UI.Nav do
+   def logout_path(mount_or_router) do
+     case table(mount_or_router) do
+       %{logout: path} -> path
+-      nil -> nil
++      nil -> "/logout"
+     end
+   end
+ 
