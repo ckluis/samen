@@ -5,15 +5,47 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the HomeLive menu URL-encodes the org id once
 diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
-index e1c9ebdc..efd945fb 100644
+index e1c9ebdc..7f42b1eb 100644
 --- a/samen_core/priv/templates/home_live_ex.eex
 +++ b/samen_core/priv/templates/home_live_ex.eex
-@@ -29,7 +29,7 @@ defmodule <%= module %>Web.HomeLive do
-     # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
-     # It is the organisation the person is signed in for (`?org=` only selects among their own).
+@@ -6,7 +6,7 @@ defmodule <%= module %>Web.HomeLive do
+   (`Samen.UI.app_shell`/`sidebar`/`module_nav`/`nav_group`/`nav_item`) — so a builder SEES
+   the mounted surfaces as a menu, not an orphaned route. The inherited groups come from the
+   framework `module_nav/1`, CONSTRAINED to the surfaces THIS router actually mounts: the page asks its own
+-  router (`Samen.UI.mounted_surfaces/1`), so the nav never links a page the routes do not serve (that would
++  router (`Samen.UI.Routes`), so the nav never links a page the routes do not serve (that would
+   raise `Phoenix.Router.NoRouteError` on the first click). The `--modules` end-user surfaces are the
+   `:extra` "Product" group. The sidebar footer names who is signed in and has the Sign out button
+   (`Samen.UI.account_footer/1`), resolved through the same seams as every framework page (`:authn`, `:identity_namespace`).
+@@ -26,10 +26,10 @@ defmodule <%= module %>Web.HomeLive do
+       |> assign(:samen_tenant_principal, Samen.Web.CurrentOrg.principal_id(mount, session))
+       |> Samen.Web.Live.assign_mount(Map.put(session, "samen_mount", Samen.Web.Mount.to_session(mount)))
+ 
+-    # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
+-    # It is the organisation the person is signed in for (`?org=` only selects among their own).
++    # `org_id` is the organisation the person is signed in for (`?org=` only selects among their own): the value the footer's
++    # account hook resolves with and the footer compares. `org_q` is the same value URL-encoded once, for the nav hrefs.
      org_id = Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)
 -    {:ok, assign(socket, org_id: URI.encode_www_form(org_id || ""), raw_org_id: org_id)}
-+    {:ok, assign(socket, org_id: org_id || "", raw_org_id: org_id)}
++    {:ok, assign(socket, org_id: org_id, org_q: org_id || "")}
    end
  
    @impl Phoenix.LiveView
+@@ -38,7 +38,7 @@ defmodule <%= module %>Web.HomeLive do
+     <.app_shell>
+       <:sidebar>
+         <.sidebar title="<%= module %>" subtitle="Samen vertical">
+-          <.module_nav org_id={@org_id} active={nil} surfaces={mounted_surfaces(@samen_mount)}>
++          <.module_nav mount={@samen_mount} org_id={@org_q} active={nil}>
+             <:extra>
+               <.nav_group label="Product">
+ <%= menu_nav_items %>
+@@ -47,7 +47,7 @@ defmodule <%= module %>Web.HomeLive do
+           </.module_nav>
+ 
+           <:footer>
+-            <.account_footer mount={@samen_mount} org_id={@raw_org_id} initials="S" />
++            <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
+           </:footer>
+         </.sidebar>
+       </:sidebar>

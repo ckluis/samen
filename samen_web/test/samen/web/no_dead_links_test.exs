@@ -16,6 +16,7 @@ defmodule Samen.Web.NoDeadLinksTest do
   use Samen.WebTest.DataCase, async: false
 
   import Phoenix.ConnTest, except: [dispatch: 4, dispatch: 5]
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Samen.Identity.Register
   alias Samen.Web.Mount
@@ -77,12 +78,12 @@ defmodule Samen.Web.NoDeadLinksTest do
     Map.put(result, :email, attrs.email)
   end
 
-  defp signed_in(endpoint, account) do
+  defp signed_in(endpoint, account, prefix \\ "") do
     conn =
       build_conn()
-      |> dispatch(endpoint, :post, "/login", %{"login" => %{"email" => account.email, "password" => @password}})
+      |> dispatch(endpoint, :post, prefix <> "/login", %{"login" => %{"email" => account.email, "password" => @password}})
 
-    assert redirected_to(conn) == "/home"
+    assert redirected_to(conn) == prefix <> "/home"
     recycle(conn)
   end
 
@@ -162,27 +163,26 @@ defmodule Samen.Web.NoDeadLinksTest do
     end
   end
 
-  # What a fetched link answered: a 200 page, a redirect whose target answers (followed once), or a failure.
-  defp fetch(conn, endpoint, r, path) do
+  # What a fetched link answered: a 200 page, a redirect chain whose every hop is checked (up to `@max_hops`), or a failure.
+  @max_hops 3
+
+  defp fetch(conn, endpoint, r, path), do: follow(fn target -> dispatch(conn, endpoint, :get, target) end, r, path, 0)
+
+  defp follow(_get, %{status: 200} = r, _path, 0), do: {:page, r.resp_body}
+  defp follow(_get, %{status: 200}, _path, _hops), do: :redirect_ok
+
+  defp follow(get, %{status: status} = r, path, hops) when status in [301, 302, 303] do
+    target = r.resp_headers |> List.keyfind("location", 0) |> elem(1)
+
     cond do
-      r.status == 200 ->
-        {:page, r.resp_body}
-
-      r.status in [301, 302, 303] ->
-        target = hd(Plug.Conn.get_resp_header(r, "location"))
-
-        cond do
-          String.starts_with?(target, "/login") -> {:failure, "GET #{path} -> redirect to the sign-in page (#{target})"}
-          not String.starts_with?(target, "/") -> {:failure, "GET #{path} -> redirect off site (#{target})"}
-          true ->
-            t = dispatch(conn, endpoint, :get, target)
-            if t.status in [200, 301, 302, 303], do: :redirect_ok, else: {:failure, "GET #{path} -> redirect to #{target} -> #{t.status}"}
-        end
-
-      true ->
-        {:failure, "GET #{path} -> #{r.status}"}
+      hops >= @max_hops -> {:failure, "GET #{path} -> redirect loop (more than #{@max_hops} hops, last to #{target})"}
+      String.ends_with?(URI.parse(target).path || "", "/login") -> {:failure, "GET #{path} -> redirect to the sign-in page (#{target})"}
+      not String.starts_with?(target, "/") -> {:failure, "GET #{path} -> redirect off site (#{target})"}
+      true -> follow(get, get.(target), path, hops + 1)
     end
   end
+
+  defp follow(_get, r, path, hops), do: {:failure, "GET #{path} -> #{r.status}#{if hops > 0, do: " (after #{hops} redirect hop(s))"}"}
 
   # `Phoenix.ConnTest.get/post` need the module attribute `@endpoint`; the two endpoints are chosen per call here.
   defp dispatch(conn, endpoint, verb, path, params \\ nil) do
@@ -296,6 +296,137 @@ defmodule Samen.Web.NoDeadLinksTest do
       end
 
       assert live_page(conn, endpoint, "/billing?org=#{account.org.id}").resp_body =~ ~s(role="search")
+    end
+  end
+
+  # -- 3. the route table ---------------------------------------------------------------
+
+  @bare Samen.WebTest.BareRouter
+
+  describe "a redirect chain in the crawl" do
+    defp redirect_to(target), do: %{status: 302, resp_headers: [{"location", target}]}
+    defp page_200, do: %{status: 200, resp_body: "<html></html>", resp_headers: []}
+
+    test "is followed hop by hop: every hop is checked, a sign-in hop, a dead hop and a loop fail" do
+      # two hops to a page: fine
+      chain = fn
+        "/b" -> redirect_to("/c")
+        "/c" -> page_200()
+      end
+
+      assert :redirect_ok = follow(chain, redirect_to("/b"), "/a", 0)
+
+      # a hop that lands on sign-in
+      assert {:failure, msg} = follow(fn "/b" -> redirect_to("/login?x=1") end, redirect_to("/b"), "/a", 0)
+      assert msg =~ "sign-in page"
+
+      # a hop that is dead
+      assert {:failure, msg} = follow(fn "/b" -> %{status: 404, resp_headers: []} end, redirect_to("/b"), "/a", 0)
+      assert msg =~ "404" and msg =~ "hop"
+
+      # more than three hops
+      forever = fn _ -> redirect_to("/b") end
+      assert {:failure, msg} = follow(forever, redirect_to("/b"), "/a", 0)
+      assert msg =~ "redirect loop"
+    end
+  end
+
+  describe "the route table (Samen.UI.Routes)" do
+    test "an app that mounts its surfaces under /app/... is linked where it really is, the crawl reaches it, the form posts to its sign-out route" do
+      account = onboarded!()
+      endpoint = Samen.WebTest.AccountFooterPrefixEndpoint
+      router = Samen.WebTest.AccountFooterPrefixRouter
+      conn = signed_in(endpoint, account, "/app")
+
+      assert Samen.UI.Routes.path(Samen.UI.Routes.for(router), :billing) == "/app/billing"
+      assert Samen.UI.Routes.for(router).logout == "/app/out"
+
+      home = live_page(conn, endpoint, "/app/home") |> Map.fetch!(:resp_body)
+      hrefs = hrefs_of(home)
+      assert "/app/billing" in hrefs and "/app/inbox" in hrefs
+      refute "/billing" in hrefs or "/notifications" in hrefs
+
+      page = live_page(conn, endpoint, "/app/billing?org=#{account.org.id}") |> Map.fetch!(:resp_body)
+      hrefs = hrefs_of(page)
+      assert "/app/billing/invoices" in hrefs and "/app/inbox" in hrefs
+      refute Enum.any?(hrefs, &(&1 in ["/billing/invoices", "/notifications"]))
+      assert page =~ ~s(action="/app/out")
+
+      {pages, _found, failures} = crawl(conn, endpoint, router, ["/app/home", "/app/onboarding?org=#{account.org.id}"])
+      assert failures == [], Enum.join(failures, "\n")
+      assert Enum.any?(pages, &String.starts_with?(&1, "/app/billing/invoices?"))
+    end
+
+    test "a router with no session delete route gives no sign-out form (the footer still says who is signed in)" do
+      mount = Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo, labels: %{__principal__: "someone", __router__: @bare})
+
+      assert Samen.UI.Nav.logout_path(mount) == nil
+      assert Samen.UI.Nav.surface_links(mount, "org") == []
+      html = render_component(&Samen.UI.account_footer/1, mount: mount, org_id: "org")
+      assert html =~ "Signed in"
+      refute html =~ "sign-out-form"
+      refute html =~ "<form"
+    end
+
+    test "a render with no router at all fails closed: no groups, no search box, no links, no form" do
+      mount = Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo, labels: %{__principal__: "someone"})
+
+      assert Samen.UI.Nav.mounted_surfaces(mount) == []
+      assert Samen.UI.Nav.surface_links(mount, "org") == []
+      assert Samen.UI.Nav.logout_path(mount) == nil
+      assert Samen.UI.Nav.logout_path(nil) == nil
+
+      nav = render_component(&Samen.UI.module_nav/1, mount: mount, org_id: "org")
+      refute nav =~ ~s(class="grp")
+      refute nav =~ "href="
+
+      refute render_component(&Samen.UI.sign_out_form/1, mount: mount) =~ "<form"
+      refute render_component(&Samen.UI.account_footer/1, mount: mount, org_id: "org") =~ "<form"
+    end
+
+    test "the table is built once per router, however many renders ask, and rebuilt when the router's code changed" do
+      router = Samen.WebTest.AccountFooterSubsetRouter
+      key = {Samen.UI.Routes, router}
+      :persistent_term.erase(key)
+
+      {builds, _} =
+        builds(fn ->
+          for _ <- 1..3 do
+            Samen.UI.Nav.logout_path(router)
+            Samen.UI.Nav.surface_links(router, "o")
+            Samen.UI.Nav.mounted_surfaces(router)
+          end
+        end)
+
+      assert builds == 1
+
+      # a table kept for other code of the same router module is rebuilt
+      {_md5, table} = :persistent_term.get(key)
+      :persistent_term.put(key, {"another-build", table})
+      {rebuilds, _} = builds(fn -> Samen.UI.Routes.for(router) end)
+      assert rebuilds == 1
+      assert {_, ^table} = :persistent_term.get(key)
+    end
+  end
+
+  defp builds(fun) do
+    id = {:routes_build, make_ref()}
+    me = self()
+    :telemetry.attach(id, [:samen, :ui, :routes, :build], fn _e, _m, _meta, _ -> send(me, :routes_build) end, nil)
+
+    try do
+      result = fun.()
+      {count_builds(0), result}
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp count_builds(n) do
+    receive do
+      :routes_build -> count_builds(n + 1)
+    after
+      0 -> n
     end
   end
 end

@@ -29,6 +29,7 @@ defmodule Samen.Web.AccountFooterTest do
 
   @endpoint Samen.WebTest.AccountFooterEndpoint
   @password "correct horse battery staple"
+  @router Samen.WebTest.AccountFooterRouter
 
   setup do
     prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
@@ -105,6 +106,8 @@ defmodule Samen.Web.AccountFooterTest do
   defp page(conn, path, org_id), do: conn |> get("#{path}?org=#{org_id}")
 
   # The Sign out form of a page: its action and the hidden fields it posts.
+  defp sidebar?(html), do: String.contains?(html, ~s(id="samen-nav")) or String.contains?(html, ~s(class="side-min"))
+
   defp sign_out_form(html) do
     case Regex.run(~r/<form[^>]*id="sign-out-form"[^>]*>(.*?)<\/form>/s, html) do
       [tag, inner] ->
@@ -118,36 +121,76 @@ defmodule Samen.Web.AccountFooterTest do
     end
   end
 
-  # Pre-actor pages, which carry a one-time token and no sidebar.
-  @not_walked ~w(/verify/:token /reset/:token /invite/:token)
+  # THE THREE LISTS OF THE WALK. Every GET LiveView route of the router is in exactly one of them, by name; a page that
+  # moves between lists, appears or disappears fails the test.
+  #
+  # 1. pages with a sidebar: each must carry the Sign out form (and runs the footer's account read).
+  @sidebar_pages ["/crm/companies", "/crm/contacts", "/crm/gallery", "/crm/pipeline", "/crm/calendar", "/crm/dashboard", "/crm/mailbox", "/crm/sequences", "/billing", "/billing/invoices", "/billing/dunning", "/billing/plans", "/billing/usage", "/billing/settings", "/support", "/support/kb", "/marketing/campaigns", "/marketing/segments", "/marketing/leads", "/work", "/work/projects", "/work/timeline", "/work/tree", "/notifications", "/notifications/settings", "/files", "/flags", "/search", "/automation", "/settings", "/settings/profile", "/settings/api-keys", "/settings/security", "/settings/invitations", "/settings/reveal-approvals", "/settings/replays", "/ai", "/ai/search", "/ai/crm", "/ai/analytics", "/ai/support", "/ai/agents", "/chat", "/menu"]
 
-  # The router's GET LiveView routes: `{walked, not_walked}`: `walked` is `[{route_path, url_path, view}]`, a path
-  # parameter filled with a fresh id (or `company` for the csv resource: a page for a record that does not exist still
-  # renders its sidebar, with its not-found state); `not_walked` the pre-actor token pages, named in `@not_walked`.
-  defp live_routes(router) do
-    routes =
-      for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(router),
-          uniq: true,
-          do: {path, view}
+  # 2. pages that answer 200 WITHOUT a sidebar, with the reason each is not expected to have a footer.
+  @pre_actor "a pre-actor page: nobody is signed in on it"
+  @own_form "no sidebar: the page carries its own Sign out form and reads the person itself (`assign_mount(..., account: false)`)"
 
-    {skipped, walked} = Enum.split_with(routes, fn {path, _} -> path in @not_walked end)
+  @no_sidebar_pages %{
+    "/signup" => @pre_actor,
+    "/reset" => @pre_actor,
+    "/login" => @pre_actor,
+    "/2fa" => @pre_actor,
+    "/onboarding" => @own_form,
+    "/home" => @own_form,
+    "/settings/security/2fa" => "the two-factor enrolment page is one plain card, with no sidebar",
+    "/analytics" => "the own-organisation analytics page is one plain page, with no sidebar"
+  }
 
-    walked =
-      for {path, view} <- walked do
-        url = Regex.replace(~r/:resource/, path, "company") |> then(&Regex.replace(~r/:\w+/, &1, Ecto.UUID.generate()))
-        {path, url, view}
-      end
+  # 3. routes not walked, with the reason. The operator console is not mounted in this router (covered by the operator
+  # sign-in unit), so it is in no list at all.
+  @record_reason "the path names a record or a resource and no one-line factory seeds one: a made-up id would render the not-found state, not the page"
+  @token_reason "a one-time token page of a person who is not signed in (pre-actor, no sidebar)"
 
-    {walked, Enum.map(skipped, &elem(&1, 0))}
+  @not_walked %{
+    "/verify/:token" => @token_reason,
+    "/reset/:token" => @token_reason,
+    "/invite/:token" => @token_reason,
+    "/verify/code" => "pre-actor: it redirects anyone who has no sign-up marker",
+    "/crm/companies/:id" => @record_reason,
+    "/crm/contacts/:id" => @record_reason,
+    "/support/tickets/:id" => @record_reason,
+    "/marketing/campaigns/:id" => @record_reason,
+    "/work/tasks/:id" => @record_reason,
+    "/files/:id" => @record_reason,
+    "/settings/replays/:id" => @record_reason,
+    "/ai/agents/:id" => @record_reason,
+    "/chat/:id" => @record_reason,
+    "/csv/import/:resource" => @record_reason
+  }
+
+  defp walk_routes(router) do
+    for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(router),
+        uniq: true,
+        do: {path, view}
   end
 
-  # Pages of the router that a person does not reach from a sidebar of a framework page and that carry no footer by
-  # decision: the operator console (its sign-in is the operator unit) and the development UI-kit page.
-  defp allowlisted?(view) do
-    name = inspect(view)
-    String.starts_with?(name, "Samen.Web.Operator.") or name == "Samen.Web.UiKitLive"
+  # Capture the account reads (`[:samen, :web, :account, :load]`) of this process while `fun` runs: their number.
+  defp account_loads(fun) do
+    id = {:account_loads, make_ref()}
+    me = self()
+    :telemetry.attach(id, [:samen, :web, :account, :load], fn _e, _m, _meta, _ -> send(me, :account_load) end, nil)
+
+    try do
+      result = fun.()
+      {drain_loads(0), result}
+    after
+      :telemetry.detach(id)
+    end
   end
 
+  defp drain_loads(n) do
+    receive do
+      :account_load -> drain_loads(n + 1)
+    after
+      0 -> n
+    end
+  end
 
   # -- 1. the form is on every signed-in page ------------------------------------------
 
@@ -156,47 +199,44 @@ defmodule Samen.Web.AccountFooterTest do
       owner = onboarded!("Ada", "Lovelace")
       conn = signed_in(owner)
 
-      {walked, not_walked} = live_routes(Samen.WebTest.AccountFooterRouter)
+      routes = walk_routes(Samen.WebTest.AccountFooterRouter)
+      {skipped, walked} = Enum.split_with(routes, fn {path, _} -> Map.has_key?(@not_walked, path) end)
 
       results =
-        for {path, url, view} <- walked do
-          r = page(conn, url, owner.org.id)
-          {path, view, r.status, r.resp_body}
+        for {path, view} <- walked do
+          {loads, r} = account_loads(fn -> page(conn, path, owner.org.id) end)
+          {path, view, r.status, r.resp_body, loads}
         end
 
-      # a page that answers neither 200 nor a redirect FAILS the test; it is never skipped
-      bad = for {path, _v, status, _} <- results, status not in [200, 301, 302, 303], do: {path, status}
-      assert bad == [], "pages that answered neither 200 nor a redirect: #{inspect(bad)}"
+      bad = for {path, _v, status, _, _} <- results, status != 200, do: {path, status}
+      assert bad == [], "pages that answered something else than 200 (list them in @not_walked, with a reason): #{inspect(bad)}"
 
-      redirected = for {path, _v, status, _} <- results, status in [301, 302, 303], do: path
-      # `/verify/code` is a pre-actor page (it needs the sign-up marker of a browser that just signed up): its redirect is
-      # its answer to anyone else. Any other redirect fails here.
-      assert redirected -- ["/verify/code"] == [], "pages that redirected (follow them into the walk or explain them): #{inspect(redirected)}"
+      with_sidebar = for {path, _v, 200, html, _} <- results, sidebar?(html), do: path
+      without = for {path, _v, 200, html, _} <- results, not sidebar?(html), do: path
 
-      sidebar_pages =
-        for {path, view, 200, html} <- results,
-            String.contains?(html, ~s(id="samen-nav")) or String.contains?(html, ~s(class="side-min")),
-            do: {path, view, html}
+      assert Enum.sort(with_sidebar) == Enum.sort(@sidebar_pages),
+             "pages with a sidebar changed: new #{inspect(with_sidebar -- @sidebar_pages)}, gone #{inspect(@sidebar_pages -- with_sidebar)}"
 
-      # an allowlist, each entry with its reason: the operator console's sign-in is a later unit; the UI kit page is a
-      # development page. Anything else with a sidebar and no sign-out form fails.
-      {allowed, checked} = Enum.split_with(sidebar_pages, fn {_p, view, _h} -> allowlisted?(view) end)
+      assert Enum.sort(without) == Enum.sort(Map.keys(@no_sidebar_pages)),
+             "pages without a sidebar changed: new #{inspect(without -- Map.keys(@no_sidebar_pages))}, gone #{inspect(Map.keys(@no_sidebar_pages) -- without)}"
 
-      for {path, _view, html} <- checked do
+      assert Enum.sort(Enum.map(skipped, &elem(&1, 0))) == Enum.sort(Map.keys(@not_walked)),
+             "routes not walked changed: #{inspect(Enum.map(skipped, &elem(&1, 0)))}"
+
+      for {path, _view, 200, html, loads} <- results, path in @sidebar_pages do
         form = sign_out_form(html) || flunk("#{path} renders a sidebar and no Sign out form")
         assert form.method == "post", "#{path}: the Sign out form is a #{inspect(form.method)}"
         assert form.action == "/logout", "#{path}: the Sign out form posts to #{inspect(form.action)}"
         assert is_binary(form.token) and form.token != "", "#{path}: the Sign out form carries no CSRF token"
         assert form.text =~ "Sign out"
+        assert loads >= 1, "#{path}: shows the footer but resolved no account"
       end
 
-      # measured when this test was written: 62 walked pages, 53 with a sidebar; the floors sit just under
-      assert length(walked) >= 60, "the router walk found only #{length(walked)} pages"
-      assert length(checked) >= 51, "only #{length(checked)} sidebar pages were checked"
-      assert allowed == []
+      # a page with no footer runs no account read
+      for {path, _v, 200, _html, loads} <- results, path in Map.keys(@no_sidebar_pages) do
+        assert loads == 0, "#{path} shows no account footer but ran #{loads} account read(s)"
+      end
 
-      # the only pages not walked are the pre-actor token pages; a new one shows up here instead of being forgotten
-      assert Enum.sort(not_walked) == Enum.sort(@not_walked), "pages with a path parameter changed: #{inspect(not_walked -- @not_walked)} / #{inspect(@not_walked -- not_walked)}"
     end
 
     test "is on the home page and on the setup wizard, which have no sidebar" do
@@ -303,7 +343,7 @@ defmodule Samen.Web.AccountFooterTest do
 
   # The mount a page carries after `Samen.Web.Live`'s hook resolved the account, and the facts it resolved.
   defp footer_for(plane, account) do
-    labels = %{identity_namespace: Op, __principal__: account.credential.id}
+    labels = %{identity_namespace: Op, __principal__: account.credential.id, __router__: @router}
 
     mount =
       case plane do
@@ -331,6 +371,9 @@ defmodule Samen.Web.AccountFooterTest do
 
   # -- 4. the name is a vault-routed field ---------------------------------------------
 
+  # NOTE on the operator-WITH-grant case (`Samen.MaskingCase`'s `grant:` option): the footer cannot take a grant, because its
+  # name is read through `Settings.Reads.get_user_result/3`, which has no grant parameter to inject; the grant path is proven
+  # by the surfaces that resolve through `Samen.Api.PiiResolution` with `grant:`.
   describe "masking (the name is vault-routed)" do
     setup do
       account = onboarded!("Ada", "Lovelace")
@@ -402,7 +445,7 @@ defmodule Samen.Web.AccountFooterTest do
 
       mount =
         Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo,
-          labels: %{identity_namespace: Op, __principal__: ada.credential.id}
+          labels: %{identity_namespace: Op, __principal__: ada.credential.id, __router__: @router}
         )
 
       socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, samen_mount: mount}}
@@ -430,11 +473,110 @@ defmodule Samen.Web.AccountFooterTest do
     end
 
     test "a person whose account cannot be resolved still gets \"Signed in\" and the Sign out button" do
-      mount = Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo, labels: %{__principal__: "not-a-credential", identity_namespace: Op})
+      mount = Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo, labels: %{__principal__: "not-a-credential", identity_namespace: Op, __router__: @router})
       socket = Samen.Web.Live.load_account(%Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, samen_mount: mount}}, Ecto.UUID.generate())
       html = render_component(&Samen.UI.account_footer/1, mount: socket.assigns.samen_mount, org_id: Ecto.UUID.generate())
       assert html =~ "Signed in"
       assert html =~ "sign-out-form"
+    end
+  end
+
+  # -- 7. renders read nothing; the hook is safe; the generated menu --------------------
+
+  describe "the footer's renders" do
+    test "run no query: a page's dead render and its re-renders only show what the hook resolved" do
+      ada = onboarded!("Ada", "Lovelace")
+
+      mount =
+        Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo,
+          labels: %{identity_namespace: Op, __principal__: ada.credential.id, __router__: @router}
+        )
+
+      socket = Samen.Web.Live.load_account(%Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, samen_mount: mount}}, ada.org.id)
+      resolved = socket.assigns.samen_mount
+
+      {queries, htmls} =
+        counted(fn ->
+          for _ <- 1..3, do: render_component(&Samen.UI.account_footer/1, mount: resolved, org_id: ada.org.id)
+        end)
+
+      assert queries == 0
+      assert Enum.all?(htmls, &(&1 =~ "Ada Lovelace"))
+    end
+  end
+
+  describe "the account hook" do
+    defp routed_socket(extra) do
+      struct(%Phoenix.LiveView.Socket{assigns: %{__changed__: %{}}, router: @router, private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}, live_temp: %{}}}, extra)
+    end
+
+    defp session_of(mount), do: %{"samen_mount" => Mount.to_session(mount)}
+
+    defp account_hook?(socket) do
+      socket.private
+      |> Map.get(:lifecycle, %{})
+      |> Map.get(:handle_params, [])
+      |> Enum.any?(&(&1.id == :samen_account_footer))
+    end
+
+    setup do
+      %{mount: Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo, labels: %{identity_namespace: Op})}
+    end
+
+    test "is attached to a routed page", %{mount: mount} do
+      assert routed_socket(%{}) |> Samen.Web.Live.assign_mount(session_of(mount)) |> account_hook?()
+    end
+
+    test "is not attached to a nested child LiveView, which mounts all the same", %{mount: mount} do
+      child = routed_socket(parent_pid: self()) |> Samen.Web.Live.assign_mount(session_of(mount))
+      refute account_hook?(child)
+      assert %Mount{} = child.assigns.samen_mount
+    end
+
+    test "is not attached to a page that opts out (it shows no account footer, or reads the account itself)", %{mount: mount} do
+      refute routed_socket(%{}) |> Samen.Web.Live.assign_mount(session_of(mount), account: false) |> account_hook?()
+    end
+
+    test "is not attached with no router (no handle_params stage)", %{mount: mount} do
+      refute %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}}, private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}, live_temp: %{}}} |> Samen.Web.Live.assign_mount(session_of(mount)) |> account_hook?()
+    end
+
+    test "the router and the account cannot be set from a session", %{mount: mount} do
+      forged = update_in(session_of(mount), ["samen_mount", "labels"], &Map.merge(&1 || %{}, %{"__router__" => Samen.WebTest.AccountFooterRouter, "__account__" => {"x", %{name: "Mallory"}}}))
+      rebuilt = Mount.from_session(forged["samen_mount"])
+      refute Map.has_key?(rebuilt.labels, :__router__)
+      refute Map.has_key?(rebuilt.labels, :__account__)
+
+      # ...and a routed page's own router is the one `assign_mount/2` stashes, whatever the session said
+      socket = routed_socket(%{}) |> Samen.Web.Live.assign_mount(forged)
+      assert Mount.label(socket.assigns.samen_mount, :__router__, nil) == @router
+      refute Mount.label(socket.assigns.samen_mount, :__account__, nil)
+    end
+  end
+
+  describe "the labels an earlier version read" do
+    test "`surfaces:` and `logout_path:` in a host's labels are ignored: the router decides" do
+      mount =
+        Mount.new(:billing, Samen.WebTest.Billing, Samen.WebTest.Repo,
+          labels: %{__principal__: "someone", __router__: @router, surfaces: [:crm], logout_path: "/elsewhere"}
+        )
+
+      assert Samen.UI.Nav.logout_path(mount) == "/logout"
+      assert :billing in Samen.UI.Nav.mounted_surfaces(mount)
+      assert length(Samen.UI.Nav.mounted_surfaces(mount)) == 8
+    end
+  end
+
+  describe "the generated /menu page" do
+    test "renders with the footer for the organisation it resolved: the person, the role and the organisation, and the Sign out form" do
+      ada = onboarded!("Ada", "Lovelace")
+      html = signed_in(ada) |> get("/menu") |> html_response(200)
+
+      text = footer_text(html)
+      assert text =~ "Ada Lovelace" and text =~ "owner" and text =~ ada.org_name
+      assert %{action: "/logout", method: "post"} = sign_out_form(html)
+      # the organisation the hook resolved with is the one the footer compares and the nav carries
+      assert html =~ ~s(href="/files?org=#{ada.org.id}")
     end
   end
 

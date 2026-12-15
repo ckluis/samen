@@ -120,13 +120,21 @@ defmodule Samen.UI.Nav do
   """
   attr :org_id, :string, default: nil
   attr :active, :atom, default: nil
-  attr :crm_path, :string, default: "/crm"
-  attr :billing_path, :string, default: "/billing"
-  attr :support_path, :string, default: "/support"
-  attr :marketing_path, :string, default: "/marketing"
-  attr :notifications_path, :string, default: "/notifications"
-  attr :settings_path, :string, default: "/settings"
-  attr :automation_path, :string, default: "/automation"
+  attr :mount, :any,
+    default: nil,
+    doc: """
+    The page's mount. With it, the groups and the paths come from the page's router (`Samen.UI.Routes`): only the surfaces
+    it mounts are rendered, each linked at its route's real path, and a mount with no router renders no groups. An explicit
+    `surfaces` or `*_path` still wins.
+    """
+
+  attr :crm_path, :string, default: nil
+  attr :billing_path, :string, default: nil
+  attr :support_path, :string, default: nil
+  attr :marketing_path, :string, default: nil
+  attr :notifications_path, :string, default: nil
+  attr :settings_path, :string, default: nil
+  attr :automation_path, :string, default: nil
 
   attr :notifications_unread, :any,
     default: nil,
@@ -150,6 +158,8 @@ defmodule Samen.UI.Nav do
   slot :extra
 
   def module_nav(assigns) do
+    assigns = resolve_nav(assigns)
+
     ~H"""
     {render_slot(@extra)}
 
@@ -297,6 +307,32 @@ defmodule Samen.UI.Nav do
   # `Phoenix.Router.NoRouteError`). `:all` (the default, a full vertical mounting every group,
   # and every pre-existing caller) renders everything unchanged; a LIST renders only its
   # members. Correct for ANY subset with no per-app fork.
+  # Fill the paths and the surface list from the page's router when a mount was given; the old defaults otherwise.
+  defp resolve_nav(assigns) do
+    table = assigns.mount && table(assigns.mount)
+    from = fn key, strip, default -> (table && Samen.UI.Routes.path(table, key) |> strip_suffix(strip)) || default end
+
+    surfaces =
+      cond do
+        assigns.surfaces != :all -> assigns.surfaces
+        assigns.mount == nil -> :all
+        true -> mounted_surfaces(assigns.mount)
+      end
+
+    assigns
+    |> assign(:surfaces, surfaces)
+    |> assign(:crm_path, assigns.crm_path || from.(:crm, "/companies", "/crm"))
+    |> assign(:billing_path, assigns.billing_path || from.(:billing, "", "/billing"))
+    |> assign(:support_path, assigns.support_path || from.(:support, "", "/support"))
+    |> assign(:marketing_path, assigns.marketing_path || from.(:marketing, "/campaigns", "/marketing"))
+    |> assign(:notifications_path, assigns.notifications_path || from.(:inbox, "", "/notifications"))
+    |> assign(:settings_path, assigns.settings_path || from.(:settings, "", "/settings"))
+    |> assign(:automation_path, assigns.automation_path || from.(:automation, "", "/automation"))
+  end
+
+  defp strip_suffix(nil, _), do: nil
+  defp strip_suffix(path, suffix), do: String.replace_suffix(path, suffix, "")
+
   @doc """
   Whether `surface` is mounted, given `surfaces` (`:all` or a list of surface atoms): the one test the nav groups and
   a sidebar's search box ask. A sidebar passes `mounted_surfaces/1` of its mount.
@@ -305,92 +341,61 @@ defmodule Samen.UI.Nav do
   def surface_mounted?(:all, _surface), do: true
   def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces
 
-  # The GET path each surface is probed at: the first page its mount serves, at the default mount path.
-  @surface_paths [
-    inbox: "/notifications",
-    crm: "/crm/companies",
-    billing: "/billing",
-    support: "/support",
-    marketing: "/marketing/campaigns",
-    settings: "/settings",
-    automation: "/automation",
-    search: "/search"
-  ]
-
   @router_label :__router__
 
   @doc "The label key under which `Samen.Web.Live.assign_mount/2` stashes the page's router onto the mount (runtime only)."
   def router_label, do: @router_label
 
-  @doc """
-  The surfaces the page's ROUTER mounts, as the list `module_nav/1` takes: the router is asked whether it has a GET route
-  for each surface's page (`Phoenix.Router.route_info/4`), so the navigation cannot name a page the routes do not
-  serve and no hand-kept list can drift from them. Takes a mount (whose router `Samen.Web.Live.assign_mount/2`
-  stashed) or a router module.
-
-  A render with NO router (`Phoenix.LiveViewTest.render_component/2` of a sidebar, a view rendered outside a route)
-  answers `:all`, the full vertical: no production page is rendered without a router.
-  """
-  @spec mounted_surfaces(Mount.t() | module() | nil) :: :all | [atom()]
-  def mounted_surfaces(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> mounted_surfaces()
-
-  def mounted_surfaces(router) when is_atom(router) and not is_nil(router) do
-    for {surface, path} <- @surface_paths, route?(router, path), do: surface
-  end
-
-  def mounted_surfaces(_), do: :all
-
-  @surface_labels [
-    inbox: "Notifications",
-    crm: "CRM",
-    billing: "Billing",
-    support: "Support",
-    marketing: "Marketing",
-    settings: "Settings",
-    automation: "Automation",
-    search: "Search"
-  ]
+  # The route table of the page a mount belongs to (`Samen.UI.Routes`), or nil when the page has no router.
+  defp table(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> Samen.UI.Routes.for()
+  defp table(router) when is_atom(router), do: Samen.UI.Routes.for(router)
+  defp table(_), do: nil
 
   @doc """
-  The links to the surfaces the page's router mounts, `[{label, href}]`, each carrying the organisation: what the home
-  page lists so a person can reach the product. Empty for a render with no router.
+  The navigation groups the page's router mounts, as the list `module_nav/1` takes. Takes a mount (whose router
+  `Samen.Web.Live.assign_mount/2` stashed) or a router module. A render with NO router answers `[]` (see
+  `Samen.UI.Routes`): no groups, and no search box.
   """
-  @spec surface_links(Mount.t() | module() | nil, String.t() | nil) :: [{String.t(), String.t()}]
-  def surface_links(mount_or_router, org_id) do
-    case mounted_surfaces(mount_or_router) do
-      :all ->
-        []
-
-      surfaces ->
-        query = if is_binary(org_id), do: "?org=" <> URI.encode_www_form(org_id), else: ""
-        for s <- surfaces, do: {Keyword.fetch!(@surface_labels, s), Keyword.fetch!(@surface_paths, s) <> query}
+  @spec mounted_surfaces(Mount.t() | module() | nil) :: [atom()]
+  def mounted_surfaces(mount_or_router) do
+    case table(mount_or_router) do
+      %{surfaces: surfaces} -> for %{key: key, nav?: true} <- surfaces, do: key
+      nil -> []
     end
   end
 
-  defp route?(router, path), do: Phoenix.Router.route_info(router, "GET", path, "") != :error
+  @doc """
+  The links to every framework surface the page's router mounts, `[{label, href}]`, each at the path its route really has
+  and carrying the organisation: what the home page lists so a person can reach the product. Empty for a render with no router.
+  """
+  @spec surface_links(Mount.t() | module() | nil, String.t() | nil) :: [{String.t(), String.t()}]
+  def surface_links(mount_or_router, org_id) do
+    case table(mount_or_router) do
+      %{surfaces: surfaces} ->
+        query = if is_binary(org_id), do: "?org=" <> URI.encode_www_form(org_id), else: ""
+        for %{label: label, path: path} <- surfaces, do: {label, path <> query}
+
+      nil ->
+        []
+    end
+  end
 
   # ---------------------------------------------------------------------------
   # Account footer — who is signed in, and the way out
   # ---------------------------------------------------------------------------
 
-  @default_logout_path "/logout"
-
   @doc """
   The path the sign-out form posts to: the route of the page's router that `samen_auth_routes/1` declares for
-  `Samen.Web.Auth.SessionController.delete/2` (so auth routes mounted under another path are followed), `/logout` when
-  the render has no router.
+  `Samen.Web.Auth.SessionController.delete/2`, or `nil` when the router has none or the page has no router (then there is
+  no form).
   """
-  @spec logout_path(Mount.t() | module() | nil) :: String.t()
-  def logout_path(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> logout_path()
-
-  def logout_path(router) when is_atom(router) and not is_nil(router) do
-    Enum.find_value(Phoenix.Router.routes(router), @default_logout_path, fn
-      %{verb: :post, plug: Samen.Web.Auth.SessionController, plug_opts: :delete, path: path} -> path
-      _ -> nil
-    end)
+  @spec logout_path(Mount.t() | module() | nil) :: String.t() | nil
+  def logout_path(mount_or_router) do
+    case table(mount_or_router) do
+      %{logout: path} -> path
+      nil -> nil
+    end
   end
-
-  def logout_path(_), do: @default_logout_path
 
   @doc "Whether an authenticated principal is behind the page (the one `Samen.Web.Live.assign_mount/2` stashed on the mount)."
   @spec account_signed_in?(Mount.t() | nil) :: boolean()
@@ -409,7 +414,7 @@ defmodule Samen.UI.Nav do
     assigns = assign(assigns, :action, logout_path(assigns.mount))
 
     ~H"""
-    <form :if={account_signed_in?(@mount)} id={@id} class="sign-out" method="post" action={@action} style="margin:0">
+    <form :if={account_signed_in?(@mount) and @action} id={@id} class="sign-out" method="post" action={@action} style="margin:0">
       <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
       <button type="submit" class="btn" style="width:100%">Sign out</button>
     </form>
@@ -424,7 +429,8 @@ defmodule Samen.UI.Nav do
 
   It reads nothing. The account is resolved ONCE per page mount and per change of organisation or person, by the hook
   `Samen.Web.Live.assign_mount/2` attaches, and carried on the mount (`:__account__`); a re-render that changes neither
-  reuses it. A footer rendered for another organisation than the one resolved, or with nothing resolved, says only
+  reuses it. The role shown is the one read when the page opened: a membership change elsewhere shows at the next page
+  load. A footer rendered for another organisation than the one resolved, or with nothing resolved, says only
   "Signed in" (it never shows another organisation's name), and a failed read leaves the same.
 
     * `av_style` - the avatar's colours (each module keeps its own).

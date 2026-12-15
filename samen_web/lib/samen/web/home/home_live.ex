@@ -43,7 +43,7 @@ defmodule Samen.Web.Home.HomeLive do
 
   @impl true
   def mount(params, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
+    socket = Samen.Web.Live.assign_mount(socket, session, account: false)
     socket = Reads.assign_principal(socket, params, session)
     mount = socket.assigns[:samen_mount]
     org_id = CurrentOrg.resolve(mount, params, session)

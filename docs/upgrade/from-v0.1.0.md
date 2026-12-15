@@ -654,8 +654,9 @@ organisation, and a Sign out button that is a `POST` form with the CSRF token, p
 
 What the app itself does:
 
-- If a sidebar of your own has a user chip in its `:footer` slot (`user_initials`, `user_name`, `user_role` labels), replace it with `<.account_footer mount={@mount} org_id={@org_id} initials="S" />` (`av_style` keeps your avatar colours). Your sidebar's `module_nav` call gets the
-  router's answer with `surfaces={mounted_surfaces(@mount)}`, and a `<:search>` slot takes `:if={surface_mounted?(mounted_surfaces(@mount), :search)}`. `@mount` is the mount your page got from `Samen.Web.Live.assign_mount/2`, which carries the router and the account.
+- If a sidebar of your own has a user chip in its `:footer` slot (`user_initials`, `user_name`, `user_role` labels), replace it with `<.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />` (`av_style` keeps your avatar colours). Your sidebar's `module_nav` call gets the
+  router's answer with `mount={@samen_mount}`, and a `<:search>` slot takes `:if={surface_mounted?(mounted_surfaces(@samen_mount), :search)}`. Pass `@samen_mount`, not a mount you build yourself: only the mount `Samen.Web.Live.assign_mount/2` assigned carries the page's router and the resolved account, and a mount without them shows no groups, no search box and no sign-out form.
+- A router that still passes the removed `surfaces:` or `logout_path:` labels in `@current_org_labels` compiles and runs: the labels are ignored (the navigation and the sign-out path come from the router; tested). Delete them.
 - If the app mounts `samen_settings_routes(..., spine_totp: true)` through the identity spine, add `spine_sessions: true` beside it: without it the Security page's sessions section says sessions are managed by an identity provider, which is not true for an app that signs
   people in through the spine.
 - Tests that render a sidebar by hand and expect the old chip text now see the person's name from the `User` row, or "Signed in" for a person who has no name on record (an invited teammate), or for a render with no resolved account.

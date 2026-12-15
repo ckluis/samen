@@ -172,8 +172,15 @@ defmodule Samen.Web.Mount do
 
   defp atomize_labels(nil), do: nil
 
-  defp atomize_labels(labels) when is_map(labels),
-    do: Map.new(labels, fn {k, v} -> {safe_label_key(k), v} end)
+  # `__router__` and `__account__` are set by `Samen.Web.Live.assign_mount/2` at runtime and by nothing else: a session
+  # that carries them (a forged or stale one) is dropped here, so a session can never name the router or the account a page shows.
+  @runtime_only ~w(__router__ __account__)a
+
+  defp atomize_labels(labels) when is_map(labels) do
+    labels
+    |> Map.reject(fn {k, _} -> to_string(k) in Enum.map(@runtime_only, &Atom.to_string/1) end)
+    |> Map.new(fn {k, v} -> {safe_label_key(k), v} end)
+  end
 
   # The BOUNDED, framework-owned set of mount label keys. Materialized as compile-time
   # atom literals HERE so they ALWAYS exist in the atom table in ANY deserializing
@@ -245,7 +252,7 @@ defmodule Samen.Web.Mount do
     ai_path ai_crm_resource ai_aggregate_resource
     signup_path verify_path confirm_code_path reset_path invite_path totp_path totp_issuer
     work_path work_logo_style
-    __principal__ __router__ __account__
+    __principal__
   )a
 
   @label_key_strings Map.new(@label_keys, fn k -> {Atom.to_string(k), k} end)

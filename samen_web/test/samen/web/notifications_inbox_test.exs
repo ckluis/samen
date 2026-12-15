@@ -54,12 +54,16 @@ defmodule Samen.Web.NotificationsInboxTest do
 
   defp mount_socket(org_id, plane_opts \\ []) do
     %Phoenix.LiveView.Socket{}
-    |> Phoenix.Component.assign(:samen_mount, build_mount(:notifications, plane_opts))
+    |> Phoenix.Component.assign(:samen_mount, routed(build_mount(:notifications, plane_opts)))
     |> Phoenix.Component.assign(:samen_acting_as, false)
     |> Phoenix.Component.assign(:return_to, nil)
     |> Phoenix.Component.assign(:user_id, @user)
     |> InboxLive.load(org_id)
   end
+
+  # A sidebar names what its page's router serves, so a page rendered by hand carries a router (a routed page gets it from
+  # `Samen.Web.Live.assign_mount/2`).
+  defp routed(mount), do: %{mount | labels: Map.put(mount.labels || %{}, :__router__, Samen.WebTest.AccountFooterRouter)}
 
   defp html(socket), do: render_html(InboxLive, socket.assigns)
 

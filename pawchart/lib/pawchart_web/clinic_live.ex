@@ -606,7 +606,7 @@ defmodule PawChartWeb.ClinicLive do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
 
-      <.module_nav surfaces={mounted_surfaces(@mount)} org_id={@org_id} active={:clinic}>
+      <.module_nav mount={@mount} org_id={@org_id} active={:clinic}>
         <:extra><.host_nav_extra mount={@mount} org_id={@org_id} /></:extra>
       </.module_nav>
 

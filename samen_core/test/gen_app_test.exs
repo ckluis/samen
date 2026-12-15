@@ -1186,7 +1186,7 @@ defmodule Samen.Gen.AppTest do
       home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))
 
       assert home =~ "Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)"
-      assert home =~ ~s{org_id: URI.encode_www_form(org_id || "")}
+      assert home =~ ~s{org_q: URI.encode_www_form(org_id || "")}
       refute home =~ ~s|assign(socket, org_id: params["org"])|
     end
 
@@ -1196,7 +1196,7 @@ defmodule Samen.Gen.AppTest do
     test "the HomeLive menu asks its router which surfaces are mounted, and carries the account footer" do
       for modules <- ["files,search,settings", "files,search"] do
         home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: modules)))
-        assert home =~ "surfaces={mounted_surfaces(@samen_mount)}"
+        assert home =~ "<.module_nav mount={@samen_mount}"
         assert home =~ "<.account_footer mount={@samen_mount}"
         refute home =~ ~r/surfaces=\{\[/, "#{modules}: a literal surface list"
       end

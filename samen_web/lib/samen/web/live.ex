@@ -17,23 +17,31 @@ defmodule Samen.Web.Live do
   test that mounts without the router) is tolerated by leaving `:samen_mount` unset — but
   the framework routes always populate it.
   """
-  def assign_mount(socket, %{"samen_mount" => raw} = session) when is_map(raw) do
+  # `account: false` opts the page out of the footer's account read: a page that shows no account footer, or that reads the
+  # same person, role and organisation for its own content (the home page, the setup wizard), so each page has ONE source.
+  def assign_mount(socket, session, opts \\ [])
+
+  def assign_mount(socket, %{"samen_mount" => raw} = session, opts) when is_map(raw) do
     mount = Samen.Web.Mount.from_session(raw)
 
     socket
     |> assign(:samen_mount, stash_principal(mount, socket.assigns[:samen_tenant_principal], socket.router))
     |> assign(:samen_acting_as, Samen.Web.CurrentOrg.acting_as?(session))
-    |> attach_account_hook()
+    |> attach_account_hook(Keyword.get(opts, :account, true))
   end
 
-  def assign_mount(socket, _session), do: socket
+  def assign_mount(socket, _session, _opts), do: socket
 
   # The sidebar footer's account (name, role, organisation) is resolved HERE, once per page mount and per change of the
   # organisation or the person, before the page's own `handle_params/3`: one place for every page, so no page reads it and
   # a re-render that changes neither reads nothing. A render with no router has no `handle_params` stage and no footer data.
-  defp attach_account_hook(%{router: nil} = socket), do: socket
+  # Not attached: with no router (no `handle_params` stage), on a nested child LiveView (`live_render` inside a page: its
+  # parent owns the page and its footer, as the replay recorder does), or when the page opted out.
+  defp attach_account_hook(%{router: nil} = socket, _account?), do: socket
+  defp attach_account_hook(%{parent_pid: pid} = socket, _account?) when is_pid(pid), do: socket
+  defp attach_account_hook(socket, false), do: socket
 
-  defp attach_account_hook(socket),
+  defp attach_account_hook(socket, true),
     do: Phoenix.LiveView.attach_hook(socket, :samen_account_footer, :handle_params, &__MODULE__.refresh_account/3)
 
   @doc false
@@ -50,6 +58,9 @@ defmodule Samen.Web.Live do
     if socket.assigns[:samen_account_key] == key do
       socket
     else
+      if Samen.UI.Nav.account_signed_in?(mount),
+        do: :telemetry.execute([:samen, :web, :account, :load], %{count: 1}, %{org_id: org_id})
+
       account = Samen.UI.Nav.account(mount, org_id)
       labels = Map.put(mount.labels || %{}, Samen.UI.Nav.account_label(), {org_id, account})
       assign(socket, samen_account_key: key, samen_mount: %{mount | labels: labels})

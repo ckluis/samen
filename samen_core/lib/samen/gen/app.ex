@@ -945,16 +945,16 @@ defmodule Samen.Gen.App do
   end
 
   defp nav_item_line(:files),
-    do: ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
 
   defp nav_item_line(:search),
-    do: ~s(                <.nav_item label="Search" href={"/search?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="Search" href={"/search?org=\#{@org_q}"} />)
 
   defp nav_item_line(:csv),
-    do: ~s(                <.nav_item label="CSV import" href={"/csv/import/record?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="CSV import" href={"/csv/import/record?org=\#{@org_q}"} />)
 
   defp nav_item_line(:settings),
-    do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_q}"} />)
 
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the

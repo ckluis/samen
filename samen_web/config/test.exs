@@ -135,6 +135,13 @@ config :samen_web, Samen.WebTest.AccountFooterEndpoint,
   render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
   server: false
 
+config :samen_web, Samen.WebTest.AccountFooterPrefixEndpoint,
+  secret_key_base: String.duplicate("samen-web-account-footer-prefix-", 3),
+  live_view: [signing_salt: "account-footer-prefix-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
 config :samen_web, Samen.WebTest.AccountFooterSubsetEndpoint,
   secret_key_base: String.duplicate("samen-web-account-footer-subset-", 3),
   live_view: [signing_salt: "account-footer-subset-lv"],
