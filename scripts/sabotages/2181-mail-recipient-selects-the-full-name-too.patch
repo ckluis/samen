@@ -1,0 +1,19 @@
+# SABOTAGE: the resolver loads the full name of each profile, so it is decrypted with the address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: only the address is decrypted
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index a0f1aee9..aa1e9cfd 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Identity.MailRecipient do
+       user
+       |> Ash.Query.filter(credential_id == ^credential_id)
+       # only what the walk needs: the address field is the one vault-routed value it decrypts
+-      |> Ash.Query.select([:id, :emails])
++      |> Ash.Query.select([:id, :emails, :full_name])
+       |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+       |> Ash.Query.limit(@max_users)
+       # authz-scope: system mail recipient resolve keyed on the unique credential id (a credential has no organization;

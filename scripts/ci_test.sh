@@ -75,7 +75,8 @@
 #
 #   TIMEOUT  (P5) every Actions matrix job carries a `timeout_min` from ci/actions_timeouts.tsv (2x the slowest observed
 #          run, floor 15, a job with no row gets 60); a row that is not that formula is refused, no row is stale, the
-#          workflows read `matrix.timeout_min` and no job keeps the old flat 350 / 120.
+#          workflows read `matrix.timeout_min` and no job keeps the old flat 350 / 120; the planned corpus / watch-list
+#          slice (items / slices at the measured per-item cost) takes at most half its limit.
 #
 #   SELTMO   (P6) a --changed job's timeout follows its selection: `actions plan --selection` sizes it as selected x
 #          shard_each_s x 2 (rounded up to 5 min), never below the history value, never over 360; a small selection keeps the
@@ -2299,6 +2300,31 @@ for name, obs, tmo, runs in rows:
 print("rows=%d bad=%d" % (len(rows), bad))
 PY
   has "$T/to.rows" '^rows=2[0-9] bad=0$' "TIMEOUT: every row of ci/actions_timeouts.tsv is max(15, 5*ceil(2*observed/5)) and names a real job"
+  # FIT: a sliced nightly step is sized from MEASURED cost, not from a number nobody re-derived (the nightly was red from
+  # 2026-11-25: 90-patch corpus slices took up to 34.9 min under a 35 min limit, 78-mutant watch-list slices 29.8 min under 30,
+  # and the corpus/watch-list then grew past both). The measurement is the slowest successful nightly slice of the old layout
+  # (items per slice, minutes: committed in ci/steps.conf comments and ci/actions_timeouts.tsv); the planned slice is
+  # ceil(items / slices) at that gross rate and must take at most HALF of the job's timeout_min. Items = the generated counts.
+  python3 - "$ROOT/CLAUDE.md" "$T/to.full" <<'PY' > "$T/to.fit" 2>&1
+import json, math, re, sys
+md = open(sys.argv[1]).read()
+count = lambda k: int(re.search(r"<!--count:%s-->([\d,]+)<!--/count-->" % k, md).group(1).replace(",", ""))
+jobs = json.load(open(sys.argv[2]))["jobs"]
+bad = 0
+# (step, items now, items per slice when measured, slowest successful slice then in minutes)
+for step, items, was_per, was_min in (("sabotage_corpus", count("sabotages"), 90, 34.9), ("mutation_watchlist", count("watchlist_mutants"), 78, 29.8)):
+    sl = [j for j in jobs if j["name"].startswith(step + "_")]
+    n = len(sl)
+    per = math.ceil(items / float(n))
+    planned = per * was_min / float(was_per)
+    limit = min(j["timeout_min"] for j in sl)
+    ok = planned <= limit / 2.0
+    bad += 0 if ok else 1
+    print("%s %s: %d items / %d slices = %d per slice -> %.1f min planned vs timeout %d min (limit/2 = %.1f)" % (
+        "OK  " if ok else "FAIL", step, items, n, per, planned, limit, limit / 2.0))
+print("fit bad=%d" % bad)
+PY
+  has "$T/to.fit" '^fit bad=0$' "TIMEOUT: the planned nightly slices (corpus, watch-list) take at most half their timeout at the measured per-item cost"
   # the workflows use it; the flat limits are gone from the ci jobs
   has "$W/pr.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: pr.yml's ci job reads matrix.timeout_min"
   has "$W/nightly.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: nightly.yml's ci job reads matrix.timeout_min"

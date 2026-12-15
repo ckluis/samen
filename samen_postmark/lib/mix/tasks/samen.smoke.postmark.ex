@@ -16,6 +16,12 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
     * `POSTMARK-SMOKE: FAILED (<reason>)` — the API was reachable but the
       adapter's request/response handling is wrong (exit 1).
 
+  The request is the rendered `:email_verify` mail (no real address, no project or owner name).
+
+  The task refuses to run (`POSTMARK-SMOKE: REFUSED`) when the app configures a delivery provider itself
+  (`config :samen_core, :delivery_provider`, or `:delivery_provider_overrides`): the send would go through that
+  provider, not the test token.
+
   Usage: `SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`
   """
   use Mix.Task
@@ -34,27 +40,72 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
     end
   end
 
+  # Sends the rendered `:email_verify` mail (subject, text and HTML bodies of `Samen.Delivery.Rendering.auth_content/3`
+  # with a placeholder code and token) through the delivery chokepoint to `SamenPostmark.Provider`, from and to example.com addresses.
   defp do_smoke do
-    body = %{
-      "From" => "smoke-test@example.com",
-      "To" => "smoke-test@example.com",
-      "Subject" => "samen_postmark smoke (SAMEN_POSTMARK_SMOKE)",
-      "TextBody" => "POSTMARK_API_TEST probe — validates, nothing delivered.",
-      "MessageStream" => "outbound"
+    if app_provider_configured?() do
+      Mix.shell().info(
+        "POSTMARK-SMOKE: REFUSED (this app configures a delivery provider: `config :samen_core, :delivery_provider` or " <>
+          ":delivery_provider_overrides is set, and the smoke would send through it. Run the smoke where none is set.)"
+      )
+
+      exit({:shutdown, 1})
+    end
+
+    send_smoke()
+  end
+
+  defp app_provider_configured? do
+    Application.get_env(:samen_core, :delivery_provider) != nil or
+      Application.get_env(:samen_core, :delivery_provider_overrides, %{}) not in [nil, %{}]
+  end
+
+  defp send_smoke do
+    {subject, text_body, html_body} =
+      Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token",
+        code: "000000",
+        base_url: "https://app.example.com"
+      )
+
+    config = %{
+      server_token: "POSTMARK_API_TEST",
+      from: "sender@example.com",
+      subject: subject,
+      text_body: text_body,
+      html_body: html_body,
+      resolve_recipient: fn _message -> {:ok, "recipient@example.com"} end,
+      transport: fn request ->
+        response = SamenPostmark.Transport.live(request)
+        Mix.shell().info("POSTMARK-SMOKE: response #{inspect(response)}")
+        response
+      end
     }
 
-    "POSTMARK_API_TEST"
-    |> then(&%{server_token: &1, body: body})
-    |> SamenPostmark.Transport.live()
+    message = %Samen.Delivery.Message{
+      send_id: Ecto.UUID.generate(),
+      org_id: Ecto.UUID.generate(),
+      to_subscriber_id: Ecto.UUID.generate(),
+      template_id: "email_verify"
+    }
+
+    # through the delivery chokepoint, like every send; the adapter is the provider of this one call
+    {provider_config, content} = Map.split(config, [:server_token, :from, :transport])
+
+    Samen.Delivery.Chokepoint.send(message,
+      env: :prod,
+      fallback_adapter: SamenPostmark.Provider,
+      fallback_config: provider_config,
+      content: content
+    )
     |> report()
   end
 
-  defp report({:ok, %{status: 200, body: %{"ErrorCode" => 0}}}) do
-    Mix.shell().info("POSTMARK-SMOKE: PASSED")
+  defp report({:ok, %{provider_message_id: id}}) do
+    Mix.shell().info("POSTMARK-SMOKE: PASSED (MessageID #{id})")
   end
 
-  defp report({:ok, %{status: status, body: resp_body}}) do
-    Mix.shell().info("POSTMARK-SMOKE: FAILED (unexpected status=#{status} body=#{inspect(resp_body)})")
+  defp report({:error, {:postmark_error, status, code}}) do
+    Mix.shell().info("POSTMARK-SMOKE: FAILED (status=#{status} ErrorCode=#{code})")
     exit({:shutdown, 1})
   end
 

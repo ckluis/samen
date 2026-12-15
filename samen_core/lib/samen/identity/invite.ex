@@ -102,7 +102,7 @@ defmodule Samen.Identity.Invite do
           # (`Samen.Transformers.CoreAttributes`) that is `%Ash.NotLoaded{}` on
           # the freshly-created struct and would crash `String.Chars` in the
           # delivery log line (F2/T111).
-          dispatch(invitation, raw_token, scope_org_id(scope))
+          dispatch(mods, invitation, raw_token, scope_org_id(scope))
 
         {:error, reason} ->
           {:error, reason}
@@ -110,11 +110,12 @@ defmodule Samen.Identity.Invite do
     end
   end
 
-  defp dispatch(invitation, raw_token, org_id) do
+  defp dispatch(mods, invitation, raw_token, org_id) do
     case AuthMailer.dispatch(:invite,
            invitation_id: invitation.id,
            org_id: org_id,
-           raw_token: raw_token
+           raw_token: raw_token,
+           mods: mods
          ) do
       {:ok, _receipt} -> {:ok, invitation, raw_token}
       {:error, reason} -> {:error, reason}

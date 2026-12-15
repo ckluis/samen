@@ -1,0 +1,19 @@
+# SABOTAGE: the doctor row says mail is declared none whenever no provider is configured
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/doctor_task_test.exs
+# MUST_FAIL: mail declared none is reported as such
+diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
+index 61c500fc..7ed71993 100644
+--- a/samen_core/lib/mix/tasks/samen.doctor.ex
++++ b/samen_core/lib/mix/tasks/samen.doctor.ex
+@@ -151,7 +151,7 @@ defmodule Mix.Tasks.Samen.Doctor do
+           adapter = Samen.Delivery.Lifecycle.EmailWorker.resolve_adapter() ->
+             %{plane: "delivery_provider", adapter: inspect(adapter), status: "configured by the app (per-worker config)"}
+ 
+-          Application.get_env(:samen_core, :mail_declared_none) == true ->
++          Application.get_env(:samen_core, :mail_declared_none) != :never ->
+             %{plane: "delivery_provider", adapter: "(none)", status: "mail: declared none"}
+ 
+           true ->

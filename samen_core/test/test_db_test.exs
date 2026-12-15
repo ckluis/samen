@@ -168,8 +168,8 @@ defmodule Samen.TestDbTest do
 
     # a runner scripted per statement kind; records every DROP and every poll
     defp scripted(opts) do
-      {:ok, log} = Agent.start_link(fn -> [] end)
-      on_exit(fn -> if Process.alive?(log), do: Agent.stop(log) end)
+      # supervised by the test: ExUnit stops it after the test, so no exit handler races the linked process's own end
+      log = start_supervised!(%{id: make_ref(), start: {Agent, :start_link, [fn -> [] end]}})
 
       run = fn _config, sql, _timeout ->
         kind =

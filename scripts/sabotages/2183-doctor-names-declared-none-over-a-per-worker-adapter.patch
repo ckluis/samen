@@ -1,0 +1,19 @@
+# SABOTAGE: the doctor says mail is declared none although a per-worker adapter sends it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/doctor_task_test.exs
+# MUST_FAIL: a per-worker adapter is named even when mail is declared none
+diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
+index 61c500fc..37a2b755 100644
+--- a/samen_core/lib/mix/tasks/samen.doctor.ex
++++ b/samen_core/lib/mix/tasks/samen.doctor.ex
+@@ -148,7 +148,7 @@ defmodule Mix.Tasks.Samen.Doctor do
+         cond do
+           # a provider the app wired through the per-worker config sends mail (the chokepoint falls back to it), so the
+           # row names it, even when `:mail_declared_none` is also set
+-          adapter = Samen.Delivery.Lifecycle.EmailWorker.resolve_adapter() ->
++          adapter = Samen.Delivery.Lifecycle.EmailWorker.resolve_adapter() and false ->
+             %{plane: "delivery_provider", adapter: inspect(adapter), status: "configured by the app (per-worker config)"}
+ 
+           Application.get_env(:samen_core, :mail_declared_none) == true ->

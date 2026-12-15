@@ -147,8 +147,10 @@ runs:
         if-no-files-found: error
         retention-days: 7
 
-    - name: Upload step logs (failure)
-      if: failure()
+    - name: Upload step logs (failure or cancelled at the time limit)
+      # cancelled(): a job stopped by its timeout-minutes is "cancelled", not "failure", so its step log (the
+      # `seconds per mutant` / `elapsed:` lines the rates are measured from) used to be thrown away exactly when needed
+      if: failure() || cancelled()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ci-logs-${{ inputs.name }}

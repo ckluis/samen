@@ -31,9 +31,10 @@
 # MUST_FAIL: T170 RED: a Postmark 429 with no Retry-After header still throttles, at the default wait
 # MUST_FAIL: T170 RED: a body ErrorCode of 429 throttles even if a gateway rewrote the status
 diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 3da65a4b..aefeb5a3 100644
 --- a/samen_postmark/lib/samen_postmark/provider.ex
 +++ b/samen_postmark/lib/samen_postmark/provider.ex
-@@ -51,7 +51,7 @@
+@@ -55,7 +55,7 @@ defmodule SamenPostmark.Provider do
  
    use Samen.Delivery.Provider
  
@@ -42,7 +43,7 @@ diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/
    alias SamenPostmark.Transport
  
    # Postmark `RecordType` -> the bounded, samen-owned ProviderEvent kind enum
-@@ -194,15 +194,8 @@
+@@ -206,15 +206,8 @@ defmodule SamenPostmark.Provider do
      {:ok, %{provider_message_id: id}}
    end
  
@@ -58,11 +59,11 @@ diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/
 +  # SABOTAGE (T170): the THROTTLE clauses are GONE — a Postmark 429 falls through to the
 +  # generic error arm again, so Oban retries it and burns an attempt per hammer.
  
-   defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code, "Message" => msg}}}) do
-     {:error, {:postmark_error, status, code, msg}}
-@@ -214,11 +207,6 @@
- 
-   defp handle_response({:error, reason}), do: {:error, reason}
+   defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code}}}) when is_integer(status) and is_integer(code) do
+     {:error, {:postmark_error, status, code}}
+@@ -234,11 +227,6 @@ defmodule SamenPostmark.Provider do
+   defp transport_reason(%{reason: reason}) when is_atom(reason), do: reason
+   defp transport_reason(_reason), do: :unknown
  
 -  # A fake transport (the §7.2 injectable hook, used by every hermetic test) may omit
 -  # `:headers`; an absent header set is not an error, it just means the wait falls back

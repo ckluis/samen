@@ -209,13 +209,10 @@ defmodule Samen.Scopes.Support.CsatSurvey do
     {subject, text_body, html_body} =
       Rendering.csat_survey_content(raw_token, base_url: Keyword.get(opts, :base_url))
 
-    fallback_config =
-      (EmailWorker.adapter_config() || %{})
-      |> Map.merge(%{subject: subject, text_body: text_body, html_body: html_body})
-
     case Chokepoint.send(message,
            fallback_adapter: EmailWorker.resolve_adapter(),
-           fallback_config: fallback_config,
+           fallback_config: EmailWorker.adapter_config() || %{},
+           content: %{subject: subject, text_body: text_body, html_body: html_body},
            env: EmailWorker.env()
          ) do
       {:ok, _receipt} ->

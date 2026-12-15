@@ -1722,7 +1722,12 @@ try do
       {"MIX_ENV", "prod"},
       {"PGDATABASE", prod_db},
       {"SECRET_KEY_BASE", nil},
-      {"SAMEN_KMS_KEY_DIR", nil}
+      {"SAMEN_KMS_KEY_DIR", nil},
+      # the public host and the two mail settings every production start needs
+      {"PHX_HOST", "probe.example.test"},
+      {"POSTMARK_SERVER_TOKEN", "probe-postmark-token"},
+      {"MAIL_FROM", "no-reply@probe.example.test"},
+      {"MAIL_PROVIDER", nil}
     ]
 
     Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
@@ -1915,7 +1920,8 @@ try do
     ~s|msg = %Samen.Delivery.Message{send_id: "flagship-j", org_id: nil, to_subscriber_id: "x", template_id: nil}\n| <>
       ~s|IO.puts("PROD-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :test, fallback_config: %{subject: "s", text_body: "t"})))|
 
-  {out_j, _} = prod_run.(["-e", send_script], mail_env)
+  # (the none state: no provider is configured, so the send reaches the :test fallback)
+  {out_j, _} = prod_run.(["-e", send_script], mail_env ++ [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}, {"MAIL_PROVIDER", "none"}])
 
   if not (out_j =~ "PROD-SEND {:error, :sink_in_production}") do
     IO.puts(out_j)
@@ -1923,6 +1929,172 @@ try do
   end
 
   IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback")
+
+  # (k) mail in production: exactly one of two states is accepted. (1) POSTMARK_SERVER_TOKEN and MAIL_FROM both set:
+  # the application starts and a sign-up through the real HTTP surface reaches the adapter's transport (injected
+  # through the provider config, so nothing is sent over the network) addressed to the address that signed up, with
+  # the verify subject, the six-digit code and a link on the public host. (2) MAIL_PROVIDER=none with neither
+  # Postmark variable: the application starts with no provider, declared none. Refused, naming the variables: nothing
+  # set; only one of the two variables; `none` together with a Postmark variable; any other MAIL_PROVIDER value.
+  base_mail = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+  no_mail = [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}]
+
+  for {label, mail, needle} <- [
+        {"nothing set", no_mail, "has no mail setting"},
+        {"only POSTMARK_SERVER_TOKEN", [{"MAIL_FROM", nil}], "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing"},
+        {"only MAIL_FROM", [{"POSTMARK_SERVER_TOKEN", nil}], "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing"},
+        {"MAIL_PROVIDER=none with both Postmark variables", [{"MAIL_PROVIDER", "none"}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM."},
+        {"MAIL_PROVIDER=none with the token", [{"MAIL_PROVIDER", "none"}, {"MAIL_FROM", nil}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN."},
+        {"another MAIL_PROVIDER value", no_mail ++ [{"MAIL_PROVIDER", "smtp-probe-value"}], "MAIL_PROVIDER value this app does not accept"},
+        {"whitespace-only values", [{"MAIL_PROVIDER", " "}, {"POSTMARK_SERVER_TOKEN", "  "}, {"MAIL_FROM", "\t"}], "has no mail setting"}
+      ] do
+    {out_k, _} = prod_run.(["-e", start_script], base_mail ++ mail)
+
+    if out_k =~ "PROD-STARTED" or not (out_k =~ needle) or out_k =~ "smtp-probe-value" do
+      IO.puts(out_k)
+      halt.(1, "FAIL (prod k): a production start with #{label} was not refused with its own sentence (#{needle}).")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production start is refused, naming the variables, with nothing set, with one Postmark variable, with none plus a Postmark variable, and with another MAIL_PROVIDER")
+
+  none_script = """
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  cond do
+    Application.get_env(:samen_core, :delivery_provider) != nil -> IO.puts("NONE-FAIL a provider is configured")
+    Application.get_env(:samen_core, :mail_declared_none) != true -> IO.puts("NONE-FAIL mail is not declared none")
+    true ->
+      # the app's real path: the mailer the sign-up, reset and invitation flows use
+      IO.puts("NONE-SEND " <> inspect(Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: Ecto.UUID.generate(), raw_token: "none-probe-token", code: "000000")))
+  end
+  """
+
+  none_path = Path.join(app_dir, "_flagship_none_probe.exs")
+  File.write!(none_path, none_script)
+
+  {out_n, code_n} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_none_probe.exs"],
+      cd: app_dir,
+      env: prod_env.(base_mail ++ no_mail ++ [{"MAIL_PROVIDER", "none"}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(none_path)
+
+  if code_n != 0 or not (out_n =~ "NONE-SEND {:error, :adapter_unconfigured}") do
+    IO.puts(out_n)
+    halt.(1, "FAIL (prod k): MAIL_PROVIDER=none did not start with no provider, declared none, and answer a send as blocked.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — MAIL_PROVIDER=none starts with no provider, declared none; a send answers {:error, :adapter_unconfigured}")
+
+  mail_port = http_port + 1001
+
+  mail_script = """
+  cfg = Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)
+  Application.put_env(:#{otp_app}, #{module}Web.Endpoint, Keyword.merge(cfg, server: true, http: [ip: {127, 0, 0, 1}, port: #{mail_port}]))
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+
+  # The provider comes from the two settings; the probe adds only the transport (no network).
+  {SamenPostmark.Provider, provider} = Application.fetch_env!(:samen_core, :delivery_provider)
+
+  unless provider.server_token == "probe-postmark-token" and provider.from == "no-reply@probe.example.test" do
+    IO.puts("MAIL-FAIL the provider is not built from the two settings: " <> inspect(Map.delete(provider, :server_token)))
+    System.halt(1)
+  end
+
+  unless Application.fetch_env!(:samen_core, Samen.Delivery.AuthMailer)[:base_url] == "https://probe.example.test" do
+    IO.puts("MAIL-FAIL the base url of mail links is not the public host")
+    System.halt(1)
+  end
+
+  parent = self()
+
+  transport = fn request ->
+    send(parent, {:postmark_request, request})
+    {:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => "probe-message-1"}}}
+  end
+
+  Application.put_env(:samen_core, :delivery_provider, {SamenPostmark.Provider, Map.put(provider, :transport, transport)})
+
+  base = "http://127.0.0.1:#{mail_port}"
+  {:ok, {{_, 200, _}, page_headers, page}} = :httpc.request(:get, {String.to_charlist(base <> "/signup"), []}, [], [])
+
+  [_, csrf] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, List.to_string(page))
+
+  cookie =
+    for {~c"set-cookie", v} <- page_headers, reduce: nil do
+      _ -> v |> List.to_string() |> String.split(";") |> hd()
+    end
+
+  address = "signup-probe-\#{System.unique_integer([:positive])}@example.com"
+
+  form =
+    URI.encode_query(%{
+      "_csrf_token" => csrf,
+      "registration[org_name]" => "Probe Org",
+      "registration[first_name]" => "Probe",
+      "registration[last_name]" => "Person",
+      "registration[email]" => address,
+      "registration[password]" => "correct horse battery staple"
+    })
+
+  {:ok, {{_, status, _}, _, _}} =
+    :httpc.request(
+      :post,
+      {String.to_charlist(base <> "/signup"), [{~c"cookie", String.to_charlist(cookie)}], ~c"application/x-www-form-urlencoded", form},
+      [autoredirect: false],
+      []
+    )
+
+  unless status in [302, 303] do
+    IO.puts("MAIL-FAIL the sign-up answered " <> Integer.to_string(status))
+    System.halt(1)
+  end
+
+  receive do
+    {:postmark_request, %{server_token: token, body: body}} ->
+      checks = [
+        {"server token", token == "probe-postmark-token"},
+        {"recipient", body["To"] == address},
+        {"from", body["From"] == "no-reply@probe.example.test"},
+        {"subject", is_binary(body["Subject"]) and body["Subject"] =~ "Verify"},
+        {"code", is_binary(body["TextBody"]) and Regex.match?(~r/\\b\\d{6}\\b/, body["TextBody"])},
+        {"link in text", is_binary(body["TextBody"]) and body["TextBody"] =~ "https://probe.example.test/verify/"},
+        {"html body", is_binary(body["HtmlBody"]) and body["HtmlBody"] =~ "https://probe.example.test/verify/"}
+      ]
+
+      case Enum.reject(checks, &elem(&1, 1)) do
+        [] -> IO.puts("MAIL-OK sign-up mail reached the adapter transport with the registered address, the verify subject, the code and the link")
+        bad -> IO.puts("MAIL-FAIL " <> inspect(Enum.map(bad, &elem(&1, 0)))); System.halt(1)
+      end
+  after
+    15_000 -> IO.puts("MAIL-FAIL no request reached the adapter transport"); System.halt(1)
+  end
+  """
+
+  mail_path = Path.join(app_dir, "_flagship_mail_probe.exs")
+  File.write!(mail_path, mail_script)
+
+  {out_m, code_m} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_mail_probe.exs"],
+      cd: app_dir,
+      env: prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(mail_path)
+
+  if code_m != 0 or not (out_m =~ "MAIL-OK") do
+    IO.puts(out_m)
+    halt.(1, "FAIL (prod k): a production sign-up did not reach the Postmark adapter transport as expected.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production sign-up reaches the Postmark adapter transport: registered address, verify subject, code, link on the public host")
 
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)

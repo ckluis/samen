@@ -1,0 +1,19 @@
+# SABOTAGE: the notice of an unresolved auth mail names the raw token in the log
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: no outcome logs an address, a token or a code
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index 6948b941..2555edb0 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Delivery.AuthMailer do
+       {:error, :recipient_unresolved} = err ->
+         Logger.warning(
+           "[AuthMailer] auth token email NOT SENT (no recipient address resolved) " <>
+-            "context=#{context} subscriber_id=#{subscriber_id}"
++            "context=#{context} subscriber_id=#{subscriber_id} token=#{Keyword.get(opts, :raw_token)}"
+         )
+ 
+         err

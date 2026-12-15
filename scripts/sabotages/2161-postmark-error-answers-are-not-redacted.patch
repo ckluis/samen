@@ -1,0 +1,21 @@
+# SABOTAGE: a Postmark refusal is returned with the provider's message text
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: a 422 answer that echoes the recipient and the request
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 3da65a4b..ab489c9c 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -216,8 +216,8 @@ defmodule SamenPostmark.Provider do
+     Throttle.throttled(headers(response))
+   end
+ 
+-  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code}}}) when is_integer(status) and is_integer(code) do
+-    {:error, {:postmark_error, status, code}}
++  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code} = body}}) when is_integer(status) and is_integer(code) do
++    {:error, {:postmark_error, status, code, body["Message"]}}
+   end
+ 
+   defp handle_response({:ok, %{status: status}}) when is_integer(status) do

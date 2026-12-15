@@ -13,17 +13,18 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 | `fly.toml` | Fly manifest — `[http_service]` on port `4050`, `/healthz` check, a `release_command` running migrations. |
 | `Dockerfile` | Two-stage `mix release` build. **Build context = the monorepo root** (see below). |
 | `rel/env.sh.eex` | Release env shim (node name / cookie). |
-| `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `SAMEN_KMS_KEY_ID`, `SAMEN_KMS_REGION`; raises a named error on any missing one. |
+| `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), `SAMEN_KMS_KEY_ID`, `SAMEN_KMS_REGION`; raises a named error on any missing one. |
 
 ## Build context
 
-Acme depends on `samen_core` (and `samen_web`) via `{:_, path: "..."}`. The
+Acme depends on `samen_core`, `samen_web` and `samen_postmark` via `{:_, path: "..."}`. The
 Docker build therefore needs the **monorepo root** (the dir containing `samen_core/`,
-`samen_web/`, and `acme/`) as its build context, not the app dir alone:
+`samen_web/`, `samen_postmark/` and `acme/`) as its build context, not the app dir alone:
 
     fly deploy --dockerfile acme/Dockerfile --config acme/fly.toml .
 
-run from the monorepo root (`.`).
+run from the monorepo root (`.`). Every `path:` dependency of `mix.exs` has its `COPY` in the Dockerfile; the
+templates test checks that by reading both files (an image build is not run in any gate).
 
 ## ONE instance per database (ADR-054)
 
@@ -76,7 +77,11 @@ any is missing, naming the variable:
 - [ ] `DATABASE_DIRECT_URL` — the DIRECT (unpooled) Neon connection string, for the single-instance lease (the one OPTIONAL
       entry: `config/runtime.exs` does not require it, but with a pooled `DATABASE_URL` the lease reads UNKNOWN without it).
 - [ ] `SECRET_KEY_BASE` — generate with `mix phx.gen.secret` (a ≥64-byte random string).
-- [ ] `PHX_HOST` — the public hostname (e.g. `acme.fly.dev`).
+- [ ] `PHX_HOST` — the public hostname (e.g. `acme.fly.dev`); also the base of every link in the mail the app sends.
+- [ ] Mail — exactly one of two states, else the app refuses to start naming the variables:
+      `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender
+      signature, or verify its domain, in Postmark first) both set; or `MAIL_PROVIDER=none` with neither of them set, which
+      starts the app with no mail (no sign-up, password-reset or invitation mail is sent; accounts are created by the operator).
 - [ ] `SAMEN_KMS_KEY_ID` — the AWS KMS key id/ARN that wraps per-subject DEKs. **The vault
       cannot encrypt/decrypt PII without it** — the single most-forgotten prod requirement.
 - [ ] `SAMEN_KMS_REGION` — the AWS region of the KMS key + the wrapped-DEK DynamoDB table.
@@ -84,7 +89,7 @@ any is missing, naming the variable:
 Set them on Fly with:
 
     fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
-      SAMEN_KMS_KEY_ID=… SAMEN_KMS_REGION=…
+      POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_ID=… SAMEN_KMS_REGION=…
 
 ## Metrics egress (optional — WS-F5 F5.1)
 
@@ -120,7 +125,7 @@ bounded attributes only (no SQL text, reveal spans carry three allow-listed keys
 ## An app with no mail service: accounts made on the server
 
 Sign-up and "forgot password" send mail. A deployment that declares it sends no mail
-(`config :samen_core, :mail_declared_none, true`) shows the plain sentence "This deployment sends no mail, so accounts
+(`MAIL_PROVIDER=none`, which sets `config :samen_core, :mail_declared_none, true`) shows the plain sentence "This deployment sends no mail, so accounts
 and passwords are set by the administrator." on both pages, with no form and no "send a new link or code" action, and
 the four requests behind them create and send nothing. The administrator makes accounts and sets passwords with the
 app's mix tasks, run from the app's checkout with the production environment (`MIX_ENV=prod`, the same variables the
@@ -147,7 +152,7 @@ Boot the release with a required secret UNSET and confirm it REFUSES to start wi
 named error (never a silent half-secure boot):
 
     # missing SAMEN_KMS_KEY_ID → must raise naming SAMEN_KMS_KEY_ID
-    DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… SAMEN_KMS_REGION=… \
+    DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_REGION=… \
       /app/bin/acme eval ":ok"
 
 ## Audit-log partitions (nothing to do)
