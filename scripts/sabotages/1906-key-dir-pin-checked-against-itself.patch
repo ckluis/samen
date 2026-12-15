@@ -6,10 +6,10 @@
 # TEST_FILES: test/kms_prod_guard_test.exs
 # MUST_FAIL: a second readiness check reads the configuration again and is not satisfied by the pin
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index e657e4a8..e5929a72 100644
+index 5f8d7de1..1edee901 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -128,7 +128,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -137,7 +137,7 @@ defmodule Samen.Kms.FileBacked do
    """
    @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
    def prod_readiness(opts \\ []) do
@@ -17,4 +17,4 @@ index e657e4a8..e5929a72 100644
 +    case KeyDir.check(prod_dir(), opts) do
        {:ok, verified} ->
          :persistent_term.put(@verified_key, verified)
-         pin_identity(verified)
+         pin_identity(verified, opts)

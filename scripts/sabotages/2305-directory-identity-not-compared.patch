@@ -5,18 +5,18 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: a copy of the directory with the same files at the pinned path is a different directory
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index e657e4a8..2293068e 100644
+index 5f8d7de1..a0a99b1c 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -180,9 +180,9 @@ defmodule Samen.Kms.FileBacked do
+@@ -223,9 +223,9 @@ defmodule Samen.Kms.FileBacked do
+     end
+   end
  
-   defp check_identity(dir) do
-     case :persistent_term.get(@identity_key, nil) do
--      {^dir, dev, ino} ->
-+      {^dir, dev, _ino} ->
-         case File.stat(dir) do
--          {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
-+          {:ok, %File.Stat{major_device: ^dev, type: :directory}} -> :ok
-           {:ok, %File.Stat{}} -> {:error, :directory_replaced}
-           {:error, :enoent} -> {:error, :directory_missing}
-           {:error, _} -> {:error, :unreadable}
+-  defp same_directory(dir, dev, ino) do
++  defp same_directory(dir, dev, _ino) do
+     case File.stat(dir) do
+-      {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
++      {:ok, %File.Stat{major_device: ^dev, type: :directory}} -> :ok
+       {:ok, %File.Stat{}} -> {:error, :directory_replaced}
+       {:error, :enoent} -> {:error, :directory_missing}
+       {:error, _} -> {:error, :unreadable}
