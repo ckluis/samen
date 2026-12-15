@@ -1,0 +1,19 @@
+# SABOTAGE: the written key is removed after any failed second check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a transient failure to read the identity at the second check leaves the written key
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 3a718fcb..168f3a67 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -498,7 +498,7 @@ defmodule Samen.Kms.FileBacked do
+ 
+       {:error, cause} ->
+         path = dek_path(subject_id)
+-        if replaced_directory?(opts) and File.read(path) == {:ok, wrapped}, do: File.rm(path)
++        if (replaced_directory?(opts) or true) and File.read(path) == {:ok, wrapped}, do: File.rm(path)
+         unavailable(path, cause)
+     end
+   end

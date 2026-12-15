@@ -1,0 +1,19 @@
+# SABOTAGE: the read-only status does not report a wrong-size master key in a development store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a development store with a wrong-size master.key and no subject key is not ready (read-only)
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 3a718fcb..c1dcbd51 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Kms.FileBacked do
+       Samen.Kms.prod?(env_reader) -> :ready
+       File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects")) -> :ready
+       holds_subject_keys?(dir) -> :ready
+-      Keyword.get(opts, :read_only, false) and master_unusable?(dir) -> :ready
++      Keyword.get(opts, :read_only, false) and false and master_unusable?(dir) -> :ready
+       opts[:read_only] -> :on_first_use
+       true -> create_store(env_reader, opts)
+     end
