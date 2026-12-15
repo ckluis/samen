@@ -1,0 +1,20 @@
+# SABOTAGE: attest answers from a store that cannot be vouched for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: attest answers :unavailable in
+# MUST_FAIL: attest answers :unavailable in a production build, for a known and for an absent subject
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 3a718fcb..2f8092e3 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -859,7 +859,7 @@ defmodule Samen.Kms.FileBacked do
+   @doc "`attest/1` with the options of the module doc (\"Telling no key from cannot tell\")."
+   @spec attest(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
+   def attest(subject_id, opts) do
+-    with :ok <- Samen.Kms.check_subject(subject_id), do: guarded_read(opts, fn -> do_attest(subject_id, opts) end)
++    with :ok <- Samen.Kms.check_subject(subject_id), do: do_attest(subject_id, opts)
+   end
+ 
+   defp do_attest(subject_id, opts) do

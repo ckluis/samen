@@ -1,0 +1,21 @@
+# SABOTAGE: the doctor does not survive an adapter whose store_status raises.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a store_status that raises prints NOT READY with the exception module
+diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
+index 1c4c7671..5c4a656c 100644
+--- a/samen_core/lib/mix/tasks/samen.doctor.ex
++++ b/samen_core/lib/mix/tasks/samen.doctor.ex
+@@ -199,10 +199,6 @@ defmodule Mix.Tasks.Samen.Doctor do
+       :ok -> "ready"
+       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
+     end
+-  rescue
+-    e -> "NOT READY: the adapter's store_status raised #{inspect(e.__struct__)}"
+-  catch
+-    kind, _reason -> "NOT READY: the adapter's store_status #{kind}"
+   end
+ 
+   # Dispatches on the adapter's OWN self-declaration — the same marker convention

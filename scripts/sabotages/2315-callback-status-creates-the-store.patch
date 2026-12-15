@@ -1,0 +1,19 @@
+# SABOTAGE: the read-only status callback creates the store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a development store with no key yet is created by a write and left alone by a read-only status
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5f8d7de1..1cadab8d 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Kms.FileBacked do
+   end
+ 
+   @impl true
+-  def store_status, do: store_status(read_only: true)
++  def store_status, do: store_status([])
+ 
+   # Only the lookup of the directory answers `:not_configured`: any other raise is not a configuration finding.
+   defp configured_dir(env_reader) do

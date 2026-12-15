@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_file_backed_write_test.exs
 # MUST_FAIL: a creator suspended before its link ends refused, and no key is left
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5217cd99..e4673ea5 100644
+index 5f8d7de1..e67d3749 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -271,8 +271,6 @@ defmodule Samen.Kms.FileBacked do
-       :ok -> confirm_not_erased(subject_id, wrapped, opts)
+@@ -460,8 +460,6 @@ defmodule Samen.Kms.FileBacked do
+       :ok -> with({:ok, written} <- confirm_not_erased(subject_id, wrapped, opts), do: recheck_written(subject_id, written, opts))
        # Another writer created the key first: its key is the one.
        {:error, :eexist} -> read_existing(subject_id, opts)
 -      # A shred that finished meanwhile removed this creator's temporary file: the subject is erased.

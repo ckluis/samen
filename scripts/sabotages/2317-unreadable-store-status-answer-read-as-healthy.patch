@@ -1,0 +1,19 @@
+# SABOTAGE: an unknown store status answer is read as healthy.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: an adapter whose store_status answers another term is read as unavailable
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index aa0f3214..94323c0d 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -181,7 +181,7 @@ defmodule Samen.Kms do
+       case adapter.store_status() do
+         :ok -> :ok
+         {:error, cause} when is_atom(cause) -> {:error, cause}
+-        _other -> {:error, :unavailable}
++        _other -> :ok
+       end
+     else
+       :ok

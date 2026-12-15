@@ -11,6 +11,29 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the key store says whether it is healthy, and when an erasure is complete with respect to its backups
+
+The file-backed key store (`Samen.Kms.FileBacked`) pins what the start-up check verified: the directory and its `master.key`, compared by device and inode number for the life of the running node.
+`Samen.Kms.FileBacked.store_status/1` (the optional `Samen.Kms` callback `store_status/0`) says whether the store can be vouched for: the directory and its master key are the pinned ones, `master.key` is a regular 32-byte file and
+`subjects/` is a directory. The callback is read-only. A development store that does not exist yet is created by its first use, and a development store that holds subject keys does not get a new master key.
+
+- An unhealthy store answers `{:error, :unavailable}` to `attest`, `shred`, `unwrap`, `generate_subject_key` and `list_active_subjects`, and `true` to `key_material_present?`: a store that cannot be vouched for does not report a
+  key absent or destroyed. Causes: `:directory_replaced` (another directory, or another `master.key` file, is at the verified path), `:directory_missing`, `:master_missing`, `:master_wrong_size`, `:subjects_missing`, `:unreadable`.
+  `generate_subject_key` and `shred` check the store's identity before and after the write, and answer `{:error, :unavailable}` when the second check fails. A verification that cannot read the identity of the directory or its
+  master key does not pin and answers `{:error, :unreadable, message}`.
+- `/readyz` answers 503 `kms: FAIL <cause>` when the running node finds its store unhealthy: an absent probe subject in a replaced or empty store is not reachable. `mix samen.doctor` runs in its own process, with no pin: its `kms` row
+  says `NOT READY: <cause>` for a configured key directory whose `master.key` is not 32 bytes; in a production build also for one with no `master.key` or no `subjects/`; in development also for no `master.key` beside subject keys. A development directory with no subject key and no `master.key` reads as created on first use. It reads the directory without writing to it. A directory replaced or renamed under a
+  running app is found by the running node (`/readyz`, the key store's own answers).
+- A production `FileBacked` does not claim its backups are excluded: `backups_disabled?/0` is `true` outside production and `false` in production. `Samen.Vault.backup_exposure/2` says when an erasure is complete with respect to
+  those backups, from the retention the operator declares with `config :samen_core, :kms_key_backup_retention_days` (a non-negative number of days): `:complete` once `destroyed_at` plus the retention has passed, `{:pending, expiry}` before
+  it, `:retention_not_declared` when none is declared. Erasure is immediate for live decryption and complete at backup expiry. The post-shred oracle checks `backup_pitr` and `kms_attestation` pass once the retention has passed and
+  otherwise report `not complete until <timestamp>` or `retention not declared`.
+- An erasure whose key is missing from the key store while the person's vaulted data is live answers `{:error, {:kms_key_missing, live_rows}}`, in development as in production. When the key goes missing after the erasure recorded
+  its resume marker, the marker stays and nothing is sealed. A subject with no vaulted data is erased and reported as `absent`.
+- The wrong-key scan of the post-shred oracle answers `{:error, :unavailable}` (a violation) when a live key it must try cannot be read.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B18.
+
 ### Added: a generated web app mails sign-up, notice, reset and invitation mail through Postmark in production
 
 A production build of a generated web app, given `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the "from" address), sends the sign-up code and link, the "account exists" notice, the password-reset link and the

@@ -1,0 +1,19 @@
+# SABOTAGE: a shred's absent answer is not checked against the store's identity.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a shred answered :absent while the directory is replaced is answered :unavailable
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 3a718fcb..1143fd8e 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -731,7 +731,7 @@ defmodule Samen.Kms.FileBacked do
+   # The identity of the store is checked once more after the key is destroyed and before it is answered as destroyed.
+   # A shred that answers `{:error, :absent}` is also an answer about the store, so it is checked the same way.
+   defp recheck_answer({:ok, _attestation} = answer, subject_id, opts), do: rechecked(answer, subject_id, opts)
+-  defp recheck_answer({:error, :absent} = answer, subject_id, opts), do: rechecked(answer, subject_id, opts)
++  defp recheck_answer({:error, :absent} = answer, _subject_id, _opts), do: answer
+   defp recheck_answer(other, _subject_id, _opts), do: other
+ 
+   defp rechecked(answer, subject_id, opts) do
