@@ -1,0 +1,23 @@
+# SABOTAGE: An account made on the server sets verified_at itself, so the one proof (and its audit row) 
+#   never runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_create_test.exs
+# MUST_FAIL: the address is proved through the one proof and the creation is audited
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index b688cd12..8bfd17ee 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -89,6 +89,11 @@ defmodule Samen.Identity.AccountCreate do
+     result =
+       mods.repo.transaction(fn ->
+         with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject),
++             {:ok, _} <-
++               rows.credential
++               |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
++               |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
++               |> Ash.update(),
+              {:ok, proof} <- Confirm.prove(mods, rows.credential.id),
+              :ok <- inject_proof(inject),
+              {:ok, _org} <- mark_onboarded(rows.org),

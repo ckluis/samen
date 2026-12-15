@@ -11,8 +11,13 @@ LiveView modules — plus the public `/api/v1` JSON:API over the authored resour
 ## Run it
 
     mix deps.get
-    MIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate
+    mix setup
     mix phx.server
+
+`mix setup` creates and migrates the development database and creates the demo account, printing its email
+(`demo@example.com`) and a generated password. Sign in at http://localhost:4050/login with them: no mail and no code
+step. `mix acme.demo.account --new-password` prints a new password, and `mix acme.account.create <email>`
+makes another account.
 
 Then open http://localhost:4050 — `/` is the signed-out page (Sign in, Create account),
 `/home` is where a signed-in person lands, `/menu` lists the `--modules` surfaces when any were selected,

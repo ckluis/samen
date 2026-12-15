@@ -1,0 +1,20 @@
+# SABOTAGE: An account task starts the application (its endpoint and job queues) instead of only the repo 
+#   and key store.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_boot_test.exs
+# MUST_FAIL: every account task boots through AccountBoot and starts neither the application nor the endpoint
+diff --git a/samen_core/priv/templates/account_password_task_ex.eex b/samen_core/priv/templates/account_password_task_ex.eex
+index 47f4d343..80736309 100644
+--- a/samen_core/priv/templates/account_password_task_ex.eex
++++ b/samen_core/priv/templates/account_password_task_ex.eex
+@@ -18,7 +18,7 @@ defmodule Mix.Tasks.<%= task_module %>.Account.Password do
+ 
+   @impl Mix.Task
+   def run(args) do
+-    Mix.Task.run("app.config")
++    Mix.Task.run("app.start")
+     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+ 
+     mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)

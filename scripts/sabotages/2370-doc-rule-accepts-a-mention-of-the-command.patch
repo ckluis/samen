@@ -1,0 +1,19 @@
+# SABOTAGE: The doc-command rule counts a command that appears in a comment as executed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/doc_commands_test.exs
+# MUST_FAIL: covered only while the probe EXECUTES the literal command
+diff --git a/samen_core/lib/samen/gen/doc_commands.ex b/samen_core/lib/samen/gen/doc_commands.ex
+index f858fd52..985c637e 100644
+--- a/samen_core/lib/samen/gen/doc_commands.ex
++++ b/samen_core/lib/samen/gen/doc_commands.ex
+@@ -400,8 +400,6 @@ defmodule Samen.Gen.DocCommands do
+   defp evidence_present?(source, {:code, text}) do
+     source
+     |> String.split("\n")
+-    |> Enum.map(fn line -> Regex.replace(~r/\s#(?!\{).*$/, line, "") end)
+-    |> Enum.reject(&String.starts_with?(String.trim_leading(&1), "#"))
+     |> Enum.join("\n")
+     |> String.contains?(text)
+   end
