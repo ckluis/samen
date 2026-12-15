@@ -1,0 +1,19 @@
+# SABOTAGE: POST /reset mints a token and sends mail although the operator declared that no mail is sent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_declared_none_test.exs
+# MUST_FAIL: mail declared none: POST /reset mints no token and sends nothing
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 9fc5b4b4..fa056f42 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -205,7 +205,7 @@ defmodule Samen.Web.Auth.AccountController do
+     email = trim(email)
+ 
+     # mail declared none: no reset mail can go out; this request creates and sends nothing
+-    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: request_reset_mail(conn, mount, path, email)
++    if MailDeclaredNone.declared?() and false, do: redirect(conn, to: path), else: request_reset_mail(conn, mount, path, email)
+   end
+ 
+   def request_reset(conn, _params), do: redirect(conn, to: "#{reset_path(conn)}?requested=1")

@@ -136,7 +136,9 @@ defmodule Samen.Identity.Register do
     end
   end
 
-  defp existing_credential_id(mods, bidx) do
+  @doc false
+  # The id of the credential holding the address blind index, or nil (shared with `Samen.Identity.AccountCreate`).
+  def existing_credential_id(mods, bidx) do
     require Ash.Query
 
     mods.credential
@@ -158,14 +160,8 @@ defmodule Samen.Identity.Register do
 
     result =
       mods.repo.transaction(fn ->
-        with {:ok, org} <- create_org(mods, attrs),
-             :ok <- maybe_inject(inject_failure_after, :org),
-             {:ok, credential} <- create_credential(mods, bidx, hash, scheme),
-             :ok <- maybe_inject(inject_failure_after, :credential),
-             {:ok, user} <- create_user(mods, org, credential, attrs),
-             :ok <- maybe_inject(inject_failure_after, :user),
-             {:ok, membership} <- create_owner_membership(mods, org, user),
-             :ok <- maybe_inject(inject_failure_after, :membership),
+        with {:ok, %{org: org, credential: credential, user: user, membership: membership}} <-
+               create_records(mods, attrs, bidx, hash, scheme, inject_failure_after),
              {:ok, minted} <- Confirm.mint(mods, credential.id, bidx),
              # ADR-035 §5 A10 (T09) — `auth.signup`'s audit landing is the LAST
              # step INSIDE this same atomic transaction: a failed audit write
@@ -206,14 +202,33 @@ defmodule Samen.Identity.Register do
     end
   end
 
-  # The error of a credential create that hit the unique index on the address blind index.
-  defp address_taken?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &address_taken?/1)
-  defp address_taken?(%{field: :email_bidx}), do: true
+  @doc false
+  # The four rows of an account, in the order sign-up writes them: org, credential, user, owner membership. Call it
+  # inside a transaction. `inject` is the TEST-ONLY failure step (`:org | :credential | :user | :membership`).
+  # Shared with `Samen.Identity.AccountCreate`, which makes the account ready to sign in instead of minting a code.
+  @spec create_records(map(), map(), String.t(), String.t(), term(), atom() | nil) :: {:ok, map()} | {:error, term()}
+  def create_records(mods, attrs, bidx, hash, scheme, inject) do
+    with {:ok, org} <- create_org(mods, attrs),
+         :ok <- maybe_inject(inject, :org),
+         {:ok, credential} <- create_credential(mods, bidx, hash, scheme),
+         :ok <- maybe_inject(inject, :credential),
+         {:ok, user} <- create_user(mods, org, credential, attrs),
+         :ok <- maybe_inject(inject, :user),
+         {:ok, membership} <- create_owner_membership(mods, org, user),
+         :ok <- maybe_inject(inject, :membership) do
+      {:ok, %{org: org, credential: credential, user: user, membership: membership}}
+    end
+  end
 
-  defp address_taken?(%{error: message}) when is_binary(message),
+  # The error of a credential create that hit the unique index on the address blind index.
+  @doc false
+  def address_taken?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &address_taken?/1)
+  def address_taken?(%{field: :email_bidx}), do: true
+
+  def address_taken?(%{error: message}) when is_binary(message),
     do: String.contains?(message, "email_bidx_index") and String.contains?(message, "unique_constraint")
 
-  defp address_taken?(_), do: false
+  def address_taken?(_), do: false
 
   # ADR-035 §5 A10 (T09) — the audit HALF, atomic with the signup transaction
   # (see `do_register/4`'s `with` chain). Token-only: org id + credential id,

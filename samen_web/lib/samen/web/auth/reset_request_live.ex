@@ -22,6 +22,7 @@ defmodule Samen.Web.Auth.ResetRequestLive do
 
   import Samen.UI
 
+  alias Samen.Delivery.MailDeclaredNone
   alias Samen.Web.Mount
 
   @impl true
@@ -32,7 +33,7 @@ defmodule Samen.Web.Auth.ResetRequestLive do
 
   @doc false
   def load(socket) do
-    assign(socket, form: blank_form(), flash_ok: nil, requested?: false, trigger_submit: false)
+    assign(socket, form: blank_form(), flash_ok: nil, requested?: false, trigger_submit: false, mail_none?: MailDeclaredNone.declared?())
   end
 
   @impl true
@@ -72,14 +73,17 @@ defmodule Samen.Web.Auth.ResetRequestLive do
     <div id="auth-reset-request" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
         <h2 style="margin:0 0 4px">Reset your password</h2>
-        <p style="margin:0 0 18px;color:var(--muted)">
+        <p :if={not @mail_none?} style="margin:0 0 18px;color:var(--muted)">
           Enter your account email — we'll send a reset link.
+        </p>
+        <p :if={@mail_none?} id="reset-request-mail-none" style="margin:0 0 18px;color:var(--muted)">
+          {MailDeclaredNone.notice()}
         </p>
 
         <p :if={@flash_ok} id="reset-request-ok" style="color:#15803D;margin:8px 0">{@flash_ok}</p>
 
         <.simple_form
-          :if={not @requested?}
+          :if={not @requested? and not @mail_none?}
           for={@form}
           id="reset-request-form"
           action={reset_action(@samen_mount)}
