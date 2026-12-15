@@ -382,6 +382,7 @@ defmodule Samen.Web.Chat.ThreadLive do
           <div class="side-min">
             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
             <span>Chat</span>
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="C" />
           </div>
         </:sidebar>
 

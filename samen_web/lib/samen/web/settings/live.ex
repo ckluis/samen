@@ -6,7 +6,7 @@ defmodule Samen.Web.Settings.Live do
   """
   use Phoenix.Component
 
-  import Samen.UI, only: [sidebar: 1]
+  import Samen.UI, only: [sidebar: 1, account_footer: 1]
 
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
@@ -56,6 +56,10 @@ defmodule Samen.Web.Settings.Live do
           Session replays
         </a>
       </nav>
+
+      <:footer>
+        <.account_footer mount={@mount} org_id={@org_id} initials="S" />
+      </:footer>
     </.sidebar>
     """
   end

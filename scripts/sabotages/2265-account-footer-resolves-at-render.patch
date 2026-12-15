@@ -1,0 +1,19 @@
+# SABOTAGE: the footer resolves the account at every render instead of showing what the hook resolved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: run no query
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 54d7f301..9541ad67 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -464,7 +464,7 @@ defmodule Samen.UI.Nav do
+   # The account the hook resolved, when it is for THIS organisation; otherwise nothing is known and nothing is read.
+   defp resolved_account(%Mount{} = mount, org_id) do
+     case Mount.label(mount, @account_label, nil) do
+-      {^org_id, account} -> account
++      {^org_id, _stale} -> account(mount, org_id)
+       _ -> if account_signed_in?(mount), do: unknown_account(), else: chip_account(mount)
+     end
+   end

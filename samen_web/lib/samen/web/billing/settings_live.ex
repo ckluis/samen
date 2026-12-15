@@ -593,13 +593,15 @@ defmodule Samen.Web.Billing.SettingsLive do
   end
 
   defp billing_path(nil), do: "/billing"
+  # The page is `<prefix>/usage` or `<prefix>/settings`: the prefix is the page's path without its last segment, whatever
+  # the prefix is (`/billing`, `/app/billing`).
   defp billing_path(return_to) do
     return_to
-    |> String.split("/")
-    |> Enum.take(2)
-    |> Enum.join("/")
+    |> String.split("?")
+    |> hd()
+    |> Path.dirname()
     |> case do
-      "" -> "/billing"
+      path when path in ["", "/", "."] -> "/billing"
       path -> path
     end
   end

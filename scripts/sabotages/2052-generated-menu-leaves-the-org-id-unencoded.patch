@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the HomeLive menu URL-encodes the org id once
 diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
-index 29f2ab99..ba9d2813 100644
+index b809390a..7f42b1eb 100644
 --- a/samen_core/priv/templates/home_live_ex.eex
 +++ b/samen_core/priv/templates/home_live_ex.eex
-@@ -19,7 +19,7 @@ defmodule <%= module %>Web.HomeLive do
-   @impl Phoenix.LiveView
-   def mount(params, _session, socket) do
-     # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
--    {:ok, assign(socket, org_id: URI.encode_www_form(org_param(params)))}
-+    {:ok, assign(socket, org_id: params["org"])}
+@@ -29,7 +29,7 @@ defmodule <%= module %>Web.HomeLive do
+     # `org_id` is the organisation the person is signed in for (`?org=` only selects among their own): the value the footer's
+     # account hook resolves with and the footer compares. `org_q` is the same value URL-encoded once, for the nav hrefs.
+     org_id = Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)
+-    {:ok, assign(socket, org_id: org_id, org_q: URI.encode_www_form(org_id || ""))}
++    {:ok, assign(socket, org_id: org_id, org_q: org_id || "")}
    end
  
-   # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
+   @impl Phoenix.LiveView

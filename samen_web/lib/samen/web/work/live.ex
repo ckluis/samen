@@ -41,7 +41,7 @@ defmodule Samen.Web.Work.Live do
       <:switcher>
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
-      <:search>
+      <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
         <.search_box org_id={@org_id} placeholder="Search tasks, projects…" />
       </:search>
 
@@ -69,12 +69,7 @@ defmodule Samen.Web.Work.Live do
       </.nav_group>
 
       <:footer>
-        <div class="foot">
-          <div class="av" style="background:#DBEAFE;color:#1E3A8A">{Mount.label(@mount, :user_initials, "W")}</div>
-          <div class="m">
-            <b>{Mount.label(@mount, :user_name, "Signed in")}</b><span>{Mount.label(@mount, :user_role, "member")}</span>
-          </div>
-        </div>
+        <.account_footer mount={@mount} org_id={@org_id} av_style="background:#DBEAFE;color:#1E3A8A" initials="W" />
       </:footer>
     </.sidebar>
     """

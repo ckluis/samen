@@ -1,0 +1,19 @@
+# SABOTAGE: the csv import page has a sidebar and no Sign out form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: is on every module page that has a sidebar
+diff --git a/samen_web/lib/samen/web/csv/import_live.ex b/samen_web/lib/samen/web/csv/import_live.ex
+index 42e1150d..5be9fdfa 100644
+--- a/samen_web/lib/samen/web/csv/import_live.ex
++++ b/samen_web/lib/samen/web/csv/import_live.ex
+@@ -153,7 +153,7 @@ defmodule Samen.Web.Csv.ImportLive do
+           <div class="side-min">
+             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
+             <span>Import</span>
+-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
++            
+           </div>
+         </:sidebar>
+ 
