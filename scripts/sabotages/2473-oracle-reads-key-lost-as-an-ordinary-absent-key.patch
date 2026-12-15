@@ -5,7 +5,7 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: a subject erased as key_lost is a named non-pass
 diff --git a/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex b/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
-index c70b1577..2929c7f0 100644
+index 93c2ebe..f7b4b33 100644
 --- a/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
 +++ b/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
 @@ -84,7 +84,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
@@ -16,4 +16,4 @@ index c70b1577..2929c7f0 100644
 +      %{outcome: "never_key_lost"} = report -> report
        _ -> nil
      end
-   rescue
+   end
