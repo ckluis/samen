@@ -900,6 +900,18 @@ defmodule Samen.Gen.AppTest do
   end
 
   # ------------------------------------------------------------------ WS-D D10: --deploy
+  describe "the account task modules are the ones Mix looks up" do
+    test "a module with capitals inside (GenflagEA) names its tasks Mix.Tasks.GenflagEa.*, the module Mix expects for `mix genflag_ea.demo.account`" do
+      b = Gen.bindings(spec(module: "GenflagEA"))
+      assert b["task_module"] == "GenflagEa"
+
+      for {path, template} <- Samen.Gen.Templates.files(true, true, false), String.contains?(path, "mix/tasks"), String.contains?(path, "account") do
+        rendered = Gen.render(template, b)
+        assert rendered =~ "defmodule Mix.Tasks.GenflagEa.", "#{path}: #{String.slice(rendered, 0, 60)}"
+      end
+    end
+  end
+
   describe "the deploy flag (WS-D D10, ADR-024 — opt-in, fail-honest)" do
     test "deploy? defaults OFF (opt-in — AC-G16 / ADR-024 §2.6)" do
       assert spec().deploy? == false

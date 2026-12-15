@@ -756,6 +756,9 @@ defmodule Samen.Gen.App do
     base = %{
       "module" => s.module,
       "otp_app" => to_string(s.otp_app),
+      # the module name Mix looks a task up by: `mix <otp_app>.x` is `Mix.Tasks.<Macro.camelize(otp_app)>.X`, which is
+      # not the app's module when that has capitals inside (`GenflagEA` is `genflag_ea`, so `GenflagEa`)
+      "task_module" => Macro.camelize(to_string(s.otp_app)),
       "samen_core_path" => samen_core_rel_path(s),
       "prefix" => s.prefix,
       "abbrev" => s.abbrev,

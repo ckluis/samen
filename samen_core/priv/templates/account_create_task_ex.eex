@@ -1,4 +1,4 @@
-defmodule Mix.Tasks.<%= module %>.Account.Create do
+defmodule Mix.Tasks.<%= task_module %>.Account.Create do
   @shortdoc "Create an account that is ready to sign in (no mail needed)"
   @moduledoc """
   Create an owner account that is ready to sign in: organisation, user, password and a confirmed address, in one

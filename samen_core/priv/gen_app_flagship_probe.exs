@@ -1938,10 +1938,33 @@ try do
 
   [new_prod_pw] = pw_lines.(ppw_out)
 
-  signin_script = ~s|Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo); if Process.whereis(Oban) || Process.whereis(#{module}Web.Endpoint) || List.keymember?(Application.started_applications(), :#{otp_app}, 0), do: (IO.puts("PRODACCOUNT-FAIL the account boot started the application"); System.halt(1)); mods = %{credential: #{module}.Operator.Credential}; for {e, p, want} <- [{"prod-made@example.test", System.fetch_env!("PW_OLD"), false}, {"prod-made@example.test", System.fetch_env!("PW_NEW"), true}, {"prod-taken@example.test", "a production stdin password", true}] do case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do {{:ok, _}, true} -> :ok; {{:error, _}, false} -> :ok; other -> IO.puts("PRODACCOUNT-FAIL " <> inspect(other, limit: 3)); System.halt(1) end end; IO.puts("PRODACCOUNT-OK the app, its endpoint and Oban were not started")|
+  prod_signin_script = """
+  Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
+
+  if Process.whereis(Oban) || Process.whereis(#{module}Web.Endpoint) || List.keymember?(Application.started_applications(), :#{otp_app}, 0) do
+    IO.puts("PRODACCOUNT-FAIL the account boot started the application")
+    System.halt(1)
+  end
+
+  mods = %{credential: #{module}.Operator.Credential}
+
+  for {e, p, want} <- [
+        {"prod-made@example.test", System.fetch_env!("PW_OLD"), false},
+        {"prod-made@example.test", System.fetch_env!("PW_NEW"), true},
+        {"prod-taken@example.test", "a production stdin password", true}
+      ] do
+    case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do
+      {{:ok, _}, true} -> :ok
+      {{:error, _}, false} -> :ok
+      other -> IO.puts("PRODACCOUNT-FAIL " <> inspect(other, limit: 3)); System.halt(1)
+    end
+  end
+
+  IO.puts("PRODACCOUNT-OK the app, its endpoint and Oban were not started")
+  """
 
   {ps_out, ps_code} =
-    prod_run.(["-e", signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}])
+    prod_run.(["-e", prod_signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}])
 
   :persistent_term.erase({:flagship_probe, :prod_pw})
 
