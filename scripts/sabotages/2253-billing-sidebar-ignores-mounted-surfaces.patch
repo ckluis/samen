@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/no_dead_links_test.exs
 # MUST_FAIL: names no page that is not mounted and has no search box
 diff --git a/samen_web/lib/samen/web/billing/live.ex b/samen_web/lib/samen/web/billing/live.ex
-index 3f5ba8e1..d54e049d 100644
+index 3e32a304..4f06092d 100644
 --- a/samen_web/lib/samen/web/billing/live.ex
 +++ b/samen_web/lib/samen/web/billing/live.ex
 @@ -48,7 +48,7 @@ defmodule Samen.Web.Billing.Live do
          <.search_box org_id={@org_id} placeholder="Search customers, invoices…" />
        </:search>
  
--      <.module_nav surfaces={mounted_surfaces(@mount)} org_id={@org_id} active={@active}>
-+      <.module_nav surfaces={:all} org_id={@org_id} active={@active}>
+-      <.module_nav mount={@mount} org_id={@org_id} active={@active}>
++      <.module_nav mount={nil} org_id={@org_id} active={@active}>
          <:extra><.host_nav_extra mount={@mount} org_id={@org_id} /></:extra>
        </.module_nav>
  

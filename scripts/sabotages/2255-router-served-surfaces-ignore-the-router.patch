@@ -5,16 +5,16 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/no_dead_links_test.exs
 # MUST_FAIL: names no page that is not mounted and has no search box
-diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
-index 6a14f1ef..c58ce917 100644
---- a/samen_web/lib/samen/ui/nav.ex
-+++ b/samen_web/lib/samen/ui/nav.ex
-@@ -335,7 +335,7 @@ defmodule Samen.UI.Nav do
-   def mounted_surfaces(%Mount{} = mount), do: mount |> Mount.label(@router_label, nil) |> mounted_surfaces()
+diff --git a/samen_web/lib/samen/ui/routes.ex b/samen_web/lib/samen/ui/routes.ex
+index 3d40eadd..e8201631 100644
+--- a/samen_web/lib/samen/ui/routes.ex
++++ b/samen_web/lib/samen/ui/routes.ex
+@@ -82,7 +82,7 @@ defmodule Samen.UI.Routes do
+           do: {view, path}
  
-   def mounted_surfaces(router) when is_atom(router) and not is_nil(router) do
--    for {surface, path} <- @surface_paths, route?(router, path), do: surface
-+    for {surface, path} <- @surface_paths, route?(router, path) or true, do: surface
-   end
+     surfaces =
+-      for {key, label, module, nav?} <- @surfaces, {^module, path} <- [List.keyfind(gets, module, 0)] do
++      for {key, label, module, nav?} <- @surfaces, {_m, path} <- [List.keyfind(gets, module, 0) || {module, "/" <> Atom.to_string(key)}] do
+         %{key: key, label: label, path: path, nav?: nav?}
+       end
  
-   def mounted_surfaces(_), do: :all

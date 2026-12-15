@@ -6,10 +6,10 @@
 # TEST_FILES: test/samen/web/account_footer_test.exs
 # MUST_FAIL: happen at mount and when the organisation changes
 diff --git a/samen_web/lib/samen/web/live.ex b/samen_web/lib/samen/web/live.ex
-index c7f04137..899c93c2 100644
+index b1a02fe5..c43f3841 100644
 --- a/samen_web/lib/samen/web/live.ex
 +++ b/samen_web/lib/samen/web/live.ex
-@@ -47,7 +47,7 @@ defmodule Samen.Web.Live do
+@@ -55,7 +55,7 @@ defmodule Samen.Web.Live do
      principal = Samen.Web.Mount.label(mount, Samen.Web.TenantRole.principal_label(), nil)
      key = {org_id, principal}
  
@@ -17,4 +17,4 @@ index c7f04137..899c93c2 100644
 +    if false and socket.assigns[:samen_account_key] == key do
        socket
      else
-       account = Samen.UI.Nav.account(mount, org_id)
+       if Samen.UI.Nav.account_signed_in?(mount),
