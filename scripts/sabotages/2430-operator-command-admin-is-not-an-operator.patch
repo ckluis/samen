@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: an admin of the operator organisation is already an operator: exit 0, the documented sentence, nothing changed
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index 96592aba..92abd7cf 100644
+index acef691b..5e2ada67 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -168,7 +168,7 @@ defmodule Samen.Identity.AccountCreate do
-   defp join_credential(email, credential_id, org, org_id, role, mods) do
-     case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
-       {:ok, %{role: held}} ->
--        if held in Samen.Scope.Role.operator_console_roles(), do: {:ok, :already_member}, else: {:error, :other_role}
-+        if held == :owner, do: {:ok, :already_member}, else: {:error, :other_role}
+@@ -194,7 +194,7 @@ defmodule Samen.Identity.AccountCreate do
+     end
+   end
  
-       :error ->
-         join_new(email, credential_id, org, role, mods)
+-  defp already?(held, opts), do: Keyword.get(opts, :any_role, false) or held in Samen.Scope.Role.operator_console_roles()
++  defp already?(held, opts), do: Keyword.get(opts, :any_role, false) or held == :owner
+ 
+   defp unconfirmed?(credential_id, mods) do
+     require Ash.Query

@@ -6,10 +6,10 @@
 # TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
 # MUST_FAIL: an invitation made by Invite.create reaches the provider with a resolver
 diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
-index fc1008e0..7a7e9269 100644
+index 0c4c5a9..848838c 100644
 --- a/samen_core/lib/samen/identity/invite.ex
 +++ b/samen_core/lib/samen/identity/invite.ex
-@@ -114,8 +114,7 @@ defmodule Samen.Identity.Invite do
+@@ -243,8 +243,7 @@ defmodule Samen.Identity.Invite do
      case AuthMailer.dispatch(:invite,
             invitation_id: invitation.id,
             org_id: org_id,
@@ -17,5 +17,5 @@ index fc1008e0..7a7e9269 100644
 -           mods: mods
 +           raw_token: raw_token
           ) do
-       {:ok, _receipt} -> {:ok, invitation, raw_token}
-       {:error, reason} -> {:error, reason}
+       {:ok, _receipt} -> :ok
+       {:error, reason} -> {:error, cause(reason)}
