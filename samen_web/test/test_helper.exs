@@ -57,16 +57,6 @@ case Samen.WebTest.HomeEndpoint.start_link() do
 end
 
 # The account-footer and dead-link proofs drive these two endpoints (`account_footer_test.exs`, `no_dead_links_test.exs`).
-# The generated app's `/menu` page, from the generator's own template (module `Samen.WebTest` -> `Samen.WebTestWeb.HomeLive`),
-# compiled here so the route table's `live("/menu", ...)` has a real page behind it.
-Code.compile_string(
-  Samen.Gen.App.render(Samen.Gen.Templates.home_live_ex(), %{
-    "module" => "Samen.WebTest",
-    "otp_app" => to_string(Samen.WebTest.SecurityHost.otp_app()),
-    "menu_nav_items" => ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
-  })
-)
-
 for endpoint <- [
       Samen.WebTest.AccountFooterEndpoint,
       Samen.WebTest.AccountFooterSubsetEndpoint,

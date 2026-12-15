@@ -1,3 +1,13 @@
+# The generated app's `/menu` page (`<App>Web.HomeLive`), from the generator's own template for the module `Samen.WebTest`
+# (-> `Samen.WebTestWeb.HomeLive`), compiled here, ahead of the router that routes it.
+Code.compile_string(
+  Samen.Gen.App.render(Samen.Gen.Templates.home_live_ex(), %{
+    "module" => "Samen.WebTest",
+    "otp_app" => "samen_web_security_test_host",
+    "menu_nav_items" => ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
+  })
+)
+
 defmodule Samen.WebTest.AccountFooterRouter do
   @moduledoc """
   A REAL router for the account-footer and dead-link proofs (`account_footer_test.exs`, `no_dead_links_test.exs`): the
