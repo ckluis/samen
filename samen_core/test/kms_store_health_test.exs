@@ -49,6 +49,12 @@ defmodule Samen.KmsStoreHealthTest do
     def backups_disabled?, do: FileBacked.backups_disabled?(fn -> :prod end)
   end
 
+  defmodule FileBackedProd do
+    @moduledoc false
+    # A store whose `store_status/0` reads the key directory as a production build does.
+    def store_status, do: Samen.Kms.FileBacked.store_status(env_reader: fn -> :prod end)
+  end
+
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(@repo)
 
@@ -237,6 +243,25 @@ defmodule Samen.KmsStoreHealthTest do
       assert {:error, :subjects_missing} = FileBacked.store_status(prod())
       capture_log(fn -> assert {:error, :unavailable} = FileBacked.list_active_subjects(prod()) end)
       assert FileBacked.key_material_present?(s, prod()) == true
+    end
+
+    test "an adapter that does not export store_status, is not loadable or is not a module is read as healthy", %{dir: dir} do
+      assert :ok = Samen.Kms.store_status(Enum)
+      assert :ok = Samen.Kms.store_status(:no_such_kms_adapter_module)
+      assert :ok = Samen.Kms.store_status("not a module")
+      assert :ok = Samen.Kms.store_status(nil)
+      assert :ok = Samen.Kms.store_status(FileBackedProd)
+      File.rm!(Path.join(dir, "master.key"))
+      assert {:error, :master_missing} = Samen.Kms.store_status(FileBackedProd)
+    end
+
+    test "a store with no master.key is created in development and reported in production", %{dir: dir} do
+      File.rm!(Path.join(dir, "master.key"))
+      assert {:error, :master_missing} = FileBacked.store_status(prod())
+      refute File.exists?(Path.join(dir, "master.key"))
+
+      assert :ok = FileBacked.store_status(env_reader: fn -> :dev end)
+      assert File.exists?(Path.join(dir, "master.key"))
     end
 
     test "the in-memory adapter reports its store honestly" do

@@ -162,7 +162,7 @@ defmodule Samen.Kms.FileBacked do
   """
   @spec store_status(keyword()) :: :ok | {:error, atom()}
   def store_status(opts) do
-    env_reader = opts[:env_reader] || (&Mix.env/0)
+    env_reader = env_reader(opts)
     dir = key_dir(env_reader)
 
     with :ok <- check_identity(dir),
@@ -222,11 +222,14 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
+  # The `Samen.Kms.prod?/1` seam of an option list: the build's own environment unless the caller names one.
+  defp env_reader(opts), do: opts[:env_reader] || (&Mix.env/0)
+
   # An unhealthy store answers like every other read failure of the store: unavailable, with the cause in the log.
   defp guarded(opts, fun) do
     case store_status(opts) do
       :ok -> fun.()
-      {:error, cause} -> unavailable(Path.join(key_dir(opts[:env_reader] || (&Mix.env/0)), "master.key"), cause)
+      {:error, cause} -> unavailable(Path.join(key_dir(env_reader(opts)), "master.key"), cause)
     end
   end
 
@@ -604,7 +607,7 @@ defmodule Samen.Kms.FileBacked do
   end
 
   defp shred_checked(subject_id, opts) do
-    init!(opts[:env_reader] || (&Mix.env/0))
+    init!(env_reader(opts))
     now = DateTime.utc_now()
 
     # Already shredded: finish the removal if a stopped shred left the key behind, then return the attestation
