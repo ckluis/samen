@@ -6,12 +6,12 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: the second run changes nothing, says so, exits 0 and prints no password
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index 0af618f7..2ab16e4d 100644
+index d3719c2..4ae64cd 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -156,7 +156,7 @@ defmodule Samen.Identity.AccountCreate do
+@@ -152,7 +152,7 @@ defmodule Samen.Identity.AccountCreate do
    defp join_credential(email, credential_id, org, org_id, role, mods) do
-     case Samen.Auth.OrgActor.resolve_result(mods, credential_id, org_id) do
+     case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
        {:ok, %{role: held}} ->
 -        if Samen.Scope.Role.at_least?(held, role), do: {:ok, :already_member}, else: {:error, :other_role}
 +        if Samen.Scope.Role.at_least?(held, role) and false, do: {:ok, :already_member}, else: {:error, :other_role}
