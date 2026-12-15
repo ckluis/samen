@@ -29,8 +29,26 @@ defmodule Samen.Web.Settings.Invitations do
       credential: Mount.resource(mount, Credential),
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
+      auth_token: Mount.resource(mount, AuthToken),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
+  end
+
+  @doc """
+  What an invitation sent from the organisation of `scope` counts against: per inviter, `invite_inviter` (20 sends per
+  hour) and per organisation, `invite_org` (50 sends per hour); both are `Samen.Web.RateLimit` surfaces, tunable with
+  `config :samen_web, Samen.Web.RateLimit, limits: %{...}`. A send or a resend that reaches the limit is
+  `{:error, :rate_limited}` and nothing is written. The keys are ids, never an address.
+  """
+  @spec rate_limit(Samen.Scope.t() | map()) :: :ok | {:error, :rate_limited}
+  def rate_limit(scope) do
+    actor = actor_of(scope)
+
+    with :ok <- Samen.Web.RateLimit.check(:invite_inviter, :user_id, to_string(Map.get(actor, :id))) do
+      Samen.Web.RateLimit.check(:invite_org, :org_id, to_string(Map.get(actor, :org_id)))
+    end
   end
 
   @doc """
@@ -40,10 +58,63 @@ defmodule Samen.Web.Settings.Invitations do
   @spec create(Mount.t(), Samen.Scope.t() | map(), String.t(), atom() | String.t()) ::
           {:ok, term(), String.t()} | {:error, term()}
   def create(%Mount{} = mount, scope, email, role) when is_binary(email) do
-    Guard.write(:settings_invitation_create, scope, fn ->
-      Invite.create(mods(mount), scope, %{email: email, role: normalize_role(role)})
-    end)
+    with :ok <- rate_limit(scope) do
+      Guard.write(:settings_invitation_create, scope, fn ->
+        Invite.create(mods(mount), scope, %{email: email, role: normalize_role(role)})
+      end)
+    end
   end
+
+  @doc """
+  Send the invitation `invitation_id` again (see `Samen.Identity.Invite.resend/3`); it counts against the same limits as
+  a first send. `{:ok, invitation, raw_token}` or `{:error, reason}`.
+  """
+  @spec resend(Mount.t(), Samen.Scope.t() | map(), String.t()) :: {:ok, term(), String.t()} | {:error, term()}
+  def resend(%Mount{} = mount, scope, invitation_id) when is_binary(invitation_id) do
+    with :ok <- rate_limit(scope) do
+      Guard.write(:settings_invitation_resend, scope, fn -> Invite.resend(mods(mount), scope, invitation_id) end)
+    end
+  end
+
+  @causes [
+    :mail_declared_none,
+    :no_mail_service,
+    :provider_refused,
+    :rate_limited,
+    :already_member,
+    :suspended_member,
+    :already_invited
+  ]
+
+  @doc """
+  The one message the inviter sees for each cause of an invitation that was not sent: no mail service declared, none
+  configured, the provider refused, the rate limit, the address already a member, a suspended member, the address
+  already invited. `nil` for any other reason (the caller keeps its own copy: a role refusal, an outage).
+  """
+  @spec cause_message(term()) :: String.t() | nil
+  def cause_message(:mail_declared_none),
+    do: "#{Samen.Delivery.MailDeclaredNone.notice()} Add a person with the server command instead. Nothing was sent."
+
+  def cause_message(:no_mail_service), do: "No mail service is configured, so the invitation was not sent."
+  def cause_message(:provider_refused), do: "The mail provider refused the message. The invitation was not sent; send it again."
+  def cause_message(:rate_limited), do: "Too many invitations were sent just now. Nothing was sent; try again later."
+  def cause_message(:already_member), do: "That address already belongs to a member of this organisation. Nothing was sent."
+
+  def cause_message(:suspended_member),
+    do: "That person is a suspended member of this organisation; reactivate the membership instead. Nothing was sent."
+
+  def cause_message(:already_invited), do: "That address already has a pending invitation; use Resend on it. Nothing was sent."
+  def cause_message(_other), do: nil
+
+  @doc "The cause of `reason` as the word a redirect carries (`cause_message/1` names it), or `nil`."
+  @spec cause_code(term()) :: String.t() | nil
+  def cause_code(reason) when reason in @causes, do: Atom.to_string(reason)
+  def cause_code(_reason), do: nil
+
+  @doc "The inverse of `cause_code/1`: the message for a code a redirect carried, `nil` for a code that names no cause."
+  @spec code_message(term()) :: String.t() | nil
+  def code_message(code) when is_binary(code), do: Enum.find_value(@causes, fn c -> if Atom.to_string(c) == code, do: cause_message(c) end)
+  def code_message(_code), do: nil
 
   @doc """
   List `scope`'s org invitations, newest first, `email` resolved per plane

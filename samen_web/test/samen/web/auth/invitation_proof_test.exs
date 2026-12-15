@@ -1,0 +1,650 @@
+defmodule Samen.Web.Auth.InvitationProofTest do
+  @moduledoc """
+  An invitation proves the address it was mailed to, and never hands an account to whoever set its password:
+
+    * no account for the address: the account is made confirmed, with the password the person sets;
+    * an account whose address is confirmed: the membership is added, nothing else changes;
+    * an account whose address is not confirmed (with a password or without): the accept asks for a NEW password and ends
+      in the reset path's own change (`Samen.Identity.Reset`): the earlier password never signs in again, every identity
+      bound before is retired, every session of the credential is revoked, then the membership is added;
+    * the profile an accept writes for an existing account lists the registered address, so auth mail resolves for the
+      person in the new organisation;
+    * an invitation exists as pending only once its mail was sent, and a send that is refused or fails leaves an
+      audit row that says what happened;
+    * a resend ends the earlier tokens of the address, and a suspended member is never put back by an invitation;
+    * two joins of one credential into one organisation are serialized by the credential claim lock.
+  """
+  use Samen.WebTest.DataCase, async: false
+
+  require Ash.Query
+
+  alias Samen.Auth.BlindIndex
+  alias Samen.Auth.Hasher
+  alias Samen.Delivery.Lifecycle.EmailWorker
+  alias Samen.Delivery.Message
+  alias Samen.Identity.AccountCreate
+  alias Samen.Identity.Confirm
+  alias Samen.Identity.Invite
+  alias Samen.Identity.MailRecipient
+  alias Samen.Identity.Register
+  alias Samen.WebTest.Operator, as: Op
+
+  @password "correct horse battery staple"
+  @new_password "an entirely different passphrase"
+
+  defmodule CapturingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_config), do: true
+    @impl true
+    def deliver(%Message{} = message, config) do
+      send(Application.fetch_env!(:samen_web, :invitation_proof_test_pid), {:mail, message, config})
+      {:ok, %{provider_message_id: "captured-#{message.send_id}"}}
+    end
+  end
+
+  defmodule RefusingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_config), do: true
+    @impl true
+    def deliver(%Message{} = message, config) do
+      send(Application.fetch_env!(:samen_web, :invitation_proof_test_pid), {:mail, message, config})
+      {:error, :provider_down}
+    end
+  end
+
+  defmodule DyingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_config), do: true
+    @impl true
+    def deliver(%Message{} = message, config) do
+      send(Application.fetch_env!(:samen_web, :invitation_proof_test_pid), {:mail, message, config})
+      exit(:the_node_stopped)
+    end
+  end
+
+  setup do
+    Application.put_env(:samen_web, :invitation_proof_test_pid, self())
+    prev = for k <- [:delivery_env, :delivery_provider, :mail_declared_none], do: {k, Application.get_env(:samen_core, k)}
+    prev_worker = Application.get_env(:samen_core, EmailWorker)
+    Application.put_env(:samen_core, :delivery_env, :test)
+
+    on_exit(fn ->
+      for {k, v} <- prev, do: if(v == nil, do: Application.delete_env(:samen_core, k), else: Application.put_env(:samen_core, k, v))
+      if prev_worker, do: Application.put_env(:samen_core, EmailWorker, prev_worker), else: Application.delete_env(:samen_core, EmailWorker)
+      Application.delete_env(:samen_web, :invitation_proof_test_pid)
+    end)
+
+    :ok
+  end
+
+  defp use_adapter(adapter) do
+    Application.delete_env(:samen_core, :delivery_provider)
+    Application.put_env(:samen_core, :delivery_env, :prod)
+    Application.put_env(:samen_core, EmailWorker, adapter: adapter, adapter_config: %{})
+  end
+
+  defp mods,
+    do: %{
+      invitation: Op.Invitation,
+      credential: Op.Credential,
+      user: Op.User,
+      membership: Op.Membership,
+      auth_token: Op.AuthToken,
+      user_identity: Op.UserIdentity,
+      session: Op.Session,
+      repo: Repo
+    }
+
+  defp register_mods,
+    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
+
+  defp confirm_mods, do: Map.take(mods(), [:credential, :auth_token, :repo, :user_identity, :session])
+
+  defp unique_email, do: "proof-#{System.unique_integer([:positive])}@example.test"
+
+  # A tenant: an org and its (confirmed) owner.
+  defp tenant! do
+    email = unique_email()
+    attrs = %{org_name: "Proof Co #{System.unique_integer([:positive])}", first_name: "Ada", last_name: "Lovelace", email: email, password: @password}
+    {:ok, result} = Register.register(attrs, register_mods())
+    {:ok, _} = Confirm.consume(result.raw_verify_token, confirm_mods())
+    track(result)
+    Map.put(result, :email, email)
+  end
+
+  defp track(%{org: org, credential: credential}) do
+    with agent when is_pid(agent) <- Process.get(:made) do
+      Agent.update(agent, fn m -> %{orgs: [org.id | m.orgs], credentials: [credential.id | m.credentials]} end)
+    end
+
+    :ok
+  end
+
+  defp col(resource, name), do: Ash.Resource.Info.attribute(resource, name).source |> to_string()
+  defp table(resource), do: AshPostgres.DataLayer.Info.table(resource)
+
+  defp purge!(%{orgs: orgs, credentials: credentials}) do
+    orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
+    credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
+    users = "SELECT #{col(Op.User, :id)} FROM #{table(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)"
+
+    for {sql, params} <- [
+          {"DELETE FROM #{table(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = ANY($1) OR #{col(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials]},
+          {"DELETE FROM #{table(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)", [orgs, credentials]},
+          {"DELETE FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :org_id)} = ANY($1)", [orgs]},
+          {"DELETE FROM #{table(Op.AuthToken)} WHERE #{col(Op.AuthToken, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Op.UserIdentity)} WHERE #{col(Op.UserIdentity, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Op.Session)} WHERE #{col(Op.Session, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Op.Credential)} WHERE #{col(Op.Credential, :id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Op.Org)} WHERE #{col(Op.Org, :id)} = ANY($1)", [orgs]}
+        ] do
+      Ecto.Adapters.SQL.query!(Repo, sql, params)
+    end
+
+    :ok
+  end
+
+  # An account that signed up and never confirmed: a password, `verified_at` empty.
+  defp unconfirmed_password_account!(email \\ unique_email()) do
+    attrs = %{org_name: "Own Co #{System.unique_integer([:positive])}", first_name: "Bo", last_name: "Peep", email: email, password: @password}
+    {:ok, result} = Register.register(attrs, register_mods())
+    result |> Map.put(:email, email) |> Map.put(:session, live_session!(result.credential.id))
+  end
+
+  # A credential made by an identity provider: no password, `verified_at` empty (or set), with an identity and a session.
+  defp passwordless_account!(email \\ unique_email(), verified? \\ false) do
+    {:ok, bidx} = BlindIndex.compute(email)
+
+    credential =
+      Op.Credential
+      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+      |> Ash.Changeset.force_change_attribute(:password_hash, nil)
+      |> Ash.Changeset.force_change_attribute(:hash_scheme, nil)
+      |> Ash.Changeset.force_change_attribute(:verified_at, if(verified?, do: DateTime.utc_now() |> DateTime.truncate(:second)))
+      |> Ash.create!()
+
+    identity =
+      Op.UserIdentity
+      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
+      |> Ash.Changeset.force_change_attribute(:provider, :google)
+      |> Ash.Changeset.force_change_attribute(:provider_uid, "sub-#{System.unique_integer([:positive])}")
+      |> Ash.Changeset.force_change_attribute(:linked_at, DateTime.utc_now())
+      |> Ash.create!()
+
+    %{email: email, credential: credential, identity: identity, session: live_session!(credential.id)}
+  end
+
+  defp live_session!(credential_id) do
+    Op.Session
+    |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
+    |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())
+    |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(60, :day))
+    |> Ash.create!()
+  end
+
+  defp owner_scope(tenant),
+    do: %Samen.Scope{actor: %{id: tenant.user.id, org_id: tenant.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}}
+
+  defp invite!(tenant, email, role \\ :member) do
+    {:ok, invitation, raw} = Invite.create(mods(), owner_scope(tenant), %{email: email, role: role})
+    {invitation, raw}
+  end
+
+  defp credential_row(email) do
+    {:ok, bidx} = BlindIndex.compute(email)
+
+    Op.Credential
+    |> Ash.Query.filter(email_bidx == ^bidx)
+    |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :hash_scheme])
+    |> Ash.read!(authorize?: false)
+    |> List.first()
+  end
+
+  defp memberships(credential_id, org_id) do
+    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id and org_id == ^org_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+    ids = Enum.map(users, & &1.id)
+
+    Op.Membership
+    |> Ash.Query.filter(user_id in ^ids and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:id, :role, :status])
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp session_revoked?(id) do
+    [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
+    not is_nil(row.revoked_at)
+  end
+
+  defp identities(credential_id),
+    do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+
+  defp status_of(invitation_id) do
+    [row] = Op.Invitation |> Ash.Query.filter(id == ^invitation_id) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+    row.status
+  end
+
+  defp events(subject_id), do: Samen.AuditEvent.for_subject(Repo, subject_id) |> Enum.map(& &1.detail)
+
+  # ===========================================================================
+  # Decision 1: what accepting proves
+  # ===========================================================================
+
+  describe "an address with no account" do
+    test "the account is made confirmed, with the password the person sets (positive control of the three cases)" do
+      tenant = tenant!()
+      email = unique_email()
+      {_inv, raw} = invite!(tenant, email)
+
+      assert {:ok, %{case: :new, needs_registration?: true}} = preview_summary(raw)
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @password)
+
+      credential = credential_row(email)
+      refute is_nil(credential.verified_at)
+      assert Hasher.verify(@password, credential.password_hash, credential.hash_scheme)
+      assert [%{role: :member}] = memberships(credential.id, tenant.org.id)
+    end
+  end
+
+  describe "an account whose address is confirmed" do
+    test "the membership is added; the password, the identity and the session are unchanged" do
+      tenant = tenant!()
+      owner = tenant!()
+      {_inv, raw} = invite!(tenant, owner.email, :admin)
+      before = credential_row(owner.email)
+      session = live_session!(owner.credential.id)
+
+      assert {:ok, %{case: :confirmed, needs_registration?: false}} = preview_summary(raw)
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw)
+
+      after_ = credential_row(owner.email)
+      assert after_.password_hash == before.password_hash
+      assert after_.verified_at == before.verified_at
+      refute session_revoked?(session.id)
+      assert [%{role: :admin}] = memberships(owner.credential.id, tenant.org.id)
+    end
+  end
+
+  describe "an account whose address is not confirmed" do
+    test "with a password: the accept asks for a new password and the earlier one never signs in again" do
+      tenant = tenant!()
+      squatter = unconfirmed_password_account!()
+      {_inv, raw} = invite!(tenant, squatter.email)
+
+      assert {:ok, %{case: :unconfirmed, needs_registration?: true}} = preview_summary(raw)
+      # without a password nothing is written and the token survives
+      assert {:error, :password_required} = Invite.accept(mods(), raw)
+      assert is_nil(credential_row(squatter.email).verified_at)
+      assert [] = memberships(squatter.credential.id, tenant.org.id)
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @new_password)
+
+      credential = credential_row(squatter.email)
+      refute is_nil(credential.verified_at)
+      refute Hasher.verify(@password, credential.password_hash, credential.hash_scheme)
+      assert Hasher.verify(@new_password, credential.password_hash, credential.hash_scheme)
+      assert session_revoked?(squatter.session.id)
+      assert [%{role: :member}] = memberships(squatter.credential.id, tenant.org.id)
+      assert Enum.any?(events(squatter.credential.id), &(&1 =~ "password_reset" and &1 =~ "by=invitation"))
+      assert Enum.any?(events(squatter.credential.id), &(&1 =~ "email_verified"))
+    end
+
+    test "without a password (an identity provider's account): the identity is retired, the session revoked" do
+      tenant = tenant!()
+      sso = passwordless_account!()
+      {_inv, raw} = invite!(tenant, sso.email)
+
+      assert {:ok, %{case: :unconfirmed, needs_registration?: true}} = preview_summary(raw)
+      assert {:error, :password_required} = Invite.accept(mods(), raw)
+      assert [_] = identities(sso.credential.id)
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @new_password)
+
+      credential = credential_row(sso.email)
+      refute is_nil(credential.verified_at)
+      assert Hasher.verify(@new_password, credential.password_hash, credential.hash_scheme)
+      assert [] = identities(sso.credential.id)
+      assert session_revoked?(sso.session.id)
+      assert [%{role: :member}] = memberships(sso.credential.id, tenant.org.id)
+    end
+
+    test "a weak password changes nothing and the token still works (positive control: a good one then joins)" do
+      tenant = tenant!()
+      squatter = unconfirmed_password_account!()
+      {_inv, raw} = invite!(tenant, squatter.email)
+
+      assert {:error, :weak_password} = Invite.accept(mods(), raw, password: "short")
+      assert is_nil(credential_row(squatter.email).verified_at)
+      refute session_revoked?(squatter.session.id)
+      assert [] = memberships(squatter.credential.id, tenant.org.id)
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @new_password)
+    end
+
+    test "an accept without the identity resources the proof retires through is refused and writes nothing" do
+      tenant = tenant!()
+      squatter = unconfirmed_password_account!()
+      {inv, raw} = invite!(tenant, squatter.email)
+
+      assert {:error, :identity_mods_missing} = Invite.accept(Map.delete(mods(), :session), raw, password: @new_password)
+      assert is_nil(credential_row(squatter.email).verified_at)
+      assert status_of(inv.id) == "pending"
+    end
+  end
+
+  # ===========================================================================
+  # Decision 2: the profile lists the address
+  # ===========================================================================
+
+  describe "the profile an accept writes" do
+    test "lists the registered address, so auth mail resolves for the person in the new organisation" do
+      tenant = tenant!()
+      # a confirmed credential with no profile anywhere: only the profile the accept writes can carry the address
+      account = passwordless_account!(unique_email(), true)
+      {_inv, raw} = invite!(tenant, account.email)
+
+      message = %Message{template_id: "password_reset", to_subscriber_id: account.credential.id, send_id: Ecto.UUID.generate(), org_id: nil}
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message, mods())
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw)
+      assert {:ok, address} = MailRecipient.resolve(message, mods())
+      assert address == account.email
+    end
+  end
+
+  # ===========================================================================
+  # Decision 3: no pending invitation and no "sent" row without a send
+  # ===========================================================================
+
+  describe "sending" do
+    test "a sent invitation is pending, audited as sent, and its token joins (positive control)" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      {inv, raw} = invite!(tenant, unique_email())
+
+      assert_receive {:mail, %Message{template_id: "invite"}, %{action_link: link}}, 1_000
+      assert link =~ raw
+      assert status_of(inv.id) == "pending"
+      assert Enum.any?(events(inv.id), &(&1 =~ "invite_sent"))
+    end
+
+    test "a provider that refuses: the invitation is not pending, the audit says so, the token is dead" do
+      tenant = tenant!()
+      use_adapter(RefusingAdapter)
+      email = unique_email()
+
+      assert {:error, :provider_refused} = Invite.create(mods(), owner_scope(tenant), %{email: email, role: :member})
+      assert_receive {:mail, _message, %{action_link: link}}, 1_000
+      raw = link |> String.split("/") |> List.last()
+
+      {:ok, bidx} = BlindIndex.compute(email)
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      assert row.status == "send_failed"
+      assert Enum.any?(events(row.id), &(&1 =~ "invite_send_failed" and &1 =~ "cause=provider_refused"))
+      refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
+      assert {:error, :invalid_token} = Invite.accept(mods(), raw, password: @password)
+      assert is_nil(credential_row(email))
+    end
+
+    test "a send that never answers (the process dies in it): the row is not acceptable and a resend works" do
+      tenant = tenant!()
+      use_adapter(DyingAdapter)
+      email = unique_email()
+      scope = owner_scope(tenant)
+
+      {:ok, bidx} = BlindIndex.compute(email)
+
+      pid = spawn(fn -> Invite.create(mods(), scope, %{email: email, role: :member}) end)
+      ref = Process.monitor(pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _}, 10_000
+      assert_receive {:mail, _message, %{action_link: link}}, 1_000
+      raw = link |> String.split("/") |> List.last()
+
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      assert row.status == "sending"
+      assert {:error, :invalid_token} = Invite.accept(mods(), raw, password: @password)
+      refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
+
+      use_adapter(CapturingAdapter)
+      assert {:ok, new, _raw2} = Invite.resend(mods(), scope, row.id)
+      assert status_of(new.id) == "pending"
+      assert status_of(row.id) == "revoked"
+    end
+
+    test "each cause has its own answer: role, declared no mail, no mail service, member, invited, suspended" do
+      tenant = tenant!()
+      scope = owner_scope(tenant)
+      use_adapter(CapturingAdapter)
+
+      # role: a member cannot invite (and sees no other cause, whatever the address)
+      member_scope = put_in(scope.actor.role, :member)
+      existing = tenant!()
+      assert {:error, reason} = Invite.create(mods(), member_scope, %{email: existing.email, role: :member})
+      refute reason in [:already_member, :already_invited, :suspended_member]
+
+      # a member already in the organisation
+      {_inv, raw} = invite!(tenant, existing.email)
+      {:ok, _} = Invite.accept(mods(), raw)
+      assert {:error, :already_member} = Invite.create(mods(), scope, %{email: existing.email, role: :member})
+
+      # an address already invited
+      email = unique_email()
+      invite!(tenant, email)
+      assert {:error, :already_invited} = Invite.create(mods(), scope, %{email: email, role: :member})
+
+      # a suspended member
+      suspended = tenant!()
+      {_inv, raw} = invite!(tenant, suspended.email)
+      {:ok, %{membership: membership}} = Invite.accept(mods(), raw)
+      suspend!(membership)
+      assert {:error, :suspended_member} = Invite.create(mods(), scope, %{email: suspended.email, role: :member})
+
+      # no mail service: the adapter is not configured
+      Application.delete_env(:samen_core, EmailWorker)
+      assert {:error, :no_mail_service} = Invite.create(mods(), scope, %{email: unique_email(), role: :member})
+
+      # the deployment declares that it sends no mail: nothing is written
+      Application.put_env(:samen_core, :mail_declared_none, true)
+      count = invitation_count()
+      assert {:error, :mail_declared_none} = Invite.create(mods(), scope, %{email: unique_email(), role: :member})
+      assert invitation_count() == count
+    end
+
+    test "a refused cause leaves no row behind (the refusals are decided in the create's own transaction)" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      existing = tenant!()
+      {_inv, raw} = invite!(tenant, existing.email)
+      {:ok, _} = Invite.accept(mods(), raw)
+      count = invitation_count()
+
+      assert {:error, :already_member} = Invite.create(mods(), owner_scope(tenant), %{email: existing.email, role: :member})
+      assert invitation_count() == count
+    end
+  end
+
+  defp invitation_count, do: Op.Invitation |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length()
+
+  defp suspend!(membership) do
+    Op.Membership
+    |> Ash.get!(membership.id, authorize?: false)
+    |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false)
+    |> Ash.update!()
+  end
+
+  # ===========================================================================
+  # Decision 4: resend, revoke
+  # ===========================================================================
+
+  describe "resend and revoke" do
+    test "a resend revokes every earlier live token of the address and mints one new; the old token is refused" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      email = unique_email()
+      {first, raw1} = invite!(tenant, email)
+      assert {:ok, second, raw2} = Invite.resend(mods(), owner_scope(tenant), first.id)
+
+      refute raw1 == raw2
+      assert status_of(first.id) == "revoked"
+      assert status_of(second.id) == "pending"
+      assert {:error, :revoked} = Invite.accept(mods(), raw1, password: @password)
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw2, password: @password)
+    end
+
+    test "a resend that fails leaves the earlier token live" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      {first, raw1} = invite!(tenant, unique_email())
+      use_adapter(RefusingAdapter)
+
+      assert {:error, :provider_refused} = Invite.resend(mods(), owner_scope(tenant), first.id)
+      assert status_of(first.id) == "pending"
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw1, password: @password)
+    end
+
+    test "a member cannot resend and an invitation of another organisation is not found" do
+      tenant = tenant!()
+      other = tenant!()
+      use_adapter(CapturingAdapter)
+      {first, _raw} = invite!(tenant, unique_email())
+
+      assert {:error, _} = Invite.resend(mods(), put_in(owner_scope(tenant).actor.role, :member), first.id)
+      assert {:error, :not_found} = Invite.resend(mods(), owner_scope(other), first.id)
+      assert status_of(first.id) == "pending"
+    end
+  end
+
+  # ===========================================================================
+  # Decision 6: a suspended member is not put back by an invitation
+  # ===========================================================================
+
+  describe "a suspended member" do
+    test "a token of such a person is refused at accept and nothing reactivates" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      person = tenant!()
+      {_inv, raw1} = invite!(tenant, person.email)
+      {:ok, %{membership: membership}} = Invite.accept(mods(), raw1)
+      # an invitation issued while the person was active, accepted after they were suspended
+      {inv2, raw2} = invite!(tenant, unique_email())
+      force_email_bidx!(inv2.id, person.email)
+      suspend!(membership)
+
+      assert {:error, :suspended_member} = Invite.accept(mods(), raw2)
+      assert [%{status: "suspended"}] = memberships(person.credential.id, tenant.org.id)
+      assert status_of(inv2.id) == "pending"
+    end
+  end
+
+  defp force_email_bidx!(invitation_id, email) do
+    {:ok, bidx} = BlindIndex.compute(email)
+
+    Op.Invitation
+    |> Ash.get!(invitation_id, authorize?: false)
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+    |> Ash.update!()
+  end
+
+  defp preview_summary(raw) do
+    with {:ok, %{needs_registration?: n, case: c}} <- Invite.preview(mods(), raw), do: {:ok, %{needs_registration?: n, case: c}}
+  end
+
+  # ===========================================================================
+  # Decision 7: joins are serialized per credential
+  # ===========================================================================
+
+  describe "joins serialized by the credential claim lock (committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+
+      # The rows these tests commit are removed when they end (other tests count organisations and credentials): the
+      # organisations and credentials `tenant!/0` made, and what refers to them.
+      {:ok, agent} = Agent.start(fn -> %{orgs: [], credentials: []} end)
+      Process.put(:made, agent)
+      on_exit(fn ->
+        purge!(Agent.get(agent, & &1))
+        Agent.stop(agent)
+      end)
+
+      :ok
+    end
+
+    defp lock_error?(id) do
+      sql =
+        "SELECT #{id_column()} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column()} = $1 FOR NO KEY UPDATE NOWAIT"
+
+      case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+        {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> true
+        {:ok, _} -> false
+      end
+    end
+
+    defp id_column, do: Ash.Resource.Info.attribute(Op.Credential, :id).source |> to_string()
+
+    # Runs `fun` (given a `hold` function that parks it, the claim lock held, until released) in a process of its own and
+    # returns once it is parked. The wait is on the message the process sends from inside its transaction, not on time.
+    defp hold_inside(fun) do
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          fun.(fn ->
+            send(parent, {:held, self()})
+
+            receive do
+              :go -> :ok
+            end
+          end)
+        end)
+
+      assert_receive {:held, holder}, 10_000
+      {task, holder}
+    end
+
+    test "an accept holds the credential's claim lock from its read to its commit; before and after it the row is free" do
+      tenant = tenant!()
+      person = tenant!()
+      {_a, raw} = invite!(tenant, person.email)
+      refute lock_error?(person.credential.id)
+
+      {task, holder} = hold_inside(fn hold -> Invite.accept(Map.put(mods(), :after_lock, hold), raw) end)
+      assert lock_error?(person.credential.id)
+      send(holder, :go)
+      assert {:ok, %{status: :joined}} = Task.await(task, 30_000)
+      refute lock_error?(person.credential.id)
+    end
+
+    test "a server command holds the credential's claim lock from its read to its commit" do
+      tenant = tenant!()
+      person = tenant!()
+      refute lock_error?(person.credential.id)
+
+      {task, holder} =
+        hold_inside(fn hold -> AccountCreate.join(person.email, tenant.org, :member, Map.put(mods(), :after_lock, hold)) end)
+
+      assert lock_error?(person.credential.id)
+      send(holder, :go)
+      assert {:ok, :added} = Task.await(task, 30_000)
+      refute lock_error?(person.credential.id)
+    end
+
+    test "after the one join, a second join of the same credential into the same organisation adds no membership" do
+      tenant = tenant!()
+      person = tenant!()
+      {_a, raw_a} = invite!(tenant, person.email)
+      {b, raw_b} = invite!(tenant, unique_email())
+      force_email_bidx!(b.id, person.email)
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw_a)
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw_b)
+      assert {:error, :other_role} = AccountCreate.join(person.email, tenant.org, :member, mods())
+      assert [_one] = memberships(person.credential.id, tenant.org.id)
+    end
+  end
+end

@@ -2,41 +2,70 @@ defmodule Samen.Identity.Invite do
   @moduledoc """
   A5 — team invitations (ADR-035 §5 A5; spec §WS-A A5). Invite-by-email with
   role selection on the EXISTING `Identity.Invitation` resource, hardened
-  (T05) to `token_digest`/`email_bidx` (§4.2/§4.1) with the 4-state lifecycle
-  `pending -> accepted | revoked | expired`.
+  (T05) to `token_digest`/`email_bidx` (§4.2/§4.1).
 
-  `create/3` runs through the resource's REAL actor-gated `:create` action
-  (OrgScope + Verified + the rank-ceiling `RoleAtLeast(:admin)`/`ManageRole`
-  pair, `Samen.Scopes.Identity.Blueprint.define_invitation/5`) so the
-  inviter's authority is checked for real — a non-admin, or an admin inviting
-  above their own rank, is refused before any row exists.
+  ## Lifecycle
 
-  `accept/3` is a two-step, TOCTOU-safe flow:
+  `sending -> pending -> accepted | revoked | expired`, and `sending -> send_failed`. A row is made `sending`: the
+  token exists, the mail is not yet answered, and `accept/3` and `preview/2` match only `pending`, so no row whose mail
+  was not sent can be accepted, whatever happens to the process between the write and the answer. The row becomes
+  `pending` (and `invite_sent` is audited) in one transaction once the send returned `{:ok, _}`; a send that is refused or
+  fails makes it `send_failed` and audits `invite_send_failed cause=<cause>` (ids only). A process that dies inside the send
+  leaves `sending`: the inviter sees an invitation that was not sent, and resends it. The order (row first, then the
+  send, then the state) is the one that keeps both failures safe: a row written after the send could be lost with its
+  mail already out; a `pending` row written before it would be acceptable with no mail sent.
 
-    1. `preview/2` — a plain (non-mutating) read: is the token pending and
-       unexpired? Does a `Credential` already exist for the invited email
-       (`email_bidx` match — ADR-035 §4.1's "invite-matching", never a vault
-       reveal)? This decides whether the caller needs to collect a password.
-    2. the real `accept/3` — the ONE atomic single-use/expiring transition
-       (the `Samen.Auth.TokenConsume` discipline, hand-rolled here because
-       the token lives ON the Invitation row, not a shared `AuthToken` —
-       ADR-035 §4.2's invite-context row), THEN lands the invitee's
-       `User`+`Membership` at the invited role in the INVITING org (never an
-       actor-supplied org — the org is always the token-matched row's own
-       `org_id`, so there is no cross-org forgery surface). An existing
-       credential joins directly; a brand-new invitee (no prior signup)
-       supplies a password and gets a freshly minted, PRE-VERIFIED credential
-       (token possession IS the email-ownership proof — ADR-035 §5 A5).
+  ## Create
+
+  `create/3` runs through the resource's REAL actor-gated `:create` action (OrgScope + Verified + the rank-ceiling
+  `RoleAtLeast(:admin)`/`ManageRole` pair, `Samen.Scopes.Identity.Blueprint.define_invitation/5`), in one transaction
+  with the refusals that read the address: a person already in the organisation (`:already_member`), a suspended member
+  (`:suspended_member`: reactivate the membership instead; nothing reactivates by invitation) and an address already
+  invited (`:already_invited`). The policy answers first, so a person who may not invite learns nothing of the address,
+  and a refused create leaves no row. The causes of a send that did not happen are `:mail_declared_none` (the
+  deployment declares that it sends no mail, `Samen.Delivery.MailDeclaredNone`), `:no_mail_service` (no provider
+  configured) and `:provider_refused`. `resend/3` makes a new row for the address of an invitation and, when its send is
+  answered, ends every earlier live token of that address in the organisation (`revoked`) in the same transaction as the
+  new row becoming pending; a resend that fails leaves the earlier token live.
+
+  ## Accept
+
+  `preview/2` (non-mutating) says which case the token is in: `:new` (no account for the address), `:confirmed`
+  (an account whose address is confirmed) or `:unconfirmed` (an account whose `verified_at` is empty, with or without a
+  password). `accept/3` is the ONE atomic single-use transition, in ONE transaction with the membership, under the
+  credential's claim lock (`Samen.Identity.Confirm.lock_claim/2`: two joins of one credential into one organisation
+  write one membership):
+
+    * `:new` — the account is created confirmed, with the password the person set (the token was mailed to the
+      address: possession is the proof);
+    * `:confirmed` — the membership is added; password, identities and sessions are unchanged;
+    * `:unconfirmed` — a NEW password is required and the accept runs the reset path's own change
+      (`Samen.Identity.Reset.change_password_in_transaction/3`): the password is replaced, the address is proved, every
+      identity bound before is retired, every session and pending sign-in of the credential is revoked; then the
+      membership is added. The earlier password never signs in again. The proof needs the identity resources
+      (`:auth_token`, `:user_identity`, `:session`) in `mods`; without them the accept is `{:error,
+      :identity_mods_missing}` and writes nothing.
+
+  An accept of a suspended member's token is `{:error, :suspended_member}` and nothing changes. The profile written for
+  an account that exists lists the registered address (`emails`, through the governed PII write path), so auth mail
+  resolves for the person in the new organisation (`Samen.Identity.MailRecipient`).
 
   `revoke/3` is the admin-gated `pending -> revoked` cancel, org-scoped via
   `scope:` (the SAME read that lands `{:error, :not_found}` for a
   cross-org/foreign invitation id — no existence oracle across orgs).
+
+  The rate limit of invitations (per organisation and per inviter) is kept by the web layer
+  (`Samen.Web.Settings.Invitations`), which owns the limiter.
   """
 
   alias Samen.Auth.Hasher
+  alias Samen.Auth.BlindIndex
   alias Samen.Auth.PasswordPolicy
   alias Samen.Auth.TokenMint
   alias Samen.Delivery.AuthMailer
+  alias Samen.Delivery.MailDeclaredNone
+  alias Samen.Identity.Confirm
+  alias Samen.Identity.Reset
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -54,60 +83,160 @@ defmodule Samen.Identity.Invite do
           required(:credential) => module(),
           required(:user) => module(),
           required(:membership) => module(),
-          required(:repo) => module()
+          required(:repo) => module(),
+          optional(:auth_token) => module(),
+          optional(:user_identity) => module(),
+          optional(:session) => module()
         }
 
   # ---------------------------------------------------------------------------
   # Create — invite-by-email with role selection.
   # ---------------------------------------------------------------------------
 
+  @live ["pending", "sending"]
+  @resendable ["pending", "sending", "send_failed"]
+
+  @type create_error ::
+          :mail_declared_none
+          | :no_mail_service
+          | :provider_refused
+          | :already_member
+          | :suspended_member
+          | :already_invited
+          | :unavailable
+          | term()
+
   @doc """
   Invite `attrs[:email]` into `scope`'s org at `attrs[:role]` (default
   `:member`). `scope` is the INVITER's actor scope — the `Invitation.:create`
   policy (OrgScope + Verified + RoleAtLeast(:admin) + ManageRole) runs for
-  REAL under it. Returns `{:ok, invitation, raw_token}` (the raw token is
-  handed back ONCE — never persisted; embedded in the invite email
-  `AuthMailer` dispatches through the fail-honest Delivery chokepoint) or
-  `{:error, reason}` — either a policy refusal or a blocked/failed send.
+  REAL under it. Returns `{:ok, invitation, raw_token}` (the invitation is `pending`: its mail was sent; the raw token
+  is handed back ONCE — never persisted; embedded in the invite email `AuthMailer` dispatches through the fail-honest
+  Delivery chokepoint) or `{:error, reason}`: a policy refusal, or one of `t:create_error/0` (see the moduledoc).
   """
   @spec create(mods(), Samen.Scope.t() | map(), map()) ::
-          {:ok, term(), String.t()} | {:error, term()}
+          {:ok, term(), String.t()} | {:error, create_error()}
   def create(%{} = mods, scope, %{} = attrs) do
     email = Map.fetch!(attrs, :email)
 
-    with {:ok, bidx} <- Samen.Auth.BlindIndex.compute(email) do
-      raw_token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    if MailDeclaredNone.declared?() do
+      {:error, :mail_declared_none}
+    else
+      issue(mods, scope, email, Map.get(attrs, :role, :member), supersede?: false)
+    end
+  end
 
-      create_attrs = %{
-        org_id: scope_org_id(scope),
-        role: Map.get(attrs, :role, :member),
-        email: [email]
-      }
+  @doc """
+  Send the invitation `invitation_id` of `scope`'s organisation again: a new row and token for the same address and
+  role, and, when its send is answered, every earlier live token of the address in the organisation is revoked. `{:error,
+  :not_found}` for an id that is not an invitation of this organisation that can be sent again (one outcome, no
+  existence oracle); otherwise as `create/3`.
+  """
+  @spec resend(mods(), Samen.Scope.t() | map(), String.t()) :: {:ok, term(), String.t()} | {:error, create_error()}
+  def resend(%{} = mods, scope, invitation_id) when is_binary(invitation_id) do
+    with false <- MailDeclaredNone.declared?(),
+         [invitation | _] <- find_resendable(mods, scope, invitation_id),
+         {:ok, email} <- reveal_invitation_email(mods, invitation) do
+      issue(mods, scope, email, invitation.role, supersede?: true)
+    else
+      true -> {:error, :mail_declared_none}
+      _ -> {:error, :not_found}
+    end
+  end
 
-      mods.invitation
-      |> Ash.Changeset.for_create(:create, create_attrs, scope: scope)
-      |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
-      |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
-      |> Ash.create(scope: scope)
-      |> case do
-        {:ok, invitation} ->
-          Audit.auth_event(mods.repo,
-            event: "invite_sent",
-            subject_id: invitation.id,
-            actor_id: actor_id(scope)
-          )
+  defp find_resendable(mods, scope, invitation_id) do
+    mods.invitation
+    |> Ash.Query.filter(id == ^invitation_id and status in ^@resendable)
+    |> Ash.Query.ensure_selected([:id, :org_id, :role, :status, :email])
+    |> Ash.Query.limit(1)
+    |> Ash.read!(scope: scope)
+  rescue
+    _ -> []
+  end
 
-          # Pass the KNOWN, already-resolved org_id (the SAME value written to
-          # `create_attrs[:org_id]`), NOT `invitation.org_id` — a core column
-          # (`Samen.Transformers.CoreAttributes`) that is `%Ash.NotLoaded{}` on
-          # the freshly-created struct and would crash `String.Chars` in the
-          # delivery log line (F2/T111).
-          dispatch(mods, invitation, raw_token, scope_org_id(scope))
+  defp issue(mods, scope, email, role, opts) do
+    org_id = scope_org_id(scope)
 
-        {:error, reason} ->
-          {:error, reason}
+    with {:ok, bidx} <- BlindIndex.compute(email),
+         raw_token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false),
+         {:ok, invitation} <- insert_unsent(mods, scope, email, bidx, role, raw_token, opts) do
+      # Pass the KNOWN, already-resolved org_id (the SAME value written to the row), NOT `invitation.org_id` — a core
+      # column (`Samen.Transformers.CoreAttributes`) that is `%Ash.NotLoaded{}` on the freshly-created struct and would
+      # crash `String.Chars` in the delivery log line (F2/T111).
+      case dispatch(mods, invitation, raw_token, org_id) do
+        :ok -> settle_sent(mods, scope, invitation, bidx, raw_token, opts)
+        {:error, cause} -> settle_failed(mods, scope, invitation, cause)
       end
     end
+  end
+
+  # The row is written `sending`, with the refusals that read the address, in ONE transaction: the policy of the create
+  # answers first, and a refusal leaves no row.
+  defp insert_unsent(mods, scope, email, bidx, role, raw_token, opts) do
+    org_id = scope_org_id(scope)
+
+    mods.repo.transaction(fn ->
+      created =
+        mods.invitation
+        |> Ash.Changeset.for_create(:create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
+        |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
+        |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+        |> Ash.Changeset.force_change_attribute(:status, "sending")
+        |> Ash.create(scope: scope)
+
+      with {:ok, invitation} <- created,
+           :ok <- check_address(mods, org_id, bidx, invitation.id, opts) do
+        invitation
+      else
+        {:error, reason} -> mods.repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, invitation} -> {:ok, invitation}
+      # Ash rolls its own (nested) transaction back with the changeset it was running: the error it carries
+      {:error, %Ash.Changeset{errors: errors}} -> {:error, Ash.Error.to_error_class(errors)}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp check_address(mods, org_id, bidx, new_id, opts) do
+    case membership_state(mods, bidx, org_id) do
+      :none ->
+        if Keyword.fetch!(opts, :supersede?) or not live_invitation?(mods, org_id, bidx, new_id),
+          do: :ok,
+          else: {:error, :already_invited}
+
+      :active ->
+        {:error, :already_member}
+
+      :suspended ->
+        {:error, :suspended_member}
+    end
+  end
+
+  # What the credential of `bidx` holds in `org_id`: `:none`, `:active`, or `:suspended` (a membership that is not active).
+  defp membership_state(mods, bidx, org_id) do
+    with [%{id: credential_id}] <- find_credential(mods, bidx),
+         [user | _] <- find_user(mods, credential_id, org_id),
+         [membership | _] <- find_membership(mods, user.id, org_id) do
+      if membership.status == "active", do: :active, else: :suspended
+    else
+      _ -> :none
+    end
+  end
+
+  defp live_invitation?(mods, org_id, bidx, except_id) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    mods.invitation
+    |> Ash.Query.filter(
+      org_id == ^org_id and email_bidx == ^bidx and status in ^@live and expires_at > ^now and id != ^except_id
+    )
+    |> Ash.Query.ensure_selected([:id])
+    |> Ash.Query.limit(1)
+    # authz-scope: the inviter's own organisation (the create policy has passed), keyed on the address blind index
+    |> Ash.read!(authorize?: false)
+    |> Kernel.!=([])
   end
 
   defp dispatch(mods, invitation, raw_token, org_id) do
@@ -117,37 +246,153 @@ defmodule Samen.Identity.Invite do
            raw_token: raw_token,
            mods: mods
          ) do
-      {:ok, _receipt} -> {:ok, invitation, raw_token}
-      {:error, reason} -> {:error, reason}
+      {:ok, _receipt} -> :ok
+      {:error, reason} -> {:error, cause(reason)}
     end
   rescue
     e ->
-      # An already-persisted invitation row must not orphan the caller in an
-      # unhandled crash — BUT a dispatch failure is a FAILURE, never faked to
-      # success. ADR-014's fail-honest invariant ("never returns `{:ok, _}` for
-      # work it did not do"), applied caller-side: surface an honest
-      # `{:error, _}`, logged — NEVER `{:ok, invitation, raw_token}` (F2/T111).
+      # A dispatch failure is a FAILURE, never faked to success (ADR-014's fail-honest invariant, applied caller-side).
       Logger.error(
         "[Invite] invite email dispatch RAISED for invitation_id=#{invitation.id}: " <>
           Exception.message(e)
       )
 
-      {:error, {:dispatch_crashed, Exception.message(e)}}
+      {:error, :provider_refused}
+  end
+
+  defp cause(:adapter_unconfigured), do: :no_mail_service
+  defp cause(:not_configured), do: :no_mail_service
+  defp cause(_other), do: :provider_refused
+
+  # The send was answered `{:ok, _}`: the row is pending, the older live tokens of the address are revoked and
+  # `invite_sent` is audited, all or nothing.
+  defp settle_sent(mods, scope, invitation, bidx, raw_token, opts) do
+    org_id = scope_org_id(scope)
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    result =
+      mods.repo.transaction(fn ->
+        with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
+             :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
+             {:ok, _audit} <-
+               Audit.auth_event(mods.repo, event: "invite_sent", subject_id: invitation.id, actor_id: actor_id(scope)) do
+          :ok
+        else
+          {:error, reason} -> mods.repo.rollback(reason)
+        end
+      end)
+
+    case result do
+      {:ok, :ok} -> {:ok, %{invitation | status: "pending"}, raw_token}
+      {:error, _reason} -> {:error, :unavailable}
+    end
+  end
+
+  defp settle_failed(mods, scope, invitation, cause) do
+    _ =
+      mods.repo.transaction(fn ->
+        with :ok <- set_status(mods, invitation.id, "sending", "send_failed", %{}),
+             {:ok, _audit} <-
+               Audit.auth_event(mods.repo,
+                 event: "invite_send_failed",
+                 subject_id: invitation.id,
+                 actor_id: actor_id(scope),
+                 detail: "cause=#{cause}"
+               ) do
+          :ok
+        else
+          {:error, reason} -> mods.repo.rollback(reason)
+        end
+      end)
+
+    {:error, cause}
+  end
+
+  # `from` to `to` for the one row, only while it still has `from` (the read filters on it).
+  defp set_status(mods, id, from, to, extra) do
+    mods.invitation
+    |> Ash.Query.filter(id == ^id and status == ^from)
+    |> Ash.Query.ensure_selected([:id, :status])
+    |> Ash.Query.limit(1)
+    # authz-scope: a system transition of the row this call just wrote, keyed on its id (<=1 row)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [row] ->
+        changeset =
+          Enum.reduce(Map.put(extra, :status, to), Ash.Changeset.for_update(row, :update, %{}, authorize?: false), fn {k, v}, cs ->
+            Ash.Changeset.force_change_attribute(cs, k, v)
+          end)
+
+        case Ash.update(changeset) do
+          {:ok, _} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+
+      [] ->
+        {:error, :not_found}
+    end
+  end
+
+  defp supersede(mods, scope, org_id, bidx, new_id, now) do
+    older =
+      mods.invitation
+      |> Ash.Query.filter(org_id == ^org_id and email_bidx == ^bidx and status in ^@resendable and id != ^new_id)
+      |> Ash.Query.ensure_selected([:id])
+      # authz-scope: the inviter's own organisation (the create policy has passed), keyed on the address blind index
+      |> Ash.read!(authorize?: false)
+
+    Enum.reduce_while(older, :ok, fn row, :ok ->
+      with :ok <- set_older_revoked(mods, row.id, now),
+           {:ok, _audit} <-
+             Audit.auth_event(mods.repo,
+               event: "invite_revoked",
+               subject_id: row.id,
+               actor_id: actor_id(scope),
+               detail: "superseded_by=#{new_id}"
+             ) do
+        {:cont, :ok}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp set_older_revoked(mods, id, now) do
+    mods.invitation
+    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.ensure_selected([:id, :status])
+    |> Ash.Query.limit(1)
+    # authz-scope: a system transition of a row of the inviter's organisation, keyed on its id (<=1 row)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [row] ->
+        row
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:status, "revoked")
+        |> Ash.Changeset.force_change_attribute(:revoked_at, now)
+        |> Ash.update()
+        |> case do
+          {:ok, _} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+
+      [] ->
+        :ok
+    end
   end
 
   # ---------------------------------------------------------------------------
-  # Preview — non-mutating: is this token good, and does the invitee already
-  # have an account?
+  # Preview — non-mutating: is this token good, and which case is it?
   # ---------------------------------------------------------------------------
 
   @doc """
-  Non-mutating check of a raw invite token: `{:ok, %{invitation:,
-  needs_registration?:}}` when `pending` and unexpired, else `{:error,
-  :expired | :revoked | :already_accepted | :invalid_token}`. Never consumes
-  the token — `accept/3` does that atomically.
+  Non-mutating check of a raw invite token: `{:ok, %{invitation:, needs_registration?:, case:}}` when `pending` and
+  unexpired (`case` is `:new`, `:confirmed` or `:unconfirmed`, see the moduledoc; `needs_registration?` is true when the
+  accept needs a password: `:new` and `:unconfirmed`), else `{:error, :expired | :revoked | :already_accepted |
+  :invalid_token}`. Never consumes the token — `accept/3` does that atomically.
   """
   @spec preview(mods(), String.t()) ::
-          {:ok, %{invitation: term(), needs_registration?: boolean()}}
+          {:ok, %{invitation: term(), needs_registration?: boolean(), case: :new | :confirmed | :unconfirmed}}
           | {:error, :expired | :revoked | :already_accepted | :invalid_token}
   def preview(%{} = mods, raw_token) when is_binary(raw_token) do
     digest = TokenMint.digest(raw_token)
@@ -156,8 +401,8 @@ defmodule Samen.Identity.Invite do
     case find_by_digest(mods.invitation, digest) do
       [%{status: "pending", expires_at: expires_at} = invitation] ->
         if expires_at && DateTime.compare(expires_at, now) == :gt do
-          {:ok,
-           %{invitation: invitation, needs_registration?: find_credential(mods, invitation.email_bidx) == []}}
+          kind = credential_case(find_credential(mods, invitation.email_bidx))
+          {:ok, %{invitation: invitation, needs_registration?: kind != :confirmed, case: kind}}
         else
           {:error, :expired}
         end
@@ -176,36 +421,41 @@ defmodule Samen.Identity.Invite do
     end
   end
 
+  defp credential_case([]), do: :new
+  defp credential_case([%{verified_at: nil}]), do: :unconfirmed
+  defp credential_case([_confirmed]), do: :confirmed
+
   # ---------------------------------------------------------------------------
   # Accept — the atomic single-use transition + landing the Role/Membership.
   # ---------------------------------------------------------------------------
 
   @doc """
-  Accept a raw invite token. `opts[:password]` is REQUIRED only when
-  `preview/2` reported `needs_registration?: true` (no existing `Credential`
-  for the invited email) — it mints a fresh, PRE-VERIFIED credential (token
-  possession is the email-ownership proof). Returns `{:ok, %{status: :joined,
-  org_id:, credential:, user:, membership:}}` or `{:error, reason}` —
-  `:password_required`, `:weak_password`, or one of `preview/2`'s terminal
-  errors (a race between `preview/2` and this call still resolves correctly:
-  the atomic transition below is the REAL single-use guarantee, not the
-  preview read).
+  Accept a raw invite token. `opts[:password]` is REQUIRED when `preview/2` reported `needs_registration?: true` (`:new`:
+  the password of the account made; `:unconfirmed`: the NEW password the reset path sets, see the moduledoc). Returns
+  `{:ok, %{status: :joined, org_id:, credential:, user:, membership:}}` or `{:error, reason}` — `:password_required`,
+  `:weak_password`, `:identity_mods_missing`, `:suspended_member`, or one of `preview/2`'s terminal errors (a race
+  between `preview/2` and this call still resolves correctly: the atomic transition below is the REAL single-use
+  guarantee, not the preview read).
   """
   @spec accept(mods(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def accept(%{} = mods, raw_token, opts \\ []) when is_binary(raw_token) do
     password = Keyword.get(opts, :password)
 
     case preview(mods, raw_token) do
-      {:ok, %{needs_registration?: true}} when is_nil(password) ->
+      {:ok, %{case: :confirmed}} ->
+        do_accept(mods, raw_token, nil)
+
+      {:ok, %{case: kind}} when is_nil(password) and kind in [:new, :unconfirmed] ->
         {:error, :password_required}
 
-      {:ok, %{needs_registration?: true}} ->
-        with :ok <- PasswordPolicy.validate(password) do
+      {:ok, %{case: :new}} ->
+        with :ok <- PasswordPolicy.validate(password), do: do_accept(mods, raw_token, password)
+
+      {:ok, %{case: :unconfirmed}} ->
+        with :ok <- Confirm.require_proof_mods(mods),
+             :ok <- PasswordPolicy.validate(password) do
           do_accept(mods, raw_token, password)
         end
-
-      {:ok, %{needs_registration?: false}} ->
-        do_accept(mods, raw_token, nil)
 
       {:error, _reason} ->
         # `preview/2`'s classification is a non-mutating pre-check. For an
@@ -219,17 +469,49 @@ defmodule Samen.Identity.Invite do
     end
   end
 
+  # One transaction: the row locked and marked accepted, the credential's claim lock, the account made or proved, the
+  # membership written. A refusal anywhere rolls all of it back, so the invitation stays pending. What follows the commit
+  # (the audit rows and the notices) is returned by the transaction as a function and runs after it.
   defp do_accept(mods, raw_token, password) do
     digest = TokenMint.digest(raw_token)
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    case attempt_accept(mods, digest, now) do
-      {:ok, invitation} ->
-        land_membership(mods, invitation, password)
+    result =
+      mods.repo.transaction(fn ->
+        case locked_pending(mods.invitation, digest, now) do
+          [invitation | _] ->
+            with {:ok, accepted} <- mark_accepted(invitation, now),
+                 {:ok, joined, after_commit} <- land_membership(mods, accepted, password) do
+              {joined, after_commit}
+            else
+              {:error, reason} -> mods.repo.rollback(reason)
+            end
 
-      :no_match ->
+          [] ->
+            mods.repo.rollback(:no_match)
+        end
+      end)
+
+    case result do
+      {:ok, {joined, after_commit}} ->
+        after_commit.()
+        {:ok, joined}
+
+      {:error, :no_match} ->
         handle_no_match(mods, digest, now)
+
+      {:error, reason} ->
+        {:error, reason}
     end
+  end
+
+  defp mark_accepted(invitation, now) do
+    invitation
+    |> Ash.Changeset.for_update(:accept, %{accepted_at: now}, authorize?: false)
+    # `Ash.update/2` returns a struct scoped to the CHANGESET's own select — explicitly re-select the fields
+    # `land_membership/3` reads on the result (`org_id`/`role`/`email_bidx` are otherwise `#Ash.NotLoaded{}`).
+    |> Ash.Changeset.select([:id, :org_id, :role, :status, :email_bidx, :expires_at, :accepted_at, :revoked_at])
+    |> Ash.update()
   end
 
   defp handle_no_match(mods, digest, now) do
@@ -248,40 +530,17 @@ defmodule Samen.Identity.Invite do
     end
   end
 
-  # The single-use transition guard, WITHOUT relying on Ash's atomic-bulk-
-  # update codepath: `Identity.Invitation` carries a vaulted `email`, so
-  # EVERY create/update action (including `:accept`/`:expire`, which never
-  # touch `:email`) inherits the resource-wide `Samen.Pii.WriteGuard`/
-  # `Samen.Vault.Change` pair (`MaterializePii`, unscoped by action) — the DSL
-  # verifier cannot prove those atomic-SQL-compatible, so `:accept`/`:expire`
-  # are `require_atomic? false` (see the blueprint). The SAME guarantee a
-  # single `UPDATE ... WHERE status = 'pending' ... RETURNING` gives is
-  # instead built from Postgres row-locking (`SELECT ... FOR UPDATE`) inside
-  # an explicit transaction (the `Samen.AuditChain.tip_locked/2` precedent):
-  # a concurrent second caller's own `SELECT ... FOR UPDATE` on the SAME row
-  # BLOCKS until this transaction commits, then re-evaluates the `status ==
-  # "pending"` filter against the now-updated row and matches ZERO rows —
-  # the single-use property holds under concurrency, not just sequential
-  # replay.
-  defp attempt_accept(mods, digest, now) do
-    transition(mods, digest, fn -> locked_pending(mods.invitation, digest, now) end, :accept, %{accepted_at: now})
-  end
-
+  # The single-use guard is built from Postgres row-locking (`SELECT ... FOR UPDATE`) inside the accept transaction
+  # (the `Samen.AuditChain.tip_locked/2` precedent; `Identity.Invitation` carries a vaulted `email`, so its updates are
+  # `require_atomic? false`): a concurrent second caller's own `SELECT ... FOR UPDATE` on the SAME row BLOCKS until
+  # this transaction commits, then re-evaluates the `status == "pending"` filter against the now-updated row and matches
+  # ZERO rows — the single-use property holds under concurrency, not just sequential replay.
   defp attempt_expire(mods, digest, now) do
-    transition(mods, digest, fn -> locked_pending_expired(mods.invitation, digest, now) end, :expire, %{})
-  end
-
-  defp transition(mods, _digest, locked_fetch, action, action_attrs) do
     mods.repo.transaction(fn ->
-      case locked_fetch.() do
+      case locked_pending_expired(mods.invitation, digest, now) do
         [invitation | _] ->
           invitation
-          |> Ash.Changeset.for_update(action, action_attrs, authorize?: false)
-          # `Ash.update/2` returns a struct scoped to the CHANGESET's own
-          # select, not the pre-update query's `ensure_selected` — explicitly
-          # re-select the fields `land_membership/3`/`classify_terminal/2`
-          # read on the result (`org_id`/`role`/`email_bidx` are otherwise
-          # `#Ash.NotLoaded{}` on the returned struct).
+          |> Ash.Changeset.for_update(:expire, %{}, authorize?: false)
           |> Ash.Changeset.select([:id, :org_id, :role, :status, :email_bidx, :expires_at, :accepted_at, :revoked_at])
           |> Ash.update()
           |> case do
@@ -295,7 +554,6 @@ defmodule Samen.Identity.Invite do
     end)
     |> case do
       {:ok, updated} -> {:ok, updated}
-      {:error, :no_match} -> :no_match
       {:error, _reason} -> :no_match
     end
   end
@@ -333,19 +591,48 @@ defmodule Samen.Identity.Invite do
   end
 
   # ---------------------------------------------------------------------------
-  # Landing the Role/Membership (and, when needed, a fresh Credential).
+  # Landing the Role/Membership (and, when needed, a fresh Credential or the proof of an unconfirmed one).
   # ---------------------------------------------------------------------------
 
+  # Inside the accept transaction. `{:ok, joined, after_commit}`.
   defp land_membership(mods, invitation, password) do
     case find_credential(mods, invitation.email_bidx) do
-      [credential] ->
-        finish_join(mods, invitation, credential)
-
       [] ->
-        case create_credential_for_invite(mods, invitation, password) do
-          {:ok, credential} -> finish_join(mods, invitation, credential)
-          {:error, reason} -> {:error, reason}
+        with {:ok, credential} <- create_credential_for_invite(mods, invitation, password),
+             {:ok, user, membership} <- join(mods, invitation, credential) do
+          {:ok, joined(invitation, credential, user, membership), after_accept(mods, invitation, credential, user, nil)}
         end
+
+      [found] ->
+        # the claim lock first: what the row says under it decides the case
+        with {:ok, locked} <- Confirm.lock_claim(mods, found.id) do
+          join_existing(mods, invitation, locked, password)
+        end
+    end
+  end
+
+  defp join_existing(mods, invitation, %{verified_at: nil} = credential, password) do
+    # An address nobody proved: the person who holds the token proves it through the reset path's own change.
+    with :ok <- Confirm.require_proof_mods(mods),
+         :ok <- not_suspended(mods, invitation, credential),
+         {:ok, done} <- Reset.change_password_in_transaction(mods, credential.id, password),
+         {:ok, user, membership} <- join(mods, invitation, credential) do
+      finish = fn -> Reset.finish_change_password(mods, credential.id, done, detail: "by=invitation") end
+      {:ok, joined(invitation, credential, user, membership), after_accept(mods, invitation, credential, user, finish)}
+    end
+  end
+
+  defp join_existing(mods, invitation, credential, _password) do
+    with {:ok, user, membership} <- join(mods, invitation, credential) do
+      {:ok, joined(invitation, credential, user, membership), after_accept(mods, invitation, credential, user, nil)}
+    end
+  end
+
+  defp after_accept(mods, invitation, credential, user, finish) do
+    fn ->
+      if finish, do: finish.()
+      audit_accept(mods, invitation, credential)
+      notify_accept(mods, invitation, user)
     end
   end
 
@@ -374,20 +661,28 @@ defmodule Samen.Identity.Invite do
     |> Ash.create()
   end
 
-  defp finish_join(mods, invitation, credential) do
-    case find_user(mods, credential.id, invitation.org_id) do
-      [user] ->
-        membership = ensure_membership(mods, user, invitation)
-        audit_accept(mods, invitation, credential)
-        notify_accept(mods, invitation, user)
-        {:ok, joined(invitation, credential, user, membership)}
+  # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
+  defp not_suspended(mods, invitation, credential) do
+    with [user | _] <- find_user(mods, credential.id, invitation.org_id),
+         [%{status: status} | _] when status != "active" <- find_membership(mods, user.id, invitation.org_id) do
+      {:error, :suspended_member}
+    else
+      _ -> :ok
+    end
+  end
 
-      [] ->
-        {:ok, user} = create_user_for_invite(mods, invitation, credential)
-        membership = create_membership(mods, invitation.org_id, user.id, invitation.role)
-        audit_accept(mods, invitation, credential)
-        notify_accept(mods, invitation, user)
-        {:ok, joined(invitation, credential, user, membership)}
+  defp join(mods, invitation, credential) do
+    with :ok <- not_suspended(mods, invitation, credential) do
+      case find_user(mods, credential.id, invitation.org_id) do
+        [user] ->
+          with {:ok, membership} <- ensure_membership(mods, user, invitation), do: {:ok, user, membership}
+
+        [] ->
+          with {:ok, user} <- create_user_for_invite(mods, invitation, credential),
+               {:ok, membership} <- create_membership(mods, invitation.org_id, user.id, invitation.role) do
+            {:ok, user, membership}
+          end
+      end
     end
   end
 
@@ -436,14 +731,14 @@ defmodule Samen.Identity.Invite do
   defp find_membership(mods, user_id, org_id) do
     mods.membership
     |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
-    |> Ash.Query.ensure_selected([:id, :role, :org_id, :user_id])
+    |> Ash.Query.ensure_selected([:id, :role, :org_id, :user_id, :status])
     |> Ash.Query.limit(1)
     |> Ash.read!(authorize?: false)
   end
 
   defp ensure_membership(mods, user, invitation) do
     case find_membership(mods, user.id, invitation.org_id) do
-      [membership] -> membership
+      [membership] -> {:ok, membership}
       [] -> create_membership(mods, invitation.org_id, user.id, invitation.role)
     end
   end
@@ -467,7 +762,17 @@ defmodule Samen.Identity.Invite do
       plane: :tenant
     }
 
-    case Samen.Api.PiiResolution.resolve([invitation], mods.invitation, actor, repo: mods.repo) do
+    # the row is read with its address: the struct a transition returns is selected without it
+    rows =
+      mods.invitation
+      |> Ash.Query.filter(id == ^invitation.id)
+      |> Ash.Query.select([:id, :org_id, :email])
+      |> Ash.Query.limit(1)
+      # authz-scope: the invitation this call is already acting on, keyed on its id (<=1 row); the address is resolved
+      # below on the tenant plane of its own organisation
+      |> Ash.read!(authorize?: false)
+
+    case Samen.Api.PiiResolution.resolve(rows, mods.invitation, actor, repo: mods.repo) do
       [%{email: value}] -> decode_email(value)
       _ -> :error
     end
@@ -511,7 +816,7 @@ defmodule Samen.Identity.Invite do
     # struct (a CoreAttributes-injected column) — callers (`joined/4`'s
     # `membership.org_id` assertion) need it loaded.
     |> Ash.Changeset.select([:id, :org_id, :role, :status, :user_id])
-    |> Ash.create!()
+    |> Ash.create()
   end
 
   defp audit_accept(mods, invitation, credential) do

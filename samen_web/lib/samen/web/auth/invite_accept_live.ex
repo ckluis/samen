@@ -53,6 +53,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         error: nil,
         joined?: false,
         needs_registration?: false,
+        invite_case: :new,
         trigger_submit: false
       )
 
@@ -67,6 +68,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         {:ok,
          assign(socket,
            needs_registration?: true,
+           invite_case: registration_case(mods(mount), token),
            error: "Password must be at least #{PasswordPolicy.min_length()} characters."
          )}
 
@@ -93,11 +95,11 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         # cond above (`joined?`/`error`) — inert under its own double-mount.
         auto_accept(socket, mount, token)
 
-      {:ok, %{needs_registration?: true}} ->
+      {:ok, %{needs_registration?: true, case: kind}} ->
         # preview/2 is NON-mutating — the needs-registration form render (and the
         # terminal-error render below) re-derive identically on the connected
         # re-mount, so only the mutating auto-accept branch needed the guard.
-        {:ok, assign(socket, needs_registration?: true)}
+        {:ok, assign(socket, needs_registration?: true, invite_case: kind)}
 
       {:error, reason} ->
         {:ok, assign(socket, error: preview_error(reason))}
@@ -125,6 +127,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
   # The `?error=<code>` flags the flag-first `mount/3` cond honors via
   # `error_code_message/1` — same vocabulary `AccountController.accept_invite/2`
   # redirects with, so the no-JS POST path and this GET-mount path converge.
+  defp invite_error_flag(:suspended_member), do: "suspended"
   defp invite_error_flag(:expired), do: "expired"
   defp invite_error_flag(:revoked), do: "revoked"
   defp invite_error_flag(:already_accepted), do: "already_accepted"
@@ -149,16 +152,28 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
     end
   end
 
+  defp preview_error(:suspended_member),
+    do: "Your membership of this organisation is suspended. An administrator reactivates it; an invitation does not."
+
   defp preview_error(:expired), do: "This invitation has expired."
   defp preview_error(:revoked), do: "This invitation was revoked."
   defp preview_error(:already_accepted), do: "This invitation has already been accepted."
   defp preview_error(_), do: "This invite link is invalid."
 
   # The `?error=<code>` flags `AccountController.accept_invite/2` redirects with.
+  defp error_code_message("suspended"), do: preview_error(:suspended_member)
   defp error_code_message("expired"), do: preview_error(:expired)
   defp error_code_message("revoked"), do: preview_error(:revoked)
   defp error_code_message("already_accepted"), do: preview_error(:already_accepted)
   defp error_code_message(_), do: preview_error(:invalid_token)
+
+  # The case the token is in, for a page that is re-shown after a refused password (`:new` when it cannot be told).
+  defp registration_case(mods, token) do
+    case Invite.preview(mods, token) do
+      {:ok, %{case: kind}} -> kind
+      _ -> :new
+    end
+  end
 
   defp invite_action(%Mount{} = mount, token), do: "#{Mount.label(mount, :invite_path, "/invite")}/#{token}"
 
@@ -168,6 +183,9 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
       credential: Mount.resource(mount, Credential),
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
+      auth_token: Mount.resource(mount, AuthToken),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
   end
@@ -189,7 +207,12 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         </div>
 
         <div :if={not @joined? and @needs_registration?}>
-          <h2 style="margin:0 0 4px">Set a password to join</h2>
+          <h2 :if={@invite_case != :unconfirmed} style="margin:0 0 4px">Set a password to join</h2>
+          <h2 :if={@invite_case == :unconfirmed} id="invite-accept-unconfirmed" style="margin:0 0 4px">Set a new password to join</h2>
+          <p :if={@invite_case == :unconfirmed} style="margin:0 0 8px;color:var(--muted)">
+            An account for this address exists whose address was never confirmed. This invitation confirms it, replaces
+            its password with the one you set here and signs out everything it had.
+          </p>
           <p :if={@error} id="invite-accept-form-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
           <.simple_form
             for={@form}

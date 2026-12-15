@@ -1,0 +1,303 @@
+defmodule Samen.Web.Auth.MemberAddTest do
+  @moduledoc """
+  The server command that puts a person into an organisation with no mail and no invitation
+  (`Samen.Identity.AccountCommand.member_add/4`, the generated `mix <app>.member.add`), over the samen_web test host's
+  Identity mount:
+
+    1. an address with no account: an account that belongs to that organisation and to no other, a generated password
+       printed once (or the one on standard input), no token or invitation, and the person signs in;
+    2. an address whose account is confirmed: the membership is added; password, identities and other memberships stay;
+    3. an account whose address is not confirmed is refused with the `account.password` line and nothing is written;
+    4. a suspended membership is refused and stays suspended; an active membership is told so and nothing changes;
+    5. the role is required and in the role list; a role below `owner` is the operator's to give; `owner` only when it
+       is given explicitly to an organisation with no active owner;
+    6. the organisation is found by slug or by id and an unknown one writes nothing;
+    7. the audit rows say `by=server_command`.
+  """
+  use Samen.WebTest.DataCase, async: false
+
+  import Phoenix.ConnTest
+
+  require Ash.Query
+
+  alias Samen.AuditEvent
+  alias Samen.Identity.AccountCommand
+  alias Samen.Identity.Confirm
+  alias Samen.Identity.Register
+  alias Samen.WebTest.Operator, as: Op
+  alias Samen.WebTest.SecurityHost
+
+  @endpoint Samen.WebTest.HomeEndpoint
+  @password "correct horse battery staple"
+
+  setup do
+    prev_delivery = Application.get_env(:samen_core, :delivery_env)
+    Application.put_env(:samen_core, :delivery_env, :test)
+    SecurityHost.arm!()
+
+    on_exit(fn ->
+      SecurityHost.disarm!()
+
+      case prev_delivery do
+        nil -> Application.delete_env(:samen_core, :delivery_env)
+        v -> Application.put_env(:samen_core, :delivery_env, v)
+      end
+    end)
+
+    # an organisation with an owner and a slug
+    slug = "member-add-#{System.unique_integer([:positive])}"
+    owner = register!()
+
+    Op.Org
+    |> Ash.get!(owner.org.id, authorize?: false)
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:slug, slug)
+    |> Ash.update!()
+
+    {:ok, org: owner.org, owner: owner, slug: slug}
+  end
+
+  defp mods do
+    %{
+      org: Op.Org,
+      credential: Op.Credential,
+      user: Op.User,
+      membership: Op.Membership,
+      auth_token: Op.AuthToken,
+      user_identity: Op.UserIdentity,
+      session: Op.Session,
+      repo: Samen.WebTest.Repo
+    }
+  end
+
+  defp email, do: "member-#{System.unique_integer([:positive])}@example.test"
+
+  defp register!(address \\ email()) do
+    attrs = %{org_name: "Own Co #{System.unique_integer([:positive])}", first_name: "Ada", last_name: "L", email: address, password: @password}
+    {:ok, result} = Register.register(attrs, Map.take(mods(), [:org, :credential, :user, :membership, :auth_token, :repo]))
+    result |> Map.put(:email, address)
+  end
+
+  defp confirmed!(address \\ email()) do
+    result = register!(address)
+    {:ok, _} = Confirm.consume(result.raw_verify_token, Map.take(mods(), [:credential, :auth_token, :user_identity, :session, :repo]))
+    result
+  end
+
+  defp run(argv, stdin \\ nil) do
+    {:ok, agent} = Agent.start_link(fn -> %{out: [], err: []} end)
+
+    io = %{
+      stdin: fn -> stdin end,
+      out: fn line -> Agent.update(agent, &Map.update!(&1, :out, fn l -> l ++ [line] end)) end,
+      err: fn line -> Agent.update(agent, &Map.update!(&1, :err, fn l -> l ++ [line] end)) end
+    }
+
+    code = AccountCommand.member_add(argv, mods(), io)
+    %{out: out, err: err} = Agent.get(agent, & &1)
+    Agent.stop(agent)
+    %{code: code, out: out, err: err}
+  end
+
+  defp printed_password(%{out: out}) do
+    [line] = Enum.filter(out, &String.starts_with?(&1, "password: "))
+    String.replace_prefix(line, "password: ", "")
+  end
+
+  defp sign_in(address, password), do: post(build_conn(), "/login", %{"login" => %{"email" => address, "password" => password}})
+
+  defp credential_for(address) do
+    {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
+
+    Op.Credential
+    |> Ash.Query.filter(email_bidx == ^bidx)
+    |> Ash.Query.ensure_selected([:id, :email_bidx, :password_hash, :verified_at])
+    |> Ash.read_one!(authorize?: false)
+  end
+
+  defp memberships_of(credential_id) do
+    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    ids = Enum.map(users, & &1.id)
+
+    Op.Membership
+    |> Ash.Query.filter(user_id in ^ids)
+    |> Ash.Query.ensure_selected([:id, :org_id, :role, :status])
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp counts do
+    for {k, mod} <- [org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, invitation: Op.Invitation, token: Op.AuthToken], into: %{} do
+      {k, Ash.count!(mod, authorize?: false)}
+    end
+  end
+
+  defp audit_details(subject_id), do: AuditEvent.for_subject(Samen.WebTest.Repo, subject_id) |> Enum.map(& &1.detail)
+
+  describe "an address with no account" do
+    test "gets an account in that organisation only, with a generated password printed once; no invitation or token", ctx do
+      address = email()
+      before = counts()
+      out = run([address, "--org", ctx.slug, "--role", "member"])
+
+      assert out.code == 0
+      assert out.err == []
+      assert "email: #{address}" in out.out
+      credential = credential_for(address)
+      refute is_nil(credential.verified_at)
+      assert [%{org_id: org_id, role: :member, status: "active"}] = memberships_of(credential.id)
+      assert org_id == ctx.org.id
+
+      after_ = counts()
+      assert after_.org == before.org
+      assert after_.invitation == before.invitation
+      assert after_.credential == before.credential + 1
+      refute Enum.any?(out.out, &(&1 =~ "/invite/"))
+
+      # the printed password signs in (positive control), a wrong one does not
+      assert redirected_to(sign_in(address, printed_password(out)))
+      refute get_session_token?(sign_in(address, "not the password at all"))
+      assert Enum.any?(audit_details(credential.id), &(&1 =~ "account_created" and &1 =~ "by=server_command"))
+    end
+
+    test "with --password-stdin the password is the one read; a weak one is refused and writes nothing", ctx do
+      address = email()
+      assert %{code: 0} = run([address, "--org", ctx.slug, "--role", "viewer", "--password-stdin"], "a long passphrase here\n")
+      assert redirected_to(sign_in(address, "a long passphrase here"))
+
+      before = counts()
+      weak = run([email(), "--org", ctx.slug, "--role", "member", "--password-stdin"], "short\n")
+      assert weak.code == 1
+      assert hd(weak.err) =~ "too weak"
+      assert counts() == before
+    end
+  end
+
+  defp get_session_token?(conn), do: not is_nil(Plug.Conn.get_session(conn, Samen.Web.Auth.session_token_key()))
+
+  describe "an address whose account is confirmed" do
+    test "gets the membership by organisation id; password, other membership and sessions are unchanged", ctx do
+      person = confirmed!()
+      session = live_session!(person.credential.id)
+      before = credential_for(person.email)
+
+      out = run([person.email, "--org", ctx.org.id, "--role", "admin"])
+      assert out.code == 0
+      assert Enum.any?(out.out, &(&1 =~ "was added"))
+      refute Enum.any?(out.out, &String.starts_with?(&1, "password:"))
+
+      assert credential_for(person.email).password_hash == before.password_hash
+      assert [_own, %{org_id: org_id, role: :admin}] = person.credential.id |> memberships_of() |> Enum.sort_by(&(&1.org_id == ctx.org.id))
+      assert org_id == ctx.org.id
+      assert is_nil(session_row(session.id).revoked_at)
+      assert Enum.any?(audit_details(person.credential.id), &(&1 =~ "member_added" and &1 =~ "by=server_command"))
+    end
+
+    test "an active membership is told so and nothing changes, whatever role is asked", ctx do
+      person = confirmed!()
+      assert %{code: 0} = run([person.email, "--org", ctx.slug, "--role", "member"])
+      before = counts()
+
+      again = run([person.email, "--org", ctx.slug, "--role", "admin"])
+      assert again.code == 0
+      assert Enum.any?(again.out, &(&1 =~ "already a member"))
+      assert counts() == before
+      assert Enum.any?(memberships_of(person.credential.id), &(&1.org_id == ctx.org.id and &1.role == :member))
+    end
+
+    test "a suspended membership is refused and stays suspended", ctx do
+      person = confirmed!()
+      assert %{code: 0} = run([person.email, "--org", ctx.slug, "--role", "member"])
+      row = Enum.find(memberships_of(person.credential.id), &(&1.org_id == ctx.org.id))
+
+      row
+      |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false)
+      |> Ash.update!()
+
+      out = run([person.email, "--org", ctx.slug, "--role", "member"])
+      assert out.code == 1
+      assert hd(out.err) =~ "reactivate it in the app"
+      assert Enum.find(memberships_of(person.credential.id), &(&1.org_id == ctx.org.id)).status == "suspended"
+    end
+  end
+
+  describe "an account whose address is not confirmed" do
+    test "is refused with the account.password line and nothing is written", ctx do
+      person = register!()
+      before = counts()
+
+      out = run([person.email, "--org", ctx.slug, "--role", "member"])
+      assert out.code == 1
+      assert hd(out.err) =~ "account.password"
+      assert counts() == before
+      assert is_nil(credential_for(person.email).verified_at)
+      refute Enum.any?(memberships_of(person.credential.id), &(&1.org_id == ctx.org.id))
+    end
+  end
+
+  describe "the role and the organisation" do
+    test "the role is required and in the role list; nothing is written otherwise", ctx do
+      before = counts()
+      none = run([email(), "--org", ctx.slug])
+      assert none.code == 1 and hd(none.err) =~ "--role"
+      bad = run([email(), "--org", ctx.slug, "--role", "superuser"])
+      assert bad.code == 1 and hd(bad.err) =~ "role list"
+      assert counts() == before
+    end
+
+    test "an unknown organisation, none given and a bad address write nothing", ctx do
+      before = counts()
+      assert %{code: 1, err: [e1]} = run([email(), "--org", "no-such-org", "--role", "member"])
+      assert e1 =~ "no organisation"
+      assert %{code: 1, err: [e2]} = run([email(), "--role", "member"])
+      assert e2 =~ "--org"
+      assert %{code: 1, err: [e3]} = run(["not-an-address", "--org", ctx.slug, "--role", "member"])
+      assert e3 =~ "not a valid email"
+      assert %{code: 1, err: [e4]} = run([email(), "--org", ctx.slug, "--role", "member", "--surprise"])
+      assert e4 =~ "usage"
+      assert counts() == before
+    end
+
+    test "owner is refused for an organisation that has an owner, and given for one that has none", ctx do
+      before = counts()
+      refused = run([email(), "--org", ctx.slug, "--role", "owner"])
+      assert refused.code == 1
+      assert hd(refused.err) =~ "has an owner"
+      assert counts() == before
+
+      # an organisation nobody in the app can repair: its only owner is no longer active
+      owner_row = Enum.find(memberships_of(ctx.owner.credential.id), &(&1.org_id == ctx.org.id))
+
+      owner_row
+      |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false)
+      |> Ash.update!()
+
+      address = email()
+      given = run([address, "--org", ctx.slug, "--role", "owner"])
+      assert given.code == 0
+      assert [%{role: :owner}] = memberships_of(credential_for(address).id)
+    end
+
+    test "every role below owner is the operator's to give", ctx do
+      for role <- ~w(admin member viewer) do
+        address = email()
+        assert %{code: 0} = run([address, "--org", ctx.slug, "--role", role])
+        assert [%{role: granted}] = memberships_of(credential_for(address).id)
+        assert Atom.to_string(granted) == role
+      end
+    end
+  end
+
+  defp live_session!(credential_id) do
+    Op.Session
+    |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
+    |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())
+    |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(60, :day))
+    |> Ash.create!()
+  end
+
+  defp session_row(id) do
+    [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
+    row
+  end
+end

@@ -280,8 +280,10 @@ defmodule Samen.Web.Auth.AccountController do
   accept (`Invite.accept/3` — mints the pre-verified credential + membership).
   Redirects to `/invite/:token` with a status flag: `?joined=1`,
   `?error=weak_password` (also the `:password_required` case — the form is
-  re-shown), or `?error=<terminal>` for expired/revoked/already-accepted. The
-  password never leaves the body.
+  re-shown), or `?error=<terminal>` for expired/revoked/already-accepted, or
+  `?error=suspended` (a suspended member's token: nothing is reactivated). The token is the only input that decides
+  who joins and what is proved: no parameter, header or `?org=` names an account or an organisation. The password never
+  leaves the body.
   """
   def accept_invite(conn, %{"token" => token, "accept" => %{"password" => password}}) do
     mount = conn.private.samen_mount
@@ -346,6 +348,9 @@ defmodule Samen.Web.Auth.AccountController do
       credential: Mount.resource(mount, Credential),
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
+      auth_token: Mount.resource(mount, AuthToken),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
   end
@@ -396,6 +401,7 @@ defmodule Samen.Web.Auth.AccountController do
   defp invite_error_code(:expired), do: "expired"
   defp invite_error_code(:revoked), do: "revoked"
   defp invite_error_code(:already_accepted), do: "already_accepted"
+  defp invite_error_code(:suspended_member), do: "suspended"
   defp invite_error_code(_), do: "invalid"
 
   defp signup_path(conn), do: conn.private[:samen_signup_path] || "/signup"

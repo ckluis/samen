@@ -8,10 +8,11 @@ defmodule Samen.Web.Settings.InvitationsLive do
   tenant-plane, admin-gated (the `Invitation.:create` rank-ceiling policy); an
   operator-plane view is read-only, same posture as `ApiKeysLive`.
 
-  The raw invite LINK is shown EXACTLY ONCE right after a successful invite
-  (the `ApiKeysLive` show-once-raw-key precedent) — the DB stores only
-  `token_digest`, so this is the only chance to hand it to the invitee until
-  a real Delivery adapter is wired (dev/test captures via `LocalSink`).
+  The invite link is in the mail and nowhere else: the inviter is never shown it, because the person who holds the
+  token proves the address (`Samen.Identity.Invite`). A deployment that sends no mail (`Samen.Delivery.MailDeclaredNone`)
+  shows no form and says the administrator adds people with the server command; the `invite` event does nothing there.
+  A row that was not sent (`sending`, `send_failed`) or is still pending has a Resend button, which ends the earlier
+  tokens of the address.
   """
   use Phoenix.LiveView
 
@@ -19,6 +20,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
+  alias Samen.Delivery.MailDeclaredNone
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.Web.Settings.Invitations
@@ -37,7 +39,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
 
     {:ok,
      socket
-     |> assign(return_to: nil, invite_error: nil, invited_raw_token: nil, samen_session: session)
+     |> assign(return_to: nil, invite_error: nil, invite_notice: nil, samen_session: session)
      |> load(org_id, user_id)}
   end
 
@@ -83,10 +85,10 @@ defmodule Samen.Web.Settings.InvitationsLive do
 
   # The refused state an OPEN page falls into when the guard stops an event: nothing the page loaded is kept.
   @doc false
-  def actor_lost(%{assigns: %{org_id: _}} = socket), do: assign(socket, invitations: [], invitations_failed: false, invited_raw_token: nil, invite_error: nil)
+  def actor_lost(%{assigns: %{org_id: _}} = socket), do: assign(socket, invitations: [], invitations_failed: false, invite_notice: nil, invite_error: nil)
 
   @impl true
-  TenantActor.refuse_events(["invite", "revoke", "dismiss_token"])
+  TenantActor.refuse_events(["invite", "revoke", "resend"])
 
   def handle_event("retry_load", _params, socket),
     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.user_id)}
@@ -96,6 +98,8 @@ defmodule Samen.Web.Settings.InvitationsLive do
     user_id = TenantActor.acting_user_id(socket)
 
     cond do
+      # A deployment that sends no mail shows no form, and a POSTed event does nothing (as sign-up and reset there).
+      MailDeclaredNone.declared?() -> {:noreply, socket}
       operator_plane?(mount) -> {:noreply, assign(socket, invite_error: "Invitations are sent from the tenant plane.")}
       # Inviting is an admin's (the kernel's `Invitation` create policy); the handler checks it itself.
       not TenantActor.admin?(socket) -> {:noreply, assign(socket, invite_error: "Invite refused (admin role required).")}
@@ -120,8 +124,31 @@ defmodule Samen.Web.Settings.InvitationsLive do
     end
   end
 
-  def handle_event("dismiss_token", _params, socket) do
-    {:noreply, assign(socket, invited_raw_token: nil)}
+  def handle_event("resend", %{"id" => invitation_id}, socket) do
+    %{samen_mount: mount, org_id: org_id} = socket.assigns
+    user_id = TenantActor.acting_user_id(socket)
+
+    cond do
+      MailDeclaredNone.declared?() ->
+        {:noreply, socket}
+
+      operator_plane?(mount) ->
+        {:noreply, socket}
+
+      not TenantActor.admin?(socket) ->
+        {:noreply, assign(socket, invite_error: "Resend refused (admin role required).")}
+
+      true ->
+        scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id)
+
+        socket =
+          case Invitations.resend(mount, scope, invitation_id) do
+            {:ok, _invitation, _raw_token} -> assign(socket, invite_notice: "Invitation sent again.", invite_error: nil)
+            {:error, reason} -> assign(socket, invite_notice: nil, invite_error: invite_error(reason))
+          end
+
+        {:noreply, load(socket, org_id, user_id)}
+    end
   end
 
   defp revoke_invitation(socket, mount, org_id, user_id, invitation_id) do
@@ -135,7 +162,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
         {:error, _reason} -> "Revoke refused (admin role required, or the invitation is no longer pending)."
       end
 
-    load(assign(socket, invited_raw_token: nil, invite_error: error), org_id, user_id)
+    load(assign(socket, invite_notice: nil, invite_error: error), org_id, user_id)
   end
 
   # -- render ------------------------------------------------------------------
@@ -144,7 +171,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
   def render(assigns) do
     assigns =
       assigns
-      |> assign_new(:invited_raw_token, fn -> nil end)
+      |> assign_new(:invite_notice, fn -> nil end)
       |> assign_new(:invite_error, fn -> nil end)
 
     ~H"""
@@ -168,17 +195,14 @@ defmodule Samen.Web.Settings.InvitationsLive do
         <% true -> %>
           <div class="wrap">
             <div id="invitations-panel">
-              <%= if @invited_raw_token do %>
-                <div id="invitation-link-minted" style="border:1px solid #15803D;padding:12px;border-radius:6px;margin-bottom:14px">
-                  <strong>Copy this invite link now — it is shown only once.</strong>
-                  <pre id="invitation-raw-token" style="margin:8px 0;user-select:all">/invite/{@invited_raw_token}</pre>
-                  <button type="button" phx-click="dismiss_token" class="btn" id="invitation-dismiss">Done</button>
-                </div>
-              <% end %>
+              <p :if={@invite_notice} id="invitation-sent" style="color:#15803D">{@invite_notice}</p>
 
               <p :if={@invite_error} id="invitation-error" style="color:#B91C1C">{@invite_error}</p>
 
-              <%= if @can_admin do %>
+              <p :if={@can_admin and MailDeclaredNone.declared?()} id="invitations-no-mail" style="color:var(--muted)">
+                {MailDeclaredNone.notice()} The administrator adds a person with the server command <code>member.add</code>.
+              </p>
+              <%= if @can_admin and not MailDeclaredNone.declared?() do %>
                 <form id="invite-form" phx-submit="invite" style="margin-bottom:16px">
                   <fieldset style="border:0;padding:0">
                     <legend style="font-weight:600;font-size:13px">Invite a teammate</legend>
@@ -219,6 +243,16 @@ defmodule Samen.Web.Settings.InvitationsLive do
                     <td>{inv.expires_at}</td>
                     <td>
                       <button
+                        :if={inv.status in ["pending", "sending", "send_failed"] and @can_admin and not MailDeclaredNone.declared?()}
+                        type="button"
+                        phx-click="resend"
+                        phx-value-id={inv.id}
+                        class="btn"
+                        id={"invitation-resend-#{inv.id}"}
+                      >
+                        Resend
+                      </button>
+                      <button
                         :if={inv.status == "pending" and @can_admin}
                         type="button"
                         phx-click="revoke"
@@ -253,26 +287,27 @@ defmodule Samen.Web.Settings.InvitationsLive do
   defp do_invite(socket, mount, org_id, user_id, session, params) do
     with {:ok, membership} <- membership(mount, socket.assigns.acting_scope, org_id, user_id),
          scope <- invite_scope(user_id, org_id, membership.role, verified?(mount, session)),
-         {:ok, _invitation, raw_token} <-
+         {:ok, _invitation, _raw_token} <-
            Invitations.create(mount, scope, Map.get(params, "email", ""), Map.get(params, "role", "member")) do
       {:noreply,
        socket
-       |> assign(invited_raw_token: raw_token, invite_error: nil)
+       |> assign(invite_notice: "Invitation sent. The invitee gets the link by mail.", invite_error: nil)
        |> load(org_id, user_id)}
     else
-      {:error, :not_found} ->
-        {:noreply, assign(socket, invite_error: "No membership in context — cannot invite.")}
-
-      # The lookup / write itself failed (not a refusal): say so, value-free — nothing was sent.
-      {:error, :unavailable} ->
-        {:noreply, assign(socket, invite_error: "Couldn't send that invitation right now. Nothing was sent — try again.")}
-
-      {:error, _reason} ->
-        {:noreply,
-         assign(socket,
-           invite_error: "Invite refused (admin role required, verified account required, or the invited role outranks yours)."
-         )}
+      {:error, reason} ->
+        # Whatever the cause, the list is read again: a row whose mail was not sent shows as such.
+        {:noreply, socket |> assign(invite_notice: nil, invite_error: invite_error(reason)) |> load(org_id, user_id)}
     end
+  end
+
+  defp invite_error(:not_found), do: "No membership in context — cannot invite."
+
+  # The lookup / write itself failed (not a refusal): say so, value-free — nothing was sent.
+  defp invite_error(:unavailable), do: "Couldn't send that invitation right now. Nothing was sent — try again."
+
+  defp invite_error(reason) do
+    Invitations.cause_message(reason) ||
+      "Invite refused (admin role required, verified account required, or the invited role outranks yours)."
   end
 
   # The person's own membership row (the inviter's real rank), read with the acting scope.

@@ -33,6 +33,8 @@ defmodule Samen.Web.OrgActorOrderTest do
         mods()
       )
 
+    # an invitation adds a membership to an account whose address is confirmed
+    Samen.WebTest.SpineAccounts.confirm!(r)
     Map.put(r, :email, "order-#{n}@example.test")
   end
 

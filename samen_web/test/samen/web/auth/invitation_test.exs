@@ -503,11 +503,10 @@ defmodule Samen.Web.Auth.InvitationTest do
       result = Invite.create(invite_mods(), owner_scope(inviter), %{email: email, role: :member})
 
       # The dispatch RAISED — the caller must see an honest failure, never success.
-      assert {:error, _reason} = result
+      assert {:error, :provider_refused} = result
       refute match?({:ok, _invitation, _raw}, result)
 
-      # The invitation row itself was still genuinely created (row creation is not
-      # regressed — only the swallowed-crash-as-success lie is fixed).
+      # The invitation row exists and says its mail was not sent: it is never pending.
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(email)
 
       row =
@@ -518,7 +517,7 @@ defmodule Samen.Web.Auth.InvitationTest do
         |> List.first()
 
       refute is_nil(row)
-      assert row.status == "pending"
+      assert row.status == "send_failed"
     end
 
     test "POSITIVE CONTROL: the happy path passes a LOADED org_id (never Ash.NotLoaded) and succeeds end-to-end" do

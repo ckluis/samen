@@ -67,7 +67,7 @@ defmodule Samen.Web.OnboardingInviteFailClosedTest do
         acting_scope: %Samen.Scope{actor: %{id: ctx.user_id, org_id: ctx.org_id, role: :admin, kind: :tenant, plane: :tenant}},
         actor_state: :ok,
         invite_error: nil,
-        invited_raw_token: nil
+        invited?: false
       )
 
     {:noreply, socket} =
@@ -82,7 +82,7 @@ defmodule Samen.Web.OnboardingInviteFailClosedTest do
 
     socket = invite(ctx, %{})
 
-    assert socket.assigns.invited_raw_token == nil
+    refute socket.assigns.invited?
     assert socket.assigns.invite_error =~ "refused"
   end
 
@@ -91,7 +91,7 @@ defmodule Samen.Web.OnboardingInviteFailClosedTest do
 
     socket = invite(ctx, :not_a_session_map)
 
-    assert socket.assigns.invited_raw_token == nil
+    refute socket.assigns.invited?
     assert socket.assigns.invite_error =~ "refused"
   end
 
@@ -101,7 +101,7 @@ defmodule Samen.Web.OnboardingInviteFailClosedTest do
 
     socket = invite(ctx, %{})
 
-    assert is_binary(socket.assigns.invited_raw_token)
+    assert socket.assigns.invited?
     assert socket.assigns.invite_error == nil
   end
 end

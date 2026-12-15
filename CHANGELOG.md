@@ -11,6 +11,21 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a teammate joins by a mailed invitation, or by a server command when there is no mail
+
+An invitation proves the address it was mailed to, and never hands an account to whoever set its password. Accepting one is one transaction with the membership, under the credential's claim lock:
+
+- An address with no account gets a confirmed account with the password the person set. An address whose account is confirmed gets the membership and nothing else changes. An address whose account was never confirmed (with a password, or from an identity provider) is asked for a NEW password and the accept runs the reset path's own change: the password is replaced, every identity bound before is retired, every session and pending sign-in is revoked, then the membership is added. The earlier password never signs in again. The accept page says which case the link is in.
+- The profile an accept writes for an account that already exists lists the registered address, so auth mail reaches the person in the new organisation.
+- An invitation is pending only once its mail was sent. The row is written `sending` in the same transaction as the refusals that read the address, the mail is sent, and the row becomes `pending` (and `invite_sent` is audited) in one transaction when the send answered; a refused or failed send leaves `send_failed` and audits `invite_send_failed cause=<cause>`; a process that dies in the send leaves `sending`. Neither state can be accepted. The inviter is never shown the link.
+- Each cause has its own message: no mail service declared, none configured, the provider refused, the rate limit, an address that already is a member, a suspended member, an address already invited (with a Resend button). Resend revokes every earlier live token of the address when the new send is answered. A suspended member is never put back by an invitation: it is refused at send and a token of such a person is refused at accept.
+- Rate limit: 20 sends an hour per inviter (`invite_inviter`) and 50 per organisation (`invite_org`), counted on the shared `Samen.Web.RateLimit`.
+- Two joins of one credential into one organisation, from an accept and a server command in any mix, write one membership: both take the claim lock a proof takes.
+- A deployment that sends no mail (`:mail_declared_none`) shows no invitation form (settings and onboarding), the posted request does nothing, and the administrator adds people with `mix <app>.member.add <email> --org <slug-or-id> --role <role> [--password-stdin]`: a new address gets an account that belongs to that organisation only (a generated password printed once), a confirmed account gets the membership, an unconfirmed one is refused with the `account.password` line, a suspended membership is refused. It grants any role below `owner`, and `owner` only when given explicitly to an organisation with no active owner. The audit rows say `by=server_command`.
+- The invitation accept needs the identity resources `auth_token`, `user_identity` and `session` in its `mods` for the unconfirmed case (else `{:error, :identity_mods_missing}`, nothing written).
+
+Upgrading an app: step B22 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: the person who runs the deployment can sign in to the operator console
 
 On a generated app with sign-in enforced (production), the person who runs the deployment makes the first operator with one command, signs in with the normal sign-in page and lands on `/operator/accounts`. Nobody else reaches the console.

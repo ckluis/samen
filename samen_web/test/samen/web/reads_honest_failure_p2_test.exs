@@ -961,7 +961,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       org_id = Ash.UUID.generate()
       user = seed_member!(org_id, :admin)
       mount = build_mount(:settings)
-      base = fn -> socket_for(InvitationsLive, mount, [org_id, user.id]) |> Map.update!(:assigns, &Map.merge(&1, %{invite_error: nil, invited_raw_token: nil, samen_session: %{}})) end
+      base = fn -> socket_for(InvitationsLive, mount, [org_id, user.id]) |> Map.update!(:assigns, &Map.merge(&1, %{invite_error: nil, invite_notice: nil, samen_session: %{}})) end
       assert html(InvitationsLive, base.()) =~ "No invitations yet."
 
       inject_read_faults([:settings_invitations])

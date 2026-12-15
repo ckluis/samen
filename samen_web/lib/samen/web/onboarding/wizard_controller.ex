@@ -94,6 +94,18 @@ defmodule Samen.Web.Onboarding.WizardController do
   def invite(conn, %{"invitation" => invitation} = params) do
     {conn, mount, org_id, user_id, acting} = context(conn, params)
 
+    # A deployment that sends no mail: nothing is sent, nothing is written (the form is not shown there either).
+    if Samen.Delivery.MailDeclaredNone.declared?(),
+      do: redirect(conn, to: step_path(conn, org_id, user_id, "invite", "")),
+      else: send_invite(conn, mount, org_id, user_id, acting, invitation)
+  end
+
+  def invite(conn, params) do
+    {conn, _mount, org_id, user_id, _acting} = context(conn, params)
+    redirect(conn, to: step_path(conn, org_id, user_id, "invite", "&invite_error=1"))
+  end
+
+  defp send_invite(conn, mount, org_id, user_id, acting, invitation) do
     with true <- is_binary(org_id) and is_binary(user_id),
          {:ok, _acting_scope} <- acting,
          true <- admin?(mount, acting),
@@ -105,13 +117,9 @@ defmodule Samen.Web.Onboarding.WizardController do
     else
       # The lookup / write itself failed (an outage, not a refusal): the wizard says nothing was sent.
       {:error, :unavailable} -> redirect(conn, to: step_path(conn, org_id, user_id, "invite", "&invite_error=unavailable"))
+      {:error, reason} -> redirect(conn, to: step_path(conn, org_id, user_id, "invite", "&invite_error=#{Invitations.cause_code(reason) || 1}"))
       _ -> redirect(conn, to: step_path(conn, org_id, user_id, "invite", "&invite_error=1"))
     end
-  end
-
-  def invite(conn, params) do
-    {conn, _mount, org_id, user_id, _acting} = context(conn, params)
-    redirect(conn, to: step_path(conn, org_id, user_id, "invite", "&invite_error=1"))
   end
 
   @doc "`POST /onboarding/finish`: mark the org onboarded; the wizard renders the already-done card."

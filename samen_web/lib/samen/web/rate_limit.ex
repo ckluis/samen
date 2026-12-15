@@ -36,6 +36,7 @@ defmodule Samen.Web.RateLimit do
   | `:token_request_account` (reset-request / verify resend) | 3/15min per `email_bidx` | — |
   | `:account_exists_notice` (the notice a duplicate sign-up sends) | 1/hr per `email_bidx` | — |
   | `:totp_verify_credential` | 5/min per credential id | — |
+  | `:invite_inviter` / `:invite_org` (a team invitation sent or sent again) | 20/hr per inviter user id, 50/hr per organisation id | — |
 
   Both axes are independent: an IP-rotating attacker is still caught per-account; an
   account-rotating attacker is still caught per-IP. Over-limit → `{:error, :rate_limited}`
@@ -68,6 +69,9 @@ defmodule Samen.Web.RateLimit do
     # index), so a stranger cannot use the sign-up form to fill someone's inbox.
     account_exists_notice: {1, 3_600_000},
     totp_verify_credential: {5, 60_000},
+    # Team invitations (`Samen.Web.Settings.Invitations.rate_limit/1`): sends and resends per inviter and per organisation.
+    invite_inviter: {20, 3_600_000},
+    invite_org: {50, 3_600_000},
     # Webhook ingress (ADR-038 §6.3; T19).
     webhook_ingress: {1000, 60_000},
     webhook_bad_sig: {60, 60_000},

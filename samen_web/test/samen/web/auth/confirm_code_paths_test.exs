@@ -71,7 +71,16 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
     do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Repo}
+    do: %{
+      invitation: Op.Invitation,
+      credential: Op.Credential,
+      user: Op.User,
+      membership: Op.Membership,
+      auth_token: Op.AuthToken,
+      user_identity: Op.UserIdentity,
+      session: Op.Session,
+      repo: Repo
+    }
 
   defp unique_email, do: "paths-#{System.unique_integer([:positive])}@example.test"
 
@@ -299,19 +308,25 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert location(login(client(), email)) == "/home"
     end
 
-    test "an existing unconfirmed credential that accepts stays unconfirmed and signs in through the code page" do
+    test "an existing unconfirmed credential that accepts sets a new password and confirms the address; the earlier password never signs in" do
       host = confirmed!()
       existing = register!()
+      raw = invite_into!(host, existing.email)
       before = sessions()
+      new_password = "a brand new password 123"
 
-      assert {:ok, _} = Invite.accept(invite_mods(), invite_into!(host, existing.email))
-      assert sessions() == before
+      # the accept asks for a new password: without one nothing changes
+      assert {:error, :password_required} = Invite.accept(invite_mods(), raw)
       assert is_nil(credential_for(existing.email).verified_at)
 
-      logged = login(client(), existing.email)
-      assert location(logged) == "/verify/code"
-      assert is_nil(get_session(logged, Auth.session_token_key()))
+      assert {:ok, _} = Invite.accept(invite_mods(), raw, password: new_password)
       assert sessions() == before
+      refute is_nil(credential_for(existing.email).verified_at)
+
+      # the earlier password is refused and starts no session; the new one goes straight in (positive control)
+      refused = login(client(), existing.email)
+      assert is_nil(get_session(refused, Auth.session_token_key()))
+      assert location(login(client(), existing.email, new_password)) == "/home"
     end
   end
 
