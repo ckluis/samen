@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/kms_store_health_test.exs
-# MUST_FAIL: a copy of the directory with the same files at the pinned path is a different directory
+# MUST_FAIL: another directory holding a hard link to the same master.key is not the verified directory
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
 index 5f8d7de1..a0a99b1c 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex

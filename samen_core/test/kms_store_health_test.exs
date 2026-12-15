@@ -337,6 +337,19 @@ defmodule Samen.KmsStoreHealthTest do
       assert {:error, :directory_replaced} = FileBacked.store_status(prod())
     end
 
+    test "another directory holding a hard link to the same master.key is not the verified directory", %{parent: parent, dir: dir, seams: seams} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert :ok = FileBacked.prod_readiness(seams)
+      moved = replace_directory!(parent, dir)
+      File.ln!(Path.join(moved, "master.key"), Path.join(dir, "master.key"))
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      File.chmod!(Path.join(dir, "subjects"), 0o700)
+
+      assert {:error, :directory_replaced} = FileBacked.store_status(prod())
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.attest(s, prod()) end)
+    end
+
     test "the same directory with another master.key file (another inode) is not the verified store", %{dir: dir, seams: seams} do
       s = subj()
       assert {:ok, _} = FileBacked.generate_subject_key(s)
