@@ -12,25 +12,33 @@
 # A job with no row gets 60 minutes (`default`) - add its row once it has run. To refresh the table:
 #   gh run list --workflow pr.yml --limit 25 --json databaseId,conclusion ; gh run view <id> --json jobs
 # and take the max over successful runs per job. pre-P5 flat limits: pr 350, nightly 120.
+# REFRESH 2026-12-15: the nightly rows (app_*, gen_flagship, mutation, preflight, sabotage, samen_core, mutation_watchlist_*,
+# sabotage_corpus_*) were still the 2026-10 numbers while the work doubled: mutation_watchlist_* said 12.8 min / limit 30 but
+# 6 slices of 78 mutants had taken 29.8 min since 2026-11-25, sabotage_corpus_* said 17.4 / 35 but 90-patch slices took
+# 34.9 min; both then outgrew the limit (nightly red since 2026-11-25). Now: the max over every SUCCESSFUL nightly job
+# 2026-10-18 .. 2026-12-15 (`gh run list --workflow nightly.yml --limit 60` + `gh run view <id> --json jobs`, start -> end;
+# `runs` = that many successful jobs). A row is only ever raised here, never lowered, because the PR runs of the first
+# window are not re-read. The slice counts (ci/steps.conf actions_slices) were raised in the same change so the expected
+# time of a slice is about half the limit.
 # job	observed_max_min	timeout_min	runs
 adapters	9.8	20	21
-app_demo	4.2	15	21
-app_driftwood	8.0	20	21
-app_pawchart	3.9	15	21
-app_samen_web	5.5	15	20
+app_demo	4.9	15	60
+app_driftwood	8.9	20	60
+app_pawchart	4.1	15	60
+app_samen_web	12.5	25	59
 dialyzer_adapters_a	19.9	40	21
 dialyzer_adapters_b	13.7	30	21
 dialyzer_core	17.4	35	21
 dialyzer_verticals	25.0	50	21
-gen_flagship	8.7	20	20
+gen_flagship	13.2	30	60
 gen_probes	13.1	30	20
 multinode	2.9	15	5
-mutation	1.6	15	21
+mutation	2.0	15	60
 mutation_changed	0.9	15	16
-mutation_watchlist_*	12.8	30	30
-preflight	1.9	15	20
-sabotage	1.7	15	21
+mutation_watchlist_*	29.8	60	260
+preflight	5.5	15	52
+sabotage	6.3	15	60
 sabotage_changed	29.8	60	13
-sabotage_corpus_*	17.4	35	120
-samen_core	7.9	20	19
+sabotage_corpus_*	34.9	70	1353
+samen_core	10.7	25	58
 spikes	7.0	15	21

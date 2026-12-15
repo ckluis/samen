@@ -1009,3 +1009,13 @@ P2 (as built): A1–A3 (and the gate's WAE) are cases of `scripts/ci_test.sh` (n
 
 Rewriting the gates themselves; changing what any sabotage asserts; deploy/CD to a hosting
 provider (the deploy layer stays operator-run); branch-protection settings.
+
+## 7. Amendment 2026-12-15 — nightly slice counts and timeouts follow the measured cost
+
+The nightly was red from 2026-11-25. `ci/actions_timeouts.tsv` still held its 2026-10 observations (watch-list 12.8 min,
+corpus 17.4 min) while the work had doubled: the 6 watch-list slices (78 mutants each) already took up to 29.8 min under a
+30 min limit, the 24 corpus slices (90 patches) up to 34.9 min under 35, and the watch-list then grew to 694 mutants and the
+corpus to 2,151 patches, so slices 06 and 07 of the corpus (and 15, 17 on 2026-12-15) and all six watch-list slices were
+cancelled at their limit. Slice counts are now 36 corpus slices (<= 60 patches) and 12 watch-list slices (<= 58 mutants), the
+table rows were refreshed from the successful nightly jobs (watch-list 29.8 -> 60 min, corpus 34.9 -> 70 min), and the
+ci-job action keeps `_ci/logs` of a job cancelled at its limit so per-target / per-patch costs can be measured next time.
