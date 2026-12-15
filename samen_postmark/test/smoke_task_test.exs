@@ -27,7 +27,11 @@ defmodule SamenPostmark.SmokeTaskTest do
   # A provider config whose transport would tell the test if a request were built; a refusal never reaches it.
   defp provider_config do
     me = self()
-    %{server_token: "t", from: "a@b.test", transport: fn request -> send(me, {:transport_called, request}) && {:ok, %{status: 200, body: %{}}} end}
+    %{server_token: "t", from: "a@b.test", transport: fn request ->
+        send(me, {:transport_called, request})
+        {:ok, %{status: 200, body: %{}}}
+      end
+    }
   end
 
   defp refused?(config_key, value) do
