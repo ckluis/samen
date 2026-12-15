@@ -150,7 +150,7 @@ defmodule Samen.Identity.AccountCreate do
   end
 
   defp join_credential(email, credential_id, org, org_id, role, mods) do
-    case Samen.Auth.OrgActor.resolve_result(mods, credential_id, org_id) do
+    case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
       {:ok, %{role: held}} ->
         if Samen.Scope.Role.at_least?(held, role), do: {:ok, :already_member}, else: {:error, :other_role}
 
