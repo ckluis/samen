@@ -64,7 +64,7 @@ defmodule Samen.Web.Home.HomeLive do
     {:ok,
      socket
      |> assign(org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false)
-     |> assign(console: console, console_path: @console_path)
+     |> assign(console: console)
      |> assign(orgs_read: orgs_read(mount, org_id, session))
      |> blank()}
   end
@@ -248,7 +248,7 @@ defmodule Samen.Web.Home.HomeLive do
               <p style="margin:0 0 6px;color:var(--muted);font-size:13px">Go to</p>
               <a :for={{label, href} <- surface_links(@samen_mount, @org_id)} href={href} style="display:inline-block;margin:0 12px 6px 0">{label}</a>
             </nav>
-            <p :if={@console == :also} style="margin:18px 0 0"><a id="home-console" href={@console_path}>Operator console</a></p>
+            <p :if={assigns[:console] == :also} style="margin:18px 0 0"><a id="home-console" href="/operator/accounts">Operator console</a></p>
             <div style="margin-top:18px"><.sign_out_form mount={@samen_mount} /></div>
           </div>
       <% end %>
