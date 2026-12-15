@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/account_boot_test.exs
-# MUST_FAIL: every account and key store task boots through AccountBoot
+# MUST_FAIL: every account task boots through AccountBoot
 diff --git a/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex b/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
 index cbe17bed..212908c6 100644
 --- a/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex

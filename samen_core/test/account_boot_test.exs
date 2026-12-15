@@ -37,7 +37,7 @@ defmodule Samen.Identity.AccountBootTest do
     |> Enum.map(&elem(&1, 1))
   end
 
-  test "every account and key store task boots through AccountBoot and starts neither the application nor the endpoint" do
+  test "every account task boots through AccountBoot and starts neither the application nor the endpoint" do
     for task <- @tasks, do: assert(findings(File.read!(Path.join(@templates, task))) == [], task)
   end
 
