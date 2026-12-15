@@ -1,0 +1,23 @@
+# SABOTAGE: an unreadable identity is skipped instead of refused.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a verification that cannot read the directory's identity pins nothing
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 3a718fcb..f428c321 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -167,10 +167,9 @@ defmodule Samen.Kms.FileBacked do
+       :persistent_term.put(@identity_key, {verified, dev, ino, mdev, mino})
+       :ok
+     else
+-      {:error, reason} ->
+-        :persistent_term.erase(@verified_key)
++      {:error, _reason} ->
+         :persistent_term.erase(@identity_key)
+-        {:error, :unreadable, "The identity of the key directory #{verified} and of its master.key cannot be read (#{inspect(reason)})."}
++        :ok
+     end
+   end
+ 

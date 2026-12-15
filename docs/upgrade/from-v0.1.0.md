@@ -32,6 +32,7 @@ steps, in order:
 - **B10** One instance per database — The person runs one instance per database on the deployment (on Fly, `fly deploy --ha=false` and `fly scale count 1`); the agent removes `dns_cluster` and `libcluster` from the source.
 - **B15** An identity provider's unverified email holds no address — The person decides which identity provider is a directory the operator controls, whose addresses are the operator's own; the agent sets `trust_email: true` on that provider's entry in the app's OIDC config and wires the three resources named below where the app builds its own confirm or reset options.
 - **B16** Real mail in production (Postmark), or none — The person chooses the mail case and sets its variables in the production environment before the deploy, together with `PHX_HOST` (the public hostname, the base of every mail link): `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender signature, or verify its domain, in Postmark), or `MAIL_PROVIDER=none` to run without mail; the agent adds the dependency and the runtime config below.
+- **B18** Declare how long the key directory's backups are kept — The person reads the retention of the deployment's backups of the key directory (A9 step 9) from the backup schedule and tells the agent the number; the agent adds the setting to the app's production config.
 - **B19** An account without a mail service, and a demo account — The agent adds the three mix tasks and the `setup` alias to the app; the person runs the commands on the deployment (creating an account, setting a password) and, for a deployment that sends no mail, sets `config :samen_core, :mail_declared_none, true` (a generated app sets it with `MAIL_PROVIDER=none`, step B16).
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -40,7 +41,7 @@ steps, in order:
 - **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
-- **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+- **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -291,7 +292,12 @@ goes into a path that does not exist yet, so a copy never writes over an earlier
 8. **Read back.** Open a record that held a vaulted field before the change and reveal it: it decrypts.
 9. **Remove the old copies** (`keys-running`, `keys-final` and the old directory) once the read-back matches, and keep your backups. From
    now on back up `master.key` together with `subjects/` and the database; erasure of a subject is complete when the backups that hold
-   its key have expired.
+   its key have expired (declare how long they are kept in step B18). The running app keeps the directory and the `master.key` it
+   verified at start, compared by device and inode number: a directory renamed away or replaced by another one at the same path, or
+   one without `master.key` or `subjects/`, makes `/readyz` answer 503 and the key store answers unavailable until the verified
+   directory is back. `mix samen.doctor` runs in its own process and checks that the configured directory has `master.key` and
+   `subjects/`; it cannot see a replacement under a running app. The pin holds for the life of the running node; a directory mounted
+   again at the same path after a restart is verified afresh at the next start.
 
 Containers. The generated image runs as an unprivileged user (`nobody`) and a new volume's root belongs to root. On any container
 platform the operations, and their exact requirements, are:
@@ -699,6 +705,30 @@ Find it: `rg -n 'user_initials|<:footer>|module_nav|spine_totp|search_box' lib t
 Why: a person who is signed in can see who and where, and leave; and a sidebar never offers a link that ends in a 404.
 If skipped: the framework pages still get the footer and the router-derived navigation from the dependency. What the app loses is limited to its OWN sidebars: they keep a static chip and no Sign out button, and a `module_nav` call that passes no `surfaces` still renders every group, including pages the router never mounted. The Security page's sessions section keeps the identity-provider text until `spine_sessions: true` is added.
 (CHANGELOG: "Added: the framework's signed-in pages show who is signed in and can sign out; navigation links only pages the router serves")
+
+### B18. Declare how long the key directory's backups are kept
+
+**Operator part.** The person reads the retention of the deployment's backups of the key directory (A9 step 9) from the backup schedule and tells the agent the number; the agent adds the setting to the app's production config.
+
+Erasure destroys a subject's key at once: live decryption is denied from that moment. The key directory is backed up with the database, so an erased subject's key can still sit in a backup until that backup expires. The product states when an
+erasure is complete with respect to those backups from one number you declare: the days the key directory's backups are kept. `Samen.Vault.backup_exposure/2` answers `:complete` once the key's `destroyed_at` plus that many days has passed,
+`{:pending, expiry}` before then and `:retention_not_declared` when no number is declared. The post-shred oracle checks `backup_pitr` and `kms_attestation` read it in a production build: they pass after the retention has passed, and
+otherwise report `not complete until <timestamp>` or `retention not declared`. A development or test build has no backups of its key directory and is complete at once.
+
+```elixir
+# config/runtime.exs (or config/prod.exs)
+config :samen_core, :kms_key_backup_retention_days, 35
+```
+
+An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20), restart the app, and run it again.
+
+The number is the longest time any copy of the key directory is kept, counted from when a backup finishes (add the duration of your longest backup run); 35 above is an example, not a default. A value that is not a non-negative integer counts as not declared.
+
+Find it: `rg -n 'kms_key_backup_retention_days|backups_disabled' config lib test`
+
+Why: an erasure is final for live data at once and is complete for every copy only when the last backup holding the key has expired; the product says which of the two is true instead of claiming both.
+If skipped: the post-shred oracle checks `backup_pitr` and `kms_attestation` report "retention not declared" for every erased subject; nothing is destroyed or kept differently.
+(CHANGELOG: "Changed: the key store says whether it is healthy, and when an erasure is complete with respect to its backups")
 
 ### B19. An account without a mail service, and a demo account
 
@@ -1443,7 +1473,7 @@ a JSON:API resource without `derive_filter?(false)` fails to compile with a mess
 
 ### D20. A missing vault subject key or the blind-index key is refused, never replaced
 
-**Operator part.** The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+**Operator part.** The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 
 Step A9 describes the directory and its backup.
 
@@ -1474,7 +1504,7 @@ from one query served by the `subject_id` indexes of `pii_vault`; the `key_lost`
 writes it.
 
 What a person does when a write answers `key_missing`: restore the key directory the data was written with (A9 for a deployment, A10 for a
-development machine); the report names the record. Keep the key directory in the same backup as the database. What a person does when a
+development machine) and restart the app (a restored directory or master key is another one for the running node until it restarts); the report names the record. Keep the key directory in the same backup as the database. What a person does when a
 sign-in or registration answers `blind_index_columns_unknown`: correct the app's list of domains (above).
 
 Find it: `rg -n 'store_field|store_fields|ensure_subject_key|BlindIndex.compute' lib test`. Any code of yours that matches `{:error, _}` from
@@ -1716,6 +1746,7 @@ already had scopes was left alone, and a key with no minter role stayed empty.
 
 **Not run by the upgrade test:** B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 B17 (the account footer, Sign out and router-derived navigation) comes from the build, not from the upgrade test: the `samen_web` tests (`account_footer_test.exs`, `no_dead_links_test.exs`) over a real router with the CSRF pipeline, the generator's golden files, and the flagship probe's signed-in journey on a freshly generated app (the Sign out form on the landing and the wizard, a `POST` without the token refused with 403, the old cookie refused afterwards, the crawl of the owner and the teammate from `/home`). The `Find it:` command of B17 was run on the rendered files of a generated web and API app with `--modules` (the generator's golden files). An app with its own sidebars was not run.
+B18 (the key directory's backup retention) comes from the build, not from the upgrade test: the `samen_core` tests of the store's health, of the retention verdict across its date and of both oracle checks, and the readiness test in `samen_web`. The `Find it:` command of B18 was run in the golden fixture of the generated deploy app (`samen_core/test/fixtures/templates_golden/web_api_deploy`) and printed nothing, as it does for an app that has not declared a retention; it was not run against an upgraded app.
 
 B19 (an account without a mail service, and a demo account) comes from the build, not from the upgrade test: the kernel, command, controller and page tests in `samen_web`, the source-scan and boot tests in `samen_core`, the generator's golden files, and the flagship probe on a freshly generated app. The probe runs the literal `mix setup` in development against its own scratch database (the printed email and password sign in over HTTP with no code step; a second `mix setup` prints no password), the generated tasks `account.create` and `account.password` (generated password, standard input, refusals with exit code 1), and the same tasks under `MIX_ENV=prod` on the generated non-deploy app against the probe's production database and its file-backed key directory. What did not run: the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B19 was run on a rendered `mix.exs` of the generated web and API app (the generator's golden file).
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.

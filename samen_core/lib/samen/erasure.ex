@@ -226,7 +226,10 @@ defmodule Samen.Erasure do
   Refused BEFORE anything is read, recorded or destroyed (the subject's key is untouched):
   `{:error, :erasure_in_transaction}`, `{:error, {:blind_index_uncovered, [{resource, column}]}}` (a `_bidx`
   column of the live schema that `Samen.DerivedLinkable` does not register, so no arm can clear it) and
-  `{:error, {:blind_index_no_resources, lookup_options}}` (the derivation found no resources at all).
+  `{:error, {:blind_index_no_resources, lookup_options}}` (the derivation found no resources at all) and
+  `{:error, {:kms_key_missing, live_rows}}` (the key store has no key for the subject while the vault holds
+  `live_rows` live rows for it: nothing is recorded, sealed or destroyed, and the erasure is not complete; a subject
+  with no vaulted data is erased and reported as `absent`).
   """
   @spec shred(String.t(), keyword()) ::
           {:ok, %{attestation: Kms.attestation(), report: Report.t()}} | {:error, term}
@@ -330,17 +333,20 @@ defmodule Samen.Erasure do
           {:error, :absent} ->
             # Subject never had a key. Still redact any non_pii! rows and write a
             # report so an erasure request for a plaintext-only subject is honored
-            # and attested (outcome: "absent").
-            absent_att = %{
-              subject_id: subject_id,
-              state: :absent,
-              destroyed_at: nil,
-              attestation_id: nil,
-              km_version: nil,
-              checked_at: DateTime.utc_now()
-            }
+            # and attested (outcome: "absent"). A key that was live at STEP 0, or a subject whose vault holds live
+            # rows, is a key that went missing: the resume marker is kept and nothing is sealed.
+            with :ok <- key_not_lost(subject_id, disposition, r) do
+              absent_att = %{
+                subject_id: subject_id,
+                state: :absent,
+                destroyed_at: nil,
+                attestation_id: nil,
+                km_version: nil,
+                checked_at: DateTime.utc_now()
+              }
 
-            seal_db_tiers(subject_id, absent_att, "absent", actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition)
+              seal_db_tiers(subject_id, absent_att, "absent", actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition)
+            end
 
           {:error, reason} ->
             # Key store error — FAIL CLOSED. No sentinel, no report, no fabricated attestation. The marker is
@@ -368,12 +374,49 @@ defmodule Samen.Erasure do
           {:error, reason} -> {:error, {:erasure_pending_failed, reason}}
         end
 
+      # The store says it has no key for a subject whose vault holds live rows: the key is missing, not never made.
+      # Recording this as an erasure would seal data nothing can ever decrypt as if it had been destroyed on purpose.
+      {:ok, nil, :absent} ->
+        refuse_missing_key(subject_id, r)
+
       {:ok, nil, :shredded} ->
         recover_reference(subject_id, r, acknowledge?)
 
       other ->
         other
     end
+  end
+
+  # `{:ok, nil, :absent}` for a subject with no live vault row (a plaintext-only subject: the erasure is honoured and
+  # attested as "absent"); `{:error, {:kms_key_missing, live_rows}}` otherwise, before anything is recorded or destroyed.
+  defp refuse_missing_key(subject_id, r) do
+    case live_rows(subject_id, r) do
+      {:ok, 0} -> {:ok, nil, :absent}
+      {:ok, rows} -> {:error, {:kms_key_missing, rows}}
+      {:error, _} = unreadable -> unreadable
+    end
+  end
+
+  # `:ok` when the store's `:absent` is the truth about this subject: its key was not live at STEP 0
+  # (`disposition != :performed`) and the vault holds no live row. Otherwise `{:error, {:kms_key_missing, live_rows}}`.
+  defp key_not_lost(subject_id, disposition, r) do
+    case live_rows(subject_id, r) do
+      {:ok, 0} when disposition != :performed -> :ok
+      {:ok, rows} -> {:error, {:kms_key_missing, rows}}
+      {:error, _} = unreadable -> unreadable
+    end
+  end
+
+  # The number of live vault rows of the subject: `0` unless the vault holds them (`Samen.Vault.vault_state/2` is
+  # `:live`). A vault that cannot be read is `{:error, {:vault_state_unreadable, message}}`.
+  defp live_rows(subject_id, r) do
+    if Vault.vault_state(subject_id, r) == :live do
+      {:ok, r.aggregate(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"), :count)}
+    else
+      {:ok, 0}
+    end
+  rescue
+    e in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, {:vault_state_unreadable, Exception.message(e)}}
   end
 
   defp record_pending(subject_id, ref, r) do

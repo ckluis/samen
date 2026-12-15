@@ -110,6 +110,88 @@ defmodule Samen.Web.ReadinessTest do
     end
   end
 
+  describe "red: the key directory is replaced or incomplete" do
+    alias Samen.Kms.FileBacked
+    alias Samen.Kms.KeyDir
+
+    setup do
+      parent = Path.join([Mix.Project.build_path(), "readiness_key_store", "t#{System.unique_integer([:positive])}"])
+      File.mkdir_p!(parent)
+      File.chmod!(parent, 0o755)
+      mountinfo = Path.join(parent, "mountinfo_ext4")
+      File.write!(mountinfo, "36 35 98:0 / / rw,noatime - ext4 src rw\n")
+      seams = [temp_roots: [], mountinfo: mountinfo, trusted_root: parent]
+
+      dir = Path.join(parent, "keys")
+      File.mkdir_p!(dir)
+      File.chmod!(dir, 0o700)
+      :ok = KeyDir.create_master_key(dir, seams)
+      File.chmod!(Path.join(dir, "subjects"), 0o700)
+
+      saved_dir = Application.get_env(:samen_core, :kms_key_dir)
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+      Application.put_env(:samen_core, :kms_adapter, FileBacked)
+      FileBacked.clear_verified_dir()
+      :ok = FileBacked.prod_readiness(seams)
+
+      on_exit(fn ->
+        if saved_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_dir), else: Application.delete_env(:samen_core, :kms_key_dir)
+        FileBacked.clear_verified_dir()
+        File.rm_rf!(parent)
+      end)
+
+      %{parent: parent, dir: dir}
+    end
+
+    test "an adapter whose store_status answers another term is NOT ready: 503, no crash", %{oban: oban} do
+      defmodule WeirdStatusKms do
+        def store_status, do: :weird
+        def attest(_subject), do: {:ok, %{state: :absent}}
+      end
+
+      Application.put_env(:samen_core, :kms_adapter, WeirdStatusKms)
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == {:error, {:key_store, :unavailable}}
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "kms: FAIL"
+    end
+
+    test "the readiness probe leaves a development directory with no subject key exactly as it was", %{oban: oban, parent: parent} do
+      fresh = Path.join(parent, "dev_fresh")
+      File.mkdir_p!(fresh)
+      File.write!(Path.join(fresh, "notes.txt"), "operator's note")
+      Application.put_env(:samen_core, :kms_key_dir, fresh)
+      FileBacked.clear_verified_dir()
+      before = File.ls!(fresh)
+
+      assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == :ok
+      assert File.ls!(fresh) == before
+    end
+
+    test "control: the verified directory is ready", %{oban: oban} do
+      assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == :ok
+    end
+
+    test "a directory renamed away and an empty one at the same path is NOT ready: 503 naming the cause; the other components stay :ok",
+         %{oban: oban, parent: parent, dir: dir} do
+      File.rename!(dir, Path.join(parent, "keys_moved_away"))
+      File.mkdir_p!(dir)
+      File.chmod!(dir, 0o700)
+
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == {:error, {:key_store, :directory_replaced}}
+      assert checks[:repo] == :ok and checks[:oban] == :ok
+
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "not ready"
+      assert body =~ "kms: FAIL"
+      assert body =~ "not the directory that was verified"
+      refute body =~ parent
+    end
+  end
+
   describe "red: Oban not running" do
     test "oban down flips {:ok}→{:error}; repo + kms stay :ok (positive control)" do
       # An Oban instance that was never started — `Oban.config/1` raises; check fails closed.

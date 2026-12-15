@@ -1,0 +1,20 @@
+# SABOTAGE: a key that vanished after the resume marker is sealed as absent when the subject has no vault 
+#   rows.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a key that goes missing after the resume marker is a missing key even when the subject has no vault rows
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index a1e12844..fec5b706 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -401,7 +401,7 @@ defmodule Samen.Erasure do
+   # (`disposition != :performed`) and the vault holds no live row. Otherwise `{:error, {:kms_key_missing, live_rows}}`.
+   defp key_not_lost(subject_id, disposition, r) do
+     case live_rows(subject_id, r) do
+-      {:ok, 0} when disposition != :performed -> :ok
++      {:ok, 0} -> :ok
+       {:ok, rows} -> {:error, {:kms_key_missing, rows}}
+       {:error, _} = unreadable -> unreadable
+     end

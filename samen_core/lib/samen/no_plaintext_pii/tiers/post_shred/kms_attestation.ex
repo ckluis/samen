@@ -174,14 +174,37 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
         )
       ]
     else
-      [
-        Finding.violation(
-          @tier,
-          "#{sid}/store_backups",
-          "the store attests destruction but has PITR/backup ENABLED — a restore could " <>
-            "resurrect the key. Fail closed (ADR-001 CI check 2)."
-        )
-      ]
+      case Vault.backup_exposure_for(sid) do
+        :complete ->
+          [
+            Finding.pass(
+              @tier,
+              "#{sid}/store_backups",
+              "the attesting store keeps backups, and the declared retention has passed since " <>
+                "destruction — no backup can still restore the key"
+            )
+          ]
+
+        {:error, reason} ->
+          [
+            Finding.violation(
+              @tier,
+              "#{sid}/store_backups",
+              "the attesting store keeps backups and cannot attest (#{inspect(reason)}) — cannot say " <>
+                "whether the retention has passed. Fail closed."
+            )
+          ]
+
+        pending ->
+          [
+            Finding.violation(
+              @tier,
+              "#{sid}/store_backups",
+              "the store attests destruction but keeps backups: " <>
+                Vault.backup_exposure_message(pending) <> ". A restore could resurrect the key. Fail closed."
+            )
+          ]
+      end
     end
   end
 end
