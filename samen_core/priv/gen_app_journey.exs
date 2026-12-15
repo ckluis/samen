@@ -286,8 +286,9 @@ defmodule Journey.Steps do
       o4: "New account with an owner email sends an invite the owner accepts; the account is listed"
     ],
     crawl: [
-      c1: "every link and form action on every signed-in page answers without a 404 or 500",
-      c2: "the websocket upgrade answers 101 for the app's own origin and 403 for a foreign one"
+      c1: "every link and form action on every signed-in page of the owner and the teammate answers without a 404 or 500",
+      c2: "the websocket upgrade answers 101 for the app's own origin and 403 for a foreign one",
+      c3: "every link and form action on every signed-in page of the operator answers without a 404 or 500"
     ],
     record: [
       r1: "the generated screen creates a record whose secret is a vault token at rest",
@@ -908,20 +909,29 @@ defmodule Journey.Steps do
 
   # ---------------------------------------------------------------------------- crawl
 
+  @page_cap 120
+
+  # Walk the pages reachable from the landing and the setup wizard, and nothing seeded by hand. Every internal link is
+  # fetched; a redirect is followed ONCE (a redirect to the sign-in page is a failure, the target must answer neither 404
+  # nor 500); a GET form is fetched; a POST form action is checked against the app's router (posting `/logout` would end
+  # the crawl's own session). Reaching the page cap fails ("crawl truncated"). Returns `{pages, found}`.
   defp crawl(ctx, who, p, found) do
     r0 = login!(ctx, who, p)
-    start = [r0.location, "/"]
-    walk(who, start, MapSet.new(), found, 0)
+    router = Module.concat(["#{cfg(ctx).module}Web", "Router"])
+    walk(who, router, [r0.location, "/onboarding"], MapSet.new(), found, 0)
   end
 
-  defp walk(_who, [], seen, found, _n), do: {seen, found}
-  defp walk(_who, _queue, seen, found, n) when n >= 120, do: {seen, found}
+  defp walk(_who, _router, [], seen, found, _n), do: {seen, found}
 
-  defp walk(who, [path | rest], seen, found, n) do
+  defp walk(_who, _router, _queue, _seen, _found, n) when n >= @page_cap,
+    do: fail!("crawl truncated: the page cap #{@page_cap} was reached with links left to visit")
+
+  defp walk(who, router, [path | rest], seen, found, n) do
     if MapSet.member?(seen, path) do
-      walk(who, rest, seen, found, n)
+      walk(who, router, rest, seen, found, n)
     else
       r = Http.get(who, path)
+      seen = MapSet.put(seen, path)
 
       cond do
         r.status == 200 ->
@@ -931,36 +941,50 @@ defmodule Journey.Steps do
             |> Enum.map(&(&1 |> String.split("#") |> hd()))
             |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "/assets") or String.starts_with?(&1, "/api")))
 
-          posts =
-            for f <- Html.forms(r.body), f.method == "post", is_binary(f.action), String.starts_with?(f.action, "/"), do: f.action
+          forms = for f <- Html.forms(r.body), is_binary(f.action), String.starts_with?(f.action, "/"), do: f
+          {gets, posts} = Enum.split_with(forms, &(&1.method == "get"))
 
-          for a <- Enum.uniq(posts) do
-            pr = Http.post(who, a, [])
-            if pr.status in [404, 500] or pr.status > 500, do: fail!("#{pr.req} (a form action on #{path}) -> #{pr.status}")
+          for f <- posts, Phoenix.Router.route_info(router, "POST", URI.parse(f.action).path, "localhost") == :error,
+              do: fail!("form post #{f.action} on #{path} has no route")
+
+          queue = links ++ Enum.map(gets, & &1.action)
+          found = Enum.reduce(links ++ Enum.map(forms, & &1.action), found, &MapSet.put(&2, {:link, &1}))
+          walk(who, router, rest ++ queue, seen, found, n + 1)
+
+        r.status in [301, 302, 303] and is_binary(r.location) ->
+          cond do
+            String.starts_with?(r.location, "/login") ->
+              fail!("#{r.req} -> #{r.status} location #{r.location}: a link on a signed-in page sends the person to sign-in")
+
+            not String.starts_with?(r.location, "/") ->
+              fail!("#{r.req} -> #{r.status} location #{r.location}: leaves the site")
+
+            true ->
+              t = Http.get(who, r.location)
+
+              if t.status not in [200, 301, 302, 303],
+                do: fail!("#{r.req} -> #{r.status} location #{r.location} -> #{t.status} (a link on a signed-in page)")
+
+              walk(who, router, rest, seen, MapSet.put(found, {:link, path}), n + 1)
           end
 
-          walk(who, rest ++ links, MapSet.put(seen, path), MapSet.union(found, MapSet.new(links ++ posts)), n + 1)
-
-        r.status in [301, 302, 303] and is_binary(r.location) and not String.starts_with?(r.location, "/login") ->
-          walk(who, rest, MapSet.put(seen, path), MapSet.put(found, path), n + 1)
-
         true ->
-          fail!("#{r.req} -> #{r.status}#{r.location && " location " <> r.location} (a link on a signed-in page)")
+          fail!("#{r.req} -> #{r.status} (a link on a signed-in page)")
       end
     end
   end
 
   def c1(ctx) do
     _ = need!(ctx, [:owner, :landing], "t6")
-    people = [owner: person(ctx, :owner), teammate: person(ctx, :teammate), operator: person(ctx, :operator)]
+    people = [owner: person(ctx, :owner), teammate: person(ctx, :teammate)]
 
     {_, found} =
       Enum.reduce(people, {MapSet.new(), MapSet.new()}, fn {key, p}, {_s, f} ->
         crawl(ctx, :"crawl_#{key}", p, f)
       end)
 
-    if MapSet.size(found) < @links_floor,
-      do: fail!("the crawl found only #{MapSet.size(found)} internal links, expected at least #{@links_floor}")
+    links = for {:link, l} <- found, do: l
+    if length(links) < @links_floor, do: fail!("the crawl found only #{length(links)} internal links, expected at least #{@links_floor}")
 
     ctx
   end
@@ -975,6 +999,15 @@ defmodule Journey.Steps do
 
     unless ok == 101, do: fail!("GET /live/websocket with the app's own Origin (#{origin}) -> #{ok} (expected 101)")
     unless foreign == 403, do: fail!("GET /live/websocket with a foreign Origin -> #{foreign} (expected 403)")
+    ctx
+  end
+
+  def c3(ctx) do
+    p = person(ctx, :operator)
+    {_, found} = crawl(ctx, :crawl_operator, p, MapSet.new())
+
+    links = for {:link, l} <- found, do: l
+    if length(links) < @links_floor, do: fail!("the operator's crawl found only #{length(links)} internal links, expected at least #{@links_floor}")
     ctx
   end
 

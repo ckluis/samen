@@ -26,7 +26,7 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
 
   @impl true
   def mount(params, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
+    socket = Samen.Web.Live.assign_mount(socket, session, account: false)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     {:ok, load(assign(socket, org_id: org_id), org_id)}
   end

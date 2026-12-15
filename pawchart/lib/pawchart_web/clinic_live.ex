@@ -606,17 +606,12 @@ defmodule PawChartWeb.ClinicLive do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
 
-      <.module_nav org_id={@org_id} active={:clinic}>
+      <.module_nav mount={@mount} org_id={@org_id} active={:clinic}>
         <:extra><.host_nav_extra mount={@mount} org_id={@org_id} /></:extra>
       </.module_nav>
 
       <:footer>
-        <div class="foot">
-          <div class="av" style="background:#D6E9DF;color:#1E7A45">{Mount.label(@mount, :user_initials, "C")}</div>
-          <div class="m">
-            <b>{Mount.label(@mount, :user_name, "Clinic Staff")}</b><span>{Mount.label(@mount, :user_role, "veterinarian")}</span>
-          </div>
-        </div>
+        <.account_footer mount={@mount} org_id={@org_id} av_style="background:#D6E9DF;color:#1E7A45" initials="C" />
       </:footer>
     </.sidebar>
     """

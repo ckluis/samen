@@ -5,26 +5,32 @@ defmodule AcmeWeb.HomeLive do
   Surfaces the mounted framework surfaces as real NAVIGATION using the Samen UI kit
   (`Samen.UI.app_shell`/`sidebar`/`module_nav`/`nav_group`/`nav_item`) — so a builder SEES
   the mounted surfaces as a menu, not an orphaned route. The inherited groups come from the
-  framework `module_nav/1`, CONSTRAINED to the surfaces THIS router actually mounts via
-  `surfaces={[:inbox, :billing, :settings]}` (X1 / ADR-045 §4.1): this app mounts billing +
-  notifications always, plus the selected `--modules`, and never CRM/Support/Marketing/
-  Automation — so the nav renders ONLY those groups and never a dead link that would raise
-  `Phoenix.Router.NoRouteError` on the first click. The `--modules` end-user surfaces are the
-  `:extra` "Product" group. Statically rendered (no per-request field value), so it has no
-  masking surface.
+  framework `module_nav/1`, CONSTRAINED to the surfaces THIS router actually mounts: the page asks its own
+  router (`Samen.UI.Routes`), so the nav never links a page the routes do not serve (that would
+  raise `Phoenix.Router.NoRouteError` on the first click). The `--modules` end-user surfaces are the
+  `:extra` "Product" group. The sidebar footer names who is signed in and has the Sign out button
+  (`Samen.UI.account_footer/1`), resolved through the same seams as every framework page (`:authn`, `:identity_namespace`).
   """
   use Phoenix.LiveView
   import Samen.UI
 
   @impl Phoenix.LiveView
-  def mount(params, _session, socket) do
-    # The org id only ever lands in nav hrefs as a query value: encode it once here, so every link carries it as one.
-    {:ok, assign(socket, org_id: URI.encode_www_form(org_param(params)))}
-  end
+  def mount(params, session, socket) do
+    mount =
+      Samen.Web.Mount.new(:settings, Acme.Operator, Acme.Repo,
+        labels: %{authn: {:app_env, :acme, :auth_required?}, identity_namespace: Acme.Operator}
+      )
 
-  # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
-  defp org_param(%{"org" => org}) when is_binary(org), do: org
-  defp org_param(_params), do: ""
+    socket =
+      socket
+      |> assign(:samen_tenant_principal, Samen.Web.CurrentOrg.principal_id(mount, session))
+      |> Samen.Web.Live.assign_mount(Map.put(session, "samen_mount", Samen.Web.Mount.to_session(mount)))
+
+    # `org_id` is the organisation the person is signed in for (`?org=` only selects among their own): the value the footer's
+    # account hook resolves with and the footer compares. `org_q` is the same value URL-encoded once, for the nav hrefs.
+    org_id = Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)
+    {:ok, assign(socket, org_id: org_id, org_q: URI.encode_www_form(org_id || ""))}
+  end
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -32,16 +38,20 @@ defmodule AcmeWeb.HomeLive do
     <.app_shell>
       <:sidebar>
         <.sidebar title="Acme" subtitle="Samen vertical">
-          <.module_nav org_id={@org_id} active={nil} surfaces={[:inbox, :billing, :settings]}>
+          <.module_nav mount={@samen_mount} org_id={@org_q} active={nil}>
             <:extra>
               <.nav_group label="Product">
-                <.nav_item label="Files" href={"/files?org=#{@org_id}"} />
-                <.nav_item label="CSV import" href={"/csv/import/record?org=#{@org_id}"} />
-                <.nav_item label="Search" href={"/search?org=#{@org_id}"} />
-                <.nav_item label="Settings" href={"/settings?org=#{@org_id}"} />
+                <.nav_item label="Files" href={"/files?org=#{@org_q}"} />
+                <.nav_item label="CSV import" href={"/csv/import/record?org=#{@org_q}"} />
+                <.nav_item label="Search" href={"/search?org=#{@org_q}"} />
+                <.nav_item label="Settings" href={"/settings?org=#{@org_q}"} />
               </.nav_group>
             </:extra>
           </.module_nav>
+
+          <:footer>
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
+          </:footer>
         </.sidebar>
       </:sidebar>
       <.topbar title="Acme" crumbs={["Home", "Menu"]} />
