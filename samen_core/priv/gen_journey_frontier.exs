@@ -11,7 +11,7 @@
 # this file when every strand is complete.
 %{
   tenant: :complete,
-  operator: {:o1, "the app has no operator bootstrap command"},
-  crawl: {:c3, "cannot run: needs [:operator] from step o1"},
+  operator: {:o2, "the operator's account list must show the org that signed up"},
+  crawl: :complete,
   record: {:r1, "no record screen is mounted: GET /records -> 404"}
 }

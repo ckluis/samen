@@ -107,6 +107,54 @@ defmodule Samen.Web.AuthGateTest do
     end
   end
 
+  # One authority function serves the mount hook and the conn gate: the gate asks it with the same argument order,
+  # validates the same roles and fails closed on a raise.
+  def two_arg_role(:operator_app, @operator_user), do: :operator_admin
+  def two_arg_role(_, _), do: nil
+  def raising_role(_principal), do: raise("the authority is down")
+
+  describe "the authority function the gate calls" do
+    test "is called with the principal id appended after its own arguments" do
+      arm!()
+      Application.put_env(@otp_app, :operator_authority, {__MODULE__, :two_arg_role, [:operator_app]})
+
+      admitted = operator_conn(%{}) |> Samen.Web.Auth.put_current_user(@operator_user) |> AuthGate.call(@opts)
+      refused = operator_conn(%{}) |> Samen.Web.Auth.put_current_user(@tenant_user) |> AuthGate.call(@opts)
+
+      refute admitted.halted
+      assert refused.halted
+    end
+
+    test "a raising authority is not an operator: the sign-in redirect, never admitted" do
+      arm!()
+      Application.put_env(@otp_app, :operator_authority, {__MODULE__, :raising_role, []})
+
+      conn = operator_conn(%{}) |> Samen.Web.Auth.put_current_user(@operator_user) |> AuthGate.call(@opts)
+
+      assert conn.halted
+      assert get_resp_header(conn, "location") == ["/login"]
+    end
+
+    test "a failed principal lookup is the sign-in redirect with one failure report, never an error page" do
+      arm!()
+      opts = AuthGate.init(otp_app: @otp_app, namespace: Samen.WebTest.Operator)
+      :ok = Samen.Web.Reads.Guard.inject_faults([:auth_gate_principal])
+      on_exit(&Samen.Web.Reads.Guard.clear_faults/0)
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          conn = operator_conn(%{"samen_session_token" => "a-token"}) |> AuthGate.call(opts)
+          send(self(), {:conn, conn})
+        end)
+
+      assert_received {:conn, conn}
+      assert conn.halted
+      assert get_resp_header(conn, "location") == ["/login"]
+      assert log =~ "auth_gate_principal"
+      refute log =~ "a-token"
+    end
+  end
+
   describe "dev/test (disarmed): the sanctioned no-op stays active" do
     test "an anonymous request passes through when :auth_required? is false" do
       # No arm!/0 — the default disarmed posture (query-param convenience identity stays).

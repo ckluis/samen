@@ -17,8 +17,38 @@ defmodule Samen.Web.Operator.Live do
 
   alias Samen.Web.Mount
 
-  @doc "Read the mount out of the session (see `Samen.Web.Live.assign_mount/2`)."
-  defdelegate assign_mount(socket, session), to: Samen.Web.Live
+  @doc """
+  Read the mount out of the session (see `Samen.Web.Live.assign_mount/2`) and, for a person signed in through the
+  framework session (the operator authority assigned `:samen_tenant_principal`), resolve the account the sidebar footer
+  shows: the person's name, role and organisation in the operator organisation, once per page mount.
+  """
+  def assign_mount(socket, session) do
+    socket = Samen.Web.Live.assign_mount(socket, session, account: false)
+
+    case socket.assigns[:samen_mount] do
+      %Mount{} = mount ->
+        if Samen.UI.Nav.account_signed_in?(mount),
+          do: socket |> Samen.Web.Live.load_account(Samen.Web.Operator.configured_org_id(mount)) |> workspace_link(session),
+          else: socket
+
+      _ ->
+        socket
+    end
+  end
+
+  @workspace_label :__workspace__
+
+  # A person who also belongs to an organisation other than the operator organisation gets a link back to their own
+  # workspace in the console's sidebar (one read of their organisations per page mount).
+  defp workspace_link(socket, session) do
+    mount = socket.assigns.samen_mount
+    operator_org = Samen.Web.Operator.configured_org_id(mount)
+    others = mount |> Samen.Web.CurrentOrg.authorized_orgs(session) |> Enum.reject(&(&1 == operator_org))
+
+    if others == [],
+      do: socket,
+      else: assign(socket, :samen_mount, %{mount | labels: Map.put(mount.labels || %{}, @workspace_label, Mount.label(mount, :tenant_landing, "/home"))})
+  end
 
   @doc """
   Whether the operator workspace offers write AFFORDANCES on this mount (A3 posture,
@@ -132,7 +162,7 @@ defmodule Samen.Web.Operator.Live do
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="6" rx="1.5" /><rect x="14" y="3" width="7" height="6" rx="1.5" /><rect x="8.5" y="15" width="7" height="6" rx="1.5" /><path d="M6.5 9v2.5H12V15M17.5 9v2.5H12" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Portfolio" href="/operator/aggregate" active={@active == :aggregate}>
+        <.nav_item :if={aggregate_mounted?(@mount)} label="Portfolio" href="/operator/aggregate" active={@active == :aggregate}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m6 10V5m6 14v-7" /></svg>
           </:icon>
@@ -140,11 +170,21 @@ defmodule Samen.Web.Operator.Live do
       </.nav_group>
 
       <:footer>
+        <a :if={label(@mount, :__workspace__, nil)} id="operator-your-workspace" href={label(@mount, :__workspace__, nil)}>
+          Your workspace
+        </a>
         <div class="op-act-as" id="operator-act-as">
           <div class="grp">Act as a tenant →</div>
           <.switcher :if={@mount} mount={@mount} return_to="/broker" />
         </div>
-        <div class="foot">
+        <.account_footer
+          :if={Samen.UI.Nav.account_signed_in?(@mount)}
+          mount={@mount}
+          org_id={Samen.Web.Operator.configured_org_id(@mount)}
+          av_style="background:#DDE2F5;color:#3B4CCA"
+          initials={label(@mount, :operator_initials, "OP")}
+        />
+        <div :if={!Samen.UI.Nav.account_signed_in?(@mount)} class="foot">
           <div class="av" style="background:#DDE2F5;color:#3B4CCA">{label(@mount, :operator_initials, "OP")}</div>
           <div class="m">
             <b>{label(@mount, :operator_user, "Operator")}</b><span>{label(@mount, :operator_role, "SaaS staff")}</span>
@@ -190,6 +230,15 @@ defmodule Samen.Web.Operator.Live do
   end
 
   def render_email(_), do: "—"
+
+  # The Portfolio page is mounted only by a host that asks for it (`include_aggregate: true`, or its own route): a render
+  # that knows its router links it only when the router serves it, so the console never links a page it does not mount.
+  defp aggregate_mounted?(mount) do
+    case label(mount, Samen.UI.Nav.router_label(), nil) do
+      nil -> true
+      router -> Phoenix.Router.route_info(router, "GET", "/operator/aggregate", "localhost") != :error
+    end
+  end
 
   defp label(nil, _key, default), do: default
   defp label(%Mount{} = mount, key, default), do: Mount.label(mount, key, default)

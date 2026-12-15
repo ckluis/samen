@@ -1,13 +1,18 @@
 defmodule Samen.Identity.AccountCommand do
   @moduledoc """
-  The three server commands that make an account, or set its password, without mail, over `Samen.Identity.AccountCreate`
+  The server commands that make an account, or set its password, without mail, over `Samen.Identity.AccountCreate`
   and the reset path's own password change:
 
     * `account_create/4` — `<email> [--name N] [--org ORG_NAME] [--password-stdin]`;
     * `account_password/4` — `<email> [--password-stdin]`: a new password for an existing account;
     * `demo_account/4` — the fixed demo identity (`demo@example.com`, "Demo Owner", "Demo Company") with a generated
       password; `--new-password` sets a new one; `--setup` is the call `mix setup` makes and acts in development only.
-      It acts only on an account a server command created (its creation audit row says `by=server_command`).
+      It acts only on an account a server command created (its creation audit row says `by=server_command`);
+    * `operator_create/4` — `<email> [--password-stdin]`: the person who runs the deployment can sign in to the operator
+      console. It makes the operator organisation when it does not exist (the id the app's configuration names), then
+      either an account that belongs to that organisation and to no other, or, for an address that already has an account,
+      the membership in the operator organisation alone (the password and every other membership stay). An address that
+      already holds it is told so and nothing changes.
 
   The generated app's mix tasks parse nothing themselves: they call these with the app's identity mods and an `io`
   map (`:stdin`, a zero-arity function returning the password read from standard input, and `:out` / `:err`, one-line
@@ -30,6 +35,7 @@ defmodule Samen.Identity.AccountCommand do
   @demo_name "Demo Owner"
   @demo_org "Demo Company"
   @default_org "My Organisation"
+  @operator_role :owner
   @by "by=server_command"
 
   @type io :: %{required(:stdin) => (-> String.t() | nil), required(:out) => (String.t() -> any()), required(:err) => (String.t() -> any())}
@@ -113,6 +119,87 @@ defmodule Samen.Identity.AccountCommand do
       _ ->
         refuse(io, "usage: account.password <email> [--password-stdin]")
     end
+  end
+
+  @doc """
+  `mix <app>.operator.create`. `opts[:operator_org_id]` is the id the app's configuration names for the operator
+  organisation (without it the command refuses and writes nothing), `opts[:operator_org_name]` its name when it is made,
+  `opts[:signin_path]` (default `/login`) is printed. The person holds the owner role of the operator organisation, which
+  the operator authority accepts. The account is made with `Samen.Identity.AccountCreate` (`opts[:into]`), the existing
+  one is joined with `AccountCreate.join/4`. Returns the exit code.
+  """
+  @spec operator_create([String.t()], map(), io(), keyword()) :: 0 | 1
+  def operator_create(argv, mods, io, opts \\ []) do
+    case OptionParser.parse(argv, strict: [password_stdin: :boolean]) do
+      {parsed, [email], []} ->
+        case Keyword.get(opts, :operator_org_id) do
+          id when is_binary(id) and id != "" -> operator_for(email, parsed, id, mods, io, opts)
+          _ -> refuse(io, "the app's configuration names no operator organisation (operator_org_id); nothing was changed")
+        end
+
+      _ ->
+        refuse(io, "usage: operator.create <email> [--password-stdin]")
+    end
+  end
+
+  defp operator_for(email, parsed, org_id, mods, io, opts) do
+    name = Keyword.get(opts, :operator_org_name, "Operator")
+    signin = Keyword.get(opts, :signin_path, "/login")
+
+    case check_address(email) do
+      :ok ->
+        if AccountCreate.credential_id(email, mods),
+          do: operator_existing(email, org_id, name, mods, io, signin),
+          else: operator_new(email, parsed, org_id, name, mods, io, signin)
+
+      {:error, reason} ->
+        refuse(io, describe(reason))
+    end
+  end
+
+  # The password is settled before anything is written, so a refused password leaves no organisation behind.
+  defp operator_new(email, parsed, org_id, name, mods, io, signin) do
+    with {:ok, password, generated?} <- password(parsed, io),
+         {:ok, org} <- AccountCreate.ensure_org(mods, org_id, name),
+         attrs = %{email: email, password: password, org_name: org.name},
+         {:ok, _rows} <- AccountCreate.create(attrs, mods, into: %{org: org, role: @operator_role}) do
+      io.out.("operator account created, a member of the operator organisation only")
+      io.out.("email: #{email}")
+      if generated?, do: io.out.("password: #{password}"), else: io.out.("password: the one read from standard input")
+      io.out.("sign in at: #{signin} (the console is at /operator/accounts)")
+      0
+    else
+      {:error, reason} -> refuse(io, describe(reason))
+    end
+  end
+
+  defp operator_existing(email, org_id, name, mods, io, signin) do
+    with :ok <- joinable(email, org_id, mods),
+         {:ok, org} <- AccountCreate.ensure_org(mods, org_id, name),
+         {:ok, result} <- AccountCreate.join(email, org, @operator_role, mods) do
+      operator_existing_done(result, email, io, signin)
+    else
+      {:error, reason} -> refuse(io, describe(reason))
+    end
+  end
+
+  # An address nobody proved is refused before the operator organisation is made (the organisation's own members are
+  # judged by `join/4`).
+  defp joinable(email, _org_id, mods), do: AccountCreate.check_joinable(email, mods)
+
+  defp operator_existing_done(:added, email, io, signin) do
+    io.out.("#{String.trim(email)} was added to the operator organisation; the password and every other membership are unchanged")
+    io.out.("its open sessions reach the console at their next request, with no new sign-in; or sign in at: #{signin} (the console is at /operator/accounts)")
+    0
+  end
+
+  defp operator_existing_done(:already_member, email, io, _signin) do
+    io.out.("#{String.trim(email)} is already an operator; nothing was changed")
+    0
+  end
+
+  defp check_address(email) do
+    if Regex.match?(~r/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/, String.trim(email)), do: :ok, else: {:error, :bad_email}
   end
 
   @doc """
@@ -279,6 +366,16 @@ defmodule Samen.Identity.AccountCommand do
 
   defp describe(:weak_password),
     do: "the password is too weak: use at least #{PasswordPolicy.min_length()} characters; nothing was changed"
+
+  defp describe(:unconfirmed),
+    do:
+      "that account's address is not confirmed, so nothing was changed; set its password with `mix <app>.account.password <email>` (which proves the address and retires the identities bound before it) and run this again"
+
+  defp describe(:suspended_member),
+    do: "that account's membership of the operator organisation is not active (suspended or invited); it was not changed"
+
+  defp describe(:other_role),
+    do: "that account is already a member of the operator organisation with a role the operator console does not accept; nothing was changed"
 
   defp describe(:bad_email), do: "that is not a valid email address; nothing was created"
   defp describe(:no_password_on_stdin), do: "no password was given on standard input; nothing was changed"

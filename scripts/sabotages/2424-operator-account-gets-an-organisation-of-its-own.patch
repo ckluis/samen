@@ -1,0 +1,20 @@
+# SABOTAGE: The operator command's new account is made with an organisation of its own instead of as a 
+#   member of the operator organisation only.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/operator_create_test.exs
+# MUST_FAIL: makes the operator organisation and an account that belongs to it and to no other, printed once, no token
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index 0af618f7..799b7e4c 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -232,7 +232,7 @@ defmodule Samen.Identity.AccountCreate do
+ 
+     result =
+       mods.repo.transaction(fn ->
+-        with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject, into),
++        with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject),
+              {:ok, proof} <- Confirm.prove(mods, rows.credential.id),
+              :ok <- inject_proof(inject),
+              {:ok, _org} <- mark_onboarded(rows.org, into),

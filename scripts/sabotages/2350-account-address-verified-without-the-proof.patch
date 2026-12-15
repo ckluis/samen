@@ -6,13 +6,13 @@
 # TEST_FILES: test/samen/web/auth/account_create_test.exs
 # MUST_FAIL: the address is proved through the one proof and the creation is audited
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index b688cd12..8bfd17ee 100644
+index 0af618f7..6f2a38ad 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -89,6 +89,11 @@ defmodule Samen.Identity.AccountCreate do
+@@ -233,6 +233,11 @@ defmodule Samen.Identity.AccountCreate do
      result =
        mods.repo.transaction(fn ->
-         with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject),
+         with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject, into),
 +             {:ok, _} <-
 +               rows.credential
 +               |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
@@ -20,4 +20,4 @@ index b688cd12..8bfd17ee 100644
 +               |> Ash.update(),
               {:ok, proof} <- Confirm.prove(mods, rows.credential.id),
               :ok <- inject_proof(inject),
-              {:ok, _org} <- mark_onboarded(rows.org),
+              {:ok, _org} <- mark_onboarded(rows.org, into),

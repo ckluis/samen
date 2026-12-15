@@ -43,6 +43,13 @@ defmodule Samen.Scope.Role do
   @spec all() :: [atom()]
   def all, do: Enum.map(@roles, fn {r, _} -> r end)
 
+  @doc """
+  The roles of the operator organisation's membership that the operator console accepts (`Samen.Web.Operator.Authz`)
+  and that an operator command treats as "already an operator" (`Samen.Identity.AccountCreate.join/4`): one list.
+  """
+  @spec operator_console_roles() :: [atom()]
+  def operator_console_roles, do: [:owner, :admin]
+
   @doc "The rank of a role (higher = more privileged). Unknown roles rank -1 (fail closed)."
   @spec rank(atom() | String.t() | nil) :: integer()
   def rank(role) when is_atom(role), do: Keyword.get(@roles, role, -1)

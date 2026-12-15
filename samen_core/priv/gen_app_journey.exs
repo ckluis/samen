@@ -280,7 +280,7 @@ defmodule Journey.Steps do
     ],
     operator: [
       o0: "anonymous /operator/accounts is sent to /login",
-      o1: "the bootstrap command invites an operator who accepts, signs in and sees the console",
+      o1: "the operator bootstrap command makes an operator who signs in, lands on the console and sees it; an owner of an organisation does not",
       o2: "the account list shows the org that signed up",
       o3: "New account with the pre-filled plan saves",
       o4: "New account with an owner email sends an invite the owner accepts; the account is listed"
@@ -803,25 +803,29 @@ defmodule Journey.Steps do
   def o1(ctx) do
     ctx = new_person(ctx, :operator, "operator")
     op = ctx.operator
-    task = "#{cfg(ctx).otp_app}.operator.invite"
+    task = "#{cfg(ctx).otp_app}.operator.create"
 
     unless Mix.Task.get(task),
       do: fail!("the app has no operator bootstrap command: mix task #{task} is not defined")
 
     out = run_task(task, [op.email])
 
-    token =
-      case Regex.run(~r|/invite/([A-Za-z0-9_\-]{16,})|, out) do
-        [_, t] -> t
-        _ -> fail!("mix #{task} printed no /invite/<token> link")
+    password =
+      case Regex.run(~r/^password: (\S+)$/m, out) do
+        [_, pw] -> pw
+        _ -> fail!("mix #{task} printed no `password:` line")
       end
 
-    page = Http.get(:operator, "/invite/#{token}") |> status!(200) |> has_text!("Set a password to join")
-    form = form!(page, &(&1.id == "invite-accept-form"), "invite-accept form")
-    r = submit(:operator, form, %{"accept[password]" => op.password}, "/invite/#{token}")
-    redirect!(r, "/invite/#{token}?joined=1")
-    login!(ctx, :operator, op)
+    if String.contains?(out, "/invite/"), do: fail!("mix #{task} printed an invitation link: it must make the account itself")
+
+    ctx = put_in(ctx, [:operator, :password], password)
+    login!(ctx, :operator, ctx.operator)
+
+    # the first operator's landing is the console; a person who owns an organisation and is no operator is refused it
+    Http.get(:operator, "/home") |> redirect!("/operator/accounts")
     Http.get(:operator, "/operator/accounts") |> status!(200) |> has_text!("Operator plane")
+    _ = person(ctx, :owner)
+    Http.get(:owner, "/operator/accounts") |> redirect!("/login")
     ctx
   end
 
@@ -915,10 +919,11 @@ defmodule Journey.Steps do
   # fetched; a redirect is followed ONCE (a redirect to the sign-in page is a failure, the target must answer neither 404
   # nor 500); a GET form is fetched; a POST form action is checked against the app's router (posting `/logout` would end
   # the crawl's own session). Reaching the page cap fails ("crawl truncated"). Returns `{pages, found}`.
-  defp crawl(ctx, who, p, found) do
+  # The operator starts at the console (its landing: `/home` redirects there, and a redirect is checked, not walked).
+  defp crawl(ctx, who, p, found, seeds \\ nil) do
     r0 = login!(ctx, who, p)
     router = Module.concat(["#{cfg(ctx).module}Web", "Router"])
-    walk(who, router, [r0.location, "/onboarding"], MapSet.new(), found, 0)
+    walk(who, router, seeds || [r0.location, "/onboarding"], MapSet.new(), found, 0)
   end
 
   defp walk(_who, _router, [], seen, found, _n), do: {seen, found}
@@ -1004,7 +1009,7 @@ defmodule Journey.Steps do
 
   def c3(ctx) do
     p = person(ctx, :operator)
-    {_, found} = crawl(ctx, :crawl_operator, p, MapSet.new())
+    {_, found} = crawl(ctx, :crawl_operator, p, MapSet.new(), ["/operator/accounts"])
 
     links = for {:link, l} <- found, do: l
     if length(links) < @links_floor, do: fail!("the operator's crawl found only #{length(links)} internal links, expected at least #{@links_floor}")

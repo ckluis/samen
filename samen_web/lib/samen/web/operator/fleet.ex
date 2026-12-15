@@ -7,7 +7,7 @@ defmodule Samen.Web.Operator.Fleet do
   """
 
   alias Samen.Fleet.Authz
-  alias Samen.Web.{Auth, Mount, Operator}
+  alias Samen.Web.{Mount, Operator}
 
   @typedoc "The resolved fleet context a gated LiveView carries in its assigns."
   @type ctx :: %{
@@ -30,7 +30,7 @@ defmodule Samen.Web.Operator.Fleet do
   """
   @spec gate(Mount.t() | nil, map()) :: {:ok, ctx()} | :denied
   def gate(%Mount{} = mount, session) when is_map(session) do
-    principal_id = Auth.authenticated_user_id(session)
+    principal_id = Samen.Web.Operator.Authz.principal_id(mount, session)
     otp_app = Operator.otp_app(mount)
     roles = if otp_app, do: Authz.roles_for(otp_app, principal_id), else: %{}
 

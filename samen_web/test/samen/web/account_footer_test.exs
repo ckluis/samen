@@ -142,8 +142,8 @@ defmodule Samen.Web.AccountFooterTest do
     "/analytics" => "the own-organisation analytics page is one plain page, with no sidebar"
   }
 
-  # 3. routes not walked, with the reason. The operator console is not mounted in this router (covered by the operator
-  # sign-in unit), so it is in no list at all.
+  # 3. routes not walked, with the reason. The operator console is not mounted in this router: it has its own walk, with the footer and
+  # masking proofs, in `operator_sign_in_test.exs`.
   @record_reason "the path names a record or a resource and no one-line factory seeds one: a made-up id would render the not-found state, not the page"
   @token_reason "a one-time token page of a person who is not signed in (pre-actor, no sidebar)"
 
