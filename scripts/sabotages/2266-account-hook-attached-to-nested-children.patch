@@ -1,0 +1,18 @@
+# SABOTAGE: the account hook is attached to a nested child LiveView
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: is not attached to a nested child LiveView
+diff --git a/samen_web/lib/samen/web/live.ex b/samen_web/lib/samen/web/live.ex
+index b1a02fe5..402a266e 100644
+--- a/samen_web/lib/samen/web/live.ex
++++ b/samen_web/lib/samen/web/live.ex
+@@ -38,7 +38,6 @@ defmodule Samen.Web.Live do
+   # Not attached: with no router (no `handle_params` stage), on a nested child LiveView (`live_render` inside a page: its
+   # parent owns the page and its footer, as the replay recorder does), or when the page opted out.
+   defp attach_account_hook(%{router: nil} = socket, _account?), do: socket
+-  defp attach_account_hook(%{parent_pid: pid} = socket, _account?) when is_pid(pid), do: socket
+   defp attach_account_hook(socket, false), do: socket
+ 
+   defp attach_account_hook(socket, true),

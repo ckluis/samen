@@ -1,0 +1,18 @@
+# SABOTAGE: a session carrying the router or account labels sets them on the mount
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: cannot be set from a session
+diff --git a/samen_web/lib/samen/web/mount.ex b/samen_web/lib/samen/web/mount.ex
+index 7d966336..b55b6ab8 100644
+--- a/samen_web/lib/samen/web/mount.ex
++++ b/samen_web/lib/samen/web/mount.ex
+@@ -178,7 +178,6 @@ defmodule Samen.Web.Mount do
+ 
+   defp atomize_labels(labels) when is_map(labels) do
+     labels
+-    |> Map.reject(fn {k, _} -> to_string(k) in Enum.map(@runtime_only, &Atom.to_string/1) end)
+     |> Map.new(fn {k, v} -> {safe_label_key(k), v} end)
+   end
+ 

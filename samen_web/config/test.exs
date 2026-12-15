@@ -125,6 +125,30 @@ config :samen_web, Samen.WebTest.HomeEndpoint,
   render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
   server: false
 
+# The account-footer and dead-link proofs (`account_footer_test.exs`, `no_dead_links_test.exs`) drive two more routers
+# of the same shape, over a CSRF-protected browser pipeline: every module surface, and a subset labelled the way a
+# generated app's router labels it.
+config :samen_web, Samen.WebTest.AccountFooterEndpoint,
+  secret_key_base: String.duplicate("samen-web-account-footer-", 4),
+  live_view: [signing_salt: "account-footer-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
+config :samen_web, Samen.WebTest.AccountFooterPrefixEndpoint,
+  secret_key_base: String.duplicate("samen-web-account-footer-prefix-", 3),
+  live_view: [signing_salt: "account-footer-prefix-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
+config :samen_web, Samen.WebTest.AccountFooterSubsetEndpoint,
+  secret_key_base: String.duplicate("samen-web-account-footer-subset-", 3),
+  live_view: [signing_salt: "account-footer-subset-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
 # NOTE: the fictional host app the probe arms/disarms (`:samen_web_security_test_host`) is
 # deliberately NOT configured here — it is not a real dependency, and an unset
 # `:auth_required?` already reads as DISARMED (`Application.get_env(app, :auth_required?, false)`).

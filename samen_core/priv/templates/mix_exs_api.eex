@@ -48,10 +48,10 @@ defmodule <%= module %>.MixProject do
       {:samen_postmark, path: "<%= samen_web_path %>/../samen_postmark"},
       # `mix format`'s `import_deps` needs a DIRECT dep — pinned to the SAME exact
       # versions samen_core/samen_web declare (see `mix_exs/0`).
-      {:ash, "== 3.40.1"},
+      {:ash, "== 3.42.1"},
       {:ash_postgres, "== 2.15.2"},
       {:phoenix, "~> 1.7 and >= 1.8.18"},
-      {:phoenix_live_view, "~> 1.0 and >= 1.2.16"},
+      {:phoenix_live_view, "~> 1.0 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Bandit: the HTTP adapter behind <%= module %>Web.Endpoint.
       {:bandit, "~> 1.14 and >= 1.14.1"},

@@ -1,0 +1,18 @@
+# SABOTAGE: a page that opted out of the account read still runs it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: is not attached to a page that opts out
+diff --git a/samen_web/lib/samen/web/live.ex b/samen_web/lib/samen/web/live.ex
+index b1a02fe5..a8791ea1 100644
+--- a/samen_web/lib/samen/web/live.ex
++++ b/samen_web/lib/samen/web/live.ex
+@@ -39,7 +39,6 @@ defmodule Samen.Web.Live do
+   # parent owns the page and its footer, as the replay recorder does), or when the page opted out.
+   defp attach_account_hook(%{router: nil} = socket, _account?), do: socket
+   defp attach_account_hook(%{parent_pid: pid} = socket, _account?) when is_pid(pid), do: socket
+-  defp attach_account_hook(socket, false), do: socket
+ 
+   defp attach_account_hook(socket, true),
+     do: Phoenix.LiveView.attach_hook(socket, :samen_account_footer, :handle_params, &__MODULE__.refresh_account/3)

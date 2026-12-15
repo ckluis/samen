@@ -69,7 +69,7 @@ defmodule SamenWeb.MixProject do
       {:samen_core, path: "../samen_core"},
       # Web deps — the reason this lib exists separately from samen_core.
       {:phoenix, "~> 1.8.9 and >= 1.8.18"},
-      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.16"},
+      {:phoenix_live_view, "~> 1.2.9 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # AshPhoenix.Form — the A2 form-primitive contract (ADR-016 §2): `simple_form/1`
       # is `AshPhoenix.Form`-backed (create/edit + inline validation errors).
@@ -102,7 +102,7 @@ defmodule SamenWeb.MixProject do
       {:ash_rate_limiter, "== 1.0.0"},
       {:hammer, "~> 7.0"},
       # Test-support host deps (materialize the scope blueprints against a scratch repo):
-      {:ash, "== 3.40.1"},
+      {:ash, "== 3.42.1"},
       {:ash_postgres, "== 2.15.2"},
       {:simple_sat, "~> 0.1"},
       # StreamData — WS-F4 QA property tests for the RFC-4180 CSV round-trip +

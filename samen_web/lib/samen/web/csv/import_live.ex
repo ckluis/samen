@@ -149,7 +149,13 @@ defmodule Samen.Web.Csv.ImportLive do
     ~H"""
     <div id="csv-import">
       <.app_shell>
-        <:sidebar></:sidebar>
+        <:sidebar>
+          <div class="side-min">
+            <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
+            <span>Import</span>
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
+          </div>
+        </:sidebar>
 
         <.topbar title={"Import #{@resource_name} CSV"} crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Import"]}>
           <:actions></:actions>

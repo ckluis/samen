@@ -208,6 +208,10 @@ defmodule Samen.Gen.TemplatesParityTest do
       assert router =~ "samen_home_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",
              "#{set}: /home is not mounted with the current-org labels"
 
+      # no hand-kept list of mounted surfaces: the sidebars ask the router, so the router carries none
+      refute router =~ "surfaces:", "#{set}: the router names its mounted surfaces by hand"
+      refute router =~ "logout_path:", "#{set}: the router hand-labels the sign-out path"
+
       assert router =~ ~s|get("/", PageController, :index)|, "#{set}: / is not the one signed-out page"
       refute router =~ ~s|live("/", HomeLive)|, "#{set}: the menu is served at /"
     end

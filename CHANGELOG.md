@@ -44,6 +44,23 @@ them content and a recipient resolver: with no `:resolve_recipient` in the confi
 
 Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B16.
 
+### Added: the framework's signed-in pages show who is signed in and can sign out; navigation links only pages the router serves
+
+On the sidebar of the framework's signed-in pages the footer now shows the person's name, their role and their organisation, with a **Sign out** button. The pages are the CRM, billing, support, marketing, notifications, files, work,
+flags, automation, settings, search, csv import, AI, chat and analytics pages, driftwood's broker page and pawchart's clinic page, and a generated app's `/menu`. The button is a `POST` form that carries the CSRF token (a `POST` without it is
+refused with 403 and changes nothing; a `GET /logout` still changes nothing) and posts to the router's own sign-out route, so auth routes mounted under another path are followed. The home page and the setup wizard, which have no sidebar, carry the same form
+(`Samen.UI.sign_out_form/1`). **Not covered:** the operator console keeps its static chip until the operator sign-in unit.
+
+The old static user chip is gone from those sidebars; they all render `Samen.UI.account_footer/1`. The values are the signed-in person's own: the role is resolved through the same membership resolver the write scopes use (`CurrentOrg.resolve_actor/3`), the
+organisation comes from the Identity `Org` row, and the name from the person's own `User` row through the settings read layer, so it is clear on the tenant plane and `••••` on an operator plane. They are read once when a page mounts and when the
+organisation or the person changes (a hook `Samen.Web.Live.assign_mount/2` attaches), never on an unrelated re-render; a failed read leaves "Signed in". A person invited into an organisation has no name on record, so the footer says "Signed in" for them. A host
+that does not enforce sign-in has nobody to sign out: it shows the chip the host labels (`user_name`, `user_role`, `user_initials`) and no form.
+
+Navigation names only what the page's router serves, at the path its route really has. The sidebars, the search box and the home page read one table per router (`Samen.UI.Routes`, built from the router's routes once and kept until the router is recompiled): a surface is mounted when the router routes its page, and is linked at that route's path, so a surface mounted under `/app/...` is linked there. The sign-out form posts to the router's own sign-out route, and a router with none gets the footer without a form. A render that has no router (for example a view `live_render`ed from a controller) shows no module links and no form. The search box shows only when `/search` is routed. `/home` lists every mounted framework surface (the eight navigation groups, and files, work, flags, AI, chat and analytics), so a person reaches the product from the page sign-in lands on. The billing usage and settings pages derive their link prefix correctly when the billing mount has a multi-segment path. The generator emits `spine_sessions: true` beside `spine_totp: true`, so
+the Settings page's sessions section and its copy are true for a generated app. The flagship probe's journey now passes the whole tenant strand (step T14: sign-out needs the CSRF token, ends the session, the old cookie is refused, a `GET /logout` changes nothing) and
+crawls from `/home` as the owner and the teammate (step C1: a redirect chain is followed for up to three hops, and a redirect to sign-in, a 404 or 500, a loop or reaching the page cap fails); the operator's crawl is a separate step (C3) that waits for the operator sign-in. An upgraded app takes the change with
+[docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step B17.
+
 ### Changed: an identity provider's unverified email holds no address
 
 A new sign-in through an identity provider takes an address only when the provider confirmed it (`email_verified` is `true` or `"true"`), or when the provider is declared `trust_email`. Otherwise it provisions and links nothing: no
@@ -111,6 +128,13 @@ Every lockfile that locks `phoenix` moves it from 1.8.17 to 1.8.18, the release 
 package changes. The floor is `>= 1.8.18` in `samen_web`, `samen_core`, `demo`, `driftwood`, `pawchart` and the two generated-app `mix.exs`
 templates (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
+### Changed: Ash 3.42.1
+
+Every lockfile moves `ash` from 3.40.1 to 3.42.1, the release the registry's advisories for Ash name as fixed, and `phoenix_live_view` moves from 1.2.16 to 1.2.17 for the same reason. Ash 3.42 needs Ecto 3.15, so `ecto` and
+`ecto_sql` move to 3.15.0 (`samen_core` pins `ecto_sql == 3.15.0`), and the packages that ride along (`plug`, `yaml_elixir`, `phoenix`, `websock`, `websock_adapter`, `bandit`) move to their current releases in the projects that lock them. The exact Ash pin is
+`== 3.42.1` in `samen_core`, `samen_web`, the spikes and the three generated-app `mix.exs` templates, and the `phoenix_live_view` floor is `>= 1.2.17` (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen updates its
+own Ash pin and floor with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
 ### Security: phoenix_live_view 1.2.16
 

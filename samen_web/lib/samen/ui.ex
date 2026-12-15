@@ -80,6 +80,8 @@ defmodule Samen.UI do
     * `host_nav_extra/1` — renders a host's `:host_nav_extra` mount-label DATA (e.g.
       driftwood's freight "Operations") into that `:extra` slot identically from every
       framework sidebar (PP-10)
+    * `account_footer/1` — the sidebar footer of every module: who is signed in (name, role,
+      organisation) and a `POST` Sign out form with the CSRF token; `sign_out_form/1` is the button alone
     * `topbar/1`         — breadcrumb + title + actions slot
     * `button/1`         — a `.btn` (default / `variant="primary"`)
     * `tabs/1` + `tab/1` — the underline tab bar
@@ -129,6 +131,12 @@ defmodule Samen.UI do
   defdelegate nav_item(assigns), to: Samen.UI.Nav
   defdelegate module_nav(assigns), to: Samen.UI.Nav
   defdelegate host_nav_extra(assigns), to: Samen.UI.Nav
+  defdelegate account_footer(assigns), to: Samen.UI.Nav
+  defdelegate sign_out_form(assigns), to: Samen.UI.Nav
+  defdelegate account_signed_in?(mount), to: Samen.UI.Nav
+  defdelegate mounted_surfaces(mount), to: Samen.UI.Nav
+  defdelegate surface_links(mount, org_id), to: Samen.UI.Nav
+  defdelegate surface_mounted?(surfaces, surface), to: Samen.UI.Nav
   defdelegate topbar(assigns), to: Samen.UI.Nav
   defdelegate tabs(assigns), to: Samen.UI.Nav
   defdelegate tab(assigns), to: Samen.UI.Nav
