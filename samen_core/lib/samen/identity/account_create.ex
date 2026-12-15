@@ -114,29 +114,25 @@ defmodule Samen.Identity.AccountCreate do
   """
   @spec ensure_org(mods(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   def ensure_org(mods, org_id, name) when is_binary(org_id) and is_binary(name) do
-    case Ash.get(mods.org, org_id, authorize?: false) do
-      {:ok, org} ->
-        {:ok, org}
+    require Ash.Query
 
-      {:error, _not_found} ->
-        mods.org
-        |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
-        |> Ash.Changeset.force_change_attribute(:id, org_id)
-        |> Ash.Changeset.force_change_attribute(:onboarded_at, DateTime.utc_now() |> DateTime.truncate(:second))
-        |> Ash.create()
-        |> case do
-          {:ok, org} -> {:ok, org}
-          {:error, reason} -> reread(mods, org_id, reason)
-        end
+    mods.org
+    |> Ash.Query.filter(id == ^org_id)
+    # authz-scope: server command, keyed on the one organisation id the configuration names (<=1 row)
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, %{} = org} -> {:ok, org}
+      {:ok, nil} -> create_org(mods, org_id, name)
+      {:error, reason} -> {:error, reason}
     end
   end
 
-  # Another run created the row between the read and the create: it is the row.
-  defp reread(mods, org_id, reason) do
-    case Ash.get(mods.org, org_id, authorize?: false) do
-      {:ok, org} -> {:ok, org}
-      _ -> {:error, reason}
-    end
+  defp create_org(mods, org_id, name) do
+    mods.org
+    |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:id, org_id)
+    |> Ash.Changeset.force_change_attribute(:onboarded_at, DateTime.utc_now() |> DateTime.truncate(:second))
+    |> Ash.create()
   end
 
   @doc """

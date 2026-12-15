@@ -114,6 +114,12 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     |> Enum.sort()
   end
 
+  defp memberships_rows(credential_id) do
+    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    ids = Enum.map(users, & &1.id)
+    Op.Membership |> Ash.Query.filter(user_id in ^ids) |> Ash.read!(authorize?: false)
+  end
+
   defp details(credential_id),
     do: Samen.WebTest.Repo |> AuditEvent.for_subject(credential_id) |> Enum.map(& &1.detail)
 
@@ -194,6 +200,38 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert credential_for(address).password_hash == credential.password_hash
       assert redirected_to(sign_in(address, password)) == "/home"
       assert Enum.count(details(credential.id), &(&1 == "identity.auth.member_added by=server_command")) == 1
+    end
+  end
+
+  describe "the organisation" do
+    alias Samen.Identity.AccountCreate
+
+    test "is made once with the configured id and named as asked; a second call returns the same row" do
+      assert {:ok, org} = AccountCreate.ensure_org(mods(), @org_id, "Named operator")
+      assert org.id == @org_id
+      assert org.name == "Named operator"
+      refute is_nil(org.onboarded_at)
+      assert {:ok, again} = AccountCreate.ensure_org(mods(), @org_id, "Another name")
+      assert again.name == "Named operator"
+      assert counts().org == 1
+    end
+
+    test "an id or a name that is not text is not a call it answers" do
+      assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), nil, "x") end
+      assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), @org_id, nil) end
+    end
+
+    test "a person who has a user row in it and no membership gets the membership, not a second user row" do
+      address = email()
+      assert %{code: 0} = operator_create([address])
+      credential = credential_for(address)
+      before = counts()
+
+      for membership <- memberships_rows(credential.id), do: Ash.destroy!(membership, authorize?: false)
+      assert %{code: 0} = operator_create([address])
+
+      assert memberships_of(credential.id) == [{@org_id, :owner}]
+      assert counts().user == before.user
     end
   end
 
