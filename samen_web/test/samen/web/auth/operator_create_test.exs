@@ -228,6 +228,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     end
 
     test "a person who has a user row in it and no membership gets the membership, not a second user row" do
+      assert %{code: 0} = operator_create([email()])
       address = email()
       assert %{code: 0} = operator_create([address])
       credential = credential_for(address)
@@ -321,6 +322,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     end
 
     test "a suspended membership of the operator organisation is not changed and the command says so" do
+      assert %{code: 0} = operator_create([email()])
       address = email()
       assert %{code: 0} = operator_create([address])
       set_membership(address, :status, "suspended")

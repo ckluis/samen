@@ -194,10 +194,7 @@ defmodule Samen.Identity.AccountCreate do
     |> Ash.Query.ensure_selected([:id, :password_hash, :verified_at])
     # authz-scope: server command, keyed on the one credential id (<=1 row); only a boolean leaves this function
     |> Ash.read!(authorize?: false)
-    |> case do
-      [credential] -> Confirm.required?(credential)
-      [] -> false
-    end
+    |> Enum.any?(&Confirm.required?/1)
   end
 
   # A membership of the person in the organisation that is not active (the active ones were answered before this).
