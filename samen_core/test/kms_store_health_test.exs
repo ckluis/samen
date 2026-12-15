@@ -476,6 +476,7 @@ defmodule Samen.KmsStoreHealthTest do
     test "master present, this subject's key missing, data live: fails closed before anything is recorded or destroyed", %{dir: dir} do
       s = subj()
       seed_vault(s)
+      seed_vault(subj())
       File.rm!(Path.join([dir, "subjects", s <> ".dek"]))
 
       assert {:error, {:kms_key_missing, 2}} = Erasure.shred(s)
