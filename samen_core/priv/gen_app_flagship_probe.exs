@@ -1683,7 +1683,8 @@ try do
     ~s|msg = %Samen.Delivery.Message{send_id: "flagship-j", org_id: nil, to_subscriber_id: "x", template_id: nil}\n| <>
       ~s|IO.puts("PROD-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :test, fallback_config: %{subject: "s", text_body: "t"})))|
 
-  {out_j, _} = prod_run.(["-e", send_script], mail_env)
+  # (the none state: no provider is configured, so the send reaches the :test fallback)
+  {out_j, _} = prod_run.(["-e", send_script], mail_env ++ [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}, {"MAIL_PROVIDER", "none"}])
 
   if not (out_j =~ "PROD-SEND {:error, :sink_in_production}") do
     IO.puts(out_j)
