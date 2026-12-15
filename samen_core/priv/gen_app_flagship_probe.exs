@@ -2181,7 +2181,7 @@ try do
 
   case pw_lines.(pc_out) do
     [pw] when pc_code == 0 and byte_size(pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_pw}, pw)
-    _ -> show.(pc_out, []); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
+    _ -> show.(pc_out, pw_lines.(pc_out)); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
   end
 
   {pt_out, pt_code} = prod_task.("account.create prod-taken@example.test --password-stdin", "a production stdin password")
@@ -2191,7 +2191,7 @@ try do
 
   if pt_code != 0 or pt_out =~ "a production stdin password" or pd_code != 1 or not (pd_out =~ "already has an account") or
        pdemo_code != 0 or not (pdemo_out =~ "before real use") or ppw_code != 0 or length(pw_lines.(ppw_out)) != 1 do
-    show.(pt_out <> pd_out <> pdemo_out <> ppw_out, ["a production stdin password"])
+    show.(pt_out <> pd_out <> pdemo_out <> ppw_out, ["a production stdin password" | Enum.flat_map([pt_out, pd_out, pdemo_out, ppw_out], pw_lines)])
     halt.(1, "FAIL (prod account): the generated tasks did not behave as declared in a production build.")
   end
 
@@ -2205,12 +2205,12 @@ try do
 
   case pw_lines.(po1_out) do
     [op_pw] when po1_code == 0 and byte_size(op_pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_op_pw}, op_pw)
-    _ -> show.(po1_out, []); halt.(1, "FAIL (prod operator): `MIX_ENV=prod mix #{otp_app}.operator.create` did not print one generated password.")
+    _ -> show.(po1_out, pw_lines.(po1_out)); halt.(1, "FAIL (prod operator): `MIX_ENV=prod mix #{otp_app}.operator.create` did not print one generated password.")
   end
 
   if po2_code != 0 or not (po2_out =~ "is already an operator") or pw_lines.(po2_out) != [] or po3_code != 0 or
        not (po3_out =~ "was added to the operator organisation") or pw_lines.(po3_out) != [] do
-    show.(po1_out <> po2_out <> po3_out, [:persistent_term.get({:flagship_probe, :prod_op_pw})])
+    show.(po1_out <> po2_out <> po3_out, Enum.flat_map([po1_out, po2_out, po3_out], pw_lines) ++ [:persistent_term.get({:flagship_probe, :prod_op_pw})])
     halt.(1, "FAIL (prod operator): the operator task did not behave as declared in a production build.")
   end
 
@@ -2240,6 +2240,8 @@ try do
   IO.puts("PRODACCOUNT-OK the host application was not started")
   """
 
+  signin_secrets = [new_prod_pw, "a production stdin password", :persistent_term.get({:flagship_probe, :prod_pw}), :persistent_term.get({:flagship_probe, :prod_op_pw})]
+
   {ps_out, ps_code} =
     prod_run.(["-e", prod_signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}, {"PW_OP", :persistent_term.get({:flagship_probe, :prod_op_pw})}])
 
@@ -2247,7 +2249,7 @@ try do
   :persistent_term.erase({:flagship_probe, :prod_op_pw})
 
   if ps_code != 0 or not (ps_out =~ "PRODACCOUNT-OK") do
-    show.(ps_out, [new_prod_pw, "a production stdin password"])
+    show.(ps_out, signin_secrets)
     halt.(1, "FAIL (prod account): the passwords the production tasks printed did not behave (old refused, new accepted, stdin accepted).")
   end
 

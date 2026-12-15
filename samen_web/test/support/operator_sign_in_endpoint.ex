@@ -55,6 +55,27 @@ defmodule Samen.WebTest.OperatorSignInRouter do
   end
 end
 
+defmodule Samen.WebTest.OperatorOtherPathRouter do
+  @moduledoc "A router that mounts the operator console under another path (`/ops`), for the walk's completeness proof."
+  use Phoenix.Router
+  import Phoenix.LiveView.Router
+  import Samen.Web.Router
+
+  pipeline :browser do
+    plug(:accepts, ["html"])
+  end
+
+  scope "/" do
+    pipe_through(:browser)
+
+    samen_operator_routes(Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      path: "/ops",
+      labels: %{operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:samen_web_security_test_host, Samen.WebTest.Operator]}}
+    )
+  end
+end
+
 defmodule Samen.WebTest.OperatorSignInEndpoint do
   @moduledoc "The endpoint of `Samen.WebTest.OperatorSignInRouter`. `server: false`: driven by `Phoenix.ConnTest` only."
   use Phoenix.Endpoint, otp_app: :samen_web

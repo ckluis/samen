@@ -269,7 +269,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     end
   end
 
-  describe "who already is an operator, and who is not yet one" do
+  describe "who already is an operator, and who is not one" do
     defp set_membership(address, field, value) do
       for m <- memberships_rows(credential_for(address).id) do
         m |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(field, value) |> Ash.update!()
@@ -305,6 +305,61 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert result.out == []
       assert counts() == before
       refute {@org_id, :owner} in memberships_of(credential_for(address).id)
+    end
+
+    # A credential no password was ever set on (an identity provider made it) and whose address nobody proved.
+    defp passwordless_unproved!(address) do
+      {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
+
+      credential =
+        Op.Credential
+        |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+        |> Ash.Changeset.force_change_attribute(:password_hash, nil)
+        |> Ash.Changeset.force_change_attribute(:hash_scheme, nil)
+        |> Ash.Changeset.force_change_attribute(:verified_at, nil)
+        |> Ash.create!()
+
+      Op.UserIdentity
+      |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
+      |> Ash.Changeset.force_change_attribute(:provider, :google)
+      |> Ash.Changeset.force_change_attribute(:provider_uid, "sub-#{System.unique_integer([:positive])}")
+      |> Ash.Changeset.force_change_attribute(:linked_at, DateTime.utc_now())
+      |> Ash.create!()
+
+      credential
+    end
+
+    defp identities_of(credential_id),
+      do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+
+    test "an account with no password whose address nobody proved is refused too: nothing is written, not even the organisation" do
+      address = email()
+      credential = passwordless_unproved!(address)
+      before = counts()
+
+      result = operator_create([address])
+
+      assert result.code == 1
+      assert [line] = result.err
+      assert line =~ "not confirmed"
+      assert counts() == before
+      assert Op.Org |> Ash.Query.filter(id == ^@org_id) |> Ash.read!(authorize?: false) == []
+      assert memberships_of(credential.id) == []
+    end
+
+    test "control: after the password command proved the address the account is added, and the identity bound before it no longer exists" do
+      address = email()
+      credential = passwordless_unproved!(address)
+      assert [_] = identities_of(credential.id)
+      assert %{code: 1} = operator_create([address])
+
+      assert %{code: 0} = run(&AccountCommand.account_password/4, [address], nil, [])
+
+      assert identities_of(credential.id) == [], "the proof retires every identity bound before it"
+      assert %{code: 0} = operator_create([address])
+      assert {@org_id, :owner} in memberships_of(credential.id)
     end
 
     test "control: the same account once its address is confirmed is added" do

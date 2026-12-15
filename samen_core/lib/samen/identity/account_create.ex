@@ -140,8 +140,9 @@ defmodule Samen.Identity.AccountCreate do
   organisations and everything else they have: `{:ok, :added}` (a user row and a membership were written, and the audit
   row `identity.auth.member_added by=server_command`), `{:ok, :already_member}` (an active membership in a role the
   operator console accepts, `Samen.Scope.Role.operator_console_roles/0`, exists; nothing was written) or
-  `{:error, :no_account | :unconfirmed | :suspended_member | :other_role | reason}`. An address that still needs
-  confirmation is refused (`:unconfirmed`): authority is never attached to an address nobody proved. A suspended
+  `{:error, :no_account | :unconfirmed | :suspended_member | :other_role | reason}`. An address nobody proved (a credential
+  with no `verified_at`, whether it has a password or was made by an identity provider) is refused (`:unconfirmed`):
+  authority is never attached to an address nobody proved. A suspended
   membership is refused (`:suspended_member`) and not reactivated.
   """
   @spec join(String.t(), map(), atom(), mods()) :: {:ok, :added | :already_member} | {:error, term()}
@@ -194,7 +195,7 @@ defmodule Samen.Identity.AccountCreate do
     |> Ash.Query.ensure_selected([:id, :password_hash, :verified_at])
     # authz-scope: server command, keyed on the one credential id (<=1 row); only a boolean leaves this function
     |> Ash.read!(authorize?: false)
-    |> Enum.any?(&Confirm.required?/1)
+    |> Enum.any?(&is_nil(&1.verified_at))
   end
 
   # A membership of the person in the organisation that is not active (the active ones were answered before this).

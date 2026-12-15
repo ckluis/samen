@@ -104,27 +104,40 @@ defmodule Samen.Web.Operator.Authz do
 
   # -- an open page keeps the authority it holds only while the person holds it ----------------------------------
   #
-  # `on_mount` runs at the mount. A page that stays open sends events and patches on the same socket, so the authority is
-  # resolved again before each of them (the shape of `Samen.Web.TenantActor.recheck_event/3`, attached with the same
-  # `attach_once/4`): a person who no longer holds it is redirected to the sign-in path and nothing of the event or the
-  # patch runs; a role that changed is assigned before the page's own handler reads it. The cost is the authority's own:
-  # one session lookup and the membership reads, once per event or patch (the mount's own `handle_params` after
-  # `on_mount` is not read twice). A nested child view does not attach a second hook: its parent has one.
+  # `on_mount` runs at the mount. A page that stays open sends events and patches, and receives server-driven messages
+  # (a player's tick, a broadcast), on the same socket, so the authority is resolved again before each of them (the shape
+  # of `Samen.Web.TenantActor.recheck_event/3`, attached with the same `attach_once/4`): a person who no longer holds it is
+  # redirected to the sign-in path and nothing of the event, patch or message runs; a role that changed is assigned before
+  # the page's own handler reads it. The cost is the authority's own: one session lookup and the membership reads, once per
+  # event, patch or message (the mount's own `handle_params` after `on_mount` is not read twice). A nested child view has
+  # its own socket, so it guards its own events and messages; it takes no `handle_params` hook (a child view has none, and
+  # a socket with no router never patches).
   @event_hook :samen_operator_authz_event
+  @info_hook :samen_operator_authz_info
   @params_hook :samen_operator_authz_params
 
-  defp attach_recheck(%{parent_pid: pid} = socket, _session) when is_pid(pid), do: socket
+  # What the lookup reads from the session: the mount, the framework session token and the legacy key of a host with its
+  # own sign-in. Nothing else of the session is kept on the socket.
+  @session_keys ["samen_mount", "samen_session_token", "samen_current_user"]
 
   defp attach_recheck(socket, session) do
-    socket
-    |> assign(:samen_operator_session, session)
-    |> assign(:samen_operator_fresh, true)
-    |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
-    |> Samen.Web.TenantActor.attach_once(@params_hook, :handle_params, &__MODULE__.recheck_params/3)
+    socket =
+      socket
+      |> assign(:samen_operator_session, Map.take(session, @session_keys))
+      |> assign(:samen_operator_fresh, true)
+      |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
+      |> Samen.Web.TenantActor.attach_once(@info_hook, :handle_info, &__MODULE__.recheck_info/2)
+
+    if is_pid(socket.parent_pid) or is_nil(socket.router),
+      do: socket,
+      else: Samen.Web.TenantActor.attach_once(socket, @params_hook, :handle_params, &__MODULE__.recheck_params/3)
   end
 
   @doc false
   def recheck_event(_event, _params, socket), do: recheck(socket)
+
+  @doc false
+  def recheck_info(_message, socket), do: recheck(socket)
 
   @doc false
   # The first `handle_params` after `on_mount` is the mount's own: the authority was just resolved.
@@ -143,7 +156,8 @@ defmodule Samen.Web.Operator.Authz do
     end
   end
 
-  defp recheck(socket), do: {:cont, socket}
+  # Fail closed: a socket that holds no session to resolve again is nobody.
+  defp recheck(socket), do: {:halt, Phoenix.LiveView.redirect(socket, to: @default_login_path)}
 
   @doc """
   The operator role the AUTHENTICATED principal holds on this `mount`, or `nil` (NOT an operator).

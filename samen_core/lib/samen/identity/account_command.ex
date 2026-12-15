@@ -369,10 +369,10 @@ defmodule Samen.Identity.AccountCommand do
 
   defp describe(:unconfirmed),
     do:
-      "that account's address is not confirmed, so nothing was changed; set its password with `mix <app>.account.password <email>` (which confirms it) and run this again"
+      "that account's address is not confirmed, so nothing was changed; set its password with `mix <app>.account.password <email>` (which proves the address and retires the identities bound before it) and run this again"
 
   defp describe(:suspended_member),
-    do: "that account's membership of the operator organisation is suspended; it was not changed"
+    do: "that account's membership of the operator organisation is not active (suspended or invited); it was not changed"
 
   defp describe(:other_role),
     do: "that account is already a member of the operator organisation with a role the operator console does not accept; nothing was changed"

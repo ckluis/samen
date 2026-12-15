@@ -129,6 +129,14 @@ defmodule Samen.Web.OperatorSignInTest do
   # Every GET route of the console, read from the router, with a made-up value for each path parameter.
   defp console_routes, do: for(%{verb: :get, path: "/operator" <> _ = path} <- Phoenix.Router.routes(@router), uniq: true, do: path)
 
+  # The routes whose live_session runs the operator authority hook, read from the route metadata (not from a path prefix).
+  defp on_mount_routes(router) do
+    for %{verb: :get, path: path, metadata: %{phoenix_live_view: {_view, _action, _opts, live_session}}} <- Phoenix.Router.routes(router),
+        Enum.any?(live_session.extra[:on_mount] || [], &(&1.id == {Samen.Web.Operator.Authz, :require_operator})),
+        uniq: true,
+        do: path
+  end
+
   defp console_paths do
     paths = Enum.map(console_routes(), &Regex.replace(~r/:[a-z_]+/, &1, "11111111-1111-4111-8111-111111111111"))
 
@@ -154,6 +162,28 @@ defmodule Samen.Web.OperatorSignInTest do
         302 -> refute redirected_to(answer) == "/login", "#{path} refused the operator"
         other -> flunk("#{path} answered #{other}")
       end
+    end
+  end
+
+  describe "the walk covers every console route" do
+    test "the walked routes are exactly the routes that carry the operator authority hook, and there are some" do
+      walked = console_routes()
+      assert walked != []
+      assert MapSet.new(walked) == MapSet.new(on_mount_routes(@router))
+    end
+
+    test "a console mounted under another path is found by the hook, not by a prefix; control: a prefix walk would miss it" do
+      found = on_mount_routes(Samen.WebTest.OperatorOtherPathRouter)
+      assert found != []
+      assert Enum.all?(found, &String.starts_with?(&1, "/ops/"))
+
+      prefix_walk = for %{verb: :get, path: "/operator" <> _ = path} <- Phoenix.Router.routes(Samen.WebTest.OperatorOtherPathRouter), do: path
+      assert prefix_walk == []
+    end
+
+    test "a route dropped from the walk is a failure" do
+      dropped = tl(console_routes())
+      assert_raise ExUnit.AssertionError, fn -> assert MapSet.new(dropped) == MapSet.new(on_mount_routes(@router)) end
     end
   end
 
@@ -247,7 +277,7 @@ defmodule Samen.Web.OperatorSignInTest do
   # `on_mount`, the view's own `mount/3` and `handle_params/3`, on a socket with a real LiveView lifecycle (`live/2` needs
   # `lazy_html`, which samen_web does not depend on). Events and patches are dispatched the way the channel does it: the
   # lifecycle hooks first, the view's own callback only if no hook halted.
-  defp open_page(person, view, path, params \\ %{}) do
+  defp open_page(person, view, path, params \\ %{}, opts \\ []) do
     login = post(build_conn(), "/login", %{"login" => %{"email" => person.email, "password" => person.password}})
     session = Plug.Conn.get_session(login)
 
@@ -258,12 +288,23 @@ defmodule Samen.Web.OperatorSignInTest do
         if p == path, do: elem(r.metadata.phoenix_live_view, 3)[:extra][:session]
       end)
 
+    mount_session =
+      case Keyword.get(opts, :authority) do
+        nil ->
+          mount_session
+
+        mfa ->
+          mount = Samen.Web.Mount.from_session(mount_session["samen_mount"])
+          Map.put(mount_session, "samen_mount", Samen.Web.Mount.to_session(%{mount | labels: Map.put(mount.labels, :operator_authority, mfa)}))
+      end
+
     session = Map.merge(session, mount_session)
     socket = Phoenix.Component.assign(%Phoenix.LiveView.Socket{}, :__changed__, %{})
 
     socket = %{
       socket
-      | assigns: Map.put(socket.assigns, :flash, %{}),
+      | parent_pid: Keyword.get(opts, :parent_pid),
+        assigns: Map.put(socket.assigns, :flash, %{}),
         private: Map.put(socket.private, :lifecycle, %Phoenix.LiveView.Lifecycle{}),
         view: view,
         router: @router
@@ -366,6 +407,78 @@ defmodule Samen.Web.OperatorSignInTest do
 
       remove_membership(person)
       assert {:halted, {:redirect, %{to: "/login"}}} = send_patch(page, "?tab=two", %{"id" => @org_id, "tab" => "two"})
+    end
+  end
+
+  # The host authority stub: the role comes from the app env, so a test changes it while the page is open.
+  def stub_role(_principal), do: Application.get_env(:samen_web, :operator_stub_role)
+
+  describe "an open page and what changes while it is open" do
+    test "a role that changed to a lower accepted role is applied before the page's own gate: the write is refused, nothing is written" do
+      Application.put_env(:samen_web, :operator_stub_role, :operator_admin)
+      on_exit(fn -> Application.delete_env(:samen_web, :operator_stub_role) end)
+      person = operator!()
+
+      {:ran, page} =
+        person
+        |> open_page(AccountsLive, "/operator/accounts", %{}, authority: {__MODULE__, :stub_role, []})
+        |> send_event("new_account", %{})
+
+      before = accounts_in_book()
+      assert {:ran, {_, socket, _} = page} = save_account(page)
+      assert accounts_in_book() == before + 1, "control: the admin role writes"
+      assert socket.assigns.samen_operator_role == :operator_admin
+
+      Application.put_env(:samen_web, :operator_stub_role, :operator_readonly)
+      assert {:ran, {_, socket, _}} = save_account(page)
+      assert socket.assigns.samen_operator_role == :operator_readonly
+      assert accounts_in_book() == before + 1
+    end
+
+    test "a server-driven update (a message to the process) is refused after removal; control: kept, the message goes through" do
+      replay_params = %{"org_id" => @org_id, "id" => "11111111-1111-4111-8111-111111111111"}
+
+      forge = fn {view, socket, path} ->
+        {view, Phoenix.Component.assign(socket, state: :open, playing?: true, frames: [%{}, %{}], index: 0, frame: nil), path}
+      end
+
+      kept = operator!()
+      {_, socket, _} = kept |> open_page(Samen.Web.Replay.PlayerLive, "/operator/replays/:org_id/:id", replay_params) |> forge.()
+      assert {:cont, _} = Phoenix.LiveView.Lifecycle.handle_info(:tick, socket)
+
+      gone = operator!()
+      {_, socket, _} = gone |> open_page(Samen.Web.Replay.PlayerLive, "/operator/replays/:org_id/:id", replay_params) |> forge.()
+      remove_membership(gone)
+
+      assert {:halt, halted} = Phoenix.LiveView.Lifecycle.handle_info(:tick, socket)
+      assert {:redirect, %{to: "/login"}} = halted.redirected
+      assert halted.assigns.index == 0
+      assert halted.assigns.frame == nil
+    end
+
+    test "a child view guards its own events and messages, and takes no patch hook" do
+      person = operator!()
+      {_, socket, _} = open_page(person, AccountsLive, "/operator/accounts", %{}, parent_pid: self())
+      remove_membership(person)
+
+      assert {:halt, halted} = Phoenix.LiveView.Lifecycle.handle_event("save_new", %{}, socket)
+      assert {:redirect, %{to: "/login"}} = halted.redirected
+      assert {:halt, _} = Phoenix.LiveView.Lifecycle.handle_info(:anything, socket)
+      assert {:cont, _} = Phoenix.LiveView.Lifecycle.handle_params(%{}, "http://localhost/operator/accounts", socket)
+    end
+
+    test "the page keeps only the session keys the lookup reads" do
+      person = operator!()
+      {_, socket, _} = open_page(person, AccountsLive, "/operator/accounts")
+      kept = socket.assigns.samen_operator_session |> Map.keys() |> Enum.sort()
+
+      assert kept -- ["samen_current_user", "samen_mount", "samen_session_token"] == []
+      assert "samen_session_token" in kept
+    end
+
+    test "a page with no stored session is refused at its next event" do
+      assert {:halt, halted} = Samen.Web.Operator.Authz.recheck_event("save_new", %{}, %Phoenix.LiveView.Socket{})
+      assert {:redirect, %{to: "/login"}} = halted.redirected
     end
   end
 
