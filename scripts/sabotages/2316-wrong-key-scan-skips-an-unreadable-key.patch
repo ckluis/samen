@@ -1,0 +1,19 @@
+# SABOTAGE: the wrong-key scan passes over a live key it cannot read.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a live key that cannot be read is not 'no cross decrypt'
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index de415d7f..4e518f6f 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -689,7 +689,7 @@ defmodule Samen.Vault do
+       |> Enum.reduce_while({:ok, []}, fn other, {:ok, keys} ->
+         case adapter.unwrap(other) do
+           {:ok, dek} -> {:cont, {:ok, [{other, dek} | keys]}}
+-          {:error, :unavailable} -> {:halt, {:error, :unavailable}}
++          {:error, :unavailable} -> {:cont, {:ok, keys}}
+           _shredded_or_absent -> {:cont, {:ok, keys}}
+         end
+       end)

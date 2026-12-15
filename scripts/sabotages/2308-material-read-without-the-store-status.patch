@@ -1,0 +1,19 @@
+# SABOTAGE: key material is read from a store that cannot be vouched for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: key_material_present? is true in
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5f8d7de1..4b609eb7 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -814,7 +814,7 @@ defmodule Samen.Kms.FileBacked do
+     # An id that names no file is reported as present: it is never read as destroyed. So is a name that cannot be
+     # looked at: only `:enoent` in a store that can be seen reads as destroyed.
+     # A store that cannot be vouched for (`store_status/1`) cannot say a key is gone either.
+-    if Samen.Kms.valid_subject?(subject_id) and store_status(opts) == :ok,
++    if Samen.Kms.valid_subject?(subject_id),
+       do: name_state(dek_path(subject_id), opts) != :not_there,
+       else: true
+   end
