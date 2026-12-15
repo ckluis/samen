@@ -6,7 +6,7 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: a session that carries only the legacy samen_current_user key is refused, even with an operator's credential id
 diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
-index d97eb6b1..950afc3d 100644
+index 89d3a5a..f36aea2 100644
 --- a/samen_web/lib/samen/web/auth_gate.ex
 +++ b/samen_web/lib/samen/web/auth_gate.ex
 @@ -89,7 +89,7 @@ defmodule Samen.Web.AuthGate do
@@ -17,12 +17,12 @@ index d97eb6b1..950afc3d 100644
 +  defp principal_id(conn, %{namespace: _}), do: WebAuth.authenticated_user_id(get_session(conn))
  
    defp principal_id(conn, %{namespace: namespace}) do
-     case WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)}) do
+     # A failed lookup (the database is down) is nobody: the sign-in redirect and one ids-only failure report, never an
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
-index 9c16d176..84e45fdd 100644
+index f8c9523..d4fabf1 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -143,7 +143,7 @@ defmodule Samen.Web.Operator.Authz do
+@@ -180,7 +180,7 @@ defmodule Samen.Web.Operator.Authz do
    """
    @spec principal_id(Mount.t() | nil, map()) :: String.t() | nil
    def principal_id(%Mount{} = mount, session) when is_map(session) do
