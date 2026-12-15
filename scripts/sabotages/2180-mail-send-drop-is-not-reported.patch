@@ -1,0 +1,19 @@
+# SABOTAGE: a send that cannot be started is dropped without a report
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/auth_mailer_bound_test.exs
+# MUST_FAIL: a send past the bound is dropped and reported once
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index b09be636..75bee184 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -92,7 +92,7 @@ defmodule Samen.Delivery.AuthMailer do
+ 
+       case started do
+         {:ok, _pid} -> :ok
+-        {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
++        {:error, _reason} -> :ok
+         _other -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, :unknown)
+       end
+ 
