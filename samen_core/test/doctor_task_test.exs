@@ -175,6 +175,23 @@ defmodule SamenCore.DoctorTaskTest do
       refute_received {:vendor_callback_invoked, _}
     end
 
+    test "a per-worker adapter is named even when mail is declared none: the chokepoint sends through it" do
+      Application.delete_env(:samen_core, :delivery_provider)
+      prev = Application.get_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker)
+      prev_none = Application.get_env(:samen_core, :mail_declared_none)
+
+      on_exit(fn ->
+        if prev == nil, do: Application.delete_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker), else: Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, prev)
+        if prev_none == nil, do: Application.delete_env(:samen_core, :mail_declared_none), else: Application.put_env(:samen_core, :mail_declared_none, prev_none)
+      end)
+
+      Application.put_env(:samen_core, :mail_declared_none, true)
+      Application.put_env(:samen_core, Samen.Delivery.Lifecycle.EmailWorker, adapter: SpyDeliveryAdapter, adapter_config: %{})
+
+      row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
+      assert row.status == "configured by the app (per-worker config)"
+    end
+
     test "mail declared none is reported as such, and only when no provider is configured" do
       Application.delete_env(:samen_core, :delivery_provider)
       prev = Application.get_env(:samen_core, :mail_declared_none)
@@ -208,10 +225,10 @@ defmodule SamenCore.DoctorTaskTest do
     end
 
     test "a provider selected by :delivery_provider is named by its module (the Postmark tuple of a generated app shows as its adapter)" do
-      Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{}})
+      Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{api_key: "x"}})
       row = Mix.Tasks.Samen.Doctor.report() |> Enum.find(&(&1.plane == "delivery_provider"))
       assert row.adapter =~ "SpyDeliveryAdapter"
-      assert row.status =~ "configured"
+      assert row.status == "configured"
     end
 
     test "a missing-creds delivery adapter is reported honestly, not as configured" do

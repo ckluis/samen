@@ -72,7 +72,8 @@ defmodule Samen.Identity.MailRecipient do
     with {:ok, bidx} <- credential_bidx(credential, credential_id) do
       user
       |> Ash.Query.filter(credential_id == ^credential_id)
-      |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
+      # only what the walk needs: the address field is the one vault-routed value it decrypts
+      |> Ash.Query.select([:id, :emails])
       |> Ash.Query.sort(inserted_at: :asc, id: :asc)
       |> Ash.Query.limit(@max_users)
       # authz-scope: system mail recipient resolve keyed on the unique credential id (a credential has no organization;
@@ -125,7 +126,7 @@ defmodule Samen.Identity.MailRecipient do
   defp invitation_address(%{invitation: invitation, repo: repo}, invitation_id) do
     invitation
     |> Ash.Query.filter(id == ^invitation_id)
-    |> Ash.Query.ensure_selected([:id, :org_id, :email])
+    |> Ash.Query.select([:id, :email])
     |> Ash.Query.limit(1)
     |> Ash.read!(authorize?: false)
     |> resolve_plaintext(invitation, repo)

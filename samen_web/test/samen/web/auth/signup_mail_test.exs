@@ -480,14 +480,24 @@ defmodule Samen.Web.Auth.SignupMailTest do
       :ok
     end
 
+    # one bound for every wait of these tests: a failure is a missing message within it, never a hang
+    @bound 5_000
+
+    # release a held send and wait for its process to end, so no task outlives its test
+    defp release!(pid) do
+      ref = Process.monitor(pid)
+      send(pid, :release)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _}, @bound
+    end
+
     defp registered_account do
       Application.put_env(:samen_core, :delivery_provider, {Holding, %{notify: self()}})
       email = unique_email()
       signup(email)
       # the verify mail of the sign-up is held too: it is sent by a process of its own, which the test releases
-      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}, @bound
       refute pid == self()
-      send(pid, :release)
+      release!(pid)
       email
     end
 
@@ -495,13 +505,13 @@ defmodule Samen.Web.Auth.SignupMailTest do
       email = registered_account()
 
       known = post("/reset", %{"reset" => %{"email" => email}}, fresh_ip())
-      assert_receive {:in_deliver, pid, %{template_id: "password_reset"}}
+      assert_receive {:in_deliver, pid, %{template_id: "password_reset"}}, @bound
       refute pid == self(), "the mail was sent by the request's own process"
 
       unknown = post("/reset", %{"reset" => %{"email" => unique_email()}}, fresh_ip())
       assert answer(known) == answer(unknown)
 
-      send(pid, :release)
+      release!(pid)
     end
 
     test "a sign-up answers before its verify mail is sent" do
@@ -509,9 +519,9 @@ defmodule Samen.Web.Auth.SignupMailTest do
       conn = signup(unique_email())
 
       assert location(conn) == "/verify/code"
-      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}, @bound
       refute pid == self()
-      send(pid, :release)
+      release!(pid)
     end
 
     test "a duplicate sign-up answers before its notice is sent" do
@@ -519,9 +529,9 @@ defmodule Samen.Web.Auth.SignupMailTest do
       conn = signup(email)
 
       assert location(conn) == "/verify/code"
-      assert_receive {:in_deliver, pid, %{template_id: "account_exists"}}
+      assert_receive {:in_deliver, pid, %{template_id: "account_exists"}}, @bound
       refute pid == self()
-      send(pid, :release)
+      release!(pid)
     end
 
     test "a resend answers before its mail is sent" do
@@ -531,9 +541,9 @@ defmodule Samen.Web.Auth.SignupMailTest do
 
       conn = resend(email)
       assert location(conn) =~ "resent=1"
-      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}
+      assert_receive {:in_deliver, pid, %{template_id: "email_verify"}}, @bound
       refute pid == self()
-      send(pid, :release)
+      release!(pid)
     end
 
     test "a provider that raises changes no answer and leaves one ids-only report" do
@@ -543,14 +553,21 @@ defmodule Samen.Web.Auth.SignupMailTest do
       {answers, log} =
         ExUnit.CaptureLog.with_log(fn ->
           known = post("/reset", %{"reset" => %{"email" => email}}, fresh_ip())
-          assert_receive {:raising, _pid}
-          assert_receive {:write_error, %{write: :auth_mail_dispatch}}
+          assert_receive {:raising, pid}, @bound
+          ref = Process.monitor(pid)
+          assert_receive {:DOWN, ^ref, :process, ^pid, _}, @bound
+          assert_receive {:write_error, %{write: :auth_mail_dispatch}}, @bound
           unknown = post("/reset", %{"reset" => %{"email" => unique_email()}}, fresh_ip())
+          # one report, not two: the unknown address sends nothing
+          refute_receive {:write_error, _}, 200
           {answer(known), answer(unknown)}
         end)
 
+      credential_id = credential_for(email).id
       assert elem(answers, 0) == elem(answers, 1)
       assert log =~ "auth_mail_dispatch"
+      # the send's own warning: context, subject id and the exception's module, never its message
+      assert log =~ "context=password_reset subscriber_id=#{credential_id} reason=RuntimeError"
       refute log =~ email
       refute log =~ "exploded"
     end

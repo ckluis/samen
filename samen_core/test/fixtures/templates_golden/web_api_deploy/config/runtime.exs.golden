@@ -155,7 +155,7 @@ if config_env() == :prod do
 
     {_other, _token, _from} ->
       raise "Acme has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
-              mail_ways_out
+              "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
   end
 
   # --- endpoint (PORT) -----------------------------------------------------------------

@@ -146,12 +146,13 @@ defmodule Mix.Tasks.Samen.Doctor do
     case Application.get_env(:samen_core, :delivery_provider) do
       nil ->
         cond do
-          Application.get_env(:samen_core, :mail_declared_none) == true ->
-            %{plane: "delivery_provider", adapter: "(none)", status: "mail: declared none"}
-
-          # a provider the app wired through the per-worker config keeps working: the row names it
+          # a provider the app wired through the per-worker config sends mail (the chokepoint falls back to it), so the
+          # row names it, even when `:mail_declared_none` is also set
           adapter = Samen.Delivery.Lifecycle.EmailWorker.resolve_adapter() ->
             %{plane: "delivery_provider", adapter: inspect(adapter), status: "configured by the app (per-worker config)"}
+
+          Application.get_env(:samen_core, :mail_declared_none) == true ->
+            %{plane: "delivery_provider", adapter: "(none)", status: "mail: declared none"}
 
           true ->
             %{plane: "delivery_provider", adapter: "(none)", status: "not configured"}

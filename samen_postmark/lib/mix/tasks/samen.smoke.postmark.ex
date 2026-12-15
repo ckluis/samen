@@ -104,8 +104,8 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
     Mix.shell().info("POSTMARK-SMOKE: PASSED (MessageID #{id})")
   end
 
-  defp report({:error, {:postmark_error, status, code, msg}}) do
-    Mix.shell().info("POSTMARK-SMOKE: FAILED (status=#{status} ErrorCode=#{code} Message=#{inspect(msg)})")
+  defp report({:error, {:postmark_error, status, code}}) do
+    Mix.shell().info("POSTMARK-SMOKE: FAILED (status=#{status} ErrorCode=#{code})")
     exit({:shutdown, 1})
   end
 

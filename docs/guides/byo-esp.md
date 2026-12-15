@@ -211,7 +211,7 @@ What is tested, and what is not:
   `{:error, :no_content}` without a subject or a text body), that the adapter's error answers are an allowlist and
   neither they nor the logs hold a recipient, token, code or body, that the answer to a reset, resend or sign-up does
   not wait for the provider, the generated `config/runtime.exs` of every web shape (every refusal, both accepted
-  states), and on a generated app in production the seven mail cases, the `none` state through the mailer, and a
+  states), and on a generated app in production the seven refused mail states and the two accepted ones, the `none` state through the mailer, and a
   sign-up that reaches the adapter's transport (injected through the provider config) with the registered address, the
   subject, the code and the link (the flagship probe, `scripts/ci pr --only gen_flagship_probe`). The image build of a
   `--deploy` app is not run in a gate; a test checks that its Dockerfile copies every path dependency.

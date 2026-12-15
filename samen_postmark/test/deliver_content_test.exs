@@ -169,7 +169,7 @@ defmodule SamenPostmark.DeliverContentTest do
       assert log == ""
     end
 
-    test "a throttle answer is still a throttle" do
+    test "a throttle answer is a throttle" do
       transport = fn _ -> {:ok, %{status: 429, body: %{"ErrorCode" => 429, "Message" => "slow down"}, headers: %{}}} end
 
       assert {:error, {:throttled, seconds}} = Provider.deliver(message(), config(%{transport: transport}))

@@ -161,7 +161,7 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
 
       for {case_name, env, own, hidden} <- [
             {"nothing set", %{}, "has no mail setting", []},
-            {"only the token", %{"POSTMARK_SERVER_TOKEN" => "t"}, "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing", ["secret-t"]},
+            {"only the token", %{"POSTMARK_SERVER_TOKEN" => "secret-token-value"}, "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing", ["secret-token-value"]},
             {"only the from address", %{"MAIL_FROM" => "a@b.test"}, "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing", []},
             {"none with the token", %{"MAIL_PROVIDER" => "none", "POSTMARK_SERVER_TOKEN" => "t"}, "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN.", []},
             {"none with the from address", %{"MAIL_PROVIDER" => "none", "MAIL_FROM" => "a@b.test"}, "MAIL_PROVIDER=none together with MAIL_FROM.", []},
@@ -198,6 +198,16 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
 
         cfg = src |> write_tmp() |> eval(:prod)
         assert {SamenPostmark.Provider, %{server_token: "padded-token", from: "a@b.test"}} = cfg[:samen_core][:delivery_provider]
+      end
+
+      test "#{label}: an unknown MAIL_PROVIDER value is refused with unsetting MAIL_PROVIDER among the ways out" do
+        {src, _} = rendered_runtime(unquote(opts))
+        System.put_env(unquote(Macro.escape(extra)))
+        System.put_env(@var, @value)
+        System.put_env("MAIL_PROVIDER", "smtp")
+
+        err = assert_raise RuntimeError, fn -> src |> write_tmp() |> eval(:prod) end
+        assert err.message =~ "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none"
       end
 
       test "#{label}: MAIL_PROVIDER=none starts with no provider and declares it" do

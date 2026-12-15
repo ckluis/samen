@@ -24,6 +24,12 @@ defmodule SamenPostmark.SmokeTaskTest do
     :ok
   end
 
+  # A provider config whose transport would tell the test if a request were built; a refusal never reaches it.
+  defp provider_config do
+    me = self()
+    %{server_token: "t", from: "a@b.test", transport: fn request -> send(me, {:transport_called, request}) && {:ok, %{status: 200, body: %{}}} end}
+  end
+
   defp refused?(config_key, value) do
     Application.put_env(:samen_core, config_key, value)
 
@@ -31,14 +37,15 @@ defmodule SamenPostmark.SmokeTaskTest do
     assert_received {:mix_shell, :info, [message]}
     assert message =~ "POSTMARK-SMOKE: REFUSED"
     assert message =~ "configures a delivery provider"
+    refute_received {:transport_called, _}
   end
 
   test "an app that sets :delivery_provider is refused before any request" do
-    refused?(:delivery_provider, {SamenPostmark.Provider, %{server_token: "t", from: "a@b.test"}})
+    refused?(:delivery_provider, {SamenPostmark.Provider, provider_config()})
   end
 
   test "an app that sets a per-org override is refused before any request" do
-    refused?(:delivery_provider_overrides, %{"org-1" => {SamenPostmark.Provider, %{server_token: "t", from: "a@b.test"}}})
+    refused?(:delivery_provider_overrides, %{"org-1" => {SamenPostmark.Provider, provider_config()}})
   end
 
   test "without the gate variable the task is skipped, whatever the app configures" do

@@ -43,6 +43,8 @@ defmodule Samen.Delivery.AuthMailer do
   `:resolve_recipient` a host put in its provider config does not apply. A send whose
   address cannot be resolved is `{:error, :recipient_unresolved}`: nothing is sent.
   Every log line of this module names ids only.
+
+  A mail whose send is running (or queued) in `dispatch_later/3` when the node stops is not sent: the person asks again.
   """
 
   require Logger
@@ -79,10 +81,19 @@ defmodule Samen.Delivery.AuthMailer do
     if async?() do
       run = fn -> run_detached(context, opts, on_sent) end
 
-      try do
-        {:ok, _pid} = Task.Supervisor.start_child(Samen.Delivery.TaskSupervisor, run)
-      catch
-        kind, _ -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+      # The request answers whatever happens here: a send that cannot be started (the supervisor is at its bound, or is
+      # not running) is dropped and reported once, by its tag.
+      started =
+        try do
+          Task.Supervisor.start_child(Samen.Delivery.TaskSupervisor, run)
+        catch
+          kind, _ -> {:error, kind}
+        end
+
+      case started do
+        {:ok, _pid} -> :ok
+        {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
+        _other -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, :unknown)
       end
 
       {:ok, :queued}
@@ -96,15 +107,36 @@ defmodule Samen.Delivery.AuthMailer do
 
   defp async?, do: Application.get_env(:samen_core, __MODULE__, [])[:async] != false
 
+  @max_mail_tasks 200
+
+  @doc "The most sends `dispatch_later/3` has in flight at once (the bound of `Samen.Delivery.TaskSupervisor`): 200."
+  @spec max_mail_tasks() :: pos_integer()
+  def max_mail_tasks, do: @max_mail_tasks
+
   defp run_detached(context, opts, on_sent) do
     case dispatch(context, opts) do
       {:ok, _receipt} -> if on_sent, do: on_sent.()
       {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
     end
   rescue
-    e -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
+    e ->
+      warn_failed(context, opts, e.__struct__)
+      Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
   catch
-    kind, _ -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+    kind, _ ->
+      warn_failed(context, opts, kind)
+      Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+  end
+
+  # The same ids-only warning a failed send leaves, for a send that raised or exited: the exception's module or the
+  # exit's kind, never its message.
+  defp warn_failed(context, opts, tag) do
+    subscriber_id = Keyword.get(opts, :invitation_id) || Keyword.get(opts, :credential_id)
+
+    Logger.warning(
+      "[AuthMailer] auth token email FAILED in the send " <>
+        "context=#{context} subscriber_id=#{subscriber_id} reason=#{tag |> inspect() |> String.trim_leading(":")}"
+    )
   end
 
   @doc """

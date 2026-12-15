@@ -198,6 +198,20 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert vault_reads == 1, "one row was revealed, #{vault_reads} tokens were looked up"
     end
 
+    test "only the address is decrypted: a profile with a full name set costs the same one vault lookup" do
+      account = SpineAccounts.register!()
+      [user] = users_in_order(account.credential.id)
+
+      user
+      |> Ash.Changeset.for_update(:update, %{full_name: %Samen.Type.FullName{first: "Ada", last: "Lovelace"}}, authorize?: false)
+      |> Ash.update!(authorize?: false)
+
+      {result, vault_reads} = count_vault_reads(fn -> MailRecipient.resolve(message(:email_verify, account.credential.id), mods()) end)
+
+      assert result == {:ok, account.email}
+      assert vault_reads == 1, "#{vault_reads} tokens were looked up, only the address is needed"
+    end
+
     test "the walk goes in order of creation then id: when the first row does not list the address the next one is revealed" do
       account = two_org_account()
       [first, second] = users_in_order(account.credential.id)
