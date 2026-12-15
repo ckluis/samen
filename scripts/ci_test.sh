@@ -1180,6 +1180,16 @@ case_C7() {
   unsuffixed="$(printf '%s\n' "$scratch" | grep -v 'SAMEN_TEST_DB_SUFFIX' | grep . || true)"
   eq "$nfound" 6 "C7: positive control — the samen_core test DB names were found (main, multinode, backup src + scratch, opmigration, pitr)"
   eq "${unsuffixed:-none}" none "C7: every samen_core scratch database name appends SAMEN_TEST_DB_SUFFIX (two lanes can never collide)"
+  # ... and so do the PITR drill databases of demo and driftwood: both drills drop and create them, so a fixed name is a
+  # database two checkouts in that step at once would drop under each other
+  local drill ndrill=0 dmiss=""
+  for drill in "$ROOT/docs/runbooks/pitr-gameday-sim.sh" "$ROOT/driftwood/priv/gameday/pitr_gameday_sim.sh"; do
+    grep -qE '^(BASE|RESTORE)_DB=' "$drill" || continue
+    ndrill=$((ndrill + 1))
+    [ "$(grep -cE '^(BASE|RESTORE)_DB="\$(BASE|RESTORE)_DB_NAME\$\{SAMEN_TEST_DB_SUFFIX:-\}"$' "$drill")" = 2 ] || dmiss+=" ${drill#"$ROOT"/}"
+  done
+  eq "$ndrill" 2 "C7: positive control — both PITR drill scripts were found"
+  eq "${dmiss:-none}" none "C7: both PITR drill database names append SAMEN_TEST_DB_SUFFIX (two checkouts never share a drill DB)"
 }
 
 # C8 (ADR-053 P3): `scripts/sabotage reanchor` rewrites a patch ONLY after proving its named tests still fail
