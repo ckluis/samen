@@ -2588,6 +2588,14 @@ PY
   printf 'samen_core:test/meta/gone_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
   bash "$L/scripts/sabotage_lint.sh" > "$T/sr5b" 2>&1; eq "$?" 1 "SABRATE: a rate row for a test file that does not exist FAILS the lint"
   has "$T/sr5b" 'rates.tsv:1 — samen_core/test/meta/gone_test.exs does not exist' "SABRATE: ... naming the row"
+  # the headers are read in ONE pass (a process per header per patch cost 18 s over the corpus and put TIMEOUT past the guard test's 60 s):
+  # the one-pass lint still names a patch missing a header, and the one-pass listing prints every patch with its APP and kind
+  printf '# SABOTAGE: y\n# APP: samen_core\n# MUST_FAIL: x\n' > "$L/scripts/sabotages/2-y.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr6a" 2>&1; eq "$?" 1 "SABRATE: a patch missing TEST_FILES FAILS the one-pass lint"
+  has "$T/sr6a" '2-y.patch — missing header\(s\): TEST_FILES$' "SABRATE: ... naming the patch and the header"
+  hasnt "$T/sr6a" '1-x.patch' "SABRATE: ... and not the patch that has all three"
+  ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
+  has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
 
 case_MUTOVH() {

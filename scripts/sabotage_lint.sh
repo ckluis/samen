@@ -24,27 +24,23 @@ meta() { # meta <patch> <key> -> values, one per line
   sed -n "s/^# $2: //p" "$1"
 }
 
-bad=0
+# ONE awk pass over every patch (a process per header per patch, 2,187 patches, was 18 s of the 60 s a guard test may take)
 total=0
-
-for patch in "$SABOTAGE_DIR"/*.patch; do
-  total=$((total + 1))
-  name="$(basename "$patch")"
-
-  app="$(meta "$patch" APP)"
-  test_files="$(meta "$patch" TEST_FILES)"
-  must_fail="$(meta "$patch" MUST_FAIL)"
-
-  missing=""
-  [[ -n "$app" ]] || missing="$missing APP"
-  [[ -n "$test_files" ]] || missing="$missing TEST_FILES"
-  [[ -n "$must_fail" ]] || missing="$missing MUST_FAIL"
-
-  if [[ -n "$missing" ]]; then
-    echo "SABOTAGE LINT: $name — missing header(s):$missing"
-    bad=$((bad + 1))
-  fi
-done
+for patch in "$SABOTAGE_DIR"/*.patch; do [[ -e "$patch" ]] && total=$((total + 1)); done
+lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C sort -z | xargs -0 awk '
+  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = 0 }
+  /^# APP: ./ { app = 1 }
+  /^# TEST_FILES: ./ { tf = 1 }
+  /^# MUST_FAIL: ./ { mf = 1 }
+  function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"
+    if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m }
+  END { if (name != "") report() }
+')"
+bad=0
+if [[ -n "$lint_out" ]]; then
+  printf '%s\n' "$lint_out"
+  bad=$(printf '%s\n' "$lint_out" | wc -l | tr -d ' ')
+fi
 
 # The ledger: `patch<TAB>required substring<TAB>reason`; `#` comments and blank lines are skipped.
 LEDGER="$SABOTAGE_DIR/BUILD_REFUSED.tsv"

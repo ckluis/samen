@@ -191,9 +191,6 @@ meta() { # meta <patch> <key> -> values, one per line
   sed -n "s/^# $2: //p" "$1"
 }
 
-# the kind a patch is priced by (scripts/sabotages/rates.tsv): `<APP>:<TEST_FILES, comma-joined>`, read from its header
-sabotage_kind() { printf '%s:%s\n' "$(meta "$1" APP | head -1)" "$(meta "$1" TEST_FILES | tr -s ' ' ',' | paste -sd, -)"; }
-
 # touched_paths <patch> -> repo-relative paths the patch writes, one per line.
 # Normalizes the plain-diff `+++ b/path<TAB>timestamp` form (6 patches ship this
 # way) down to the bare path — so the SHA baseline actually hashes a real file
@@ -387,7 +384,7 @@ patch_touches() {
 # select_patch <patch> — 0 if the patch passes EVERY active filter (intersection).
 select_patch() {
   local patch="$1" name num n app
-  name="$(basename "$patch")"
+  name="${patch##*/}"
 
   if [[ -n "$FILTER_APP" ]]; then
     app="$(meta "$patch" APP)"
@@ -447,16 +444,21 @@ if [[ $LIST_ONLY -eq 1 ]]; then
     echo "SABOTAGE SELECTION (default: full harness) — $sel_count of $grand_total patches:"
   fi
   if [[ $sel_count -gt 0 ]]; then
-    for patch in "${selected[@]}"; do
-      printf '  %-64s app=%s kind=%s\n' "$(basename "$patch")" "$(meta "$patch" APP)" "$(sabotage_kind "$patch")"
-    done
+    # headers read in ONE awk pass over the selection (a process per header per patch was ~30 s over the 2,187-patch corpus):
+    # `<name> <APP> <kind>` per patch, in the selection's order
+    kinds="$(printf '%s\0' "${selected[@]}" | xargs -0 awk '
+      FNR == 1 { if (name != "") emit(); n = FILENAME; sub(/.*\//, "", n); name = n; app = ""; tf = "" }
+      app == "" && /^# APP: / { app = substr($0, 8) }
+      /^# TEST_FILES: / { v = substr($0, 15); gsub(/ +/, ",", v); tf = (tf == "" ? v : tf "," v) }
+      function emit() { printf "%s\t%s\t%s:%s\n", name, app, app, tf }
+      END { if (name != "") emit() }
+    ')"
+    printf '%s\n' "$kinds" | awk -F'\t' '{ printf "  %-64s app=%s kind=%s\n", $1, $2, $3 }'
     # per-kind counts for the Actions plan (`shard_rate_item` of ci/steps.conf): a patch's cost is a function of the tests it runs,
     # which its header names, so the plan prices a selection per `<APP>:<TEST_FILES, comma-joined>` (scripts/sabotages/rates.tsv)
     echo ""
     echo "  seconds-per-patch kinds (the key of scripts/sabotages/rates.tsv):"
-    for patch in "${selected[@]}"; do
-      sabotage_kind "$patch"
-    done | LC_ALL=C sort | uniq -c | awk '{ printf "  %s %d patches\n", $2, $1 }'
+    printf '%s\n' "$kinds" | cut -f3 | LC_ALL=C sort | uniq -c | awk '{ printf "  %s %d patches\n", $2, $1 }'
   fi
   echo ""
   echo "SABOTAGE SELECTION: $sel_count of $grand_total patches selected (dry-run — nothing applied)"
