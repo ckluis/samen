@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: removing the membership: the next event is redirected to sign-in and writes nothing; control: a kept membership writes
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
-index f8c9523c..2bdcf26e 100644
+index b9fdfb69..8637124a 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -119,7 +119,6 @@ defmodule Samen.Web.Operator.Authz do
-     socket
-     |> assign(:samen_operator_session, session)
-     |> assign(:samen_operator_fresh, true)
--    |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
-     |> Samen.Web.TenantActor.attach_once(@params_hook, :handle_params, &__MODULE__.recheck_params/3)
-   end
+@@ -125,7 +125,6 @@ defmodule Samen.Web.Operator.Authz do
+       socket
+       |> assign(:samen_operator_session, Map.take(session, @session_keys))
+       |> assign(:samen_operator_fresh, true)
+-      |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
+       |> Samen.Web.TenantActor.attach_once(@info_hook, :handle_info, &__MODULE__.recheck_info/2)
  
+     if is_pid(socket.parent_pid) or is_nil(socket.router),

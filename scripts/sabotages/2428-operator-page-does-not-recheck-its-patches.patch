@@ -5,14 +5,15 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: a patch to another page of the list after removal is redirected; control: before removal it runs the view
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
-index f8c9523c..55ebe21e 100644
+index b9fdfb69..debbb6cc 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -120,7 +120,6 @@ defmodule Samen.Web.Operator.Authz do
-     |> assign(:samen_operator_session, session)
-     |> assign(:samen_operator_fresh, true)
-     |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
--    |> Samen.Web.TenantActor.attach_once(@params_hook, :handle_params, &__MODULE__.recheck_params/3)
+@@ -130,7 +130,7 @@ defmodule Samen.Web.Operator.Authz do
+ 
+     if is_pid(socket.parent_pid) or is_nil(socket.router),
+       do: socket,
+-      else: Samen.Web.TenantActor.attach_once(socket, @params_hook, :handle_params, &__MODULE__.recheck_params/3)
++      else: socket
    end
  
    @doc false
