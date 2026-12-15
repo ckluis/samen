@@ -1,0 +1,19 @@
+# SABOTAGE: the billing sidebar shows its search box although no search page is mounted
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/no_dead_links_test.exs
+# MUST_FAIL: names no page that is not mounted and has no search box
+diff --git a/samen_web/lib/samen/web/billing/live.ex b/samen_web/lib/samen/web/billing/live.ex
+index 3f5ba8e1..bc417542 100644
+--- a/samen_web/lib/samen/web/billing/live.ex
++++ b/samen_web/lib/samen/web/billing/live.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Web.Billing.Live do
+       <:switcher>
+         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
+       </:switcher>
+-      <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
++      <:search :if={true}>
+         <.search_box org_id={@org_id} placeholder="Search customers, invoices…" />
+       </:search>
+ 

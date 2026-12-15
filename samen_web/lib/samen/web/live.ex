@@ -9,7 +9,7 @@ defmodule Samen.Web.Live do
   LiveView calls `assign_mount/2` first thing in `mount/3` to rebuild the struct once.
   """
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
 
   @doc """
   Read the `"samen_mount"` value from the session, rebuild the `Samen.Web.Mount` struct,
@@ -17,15 +17,57 @@ defmodule Samen.Web.Live do
   test that mounts without the router) is tolerated by leaving `:samen_mount` unset — but
   the framework routes always populate it.
   """
-  def assign_mount(socket, %{"samen_mount" => raw} = session) when is_map(raw) do
+  # `account: false` opts the page out of the footer's account read: a page that shows no account footer, or that reads the
+  # same person, role and organisation for its own content (the home page, the setup wizard), so each page has ONE source.
+  def assign_mount(socket, session, opts \\ [])
+
+  def assign_mount(socket, %{"samen_mount" => raw} = session, opts) when is_map(raw) do
     mount = Samen.Web.Mount.from_session(raw)
 
     socket
-    |> assign(:samen_mount, stash_principal(mount, socket.assigns[:samen_tenant_principal]))
+    |> assign(:samen_mount, stash_principal(mount, socket.assigns[:samen_tenant_principal], socket.router))
     |> assign(:samen_acting_as, Samen.Web.CurrentOrg.acting_as?(session))
+    |> attach_account_hook(Keyword.get(opts, :account, true))
   end
 
-  def assign_mount(socket, _session), do: socket
+  def assign_mount(socket, _session, _opts), do: socket
+
+  # The sidebar footer's account (name, role, organisation) is resolved HERE, once per page mount and per change of the
+  # organisation or the person, before the page's own `handle_params/3`: one place for every page, so no page reads it and
+  # a re-render that changes neither reads nothing. A render with no router has no `handle_params` stage and no footer data.
+  # Not attached: with no router (no `handle_params` stage), on a nested child LiveView (`live_render` inside a page: its
+  # parent owns the page and its footer, as the replay recorder does), or when the page opted out.
+  defp attach_account_hook(%{router: nil} = socket, _account?), do: socket
+  defp attach_account_hook(%{parent_pid: pid} = socket, _account?) when is_pid(pid), do: socket
+  defp attach_account_hook(socket, false), do: socket
+
+  defp attach_account_hook(socket, true),
+    do: Phoenix.LiveView.attach_hook(socket, :samen_account_footer, :handle_params, &__MODULE__.refresh_account/3)
+
+  @doc false
+  def refresh_account(params, _uri, socket) do
+    {:cont, load_account(socket, Samen.Web.CurrentOrg.reresolve(socket, params))}
+  end
+
+  @doc false
+  # Resolve the account for `org_id` unless it is the one already held for this organisation and person.
+  def load_account(%{assigns: %{samen_mount: %Samen.Web.Mount{} = mount}} = socket, org_id) do
+    principal = Samen.Web.Mount.label(mount, Samen.Web.TenantRole.principal_label(), nil)
+    key = {org_id, principal}
+
+    if socket.assigns[:samen_account_key] == key do
+      socket
+    else
+      if Samen.UI.Nav.account_signed_in?(mount),
+        do: :telemetry.execute([:samen, :web, :account, :load], %{count: 1}, %{org_id: org_id})
+
+      account = Samen.UI.Nav.account(mount, org_id)
+      labels = Map.put(mount.labels || %{}, Samen.UI.Nav.account_label(), {org_id, account})
+      assign(socket, samen_account_key: key, samen_mount: %{mount | labels: labels})
+    end
+  end
+
+  def load_account(socket, _org_id), do: socket
 
   # ADR-045 §4.4 (S1a) — stash the request's authenticated principal (pinned in assigns by
   # `Samen.Web.TenantAuthz`'s `on_mount`, which runs before this) onto the mount, so the 2-arity
@@ -33,8 +75,14 @@ defmodule Samen.Web.Live do
   # armed host with no per-call-site threading. Runtime-only: this mount is assigned, never
   # re-serialized into the session (`Mount.to_session/1` runs only at router-compile time). A nil
   # principal (the disarmed dev posture) leaves the write scope at its byte-identical `:admin`.
-  defp stash_principal(%Samen.Web.Mount{} = mount, principal) do
-    labels = Map.put(mount.labels || %{}, Samen.Web.TenantRole.principal_label(), principal)
+  # The page's ROUTER is stashed the same way (runtime only): a sidebar asks it which surfaces are mounted and where the
+  # sign-out route is (`Samen.UI.Nav`), so there is no hand-kept list that can disagree with the routes.
+  defp stash_principal(%Samen.Web.Mount{} = mount, principal, router) do
+    labels =
+      (mount.labels || %{})
+      |> Map.put(Samen.Web.TenantRole.principal_label(), principal)
+      |> Map.put(Samen.UI.Nav.router_label(), router)
+
     %{mount | labels: labels}
   end
 

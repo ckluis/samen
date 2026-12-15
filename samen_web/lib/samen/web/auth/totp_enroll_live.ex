@@ -60,7 +60,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
 
   @impl true
   def mount(params, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
+    socket = Samen.Web.Live.assign_mount(socket, session, account: false)
     {:ok, load(socket, params)}
   end
 

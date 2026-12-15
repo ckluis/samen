@@ -1,0 +1,22 @@
+# SABOTAGE: the account footer reuses the organisation name it first resolved, so a second person is shown 
+#   another organisation's name
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: two people in two organisations never see each other's
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 3a0b3bb1..2621abee 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -449,8 +449,8 @@ defmodule Samen.UI.Nav do
+   # The organisation's name from the Identity `Org` row (the read the home page makes), not from the host's org
+   # directory: a module mount of a generated app has none.
+   defp org_name(idmount, scope, org_id) do
+-    case Samen.Web.Onboarding.org_result(idmount, scope, org_id) do
+-      {:ok, %{name: name}} when is_binary(name) and name != "" -> name
++    case Process.get(:account_footer_org) || Samen.Web.Onboarding.org_result(idmount, scope, org_id) do
++      {:ok, %{name: name}} = found when is_binary(name) and name != "" -> Process.put(:account_footer_org, found) && name
+       _ -> nil
+     end
+   end
