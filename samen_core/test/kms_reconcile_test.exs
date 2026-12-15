@@ -127,6 +127,12 @@ defmodule Samen.KmsReconcileTest do
       # an erased subject has a tombstone: that key is destroyed, not lost
       refute erased in ids
       assert File.exists?(tomb(dir, erased))
+
+      # a tombstoned key over rows that are still live (a shred that has not been followed by an erasure) is destroyed, not lost
+      shredded_live = live_subject()
+      assert {:ok, _} = Samen.Kms.shred(shredded_live)
+      assert Vault.vault_state(shredded_live, @repo) == :live
+      refute shredded_live in Reconcile.report(@repo).lost
     end
 
     test "an unhealthy store lists nothing as lost and says so; a healthy one lists it", %{
@@ -139,6 +145,49 @@ defmodule Samen.KmsReconcileTest do
       report = Reconcile.report(@repo)
       assert report.store == {:error, :master_wrong_size}
       assert report.lost == []
+    end
+
+    test "a store that says it is unhealthy lists nothing as lost even when its attest answers :absent",
+         %{dir: dir} do
+      defmodule UnhealthyAbsentKms do
+        @moduledoc false
+        defdelegate generate_subject_key(s), to: Samen.Kms.FileBacked
+        defdelegate unwrap(s), to: Samen.Kms.FileBacked
+        defdelegate shred(s), to: Samen.Kms.FileBacked
+        defdelegate key_material_present?(s), to: Samen.Kms.FileBacked
+        defdelegate pseudonym(a, b), to: Samen.Kms.FileBacked
+
+        def attest(s),
+          do:
+            {:ok,
+             %{
+               subject_id: s,
+               state: :absent,
+               destroyed_at: nil,
+               attestation_id: nil,
+               km_version: nil,
+               checked_at: DateTime.utc_now()
+             }}
+
+        def store_status, do: {:error, :directory_replaced}
+      end
+
+      lost = lost_subject(dir)
+      Application.put_env(:samen_core, :kms_adapter, UnhealthyAbsentKms)
+
+      report = Reconcile.report(@repo)
+      assert report.store == {:error, :directory_replaced}
+      assert report.lost == []
+
+      # control: the same adapter reporting healthy lists the subject
+      defmodule HealthyAbsentKms do
+        @moduledoc false
+        defdelegate attest(s), to: UnhealthyAbsentKms
+        def store_status, do: :ok
+      end
+
+      Application.put_env(:samen_core, :kms_adapter, HealthyAbsentKms)
+      assert lost in Reconcile.report(@repo).lost
     end
 
     test "reads the subjects in keyset pages and stops at the bound, saying that more exist", %{
