@@ -125,7 +125,7 @@ defmodule Samen.Web.AccountFooterTest do
   # moves between lists, appears or disappears fails the test.
   #
   # 1. pages with a sidebar: each must carry the Sign out form (and runs the footer's account read).
-  @sidebar_pages ["/crm/companies", "/crm/contacts", "/crm/gallery", "/crm/pipeline", "/crm/calendar", "/crm/dashboard", "/crm/mailbox", "/crm/sequences", "/billing", "/billing/invoices", "/billing/dunning", "/billing/plans", "/billing/usage", "/billing/settings", "/support", "/support/kb", "/marketing/campaigns", "/marketing/segments", "/marketing/leads", "/work", "/work/projects", "/work/timeline", "/work/tree", "/notifications", "/notifications/settings", "/files", "/flags", "/search", "/automation", "/settings", "/settings/profile", "/settings/api-keys", "/settings/security", "/settings/invitations", "/settings/reveal-approvals", "/settings/replays", "/ai", "/ai/search", "/ai/crm", "/ai/analytics", "/ai/support", "/ai/agents", "/chat", "/menu"]
+  @sidebar_pages ["/crm/companies", "/crm/contacts", "/crm/gallery", "/crm/pipeline", "/crm/calendar", "/crm/dashboard", "/crm/mailbox", "/crm/sequences", "/billing", "/billing/invoices", "/billing/dunning", "/billing/plans", "/billing/usage", "/billing/settings", "/support", "/support/kb", "/marketing/campaigns", "/marketing/segments", "/marketing/leads", "/work", "/work/projects", "/work/timeline", "/work/tree", "/notifications", "/notifications/settings", "/files", "/flags", "/search", "/automation", "/settings", "/settings/profile", "/settings/api-keys", "/settings/security", "/settings/invitations", "/settings/reveal-approvals", "/settings/replays", "/ai", "/ai/search", "/ai/crm", "/ai/analytics", "/ai/support", "/ai/agents", "/chat", "/menu", "/csv/import/:resource"]
 
   # 2. pages that answer 200 WITHOUT a sidebar, with the reason each is not expected to have a footer.
   @pre_actor "a pre-actor page: nobody is signed in on it"
@@ -160,9 +160,12 @@ defmodule Samen.Web.AccountFooterTest do
     "/files/:id" => @record_reason,
     "/settings/replays/:id" => @record_reason,
     "/ai/agents/:id" => @record_reason,
-    "/chat/:id" => @record_reason,
-    "/csv/import/:resource" => @record_reason
+    "/chat/:id" => @record_reason
   }
+
+  # A route whose path parameter is a RESOURCE NAME, not a record, is walked at a real resource (the page renders its real
+  # state): the csv import page, at the test host's `Company`.
+  @seeded %{"/csv/import/:resource" => "/csv/import/company"}
 
   defp walk_routes(router) do
     for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(router),
@@ -204,7 +207,7 @@ defmodule Samen.Web.AccountFooterTest do
 
       results =
         for {path, view} <- walked do
-          {loads, r} = account_loads(fn -> page(conn, path, owner.org.id) end)
+          {loads, r} = account_loads(fn -> page(conn, Map.get(@seeded, path, path), owner.org.id) end)
           {path, view, r.status, r.resp_body, loads}
         end
 
