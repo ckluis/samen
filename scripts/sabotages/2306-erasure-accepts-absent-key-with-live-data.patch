@@ -5,7 +5,7 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: master present, this subject's key missing, data live: fails closed before anything is recorded or destroyed
 diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
-index a1e12844..940324e6 100644
+index a1e12844..f1e22ac5 100644
 --- a/samen_core/lib/samen/erasure.ex
 +++ b/samen_core/lib/samen/erasure.ex
 @@ -392,7 +392,7 @@ defmodule Samen.Erasure do
@@ -14,6 +14,16 @@ index a1e12844..940324e6 100644
        {:ok, 0} -> {:ok, nil, :absent}
 -      {:ok, rows} -> {:error, {:kms_key_missing, rows}}
 +      {:ok, _rows} -> {:ok, nil, :absent}
+       {:error, _} = unreadable -> unreadable
+     end
+   end
+@@ -401,8 +401,7 @@ defmodule Samen.Erasure do
+   # (`disposition != :performed`) and the vault holds no live row. Otherwise `{:error, {:kms_key_missing, live_rows}}`.
+   defp key_not_lost(subject_id, disposition, r) do
+     case live_rows(subject_id, r) do
+-      {:ok, 0} when disposition != :performed -> :ok
+-      {:ok, rows} -> {:error, {:kms_key_missing, rows}}
++      {:ok, _rows} -> :ok
        {:error, _} = unreadable -> unreadable
      end
    end
