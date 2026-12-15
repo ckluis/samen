@@ -72,14 +72,12 @@ defmodule Samen.Identity.AccountCommand do
   def demo_email, do: @demo_email
 
   @doc """
-  The environment `reader` names, or `:prod` when it cannot be read (no Mix, as in a release: the guard arms rather than
+  The environment `reader` names, or `:prod` when Mix is not loaded (as in a release: the guard arms rather than
   admitting; the `Samen.Kms.prod?/1` rule).
   """
   @spec env((-> atom())) :: atom()
   def env(reader) do
     if Code.ensure_loaded?(Mix), do: reader.(), else: :prod
-  rescue
-    _ -> :prod
   end
 
   @doc """

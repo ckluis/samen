@@ -297,9 +297,10 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert Enum.any?(explicit.out, &(&1 =~ "remove it or change its password before real use"))
     end
 
-    test "an environment that cannot be read (no Mix, as in a release) counts as production" do
-      assert AccountCommand.env(fn -> raise "no mix" end) == :prod
+    test "the environment is what the reader answers (a release has no Mix and counts as production)" do
       assert AccountCommand.env(fn -> :dev end) == :dev
+      assert AccountCommand.env(fn -> :prod end) == :prod
+      assert AccountCommand.env(&Mix.env/0) == :test
     end
 
     test "an unconfirmed self-registered account that holds the demo address is never touched" do
