@@ -1,0 +1,19 @@
+# SABOTAGE: A failed principal lookup in the conn gate is an error page, not the sign-in redirect.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth_gate_test.exs
+# MUST_FAIL: a failed principal lookup is the sign-in redirect with one failure report, never an error page
+diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
+index 89d3a5af..8f7f5ac5 100644
+--- a/samen_web/lib/samen/web/auth_gate.ex
++++ b/samen_web/lib/samen/web/auth_gate.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Web.AuthGate do
+       WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)})
+     end
+ 
+-    case Samen.Web.Reads.Guard.run(:auth_gate_principal, nil, lookup) do
++    case {:ok, lookup.()} do
+       {:ok, {:ok, %{credential_id: credential_id}}} -> credential_id
+       _ -> nil
+     end

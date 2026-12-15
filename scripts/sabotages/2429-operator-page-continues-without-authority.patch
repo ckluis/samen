@@ -1,0 +1,19 @@
+# SABOTAGE: An open operator console page whose authority is gone carries on with the event.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a demotion below admin: the next event is redirected and writes nothing
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index f8c9523c..668c0c75 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -139,7 +139,7 @@ defmodule Samen.Web.Operator.Authz do
+ 
+     case role do
+       role when role in @roles -> {:cont, assign(socket, :samen_operator_role, role)}
+-      _ -> {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
++      _ -> {:cont, socket}
+     end
+   end
+ 

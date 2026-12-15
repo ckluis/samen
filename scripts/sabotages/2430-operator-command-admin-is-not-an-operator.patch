@@ -1,0 +1,19 @@
+# SABOTAGE: The operator command does not know an admin of the operator organisation as an operator.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/operator_create_test.exs
+# MUST_FAIL: an admin of the operator organisation is already an operator: exit 0, the documented sentence, nothing changed
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index 96592aba..92abd7cf 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -168,7 +168,7 @@ defmodule Samen.Identity.AccountCreate do
+   defp join_credential(email, credential_id, org, org_id, role, mods) do
+     case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
+       {:ok, %{role: held}} ->
+-        if held in Samen.Scope.Role.operator_console_roles(), do: {:ok, :already_member}, else: {:error, :other_role}
++        if held == :owner, do: {:ok, :already_member}, else: {:error, :other_role}
+ 
+       :error ->
+         join_new(email, credential_id, org, role, mods)
