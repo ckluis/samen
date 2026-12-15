@@ -216,6 +216,11 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert counts().org == 1
     end
 
+    test "the organisation create is open to a caller with no actor, so the command's create does not depend on authorizing" do
+      assert {:ok, %{name: "No actor"}} =
+               Op.Org |> Ash.Changeset.for_create(:create, %{name: "No actor"}, authorize?: true) |> Ash.create()
+    end
+
     test "an id or a name that is not text is not a call it answers" do
       assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), nil, "x") end
       assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), @org_id, nil) end
