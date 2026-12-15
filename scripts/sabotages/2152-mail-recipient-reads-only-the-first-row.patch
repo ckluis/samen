@@ -6,12 +6,12 @@
 # TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
 # MUST_FAIL: with one of two rows edited, the registered address still resolves
 diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
-index ae97d0a6..d039cce9 100644
+index a0f1aee9..a0f1975e 100644
 --- a/samen_core/lib/samen/identity/mail_recipient.ex
 +++ b/samen_core/lib/samen/identity/mail_recipient.ex
-@@ -74,7 +74,7 @@ defmodule Samen.Identity.MailRecipient do
-       |> Ash.Query.filter(credential_id == ^credential_id)
-       |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
+@@ -75,7 +75,7 @@ defmodule Samen.Identity.MailRecipient do
+       # only what the walk needs: the address field is the one vault-routed value it decrypts
+       |> Ash.Query.select([:id, :emails])
        |> Ash.Query.sort(inserted_at: :asc, id: :asc)
 -      |> Ash.Query.limit(@max_users)
 +      |> Ash.Query.limit(@max_users - @max_users + 1)

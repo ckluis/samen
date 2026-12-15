@@ -5,7 +5,7 @@
 # TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
 # MUST_FAIL: the start is refused, naming the variables
 diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
-index 1ba9c0cc..39daeb23 100644
+index a7da9586..e25448f0 100644
 --- a/samen_core/priv/templates/runtime_exs.eex
 +++ b/samen_core/priv/templates/runtime_exs.eex
 @@ -159,8 +159,8 @@ if config_env() == :prod do
@@ -16,6 +16,6 @@ index 1ba9c0cc..39daeb23 100644
 -      raise "<%= module %> has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
 +    {other, _token, _from} ->
 +      raise "<%= module %> has a MAIL_PROVIDER value this app does not accept (#{other}): the only accepted value is none. " <>
-               mail_ways_out
+               "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
    end
    # @@deploy-begin@@

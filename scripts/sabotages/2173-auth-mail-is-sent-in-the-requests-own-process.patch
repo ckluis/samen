@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: a password reset for an existing account answers before the provider is released
 diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
-index 37a671e3..f721cda9 100644
+index b09be636..d4bd431e 100644
 --- a/samen_core/lib/samen/delivery/auth_mailer.ex
 +++ b/samen_core/lib/samen/delivery/auth_mailer.ex
-@@ -94,7 +94,7 @@ defmodule Samen.Delivery.AuthMailer do
+@@ -105,7 +105,7 @@ defmodule Samen.Delivery.AuthMailer do
      end
    end
  
 -  defp async?, do: Application.get_env(:samen_core, __MODULE__, [])[:async] != false
 +  defp async?, do: Application.get_env(:samen_core, __MODULE__, [])[:async] == :never
  
-   defp run_detached(context, opts, on_sent) do
-     case dispatch(context, opts) do
+   @max_mail_tasks 200
+ 

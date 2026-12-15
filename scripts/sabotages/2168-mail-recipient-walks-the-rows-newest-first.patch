@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
 # MUST_FAIL: the first profile that matches wins
 diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
-index ae97d0a6..43dac45f 100644
+index a0f1aee9..c674a51f 100644
 --- a/samen_core/lib/samen/identity/mail_recipient.ex
 +++ b/samen_core/lib/samen/identity/mail_recipient.ex
-@@ -73,7 +73,7 @@ defmodule Samen.Identity.MailRecipient do
-       user
+@@ -74,7 +74,7 @@ defmodule Samen.Identity.MailRecipient do
        |> Ash.Query.filter(credential_id == ^credential_id)
-       |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
+       # only what the walk needs: the address field is the one vault-routed value it decrypts
+       |> Ash.Query.select([:id, :emails])
 -      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
 +      |> Ash.Query.sort(inserted_at: :desc, id: :desc)
        |> Ash.Query.limit(@max_users)
