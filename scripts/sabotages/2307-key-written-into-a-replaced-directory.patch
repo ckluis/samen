@@ -1,0 +1,26 @@
+# SABOTAGE: a new key is written into a directory that is not the verified one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a new subject's key is not written into the replacement directory
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 353aaabf..a7de2a63 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -356,13 +356,13 @@ defmodule Samen.Kms.FileBacked do
+   @spec generate_subject_key(String.t(), keyword()) :: {:ok, binary()} | {:error, term()}
+   def generate_subject_key(subject_id, opts) do
+     with :ok <- Samen.Kms.check_subject(subject_id) do
+-      guarded([], fn ->
++      (fn ->
+         init!()
+ 
+         with {:ok, master} <- master() do
+           create_or_read(subject_id, master, opts)
+         end
+-      end)
++      end).()
+     end
+   end
+ 

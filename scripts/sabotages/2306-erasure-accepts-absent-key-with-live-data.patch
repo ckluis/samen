@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure is recorded complete although the person's key is missing and their data is live.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: master present, this subject's key missing, data live: fails closed before anything is recorded or destroyed
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index b1d8373f..7844db2e 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -389,7 +389,7 @@ defmodule Samen.Erasure do
+   defp refuse_missing_key(subject_id, r) do
+     case r.aggregate(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"), :count) do
+       0 -> {:ok, nil, :absent}
+-      rows -> {:error, {:kms_key_missing, rows}}
++      _rows -> {:ok, nil, :absent}
+     end
+   rescue
+     e -> {:error, {:pseudonym_unavailable, Exception.message(e)}}
