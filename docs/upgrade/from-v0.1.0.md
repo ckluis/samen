@@ -34,6 +34,7 @@ steps, in order:
 - **B16** Real mail in production (Postmark), or none — The person chooses the mail case and sets its variables in the production environment before the deploy, together with `PHX_HOST` (the public hostname, the base of every mail link): `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender signature, or verify its domain, in Postmark), or `MAIL_PROVIDER=none` to run without mail; the agent adds the dependency and the runtime config below.
 - **B18** Declare how long the key directory's backups are kept — The person reads the retention of the deployment's backups of the key directory (A9 step 9) from the backup schedule and tells the agent the number; the agent adds the setting to the app's production config.
 - **B19** An account without a mail service, and a demo account — The agent adds the three mix tasks and the `setup` alias to the app; the person runs the commands on the deployment (creating an account, setting a password) and, for a deployment that sends no mail, sets `config :samen_core, :mail_declared_none, true` (a generated app sets it with `MAIL_PROVIDER=none`, step B16).
+- **B21** When a key is gone for good: record it, finish the erasure — The agent adds the three key store mix tasks to the app; the person runs them on the deployment only when keys are lost for good (`mix <app>.kms.report`, then `mix <app>.kms.accept_lost_keys --count <n>`).
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -720,7 +721,7 @@ otherwise report `not complete until <timestamp>` or `retention not declared`. A
 config :samen_core, :kms_key_backup_retention_days, 35
 ```
 
-An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20), restart the app, and run it again.
+An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20), restart the app, and run it again; when the key is gone for good, `mix <app>.kms.report`, then `mix <app>.kms.accept_lost_keys --count <n>` records the loss and lets the erasure complete (B21).
 
 The number is the longest time any copy of the key directory is kept, counted from when a backup finishes (add the duration of your longest backup run); 35 above is an example, not a default. A value that is not a non-negative integer counts as not declared.
 
@@ -747,6 +748,32 @@ Find it: `rg -n 'defp aliases' -A8 mix.exs`
 Why: without a mail service nobody can receive the sign-up code, so a person testing the software could not sign in at all.
 If skipped: `mix setup` does not create the demo account, and a deployment that sends no mail has no way to make an account or set a password.
 (CHANGELOG: "Added: an account without a mail service, and a demo account")
+
+### B21. When a key is gone for good: record it, finish the erasure
+
+**Operator part.** The agent adds the three key store mix tasks to the app; the person runs them on the deployment only when keys are lost for good (`mix <app>.kms.report`, then `mix <app>.kms.accept_lost_keys --count <n>`).
+
+An erasure whose key is missing from the key store while the person's vaulted data is live is refused (`{:error, {:kms_key_missing, live_rows}}`, B18); the first way out is to restore the key directory (D20, A9) and restart. When the key is gone for good (no backup holds it),
+there is a second way out: record the loss, then run the erasure again. An upgraded app gets the commands by adding what a freshly generated web app has: `lib/mix/tasks/<app>.kms.report.ex`, `lib/mix/tasks/<app>.kms.accept_lost_keys.ex` and
+`lib/mix/tasks/<app>.kms.reshred.ex`, copied from a freshly generated app (step A5; recommended) or from the golden files in `samen_core/test/fixtures/templates_golden/web/lib/mix/tasks/` with `Acme` replaced by the task module name (the camelized otp_app,
+as in B19) and `acme` by `<app>`. Each runs `Mix.Task.run("app.config")` and `Samen.Identity.AccountBoot.start!/3` (the repo and the key store only; it refuses where the server's boot would refuse) and calls `Samen.Kms.Reconcile.command/4`.
+
+What the person runs, from the app's checkout (add `MIX_ENV=prod` and the production environment on a deployment; the release holds no such command):
+
+    MIX_ENV=prod mix <app>.kms.report
+    MIX_ENV=prod mix <app>.kms.accept_lost_keys --count <n>
+    MIX_ENV=prod mix <app>.kms.reshred --count <n>
+
+`kms.report` lists the subjects whose vault rows are live while a healthy key store has no key for them, by id only. `kms.accept_lost_keys` acts only when `<n>` equals the number it computes when it runs; any other number, or none, changes nothing, prints
+the computed number and the ids, and exits with code 1. When it acts, those subjects' rows become `key_lost` (the ciphertext is kept and never decrypted), one audit event records the count and the ids, and an erasure of such a subject then completes with the
+outcome `key_lost` (never `shredded`: this system did not destroy that key, and a copy of it may exist in a backup). `kms.reshred --count <n>` shreds again the key of a subject whose erasure completed and whose key file a restored backup brought back.
+`mix samen.doctor --db`, `/readyz` (a body line; the status does not change) and the start-up log show how many subject keys are recorded lost. A subject recorded lost whose key file later reappears is listed by the report as its own class; nothing acts on it.
+
+Find it: `ls lib/mix/tasks | rg 'kms'`
+
+Why: without it an erasure whose key can never be restored stays pending forever, and the person's other data (plain columns, files, blind-index tombstones, custom bags, transcripts) is never cleared.
+If skipped: nothing changes while no key is lost; when one is, the erasure of that subject stays refused and there is no command to record the loss.
+(CHANGELOG: "Added: record a lost key store key for good, and finish an erasure whose key is gone")
 
 ## C. Generators and migrations
 
@@ -1500,11 +1527,10 @@ The vault layer reports every refusal other than `:shredded` through `Samen.Obse
 `cause=`), naming the resource and the record (`resource=`, `record=`, the canonical id) when the write came through a resource, and never a
 field value. When the key store itself could not be read it reports that read as well, so one write can leave two lines. The blind-index
 reports (`write=blind_index_key`) name no record. `Samen.Vault.vault_state/2` answers `:live`, `:erased`, `:lost` or `:none` for a subject
-from one query served by the `subject_id` indexes of `pii_vault`; the `key_lost` row state is recognised there, and this release never
-writes it.
+from one query served by the `subject_id` indexes of `pii_vault`; the `key_lost` row state is written only by `mix <app>.kms.accept_lost_keys` (B21).
 
 What a person does when a write answers `key_missing`: restore the key directory the data was written with (A9 for a deployment, A10 for a
-development machine) and restart the app (a restored directory or master key is another one for the running node until it restarts); the report names the record. Keep the key directory in the same backup as the database. What a person does when a
+development machine) and restart the app (a restored directory or master key is another one for the running node until it restarts); the report names the record. Keep the key directory in the same backup as the database. When the key is gone for good and no backup holds it: `mix <app>.kms.report`, then `mix <app>.kms.accept_lost_keys --count <n>` (B21). What a person does when a
 sign-in or registration answers `blind_index_columns_unknown`: correct the app's list of domains (above).
 
 Find it: `rg -n 'store_field|store_fields|ensure_subject_key|BlindIndex.compute' lib test`. Any code of yours that matches `{:error, _}` from
@@ -1749,6 +1775,8 @@ B17 (the account footer, Sign out and router-derived navigation) comes from the 
 B18 (the key directory's backup retention) comes from the build, not from the upgrade test: the `samen_core` tests of the store's health, of the retention verdict across its date and of both oracle checks, and the readiness test in `samen_web`. The `Find it:` command of B18 was run in the golden fixture of the generated deploy app (`samen_core/test/fixtures/templates_golden/web_api_deploy`) and printed nothing, as it does for an app that has not declared a retention; it was not run against an upgraded app.
 
 B19 (an account without a mail service, and a demo account) comes from the build, not from the upgrade test: the kernel, command, controller and page tests in `samen_web`, the source-scan and boot tests in `samen_core`, the generator's golden files, and the flagship probe on a freshly generated app. The probe runs the literal `mix setup` in development against its own scratch database (the printed email and password sign in over HTTP with no code step; a second `mix setup` prints no password), the generated tasks `account.create` and `account.password` (generated password, standard input, refusals with exit code 1), and the same tasks under `MIX_ENV=prod` on the generated non-deploy app against the probe's production database and its file-backed key directory. What did not run: the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B19 was run on a rendered `mix.exs` of the generated web and API app (the generator's golden file).
+
+B21 (record a lost key, finish the erasure) comes from the build, not from the upgrade test: the `samen_core` tests of the report, both consent rules, the audit events, the `key_lost` erasure and its oracle answer, the reach scan and the boot test, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which runs `mix <app>.kms.report`, `kms.accept_lost_keys` (no count, `--count 0`) and `kms.reshred` (wrong count) in development, and in a production build records a subject whose key file it deleted, with a wrong count refused and the exact count accepted. What did not run: `kms.reshred` with a restored key against a generated app (the `samen_core` tests run it), the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B21 was run in the golden directory of the generated web app.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.

@@ -11,6 +11,29 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: record a lost key store key for good, and finish an erasure whose key is gone
+
+`Samen.Kms.Reconcile` (server commands only; the reach scan `Samen.AccountCreateReachTest` refuses any web, API, MCP or automation source that names it) lets an operator see what the key store and the data disagree about, record keys as lost, and
+re-shred a key that came back. A generated web app has three tasks, which start only the repo and the key store (`Samen.Identity.AccountBoot`) and refuse where the server's start check refuses:
+
+- `mix <app>.kms.report`: read-only. Lists, by id only, the subjects whose vault rows are live while a healthy key store has no key for them; the subjects the store could not answer for; how many subject keys are recorded lost;
+  subjects recorded lost whose key file is present again; and erased subjects whose key file came back. A store that is not healthy lists nothing as lost and says so. A tombstoned key is erased, not lost.
+- `mix <app>.kms.accept_lost_keys --count N`: acts only when N equals the number the command computes when it runs; any other number, or none, changes nothing, prints the computed number and the ids, and exits 1. When it acts, in one
+  transaction the live rows of those subjects become `key_lost` (ciphertext and every other column untouched; nothing is decrypted or re-keyed) and one audit event (`keys_recorded_lost`, `by=server_command`) records the count and the ids. A second
+  run computes 0 and changes nothing. A subject recorded lost whose key file later reappears is listed as its own class and nothing acts on it.
+- `mix <app>.kms.reshred --count N`: the same consent rule; shreds again (tombstone first) the key of each subject whose erasure completed as `shredded` and whose key file is present again, with one audit event (`keys_reshredded`).
+
+A run takes at most 1,000 subjects, read in keyset pages of 500; the report says when more exist. Both commands refuse on a key store that is not healthy.
+
+- An erasure of a subject whose rows are `key_lost` completes instead of staying refused: every arm that does not need the key runs, the vault rows are sealed, and the report outcome is `key_lost` (the `kms` tier state is `key_lost`, derived-summary
+  invalidation is `unavailable` with the reason `key_recorded_lost`), never `shredded` or `absent`. `Samen.Erasure.erased?/2` stays `false` for it; `Samen.Erasure.key_lost?/2` is `true`. The post-shred oracle's `kms_attestation` check answers with one
+  named violation ("key recorded lost on <date> ... not destroyed by this system") and no pass: a copy of the key may exist outside the store.
+- `Samen.Vault.reveal/3` answers `{:error, :key_lost}` for a `key_lost` row before any key is touched, even when the subject has a new key; `Samen.Api.PiiResolution` shows the field masked, not as a failed read.
+- `mix samen.doctor --db` shows a `kms_recorded_lost` row (`N subject keys recorded lost`), `/readyz` adds the body line `kms_keys: N subject keys recorded lost` (the HTTP status does not change; the count is cached 60 s per node) and the server logs one
+  line at start with the count (never ids). Each shows nothing while none is recorded.
+
+Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B21.
+
 ### Changed: the key store says whether it is healthy, and when an erasure is complete with respect to its backups
 
 The file-backed key store (`Samen.Kms.FileBacked`) pins what the start-up check verified: the directory and its `master.key`, compared by device and inode number for the life of the running node.
@@ -260,7 +283,7 @@ could not be read it reports that read as well. A new subject still gets a key. 
 name with `lstat`: only `:enoent` is "not there"; any other answer (another error, a directory, a link, an unreadable or undecodable
 tombstone), and in a production build a missing `subjects/` directory, is `{:error, :unavailable}`, and `key_material_present?/1` reads it as
 not proven destroyed. `Samen.Vault.vault_state/2` reads the state of a subject's rows with one query served by the `subject_id` indexes of
-`pii_vault` (the `key_lost` row state is recognised; this release never writes it).
+`pii_vault` (the `key_lost` row state is recognised).
 
 The reserved blind-index key is created only while no registered blind-index column holds a value. With the key absent and a value stored,
 `Samen.Auth.BlindIndex.compute/1` answers `{:error, :key_missing}`, registration fails and creates no account, and sign-in keeps its generic

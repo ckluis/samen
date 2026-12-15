@@ -1583,6 +1583,37 @@ try do
 
   IO.puts("FLAGSHIP: account.create (generated, stdin, taken address -> exit 1) and account.password (generated, unknown address -> exit 1) ran as the generated tasks")
 
+  # the key store commands (generated; read-only report, and the exact-count consent), in development
+  {kr_out, kr_code} = task.("kms.report", nil)
+
+  if kr_code != 0 or not (kr_out =~ "key store: healthy") or not (kr_out =~ "subject keys recorded lost: 0") do
+    show.(kr_out, [])
+    halt.(1, "FAIL (kms.report): the generated task did not report a healthy key store with nothing recorded lost.")
+  end
+
+  {ka_out, ka_code} = task.("kms.accept_lost_keys", nil)
+
+  if ka_code != 1 or not (ka_out =~ "nothing was changed") or not (ka_out =~ "pass --count 0") do
+    show.(ka_out, [])
+    halt.(1, "FAIL (kms.accept_lost_keys): without --count the task did not refuse with exit code 1 and the computed number.")
+  end
+
+  {ka0_out, ka0_code} = task.("kms.accept_lost_keys --count 0", nil)
+
+  if ka0_code != 0 or not (ka0_out =~ "nothing to do") do
+    show.(ka0_out, [])
+    halt.(1, "FAIL (kms.accept_lost_keys): `--count 0` with nothing lost did not say there was nothing to do.")
+  end
+
+  {kr1_out, kr1_code} = task.("kms.reshred --count 5", nil)
+
+  if kr1_code != 1 or not (kr1_out =~ "nothing was changed") do
+    show.(kr1_out, [])
+    halt.(1, "FAIL (kms.reshred): a count that is not the computed number was not refused with exit code 1.")
+  end
+
+  IO.puts("FLAGSHIP: kms.report (healthy, none recorded lost), kms.accept_lost_keys (no count -> exit 1; --count 0 -> nothing to do) and kms.reshred (wrong count -> exit 1) ran as the generated tasks")
+
   {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
 
   if dd_code != 0 or not (dd_out =~ "FLAGDEV-DB dropped") do
@@ -2198,6 +2229,49 @@ try do
   end
 
   IO.puts("FLAGSHIP: prod account — MIX_ENV=prod mix #{otp_app}.account.create printed one generated password; a taken address exit 1; stdin form; demo.account printed the production line; account.password set a new one; sign-in checked")
+
+  # The key store commands in a production build: a subject whose key file is gone while its data is live is listed by
+  # the report, a wrong count changes nothing, the exact count records the loss, and a second run computes 0.
+  lost_subject = "flagship-lost-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
+
+  lost_script = """
+  Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
+  {:ok, _} = Samen.Vault.store_field("#{lost_subject}", :pii_email, :emails, "lost@example.test", #{module}.Repo)
+  IO.puts("LOSTSUBJECT-OK")
+  """
+
+  {ls_out, ls_code} = prod_run.(["-e", lost_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}])
+
+  if ls_code != 0 or not (ls_out =~ "LOSTSUBJECT-OK") do
+    show.(ls_out, [])
+    halt.(1, "FAIL (prod kms): could not store a vaulted field for the lost-key subject.")
+  end
+
+  lost_dek = Path.join([key_dir, "subjects", lost_subject <> ".dek"])
+  File.rm!(lost_dek)
+
+  {pr_out, pr_code} = prod_task.("kms.report", nil)
+  {pw_out, pw_code} = prod_task.("kms.accept_lost_keys --count 0", nil)
+  {pn_out, pn_code} = prod_task.("kms.accept_lost_keys", nil)
+
+  if pr_code != 0 or not (pr_out =~ lost_subject) or pw_code != 1 or not (pw_out =~ "nothing was changed") or not (pw_out =~ lost_subject) or
+       pn_code != 1 or not (pn_out =~ lost_subject) or pr_out =~ "lost@example.test" do
+    show.(pr_out <> pw_out <> pn_out, ["lost@example.test"])
+    halt.(1, "FAIL (prod kms): the report did not list the subject whose key is gone, or a wrong or missing count was not refused.")
+  end
+
+  [computed] = Regex.run(~r/pass --count (\d+)/, pw_out, capture: :all_but_first)
+  {pa_out, pa_code} = prod_task.("kms.accept_lost_keys --count #{computed}", nil)
+  {pa2_out, pa2_code} = prod_task.("kms.accept_lost_keys --count 0", nil)
+  {pr2_out, pr2_code} = prod_task.("kms.report", nil)
+
+  if pa_code != 0 or not (pa_out =~ "recorded #{computed} subject key") or pa2_code != 0 or not (pa2_out =~ "nothing to do") or pr2_code != 0 or
+       not (pr2_out =~ "subject keys recorded lost: #{computed}") or File.exists?(lost_dek) do
+    show.(pa_out <> pa2_out <> pr2_out, [])
+    halt.(1, "FAIL (prod kms): the exact count did not record the loss, or a second run did not compute 0, or a key was created.")
+  end
+
+  IO.puts("FLAGSHIP: prod kms — MIX_ENV=prod mix #{otp_app}.kms.report listed the subject whose key is gone (ids only); a wrong or missing --count exit 1 and nothing changed; `kms.accept_lost_keys --count #{computed}` recorded it; a second run computed 0; no key was created")
 
   {out_dd, code_dd} = prod_db_run.("drop")
 

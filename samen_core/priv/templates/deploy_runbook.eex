@@ -146,6 +146,19 @@ The release holds no account command. Make accounts with the mix tasks from the 
 
 On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
 
+## When a key is gone for good: record it, then finish the erasure
+
+An erasure whose key is missing while the person's vaulted data is live is refused (`kms_key_missing`) and stays pending. First restore the key directory from its backup and restart the app. When no backup holds the key, record the loss with the
+app's mix tasks, run from the app's checkout with the production environment (they start only the repo and the key store, and refuse on a key store that is not healthy):
+
+    MIX_ENV=prod mix <%= otp_app %>.kms.report
+    MIX_ENV=prod mix <%= otp_app %>.kms.accept_lost_keys --count 3
+
+`kms.report` lists the subjects whose key is missing while their data is live (ids only). `kms.accept_lost_keys` acts only when `--count` equals the number it computes when it runs (here 3); any other number, or none, changes nothing, prints
+the computed number and the ids and exits with 1. When it acts, those subjects' vault rows become `key_lost` (kept, never decrypted) with one audit event, and an erasure of such a subject then completes with the outcome `key_lost`, never `shredded`:
+a copy of the key may still exist in a backup. `MIX_ENV=prod mix <%= otp_app %>.kms.reshred --count 1` shreds again the key of an erased subject whose key file a restored backup brought back. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the
+start-up log show how many subject keys are recorded lost. The release holds no such command.
+
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a

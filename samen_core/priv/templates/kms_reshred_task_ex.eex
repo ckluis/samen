@@ -1,0 +1,27 @@
+defmodule Mix.Tasks.<%= task_module %>.Kms.Reshred do
+  @shortdoc "Shred again the keys of erased subjects whose key file came back (acts only on the exact count)"
+  @moduledoc """
+  Shred again the key of every subject whose erasure completed as shredded and whose key file is present again (a restored
+  backup brought it back). Run it on the server, not from the web.
+
+      mix <%= otp_app %>.kms.reshred --count N
+
+  It acts only when N equals the number the command itself computes when it runs. Any other number, or none, changes
+  nothing, prints the computed number and the subjects' ids, and exits with code 1. When it acts, each key is shredded
+  with the tombstone first, as the key store does, and one audit event records how many and which subjects. It refuses on a
+  key store that is not healthy. In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+
+    case Samen.Kms.Reconcile.command(:reshred, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

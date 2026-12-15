@@ -153,6 +153,12 @@ defmodule Samen.Gen.Templates do
   @account_password_task_ex File.read!(Path.join(@templates_dir, "account_password_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "demo_account_task_ex.eex")
   @demo_account_task_ex File.read!(Path.join(@templates_dir, "demo_account_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_report_task_ex.eex")
+  @kms_report_task_ex File.read!(Path.join(@templates_dir, "kms_report_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex")
+  @kms_accept_lost_keys_task_ex File.read!(Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_reshred_task_ex.eex")
+  @kms_reshred_task_ex File.read!(Path.join(@templates_dir, "kms_reshred_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
   @seed_task_ex File.read!(Path.join(@templates_dir, "seed_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seeds_ex.eex")
@@ -304,7 +310,11 @@ defmodule Samen.Gen.Templates do
       # An account without mail: `mix <app>.account.create` (any build) and `mix <app>.demo.account` (`mix setup` in dev).
       {"lib/mix/tasks/<%= otp_app %>.account.create.ex", account_create_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.account.password.ex", account_password_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()}
+      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()},
+      # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
+      {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()}
     ]
 
     base ++ web_new ++ domain_files(@mounted_domains)
@@ -737,6 +747,12 @@ defmodule Samen.Gen.Templates do
   defp account_password_task_ex, do: @account_password_task_ex
 
   defp demo_account_task_ex, do: @demo_account_task_ex
+
+  defp kms_report_task_ex, do: @kms_report_task_ex
+
+  defp kms_accept_lost_keys_task_ex, do: @kms_accept_lost_keys_task_ex
+
+  defp kms_reshred_task_ex, do: @kms_reshred_task_ex
 
   defp seeds_vault_test, do: @seeds_vault_test
 
