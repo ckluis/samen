@@ -226,7 +226,10 @@ defmodule Samen.Erasure do
   Refused BEFORE anything is read, recorded or destroyed (the subject's key is untouched):
   `{:error, :erasure_in_transaction}`, `{:error, {:blind_index_uncovered, [{resource, column}]}}` (a `_bidx`
   column of the live schema that `Samen.DerivedLinkable` does not register, so no arm can clear it) and
-  `{:error, {:blind_index_no_resources, lookup_options}}` (the derivation found no resources at all).
+  `{:error, {:blind_index_no_resources, lookup_options}}` (the derivation found no resources at all) and
+  `{:error, {:kms_key_missing, live_rows}}` (the key store has no key for the subject while the vault holds
+  `live_rows` live rows for it: nothing is recorded, sealed or destroyed, and the erasure is not complete; a subject
+  with no vaulted data is erased and reported as `absent`).
   """
   @spec shred(String.t(), keyword()) ::
           {:ok, %{attestation: Kms.attestation(), report: Report.t()}} | {:error, term}
@@ -368,12 +371,28 @@ defmodule Samen.Erasure do
           {:error, reason} -> {:error, {:erasure_pending_failed, reason}}
         end
 
+      # The store says it has no key for a subject whose vault holds live rows: the key is missing, not never made.
+      # Recording this as an erasure would seal data nothing can ever decrypt as if it had been destroyed on purpose.
+      {:ok, nil, :absent} ->
+        refuse_missing_key(subject_id, r)
+
       {:ok, nil, :shredded} ->
         recover_reference(subject_id, r, acknowledge?)
 
       other ->
         other
     end
+  end
+
+  # `{:ok, nil, :absent}` for a subject with no live vault row (a plaintext-only subject: the erasure is honoured and
+  # attested as "absent"); `{:error, {:kms_key_missing, live_rows}}` otherwise, before anything is recorded or destroyed.
+  defp refuse_missing_key(subject_id, r) do
+    case r.aggregate(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"), :count) do
+      0 -> {:ok, nil, :absent}
+      rows -> {:error, {:kms_key_missing, rows}}
+    end
+  rescue
+    e -> {:error, {:pseudonym_unavailable, Exception.message(e)}}
   end
 
   defp record_pending(subject_id, ref, r) do

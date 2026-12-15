@@ -14,12 +14,15 @@ defmodule Samen.KmsStoreHealthTest do
   """
   use ExUnit.Case, async: false
 
+  import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog
 
   alias Samen.Erasure
+  alias Samen.Erasure.Report
   alias Samen.Kms.FileBacked
   alias Samen.Kms.KeyDir
   alias Samen.Vault
+  alias Samen.Vault.VaultRow
 
   @repo SamenCore.TestRepo
   @base Path.join(Mix.Project.build_path(), "kms_store_health_test")
@@ -272,6 +275,41 @@ defmodule Samen.KmsStoreHealthTest do
   defp seed_vault(subject_id) do
     {:ok, _} = Vault.store_field(subject_id, :pii_email, :emails, "a@example.com", @repo)
     {:ok, _} = Vault.store_field(subject_id, :pii_name, :full_name, "Alice Anders", @repo)
+  end
+
+  describe "erasure with a missing key" do
+    defp reports(subject_id), do: @repo.aggregate(from(r in Report, where: r.subject_id == ^subject_id), :count)
+
+    test "master present, this subject's key missing, data live: fails closed before anything is recorded or destroyed", %{dir: dir} do
+      s = subj()
+      seed_vault(s)
+      File.rm!(Path.join([dir, "subjects", s <> ".dek"]))
+
+      assert {:error, {:kms_key_missing, 2}} = Erasure.shred(s)
+
+      assert reports(s) == 0
+      assert Vault.vault_state(s, @repo) == :live
+      assert @repo.aggregate(from(v in VaultRow, where: v.subject_id == ^s and v.state == "active"), :count) == 2
+      refute File.exists?(Path.join([dir, "subjects", s <> ".tombstone"]))
+      refute Erasure.erased?(s, repo: @repo)
+      assert Erasure.pending(repo: @repo) |> Enum.all?(&(&1.subject_id != s))
+    end
+
+    test "control: a plaintext-only subject (no vaulted data, no key) completes", %{dir: dir} do
+      s = subj()
+      assert {:ok, %{report: report}} = Erasure.shred(s)
+      assert report.outcome == "absent"
+      assert reports(s) == 1
+      assert %{outcome: "absent"} = Erasure.latest_report(s, repo: @repo)
+      refute File.exists?(Path.join([dir, "subjects", s <> ".tombstone"]))
+    end
+
+    test "control: a subject whose key is present is erased as before" do
+      s = subj()
+      seed_vault(s)
+      assert {:ok, %{attestation: %{state: :shredded}, report: %{outcome: "shredded"}}} = Erasure.shred(s)
+      assert Vault.vault_state(s, @repo) == :erased
+    end
   end
 
   describe "backups of the key directory" do

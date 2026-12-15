@@ -25,6 +25,8 @@ production a store that is not there yet is created first, as on every first use
   it, `:retention_not_declared` when none is declared. Erasure is immediate for live decryption and complete at backup expiry. Both post-shred oracle checks (`backup_pitr`, `kms_attestation`) pass once the retention has passed and
   otherwise report `not complete until <date>` or `retention not declared`.
 
+- An erasure whose key is missing from the key store while the person's vaulted data is live answers `{:error, {:kms_key_missing, live_rows}}` before anything is recorded: nothing is sealed or destroyed and no report is written, in development as in production. A subject with no vaulted data is still erased and reported as `absent`.
+
 Upgrade step: [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) B18.
 
 ### Changed: an identity provider's unverified email holds no address

@@ -56,7 +56,7 @@ defmodule Samen.Kms.FileBacked do
   `store_status/1` (the optional `Samen.Kms` callback `store_status/0`) says whether the store can be vouched for: the
   directory is the one `prod_readiness/1` pinned (same device and inode, for the life of the running node), `master.key`
   is a regular file of exactly 32 bytes, and `subjects/` is a directory. Outside production a store that is not there yet is first created with `init!/2`, as on every first use (a
-  directory that is not the pinned one is left untouched, and so is one that is complete). An unhealthy store answers
+  directory that is not the pinned one is left untouched, and so is one that is complete: `init!/2` also sets the directory modes, which a check must not do to a store that is there). An unhealthy store answers
   `{:error, cause}` with one of `:directory_replaced` (another directory is at the pinned path), `:directory_missing`,
   `:master_missing`, `:master_wrong_size`, `:subjects_missing` or `:unreadable`; and then `attest/2`, `shred/2`,
   `unwrap/2`, `generate_subject_key/2` and `list_active_subjects/1` answer `{:error, :unavailable}` and
