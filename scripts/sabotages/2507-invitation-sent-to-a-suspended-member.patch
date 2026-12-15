@@ -1,0 +1,19 @@
+# SABOTAGE: An invitation to a suspended member is sent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: each cause has its own answer: role, declared no mail, no mail service, member, invited, suspended
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 0c4c5a9d..926c4b3a 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -210,7 +210,7 @@ defmodule Samen.Identity.Invite do
+         {:error, :already_member}
+ 
+       :suspended ->
+-        {:error, :suspended_member}
++        :ok
+     end
+   end
+ 

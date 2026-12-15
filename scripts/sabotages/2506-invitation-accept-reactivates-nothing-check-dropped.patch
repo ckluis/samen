@@ -1,0 +1,19 @@
+# SABOTAGE: An accepted invitation of a suspended member is not refused.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a token of such a person is refused at accept and nothing reactivates
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 0c4c5a9d..c4ce6c67 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -664,7 +664,7 @@ defmodule Samen.Identity.Invite do
+   # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
+   defp not_suspended(mods, invitation, credential) do
+     with [user | _] <- find_user(mods, credential.id, invitation.org_id),
+-         [%{status: status} | _] when status != "active" <- find_membership(mods, user.id, invitation.org_id) do
++         [%{status: status} | _] when status == "never" <- find_membership(mods, user.id, invitation.org_id) do
+       {:error, :suspended_member}
+     else
+       _ -> :ok

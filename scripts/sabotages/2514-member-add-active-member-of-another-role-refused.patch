@@ -1,0 +1,19 @@
+# SABOTAGE: The server command refuses an active member whose role differs from the one asked.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/member_add_test.exs
+# MUST_FAIL: an active membership is told so and nothing changes, whatever role is asked
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 28564c64..bc9842b5 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -307,7 +307,7 @@ defmodule Samen.Identity.AccountCommand do
+ 
+   defp member_existing(email, org, role, mods, io) do
+     with :ok <- AccountCreate.check_joinable(email, mods),
+-         {:ok, result} <- AccountCreate.join(email, org, role, mods, any_role: true) do
++         {:ok, result} <- AccountCreate.join(email, org, role, mods, any_role: false) do
+       case result do
+         :added ->
+           io.out.("#{String.trim(email)} was added to organisation #{org.id} as #{role}; the password and every other membership are unchanged")
