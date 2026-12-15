@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: a new subject's key is not written into the replacement directory
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 353aaabf..a7de2a63 100644
+index 5f8d7de1..705f101a 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -356,13 +356,13 @@ defmodule Samen.Kms.FileBacked do
+@@ -422,13 +422,13 @@ defmodule Samen.Kms.FileBacked do
    @spec generate_subject_key(String.t(), keyword()) :: {:ok, binary()} | {:error, term()}
    def generate_subject_key(subject_id, opts) do
      with :ok <- Samen.Kms.check_subject(subject_id) do
@@ -23,4 +23,13 @@ index 353aaabf..a7de2a63 100644
 +      end).()
      end
    end
+ 
+@@ -471,7 +471,7 @@ defmodule Samen.Kms.FileBacked do
+   defp recheck_written(subject_id, wrapped, opts) do
+     if hook = opts[:before_recheck], do: hook.()
+ 
+-    case recheck_identity(opts) do
++    case :ok do
+       :ok ->
+         {:ok, wrapped}
  
