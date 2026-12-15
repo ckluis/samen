@@ -35,6 +35,7 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/account_create_task_ex.eex
     samen_core/priv/templates/demo_account_task_ex.eex
     samen_core/priv/templates/account_password_task_ex.eex
+    samen_core/priv/templates/operator_create_task_ex.eex
   )
   @kms_command_files ~w(
     samen_core/lib/samen/kms/reconcile.ex
@@ -148,6 +149,9 @@ defmodule Samen.AccountCreateReachTest do
     "multi-line alias" => "alias Samen.Identity.{\n  Reset,\n  AccountCreate\n}",
     "grouped alias" => "alias Samen.Identity.{AccountCreate, Reset}",
     "capture" => "f = &AccountCreate.create/3",
+    "operator command call" => "Samen.Identity.AccountCommand.operator_create(a, m, io, opts)",
+    "operator membership call" => "Samen.Identity.AccountCreate.join(email, org, :owner, mods)",
+    "create_records with an organisation" => "Samen.Identity.Register.create_records(m, a, b, h, s, nil, %{org: o, role: :owner})",
     "apply/3" => "apply(Samen.Identity.AccountCommand, :demo_account, [[], %{}, %{}])",
     "defdelegate" => "defdelegate create(a, b), to: Samen.Identity.AccountCreate",
     "import" => "import Samen.Identity.AccountCommand",

@@ -151,6 +151,8 @@ defmodule Samen.Gen.Templates do
   @account_create_task_ex File.read!(Path.join(@templates_dir, "account_create_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "account_password_task_ex.eex")
   @account_password_task_ex File.read!(Path.join(@templates_dir, "account_password_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "operator_create_task_ex.eex")
+  @operator_create_task_ex File.read!(Path.join(@templates_dir, "operator_create_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "demo_account_task_ex.eex")
   @demo_account_task_ex File.read!(Path.join(@templates_dir, "demo_account_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_report_task_ex.eex")
@@ -310,6 +312,8 @@ defmodule Samen.Gen.Templates do
       # An account without mail: `mix <app>.account.create` (any build) and `mix <app>.demo.account` (`mix setup` in dev).
       {"lib/mix/tasks/<%= otp_app %>.account.create.ex", account_create_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.account.password.ex", account_password_task_ex()},
+      # The person who runs the deployment signs in to the operator console: `mix <app>.operator.create`.
+      {"lib/mix/tasks/<%= otp_app %>.operator.create.ex", operator_create_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()},
       # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
       {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
@@ -745,6 +749,8 @@ defmodule Samen.Gen.Templates do
   defp account_create_task_ex, do: @account_create_task_ex
 
   defp account_password_task_ex, do: @account_password_task_ex
+
+  defp operator_create_task_ex, do: @operator_create_task_ex
 
   defp demo_account_task_ex, do: @demo_account_task_ex
 

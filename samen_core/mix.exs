@@ -84,7 +84,7 @@ defmodule SamenCore.MixProject do
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
       {:ecto_sql, "== 3.15.0"},
-      {:postgrex, "== 0.22.4"},
+      {:postgrex, "== 0.23.1"},
       {:jason, "~> 1.4"},
       {:stream_data, "== 1.3.0"},
       # Oban: durable jobs on the same Postgres. T1.6 enqueues the reveal-grant

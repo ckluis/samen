@@ -52,6 +52,14 @@ defmodule Samen.Web.Operator do
   end
 
   @doc """
+  The operator org id the configuration names (steps 1 and 2 of `org_id/1`: the mount's `:operator_org_id` label, then
+  `config otp_app, :operator_org_id`), or `nil`. It never reads the database: the sidebar and the home page use it.
+  """
+  @spec configured_org_id(Mount.t() | nil) :: String.t() | nil
+  def configured_org_id(%Mount{} = mount), do: explicit_label(mount) || from_app_env(mount)
+  def configured_org_id(_), do: nil
+
+  @doc """
   The operator-org TENANT-PLANE scope. The operator acts as an org OVER ITS OWN vendor data:
   `%{org_id: operator_org_id, plane: :tenant}`. `OrgScope` narrows every read to the operator
   org's rows; `plane: :tenant` reveals the operator's OWN customers' PII (the tenant-admins) in

@@ -97,12 +97,12 @@ config :acme, auth_required?: config_env() == :prod
 # `:operator_authority` label). `Samen.Web.AuthGate` reads this app env to verify an
 # authenticated principal actually holds operator authority before admitting them to the
 # operator control plane, and `Samen.Web.Operator.Authz` enforces the SAME by construction at
-# every operator route's mount. Deny-by-default: absent a resolver, a prod-armed app admits NO
-# operator. The generated default is a NAMED dev-only grant — it returns `:operator_admin` while
-# `:auth_required?` is false (dogfood convenience) and `nil` (fail CLOSED) once armed for prod.
-# A real deploy REPLACES it with a resolver over your operator roster / `Membership` rows (see
-# docs/runbooks/deploy.md).
-config :acme, :operator_authority, {Samen.Web.Operator.Authz, :dev_operator_role, [:acme]}
+# every operator route's mount. Armed (`:auth_required?` true, as in production), the principal is the person of the
+# framework sign-in session and operator authority is an owner or admin membership in EXACTLY the organisation
+# `:operator_org_id` above names; everyone else gets none (fail CLOSED), so a tenant's owner never reaches the console.
+# `mix acme.operator.create <email>` makes the first operator. Unarmed (development, test) it is the named
+# dev grant.
+config :acme, :operator_authority, {Samen.Web.Operator.Authz, :operator_org_member_role, [:acme, Acme.Operator]}
 
 # WS-A A4/A5 — the kernel notification ENGINE wired to this app's Primitives mount
 # (the ADR-014 SendWorker config convention: the kernel is mount-agnostic; the host

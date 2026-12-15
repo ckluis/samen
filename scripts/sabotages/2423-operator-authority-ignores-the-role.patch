@@ -1,0 +1,19 @@
+# SABOTAGE: A member of the operator organisation holds operator authority whatever the role.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a member of the operator organisation below admin is refused
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index f8c9523c..6653ab3b 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -223,7 +223,7 @@ defmodule Samen.Web.Operator.Authz do
+   defp membership_role(_otp_app, _namespace, _principal_id), do: nil
+ 
+   defp operator_role(role) do
+-    if role in Samen.Scope.Role.operator_console_roles(), do: :operator_admin, else: nil
++    if not is_nil(role), do: :operator_admin, else: nil
+   end
+ 
+   @doc """

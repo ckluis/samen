@@ -25,7 +25,7 @@ defmodule SamenSmoke.MixProject do
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
       {:ecto_sql, "== 3.15.0"},
-      {:postgrex, "== 0.22.4"},
+      {:postgrex, "== 0.23.1"},
       {:stream_data, "== 1.3.0"},
       {:oban, "~> 2.0"}
     ]

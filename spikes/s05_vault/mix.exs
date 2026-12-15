@@ -29,7 +29,7 @@ defmodule S05Vault.MixProject do
   defp deps do
     [
       {:ecto_sql, "== 3.15.0"},
-      {:postgrex, "== 0.22.4"},
+      {:postgrex, "== 0.23.1"},
       {:jason, "~> 1.4"},
       {:nimble_csv, "~> 1.2 and >= 1.3.1"}
     ]

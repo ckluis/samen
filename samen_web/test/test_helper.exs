@@ -56,6 +56,12 @@ case Samen.WebTest.HomeEndpoint.start_link() do
   {:error, {:already_started, _}} -> :ok
 end
 
+# The operator sign-in proofs (`operator_sign_in_test.exs`) drive the generated app's operator wiring.
+case Samen.WebTest.OperatorSignInEndpoint.start_link() do
+  {:ok, _} -> :ok
+  {:error, {:already_started, _}} -> :ok
+end
+
 # The account-footer and dead-link proofs drive these two endpoints (`account_footer_test.exs`, `no_dead_links_test.exs`).
 for endpoint <- [
       Samen.WebTest.AccountFooterEndpoint,

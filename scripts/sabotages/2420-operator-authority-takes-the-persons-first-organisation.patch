@@ -1,0 +1,20 @@
+# SABOTAGE: Operator authority is read from the person's first organisation, whatever it is, not from the 
+#   configured operator organisation.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: an admin of ANOTHER organisation (any id but the configured one) is refused
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 9c16d176..63dbf24a 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -173,7 +173,7 @@ defmodule Samen.Web.Operator.Authz do
+       org_id when is_binary(org_id) and org_id != "" ->
+         mods = %{user: Module.concat(namespace, User), membership: Module.concat(namespace, Membership)}
+ 
+-        case Samen.Auth.OrgActor.resolve(mods, principal_id, org_id) do
++        case Samen.Auth.OrgActor.resolve(mods, principal_id, List.first(Samen.Auth.OrgActor.authorized_org_ids(mods, principal_id)) || org_id) do
+           {:ok, %{role: role}} -> operator_role(role)
+           :error -> nil
+         end

@@ -88,6 +88,7 @@ defmodule Samen.Gen.AppTest do
   @account_paths [
     "lib/mix/tasks/<%= otp_app %>.account.create.ex",
     "lib/mix/tasks/<%= otp_app %>.account.password.ex",
+    "lib/mix/tasks/<%= otp_app %>.operator.create.ex",
     "lib/mix/tasks/<%= otp_app %>.demo.account.ex",
     # when the key store and the data disagree: server commands that act on an exact count
     "lib/mix/tasks/<%= otp_app %>.kms.report.ex",
@@ -577,7 +578,10 @@ defmodule Samen.Gen.AppTest do
       # prod app redirects an anonymous `/operator/*` request to `/login`. Mirrors driftwood's
       # `plug(DriftwoodWeb.Auth)` house gate, scoped to the operator plane.
       assert router =~ "pipeline :require_authenticated_operator do"
-      assert router =~ "plug(Samen.Web.AuthGate, otp_app: :widgetco)"
+      assert router =~ "plug(Samen.Web.AuthGate, otp_app: :widgetco, namespace: Widgetco.Operator)"
+      # operator authority is membership of the configured operator organisation, read from the framework sign-in
+      assert router =~ "operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:widgetco, Widgetco.Operator]}"
+      assert router =~ "identity_namespace: Widgetco.Operator,\n        # WS-B B6"
       assert router =~ "pipe_through([:browser, :require_authenticated_operator])"
 
       assert router =~ ~s{get("/healthz", PageController, :healthz)}

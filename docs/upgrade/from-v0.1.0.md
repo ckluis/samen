@@ -34,6 +34,7 @@ steps, in order:
 - **B16** Real mail in production (Postmark), or none — The person chooses the mail case and sets its variables in the production environment before the deploy, together with `PHX_HOST` (the public hostname, the base of every mail link): `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender signature, or verify its domain, in Postmark), or `MAIL_PROVIDER=none` to run without mail; the agent adds the dependency and the runtime config below.
 - **B18** Declare how long the key directory's backups are kept — The person reads the retention of the deployment's backups of the key directory (A9 step 9) from the backup schedule and tells the agent the number; the agent adds the setting to the app's production config.
 - **B19** An account without a mail service, and a demo account — The agent adds the three mix tasks and the `setup` alias to the app; the person runs the commands on the deployment (creating an account, setting a password) and, for a deployment that sends no mail, sets `config :samen_core, :mail_declared_none, true` (a generated app sets it with `MAIL_PROVIDER=none`, step B16).
+- **B20** The person who runs the deployment can sign in to the operator console — The agent changes the authority function, the config and the router; the person runs `mix <app>.operator.create <email>` once on the deployment.
 - **B21** When a key is gone for good: record it, finish the erasure — The agent adds the three key store mix tasks to the app; the person runs them on the deployment only when keys are lost for good (`mix <app>.kms.report`, then `mix <app>.kms.accept_lost_keys --count <n>`).
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -134,23 +135,23 @@ Set Ash to `{:ash, "== 3.42.1"}` in your `mix.exs`. If you list these packages d
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
-floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, so your lock moves with it. Then move the lock. A
+floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, and pins `postgrex` to `== 0.23.1`, so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
     # headless app
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html decimal
+    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html decimal postgrex
     mix hex.audit
 
     # app with the web layer (with or without the API)
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint
+    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex
     mix hex.audit
 
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
+itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `postgrex` 0.23.1, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
 `phoenix_live_view` 1.2.17, `assent` 0.3.2, `bandit` 1.16.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
@@ -162,7 +163,7 @@ EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-1188
 (EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.18 (EEF-CVE-2026-129344,
 EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.17 (EEF-CVE-2026-147458, EEF-CVE-2026-126334, EEF-CVE-2026-144442),
 `assent` below 0.3.2 (EEF-CVE-2026-117656), `bandit` below 1.14.1 (EEF-CVE-2026-116078), `decimal` below 3.2.1 (EEF-CVE-2026-137152),
-`hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
+`hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527), `postgrex` below 0.23.1 (CVE-2026-151446; 0.23.0 is retired for security) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
 EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018, EEF-CVE-2026-140329, EEF-CVE-2026-134902) have published advisories.
 If skipped: `mix hex.audit` in your app reports them, and nothing else does.
 
@@ -687,8 +688,7 @@ Not tested: delivery to a real inbox (it needs the person's server token); the P
 
 The footer of the framework's sidebars (CRM, billing, support, marketing, notifications, files, work, flags, automation, settings, search, csv import, AI, chat, analytics) is now `Samen.UI.account_footer/1`: the signed-in person's name, role and
 organisation, and a Sign out button that is a `POST` form with the CSRF token, posted to the sign-out route your router declares. The home page and the setup wizard carry the same form. Navigation asks the page's router which surfaces it serves
-(`Samen.UI.mounted_surfaces/1`) and the search box shows only when `/search` is routed. **Framework pages get all of this from the dependency, with nothing to change in your app**: no `@current_org_labels` entry, no router line. The operator console is not covered
-(its chip stays until the operator sign-in unit).
+(`Samen.UI.mounted_surfaces/1`) and the search box shows only when `/search` is routed. **Framework pages get all of this from the dependency, with nothing to change in your app**: no `@current_org_labels` entry, no router line. The operator console shows the same footer to a person signed in to it (step B20).
 
 What the app itself does:
 
@@ -748,6 +748,26 @@ Find it: `rg -n 'defp aliases' -A8 mix.exs`
 Why: without a mail service nobody can receive the sign-up code, so a person testing the software could not sign in at all.
 If skipped: `mix setup` does not create the demo account, and a deployment that sends no mail has no way to make an account or set a password.
 (CHANGELOG: "Added: an account without a mail service, and a demo account")
+
+### B20. The person who runs the deployment can sign in to the operator console
+
+**Operator part.** The agent changes the authority function, the config and the router; the person runs `mix <app>.operator.create <email>` once on the deployment.
+
+The operator authority is one function over the framework sign-in session, and one command makes the first operator. An app generated from an older template has an authority that reads only the legacy `samen_current_user` session key (which the framework sign-in clears) and refuses everyone once sign-in is enforced.
+
+What the agent changes:
+
+1. `config/config.exs`: `config :<app>, :operator_authority, {Samen.Web.Operator.Authz, :operator_org_member_role, [:<app>, <App>.Operator]}` (replacing `{Samen.Web.Operator.Authz, :dev_operator_role, [:<app>]}`). The key `config :<app>, :operator_org_id, "<uuid>"` must be there (a generated app has it); the authority reads it.
+2. `lib/<app>_web/router.ex`: the pipeline `plug(Samen.Web.AuthGate, otp_app: :<app>, namespace: <App>.Operator)`, and in the `samen_operator_routes` labels `operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:<app>, <App>.Operator]}` and `identity_namespace: <App>.Operator`. Without `identity_namespace` on the operator mount the console reads the legacy key, not the person who signed in.
+3. `lib/mix/tasks/<app>.operator.create.ex`: copy it from a freshly generated app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web/lib/mix/tasks/acme.operator.create.ex.golden` with `Acme` replaced by the task module name and `acme` by `<app>` (the task module is `Mix.Tasks.<Macro.camelize of the otp_app>`, as in step B19). It needs the account commands of step B19.
+
+What the person runs, once, from the app's checkout (with `MIX_ENV=prod`, the production variables and the same key directory the server uses; on a `--deploy` app the key store of Operator TODO 1 must be in place first; the release holds no account command): `mix <app>.operator.create <email> [--password-stdin]`. It makes the operator organisation when it does not exist (the id of `:operator_org_id`). For an address with no account it makes an account that belongs to the operator organisation and to no other and prints a generated password once (or reads the first line of standard input); the person signs in on the normal sign-in page and lands on `/operator/accounts`. For an address that already has an account it adds the membership and keeps the password and every other membership; that account's open sessions reach the console at their next request, with no new sign-in. An account whose address nobody proved (with a password or without one) is refused with one line (set its password with `mix <app>.account.password <email>`, which proves the address and retires the identities bound before it, and run the command again). A suspended membership of the operator organisation is refused and not changed. Run again for the same address, or for an owner or admin of the operator organisation, it says the address is already an operator and changes nothing. Nobody who is not an owner or admin of that organisation reaches the console, whatever their role elsewhere; removing or demoting the membership stops the next request or action, including the next event, patch or server-driven message of a page that is already open (a replay player's tick included).
+
+Find it: `rg -n 'operator_authority|AuthGate|operator_org_id' config lib`
+
+Why: the operator console is where the person who runs the deployment sees the accounts; with sign-in enforced they need a way in.
+If skipped: nobody can open the console on the deployment (the old authority refuses everyone once sign-in is enforced; the new one refuses everyone until `mix <app>.operator.create` has run). A router that does not name `identity_namespace` on the operator mount keeps refusing a person who signed in through the framework.
+(CHANGELOG: "Added: the person who runs the deployment can sign in to the operator console")
 
 ### B21. When a key is gone for good: record it, finish the erasure
 
@@ -1775,6 +1795,8 @@ B17 (the account footer, Sign out and router-derived navigation) comes from the 
 B18 (the key directory's backup retention) comes from the build, not from the upgrade test: the `samen_core` tests of the store's health, of the retention verdict across its date and of both oracle checks, and the readiness test in `samen_web`. The `Find it:` command of B18 was run in the golden fixture of the generated deploy app (`samen_core/test/fixtures/templates_golden/web_api_deploy`) and printed nothing, as it does for an app that has not declared a retention; it was not run against an upgraded app.
 
 B19 (an account without a mail service, and a demo account) comes from the build, not from the upgrade test: the kernel, command, controller and page tests in `samen_web`, the source-scan and boot tests in `samen_core`, the generator's golden files, and the flagship probe on a freshly generated app. The probe runs the literal `mix setup` in development against its own scratch database (the printed email and password sign in over HTTP with no code step; a second `mix setup` prints no password), the generated tasks `account.create` and `account.password` (generated password, standard input, refusals with exit code 1), and the same tasks under `MIX_ENV=prod` on the generated non-deploy app against the probe's production database and its file-backed key directory. What did not run: the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B19 was run on a rendered `mix.exs` of the generated web and API app (the generator's golden file).
+
+B20 (the operator sign-in) comes from the build, not from the upgrade test: the `samen_web` tests (`operator_sign_in_test.exs` over a real router with the generated app's operator wiring, including open console pages whose membership is removed or demoted (events, patches and messages), and `auth/operator_create_test.exs` for the command), the generator's golden files, and the flagship probe on a freshly generated app. The probe's journey steps O0 and O1 run the literal command, sign in over HTTP with the printed password, land on `/operator/accounts` and refuse an owner of an organisation; it runs `mix <app>.operator.create` in development and with `MIX_ENV=prod` (a new address, the same address again, an address that already has an account) and signs the printed password in. The `Find it:` command of B20 was run on the rendered golden files of a generated web app (`config/config.exs`, `lib/<app>_web/router.ex`, `lib/<app>/operator.ex` and the task file all match). What did not run: the command on a `--deploy` app or from a release, and an app that mounts its own operator sidebar.
 
 B21 (record a lost key, finish the erasure) comes from the build, not from the upgrade test: the `samen_core` tests of the report, both consent rules, the audit events, the `key_lost` erasure and its oracle answer, the reach scan and the boot test, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which runs `mix <app>.kms.report`, `kms.accept_lost_keys` (no count, `--count 0`) and `kms.reshred` (wrong count) in development, and in a production build records a subject whose key file it deleted, with a wrong count refused and the exact count accepted. What did not run: `kms.reshred` with a restored key against a generated app (the `samen_core` tests run it), the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B21 was run in the golden directory of the generated web app.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.

@@ -1,0 +1,19 @@
+# SABOTAGE: A nested child view of an operator console page does not guard its own events and messages.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a child view guards its own events and messages, and takes no patch hook
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b9fdfb69..a5c5c854 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -120,6 +120,8 @@ defmodule Samen.Web.Operator.Authz do
+   # own sign-in. Nothing else of the session is kept on the socket.
+   @session_keys ["samen_mount", "samen_session_token", "samen_current_user"]
+ 
++  defp attach_recheck(%{parent_pid: pid} = socket, _session) when is_pid(pid), do: socket
++
+   defp attach_recheck(socket, session) do
+     socket =
+       socket

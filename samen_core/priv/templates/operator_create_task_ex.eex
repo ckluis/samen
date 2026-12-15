@@ -1,0 +1,41 @@
+defmodule Mix.Tasks.<%= task_module %>.Operator.Create do
+  @shortdoc "Make the person who runs the deployment an operator who can sign in to the operator console (no mail needed)"
+  @moduledoc """
+  Let one person sign in to the operator console at `/operator/accounts`. Run it on the server, not from the web.
+
+      mix <%= otp_app %>.operator.create <email> [--password-stdin]
+
+  It makes the operator organisation when it does not exist (the id `config :<%= otp_app %>, :operator_org_id` names).
+  For an address with no account it makes an account that is a member of the operator organisation and of no other,
+  prints a generated password once with the email and the sign-in path, and the person signs in with the normal sign-in
+  page. With `--password-stdin` the password is the first line of standard input: pipe it in (there is no prompt, a
+  terminal would echo it; an argument would show in the process list):
+
+      printf '%s\\n' "$PASSWORD" | mix <%= otp_app %>.operator.create ada@example.com --password-stdin
+
+  For an address that already has an account it adds the membership in the operator organisation, keeps the password and
+  every other membership, and says so (its open sessions reach the console at their next request, with no new sign-in); an
+  account whose address is not confirmed is refused until `mix <%= otp_app %>.account.password <email>` has confirmed it. An address that is already an operator is told so and nothing changes (exit code 0).
+  A bad address, a weak password and a missing operator organisation id are refused (exit code 1, nothing written). No
+  invitation and no mail are involved, and no token is printed. The audit rows say `by=server_command`.
+
+  In production run it from the app's checkout with the production environment (`MIX_ENV=prod`); on a `--deploy` app the
+  key store must be in place first.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+
+    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+    opts = [operator_org_id: Application.get_env(:<%= otp_app %>, :operator_org_id), operator_org_name: "<%= module %> operator"]
+
+    case Samen.Identity.AccountCommand.operator_create(args, mods, Samen.Identity.AccountCommand.stdio(), opts) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end
