@@ -1,0 +1,19 @@
+# SABOTAGE: An authority that answers nil (no authority) is treated as the operator role.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a tenant's owner is refused on every route; control: signed in, they do reach their own home
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 9c16d176..7edde4c7 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -241,7 +241,7 @@ defmodule Samen.Web.Operator.Authz do
+   defp authority_mfa(%Mount{} = mount), do: Mount.label(mount, :operator_authority, nil)
+ 
+   defp validate_role(role) when role in @roles, do: role
+-  defp validate_role(_), do: nil
++  defp validate_role(_), do: :operator_admin
+ 
+   defp login_path(%Mount{} = mount), do: Mount.label(mount, :login_path, @default_login_path)
+ end

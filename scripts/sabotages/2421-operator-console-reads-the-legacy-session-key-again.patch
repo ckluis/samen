@@ -1,0 +1,33 @@
+# SABOTAGE: The console's authority and gate read the legacy samen_current_user key as the signed-in person 
+#   again.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a session that carries only the legacy samen_current_user key is refused, even with an operator's credential id
+diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
+index d97eb6b1..950afc3d 100644
+--- a/samen_web/lib/samen/web/auth_gate.ex
++++ b/samen_web/lib/samen/web/auth_gate.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Web.AuthGate do
+ 
+   # The signed-in person: the live framework session's credential when the host named its Identity namespace, else the
+   # legacy key of a host with its own sign-in.
+-  defp principal_id(conn, %{namespace: nil}), do: WebAuth.authenticated_user_id(get_session(conn))
++  defp principal_id(conn, %{namespace: _}), do: WebAuth.authenticated_user_id(get_session(conn))
+ 
+   defp principal_id(conn, %{namespace: namespace}) do
+     case WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)}) do
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 9c16d176..84e45fdd 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Web.Operator.Authz do
+   """
+   @spec principal_id(Mount.t() | nil, map()) :: String.t() | nil
+   def principal_id(%Mount{} = mount, session) when is_map(session) do
+-    if is_nil(Mount.label(mount, :identity_namespace, nil)),
++    if true,
+       do: Auth.authenticated_user_id(session),
+       else: Samen.Web.CurrentOrg.spine_principal_id(mount, session)
+   end
