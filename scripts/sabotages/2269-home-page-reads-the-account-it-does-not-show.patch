@@ -1,0 +1,19 @@
+# SABOTAGE: the home page runs the footer's account read although it shows no footer
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: is on every module page that has a sidebar
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index e42b70f6..c6d29a83 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Web.Home.HomeLive do
+ 
+   @impl true
+   def mount(params, session, socket) do
+-    socket = Samen.Web.Live.assign_mount(socket, session, account: false)
++    socket = Samen.Web.Live.assign_mount(socket, session)
+     socket = Reads.assign_principal(socket, params, session)
+     mount = socket.assigns[:samen_mount]
+     org_id = CurrentOrg.resolve(mount, params, session)

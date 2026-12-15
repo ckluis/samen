@@ -1,0 +1,20 @@
+# SABOTAGE: The reach scan reads a hash inside a string as a comment, so a call after it on the same line 
+#   goes unseen.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_create_reach_test.exs
+# MUST_FAIL: control: every shape is found
+diff --git a/samen_core/test/account_create_reach_test.exs b/samen_core/test/account_create_reach_test.exs
+index dfc7c9f3..763146c8 100644
+--- a/samen_core/test/account_create_reach_test.exs
++++ b/samen_core/test/account_create_reach_test.exs
+@@ -59,7 +59,7 @@ defmodule Samen.AccountCreateReachTest do
+     src
+     |> String.replace(~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+~?[sS]?"""(?:.|\n)*?"""/, "")
+     |> String.replace(~r/`[^`\n]*`/, "")
+-    |> strip_comments()
++    |> String.replace(~r/(?m)(?<!#)#(?!\{).*$/, "")
+   end
+ 
+   @doc false

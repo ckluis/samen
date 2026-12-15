@@ -42,21 +42,16 @@ defmodule Samen.Web.Support.Live do
       <:switcher>
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
-      <:search>
+      <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
         <.search_box org_id={@org_id} placeholder="Search tickets, agents…" />
       </:search>
 
-      <.module_nav org_id={@org_id} active={@active}>
+      <.module_nav mount={@mount} org_id={@org_id} active={@active}>
         <:extra><.host_nav_extra mount={@mount} org_id={@org_id} /></:extra>
       </.module_nav>
 
       <:footer>
-        <div class="foot">
-          <div class="av" style="background:#FEF3C7;color:#92400E">{Mount.label(@mount, :user_initials, "S")}</div>
-          <div class="m">
-            <b>{Mount.label(@mount, :user_name, "Signed in")}</b><span>{Mount.label(@mount, :user_role, "member")}</span>
-          </div>
-        </div>
+        <.account_footer mount={@mount} org_id={@org_id} av_style="background:#FEF3C7;color:#92400E" initials="S" />
       </:footer>
     </.sidebar>
     """

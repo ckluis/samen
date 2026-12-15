@@ -1,0 +1,20 @@
+# SABOTAGE: the home page lists no module although the router serves them, so a person cannot reach the 
+#   product from it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/no_dead_links_test.exs
+# MUST_FAIL: names no page that is not mounted and has no search box
+diff --git a/samen_web/lib/samen/web/home/home_live.ex b/samen_web/lib/samen/web/home/home_live.ex
+index c6d29a83..aac025ff 100644
+--- a/samen_web/lib/samen/web/home/home_live.ex
++++ b/samen_web/lib/samen/web/home/home_live.ex
+@@ -203,7 +203,7 @@ defmodule Samen.Web.Home.HomeLive do
+                 <dd id="home-role" style="display:inline;margin:0 0 0 6px;font-weight:600">{@role}</dd>
+               </div>
+             </dl>
+-            <nav :if={surface_links(@samen_mount, @org_id) != []} id="home-modules" aria-label="Your workspace" style="margin-top:18px">
++            <nav :if={false and surface_links(@samen_mount, @org_id) != []} id="home-modules" aria-label="Your workspace" style="margin-top:18px">
+               <p style="margin:0 0 6px;color:var(--muted);font-size:13px">Go to</p>
+               <a :for={{label, href} <- surface_links(@samen_mount, @org_id)} href={href} style="display:inline-block;margin:0 12px 6px 0">{label}</a>
+             </nav>

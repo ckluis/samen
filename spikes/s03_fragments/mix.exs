@@ -28,10 +28,10 @@ defmodule S03Fragments.MixProject do
 
   defp deps do
     [
-      {:ash, "== 3.40.1"},
+      {:ash, "== 3.42.1"},
       {:ash_postgres, "== 2.15.2"},
       {:spark, "== 2.7.6"},
-      {:ecto_sql, "== 3.14.0"},
+      {:ecto_sql, "== 3.15.0"},
       {:postgrex, "== 0.22.4"},
       {:stream_data, "== 1.3.0"}
     ]

@@ -1,0 +1,18 @@
+# SABOTAGE: the Sign out form carries no CSRF token, so a protected host refuses every sign-out
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_footer_test.exs
+# MUST_FAIL: is on every module page that has a sidebar
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 54d7f301..852aecfa 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -415,7 +415,6 @@ defmodule Samen.UI.Nav do
+ 
+     ~H"""
+     <form :if={account_signed_in?(@mount) and @action} id={@id} class="sign-out" method="post" action={@action} style="margin:0">
+-      <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+       <button type="submit" class="btn" style="width:100%">Sign out</button>
+     </form>
+     """

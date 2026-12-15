@@ -12,15 +12,15 @@
 # TEST_FILES: test/samen/ui/components_test.exs
 # MUST_FAIL: renders ONLY the mounted surfaces and omits dead-link groups (X1)
 diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
-index f51ca98..2e6691a 100644
+index 54d7f301..64965c80 100644
 --- a/samen_web/lib/samen/ui/nav.ex
 +++ b/samen_web/lib/samen/ui/nav.ex
-@@ -293,7 +293,7 @@ defmodule Samen.UI.Nav do
-   # and every pre-existing caller) renders everything unchanged; a LIST renders only its
-   # members. Correct for ANY subset with no per-app fork.
-   defp surface_mounted?(:all, _surface), do: true
--  defp surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces
-+  defp surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces or true
+@@ -339,7 +339,7 @@ defmodule Samen.UI.Nav do
+   """
+   @spec surface_mounted?(:all | [atom()], atom()) :: boolean()
+   def surface_mounted?(:all, _surface), do: true
+-  def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces
++  def surface_mounted?(surfaces, surface) when is_list(surfaces), do: surface in surfaces or true
  
-   # ---------------------------------------------------------------------------
-   # Host nav extra (PP-10) — data-driven vertical nav, rendered identically from
+   @router_label :__router__
+ 

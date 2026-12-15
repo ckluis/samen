@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the HomeLive menu URL-encodes the org id once
 diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
-index 29f2ab99..0973cc21 100644
+index b809390a..eeaa1a70 100644
 --- a/samen_core/priv/templates/home_live_ex.eex
 +++ b/samen_core/priv/templates/home_live_ex.eex
-@@ -23,7 +23,7 @@ defmodule <%= module %>Web.HomeLive do
+@@ -29,7 +29,7 @@ defmodule <%= module %>Web.HomeLive do
+     # `org_id` is the organisation the person is signed in for (`?org=` only selects among their own): the value the footer's
+     # account hook resolves with and the footer compares. `org_q` is the same value URL-encoded once, for the nav hrefs.
+     org_id = Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)
+-    {:ok, assign(socket, org_id: org_id, org_q: URI.encode_www_form(org_id || ""))}
++    {:ok, assign(socket, org_id: org_id, org_q: URI.encode_www_form(to_string(params["org"])))}
    end
- 
-   # Only a text `org` counts: `?org[a]=b` (a map) is treated as absent.
--  defp org_param(%{"org" => org}) when is_binary(org), do: org
-+  defp org_param(%{"org" => org}), do: to_string(org)
-   defp org_param(_params), do: ""
  
    @impl Phoenix.LiveView

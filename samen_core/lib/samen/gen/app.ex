@@ -756,6 +756,9 @@ defmodule Samen.Gen.App do
     base = %{
       "module" => s.module,
       "otp_app" => to_string(s.otp_app),
+      # the module name Mix looks a task up by: `mix <otp_app>.x` is `Mix.Tasks.<Macro.camelize(otp_app)>.X`, which is
+      # not the app's module when that has capitals inside (`GenflagEA` is `genflag_ea`, so `GenflagEa`)
+      "task_module" => Macro.camelize(to_string(s.otp_app)),
       "samen_core_path" => samen_core_rel_path(s),
       "prefix" => s.prefix,
       "abbrev" => s.abbrev,
@@ -841,8 +844,7 @@ defmodule Samen.Gen.App do
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
       "menu_route" => menu_route_binding(s),
-      "menu_nav_items" => menu_nav_items_binding(s),
-      "home_surfaces" => home_surfaces_binding(s)
+      "menu_nav_items" => menu_nav_items_binding(s)
     }
   end
 
@@ -913,7 +915,8 @@ defmodule Samen.Gen.App do
       "    samen_settings_routes(:settings, #{mod}.Operator,\n" <>
         "      repo: #{mod}.Repo,\n" <>
         "      labels: @current_org_labels,\n" <>
-        "      spine_totp: true\n" <>
+        "      spine_totp: true,\n" <>
+        "      spine_sessions: true\n" <>
         "    )"
 
   defp chat_prerequisite_comment(mod) do
@@ -945,29 +948,16 @@ defmodule Samen.Gen.App do
   end
 
   defp nav_item_line(:files),
-    do: ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
 
   defp nav_item_line(:search),
-    do: ~s(                <.nav_item label="Search" href={"/search?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="Search" href={"/search?org=\#{@org_q}"} />)
 
   defp nav_item_line(:csv),
-    do: ~s(                <.nav_item label="CSV import" href={"/csv/import/record?org=\#{@org_id}"} />)
+    do: ~s(                <.nav_item label="CSV import" href={"/csv/import/record?org=\#{@org_q}"} />)
 
   defp nav_item_line(:settings),
-    do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_id}"} />)
-
-  # The `<%= home_surfaces %>` seam (X1 / ADR-045 §4.1): the LIST of inherited `module_nav/1`
-  # groups this app's router ACTUALLY mounts, passed as `surfaces={...}` so the framework nav
-  # renders ONLY mounted groups and never a dead link (NoRouteError on the first click). The
-  # generated router (see `router_ex_api.eex`) mounts `samen_module_routes(:billing, …)` and
-  # `samen_notifications_routes(…)` UNCONDITIONALLY → `:billing` + `:inbox` are always present;
-  # it never mounts CRM/Support/Marketing/Automation. `--modules settings` adds the `:settings`
-  # workspace item (files/search/csv are the `:extra` "Product" group, not `module_nav` groups).
-  # Kept in lockstep with the router mounts above so both derive from the same `s.modules`.
-  defp home_surfaces_binding(%__MODULE__{modules: mods}) do
-    surfaces = [:inbox, :billing] ++ if :settings in mods, do: [:settings], else: []
-    "[" <> Enum.map_join(surfaces, ", ", &inspect/1) <> "]"
-  end
+    do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_q}"} />)
 
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the

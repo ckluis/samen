@@ -102,6 +102,9 @@ defmodule Samen.Web.AI.CrmLive do
       <:sidebar>
         <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
           <.ai_sidebar_nav active={:crm} base={ai_base(@samen_mount)} />
+          <:footer>
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+          </:footer>
         </.sidebar>
       </:sidebar>
 

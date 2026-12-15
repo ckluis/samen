@@ -31,6 +31,7 @@ steps, in order:
 - **B8** Deployed apps: verify the database certificate — The person sets `DATABASE_SSL_CACERTFILE` (or `DATABASE_SSL_VERIFY`) in the production environment; the agent changes `config/runtime.exs`.
 - **B10** One instance per database — The person runs one instance per database on the deployment (on Fly, `fly deploy --ha=false` and `fly scale count 1`); the agent removes `dns_cluster` and `libcluster` from the source.
 - **B15** An identity provider's unverified email holds no address — The person decides which identity provider is a directory the operator controls, whose addresses are the operator's own; the agent sets `trust_email: true` on that provider's entry in the app's OIDC config and wires the three resources named below where the app builds its own confirm or reset options.
+- **B19** An account without a mail service, and a demo account — The agent adds the three mix tasks and the `setup` alias to the app; the person runs the commands on the deployment (creating an account, setting a password) and, for a deployment that sends no mail, sets `config :samen_core, :mail_declared_none, true`.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -72,7 +73,7 @@ old one. (Observed in the upgrade test.)
 ### A2. Check the toolchain and dependency pins
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
-pins are Ash `3.40.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.40.1` since step A6); samen's own `mix.exs` files declare them, so a
+pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.42.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
@@ -126,9 +127,9 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-Set Ash to `{:ash, "== 3.40.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
+Set Ash to `{:ash, "== 3.42.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
-`{:phoenix_live_view, "~> 1.0 and >= 1.2.16"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
+`{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
 floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
@@ -146,17 +147,17 @@ headless app (no web layer) locks fewer packages than a web or API app, so the c
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.40.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.0, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.18, `phoenix_html` 4.4.0,
-`phoenix_live_view` 1.2.16, `assent` 0.3.2, `bandit` 1.15.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
+itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
+`phoenix_live_view` 1.2.17, `assent` 0.3.2, `bandit` 1.16.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
 Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
 
-Why: Ash below 3.40.1 (EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
+Why: Ash below 3.42.1 (EEF-CVE-2026-137151, EEF-CVE-2026-141257, EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
 EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-118894), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
 (EEF-CVE-2026-140436), `db_connection` below 2.10.3
 (EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.18 (EEF-CVE-2026-129344,
-EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.16 (EEF-CVE-2026-126334, EEF-CVE-2026-144442),
+EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.17 (EEF-CVE-2026-147458, EEF-CVE-2026-126334, EEF-CVE-2026-144442),
 `assent` below 0.3.2 (EEF-CVE-2026-117656), `bandit` below 1.14.1 (EEF-CVE-2026-116078), `decimal` below 3.2.1 (EEF-CVE-2026-137152),
 `hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
 EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018, EEF-CVE-2026-140329, EEF-CVE-2026-134902) have published advisories.
@@ -642,6 +643,50 @@ Find it: `rg -n 'providers:|signup:|trust_email|link_or_provision|Confirm.consum
 Why: an address belongs to an account only when the provider confirmed it, so a provider's claim never holds an address its owner has not proved, and what was attached to an account while its address was unproved ends when the mailbox is proved.
 If skipped: a directory provider that omits `email_verified` signs nobody up and links nobody, and the person is shown the unverified-email message on the login page; `signup:` and `trust_email:` are on only for the boolean `true`, so a string such as `"true"` read from an environment variable leaves them off (convert it in config); a call that proves an address without the resources of (c) answers `{:error, :identity_mods_missing}`.
 (CHANGELOG: "Changed: an identity provider's unverified email holds no address")
+
+### B17. The framework's signed-in pages show who is signed in and can sign out; navigation links only pages the router serves
+
+**Not an operator step.** The agent edits the app's own sidebars, if it has any; nothing is done on the running deployment.
+
+The footer of the framework's sidebars (CRM, billing, support, marketing, notifications, files, work, flags, automation, settings, search, csv import, AI, chat, analytics) is now `Samen.UI.account_footer/1`: the signed-in person's name, role and
+organisation, and a Sign out button that is a `POST` form with the CSRF token, posted to the sign-out route your router declares. The home page and the setup wizard carry the same form. Navigation asks the page's router which surfaces it serves
+(`Samen.UI.mounted_surfaces/1`) and the search box shows only when `/search` is routed. **Framework pages get all of this from the dependency, with nothing to change in your app**: no `@current_org_labels` entry, no router line. The operator console is not covered
+(its chip stays until the operator sign-in unit).
+
+What the app itself does:
+
+- If a sidebar of your own has a user chip in its `:footer` slot (`user_initials`, `user_name`, `user_role` labels), replace it with `<.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />` (`av_style` keeps your avatar colours). Your sidebar's `module_nav` call gets the
+  router's answer with `mount={@samen_mount}`, and a `<:search>` slot takes `:if={surface_mounted?(mounted_surfaces(@samen_mount), :search)}`. Pass `@samen_mount`, not a mount you build yourself: only the mount `Samen.Web.Live.assign_mount/2` assigned carries the page's router and the resolved account, and a mount without them shows no groups, no search box and no sign-out form.
+- A router that still passes the removed `surfaces:` or `logout_path:` labels in `@current_org_labels` compiles and runs: the labels are ignored (the navigation and the sign-out path come from the router; tested). Delete them.
+- If the app mounts `samen_settings_routes(..., spine_totp: true)` through the identity spine, add `spine_sessions: true` beside it: without it the Security page's sessions section says sessions are managed by an identity provider, which is not true for an app that signs
+  people in through the spine.
+- Tests that render a sidebar by hand and expect the old chip text now see the person's name from the `User` row, or "Signed in" for a person who has no name on record (an invited teammate), or for a render with no resolved account.
+
+What changes for people: the footer shows who is signed in; sign-out ends the session at once (the old cookie is refused) and a `GET /logout` still changes nothing; `/home` lists the modules the router serves.
+
+Find it: `rg -n 'user_initials|<:footer>|module_nav|spine_totp|search_box' lib test`
+
+Why: a person who is signed in can see who and where, and leave; and a sidebar never offers a link that ends in a 404.
+If skipped: the framework pages still get the footer and the router-derived navigation from the dependency. What the app loses is limited to its OWN sidebars: they keep a static chip and no Sign out button, and a `module_nav` call that passes no `surfaces` still renders every group, including pages the router never mounted. The Security page's sessions section keeps the identity-provider text until `spine_sessions: true` is added.
+(CHANGELOG: "Added: the framework's signed-in pages show who is signed in and can sign out; navigation links only pages the router serves")
+
+### B19. An account without a mail service, and a demo account
+
+**Operator part.** The agent adds the three mix tasks and the `setup` alias to the app; the person runs the commands on the deployment (creating an account, setting a password) and, for a deployment that sends no mail, sets `config :samen_core, :mail_declared_none, true`.
+
+The kernel has one function that makes an account that is ready to sign in with no mail and no code (`Samen.Identity.AccountCreate`), and commands over it and over the reset path's own password change. An upgraded app gets them by adding what a freshly generated app has:
+
+1. `lib/mix/tasks/<app>.account.create.ex`, `lib/mix/tasks/<app>.account.password.ex` and `lib/mix/tasks/<app>.demo.account.ex`: copy them from a freshly generated app (step A5; recommended), or from the golden files in `samen_core/test/fixtures/templates_golden/web/lib/mix/tasks/` with `Acme` replaced by the task module name and `acme` by `<app>`. The task module is `Mix.Tasks.<Macro.camelize of the otp_app>` (not the app module): for the app module `GenflagEA` with otp_app `genflag_ea` it is `Mix.Tasks.GenflagEa`, and `mix genflag_ea.demo.account` finds nothing under `Mix.Tasks.GenflagEA`. Each runs `Mix.Task.run("app.config")` and `Samen.Identity.AccountBoot.start!/3` (the repo and the key store only; the application's supervision tree, endpoint and job queues are not started; it refuses where the server's boot would refuse) and calls `Samen.Identity.AccountCommand` with the identity resources of the app's `<App>.Operator` mount.
+2. In `mix.exs`, the `aliases/0` function: `setup: ["ecto.create", "ecto.migrate", "<app>.demo.account --setup"]`. If the app already has a `setup` alias, add `"<app>.demo.account --setup"` as the last element of its list (after the migration step), and keep the elements it has. `--setup` makes the demo command act in development only, so `mix setup` run in production or test creates nothing.
+3. The pages: the sign-up and "forgot password" pages, the code page and the resend requests read `config :samen_core, :mail_declared_none` (default `false`). A deployment that sets it to `true` gets the sentence "This deployment sends no mail, so accounts and passwords are set by the administrator." on both pages, no form and no "send a new link or code" action, and `POST /signup`, `POST /reset`, `POST /verify/resend` and `POST /verify/code/resend` that create, mint and send nothing. Nothing changes while the flag is false. Invitations are not covered.
+
+What the person runs, from the app's checkout (add `MIX_ENV=prod` and the production environment on a deployment). `mix <app>.account.create <email> [--name NAME] [--org ORG_NAME] [--password-stdin]` makes an owner account and prints a generated password once; with `--password-stdin` the password is the first line of standard input: pipe it in (there is no prompt). `mix <app>.account.password <email> [--password-stdin]` sets a new password for an existing account and signs every session of it out; a page that is open stays connected until it next loads. `mix <app>.demo.account` makes `demo@example.com` with a generated password; `--new-password` sets a new one. The release holds no account command. Make accounts with the mix tasks from the app's checkout, with the same production variables and the same key directory the server uses. The tasks read `config/runtime.exs`: on a `--deploy` app they need the key store of Operator TODO 1 in place first. On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
+
+Find it: `rg -n 'defp aliases' -A8 mix.exs`
+
+Why: without a mail service nobody can receive the sign-up code, so a person testing the software could not sign in at all.
+If skipped: `mix setup` does not create the demo account, and a deployment that sends no mail has no way to make an account or set a password.
+(CHANGELOG: "Added: an account without a mail service, and a demo account")
 
 ## C. Generators and migrations
 
@@ -1638,6 +1683,9 @@ The key-scopes backfill (C7) was run on planted keys: empty scopes became read a
 already had scopes was left alone, and a key with no minter role stayed empty.
 
 **Not run by the upgrade test:** B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
+B17 (the account footer, Sign out and router-derived navigation) comes from the build, not from the upgrade test: the `samen_web` tests (`account_footer_test.exs`, `no_dead_links_test.exs`) over a real router with the CSRF pipeline, the generator's golden files, and the flagship probe's signed-in journey on a freshly generated app (the Sign out form on the landing and the wizard, a `POST` without the token refused with 403, the old cookie refused afterwards, the crawl of the owner and the teammate from `/home`). The `Find it:` command of B17 was run on the rendered files of a generated web and API app with `--modules` (the generator's golden files). An app with its own sidebars was not run.
+
+B19 (an account without a mail service, and a demo account) comes from the build, not from the upgrade test: the kernel, command, controller and page tests in `samen_web`, the source-scan and boot tests in `samen_core`, the generator's golden files, and the flagship probe on a freshly generated app. The probe runs the literal `mix setup` in development against its own scratch database (the printed email and password sign in over HTTP with no code step; a second `mix setup` prints no password), the generated tasks `account.create` and `account.password` (generated password, standard input, refusals with exit code 1), and the same tasks under `MIX_ENV=prod` on the generated non-deploy app against the probe's production database and its file-backed key directory. What did not run: the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B19 was run on a rendered `mix.exs` of the generated web and API app (the generator's golden file).
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.

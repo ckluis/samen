@@ -116,12 +116,13 @@ only the thin authored surface — the same shape as `pawchart`.
 
 ```bash
 mix deps.get
-MIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate
+mix setup
 MIX_ENV=dev mix harbor.seed
 mix phx.server
 ```
 
-`mix harbor.seed` prints the seeded dev tenant's org id — the seeded 🔒 secrets are at
+`mix setup` creates and migrates the development database and creates the demo account, printing `demo@example.com` and
+a generated password: sign in at `/login` with them, with no mail and no code. `mix harbor.seed` prints the seeded dev tenant's org id — the seeded 🔒 secrets are at
 rest as `vt_*` vault tokens, never plaintext (the gate's `seeds_vault_test` proves it).
 Open `http://localhost:4050`:
 

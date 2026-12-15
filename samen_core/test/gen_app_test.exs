@@ -83,6 +83,14 @@ defmodule Samen.Gen.AppTest do
     "lib/<%= otp_app %>_web/error_html.ex"
   ]
 
+  # An account without mail: the create-account command and the demo account (`mix setup` in development), emitted
+  # right after the web emissions.
+  @account_paths [
+    "lib/mix/tasks/<%= otp_app %>.account.create.ex",
+    "lib/mix/tasks/<%= otp_app %>.account.password.ex",
+    "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
+  ]
+
   # WS-D D3 (AC-G4-2): the api-only emissions. The PageLimitClamp is deliberately ABSENT
   # from this list — it is the canonical Samen.Web.Api.PageLimitClamp, inherited from the
   # samen_web dep, never re-emitted (design §3 drift guard).
@@ -476,7 +484,7 @@ defmodule Samen.Gen.AppTest do
 
     test "web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, false), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths
     end
 
     test "headless templates carry NO web dependency (byte-level red path)" do
@@ -504,7 +512,7 @@ defmodule Samen.Gen.AppTest do
       mix_exs = rendered["mix.exs"]
       assert mix_exs =~ ~s({:samen_web, path:)
       assert mix_exs =~ ~s({:phoenix, "~> 1.7 and >= 1.8.18"})
-      assert mix_exs =~ ~s({:phoenix_live_view, "~> 1.0 and >= 1.2.16"})
+      assert mix_exs =~ ~s({:phoenix_live_view, "~> 1.0 and >= 1.2.17"})
       assert mix_exs =~ ~s({:phoenix_html, "~> 4.1 and >= 4.4.0"})
       assert mix_exs =~ ~s({:bandit, "~> 1.14 and >= 1.14.1"})
       assert mix_exs =~ ~s({:phoenix_pubsub, "~> 2.1"})
@@ -647,7 +655,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full file set = headless + web + the 5 api + the 3 seed emissions, in order (AC-G4-2/4)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths
 
       # files/1 with web on defaults api on (the ADR-022 default pairing).
       assert Samen.Gen.Templates.files(true) == Samen.Gen.Templates.files(true, true)
@@ -892,6 +900,18 @@ defmodule Samen.Gen.AppTest do
   end
 
   # ------------------------------------------------------------------ WS-D D10: --deploy
+  describe "the account task modules are the ones Mix looks up" do
+    test "a module with capitals inside (GenflagEA) names its tasks Mix.Tasks.GenflagEa.*, the module Mix expects for `mix genflag_ea.demo.account`" do
+      b = Gen.bindings(spec(module: "GenflagEA"))
+      assert b["task_module"] == "GenflagEa"
+
+      for {path, template} <- Samen.Gen.Templates.files(true, true, false), String.contains?(path, "mix/tasks"), String.contains?(path, "account") do
+        rendered = Gen.render(template, b)
+        assert rendered =~ "defmodule Mix.Tasks.GenflagEa.", "#{path}: #{String.slice(rendered, 0, 60)}"
+      end
+    end
+  end
+
   describe "the deploy flag (WS-D D10, ADR-024 — opt-in, fail-honest)" do
     test "deploy? defaults OFF (opt-in — AC-G16 / ADR-024 §2.6)" do
       assert spec().deploy? == false
@@ -913,7 +933,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full deploy set = headless + web + api + seeds + the 5 deploy emissions, in order (AC-G16-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths ++
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths ++
                  @deploy_paths
 
       # files/2 never emits the deploy layer (default OFF) — it equals files/3 with deploy? false.
@@ -922,7 +942,7 @@ defmodule Samen.Gen.AppTest do
 
     test "deploy on a --no-api web app appends the deploy files onto the web-only base" do
       paths = Enum.map(Samen.Gen.Templates.files(true, false, true), &elem(&1, 0))
-      assert paths == @headless_paths ++ @web_only_paths ++ @deploy_paths
+      assert paths == @headless_paths ++ @web_only_paths ++ @account_paths ++ @deploy_paths
     end
 
     test "the default set (no --deploy) emits NONE of the deploy files (red path)" do
@@ -1134,6 +1154,8 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_csv_routes(:csv, Widgetco.Vertical, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_settings_routes(:settings, Widgetco.Operator,"
       assert router =~ "spine_totp: true"
+      # ...and the sessions section of that page is real (the identity spine's own sessions), not "managed by your provider"
+      assert router =~ "spine_sessions: true"
       # The Samen.UI menu LiveView is served at /menu (bare name — the scope aliases it); `/` stays the signed-out page.
       assert router =~ ~s{live("/menu", HomeLive)}
       refute router =~ ~s{live("/", HomeLive)}
@@ -1178,33 +1200,29 @@ defmodule Samen.Gen.AppTest do
       refute home =~ ~s{<.nav_item label="CSV import"}
     end
 
-    # X1 (ADR-045 §4.1) — the inherited `module_nav/1` is CONSTRAINED to the groups this
-    # router actually mounts (`surfaces={...}`), so a generated `--modules` subset app never
-    # renders a nav link to a route it never mounts (CRM/Support/Marketing/Automation) — the
-    # first-click `NoRouteError` class. The router mounts billing + notifications always, so
-    # `:inbox` + `:billing` are always present; `--modules settings` adds `:settings`.
-    test "the HomeLive menu URL-encodes the org id once, so every nav href carries it as one query value" do
+    # The menu's org id is the organisation the person is signed in for (`CurrentOrg.resolve/3`; `?org=` only selects among
+    # their own), URL-encoded once, so every nav href carries it as one query value.
+    test "the HomeLive menu URL-encodes the org id once, after resolving it through CurrentOrg" do
       home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))
 
-      assert home =~ ~s|org_id: URI.encode_www_form(org_param(params))|
-      assert home =~ ~s|defp org_param(%{"org" => org}) when is_binary(org), do: org|
+      assert home =~ "Samen.Web.CurrentOrg.resolve(socket.assigns.samen_mount, params, session)"
+      assert home =~ ~s{org_q: URI.encode_www_form(org_id || "")}
       refute home =~ ~s|assign(socket, org_id: params["org"])|
     end
 
-    test "the HomeLive menu constrains module_nav to the mounted surfaces (X1)" do
-      # settings selected → the workspace :settings item is mounted, so it is included.
-      with_settings = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search,settings")))
-      assert with_settings =~ "surfaces={[:inbox, :billing, :settings]}"
+    # X1 (ADR-045 §4.1), now by the router: the menu's inherited `module_nav/1` is constrained to what the page's own
+    # router serves (`Samen.UI.mounted_surfaces/1`), so a generated `--modules` subset app never renders a nav link to a route it
+    # never mounts, and the generator keeps no list of surfaces that could drift from the router.
+    test "the HomeLive menu asks its router which surfaces are mounted, and carries the account footer" do
+      for modules <- ["files,search,settings", "files,search"] do
+        home = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: modules)))
+        assert home =~ "<.module_nav mount={@samen_mount}"
+        assert home =~ "<.account_footer mount={@samen_mount}"
+        refute home =~ ~r/surfaces=\{\[/, "#{modules}: a literal surface list"
+      end
 
-      # settings NOT selected → only the always-mounted billing + notifications groups.
-      without_settings = Gen.render(Samen.Gen.Templates.home_live_ex(), Gen.bindings(spec(modules: "files,search")))
-      assert without_settings =~ "surfaces={[:inbox, :billing]}"
-
-      # The `home_surfaces` binding itself is the mounted-only list — never CRM/Support/etc.
-      assert Gen.bindings(spec(modules: "files,search,csv,settings"))["home_surfaces"] ==
-               "[:inbox, :billing, :settings]"
-
-      refute Gen.bindings(spec(modules: "files"))["home_surfaces"] =~ ~r/:crm|:support|:marketing|:automation/
+      refute Map.has_key?(Gen.bindings(spec(modules: "files")), "home_surfaces")
+      refute Map.has_key?(Gen.bindings(spec(modules: "files")), "mounted_surfaces")
     end
   end
 
