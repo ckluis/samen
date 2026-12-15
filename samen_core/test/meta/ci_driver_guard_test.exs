@@ -24,11 +24,37 @@ defmodule Samen.Meta.CiDriverGuard do
          SAMEN_CI_TEST_HOLD_LAUNCH SAMEN_CI_TEST_HOLD_KIND SAMEN_CI_TEST_HOLD_LIMIT_S)
          |> Enum.map(&{&1, nil})
 
+  # The case's output goes to a log file, not a pipe held by this process: when ExUnit kills the test at its timeout (the
+  # case hung, or the machine is too busy) the `on_exit` below still prints what the case had said so far and stops it. A
+  # timeout used to leave no output at all, so nobody could say which command was slow.
   def run_case!(name) do
-    {out, rc} = System.cmd("bash", [@script, name], stderr_to_stdout: true, env: @scrub)
+    log = Path.join(System.tmp_dir!(), "samen_ci_case_#{name}_#{System.unique_integer([:positive])}.log")
+    pidfile = log <> ".pid"
+    ExUnit.Callbacks.on_exit(fn -> report_unfinished(name, log, pidfile) end)
+
+    {_, rc} =
+      System.cmd(
+        "bash",
+        ["-c", ~s(echo $$ > "$3"; exec bash "$0" "$1" > "$2" 2>&1), @script, name, log, pidfile],
+        env: @scrub
+      )
+
+    out = File.read!(log)
+    File.rm(log)
+    File.rm(pidfile)
 
     assert rc == 0 and out =~ "CASE #{name}: PASS",
            "scripts/ci_test.sh #{name} failed (exit #{rc}):\n#{out}"
+  end
+
+  # Reached with the log still there only when the test did not get to read it: it was killed (timeout) while the case ran.
+  defp report_unfinished(name, log, pidfile) do
+    if File.exists?(log) do
+      with {:ok, pid} <- File.read(pidfile), do: System.cmd("kill", [String.trim(pid)], stderr_to_stdout: true)
+      IO.puts("scripts/ci_test.sh #{name} did not finish; its output so far:\n" <> File.read!(log))
+      File.rm(log)
+      File.rm(pidfile)
+    end
   end
 end
 

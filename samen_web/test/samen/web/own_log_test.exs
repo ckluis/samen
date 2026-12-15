@@ -25,7 +25,7 @@ defmodule Samen.Web.OwnLogTest do
     {_result, log} =
       OwnLog.capture(fn ->
         send(other, :go)
-        assert_receive :foreign_logged
+        wait_for(:foreign_logged)
         Logger.error("own-line read=host_nav_extra")
       end)
 
@@ -45,10 +45,18 @@ defmodule Samen.Web.OwnLogTest do
     global =
       ExUnit.CaptureLog.capture_log(fn ->
         send(other2, :go)
-        assert_receive :foreign_logged_2
+        wait_for(:foreign_logged_2)
       end)
 
     assert global =~ "foreign-process-line-2"
+  end
+
+  # Wait for the event itself (the foreign process has logged), not for a wall-clock window: under load the process can
+  # be scheduled late, and a bound shorter than that turned "not yet" into a failure. ExUnit's test timeout still bounds it.
+  defp wait_for(message) do
+    receive do
+      ^message -> :ok
+    end
   end
 
   # This caller's own capture handlers. Other async tests add and remove their handlers at any time, so the global

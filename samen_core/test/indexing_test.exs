@@ -743,6 +743,8 @@ defmodule Samen.IndexingTest do
   end
 
   describe "an in-progress concurrent build is not dropped as 'invalid' (WP12)" do
+    @gate 7_770_001
+
     setup do
       Samen.TestSandbox.auto!(@repo)
 
@@ -751,9 +753,11 @@ defmodule Samen.IndexingTest do
             "DROP FUNCTION IF EXISTS ix_slow_fn(int)",
             "CREATE TABLE ix_slow (id int)",
             "INSERT INTO ix_slow SELECT generate_series(1, 60)",
-            # an IMMUTABLE lie, so a concurrent build over it takes seconds: a genuinely in-flight build
+            # an IMMUTABLE lie, so a concurrent build over it is genuinely in flight for as long as the test holds the
+            # gate: every row waits for the shared advisory lock `@gate`, which the test holds exclusively (a held
+            # lock, not a sleep: a sleep's window ends on the clock, and a starved observer then never sees the build)
             "CREATE FUNCTION ix_slow_fn(i int) RETURNS int LANGUAGE sql IMMUTABLE AS " <>
-              "'SELECT pg_sleep(0.03); SELECT i'"
+              "'SELECT pg_advisory_lock_shared(#{@gate}); SELECT pg_advisory_unlock_shared(#{@gate}); SELECT i'"
           ],
           do: @repo.query!(sql)
 
@@ -782,42 +786,92 @@ defmodule Samen.IndexingTest do
       progress == 1 and invalid_rows == 1
     end
 
-    defp wait_for_build(deadline \\ 100) do
+    defp session, do: elem(Postgrex.start_link(Keyword.take(@repo.config(), [:hostname, :port, :username, :password, :database, :socket_dir, :socket])), 1)
+
+    # A session that holds the gate: every build over `ix_slow_fn` stops at its first row until `open_gate/1`.
+    defp close_gate do
+      gate = session()
+      Postgrex.query!(gate, "SELECT pg_advisory_lock($1)", [@gate])
+      gate
+    end
+
+    defp open_gate(gate), do: Postgrex.query!(gate, "SELECT pg_advisory_unlock($1)", [@gate])
+
+    # Waits for the STATE (the build reported in progress with its INVALID index committed), never for a time. The gate
+    # keeps that state until the test opens it, so it cannot pass between two polls; a build that ENDED without being seen
+    # (it failed, or the gate was not held) is the failure, named by its result.
+    defp wait_for_build(builder) do
       cond do
         build_in_flight?() ->
           :ok
 
-        deadline > 0 ->
-          Process.sleep(50)
-          wait_for_build(deadline - 1)
+        (ended = Task.yield(builder, 0)) != nil ->
+          flunk("the second session's CREATE INDEX CONCURRENTLY ended before it was seen in progress: #{inspect(ended)}")
 
         true ->
-          flunk("the second session's CREATE INDEX CONCURRENTLY never showed up as an INVALID index in progress")
+          Process.sleep(20)
+          wait_for_build(builder)
       end
     end
 
     test "a second migrator waits for the build and leaves the finished index in place" do
       {:ok, other} = Postgrex.start_link(Keyword.take(@repo.config(), [:hostname, :port, :username, :password, :database, :socket_dir, :socket]))
+      gate = close_gate()
 
       builder =
         Task.async(fn ->
           Postgrex.query!(other, "CREATE INDEX CONCURRENTLY ix_slow_idx ON ix_slow (ix_slow_fn(id))", [], timeout: 60_000)
         end)
 
-      wait_for_build()
-      # mid-build: the name exists and is INVALID — exactly what the old helper dropped
-      assert [[false, oid, _]] = slow_index_state()
+      try do
+        wait_for_build(builder)
+        # mid-build: the name exists and is INVALID — exactly what the old helper dropped
+        assert [[false, oid, _]] = slow_index_state()
 
-      assert [_] =
-               Ecto.Migrator.run(@repo, [{29_990_101_000_020, Samen.IndexingTest.DropOnlyMigration}], :up,
-                 all: true,
-                 log: false,
-                 migration_lock: false
-               )
+        {:ok, sup} = Task.Supervisor.start_link()
 
-      # the build was not killed, and its index (same relation) is the finished, VALID one
-      assert %Postgrex.Result{} = Task.await(builder, 60_000)
-      assert [[true, ^oid, _]] = slow_index_state()
+        migrator =
+          Task.Supervisor.async_nolink(sup, fn ->
+            Ecto.Migrator.run(@repo, [{29_990_101_000_020, Samen.IndexingTest.DropOnlyMigration}], :up,
+              all: true,
+              log: false,
+              migration_lock: false
+            )
+          end)
+
+        # The migrator WAITS for the build: observed as state (a session blocked asking for a lock on the table while the
+        # build holds it), not as a time. It has not returned, and the index is still the build's own INVALID one.
+        wait_for_blocked_lock_request(migrator)
+        assert Task.yield(migrator, 0) == nil
+        assert [[false, ^oid, _]] = slow_index_state()
+
+        open_gate(gate)
+
+        assert {:ok, [_]} = Task.yield(migrator, 60_000)
+        # the build was not killed, and its index (same relation) is the finished, VALID one
+        assert %Postgrex.Result{} = Task.await(builder, 60_000)
+        assert [[true, ^oid, _]] = slow_index_state()
+      after
+        # the gate is the build's only way out: open it on every path, then let the build end
+        open_gate(gate)
+        if Process.alive?(builder.pid), do: Task.yield(builder, 30_000) || Task.shutdown(builder, :brutal_kill)
+        GenServer.stop(gate)
+        GenServer.stop(other)
+      end
+    end
+
+    defp blocked_lock_requests do
+      @repo.query!("SELECT count(*) FROM pg_locks WHERE relation = 'ix_slow'::regclass AND NOT granted").rows
+    end
+
+    defp wait_for_blocked_lock_request(task) do
+      cond do
+        blocked_lock_requests() != [[0]] -> :ok
+        (ended = Task.yield(task, 0)) != nil -> flunk("the migrator returned without waiting for the build: #{inspect(ended)}")
+        true ->
+          Process.sleep(20)
+          wait_for_blocked_lock_request(task)
+      end
     end
 
     # Deterministic stall of the build's first transaction: another session holds an UNCOMMITTED relation
@@ -827,6 +881,7 @@ defmodule Samen.IndexingTest do
       cfg = Keyword.take(@repo.config(), [:hostname, :port, :username, :password, :database, :socket_dir, :socket])
       {:ok, holder} = Postgrex.start_link(cfg)
       {:ok, other} = Postgrex.start_link(cfg)
+      gate = close_gate()
       Postgrex.query!(holder, "BEGIN", [])
       Postgrex.query!(holder, "CREATE TABLE ix_slow_idx (x int)", [])
 
@@ -858,18 +913,21 @@ defmodule Samen.IndexingTest do
         refute build_in_flight?()
 
         Postgrex.query!(holder, "ROLLBACK", [])
-        assert :ok = wait_for_build()
+        assert :ok = wait_for_build(builder)
         assert [[false, _, _]] = slow_index_state()
         assert build_in_flight?()
+        open_gate(gate)
         assert %Postgrex.Result{} = Task.await(builder, 60_000)
         assert [[true, _, _]] = slow_index_state()
         refute build_in_flight?()
       after
         # explicit on every path: free the held relation name, let (or make) the build end, close both sessions
         Postgrex.query(holder, "ROLLBACK", [])
+        open_gate(gate)
         if Process.alive?(builder.pid), do: Task.yield(builder, 30_000) || Task.shutdown(builder, :brutal_kill)
         GenServer.stop(holder)
         GenServer.stop(other)
+        GenServer.stop(gate)
       end
     end
 

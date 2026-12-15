@@ -1,0 +1,20 @@
+# SABOTAGE: The operator keyset walk ignores its page-size seam, so the paging test reads one 
+#   production-size page and proves nothing
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_reads_past_the_page_test.exs
+# MUST_FAIL: the walk reads in pages of the configured size
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index e79c2bcc..018c315b 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Web.Operator.Reads do
+ 
+   # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
+   # seeding 200+ tenants (tens of thousands of sequential database round trips, each one slow on a busy machine).
+-  defp walk_page, do: walk_page_size(Application.get_env(:samen_web, :operator_walk_page))
++  defp walk_page, do: @walk_page
+ 
+   @doc false
+   # Setting `config :samen_web, :operator_walk_page, n` (a positive integer) sets the page size of the operator joins' keyset

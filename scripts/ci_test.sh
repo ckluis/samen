@@ -2404,8 +2404,15 @@ case_MUTRATE() {
   local RT="$T/mr.rates"
   printf 'samen_core/lib/samen/vault.ex\t49\tPR #177 run: 679.4 s for 14 mutants on Actions = 48.5 s each\n' > "$RT.ok"
   printf 'samen_core/lib/samen/vault_renamed.ex\t49\tPR #177 run: 679.4 s for 14 mutants on Actions = 48.5 s each\n' > "$RT.bad"
-  ( cd "$ROOT" && bash scripts/mutation_lint.sh --rates "$RT.ok" > "$T/mr9a" 2>&1 ); eq "$?" 0 "MUTRATE: positive control — the real lint passes a rate naming a real target"
-  ( cd "$ROOT" && bash scripts/mutation_lint.sh --rates "$RT.bad" > "$T/mr9b" 2>&1 ); eq "$?" 1 "MUTRATE: a rate for a file that is not a mutation target FAILS the lint"
+  # `--rates-only`: the full lint starts one BEAM per watch-list target (~12 s of CPU each time, and this case ran it twice:
+  # minutes on a loaded machine); the rates check needs only the targets file's rows. The lint's other checks have their own
+  # case (MUTLINT). A failing run prints what the lint said.
+  ( cd "$ROOT" && bash scripts/mutation_lint.sh --rates-only --rates "$RT.ok" > "$T/mr9a" 2>&1 ); RC=$?
+  eq "$RC" 0 "MUTRATE: positive control — the real lint passes a rate naming a real target"
+  [[ "$RC" -eq 0 ]] || sed 's/^/      | /' "$T/mr9a" | tail -25
+  ( cd "$ROOT" && bash scripts/mutation_lint.sh --rates-only --rates "$RT.bad" > "$T/mr9b" 2>&1 ); RC=$?
+  eq "$RC" 1 "MUTRATE: a rate for a file that is not a mutation target FAILS the lint"
+  [[ "$RC" -eq 1 ]] || sed 's/^/      | /' "$T/mr9b" | tail -25
   has "$T/mr9b" 'rates: samen_core/lib/samen/vault_renamed.ex is not a row of the targets file' "MUTRATE: ... naming the row"
   # the committed table itself is lint-clean and its slow row is the measured one
   has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	49	PR #177' "MUTRATE: the committed table carries the vault.ex measurement"
