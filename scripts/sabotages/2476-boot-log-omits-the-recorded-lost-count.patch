@@ -1,0 +1,19 @@
+# SABOTAGE: the start-up log does not give the number of subject keys recorded lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the start-up check logs one line with the count
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index ccc7d36e..8b402485 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Schema.Status do
+   defp log_recorded_lost_keys(repo) do
+     case Samen.Vault.recorded_lost_count(repo) do
+       0 -> :ok
+-      n -> Logger.warning("[Samen.Kms] #{n} subject keys recorded lost")
++      n -> Logger.warning("[Samen.Kms] #{n} keys")
+     end
+   rescue
+     e ->

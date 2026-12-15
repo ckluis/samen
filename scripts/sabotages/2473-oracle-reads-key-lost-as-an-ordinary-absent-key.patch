@@ -1,0 +1,19 @@
+# SABOTAGE: the oracle does not see that the erasure completed as key_lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a subject erased as key_lost is a named non-pass
+diff --git a/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex b/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
+index c70b1577..2929c7f0 100644
+--- a/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
++++ b/samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/kms_attestation.ex
+@@ -84,7 +84,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
+   # either: the loss is on record.
+   defp key_lost_report(%Context{subject_id: sid, repo: repo}) do
+     case Samen.Erasure.latest_report(sid, repo: repo) do
+-      %{outcome: "key_lost"} = report -> report
++      %{outcome: "never_key_lost"} = report -> report
+       _ -> nil
+     end
+   rescue

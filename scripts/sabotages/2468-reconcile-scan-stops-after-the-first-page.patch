@@ -1,0 +1,19 @@
+# SABOTAGE: the scan reads one page only
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: reads the subjects in keyset pages and stops at the bound
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 3554b7ff..33b0e5d0 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -363,7 +363,7 @@ defmodule Samen.Kms.Reconcile do
+ 
+     cond do
+       halted? -> {acc |> Enum.reverse() |> Enum.take(max), true}
+-      length(ids) < page -> {Enum.reverse(acc), false}
++      length(ids) < page or page < 3 -> {Enum.reverse(acc), false}
+       true -> collect(repo, query, page, max, classify, List.last(ids), acc, n)
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: doctor does not show the number of subject keys recorded lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: mix samen.doctor --db has a row with the number
+diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
+index 342580a2..1d155508 100644
+--- a/samen_core/lib/mix/tasks/samen.doctor.ex
++++ b/samen_core/lib/mix/tasks/samen.doctor.ex
+@@ -146,7 +146,7 @@ defmodule Mix.Tasks.Samen.Doctor do
+   defp recorded_lost_rows(repo) do
+     case Samen.Vault.recorded_lost_count(repo) do
+       0 -> []
+-      n -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "#{n} subject keys recorded lost"}]
++      n -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "recorded lost: #{n}"}]
+     end
+   rescue
+     _ -> []

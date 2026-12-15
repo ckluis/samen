@@ -1,0 +1,19 @@
+# SABOTAGE: a key_lost row is read through whatever key the subject has now
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: reveal answers :key_lost without touching a key
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 9031add0..7fec89e2 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -469,7 +469,7 @@ defmodule Samen.Vault do
+ 
+   # A row recorded `key_lost` is never decrypted: whatever key the store holds for the subject now, it is not the key
+   # the row was written under. Before the DEK is touched, like the binds above.
+-  defp not_key_lost(%VaultRow{state: "key_lost"}), do: {:error, :key_lost}
++  defp not_key_lost(%VaultRow{state: "key_lost"}), do: :ok
+   defp not_key_lost(%VaultRow{}), do: :ok
+ 
+   # The ONLY call site of Crypto.decrypt/2 for a vault read. A second decrypt

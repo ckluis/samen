@@ -1,0 +1,19 @@
+# SABOTAGE: /readyz counts the vault on every probe
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/readiness_test.exs
+# MUST_FAIL: the count is cached for the advisory window
+diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
+index ab509921..7c89ee1b 100644
+--- a/samen_web/lib/samen/web/readiness.ex
++++ b/samen_web/lib/samen/web/readiness.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Web.Readiness do
+ 
+     count =
+       case :persistent_term.get(key, nil) do
+-        {read_at, count} when now_ms - read_at < @advisory_ttl_ms ->
++        {read_at, count} when now_ms - read_at < 0 ->
+           count
+ 
+         _expired_or_missing ->

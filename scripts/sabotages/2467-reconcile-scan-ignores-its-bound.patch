@@ -1,0 +1,19 @@
+# SABOTAGE: the scan never stops at its bound
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: reads the subjects in keyset pages and stops at the bound
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 3554b7ff..b8231771 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -355,7 +355,7 @@ defmodule Samen.Kms.Reconcile do
+     {acc, n, halted?} =
+       Enum.reduce_while(ids, {acc, n, false}, fn id, {acc, n, _} ->
+         case classify.(id) do
+-          {:keep, item} when n + 1 > max -> {:halt, {[item | acc], n + 1, true}}
++          {:keep, item} when n + 1 > max + 1_000_000 -> {:halt, {[item | acc], n + 1, true}}
+           {:keep, item} -> {:cont, {[item | acc], n + 1, false}}
+           :skip -> {:cont, {acc, n, false}}
+         end
