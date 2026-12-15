@@ -6,14 +6,14 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: SABNEW sabotage new refuses an unprovable patch
 diff --git a/scripts/sabotage_new.sh b/scripts/sabotage_new.sh
-index f3db529..58ab717 100755
+index eb93c902..016d1477 100755
 --- a/scripts/sabotage_new.sh
 +++ b/scripts/sabotage_new.sh
-@@ -97,7 +97,6 @@ cleanup() {
-   local rc=$?
+@@ -110,7 +110,6 @@ cleanup() {
+   local keep=0 f
    if [[ $DONE -eq 0 ]]; then
      [[ -n "$PATCH" ]] && rm -f "$PATCH"
 -    restore_snapshot
-   fi
-   rm -rf "$WORK"
-   return $rc
+     # the promise is byte-exact: check it, and never delete the only copy of the user's edit if it did not hold
+     if [[ $SNAPPED -eq 1 ]]; then
+       for f in "${FILES[@]}"; do
