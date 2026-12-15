@@ -24,6 +24,7 @@ defmodule Samen.Delivery.Chokepoint do
      per-worker `:adapter`/`:adapter_config` config (`opts[:fallback_adapter]` /
      `opts[:fallback_config]`) — preserving every existing test/host that wires
      `config :samen_core, Samen.Scopes.Marketing.SendWorker, adapter: ...` directly.
+     `:fallback_config` is provider configuration only; what THIS send carries is `:content` (below).
   2. **Decide** (`decide/3`, ADR-014 §3, unchanged semantics): no adapter (or an
      adapter whose `configured?/1` is false) in a non-`:test` env is `:blocked`
      (`{:error, :adapter_unconfigured}`) — NEVER a fake `{:ok, _}`. In `:test` a
@@ -37,7 +38,8 @@ defmodule Samen.Delivery.Chokepoint do
      configured" case, a check that exists but breaks must never silently let a
      send through. A suppressed recipient is refused BEFORE `deliver/2` is ever
      called — the adapter never sees a suppressed message.
-  4. **Deliver**: only now is `adapter.deliver(message, config)` called. The
+  4. **Deliver**: only now is `adapter.deliver(message, config)` called, with the content of this send
+     (`:content`, see `send/2`) merged onto the provider config whichever way it was resolved. The
      receipt (with `:provider_message_id` when the provider returns one, ADR-038
      §4.1) is returned to the caller, which persists it onto ITS OWN delivery
      record (each family owns its own persistence shape — marketing's `Send` row,
@@ -113,6 +115,10 @@ defmodule Samen.Delivery.Chokepoint do
 
     * `:fallback_adapter` / `:fallback_config` — the caller's legacy per-worker
       config (used only when `ProviderSelection` resolves nothing for this org)
+    * `:content` — what THIS send carries, a map with any of `:subject`, `:text_body`, `:html_body`,
+      `:action_link` and `:resolve_recipient` (an arity-1 function `message -> {:ok, address} | {:error, reason}`
+      the adapter calls). It is merged onto the provider config the send resolved, from `ProviderSelection` or the
+      legacy fallback alike, and wins over a key of the same name there; any other key is ignored.
     * `:env` — the active delivery env (`:test` enables the `LocalSink` fallback)
 
   ## Returns
@@ -123,9 +129,12 @@ defmodule Samen.Delivery.Chokepoint do
       `deliver/2` was NEVER called
     * `{:error, reason}` — the provider itself refused/failed
   """
+  @content_keys [:subject, :text_body, :html_body, :action_link, :resolve_recipient]
+
   @spec send(Message.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def send(%Message{} = message, opts \\ []) do
     env = Keyword.get(opts, :env, :prod)
+    content = opts |> Keyword.get(:content, %{}) |> Map.take(@content_keys)
     fallback_adapter = Keyword.get(opts, :fallback_adapter)
     fallback_config = Keyword.get(opts, :fallback_config, %{})
 
@@ -143,7 +152,7 @@ defmodule Samen.Delivery.Chokepoint do
         if suppressed?(message.org_id, message.to_subscriber_id) do
           {:error, :suppressed}
         else
-          adapter.deliver(message, config)
+          adapter.deliver(message, Map.merge(config, content))
         end
     end
   end

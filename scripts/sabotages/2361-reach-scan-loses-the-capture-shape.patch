@@ -1,0 +1,18 @@
+# SABOTAGE: The reach scan strips function captures before it looks, so a captured call goes unseen.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_create_reach_test.exs
+# MUST_FAIL: control: every shape is found
+diff --git a/samen_core/test/account_create_reach_test.exs b/samen_core/test/account_create_reach_test.exs
+index dfc7c9f3..3c5ca283 100644
+--- a/samen_core/test/account_create_reach_test.exs
++++ b/samen_core/test/account_create_reach_test.exs
+@@ -59,6 +59,7 @@ defmodule Samen.AccountCreateReachTest do
+     src
+     |> String.replace(~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+~?[sS]?"""(?:.|\n)*?"""/, "")
+     |> String.replace(~r/`[^`\n]*`/, "")
++    |> String.replace(~r/&[\w.]+\/\d/, "")
+     |> strip_comments()
+   end
+ 

@@ -70,9 +70,14 @@ defmodule Samen.Identity.Reset do
   `auth.password_reset_requested` for a real account. `{:error, reason}`
   only when the account is real and Delivery is honestly blocked/failed.
   """
-  @typedoc "What `request/2` reads: no `:session` — revoking sessions is the reset's COMPLETION."
+  @typedoc """
+  What `request/2` reads: no `:session` — revoking sessions is the reset's COMPLETION. `:user` is required: the mail
+  goes to the address registered, which is read from the credential's `User` rows (`Samen.Identity.MailRecipient`); a
+  request without it mails nobody.
+  """
   @type request_mods :: %{
           required(:credential) => module(),
+          required(:user) => module(),
           required(:auth_token) => module(),
           required(:repo) => module(),
           optional(atom()) => module()
@@ -107,7 +112,7 @@ defmodule Samen.Identity.Reset do
       digest = TokenMint.digest(raw_token)
 
       case TokenConsume.consume_once(mods.auth_token, digest, :password_reset) do
-        {:ok, auth_token} -> rehash_and_revoke(mods, auth_token, new_password)
+        {:ok, auth_token} -> change_password(mods, auth_token.credential_id, new_password)
         :error -> {:error, :invalid_token}
       end
     end
@@ -137,17 +142,27 @@ defmodule Samen.Identity.Reset do
       # into the email body's `/reset/:token` link (F1/T111) — never logged nor
       # returned (the public contract is the uniform `{:ok, :sent}`; the token
       # lives only on this stack and in the transient delivery content).
-      case AuthMailer.dispatch(:password_reset, credential_id: credential.id, raw_token: raw_token) do
-        {:ok, _receipt} -> {:ok, :sent}
+      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
+        {:ok, _receipt_or_queued} -> {:ok, :sent}
         {:error, reason} -> {:error, reason}
       end
     end
   end
 
-  defp rehash_and_revoke(mods, auth_token, new_password) do
-    with [credential] <-
+  @doc false
+  # The password change a completed reset ends in, for `credential_id`: the password rule (`PasswordPolicy`, the one
+  # sign-up applies), the new hash, the proof of the address when it was not proved yet, every session revoked (with
+  # the socket notice), the `password_reset` audit row and the notice. `Samen.Identity.AccountCommand` calls it too
+  # (`opts[:detail]`, e.g. `"by=server_command"`, is appended to the audit row; the mail reset passes none), so there
+  # is one way to change a password. `{:error, :weak_password}` changes nothing; `{:error, :invalid_token}` when no
+  # credential has that id. No web page, API route, MCP tool or automation calls it (`Samen.AccountCreateReachTest`).
+  @spec change_password(map(), String.t(), String.t(), keyword()) :: {:ok, term()} | {:error, term()}
+  def change_password(mods, credential_id, new_password, opts \\ []) when is_binary(credential_id) do
+    with :ok <- Confirm.require_proof_mods(mods),
+         :ok <- PasswordPolicy.validate(new_password),
+         [credential] <-
            mods.credential
-           |> Ash.Query.filter(id == ^auth_token.credential_id)
+           |> Ash.Query.filter(id == ^credential_id)
            |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
@@ -181,7 +196,8 @@ defmodule Samen.Identity.Reset do
           Audit.auth_event(mods.repo,
             event: "password_reset",
             subject_id: credential.id,
-            actor_id: credential.id
+            actor_id: credential.id,
+            detail: Keyword.get(opts, :detail)
           )
 
           notify_reset(mods, credential.id)
@@ -193,6 +209,7 @@ defmodule Samen.Identity.Reset do
       end
     else
       [] -> {:error, :invalid_token}
+      {:error, _} = error -> error
     end
   end
 

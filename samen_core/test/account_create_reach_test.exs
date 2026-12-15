@@ -1,0 +1,250 @@
+defmodule Samen.AccountCreateReachTest do
+  @moduledoc """
+  What creates an account or sets a password from the server is reachable from a server command only. No web page,
+  API route, MCP tool or automation calls these names, in any shape, in any tracked source tree:
+
+    * the modules `AccountCreate` and `AccountCommand`;
+    * the functions `Reset.change_password`, `Register.create_records`, `Register.existing_credential_id` and
+      `Register.address_taken?`.
+
+  The scan reads the repository's source trees (never `deps`, `_build` or a generated app). It strips only what is not
+  code: doc heredocs (`@moduledoc`, `@doc`, `@typedoc`, `@shortdoc`, with an optional `~S`/`~s`), comments (a `#` inside a
+  string literal is not a comment: `"\#{...}"` and `"a # b"` stay) and backticked text. Everything else is read as code,
+  including `~H` and every other heredoc. It then looks for the bare token, so every shape is caught at once: a direct
+  call, an alias (one line, several lines, grouped), a `&Mod.fun/n` capture, `apply/3`, `defdelegate` and `import`.
+
+  It is a tripwire, not a proof. Its blind spots: a name built at run time (`Module.concat/1`, an atom made from a
+  string, `String.to_existing_atom/1`), a `#` inside a sigil with a delimiter other than a quote (`~r/#/` is read as a
+  comment from there to the end of the line), and a call in a file outside the listed trees.
+
+  Each shape has a positive control (planted in a temporary tree), each tree has one (a call planted there is found, and
+  dropping the tree from the scanned list loses it), and a package that appears under the repository root without being
+  in the list fails the first test.
+  """
+  use ExUnit.Case, async: true
+
+  @root Path.expand("../..", __DIR__)
+
+  @trees ~w(samen_core/lib samen_core/priv/templates samen_web/lib demo/lib driftwood/lib pawchart/lib
+            samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib)
+
+  # name => the files that may use it (the module itself, and the server commands that wire it)
+  @command_files ~w(
+    samen_core/lib/samen/identity/account_command.ex
+    samen_core/priv/templates/account_create_task_ex.eex
+    samen_core/priv/templates/demo_account_task_ex.eex
+    samen_core/priv/templates/account_password_task_ex.eex
+  )
+  @allowed %{
+    "AccountCreate" => ~w(samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_command.ex),
+    "AccountCommand" => ["samen_core/lib/samen/identity/account_command.ex" | @command_files],
+    "change_password" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/account_command.ex),
+    "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
+    "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
+    "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex)
+  }
+
+  @tokens %{
+    "AccountCreate" => ~r/\bAccountCreate\b/,
+    "AccountCommand" => ~r/\bAccountCommand\b/,
+    "change_password" => ~r/\bchange_password\b/,
+    "create_records" => ~r/\bcreate_records\b/,
+    "existing_credential_id" => ~r/\bexisting_credential_id\b/,
+    "address_taken?" => ~r/\baddress_taken\?/
+  }
+
+  @doc false
+  # Doc heredocs, comments and backticked text removed; everything else stays code.
+  def code_only(src) do
+    src
+    |> String.replace(~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+~?[sS]?"""(?:.|\n)*?"""/, "")
+    |> String.replace(~r/`[^`\n]*`/, "")
+    |> strip_comments()
+  end
+
+  @doc false
+  # Remove `# ...` comments, but never inside a string literal, a heredoc or an interpolation.
+  def strip_comments(src), do: src |> scan([:code], []) |> Enum.reverse() |> IO.iodata_to_binary()
+
+  defp scan("", _modes, acc), do: acc
+
+  # heredoc: verbatim until the closing quotes
+  defp scan(<<"\"\"\"", rest::binary>>, [:heredoc | modes], acc), do: scan(rest, modes, ["\"\"\"" | acc])
+  defp scan(<<c::utf8, rest::binary>>, [:heredoc | _] = modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+
+  # string: escapes, the closing quote, interpolation
+  defp scan(<<"\\", c::utf8, rest::binary>>, [:str | _] = modes, acc), do: scan(rest, modes, [<<"\\", c::utf8>> | acc])
+  defp scan(<<"\"", rest::binary>>, [:str | modes], acc), do: scan(rest, modes, ["\"" | acc])
+  defp scan(<<"\#{", rest::binary>>, [:str | _] = modes, acc), do: scan(rest, [{:interp, 0} | modes], ["\#{" | acc])
+  defp scan(<<c::utf8, rest::binary>>, [:str | _] = modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+
+  # interpolation: code, with brace depth; a `#` here is kept
+  defp scan(<<"{", rest::binary>>, [{:interp, n} | modes], acc), do: scan(rest, [{:interp, n + 1} | modes], ["{" | acc])
+  defp scan(<<"}", rest::binary>>, [{:interp, 0} | modes], acc), do: scan(rest, modes, ["}" | acc])
+  defp scan(<<"}", rest::binary>>, [{:interp, n} | modes], acc), do: scan(rest, [{:interp, n - 1} | modes], ["}" | acc])
+
+  # code and interpolation: open a heredoc or a string
+  defp scan(<<"\"\"\"", rest::binary>>, modes, acc), do: scan(rest, [:heredoc | modes], ["\"\"\"" | acc])
+  defp scan(<<"\"", rest::binary>>, modes, acc), do: scan(rest, [:str | modes], ["\"" | acc])
+  defp scan(<<"?#", rest::binary>>, modes, acc), do: scan(rest, modes, ["?#" | acc])
+
+  defp scan(<<"#", rest::binary>>, [:code | _] = modes, acc) do
+    # a comment runs to the end of the line (the newline stays)
+    case String.split(rest, "\n", parts: 2) do
+      [_comment] -> acc
+      [_comment, tail] -> scan(tail, modes, ["\n" | acc])
+    end
+  end
+
+  defp scan(<<c::utf8, rest::binary>>, modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+  defp scan(<<c, rest::binary>>, modes, acc), do: scan(rest, modes, [<<c>> | acc])
+
+  @doc false
+  # [{relative file, name}] for every use of a name outside its allow-list
+  def uses(root, trees, allowed \\ @allowed) do
+    for tree <- trees,
+        file <- Path.wildcard(Path.join([root, tree, "**", "*.{ex,exs,eex}"])),
+        rel = Path.relative_to(file, root),
+        code = code_only(File.read!(file)),
+        {name, regex} <- @tokens,
+        rel not in Map.fetch!(allowed, name),
+        Regex.match?(regex, code),
+        do: {rel, name}
+  end
+
+  test "no web, API, MCP or automation source uses the account-creating and password-setting names" do
+    assert uses(@root, @trees) == []
+  end
+
+  test "the list of trees holds every package's lib directory and every allowed file exists" do
+    on_disk = Path.wildcard(Path.join(@root, "samen_*/lib")) |> Enum.map(&Path.relative_to(&1, @root))
+    for dir <- on_disk, do: assert(dir in @trees, "a package is not scanned: #{dir}")
+    for dir <- ~w(demo/lib driftwood/lib pawchart/lib samen_core/priv/templates), do: assert(dir in @trees)
+    for tree <- @trees, do: assert(File.dir?(Path.join(@root, tree)), "missing tree: #{tree}")
+    for {_name, files} <- @allowed, file <- files, do: assert(File.exists?(Path.join(@root, file)), "moved: #{file}")
+  end
+
+  # ---- positive controls: every shape, every name, every tree ----------------------------------------------------
+
+  @shapes %{
+    "direct call" => "def x, do: Samen.Identity.AccountCreate.create(%{}, %{})",
+    "single-line alias" => "alias Samen.Identity.AccountCommand",
+    "multi-line alias" => "alias Samen.Identity.{\n  Reset,\n  AccountCreate\n}",
+    "grouped alias" => "alias Samen.Identity.{AccountCreate, Reset}",
+    "capture" => "f = &AccountCreate.create/3",
+    "apply/3" => "apply(Samen.Identity.AccountCommand, :demo_account, [[], %{}, %{}])",
+    "defdelegate" => "defdelegate create(a, b), to: Samen.Identity.AccountCreate",
+    "import" => "import Samen.Identity.AccountCommand",
+    "Reset.change_password call" => "Samen.Identity.Reset.change_password(m, id, pw)",
+    "change_password capture" => "f = &Reset.change_password/3",
+    "change_password apply" => "apply(Samen.Identity.Reset, :change_password, [m, id, pw])",
+    "create_records call" => "Samen.Identity.Register.create_records(m, a, b, h, s, nil)",
+    "create_records capture" => "f = &Register.create_records/6",
+    "existing_credential_id call" => "Register.existing_credential_id(m, bidx)",
+    "address_taken? call" => "Register.address_taken?(reason)",
+    "inside ~H" => "def render(assigns) do\n  ~H\"\"\"\n  <p>{Samen.Identity.AccountCreate.credential_id(a, b)}</p>\n  \"\"\"\nend",
+    "after a # inside a string" => ~S|x = "a # b"; Samen.Identity.AccountCreate.create(a, b)|,
+    "inside an interpolation" => ~S|x = "#{Samen.Identity.AccountCommand.demo_email()}"|,
+    "after a string holding a quote and a #" => ~S|y = "say \"# hi\""; Samen.Identity.Reset.change_password(m, i, p)|
+  }
+
+  defp plant(dir, tree, name, body) do
+    path = Path.join([dir, tree, name])
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp with_tmp(fun) do
+    dir = Path.join(System.tmp_dir!(), "account_reach_#{System.unique_integer([:positive])}")
+
+    try do
+      fun.(dir)
+    after
+      File.rm_rf!(dir)
+    end
+  end
+
+  test "control: every shape is found" do
+    with_tmp(fn dir ->
+      for {{label, body}, i} <- Enum.with_index(@shapes) do
+        plant(dir, "samen_web/lib", "shape_#{i}.ex", body)
+        found = uses(dir, ["samen_web/lib"]) |> Enum.filter(fn {rel, _} -> rel == "samen_web/lib/shape_#{i}.ex" end)
+        assert found != [], "the scan missed: #{label}"
+      end
+    end)
+  end
+
+  test "control: a doc heredoc (with ~S too), a comment and backticked text are not calls; a trailing comment is cut" do
+    with_tmp(fn dir ->
+      plant(dir, "samen_web/lib", "docs.ex", """
+      defmodule Docs do
+        @moduledoc \"\"\"
+        Calls AccountCreate.create(x) and Reset.change_password(a, b, c).
+        \"\"\"
+        # AccountCommand.demo_account and Register.create_records
+        @doc "see `AccountCreate` and `Register.address_taken?`"
+        @doc ~S\"\"\"
+        AccountCreate.create(a, b) in a sigil doc
+        \"\"\"
+        def x, do: 1 # AccountCreate.create(a, b)
+      end
+      """)
+
+      assert uses(dir, ["samen_web/lib"]) == []
+    end)
+  end
+
+  test "control: a call planted in each tree is found, and dropping that tree from the scanned list loses it" do
+    with_tmp(fn dir ->
+      for tree <- @trees, do: plant(dir, tree, "planted.ex", "x = AccountCreate.create(a, b)")
+
+      all = uses(dir, @trees)
+      assert length(all) == length(@trees)
+
+      for tree <- @trees do
+        assert Enum.any?(all, fn {rel, _} -> String.starts_with?(rel, tree <> "/") end), "not found in #{tree}"
+        dropped = uses(dir, List.delete(@trees, tree))
+        assert length(dropped) == length(@trees) - 1, "dropping #{tree} lost nothing"
+      end
+    end)
+  end
+
+  test "control: a file outside its allow-list is found, the same file inside it is not" do
+    with_tmp(fn dir ->
+      plant(dir, "samen_core/lib", "elsewhere.ex", "Samen.Identity.Reset.change_password(a, b, c)")
+      assert [{"samen_core/lib/elsewhere.ex", "change_password"}] = uses(dir, ["samen_core/lib"])
+
+      allowed = Map.put(@allowed, "change_password", ["samen_core/lib/elsewhere.ex"])
+      assert uses(dir, ["samen_core/lib"], allowed) == []
+    end)
+  end
+
+  # ---- no literal password for the demo account in a template or a seed -----------------------------------------------
+
+  @password_trees ~w(samen_core/priv/templates samen_core/lib/samen/gen demo/priv driftwood/priv pawchart/priv)
+
+  # `demo@example.com` or the demo module named near an assignment of a quoted literal to a password
+  @literal ~r/(demo@example\.com|demo[_ ]?account|DemoAccount)[^\n]{0,200}password\w*\s*(:|=|=>)\s*"[^"#\n]{3,}"|password\w*\s*(:|=|=>)\s*"[^"#\n]{3,}"[^\n]{0,200}demo@example\.com/i
+
+  @doc false
+  def literal_demo_passwords(root, trees) do
+    for tree <- trees,
+        file <- Path.wildcard(Path.join([root, tree, "**", "*.{ex,exs,eex}"])),
+        File.read!(file) =~ @literal,
+        do: Path.relative_to(file, root)
+  end
+
+  test "no template or seed gives the demo account a literal password" do
+    assert literal_demo_passwords(@root, @password_trees) == []
+  end
+
+  test "control: a planted literal password for the demo account is found; a generated one is not" do
+    with_tmp(fn dir ->
+      plant(dir, "samen_core/priv/templates", "seeds.eex", ~s|create(%{email: "demo@example.com", password: "demo1234"})|)
+      assert literal_demo_passwords(dir, @password_trees) == ["samen_core/priv/templates/seeds.eex"]
+
+      plant(dir, "samen_core/priv/templates", "seeds.eex", ~s|create(%{email: "demo@example.com", password: generate_password()})|)
+      assert literal_demo_passwords(dir, @password_trees) == []
+    end)
+  end
+end

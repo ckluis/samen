@@ -1,0 +1,292 @@
+defmodule Samen.Identity.AccountCommand do
+  @moduledoc """
+  The three server commands that make an account, or set its password, without mail, over `Samen.Identity.AccountCreate`
+  and the reset path's own password change:
+
+    * `account_create/4` — `<email> [--name N] [--org ORG_NAME] [--password-stdin]`;
+    * `account_password/4` — `<email> [--password-stdin]`: a new password for an existing account;
+    * `demo_account/4` — the fixed demo identity (`demo@example.com`, "Demo Owner", "Demo Company") with a generated
+      password; `--new-password` sets a new one; `--setup` is the call `mix setup` makes and acts in development only.
+      It acts only on an account a server command created (its creation audit row says `by=server_command`).
+
+  The generated app's mix tasks parse nothing themselves: they call these with the app's identity mods and an `io`
+  map (`:stdin`, a zero-arity function returning the password read from standard input, and `:out` / `:err`, one-line
+  writers) and exit with the returned code. A password is never taken from an argument (arguments show in the process
+  list); `--password-stdin` reads the first line of standard input, so pipe the password in (there is no prompt: a
+  terminal would echo it). Neither a password hash nor a token is printed or logged. A generated password is printed
+  once, in the single line that starts with `password:`.
+
+  A server-set password revokes every session of the account. A page that is open stays connected until it next
+  loads: the command runs in another process than the server, so no socket is closed from here.
+  `opts[:env_reader]` (default `&Mix.env/0`) is the environment seam, as in `Samen.Kms.prod?/1`: with no Mix (a release)
+  the environment counts as production.
+  """
+
+  alias Samen.Auth.PasswordPolicy
+  alias Samen.Identity.AccountCreate
+  alias Samen.Identity.Reset
+
+  @demo_email "demo@example.com"
+  @demo_name "Demo Owner"
+  @demo_org "Demo Company"
+  @default_org "My Organisation"
+  @by "by=server_command"
+
+  @type io :: %{required(:stdin) => (-> String.t() | nil), required(:out) => (String.t() -> any()), required(:err) => (String.t() -> any())}
+
+  @doc """
+  The identity resources a mount named `namespace` (a host's `Operator` module) holds, as `AccountCreate` takes them.
+  """
+  @spec mods(module(), module()) :: map()
+  def mods(namespace, repo) do
+    for {key, name} <- [
+          org: Org,
+          credential: Credential,
+          user: User,
+          membership: Membership,
+          auth_token: AuthToken,
+          user_identity: UserIdentity,
+          session: Session
+        ],
+        into: %{repo: repo},
+        do: {key, Module.concat(namespace, name)}
+  end
+
+  @doc "Standard input, output and error as the commands' `io` map: the password is the first line of standard input."
+  @spec stdio() :: io()
+  def stdio do
+    %{
+      stdin: fn ->
+        case IO.read(:stdio, :line) do
+          line when is_binary(line) -> line
+          _ -> nil
+        end
+      end,
+      out: &IO.puts/1,
+      err: &IO.puts(:stderr, &1)
+    }
+  end
+
+  @doc "The fixed address of the demo account."
+  @spec demo_email() :: String.t()
+  def demo_email, do: @demo_email
+
+  @doc """
+  The environment `reader` names, or `:prod` when Mix is not loaded (as in a release: the guard arms rather than
+  admitting; the `Samen.Kms.prod?/1` rule).
+  """
+  @spec env((-> atom())) :: atom()
+  def env(reader) do
+    if Code.ensure_loaded?(Mix), do: reader.(), else: :prod
+  end
+
+  @doc """
+  `mix <app>.account.create`. `opts[:signin_path]` (default `/login`) is printed with the email. Returns the exit code.
+  """
+  @spec account_create([String.t()], map(), io(), keyword()) :: 0 | 1
+  def account_create(argv, mods, io, opts \\ []) do
+    switches = [name: :string, org: :string, password_stdin: :boolean]
+
+    case OptionParser.parse(argv, strict: switches) do
+      {parsed, [email], []} ->
+        create(email, parsed, mods, io, opts)
+
+      _ ->
+        refuse(io, "usage: account.create <email> [--name NAME] [--org ORG_NAME] [--password-stdin]")
+    end
+  end
+
+  @doc """
+  `mix <app>.account.password`: a new password for an existing account, generated and printed once, or read from
+  standard input with `--password-stdin`. An unknown address is refused (one line, exit 1). Every session of the account
+  is revoked; the audit row says `by=server_command`.
+  """
+  @spec account_password([String.t()], map(), io(), keyword()) :: 0 | 1
+  def account_password(argv, mods, io, _opts \\ []) do
+    case OptionParser.parse(argv, strict: [password_stdin: :boolean]) do
+      {parsed, [email], []} ->
+        case AccountCreate.credential_id(email, mods) do
+          nil -> refuse(io, "no account has that address; nothing was changed")
+          id -> set_password(id, email, parsed, mods, io)
+        end
+
+      _ ->
+        refuse(io, "usage: account.password <email> [--password-stdin]")
+    end
+  end
+
+  @doc """
+  `mix <app>.demo.account`. Without arguments: create the demo account, or say it exists. `--new-password`: set a
+  generated password on it. `--setup`: the call `mix setup` makes; it acts in development only and says so otherwise.
+  An account that holds the demo address and was not created by a server command is never touched (exit 1).
+  `opts[:env_reader]` is the environment seam.
+  """
+  @spec demo_account([String.t()], map(), io(), keyword()) :: 0 | 1
+  def demo_account(argv, mods, io, opts \\ []) do
+    switches = [new_password: :boolean, setup: :boolean]
+    env = env(Keyword.get(opts, :env_reader, &Mix.env/0))
+    prod? = env == :prod
+
+    case OptionParser.parse(argv, strict: switches) do
+      {parsed, [], []} ->
+        cond do
+          parsed[:setup] && env != :dev ->
+            io.out.("demo account: not created (it is created by `mix setup` in development only)")
+            0
+
+          true ->
+            demo_for(AccountCreate.credential_id(@demo_email, mods), parsed, mods, io, opts, prod?)
+        end
+
+      _ ->
+        refuse(io, "usage: demo.account [--new-password] [--setup]")
+    end
+  end
+
+  defp demo_for(nil, parsed, mods, io, opts, prod?) do
+    if parsed[:new_password],
+      do: refuse(io, "the demo account does not exist yet: run the demo account command without --new-password"),
+      else: demo_create(mods, io, opts, prod?)
+  end
+
+  defp demo_for(id, parsed, mods, io, _opts, prod?) do
+    cond do
+      not AccountCreate.server_created?(id, mods) ->
+        refuse(
+          io,
+          "an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with `mix <app>.account.password demo@example.com`"
+        )
+
+      parsed[:new_password] ->
+        password = AccountCreate.generate_password()
+
+        case Reset.change_password(mods, id, password, detail: @by) do
+          {:ok, _} ->
+            io.out.("demo account: #{@demo_email} has a new password")
+            io.out.("password: #{password}")
+            io.out.(revoked_line())
+            io.out.(open_page_line())
+            prod_line(io, prod?)
+            0
+
+          {:error, reason} ->
+            refuse(io, describe(reason))
+        end
+
+      true ->
+        io.out.("demo account: #{@demo_email} exists. To set a new password run the demo account command with --new-password")
+        0
+    end
+  end
+
+  defp demo_create(mods, io, opts, prod?) do
+    password = AccountCreate.generate_password()
+    {first, last} = split_name(@demo_name)
+    attrs = %{email: @demo_email, password: password, org_name: @demo_org, first_name: first, last_name: last}
+
+    case AccountCreate.create(attrs, mods) do
+      {:ok, _rows} ->
+        announce(io, @demo_email, password, true, Keyword.get(opts, :signin_path, "/login"))
+        prod_line(io, prod?)
+        0
+
+      {:error, reason} ->
+        refuse(io, describe(reason))
+    end
+  end
+
+  defp create(email, parsed, mods, io, opts) do
+    with {:ok, password, generated?} <- password(parsed, io),
+         {first, last} = split_name(parsed[:name]),
+         attrs = %{
+           email: email,
+           password: password,
+           org_name: parsed[:org] || @default_org,
+           first_name: first,
+           last_name: last
+         },
+         {:ok, _rows} <- AccountCreate.create(attrs, mods) do
+      announce(io, email, password, generated?, Keyword.get(opts, :signin_path, "/login"))
+      0
+    else
+      {:error, reason} -> refuse(io, describe(reason))
+    end
+  end
+
+  defp set_password(id, email, parsed, mods, io) do
+    with {:ok, password, generated?} <- password(parsed, io),
+         {:ok, _} <- Reset.change_password(mods, id, password, detail: @by) do
+      io.out.("password set for: #{String.trim(email)}")
+      if generated?, do: io.out.("password: #{password}"), else: io.out.("password: the one read from standard input")
+      io.out.(revoked_line())
+      io.out.(open_page_line())
+      0
+    else
+      {:error, reason} -> refuse(io, describe(reason))
+    end
+  end
+
+  defp revoked_line, do: "every session of the account was signed out"
+
+  defp open_page_line,
+    do: "a page that is open stays connected until it next loads (this command runs apart from the server)"
+
+  defp prod_line(io, true),
+    do:
+      io.out.(
+        "note: this is a normal owner account; remove it or change its password before real use (--new-password)"
+      )
+
+  defp prod_line(_io, _prod?), do: :ok
+
+  defp announce(io, email, password, generated?, signin_path) do
+    io.out.("account created")
+    io.out.("email: #{email}")
+    if generated?, do: io.out.("password: #{password}"), else: io.out.("password: the one read from standard input")
+    io.out.("sign in at: #{signin_path}")
+  end
+
+  defp password(parsed, io) do
+    if parsed[:password_stdin] do
+      case io.stdin.() do
+        pw when is_binary(pw) ->
+          pw = pw |> String.trim_trailing("\n") |> String.trim_trailing("\r")
+
+          case PasswordPolicy.validate(pw) do
+            :ok -> {:ok, pw, false}
+            {:error, reason} -> {:error, reason}
+          end
+
+        _ ->
+          {:error, :no_password_on_stdin}
+      end
+    else
+      {:ok, AccountCreate.generate_password(), true}
+    end
+  end
+
+  defp split_name(nil), do: {nil, nil}
+
+  defp split_name(name) do
+    case name |> String.trim() |> String.split(~r/\s+/, parts: 2) do
+      [""] -> {nil, nil}
+      [first] -> {first, nil}
+      [first, last] -> {first, last}
+    end
+  end
+
+  defp describe(:address_taken), do: "that address already has an account; nothing was changed"
+
+  defp describe(:weak_password),
+    do: "the password is too weak: use at least #{PasswordPolicy.min_length()} characters; nothing was changed"
+
+  defp describe(:bad_email), do: "that is not a valid email address; nothing was created"
+  defp describe(:no_password_on_stdin), do: "no password was given on standard input; nothing was changed"
+  defp describe(:identity_mods_missing), do: "the identity resources are not configured; nothing was changed"
+  defp describe(_other), do: "the command could not finish; nothing was written"
+
+  defp refuse(io, line) do
+    io.err.("error: " <> line)
+    1
+  end
+end

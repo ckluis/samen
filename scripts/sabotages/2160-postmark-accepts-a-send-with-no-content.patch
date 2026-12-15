@@ -1,0 +1,19 @@
+# SABOTAGE: a send with an empty subject or text body is built and sent instead of refused as no_content
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: an empty subject or text body is no content
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 05b12b43..d3165aec 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -112,7 +112,7 @@ defmodule SamenPostmark.Provider do
+       not is_function(Map.get(config, :resolve_recipient), 1) ->
+         {:error, :not_implemented}
+ 
+-      not (present?(config, :subject) and present?(config, :text_body)) ->
++      false and not (present?(config, :subject) and present?(config, :text_body)) ->
+         {:error, :no_content}
+ 
+       true ->

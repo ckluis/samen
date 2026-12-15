@@ -38,7 +38,15 @@ defmodule SamenCore.Application do
         []
       end
 
-    children = kms_children ++ flag_cache_children ++ mail_ring_children ++ repo_children ++ oban_children
+    # The processes that send auth mail after a request has answered (`Samen.Delivery.AuthMailer.dispatch_later/3`):
+    # supervised, so a send that crashes is a child's crash, never the request's.
+    # At most `Samen.Delivery.AuthMailer.max_mail_tasks/0` sends are in flight; a send past that is dropped and reported.
+    mail_task_children = [
+      {Task.Supervisor, name: Samen.Delivery.TaskSupervisor, max_children: Samen.Delivery.AuthMailer.max_mail_tasks()}
+    ]
+
+    children =
+      kms_children ++ flag_cache_children ++ mail_ring_children ++ mail_task_children ++ repo_children ++ oban_children
 
     Supervisor.start_link(children, strategy: :one_for_one, name: SamenCore.Supervisor)
   end

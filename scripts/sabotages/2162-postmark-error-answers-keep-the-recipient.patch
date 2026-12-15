@@ -1,0 +1,19 @@
+# SABOTAGE: a transport failure is returned as its raw reason, which can hold the request
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: a failing transport whose error carries the request is its reason's atom only
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 3da65a4b..e969d856 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -228,7 +228,7 @@ defmodule SamenPostmark.Provider do
+ 
+   # A transport failure is reported by its reason's atom only: the reason itself (an exception, a request) can hold
+   # the request.
+-  defp handle_response({:error, reason}), do: {:error, {:transport, transport_reason(reason)}}
++  defp handle_response({:error, reason}), do: {:error, {:transport, reason}}
+ 
+   defp transport_reason(reason) when is_atom(reason), do: reason
+   defp transport_reason(%{reason: reason}) when is_atom(reason), do: reason

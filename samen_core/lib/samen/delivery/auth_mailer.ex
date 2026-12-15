@@ -29,15 +29,22 @@ defmodule Samen.Delivery.AuthMailer do
   stays token/PII-free. The raw token lives only on the caller's stack and in
   the transient, non-persisted delivery CONTENT this module renders through
   `Samen.Delivery.Rendering.auth_content/3` (subject + text/html body + the
-  actionable `/verify|/reset|/invite` link, F1/T111) and threads onto the send
-  config — the SAME seam `Samen.Notifications.Digest` uses to carry rendered
-  digest content: `LocalSink` captures it in test, a real adapter consumes it
-  in prod. `Smtp`/`Api` are still skeletons returning
-  `{:error, :not_implemented}`/`{:error, :not_configured}`, so no genuinely
-  delivered email exists yet in a non-test env — captured by `LocalSink` in
-  test, honestly blocked everywhere else, exactly per the task contract. A
-  caller that does not thread a `:raw_token` gets a bare send (no content) —
-  never a crash.
+  actionable `/verify|/reset|/invite` link, F1/T111) and hands to the chokepoint as
+  the `:content` of this send — the SAME seam `Samen.Notifications.Digest` uses to
+  carry rendered digest content: `LocalSink` captures it in test, a real adapter
+  (the provider a host configures, an ESP adapter package in production) mails it. A caller that does not thread a
+  `:raw_token` gets a bare send (no content) — never a crash.
+
+  ## The recipient
+
+  The content carries the resolver the adapter calls for the address:
+  `Samen.Identity.MailRecipient.resolve/2`, over the identity modules the caller
+  passes as `:mods`. The framework's resolver is the only one auth mail uses; a
+  `:resolve_recipient` a host put in its provider config does not apply. A send whose
+  address cannot be resolved is `{:error, :recipient_unresolved}`: nothing is sent.
+  Every log line of this module names ids only.
+
+  A mail whose send is running (or queued) in `dispatch_later/3` when the node stops is not sent: the person asks again.
   """
 
   require Logger
@@ -46,12 +53,91 @@ defmodule Samen.Delivery.AuthMailer do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.Message
   alias Samen.Delivery.Rendering
+  alias Samen.Identity.MailRecipient
 
   @contexts [:email_verify, :password_reset, :invite, :account_exists]
 
   @doc "The bounded set of auth-token email contexts this mailer accepts."
   @spec contexts() :: [atom()]
   def contexts, do: @contexts
+
+  @doc """
+  Dispatch an auth-token email AFTER the caller's answer is decided, off the caller's process.
+
+  For the flows whose HTTP answer is uniform by design (password-reset request, resend of the confirmation, sign-up's
+  verify mail and "account exists" notice): the answer must not wait on the mail provider and must not differ by
+  whether the account exists. The send runs in a child of `Samen.Delivery.TaskSupervisor` (started by `samen_core`):
+  fire and forget, the raw token and the code live only in that process's memory (never a job argument, never
+  persisted). `on_sent` (an arity-0 function) runs in that process after a send that returned `{:ok, _}`. A send that
+  returns an error, raises or exits is reported by name and failure kind only (`Samen.Observability.Failure`, the
+  write `:auth_mail_dispatch`: no address, token, code or provider text) and reaches nobody.
+
+  Returns `{:ok, :queued}` at once. With `config :samen_core, Samen.Delivery.AuthMailer, async: false` the send runs
+  inline instead and the result is `dispatch/2`'s (a test host's switch, so a test reads what was sent right after its
+  request).
+  """
+  @spec dispatch_later(atom(), keyword(), (-> any()) | nil) :: {:ok, term()} | {:error, term()}
+  def dispatch_later(context, opts, on_sent \\ nil) when context in @contexts do
+    if async?() do
+      run = fn -> run_detached(context, opts, on_sent) end
+
+      # The request answers whatever happens here: a send that cannot be started (the supervisor is at its bound, or is
+      # not running) is dropped and reported once, by its tag.
+      started =
+        try do
+          Task.Supervisor.start_child(Samen.Delivery.TaskSupervisor, run)
+        catch
+          kind, _ -> {:error, kind}
+        end
+
+      case started do
+        {:ok, _pid} -> :ok
+        {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
+        _other -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, :unknown)
+      end
+
+      {:ok, :queued}
+    else
+      with {:ok, _receipt} = sent <- dispatch(context, opts) do
+        if on_sent, do: on_sent.()
+        sent
+      end
+    end
+  end
+
+  defp async?, do: Application.get_env(:samen_core, __MODULE__, [])[:async] != false
+
+  @max_mail_tasks 200
+
+  @doc "The most sends `dispatch_later/3` has in flight at once (the bound of `Samen.Delivery.TaskSupervisor`): 200."
+  @spec max_mail_tasks() :: pos_integer()
+  def max_mail_tasks, do: @max_mail_tasks
+
+  defp run_detached(context, opts, on_sent) do
+    case dispatch(context, opts) do
+      {:ok, _receipt} -> if on_sent, do: on_sent.()
+      {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
+    end
+  rescue
+    e ->
+      warn_failed(context, opts, e.__struct__)
+      Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
+  catch
+    kind, _ ->
+      warn_failed(context, opts, kind)
+      Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+  end
+
+  # The same ids-only warning a failed send leaves, for a send that raised or exited: the exception's module or the
+  # exit's kind, never its message.
+  defp warn_failed(context, opts, tag) do
+    subscriber_id = Keyword.get(opts, :invitation_id) || Keyword.get(opts, :credential_id)
+
+    Logger.warning(
+      "[AuthMailer] auth token email FAILED in the send " <>
+        "context=#{context} subscriber_id=#{subscriber_id} reason=#{tag |> inspect() |> String.trim_leading(":")}"
+    )
+  end
 
   @doc """
   Dispatch an auth-token email through the fail-honest chokepoint.
@@ -73,6 +159,9 @@ defmodule Samen.Delivery.AuthMailer do
       rendered content (bare token-only envelope) — never a crash.
     * `:code` — for `:email_verify`, the six-digit confirmation code minted with the link; the mail leads with it
       (`Samen.Delivery.Rendering.auth_content/3`). It is rendered into the transient content only, like the token.
+    * `:mods` — the identity modules the recipient is resolved through (`:credential`, `:user`, `:invitation`,
+      `:repo`; see `Samen.Identity.MailRecipient`). Without them a provider that asks for the address gets
+      `{:error, :recipient_unresolved}`.
     * `:base_url` — optional link prefix (falls back to
       `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, then a
       site-relative path).
@@ -98,7 +187,8 @@ defmodule Samen.Delivery.AuthMailer do
 
     case Chokepoint.send(message,
            fallback_adapter: EmailWorker.resolve_adapter(),
-           fallback_config: dispatch_config(context, opts),
+           fallback_config: EmailWorker.adapter_config() || %{},
+           content: content(context, opts),
            env: EmailWorker.env()
          ) do
       {:error, :adapter_unconfigured} = err ->
@@ -117,42 +207,65 @@ defmodule Samen.Delivery.AuthMailer do
 
         err
 
+      {:error, :recipient_unresolved} = err ->
+        Logger.warning(
+          "[AuthMailer] auth token email NOT SENT (no recipient address resolved) " <>
+            "context=#{context} subscriber_id=#{subscriber_id}"
+        )
+
+        err
+
+      {:error, reason} = err ->
+        Logger.warning(
+          "[AuthMailer] auth token email FAILED at the provider " <>
+            "context=#{context} subscriber_id=#{subscriber_id} reason=#{reason_tag(reason)}"
+        )
+
+        err
+
       other ->
         other
     end
   end
 
-  # The rendered auth-email content rides on the send config the SAME way
-  # `Samen.Notifications.Digest` threads its digest content — merged ONTO the
-  # configured adapter's config (`LocalSink` captures it in test; a real adapter
-  # consumes it in prod). Built ONLY when a `:raw_token` is threaded through; a
-  # tokenless caller gets the bare adapter config (no content, no crash).
-  defp dispatch_config(:account_exists, opts) do
-    base = EmailWorker.adapter_config() || %{}
+  # Only the name of a failure is logged: an atom, or the leading atom of a tuple. A provider's reason can hold the
+  # provider's own text (an address, a message), so the term itself is never written.
+  defp reason_tag(reason) when is_atom(reason), do: reason
+  defp reason_tag(reason) when is_tuple(reason) and tuple_size(reason) > 0 and is_atom(elem(reason, 0)), do: elem(reason, 0)
+  defp reason_tag(_reason), do: :unknown
+
+  # The rendered auth-email content is the `:content` of this send (subject, both bodies, the actionable link) plus the
+  # framework's recipient resolver; the chokepoint merges it onto whichever provider config the send resolved. Built
+  # with the content ONLY when a `:raw_token` is threaded through (a tokenless caller gets the resolver alone: a bare
+  # envelope, no crash). The resolver replaces any a host put in its provider config.
+  defp content(context, opts) do
+    mods = Keyword.get(opts, :mods)
+    Map.put(rendered(context, opts), :resolve_recipient, fn %Message{} = m -> MailRecipient.resolve(m, mods) end)
+  end
+
+  defp rendered(:account_exists, opts) do
     link_opts = [base_url: base_url(opts)]
     {subject, text_body, html_body} = Rendering.account_exists_content(link_opts)
     {sign_in, _reset} = Rendering.account_exists_links(link_opts)
 
-    Map.merge(base, %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in})
+    %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in}
   end
 
-  defp dispatch_config(context, opts) do
-    base = EmailWorker.adapter_config() || %{}
-
+  defp rendered(context, opts) do
     case Keyword.get(opts, :raw_token) do
       token when is_binary(token) ->
         link_opts = [base_url: base_url(opts)]
         {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
 
-        Map.merge(base, %{
+        %{
           subject: subject,
           text_body: text_body,
           html_body: html_body,
           action_link: Rendering.auth_link(context, token, link_opts)
-        })
+        }
 
       _ ->
-        base
+        %{}
     end
   end
 

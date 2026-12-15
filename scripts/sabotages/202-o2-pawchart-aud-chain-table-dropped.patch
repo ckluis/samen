@@ -10,7 +10,6 @@
 # TEST_FILES: test/aud_chain_persist_test.exs
 # MUST_FAIL: an append PERSISTS and is retrievable from the aud_chain table
 diff --git a/pawchart/priv/repo/migrations/20260807110500_aud_chain.exs b/pawchart/priv/repo/migrations/20260807110500_aud_chain.exs
-index 73b4949..7912100 100644
 --- a/pawchart/priv/repo/migrations/20260807110500_aud_chain.exs
 +++ b/pawchart/priv/repo/migrations/20260807110500_aud_chain.exs
 @@ -38,6 +38,6 @@ defmodule PawChart.Repo.Migrations.AudChain do
@@ -21,3 +20,15 @@ index 73b4949..7912100 100644
 +  def up, do: :ok
    def down, do: Samen.OperatorPlane.Migration.drop_aud_chain(app_role())
  end
+diff --git a/samen_core/lib/samen/schema/v01.ex b/samen_core/lib/samen/schema/v01.ex
+--- a/samen_core/lib/samen/schema/v01.ex
++++ b/samen_core/lib/samen/schema/v01.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Schema.V01 do
+   defp drop(:product_event_rollup, _ctx), do: Samen.Analytics.ProductEventRollupMigration.down()
+ 
+   defp create(:suspension, _ctx), do: Samen.OperatorPlane.Migration.create_operator_suspension()
+-  defp create(:audit_chain, ctx), do: Samen.OperatorPlane.Migration.create_aud_chain(Ctx.app_role!(ctx))
++  defp create(:audit_chain, _ctx), do: :ok
+   defp create(:query_ledger, _ctx), do: Samen.Aggregate.QueryLedgerMigration.up()
+   defp create(:break_glass, _ctx), do: Samen.BreakGlass.Migration.up()
+   defp create(:impersonation, _ctx), do: Samen.Impersonation.Migration.up()

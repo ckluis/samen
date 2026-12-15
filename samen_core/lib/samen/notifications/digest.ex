@@ -245,19 +245,17 @@ defmodule Samen.Notifications.Digest do
         # a masked/unresolved render can NEVER reach the send config.
         payload = RenderedEmail.provider_payload(rendered)
 
-        fallback_config =
-          opts
-          |> Keyword.get(:fallback_config, %{})
-          |> Map.merge(%{
-            subject: payload.subject,
-            text_body: payload.text_body,
-            html_body: payload[:html_body],
-            resolve_recipient: fn _msg -> {:ok, payload.to} end
-          })
+        content = %{
+          subject: payload.subject,
+          text_body: payload.text_body,
+          html_body: payload[:html_body],
+          resolve_recipient: fn _msg -> {:ok, payload.to} end
+        }
 
         case Chokepoint.send(message,
                fallback_adapter: Keyword.get(opts, :fallback_adapter),
-               fallback_config: fallback_config,
+               fallback_config: Keyword.get(opts, :fallback_config, %{}),
+               content: content,
                env: Keyword.get(opts, :env, :prod)
              ) do
           {:ok, _receipt} -> :ok

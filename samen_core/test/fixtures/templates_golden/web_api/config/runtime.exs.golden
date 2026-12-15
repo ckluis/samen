@@ -51,4 +51,73 @@ if config_env() == :prod do
     keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
 
   config :acme, AcmeWeb.Endpoint, secret_key_base: secret_key_base
+
+  # --- public host (PHX_HOST) ----------------------------------------------------------
+  # The one source of the app's public hostname: the endpoint's URL and the base of every link in the mail the app
+  # sends (the sign-up code and link, the password-reset link, the invitation).
+  host =
+    fetch_secret!.(
+      "PHX_HOST",
+      "Set it to the public hostname, e.g. acme.fly.dev"
+    )
+
+  config :acme, AcmeWeb.Endpoint, url: [host: host, port: 443, scheme: "https"]
+  config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host
+
+  # --- mail ----------------------------------------------------------------------------
+  # Exactly one of two states is accepted; anything else refuses the start, naming both ways out.
+  #   (a) POSTMARK_SERVER_TOKEN and MAIL_FROM both set: sign-up, "account exists", password-reset and invitation mail
+  #       goes out through Postmark. Create the sender signature (or domain) for MAIL_FROM in Postmark first. To use
+  #       another provider replace the tuple (`config :samen_core, :delivery_provider, {Module, %{...}}`).
+  #   (b) MAIL_PROVIDER=none (exactly `none`) and neither Postmark variable set: the app starts with no mail provider.
+  #       Every send answers the honest blocked result (`{:error, :adapter_unconfigured}`); no sign-up, reset or
+  #       invitation mail is sent.
+  # Values are trimmed; an empty or whitespace-only value counts as unset.
+  mail_var = fn var ->
+    case System.get_env(var) do
+      nil -> nil
+      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+    end
+  end
+
+  mail_provider = mail_var.("MAIL_PROVIDER")
+  postmark_server_token = mail_var.("POSTMARK_SERVER_TOKEN")
+  mail_from = mail_var.("MAIL_FROM")
+
+  mail_ways_out =
+    "Set POSTMARK_SERVER_TOKEN and MAIL_FROM to send mail through Postmark, or set MAIL_PROVIDER=none to start " <>
+      "without mail (no sign-up, password-reset or invitation mail is then sent)."
+
+  case {mail_provider, postmark_server_token, mail_from} do
+    {nil, token, from} when is_binary(token) and is_binary(from) ->
+      config :samen_core, :delivery_provider,
+        {SamenPostmark.Provider, %{server_token: token, from: from}}
+
+    {"none", nil, nil} ->
+      config :samen_core, :mail_declared_none, true
+
+    {nil, nil, nil} ->
+      raise "Acme has no mail setting. " <> mail_ways_out
+
+    {nil, _token, nil} ->
+      raise "Acme mail is half set: POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing. " <> mail_ways_out
+
+    {nil, nil, _from} ->
+      raise "Acme mail is half set: MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing. " <> mail_ways_out
+
+    {"none", token, from} ->
+      set =
+        cond do
+          is_binary(token) and is_binary(from) -> "POSTMARK_SERVER_TOKEN and MAIL_FROM"
+          is_binary(token) -> "POSTMARK_SERVER_TOKEN"
+          true -> "MAIL_FROM"
+        end
+
+      raise "Acme mail is set both ways: MAIL_PROVIDER=none together with #{set}. " <>
+              "Unset MAIL_PROVIDER to use Postmark, or unset #{set} to run without mail."
+
+    {_other, _token, _from} ->
+      raise "Acme has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
+              "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
+  end
 end

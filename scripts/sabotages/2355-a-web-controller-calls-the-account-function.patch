@@ -1,0 +1,18 @@
+# SABOTAGE: A web controller calls the account-creating function: the source scan finds it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_create_reach_test.exs
+# MUST_FAIL: no web, API, MCP or automation source uses the account-creating and password-setting names
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -234,7 +234,7 @@ defmodule Samen.Web.Auth.AccountController do
+ 
+       :ok ->
+         # A failure of the request is reported by name and never changes the answer, like sign-up's and the resend's.
+-        case safely(fn -> Reset.request(email, reset_request_mods(mount)) end) do
++        case safely(fn -> Samen.Identity.AccountCreate.credential_id(email, reset_request_mods(mount)) end) do
+           {:ok, :sent} -> :ok
+           {:error, reason} -> Failure.report_write(:reset_mail_dispatch, nil, reason)
+         end

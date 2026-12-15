@@ -63,6 +63,8 @@ inbound_headers = [
   configured_config: %{
     server_token: "fixture-server-token",
     from: "sender@example.test",
+    subject: "Fixture subject",
+    text_body: "Fixture text body",
     webhook_username: "wh_user",
     webhook_password: "wh_pass",
     inbound_username: "in_user",
@@ -110,6 +112,8 @@ inbound_headers = [
       %{
         server_token: "fixture-server-token",
         from: "sender@example.test",
+        subject: "Fixture subject",
+        text_body: "Fixture text body",
         resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
         transport: capture
       }

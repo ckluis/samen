@@ -60,6 +60,7 @@ defmodule Samen.Web.Auth.AccountController do
   import Plug.Conn
 
   alias Samen.Delivery.AuthMailer
+  alias Samen.Delivery.MailDeclaredNone
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.Identity.Reset
@@ -85,6 +86,13 @@ defmodule Samen.Web.Auth.AccountController do
     mount = conn.private.samen_mount
     path = signup_path(conn)
 
+    # mail declared none: the administrator makes the accounts; this request creates and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: register_account(conn, mount, path, params)
+  end
+
+  def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")
+
+  defp register_account(conn, mount, path, params) do
     case RateLimit.check(:registration_ip, :ip, remote_ip(conn)) do
       {:error, :rate_limited} ->
         redirect(conn, to: "#{path}?error=rate_limited")
@@ -105,7 +113,8 @@ defmodule Samen.Web.Auth.AccountController do
             send_mail(:email_verify,
               credential_id: registered.credential.id,
               raw_token: registered.raw_verify_token,
-              code: registered.raw_confirm_code
+              code: registered.raw_confirm_code,
+              mods: register_mods(mount)
             )
 
             # This request created the credential: its marker is the one real kind.
@@ -120,7 +129,7 @@ defmodule Samen.Web.Auth.AccountController do
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
             # exists. No token is minted for it, and the marker is a decoy that names no credential.
-            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
+            send_mail(:account_exists, [credential_id: credential_id, mods: register_mods(mount)], fn -> notice_allowed?(attrs.email) end)
 
             conn
             |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))
@@ -135,8 +144,6 @@ defmodule Samen.Web.Auth.AccountController do
     end
   end
 
-  def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")
-
   # -- A2 resend the verify link -----------------------------------------------
 
   @doc """
@@ -149,13 +156,18 @@ defmodule Samen.Web.Auth.AccountController do
   def resend_verification(conn, %{"resend" => %{"email" => email}}) when is_binary(email) do
     path = signup_path(conn)
 
+    # mail declared none: no link can be mailed; this request mints and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: resend_link(conn, path, email)
+  end
+
+  def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
+
+  defp resend_link(conn, path, email) do
     case ConfirmCode.request(conn.private.samen_mount, trim(email)) do
       :throttled -> redirect(conn, to: "#{path}?throttled=1")
       :sent -> redirect(conn, to: "#{path}?resent=1")
     end
   end
-
-  def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
 
   @doc """
   `POST /verify/code/resend` — "Send a new code" on the code page. The address is the one in the pending marker
@@ -167,8 +179,12 @@ defmodule Samen.Web.Auth.AccountController do
   def resend_code(conn, _params) do
     conn = fetch_session(conn)
 
-    case ConfirmCode.fetch(get_session(conn)) do
-      {:ok, marker} ->
+    case {MailDeclaredNone.declared?(), ConfirmCode.fetch(get_session(conn))} do
+      {true, {:ok, _marker}} ->
+        # mail declared none: no code can be mailed; this request mints and sends nothing
+        redirect(conn, to: ConfirmCode.code_path(conn))
+
+      {_, {:ok, marker}} ->
         flag =
           case ConfirmCode.request(conn.private.samen_mount, marker.email) do
             :throttled -> "throttled=1"
@@ -179,7 +195,7 @@ defmodule Samen.Web.Auth.AccountController do
         |> ConfirmCode.put(ConfirmCode.refresh(marker))
         |> redirect(to: "#{ConfirmCode.code_path(conn)}?#{flag}")
 
-      :none ->
+      {_, :none} ->
         redirect(conn, to: conn.private[:samen_login_path] || "/login")
     end
   end
@@ -191,13 +207,22 @@ defmodule Samen.Web.Auth.AccountController do
   limit (3/15min per `email_bidx`) HERE, then mints+dispatches the reset token
   via `Reset.request/2`. ALWAYS redirects to `?requested=1` — the uniform
   no-oracle outcome whether or not the account exists (the email is never
-  echoed to the URL).
+  echoed to the URL). With the deployment declared mail-less
+  (`config :samen_core, :mail_declared_none, true`) it mints and sends nothing
+  and redirects to the plain reset page, which says so.
   """
   def request_reset(conn, %{"reset" => %{"email" => email}}) do
     path = reset_path(conn)
     mount = conn.private.samen_mount
     email = trim(email)
 
+    # mail declared none: no reset mail can go out; this request creates and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: request_reset_mail(conn, mount, path, email)
+  end
+
+  def request_reset(conn, _params), do: redirect(conn, to: "#{reset_path(conn)}?requested=1")
+
+  defp request_reset_mail(conn, mount, path, email) do
     case reset_rate_limit(email) do
       {:error, :rate_limited} ->
         # `?throttled=1` is NOT an account-existence oracle: the limiter keys on
@@ -208,12 +233,15 @@ defmodule Samen.Web.Auth.AccountController do
         redirect(conn, to: "#{path}?throttled=1")
 
       :ok ->
-        _ = Reset.request(email, reset_request_mods(mount))
+        # A failure of the request is reported by name and never changes the answer, like sign-up's and the resend's.
+        case safely(fn -> Reset.request(email, reset_request_mods(mount)) end) do
+          {:ok, :sent} -> :ok
+          {:error, reason} -> Failure.report_write(:reset_mail_dispatch, nil, reason)
+        end
+
         redirect(conn, to: "#{path}?requested=1")
     end
   end
-
-  def request_reset(conn, _params), do: redirect(conn, to: "#{reset_path(conn)}?requested=1")
 
   @doc """
   `POST /reset/:token`. Params: `reset[password]` (the NEW password, in the
@@ -289,6 +317,7 @@ defmodule Samen.Web.Auth.AccountController do
   defp reset_request_mods(%Mount{} = mount) do
     %{
       credential: Mount.resource(mount, Credential),
+      user: Mount.resource(mount, User),
       auth_token: Mount.resource(mount, AuthToken),
       repo: mount.repo
     }
@@ -337,7 +366,7 @@ defmodule Samen.Web.Auth.AccountController do
   # `allowed?` (the notice limiter) runs inside the same guarded call as the dispatch: a limiter that fails leaves the
   # answer unchanged, like a dispatch that fails.
   defp send_mail(context, opts, allowed? \\ fn -> true end) do
-    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
+    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch_later(context, opts), else: {:ok, :skipped} end) do
       {:ok, _receipt} -> :ok
       {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
     end

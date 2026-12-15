@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: mints no new verify token and sends no new verify mail for a known address
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 7d519cac..376d073b 100644
+index 81260deb..457a9f49 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -117,6 +117,7 @@ defmodule Samen.Web.Auth.AccountController do
+@@ -122,6 +122,7 @@ defmodule Samen.Web.Auth.AccountController do
              # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
              # exists. No token is minted for it, and the marker is a decoy that names no credential.
-             send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
+             send_mail(:account_exists, [credential_id: credential_id, mods: register_mods(mount)], fn -> notice_allowed?(attrs.email) end)
 +            _ = Samen.Identity.Confirm.resend(attrs.email, ConfirmCode.mods(mount))
  
              conn

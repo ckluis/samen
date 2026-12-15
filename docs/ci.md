@@ -405,7 +405,7 @@ one of the target's modules — aliases expanded, exact names, never a submodule
 `--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
 `--ledger`. Ends `MUTATION GATE: ALL PASSED`. Full watch-list ≈ 47 min serial (401 mutants / 23 modules, measured after ARCH-26; was ≈ 15 min at 166): use the driver (`mutation_changed`
-in `pr`, six slices nightly) or `--shard`/`--file` chunks.
+in `pr`, twelve slices nightly) or `--shard`/`--file` chunks.
 
 Never weaken it: (1) baseline green before scoring; (2) a kill is a NAMED test failure — a non-zero exit
 without an `N) test` header is `BUILD-REFUSED`, never a kill, and owning suites deliberately run without
@@ -528,8 +528,12 @@ when no fixed release exists, the finding is reported, not suppressed.
   `gh run list` / `gh run view --json jobs`, floor 15 min, 60 for a job with no row (it was a flat 350 / 120). A row
   that is not that formula of its own observation is refused: change the observation, not the timeout alone.
   Today: preflight/spikes/app_*/mutation* 15, adapters/samen_core/gen_flagship/app_driftwood 20, gen_probes and
-  mutation_watchlist_* 30, dialyzer_core and sabotage_corpus_* 35, dialyzer_adapters_a 40, dialyzer_verticals 50,
-  sabotage_changed 60 (the 29.8 min PR that touched the driver).
+  mutation_watchlist_* 60, sabotage_corpus_* 70, dialyzer_core 35, dialyzer_adapters_a 40, dialyzer_verticals 50,
+  sabotage_changed 60 (the 29.8 min PR that touched the driver). **The table is refreshed from the nightly's own successful
+  jobs** (it was left at its 2026-10 numbers while the nightly doubled, and from 2026-11-25 the watch-list slices, 29.8 min
+  under a 30 min limit, and the corpus slices, 34.9 min under 35, were cancelled one after the other); the slice counts are
+  sized so a slice takes about half its limit at the measured gross cost per item (`ci/steps.conf` comments; `TIMEOUT` in
+  `scripts/ci_test.sh` asserts it from the generated counts).
   The two `--changed` jobs' work scales with the diff, not with history, so the PR workflow's `plan` job runs
   `scripts/ci actions plan pr --selection --base <PR base>` (it needs the toolchain: `mutate.sh --list` runs the
   mutation engine): it asks each such step's own lister how many items this diff selects and sets
@@ -554,9 +558,10 @@ when no fixed release exists, the finding is reported, not suppressed.
   or a source under 20 characters. **When a job is cancelled for time nothing learns from it, and CI never raises a limit
   from its own history.** Instead every `mutate.sh` run prints, as each target finishes and again in its report,
   `seconds per mutant: <path> <rate> (<n> mutants, <s>s)` - the measured wall clock per target (a target's baseline run is
-  charged to its first mutant); read it from a slow or cancelled job's log and update the row by hand, citing the run.
+  charged to its first mutant); read it from a slow or cancelled job's log and update the row by hand, citing the run. The ci-job action uploads `_ci/logs` as
+  `ci-logs-<job>` when a job FAILS **or is cancelled** (a job stopped by its `timeout-minutes` is `cancelled`, and used to lose exactly this log).
 - `.github/workflows/nightly.yml`: cron `17 3 * * *` (03:17 UTC) + `workflow_dispatch`; `scripts/ci full`, the
-  same jobs as `pr` minus the two `--changed` jobs, plus `multinode`, 24 corpus slices (`--slice i/24`) and 6
+  same jobs as `pr` minus the two `--changed` jobs, plus `multinode`, 36 corpus slices (`--slice i/36`) and 12
   mutation slices; `ci-full` sums the slices against the lister's total and `ls scripts/sabotages/*.patch`.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale
@@ -665,8 +670,9 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
   only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
   rate). Per-item costs live in `_ci/timings.json` on the machine that ran the replay.
 - Mutation shards are sized by count (`modulo`), not by cost.
-- Only samen_core's scratch databases got the lane suffix; the PITR drill databases of demo/driftwood
-  (`samen_pitr_drill*`) are not touched by any sabotage today.
+- The PITR drill databases of demo and driftwood (`samen_pitr_drill_*`, `driftwood_pitr_drill_*`) take
+  `SAMEN_TEST_DB_SUFFIX` like the test databases, so two checkouts can run a drill at the same time; the drill's
+  evidence file records the base names.
 - `reanchor` needs the patch's pre-image blob in the object database and does not handle
   create/delete/rename patches.
 - Branch protection (require `ci-pr`) is the operator's call.

@@ -143,6 +143,12 @@ cleanup = fn ->
       end
   end
 
+  # the development scratch database `mix setup` created (a no-op when the phase did not start or already dropped it)
+  case :persistent_term.get({:flagship_probe, :drop_dev_db}, nil) do
+    nil -> :ok
+    drop -> drop.()
+  end
+
   ok? = restored_clean?.()
   File.rm_rf!(scratch_parent)
   File.rm(registry_scratch)
@@ -1357,6 +1363,237 @@ try do
 
   IO.puts("FLAGSHIP: empty key directory — a sign-up is refused with key_missing, nothing is created, no key is written")
 
+  # --- 1d. AN ACCOUNT WITHOUT MAIL, in development: the literal `mix setup` -------------------------------------------
+  # The generated `mix setup` creates and migrates the development database and creates the demo account. Here the
+  # literal command runs (`System.cmd`) in the development environment against the app's OWN scratch development
+  # database (a name made unique for this run that `Samen.TestDb` accepts; the scratch copy of `config/dev.exs` points
+  # at it; created by `mix setup` itself, dropped by this probe on every exit path). The email and password are read
+  # from its output and used to sign in over real HTTP (the dev server, POST /login, a signed-in page, no code step). A
+  # second `mix setup` says the account exists and prints no password. Then the generated tasks themselves run:
+  # `account.create` (generated password; a password on standard input; a taken address refused with exit code 1) and
+  # `account.password` (generated; unknown address refused). The journey ran before this block, so its sign-up and row
+  # counts never see these accounts.
+  # Every failure-path print of a command's output goes through here, so a generated or piped password never reaches a
+  # kept log: `password: ...` lines are redacted, and so is each secret the caller names.
+  show = fn out, secrets ->
+    out
+    |> String.replace(~r/password: \S+/, "password: <printed>")
+    |> then(fn o -> Enum.reduce(secrets, o, fn secret, acc -> String.replace(acc, secret, "<printed>") end) end)
+    |> IO.puts()
+  end
+
+  dev_db = "#{otp_app}_test_scratch_flagdev_#{System.unique_integer([:positive])}"
+  dev_exs = Path.join(app_dir, "config/dev.exs")
+  dev_exs_pristine = File.read!(dev_exs)
+  dev_exs_scratch = String.replace(dev_exs_pristine, ~s|database: "#{otp_app}_dev"|, ~s|database: "#{dev_db}"|)
+
+  if dev_exs_scratch == dev_exs_pristine do
+    halt.(1, "FAIL (mix setup): config/dev.exs of the generated app names no database `#{otp_app}_dev` to point at the scratch one.")
+  end
+
+  File.write!(dev_exs, dev_exs_scratch)
+
+  dev_db_path = Path.join(app_dir, "_flagship_dev_db.exs")
+
+  File.write!(dev_db_path, """
+  db = #{inspect(dev_db)}
+  cfg = Keyword.put(#{module}.Repo.config(), :database, db)
+
+  case System.get_env("FLAGSHIP_DEV_DB_ACTION", "drop") do
+    "drop" ->
+      :ok = Samen.TestDb.drop!(cfg)
+      IO.puts("FLAGDEV-DB dropped: " <> db)
+
+    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
+    # (`<app>_test_scratch_flagdev_<digits>`, anchored); one another run is using is refused by `Samen.TestDb.drop!/1`
+    # without ending any session, and the line says it was left.
+    "sweep" ->
+      {:ok, _} = Application.ensure_all_started(:postgrex)
+
+      maintenance =
+        cfg
+        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
+        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
+
+      {:ok, conn} = Postgrex.start_link(maintenance)
+      pattern = "^#{otp_app}_test_scratch_flagdev_[0-9]+$"
+      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
+
+      for [name] <- rows do
+        try do
+          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
+          IO.puts("FLAGDEV-DB swept: " <> name)
+        rescue
+          e in RuntimeError -> IO.puts("FLAGDEV-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\\n") |> hd()) <> ")")
+        end
+      end
+  end
+  """)
+
+  {sweep_out, sweep_code} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"],
+      cd: app_dir,
+      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_DEV_DB_ACTION", "sweep"}],
+      stderr_to_stdout: true
+    )
+
+  if sweep_code != 0 do
+    IO.puts(sweep_out)
+    halt.(1, "FAIL (mix setup): the sweep of this probe's own leftover development databases failed.")
+  end
+
+  sweep_out |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGDEV-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
+
+  :persistent_term.put({:flagship_probe, :drop_dev_db}, fn ->
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  end)
+
+  dev_env = [{"MIX_ENV", "dev"}]
+  {setup_out, setup_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+
+  line_value = fn out, prefix ->
+    for l <- String.split(out, "\n"), String.starts_with?(l, prefix), do: String.replace_prefix(l, prefix, "") |> String.trim()
+  end
+
+  demo_email = line_value.(setup_out, "email: ")
+  demo_password = line_value.(setup_out, "password: ")
+
+  if setup_code != 0 or demo_email != ["demo@example.com"] or length(demo_password) != 1 or String.length(hd(demo_password)) < 20 do
+    show.(setup_out, [])
+    halt.(1, "FAIL (mix setup): `mix setup` did not print the demo account's email and one generated password.")
+  end
+
+  [demo_password] = demo_password
+  IO.puts("FLAGSHIP: `mix setup` (dev) printed: email: demo@example.com / password: <printed> (#{String.length(demo_password)} characters)")
+
+  signin_script = """
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+  Application.put_env(:#{otp_app}, :auth_required?, true)
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  base = "http://127.0.0.1:#{http_port}"
+  fail = fn why -> IO.puts("DEVSIGNIN-FAIL " <> why); System.halt(1) end
+
+  cookies = fn headers ->
+    for {k, v} <- headers, to_string(k) == "set-cookie", do: v |> to_string() |> String.split(";") |> hd()
+  end
+
+  {:ok, {{_, 200, _}, h1, page}} = :httpc.request(:get, {String.to_charlist(base <> "/login"), []}, [], body_format: :binary)
+  [_, csrf] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, page) || fail.("no csrf token on /login")
+  cookie1 = cookies.(h1) |> Enum.join("; ")
+
+  body =
+    URI.encode_query(%{
+      "_csrf_token" => csrf,
+      "login[email]" => System.fetch_env!("DEMO_EMAIL"),
+      "login[password]" => System.fetch_env!("DEMO_PASSWORD")
+    })
+
+  {:ok, {{_, status, _}, h2, _}} =
+    :httpc.request(
+      :post,
+      {String.to_charlist(base <> "/login"), [{~c"cookie", String.to_charlist(cookie1)}], ~c"application/x-www-form-urlencoded", body},
+      [autoredirect: false],
+      body_format: :binary
+    )
+
+  location = for {k, v} <- h2, to_string(k) == "location", do: to_string(v)
+  if status != 302 or location != ["/home"], do: fail.("POST /login answered " <> inspect({status, location}) <> " (no code step is expected)")
+  cookie2 = (cookies.(h2) ++ [cookie1]) |> Enum.join("; ")
+
+  {:ok, {{_, home_status, _}, _, home}} =
+    :httpc.request(:get, {String.to_charlist(base <> "/home"), [{~c"cookie", String.to_charlist(cookie2)}]}, [autoredirect: false], body_format: :binary)
+
+  if home_status != 200 or not String.contains?(home, "Demo Company"), do: fail.("GET /home answered " <> inspect(home_status))
+  IO.puts("DEVSIGNIN-OK POST /login -> 302 /home, GET /home -> 200 naming the organisation, no code step")
+  """
+
+  signin_path = Path.join(app_dir, "_flagship_dev_signin.exs")
+  File.write!(signin_path, signin_script)
+
+  {signin_out, signin_code} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_signin.exs"],
+      cd: app_dir,
+      env: dev_env ++ [{"DEMO_EMAIL", "demo@example.com"}, {"DEMO_PASSWORD", demo_password}],
+      stderr_to_stdout: true
+    )
+
+  File.rm(signin_path)
+
+  if signin_code != 0 or not (signin_out =~ "DEVSIGNIN-OK") do
+    show.(signin_out, [demo_password])
+    halt.(1, "FAIL (mix setup): the demo account printed by `mix setup` did not sign in over HTTP.")
+  end
+
+  IO.puts("FLAGSHIP: " <> (signin_out |> String.split("\n") |> Enum.find(&(&1 =~ "DEVSIGNIN-OK"))))
+
+  {setup2_out, setup2_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+
+  if setup2_code != 0 or not (setup2_out =~ "demo@example.com exists") or line_value.(setup2_out, "password: ") != [] do
+    show.(setup2_out, [demo_password])
+    halt.(1, "FAIL (mix setup): a second `mix setup` did not say the demo account exists without printing a password.")
+  end
+
+  IO.puts("FLAGSHIP: a second `mix setup` says the demo account exists and prints no password")
+
+  # the generated tasks themselves (the task files, `Mix.Task.run("app.config")`, the exit codes), in development
+  task = fn args, stdin ->
+    cmd = ["mix", "#{otp_app}." <> args] |> Enum.join(" ")
+    full = if stdin, do: "printf '%s\\n' '#{stdin}' | #{cmd}", else: cmd
+    System.cmd("sh", ["-c", full], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+  end
+
+  {c1_out, c1_code} = task.("account.create made@example.test --org 'Task Co'", nil)
+  [made_password] = line_value.(c1_out, "password: ")
+
+  if c1_code != 0 or length(line_value.(c1_out, "email: ")) != 1 do
+    show.(c1_out, [made_password])
+    halt.(1, "FAIL (account.create): the generated task did not create an account with a generated password.")
+  end
+
+  {c2_out, c2_code} = task.("account.create stdin-made@example.test --password-stdin", "a password from standard input")
+
+  if c2_code != 0 or c2_out =~ "a password from standard input" do
+    show.(c2_out, ["a password from standard input"])
+    halt.(1, "FAIL (account.create): the stdin form failed or printed the password.")
+  end
+
+  {c3_out, c3_code} = task.("account.create made@example.test", nil)
+
+  if c3_code != 1 or not (c3_out =~ "already has an account") do
+    show.(c3_out, [made_password])
+    halt.(1, "FAIL (account.create): a taken address was not refused with exit code 1.")
+  end
+
+  {p1_out, p1_code} = task.("account.password made@example.test", nil)
+  [new_password] = line_value.(p1_out, "password: ")
+
+  if p1_code != 0 or new_password == made_password or not (p1_out =~ "every session of the account was signed out") do
+    show.(p1_out, [new_password, made_password])
+    halt.(1, "FAIL (account.password): the generated task did not set a new password.")
+  end
+
+  {p2_out, p2_code} = task.("account.password nobody@example.test", nil)
+
+  if p2_code != 1 or not (p2_out =~ "no account has that address") do
+    show.(p2_out, [])
+    halt.(1, "FAIL (account.password): an unknown address was not refused with exit code 1.")
+  end
+
+  IO.puts("FLAGSHIP: account.create (generated, stdin, taken address -> exit 1) and account.password (generated, unknown address -> exit 1) ran as the generated tasks")
+
+  {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
+
+  if dd_code != 0 or not (dd_out =~ "FLAGDEV-DB dropped") do
+    show.(dd_out, [])
+    halt.(1, "FAIL (mix setup): could not drop the development scratch database.")
+  end
+
+  :persistent_term.erase({:flagship_probe, :drop_dev_db})
+  File.rm(dev_db_path)
+  File.write!(dev_exs, dev_exs_pristine)
+
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
   # to start without one. Exercised on the real generated app, compiled and run in :prod:
@@ -1485,7 +1722,12 @@ try do
       {"MIX_ENV", "prod"},
       {"PGDATABASE", prod_db},
       {"SECRET_KEY_BASE", nil},
-      {"SAMEN_KMS_KEY_DIR", nil}
+      {"SAMEN_KMS_KEY_DIR", nil},
+      # the public host and the two mail settings every production start needs
+      {"PHX_HOST", "probe.example.test"},
+      {"POSTMARK_SERVER_TOKEN", "probe-postmark-token"},
+      {"MAIL_FROM", "no-reply@probe.example.test"},
+      {"MAIL_PROVIDER", nil}
     ]
 
     Enum.reduce(extra, base, fn {k, v}, acc -> List.keystore(acc, k, 0, {k, v}) end)
@@ -1678,7 +1920,8 @@ try do
     ~s|msg = %Samen.Delivery.Message{send_id: "flagship-j", org_id: nil, to_subscriber_id: "x", template_id: nil}\n| <>
       ~s|IO.puts("PROD-SEND " <> inspect(Samen.Delivery.Chokepoint.send(msg, env: :test, fallback_config: %{subject: "s", text_body: "t"})))|
 
-  {out_j, _} = prod_run.(["-e", send_script], mail_env)
+  # (the none state: no provider is configured, so the send reaches the :test fallback)
+  {out_j, _} = prod_run.(["-e", send_script], mail_env ++ [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}, {"MAIL_PROVIDER", "none"}])
 
   if not (out_j =~ "PROD-SEND {:error, :sink_in_production}") do
     IO.puts(out_j)
@@ -1686,6 +1929,172 @@ try do
   end
 
   IO.puts("FLAGSHIP: prod (j) — in a production build the sink refuses a send reached through the :test fallback")
+
+  # (k) mail in production: exactly one of two states is accepted. (1) POSTMARK_SERVER_TOKEN and MAIL_FROM both set:
+  # the application starts and a sign-up through the real HTTP surface reaches the adapter's transport (injected
+  # through the provider config, so nothing is sent over the network) addressed to the address that signed up, with
+  # the verify subject, the six-digit code and a link on the public host. (2) MAIL_PROVIDER=none with neither
+  # Postmark variable: the application starts with no provider, declared none. Refused, naming the variables: nothing
+  # set; only one of the two variables; `none` together with a Postmark variable; any other MAIL_PROVIDER value.
+  base_mail = [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]
+  no_mail = [{"POSTMARK_SERVER_TOKEN", nil}, {"MAIL_FROM", nil}]
+
+  for {label, mail, needle} <- [
+        {"nothing set", no_mail, "has no mail setting"},
+        {"only POSTMARK_SERVER_TOKEN", [{"MAIL_FROM", nil}], "POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing"},
+        {"only MAIL_FROM", [{"POSTMARK_SERVER_TOKEN", nil}], "MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing"},
+        {"MAIL_PROVIDER=none with both Postmark variables", [{"MAIL_PROVIDER", "none"}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN and MAIL_FROM."},
+        {"MAIL_PROVIDER=none with the token", [{"MAIL_PROVIDER", "none"}, {"MAIL_FROM", nil}], "MAIL_PROVIDER=none together with POSTMARK_SERVER_TOKEN."},
+        {"another MAIL_PROVIDER value", no_mail ++ [{"MAIL_PROVIDER", "smtp-probe-value"}], "MAIL_PROVIDER value this app does not accept"},
+        {"whitespace-only values", [{"MAIL_PROVIDER", " "}, {"POSTMARK_SERVER_TOKEN", "  "}, {"MAIL_FROM", "\t"}], "has no mail setting"}
+      ] do
+    {out_k, _} = prod_run.(["-e", start_script], base_mail ++ mail)
+
+    if out_k =~ "PROD-STARTED" or not (out_k =~ needle) or out_k =~ "smtp-probe-value" do
+      IO.puts(out_k)
+      halt.(1, "FAIL (prod k): a production start with #{label} was not refused with its own sentence (#{needle}).")
+    end
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production start is refused, naming the variables, with nothing set, with one Postmark variable, with none plus a Postmark variable, and with another MAIL_PROVIDER")
+
+  none_script = """
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+
+  cond do
+    Application.get_env(:samen_core, :delivery_provider) != nil -> IO.puts("NONE-FAIL a provider is configured")
+    Application.get_env(:samen_core, :mail_declared_none) != true -> IO.puts("NONE-FAIL mail is not declared none")
+    true ->
+      # the app's real path: the mailer the sign-up, reset and invitation flows use
+      IO.puts("NONE-SEND " <> inspect(Samen.Delivery.AuthMailer.dispatch(:email_verify, credential_id: Ecto.UUID.generate(), raw_token: "none-probe-token", code: "000000")))
+  end
+  """
+
+  none_path = Path.join(app_dir, "_flagship_none_probe.exs")
+  File.write!(none_path, none_script)
+
+  {out_n, code_n} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_none_probe.exs"],
+      cd: app_dir,
+      env: prod_env.(base_mail ++ no_mail ++ [{"MAIL_PROVIDER", "none"}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(none_path)
+
+  if code_n != 0 or not (out_n =~ "NONE-SEND {:error, :adapter_unconfigured}") do
+    IO.puts(out_n)
+    halt.(1, "FAIL (prod k): MAIL_PROVIDER=none did not start with no provider, declared none, and answer a send as blocked.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — MAIL_PROVIDER=none starts with no provider, declared none; a send answers {:error, :adapter_unconfigured}")
+
+  mail_port = http_port + 1001
+
+  mail_script = """
+  cfg = Application.fetch_env!(:#{otp_app}, #{module}Web.Endpoint)
+  Application.put_env(:#{otp_app}, #{module}Web.Endpoint, Keyword.merge(cfg, server: true, http: [ip: {127, 0, 0, 1}, port: #{mail_port}]))
+
+  {:ok, _} = Application.ensure_all_started(:#{otp_app})
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+
+  # The provider comes from the two settings; the probe adds only the transport (no network).
+  {SamenPostmark.Provider, provider} = Application.fetch_env!(:samen_core, :delivery_provider)
+
+  unless provider.server_token == "probe-postmark-token" and provider.from == "no-reply@probe.example.test" do
+    IO.puts("MAIL-FAIL the provider is not built from the two settings: " <> inspect(Map.delete(provider, :server_token)))
+    System.halt(1)
+  end
+
+  unless Application.fetch_env!(:samen_core, Samen.Delivery.AuthMailer)[:base_url] == "https://probe.example.test" do
+    IO.puts("MAIL-FAIL the base url of mail links is not the public host")
+    System.halt(1)
+  end
+
+  parent = self()
+
+  transport = fn request ->
+    send(parent, {:postmark_request, request})
+    {:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => "probe-message-1"}}}
+  end
+
+  Application.put_env(:samen_core, :delivery_provider, {SamenPostmark.Provider, Map.put(provider, :transport, transport)})
+
+  base = "http://127.0.0.1:#{mail_port}"
+  {:ok, {{_, 200, _}, page_headers, page}} = :httpc.request(:get, {String.to_charlist(base <> "/signup"), []}, [], [])
+
+  [_, csrf] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, List.to_string(page))
+
+  cookie =
+    for {~c"set-cookie", v} <- page_headers, reduce: nil do
+      _ -> v |> List.to_string() |> String.split(";") |> hd()
+    end
+
+  address = "signup-probe-\#{System.unique_integer([:positive])}@example.com"
+
+  form =
+    URI.encode_query(%{
+      "_csrf_token" => csrf,
+      "registration[org_name]" => "Probe Org",
+      "registration[first_name]" => "Probe",
+      "registration[last_name]" => "Person",
+      "registration[email]" => address,
+      "registration[password]" => "correct horse battery staple"
+    })
+
+  {:ok, {{_, status, _}, _, _}} =
+    :httpc.request(
+      :post,
+      {String.to_charlist(base <> "/signup"), [{~c"cookie", String.to_charlist(cookie)}], ~c"application/x-www-form-urlencoded", form},
+      [autoredirect: false],
+      []
+    )
+
+  unless status in [302, 303] do
+    IO.puts("MAIL-FAIL the sign-up answered " <> Integer.to_string(status))
+    System.halt(1)
+  end
+
+  receive do
+    {:postmark_request, %{server_token: token, body: body}} ->
+      checks = [
+        {"server token", token == "probe-postmark-token"},
+        {"recipient", body["To"] == address},
+        {"from", body["From"] == "no-reply@probe.example.test"},
+        {"subject", is_binary(body["Subject"]) and body["Subject"] =~ "Verify"},
+        {"code", is_binary(body["TextBody"]) and Regex.match?(~r/\\b\\d{6}\\b/, body["TextBody"])},
+        {"link in text", is_binary(body["TextBody"]) and body["TextBody"] =~ "https://probe.example.test/verify/"},
+        {"html body", is_binary(body["HtmlBody"]) and body["HtmlBody"] =~ "https://probe.example.test/verify/"}
+      ]
+
+      case Enum.reject(checks, &elem(&1, 1)) do
+        [] -> IO.puts("MAIL-OK sign-up mail reached the adapter transport with the registered address, the verify subject, the code and the link")
+        bad -> IO.puts("MAIL-FAIL " <> inspect(Enum.map(bad, &elem(&1, 0)))); System.halt(1)
+      end
+  after
+    15_000 -> IO.puts("MAIL-FAIL no request reached the adapter transport"); System.halt(1)
+  end
+  """
+
+  mail_path = Path.join(app_dir, "_flagship_mail_probe.exs")
+  File.write!(mail_path, mail_script)
+
+  {out_m, code_m} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_mail_probe.exs"],
+      cd: app_dir,
+      env: prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}]),
+      stderr_to_stdout: true
+    )
+
+  File.rm(mail_path)
+
+  if code_m != 0 or not (out_m =~ "MAIL-OK") do
+    IO.puts(out_m)
+    halt.(1, "FAIL (prod k): a production sign-up did not reach the Postmark adapter transport as expected.")
+  end
+
+  IO.puts("FLAGSHIP: prod (k) — a production sign-up reaches the Postmark adapter transport: registered address, verify subject, code, link on the public host")
 
   # (h) a second create is refused and the key bytes are unchanged
   master_bytes = File.read!(master_file)
@@ -1718,6 +2127,77 @@ try do
   File.write!(master_file, master_bytes)
   File.chmod!(master_file, 0o600)
   IO.puts("FLAGSHIP: prod (g) — with master.key deleted the start is refused (restore from backup) and no key is created")
+
+  # An account without mail, in a production build: the generated tasks run with MIX_ENV=prod against this phase's own
+  # database and key directory (the environment a deployment sets: SECRET_KEY_BASE, the key directory, PG*). The
+  # create task prints one generated password, refuses a taken address with exit code 1 and takes a password on
+  # standard input; the demo command prints the production line; the password task sets a new one; each password
+  # signs in (in-process, in the same production environment).
+  prod_task = fn args, stdin ->
+    cmd = Enum.join(["mix", "#{otp_app}." <> args], " ")
+    full = if stdin, do: "printf '%s\\n' '#{stdin}' | #{cmd}", else: cmd
+    env = prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}])
+    System.cmd("sh", ["-c", full], cd: app_dir, env: env, stderr_to_stdout: true)
+  end
+
+  pw_lines = fn out -> for l <- String.split(out, "\n"), String.starts_with?(l, "password: "), do: String.replace_prefix(l, "password: ", "") end
+
+  {pc_out, pc_code} = prod_task.("account.create prod-made@example.test --org 'Prod Co'", nil)
+
+  case pw_lines.(pc_out) do
+    [pw] when pc_code == 0 and byte_size(pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_pw}, pw)
+    _ -> show.(pc_out, []); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
+  end
+
+  {pt_out, pt_code} = prod_task.("account.create prod-taken@example.test --password-stdin", "a production stdin password")
+  {pd_out, pd_code} = prod_task.("account.create prod-made@example.test", nil)
+  {pdemo_out, pdemo_code} = prod_task.("demo.account", nil)
+  {ppw_out, ppw_code} = prod_task.("account.password prod-made@example.test", nil)
+
+  if pt_code != 0 or pt_out =~ "a production stdin password" or pd_code != 1 or not (pd_out =~ "already has an account") or
+       pdemo_code != 0 or not (pdemo_out =~ "before real use") or ppw_code != 0 or length(pw_lines.(ppw_out)) != 1 do
+    show.(pt_out <> pd_out <> pdemo_out <> ppw_out, ["a production stdin password"])
+    halt.(1, "FAIL (prod account): the generated tasks did not behave as declared in a production build.")
+  end
+
+  [new_prod_pw] = pw_lines.(ppw_out)
+
+  prod_signin_script = """
+  Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
+
+  if List.keymember?(Application.started_applications(), :#{otp_app}, 0) do
+    IO.puts("PRODACCOUNT-FAIL the account boot started the application")
+    System.halt(1)
+  end
+
+  mods = %{credential: #{module}.Operator.Credential}
+
+  for {e, p, want} <- [
+        {"prod-made@example.test", System.fetch_env!("PW_OLD"), false},
+        {"prod-made@example.test", System.fetch_env!("PW_NEW"), true},
+        {"prod-taken@example.test", "a production stdin password", true}
+      ] do
+    case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do
+      {{:ok, _}, true} -> :ok
+      {{:error, _}, false} -> :ok
+      other -> IO.puts("PRODACCOUNT-FAIL " <> inspect(other, limit: 3)); System.halt(1)
+    end
+  end
+
+  IO.puts("PRODACCOUNT-OK the host application was not started")
+  """
+
+  {ps_out, ps_code} =
+    prod_run.(["-e", prod_signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}])
+
+  :persistent_term.erase({:flagship_probe, :prod_pw})
+
+  if ps_code != 0 or not (ps_out =~ "PRODACCOUNT-OK") do
+    show.(ps_out, [new_prod_pw, "a production stdin password"])
+    halt.(1, "FAIL (prod account): the passwords the production tasks printed did not behave (old refused, new accepted, stdin accepted).")
+  end
+
+  IO.puts("FLAGSHIP: prod account — MIX_ENV=prod mix #{otp_app}.account.create printed one generated password; a taken address exit 1; stdin form; demo.account printed the production line; account.password set a new one; sign-in checked")
 
   {out_dd, code_dd} = prod_db_run.("drop")
 

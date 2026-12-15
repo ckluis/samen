@@ -22,6 +22,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
 
   import Samen.UI
 
+  alias Samen.Delivery.MailDeclaredNone
   alias Samen.Web.Auth.ConfirmCode
   alias Samen.Web.Mount
 
@@ -113,7 +114,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
           <.button type="submit" variant="primary" id="confirm-code-submit">Confirm</.button>
         </form>
 
-        <form id="confirm-code-resend-form" action={resend_action(@samen_mount)} method="post" style="margin-top:18px">
+        <form :if={not MailDeclaredNone.declared?()} id="confirm-code-resend-form" action={resend_action(@samen_mount)} method="post" style="margin-top:18px">
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
           <.button type="submit" id="confirm-code-resend">Send a new code</.button>
         </form>
