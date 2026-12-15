@@ -290,11 +290,12 @@ goes into a path that does not exist yet, so a copy never writes over an earlier
 8. **Read back.** Open a record that held a vaulted field before the change and reveal it: it decrypts.
 9. **Remove the old copies** (`keys-running`, `keys-final` and the old directory) once the read-back matches, and keep your backups. From
    now on back up `master.key` together with `subjects/` and the database; erasure of a subject is complete when the backups that hold
-   its key have expired (declare how long they are kept in step B18). The running app also keeps the directory it verified at start:
-   a directory renamed away, replaced by another one at the same path, or missing `master.key` or `subjects/` makes `/readyz` answer
-   503 and `mix samen.doctor` print `NOT READY`, and the key store answers unavailable until the verified directory is back. The
-   check holds for the life of the running node; a directory mounted again at the same path after a restart is verified afresh at
-   the next start.
+   its key have expired (declare how long they are kept in step B18). The running app keeps the directory and the `master.key` it
+   verified at start, compared by device and inode number: a directory renamed away or replaced by another one at the same path, or
+   one without `master.key` or `subjects/`, makes `/readyz` answer 503 and the key store answers unavailable until the verified
+   directory is back. `mix samen.doctor` runs in its own process and checks that the configured directory has `master.key` and
+   `subjects/`; it cannot see a replacement under a running app. The pin holds for the life of the running node; a directory mounted
+   again at the same path after a restart is verified afresh at the next start.
 
 Containers. The generated image runs as an unprivileged user (`nobody`) and a new volume's root belongs to root. On any container
 platform the operations, and their exact requirements, are:
@@ -655,7 +656,7 @@ If skipped: a directory provider that omits `email_verified` signs nobody up and
 Erasure destroys a subject's key at once: live decryption is denied from that moment. The key directory is backed up with the database, so an erased subject's key can still sit in a backup until that backup expires. The product states when an
 erasure is complete with respect to those backups from one number you declare: the days the key directory's backups are kept. `Samen.Vault.backup_exposure/2` answers `:complete` once the key's `destroyed_at` plus that many days has passed,
 `{:pending, expiry}` before then and `:retention_not_declared` when no number is declared. The post-shred oracle checks `backup_pitr` and `kms_attestation` read it in a production build: they pass after the retention has passed, and
-otherwise report `not complete until <date>` or `retention not declared`. A development or test build has no backups of its key directory and is complete at once.
+otherwise report `not complete until <timestamp>` or `retention not declared`. A development or test build has no backups of its key directory and is complete at once.
 
 ```elixir
 # config/runtime.exs (or config/prod.exs)
@@ -664,12 +665,12 @@ config :samen_core, :kms_key_backup_retention_days, 35
 
 An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20) and run it again.
 
-The number is the longest time any copy of the key directory is kept (35 above is an example, not a default); a value that is not a non-negative integer counts as not declared.
+The number is the longest time any copy of the key directory is kept, counted from when a backup finishes (add the duration of your longest backup run); 35 above is an example, not a default. A value that is not a non-negative integer counts as not declared.
 
 Find it: `rg -n 'kms_key_backup_retention_days|backups_disabled' config lib test`
 
 Why: an erasure is final for live data at once and is complete for every copy only when the last backup holding the key has expired; the product says which of the two is true instead of claiming both.
-If skipped: erasure reports and the post-shred oracle say "retention not declared" for every erased subject; nothing is destroyed or kept differently.
+If skipped: the post-shred oracle checks `backup_pitr` and `kms_attestation` report "retention not declared" for every erased subject; nothing is destroyed or kept differently.
 (CHANGELOG: "Changed: the key store says whether it is healthy, and when an erasure is complete with respect to its backups")
 
 ## C. Generators and migrations

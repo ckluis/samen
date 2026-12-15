@@ -143,6 +143,19 @@ defmodule Samen.Web.ReadinessTest do
       %{parent: parent, dir: dir}
     end
 
+    test "an adapter whose store_status answers another term is NOT ready: 503, no crash", %{oban: oban} do
+      defmodule WeirdStatusKms do
+        def store_status, do: :weird
+        def attest(_subject), do: {:ok, %{state: :absent}}
+      end
+
+      Application.put_env(:samen_core, :kms_adapter, WeirdStatusKms)
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == {:error, {:key_store, :unavailable}}
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "kms: FAIL"
+    end
+
     test "control: the verified directory is ready", %{oban: oban} do
       assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
       assert checks[:kms] == :ok

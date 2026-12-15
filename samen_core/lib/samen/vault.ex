@@ -682,19 +682,28 @@ defmodule Samen.Vault do
       )
 
     # Every currently-live key that is NOT the erased subject's own.
+    # A live key that cannot be read ("cannot tell") is not skipped: the scan has not looked under it.
     foreign_keys =
       active_subjects
       |> Enum.reject(&(&1 == subject_id))
-      |> Enum.flat_map(fn other ->
+      |> Enum.reduce_while({:ok, []}, fn other, {:ok, keys} ->
         case adapter.unwrap(other) do
-          {:ok, dek} -> [{other, dek}]
-          _ -> []
+          {:ok, dek} -> {:cont, {:ok, [{other, dek} | keys]}}
+          {:error, :unavailable} -> {:halt, {:error, :unavailable}}
+          _shredded_or_absent -> {:cont, {:ok, keys}}
         end
       end)
 
-    # Route every decrypt attempt through the SINGLE reveal chokepoint
-    # (`do_decrypt/2`) — never a second Crypto.decrypt/2 call site
-    # (Samen.Chokepoint enforces exactly one).
+    case foreign_keys do
+      {:error, _} = unreadable -> unreadable
+      {:ok, keys} -> cross_decrypts(rows, keys)
+    end
+  end
+
+  # Route every decrypt attempt through the SINGLE reveal chokepoint
+  # (`do_decrypt/2`) — never a second Crypto.decrypt/2 call site
+  # (Samen.Chokepoint enforces exactly one).
+  defp cross_decrypts(rows, foreign_keys) do
     cross =
       for {token, ciphertext} <- rows,
           {other, dek} <- foreign_keys,
@@ -765,7 +774,9 @@ defmodule Samen.Vault do
   @doc "The sentence for a `backup_exposure/2` verdict that is not `:complete`."
   @spec backup_exposure_message(:retention_not_declared | :not_destroyed | {:pending, DateTime.t()}) :: String.t()
   def backup_exposure_message({:pending, expiry}),
-    do: "erasure not complete until #{Date.to_iso8601(DateTime.to_date(expiry))}: backups of the key directory may still hold the key"
+    do:
+      "erasure not complete until #{expiry |> DateTime.truncate(:second) |> DateTime.to_iso8601()}: " <>
+        "backups of the key directory may still hold the key"
 
   def backup_exposure_message(:retention_not_declared),
     do:

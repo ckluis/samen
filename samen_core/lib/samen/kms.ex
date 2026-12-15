@@ -172,13 +172,20 @@ defmodule Samen.Kms do
   @optional_callbacks [list_active_subjects: 0, store_status: 0]
 
   @doc """
-  The health of the configured adapter's store (`c:store_status/0`); `:ok` for an adapter that does not export it.
+  The health of the configured adapter's store (`c:store_status/0`); `:ok` for an adapter that does not export it. An
+  answer that is neither `:ok` nor `{:error, atom}` is `{:error, :unavailable}`.
   """
   @spec store_status(term()) :: :ok | {:error, atom()}
   def store_status(adapter \\ adapter()) do
-    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :store_status, 0),
-      do: adapter.store_status(),
-      else: :ok
+    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :store_status, 0) do
+      case adapter.store_status() do
+        :ok -> :ok
+        {:error, cause} when is_atom(cause) -> {:error, cause}
+        _other -> {:error, :unavailable}
+      end
+    else
+      :ok
+    end
   end
 
   @doc "One line naming why a store is unhealthy (`c:store_status/0`), for the readiness body and the doctor table."
@@ -193,6 +200,7 @@ defmodule Samen.Kms do
   def describe_store_status(:not_configured), do: "no key directory is configured"
   def describe_store_status(:unreadable), do: "the key directory cannot be read"
   def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
+  def describe_store_status(_other), do: "the key store is not healthy (unavailable)"
 
   @doc """
   The configured KMS adapter for this runtime.

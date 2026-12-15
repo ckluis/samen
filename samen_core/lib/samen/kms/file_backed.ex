@@ -54,15 +54,21 @@ defmodule Samen.Kms.FileBacked do
   ## Health of the store
 
   `store_status/1` (the optional `Samen.Kms` callback `store_status/0`) says whether the store can be vouched for: the
-  directory is the one `prod_readiness/1` pinned (same device and inode, for the life of the running node), `master.key`
-  is a regular file of exactly 32 bytes, and `subjects/` is a directory. Outside production a store that is not there yet is first created with `init!/2`, as on every first use (a
-  directory that is not the pinned one is left untouched, and so is one that is complete: `init!/2` also sets the directory modes, which a check must not do to a store that is there). An unhealthy store answers
-  `{:error, cause}` with one of `:directory_replaced` (another directory is at the pinned path), `:directory_missing`,
-  `:master_missing`, `:master_wrong_size`, `:subjects_missing` or `:unreadable`; and then `attest/2`, `shred/2`,
-  `unwrap/2`, `generate_subject_key/2` and `list_active_subjects/1` answer `{:error, :unavailable}` and
-  `key_material_present?/2` answers `true`: a store that cannot be vouched for never says a key is absent. The pin
-  lives as long as the running node: a directory that is legitimately mounted again at the same path after a restart is
-  pinned afresh by the next `prod_readiness/1`.
+  directory and its `master.key` are the ones `prod_readiness/1` verified at start, compared by device and inode
+  number (for the life of the running node), `master.key` is a regular file of exactly 32 bytes, and `subjects/` is a
+  directory. A development store that is not there yet is created by its first use with `init!/2`, unless it holds
+  subject keys (a development store does not get a new master key beside existing keys); a store that is complete is left
+  as it is, because `init!/2` also sets the directory modes. The callback `store_status/0` is read-only: it creates
+  nothing, which is what the readiness check and `mix samen.doctor` call. An unhealthy store answers
+  `{:error, cause}` with one of `:directory_replaced` (another directory, or another `master.key` file, is at the
+  verified path), `:directory_missing`, `:master_missing`, `:master_wrong_size`, `:subjects_missing`, `:unreadable` or
+  `:not_configured`; and then `attest/2`, `shred/2`, `unwrap/2`, `generate_subject_key/2` and `list_active_subjects/1`
+  answer `{:error, :unavailable}` and `key_material_present?/2` answers `true`: a store that cannot be vouched for
+  does not say a key is absent. The identity is checked before and after each write: `generate_subject_key/2` and
+  `shred/2` check it again before they answer `{:ok, _}` (option `:before_recheck` of `generate_subject_key/2` is a
+  test seam between the write and that check; `shred/2` has `:after_tombstone`). The pin lives as long as the running
+  node: a directory that is legitimately mounted again at the same path after a restart is pinned afresh by the next
+  `prod_readiness/1`.
 
   ## Fail-closed on store outage (RQ4)
 
@@ -124,15 +130,17 @@ defmodule Samen.Kms.FileBacked do
   @doc """
   Production readiness: the configured key directory satisfies `Samen.Kms.KeyDir.check/2`. The configuration is read
   afresh on every call (never the pinned path); on success the path that was verified is pinned, so the running app
-  keeps using exactly the directory that was checked.
+  keeps using exactly the directory that was checked, and so are the identities (device and inode number) of that
+  directory and of its `master.key`. A directory or master key whose identity cannot be read pins nothing and is
+  `{:error, :unreadable, message}`. Option `:stat` (a one-argument function replacing `File.stat/1`) is the test seam
+  of the identity read.
   """
   @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
   def prod_readiness(opts \\ []) do
     case KeyDir.check(configured_key_dir(), opts) do
       {:ok, verified} ->
         :persistent_term.put(@verified_key, verified)
-        pin_identity(verified)
-        :ok
+        pin_identity(verified, opts)
 
       error ->
         error
@@ -147,60 +155,118 @@ defmodule Samen.Kms.FileBacked do
     :ok
   end
 
-  # The directory that was verified is also remembered by identity (device and inode): another directory at the same
-  # path is not the one that was checked.
-  defp pin_identity(verified) do
-    case File.stat(verified) do
-      {:ok, %File.Stat{major_device: dev, inode: ino}} -> :persistent_term.put(@identity_key, {verified, dev, ino})
-      {:error, _} -> :persistent_term.erase(@identity_key)
+  # The directory that was verified and its master key are also remembered by identity (device and inode number):
+  # another directory at the same path, or another master key file in it, is not what was checked.
+  defp pin_identity(verified, opts) do
+    stat = opts[:stat] || (&File.stat/1)
+
+    with {:ok, %File.Stat{major_device: dev, inode: ino}} <- stat.(verified),
+         {:ok, %File.Stat{major_device: mdev, inode: mino}} <- stat.(Path.join(verified, "master.key")) do
+      :persistent_term.put(@identity_key, {verified, dev, ino, mdev, mino})
+      :ok
+    else
+      {:error, reason} ->
+        :persistent_term.erase(@verified_key)
+        :persistent_term.erase(@identity_key)
+        {:error, :unreadable, "The identity of the key directory #{verified} and of its master.key cannot be read (#{inspect(reason)})."}
     end
   end
 
   @doc """
   Whether the key store can be vouched for (the `Samen.Kms` callback `store_status/0`; see "Health of the store" in the
-  module doc): `:ok`, or `{:error, cause}`. Option `:env_reader` is the `Samen.Kms.prod?/1` seam.
+  module doc): `:ok`, or `{:error, cause}`. Options: `:env_reader` (the `Samen.Kms.prod?/1` seam) and `:read_only`
+  (write nothing: a development store that does not exist yet reads as healthy, to be created by its first use; the
+  callback `store_status/0` is the read-only form).
   """
   @spec store_status(keyword()) :: :ok | {:error, atom()}
   def store_status(opts) do
     env_reader = env_reader(opts)
-    dir = key_dir(env_reader)
 
-    with :ok <- check_identity(dir),
-         :ok <- init_unless_prod(env_reader, opts),
-         :ok <- check_master_file(dir) do
-      check_subjects_dir(dir)
+    case configured_dir(env_reader) do
+      {:ok, dir} -> status_of(dir, env_reader, opts)
+      :error -> {:error, :not_configured}
     end
-  rescue
-    _ in File.Error -> {:error, :unreadable}
-    _ in RuntimeError -> {:error, :not_configured}
   end
 
   @impl true
-  def store_status, do: store_status([])
+  def store_status, do: store_status(read_only: true)
+
+  # Only the lookup of the directory answers `:not_configured`: any other raise is not a configuration finding.
+  defp configured_dir(env_reader) do
+    {:ok, key_dir(env_reader)}
+  rescue
+    RuntimeError -> :error
+  end
+
+  defp status_of(dir, env_reader, opts) do
+    with :ok <- check_identity(dir) do
+      case prepare(dir, env_reader, opts) do
+        :ready ->
+          with :ok <- check_master_file(dir), do: check_subjects_dir(dir)
+
+        :on_first_use ->
+          :ok
+
+        {:error, _cause} = error ->
+          error
+      end
+    end
+  end
 
   defp check_identity(dir) do
     case :persistent_term.get(@identity_key, nil) do
-      {^dir, dev, ino} ->
-        case File.stat(dir) do
-          {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
-          {:ok, %File.Stat{}} -> {:error, :directory_replaced}
-          {:error, :enoent} -> {:error, :directory_missing}
-          {:error, _} -> {:error, :unreadable}
-        end
+      {^dir, dev, ino, mdev, mino} ->
+        with :ok <- same_directory(dir, dev, ino), do: same_master(dir, mdev, mino)
 
       _not_pinned_here ->
         :ok
     end
   end
 
-  # Outside production a store that is not there yet is created, as on every first use. A store whose `master.key` and
-  # `subjects/` exist is left exactly as it is (`init!/2` would also set the directory modes).
-  defp init_unless_prod(env_reader, opts) do
-    dir = key_dir(env_reader)
+  defp same_directory(dir, dev, ino) do
+    case File.stat(dir) do
+      {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
+      {:ok, %File.Stat{}} -> {:error, :directory_replaced}
+      {:error, :enoent} -> {:error, :directory_missing}
+      {:error, _} -> {:error, :unreadable}
+    end
+  end
 
-    if Samen.Kms.prod?(env_reader) or (File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects"))),
-      do: :ok,
-      else: init!(env_reader, Keyword.take(opts, [:now]))
+  # A master key that is gone is reported by `check_master_file/1`; one that is another file is not the verified one.
+  defp same_master(dir, mdev, mino) do
+    case File.stat(Path.join(dir, "master.key")) do
+      {:ok, %File.Stat{major_device: ^mdev, inode: ^mino}} -> :ok
+      {:ok, %File.Stat{}} -> {:error, :directory_replaced}
+      {:error, _} -> :ok
+    end
+  end
+
+  # Outside production a store that is not there yet is created by its first use (`init!/2`), unless it holds subject
+  # keys: a development store does not get a new master key beside existing keys. A store whose `master.key` and
+  # `subjects/` exist is left exactly as it is (`init!/2` also sets the directory modes). A read-only status creates
+  # nothing.
+  defp prepare(dir, env_reader, opts) do
+    cond do
+      Samen.Kms.prod?(env_reader) -> :ready
+      File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects")) -> :ready
+      holds_subject_keys?(dir) -> :ready
+      opts[:read_only] -> :on_first_use
+      true -> create_store(env_reader, opts)
+    end
+  end
+
+  defp create_store(env_reader, opts) do
+    init!(env_reader, Keyword.take(opts, [:now]))
+    :ready
+  rescue
+    _ in File.Error -> {:error, :unreadable}
+  end
+
+  defp holds_subject_keys?(dir) do
+    case File.ls(Path.join(dir, "subjects")) do
+      {:ok, names} -> Enum.any?(names, &String.ends_with?(&1, ".dek"))
+      {:error, _} -> false
+    end
   end
 
   defp check_master_file(dir) do
@@ -391,12 +457,35 @@ defmodule Samen.Kms.FileBacked do
     wrapped = Crypto.wrap(master, Crypto.generate_dek())
 
     case put_new(dek_path(subject_id), wrapped, opts) do
-      :ok -> confirm_not_erased(subject_id, wrapped, opts)
+      :ok -> with({:ok, written} <- confirm_not_erased(subject_id, wrapped, opts), do: recheck_written(subject_id, written, opts))
       # Another writer created the key first: its key is the one.
       {:error, :eexist} -> read_existing(subject_id, opts)
       # A shred that finished meanwhile removed this creator's temporary file: the subject is erased.
       {:error, {:write_failed, :enoent}} -> erased_or_failed(subject_id, dek_path(subject_id), :enoent)
       {:error, {:write_failed, reason}} -> write_failed(dek_path(subject_id), reason)
+    end
+  end
+
+  # The identity of the store is checked once more after a key is written and before it is answered as written. A key
+  # that is not the verified store's is not answered, and the file just written is removed when it is the one at the path.
+  defp recheck_written(subject_id, wrapped, opts) do
+    if hook = opts[:before_recheck], do: hook.()
+
+    case recheck_identity(opts) do
+      :ok ->
+        {:ok, wrapped}
+
+      {:error, cause} ->
+        path = dek_path(subject_id)
+        if File.read(path) == {:ok, wrapped}, do: File.rm(path)
+        unavailable(path, cause)
+    end
+  end
+
+  defp recheck_identity(opts) do
+    case configured_dir(env_reader(opts)) do
+      {:ok, dir} -> check_identity(dir)
+      :error -> {:error, :not_configured}
     end
   end
 
@@ -603,8 +692,20 @@ defmodule Samen.Kms.FileBacked do
   """
   @spec shred(String.t(), keyword()) :: {:ok, Samen.Kms.attestation()} | {:error, term()}
   def shred(subject_id, opts) do
-    with :ok <- Samen.Kms.check_subject(subject_id), do: guarded(opts, fn -> shred_checked(subject_id, opts) end)
+    with :ok <- Samen.Kms.check_subject(subject_id) do
+      guarded(opts, fn -> subject_id |> shred_checked(opts) |> recheck_answer(subject_id, opts) end)
+    end
   end
+
+  # The identity of the store is checked once more after the key is destroyed and before it is answered as destroyed.
+  defp recheck_answer({:ok, _attestation} = answer, subject_id, opts) do
+    case recheck_identity(opts) do
+      :ok -> answer
+      {:error, cause} -> unavailable(tomb_path(subject_id), cause)
+    end
+  end
+
+  defp recheck_answer(other, _subject_id, _opts), do: other
 
   defp shred_checked(subject_id, opts) do
     init!(env_reader(opts))

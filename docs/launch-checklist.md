@@ -77,9 +77,10 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
       `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`). **Back up `master.key` together with
       `subjects/` and the database**; erasure of a subject is immediate for live decryption and complete when the
       backups that hold its key have expired: declare how long they are kept with
-      `config :samen_core, :kms_key_backup_retention_days` (step B18 of the upgrade guide), and the erasure
-      reports say "not complete until <date>" until then. `/readyz` and `mix samen.doctor` say NOT READY when
-      the verified key directory is gone, replaced or incomplete. An existing deployment moves its directory as described in
+      `config :samen_core, :kms_key_backup_retention_days` (step B18 of the upgrade guide); until then the post-shred
+      oracle checks `backup_pitr` and `kms_attestation` report "not complete until <timestamp>" or "retention not
+      declared". `/readyz` answers 503 when the running node's key directory is gone, replaced or incomplete;
+      `mix samen.doctor` checks that the configured directory has `master.key` and `subjects/`. An existing deployment moves its directory as described in
       [docs/upgrade/from-v0.1.0.md](upgrade/from-v0.1.0.md), step A9. The file store on a durable volume is
       the supported single-instance store; a deployment generated with `--deploy` selects the AWS skeleton
       (`Samen.Kms.AwsKmsDynamo`), which is refused until it is implemented, so production key management

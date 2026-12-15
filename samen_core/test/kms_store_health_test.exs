@@ -52,6 +52,66 @@ defmodule Samen.KmsStoreHealthTest do
     def backups_disabled?, do: FileBacked.backups_disabled?(fn -> :prod end)
   end
 
+  defmodule KeyVanishesKms do
+    @moduledoc false
+    # The file-backed store whose key for a subject disappears just before `shred/1` runs (after the erasure has
+    # recorded its resume marker): the store then answers `:absent`.
+    @behaviour Samen.Kms
+    alias Samen.Kms.FileBacked
+
+    @impl true
+    def generate_subject_key(s), do: FileBacked.generate_subject_key(s)
+    @impl true
+    def unwrap(s), do: FileBacked.unwrap(s)
+    @impl true
+    def shred(s) do
+      File.rm!(Path.join([Application.fetch_env!(:samen_core, :kms_key_dir), "subjects", s <> ".dek"]))
+      FileBacked.shred(s)
+    end
+
+    @impl true
+    def attest(s), do: FileBacked.attest(s)
+    @impl true
+    def key_material_present?(s), do: FileBacked.key_material_present?(s)
+    @impl true
+    def pseudonym(a, b), do: FileBacked.pseudonym(a, b)
+    @impl true
+    def list_active_subjects, do: FileBacked.list_active_subjects()
+    @impl true
+    def backups_disabled?, do: true
+  end
+
+  defmodule OtherKeyUnreachableKms do
+    @moduledoc false
+    # The file-backed store that lists one other live subject and cannot unwrap its key (or can, per the test).
+    @behaviour Samen.Kms
+    alias Samen.Kms.FileBacked
+
+    @impl true
+    def generate_subject_key(s), do: FileBacked.generate_subject_key(s)
+    @impl true
+    def unwrap("other-subject" = s) do
+      if Application.get_env(:samen_core, :other_key_reachable?, false), do: FileBacked.unwrap(s), else: {:error, :unavailable}
+    end
+
+    def unwrap(s), do: FileBacked.unwrap(s)
+    @impl true
+    def shred(s), do: FileBacked.shred(s)
+    @impl true
+    def attest(s), do: FileBacked.attest(s)
+    @impl true
+    def key_material_present?(s), do: FileBacked.key_material_present?(s)
+    @impl true
+    def pseudonym(a, b), do: FileBacked.pseudonym(a, b)
+    @impl true
+    def list_active_subjects do
+      with {:ok, ids} <- FileBacked.list_active_subjects(), do: {:ok, ["other-subject" | ids]}
+    end
+
+    @impl true
+    def backups_disabled?, do: true
+  end
+
   defmodule FileBackedProd do
     @moduledoc false
     # A store whose `store_status/0` reads the key directory as a production build does.
@@ -120,22 +180,34 @@ defmodule Samen.KmsStoreHealthTest do
       assert File.dir?(dir)
     end
 
-    # The pinned directory is renamed away and an empty one is at the same path; `s` had a key in the pinned one.
-    defp replaced_store(%{parent: parent, dir: dir, seams: seams}) do
+    # The pinned directory is renamed away and another directory is at the same path; `s` had a key in the pinned one.
+    #   :empty             an empty directory
+    #   :copy              a populated copy: master.key, subjects/ and the key of `s` (other inodes)
+    #   :copy_without_key  a populated copy that holds no key for `s`
+    defp replaced_store(%{parent: parent, dir: dir, seams: seams}, kind) do
       s = subj()
       assert {:ok, _} = FileBacked.generate_subject_key(s)
       assert :ok = FileBacked.prod_readiness(seams)
-      replace_directory!(parent, dir)
+      moved = replace_directory!(parent, dir)
+
+      if kind in [:copy, :copy_without_key] do
+        File.rm_rf!(dir)
+        File.cp_r!(moved, dir)
+        File.chmod!(dir, 0o700)
+        if kind == :copy_without_key, do: File.rm!(Path.join([dir, "subjects", s <> ".dek"]))
+      end
+
       s
     end
 
     defp opts_for(:prod), do: prod()
     defp opts_for(:dev), do: []
 
-    for {label, env} <- [{"a production build", :prod}, {"a development build", :dev}] do
+    defp listing(dir), do: {File.ls!(dir), File.ls!(Path.join(dir, "subjects"))}
 
+    for {label, env} <- [{"a production build", :prod}, {"a development build", :dev}] do
       test "attest answers :unavailable in #{label}, for a known and for an absent subject", ctx do
-        s = replaced_store(ctx)
+        s = replaced_store(ctx, :copy_without_key)
         opts = opts_for(unquote(env))
 
         capture_log(fn ->
@@ -145,42 +217,98 @@ defmodule Samen.KmsStoreHealthTest do
       end
 
       test "shred answers :unavailable and writes nothing in #{label}", %{dir: dir} = ctx do
-        s = replaced_store(ctx)
+        s = replaced_store(ctx, :copy_without_key)
+        before = listing(dir)
         capture_log(fn -> assert {:error, :unavailable} = FileBacked.shred(s, opts_for(unquote(env))) end)
-        assert File.ls!(dir) == []
+        assert listing(dir) == before
       end
 
       test "unwrap answers :unavailable in #{label}", ctx do
-        s = replaced_store(ctx)
+        s = replaced_store(ctx, :copy)
         capture_log(fn -> assert {:error, :unavailable} = FileBacked.unwrap(s, opts_for(unquote(env))) end)
       end
 
       test "list_active_subjects answers :unavailable in #{label}", ctx do
-        replaced_store(ctx)
+        replaced_store(ctx, :copy)
         capture_log(fn -> assert {:error, :unavailable} = FileBacked.list_active_subjects(opts_for(unquote(env))) end)
       end
 
       test "key_material_present? is true in #{label}: unknown is never no material", ctx do
-        s = replaced_store(ctx)
+        s = replaced_store(ctx, :copy_without_key)
         assert FileBacked.key_material_present?(s, opts_for(unquote(env))) == true
         assert FileBacked.key_material_present?(subj(), opts_for(unquote(env))) == true
       end
     end
 
-    test "a new subject's key is not written into the replacement directory", %{dir: dir} = ctx do
-      replaced_store(ctx)
-      capture_log(fn -> assert {:error, :unavailable} = FileBacked.generate_subject_key(subj()) end)
+    test "an empty replacement directory: every answer is unavailable and nothing is written into it", %{dir: dir} = ctx do
+      s = replaced_store(ctx, :empty)
+
+      capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.attest(s, prod())
+        assert {:error, :unavailable} = FileBacked.unwrap(s, prod())
+        assert {:error, :unavailable} = FileBacked.generate_subject_key(subj())
+      end)
+
+      assert FileBacked.key_material_present?(s, prod()) == true
+      assert {:error, :directory_replaced} = FileBacked.store_status(prod())
       assert File.ls!(dir) == []
     end
 
-    test "the doctor says NOT READY and names the cause", ctx do
-      replaced_store(ctx)
+    test "a new subject's key is not written into the replacement directory", %{dir: dir} = ctx do
+      replaced_store(ctx, :copy)
+      before = listing(dir)
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.generate_subject_key(subj()) end)
+      assert listing(dir) == before
+    end
+
+    test "a key written while the directory is replaced is not answered as written, and the copy of it is removed", %{parent: parent, dir: dir, seams: seams} do
+      assert :ok = FileBacked.prod_readiness(seams)
+      s = subj()
+
+      replace_with_copy = fn ->
+        moved = replace_directory!(parent, dir)
+        File.rm_rf!(dir)
+        File.cp_r!(moved, dir)
+      end
+
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.generate_subject_key(s, before_recheck: replace_with_copy) end)
+      refute File.exists?(Path.join([dir, "subjects", s <> ".dek"]))
+    end
+
+    test "control: the same write with the directory in place is answered as written", %{seams: seams} do
+      assert :ok = FileBacked.prod_readiness(seams)
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s, before_recheck: fn -> :ok end)
+      assert {:ok, %{state: :active}} = FileBacked.attest(s, prod())
+    end
+
+    test "a shred that finishes while the directory is replaced is not answered as done", %{parent: parent, dir: dir, seams: seams} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert :ok = FileBacked.prod_readiness(seams)
+
+      capture_log(fn ->
+        replaced = fn ->
+          replace_directory!(parent, dir)
+          File.mkdir_p!(Path.join(dir, "subjects"))
+        end
+
+        assert {:error, :unavailable} = FileBacked.shred(s, after_tombstone: replaced)
+      end)
+    end
+
+    test "control: a shred with the directory in place is answered as done", %{seams: seams} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert :ok = FileBacked.prod_readiness(seams)
+      assert {:ok, %{state: :shredded}} = FileBacked.shred(s, after_tombstone: fn -> :ok end)
+    end
+
+    test "readiness reads the replaced directory as unhealthy through the adapter callback", ctx do
+      replaced_store(ctx, :copy)
       assert {:error, :directory_replaced} = FileBacked.store_status(prod())
       assert {:error, :directory_replaced} = FileBacked.store_status()
-
-      status = kms_status(Mix.Tasks.Samen.Doctor.report())
-      assert status =~ "NOT READY"
-      assert status =~ "replaced"
+      assert {:error, :directory_replaced} = Samen.Kms.store_status()
     end
 
     test "the directory moved back is the pinned one again: healthy", %{parent: parent, dir: dir, seams: seams} do
@@ -197,7 +325,7 @@ defmodule Samen.KmsStoreHealthTest do
       assert {:ok, %{state: :active}} = FileBacked.attest(s, prod())
     end
 
-    test "a copy of the directory with the same files at the pinned path is a different directory: unavailable", %{parent: parent, dir: dir, seams: seams} do
+    test "a populated copy at the pinned path is a different directory: unavailable", %{parent: parent, dir: dir, seams: seams} do
       s = subj()
       assert {:ok, _} = FileBacked.generate_subject_key(s)
       assert :ok = FileBacked.prod_readiness(seams)
@@ -207,6 +335,30 @@ defmodule Samen.KmsStoreHealthTest do
 
       capture_log(fn -> assert {:error, :unavailable} = FileBacked.attest(s, prod()) end)
       assert {:error, :directory_replaced} = FileBacked.store_status(prod())
+    end
+
+    test "the same directory with another master.key file (another inode) is not the verified store", %{dir: dir, seams: seams} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      assert :ok = FileBacked.prod_readiness(seams)
+      assert :ok = FileBacked.store_status(prod())
+
+      master = Path.join(dir, "master.key")
+      # The new file exists beside the old one before it takes the name, so its inode number is another one.
+      replacement = master <> ".replacement"
+      File.write!(replacement, File.read!(master))
+      File.chmod!(replacement, 0o600)
+      File.rename!(replacement, master)
+
+      assert {:error, :directory_replaced} = FileBacked.store_status(prod())
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.unwrap(s, prod()) end)
+    end
+
+    test "a verification that cannot read the directory's identity pins nothing and answers :unreadable", %{seams: seams} do
+      no_stat = fn _path -> {:error, :eacces} end
+      assert {:error, :unreadable, message} = FileBacked.prod_readiness(Keyword.put(seams, :stat, no_stat))
+      assert is_binary(message)
+      refute :persistent_term.get({Samen.Kms.FileBacked, :verified_dir}, nil)
     end
 
     test "the pinned directory gone altogether: unavailable, cause named", %{dir: dir, seams: seams} do
@@ -258,17 +410,58 @@ defmodule Samen.KmsStoreHealthTest do
       assert {:error, :master_missing} = Samen.Kms.store_status(FileBackedProd)
     end
 
-    test "a store with no master.key is created in development and reported in production", %{dir: dir} do
+    test "a development store with no key yet is created by a write and left alone by a read-only status", %{dir: dir} do
       File.rm!(Path.join(dir, "master.key"))
       assert {:error, :master_missing} = FileBacked.store_status(prod())
+      assert :ok = FileBacked.store_status(env_reader: fn -> :dev end, read_only: true)
+      refute File.exists?(Path.join(dir, "master.key"))
+      assert :ok = FileBacked.store_status()
+      assert :ok = Samen.Kms.store_status()
       refute File.exists?(Path.join(dir, "master.key"))
 
       assert :ok = FileBacked.store_status(env_reader: fn -> :dev end)
       assert File.exists?(Path.join(dir, "master.key"))
     end
 
-    test "the in-memory adapter reports its store honestly" do
-      assert :ok = Samen.Kms.InMemory.store_status()
+    test "development never mints a master key over existing subject keys; the doctor and readiness status write nothing", %{dir: dir} do
+      s = subj()
+      assert {:ok, _} = FileBacked.generate_subject_key(s)
+      master = Path.join(dir, "master.key")
+      File.rm!(master)
+
+      assert {:error, :master_missing} = FileBacked.store_status(env_reader: fn -> :dev end)
+      assert {:error, :master_missing} = FileBacked.store_status()
+      assert {:error, :master_missing} = Samen.Kms.store_status()
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.unwrap(s, env_reader: fn -> :dev end) end)
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.attest(s, env_reader: fn -> :dev end) end)
+
+      status = kms_status(Mix.Tasks.Samen.Doctor.report())
+      assert status =~ "NOT READY"
+      assert status =~ "master.key"
+      refute File.exists?(master)
+    end
+
+    test "a raise from finishing an interrupted erasure is not relabelled as a missing configuration", %{parent: parent} do
+      dir = Path.join(parent, "stopped_erasure")
+      subjects = Path.join(dir, "subjects")
+      File.mkdir_p!(subjects)
+      File.chmod!(dir, 0o700)
+      File.write!(Path.join(subjects, "gone.tombstone"), ~s({"state":"shredded","destroyed_at":"2026-01-01T00:00:00Z"}))
+      File.mkdir_p!(Path.join(subjects, "gone.dek.0123456789abcdef.tmp"))
+      Application.put_env(:samen_core, :kms_key_dir, dir)
+
+      assert_raise RuntimeError, fn -> FileBacked.store_status(env_reader: fn -> :dev end) end
+    end
+
+    test "an adapter whose store_status answers another term is read as unavailable, and the text is still readable" do
+      defmodule WeirdStatus do
+        def store_status, do: :weird
+      end
+
+      assert {:error, :unavailable} = Samen.Kms.store_status(WeirdStatus)
+      assert is_binary(Samen.Kms.describe_store_status(:unavailable))
+      assert is_binary(Samen.Kms.describe_store_status("not an atom"))
+      assert is_binary(Samen.Kms.describe_store_status({:a, :tuple}))
     end
   end
 
@@ -295,6 +488,20 @@ defmodule Samen.KmsStoreHealthTest do
       assert Erasure.pending(repo: @repo) |> Enum.all?(&(&1.subject_id != s))
     end
 
+    test "a key that goes missing after the resume marker is never sealed as absent over live rows", %{dir: dir} do
+      s = subj()
+      seed_vault(s)
+      Application.put_env(:samen_core, :kms_adapter, KeyVanishesKms)
+
+      assert {:error, {:kms_key_missing, 2}} = Erasure.shred(s)
+
+      assert Vault.vault_state(s, @repo) == :live
+      assert [%{subject_id: ^s}] = Enum.filter(Erasure.pending(repo: @repo), &(&1.subject_id == s))
+      assert %Report{outcome: "pending"} = @repo.one(from(r in Report, where: r.subject_id == ^s))
+      refute Erasure.erased?(s, repo: @repo)
+      refute File.exists?(Path.join([dir, "subjects", s <> ".tombstone"]))
+    end
+
     test "control: a plaintext-only subject (no vaulted data, no key) completes", %{dir: dir} do
       s = subj()
       assert {:ok, %{report: report}} = Erasure.shred(s)
@@ -309,6 +516,31 @@ defmodule Samen.KmsStoreHealthTest do
       seed_vault(s)
       assert {:ok, %{attestation: %{state: :shredded}, report: %{outcome: "shredded"}}} = Erasure.shred(s)
       assert Vault.vault_state(s, @repo) == :erased
+    end
+  end
+
+  describe "the wrong-key scan" do
+    setup do
+      Application.put_env(:samen_core, :kms_adapter, OtherKeyUnreachableKms)
+      on_exit(fn -> Application.delete_env(:samen_core, :other_key_reachable?) end)
+      :ok
+    end
+
+    test "a live key that cannot be read is not 'no cross decrypt'" do
+      s = subj()
+      seed_vault(s)
+      assert {:ok, _} = FileBacked.generate_subject_key("other-subject")
+
+      assert {:error, :unavailable} = Vault.scan_no_wrong_key(s, @repo)
+    end
+
+    test "control: with every live key readable the scan finds no cross decrypt" do
+      s = subj()
+      seed_vault(s)
+      assert {:ok, _} = FileBacked.generate_subject_key("other-subject")
+      Application.put_env(:samen_core, :other_key_reachable?, true)
+
+      assert {:ok, :no_cross_decrypt} = Vault.scan_no_wrong_key(s, @repo)
     end
   end
 
@@ -346,7 +578,7 @@ defmodule Samen.KmsStoreHealthTest do
       assert :complete = Vault.backup_exposure(att, now: @expiry)
       assert :complete = Vault.backup_exposure(att, now: ~U[2026-03-01 00:00:00Z])
 
-      assert Vault.backup_exposure_message({:pending, @expiry}) =~ "not complete until 2026-01-31"
+      assert Vault.backup_exposure_message({:pending, @expiry}) =~ "not complete until 2026-01-31T00:00:00Z"
     end
 
     test "a retention of zero days is complete when destroyed; an invalid declaration is not a declaration" do

@@ -27,9 +27,12 @@ defmodule Mix.Tasks.Samen.Doctor do
   **behaviour-dispatched, config-only** check — dispatched on the adapter's own declared
   shape, not a hardcoded module denylist, and it never reaches the network.
 
-  The one exception to "configured, not reachable" is the key directory of the file-backed store: its `store_status/0`
-  looks at the directory on this machine (never a key, never the network) so that a key directory that is gone,
-  replaced or incomplete prints `NOT READY` with the cause instead of `ready`.
+  The one exception to "configured, not reachable" is the key directory of the file-backed store: its read-only
+  `store_status/0` reads the file metadata of the configured directory on this machine (it opens no key, writes nothing
+  and never touches the network). This task runs in its own process, which holds no pin of the directory a running app
+  verified at start, so it answers what a separate process can know: the configured directory has a 32-byte `master.key`
+  (beside subject keys) and a `subjects/` directory. A directory replaced or renamed under a running app is found by that
+  running node (`/readyz`, the key store's own answers).
 
   ## `--db`: the one row that reads the database (ADR-055)
 
@@ -64,8 +67,8 @@ defmodule Mix.Tasks.Samen.Doctor do
   ## Fail-honest table (never a green row it did not earn)
 
   Every row is one of: `ready` (a working default or a self-declared non-skeleton
-  adapter), `NOT READY: <cause>` (KMS only: the adapter's `store_status/0` says its key store cannot be vouched
-  for, for example a key directory that is gone, replaced or incomplete), `skeleton (not production-ready)`
+  adapter), `NOT READY: <cause>` (KMS only: the adapter's read-only `store_status/0` says the configured key store
+  cannot be vouched for, for example a key directory without `master.key` or `subjects/`), `skeleton (not production-ready)`
   (KMS only, behaviour-dispatched),
   `configured` / `not configured` (delivery provider), or `misconfigured` (malformed
   entry). An unconfigured plane is reported as unconfigured — never printed green.
@@ -102,9 +105,9 @@ defmodule Mix.Tasks.Samen.Doctor do
   @type row :: %{plane: String.t(), adapter: String.t(), status: String.t()}
 
   @doc """
-  Build the readiness rows. Pure, config-only, zero I/O beyond `Application.get_env/3`
-  and the adapter modules' own config-only callbacks (`configured?/1`,
-  `__kms_skeleton__?/0`) — never a behaviour callback that could touch a vendor or the
+  Build the readiness rows. Config-only: `Application.get_env/3`, the adapter modules' own config-only callbacks
+  (`configured?/1`, `__kms_skeleton__?/0`) and, for the file-backed key store, a read of the key directory's file
+  metadata (`Samen.Kms.store_status/0`) — never a behaviour callback that could touch a vendor or the
   network. Exported (not `defp`) so tests can assert on the data directly.
   """
   @spec report(keyword()) :: [row()]
@@ -187,8 +190,8 @@ defmodule Mix.Tasks.Samen.Doctor do
     %{plane: "kms", adapter: inspect(adapter), status: status}
   end
 
-  # The adapter's own health check (`Samen.Kms.store_status/1`): for the file-backed store a few reads of the key
-  # directory on this machine, never a network call and never a key read.
+  # The adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
+  # of the key directory on this machine, never a network call, a key read or a write.
   defp kms_store_status(adapter) do
     case Samen.Kms.store_status(adapter) do
       :ok -> "ready"
