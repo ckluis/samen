@@ -177,6 +177,10 @@ package changes. The floor is `>= 1.8.18` in `samen_web`, `samen_core`, `demo`, 
 templates (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
+### Changed: Postgrex 0.23.1
+
+Every lockfile that locks `postgrex` moves it from 0.22.4 to 0.23.1, the release the registry's advisory for postgrex names as fixed (CVE-2026-151446, "Enforce require channel binding"; 0.23.0 is retired for security). Nothing else in any lock moves. `samen_core` and the six spikes pin `postgrex == 0.23.1`, and the generated apps and the hosts take it through `samen_core`. `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen moves its lock with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Changed: Ash 3.42.1
 
 Every lockfile moves `ash` from 3.40.1 to 3.42.1, the release the registry's advisories for Ash name as fixed, and `phoenix_live_view` moves from 1.2.16 to 1.2.17 for the same reason. Ash 3.42 needs Ecto 3.15, so `ecto` and
