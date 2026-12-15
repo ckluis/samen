@@ -87,8 +87,6 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
       %{outcome: "key_lost"} = report -> report
       _ -> nil
     end
-  rescue
-    _ -> nil
   end
 
   defp key_lost_findings(sid, report) do

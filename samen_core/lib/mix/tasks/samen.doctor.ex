@@ -149,7 +149,7 @@ defmodule Mix.Tasks.Samen.Doctor do
       n -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "#{n} subject keys recorded lost"}]
     end
   rescue
-    _ -> []
+    e -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "NOT READ: #{inspect(e.__struct__)}"}]
   end
 
   # --- the adapter-configuration walk -------------------------------------------------

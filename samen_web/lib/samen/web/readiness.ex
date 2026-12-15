@@ -171,7 +171,7 @@ defmodule Samen.Web.Readiness do
               :persistent_term.put(key, {now_ms, count})
               count
 
-            :error ->
+            {:error, _reason} ->
               0
           end
       end
@@ -182,9 +182,9 @@ defmodule Samen.Web.Readiness do
   defp read_recorded_lost(repo) do
     {:ok, Samen.Vault.recorded_lost_count(repo)}
   rescue
-    _ -> :error
+    e -> {:error, Exception.message(e)}
   catch
-    :exit, _ -> :error
+    :exit, reason -> {:error, reason}
   end
 
   defp read_partitions(repo) do
