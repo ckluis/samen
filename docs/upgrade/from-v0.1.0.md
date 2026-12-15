@@ -39,7 +39,7 @@ steps, in order:
 - **C8** Migrate and re-baseline — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
-- **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+- **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -689,7 +689,7 @@ otherwise report `not complete until <timestamp>` or `retention not declared`. A
 config :samen_core, :kms_key_backup_retention_days, 35
 ```
 
-An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20) and run it again.
+An erasure whose key is missing from the key store while the person's vaulted data is live is refused with `{:error, {:kms_key_missing, live_rows}}` and never recorded complete; restore the key directory (D20), restart the app, and run it again.
 
 The number is the longest time any copy of the key directory is kept, counted from when a backup finishes (add the duration of your longest backup run); 35 above is an example, not a default. A value that is not a non-negative integer counts as not declared.
 
@@ -1424,7 +1424,7 @@ a JSON:API resource without `derive_filter?(false)` fails to compile with a mess
 
 ### D20. A missing vault subject key or the blind-index key is refused, never replaced
 
-**Operator part.** The person restores the key directory the data was written with when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+**Operator part.** The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 
 Step A9 describes the directory and its backup.
 
@@ -1455,7 +1455,7 @@ from one query served by the `subject_id` indexes of `pii_vault`; the `key_lost`
 writes it.
 
 What a person does when a write answers `key_missing`: restore the key directory the data was written with (A9 for a deployment, A10 for a
-development machine); the report names the record. Keep the key directory in the same backup as the database. What a person does when a
+development machine) and restart the app (a restored directory or master key is another one for the running node until it restarts); the report names the record. Keep the key directory in the same backup as the database. What a person does when a
 sign-in or registration answers `blind_index_columns_unknown`: correct the app's list of domains (above).
 
 Find it: `rg -n 'store_field|store_fields|ensure_subject_key|BlindIndex.compute' lib test`. Any code of yours that matches `{:error, _}` from

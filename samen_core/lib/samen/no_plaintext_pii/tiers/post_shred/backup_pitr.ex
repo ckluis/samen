@@ -19,7 +19,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
        wrapped-DEK store) — is a violation until the retention the operator
        declared (`:kms_key_backup_retention_days`) has passed since the key was
        destroyed (`Samen.Vault.backup_exposure/2`); the finding says "not complete
-       until <date>" or "retention not declared".
+       until <UTC timestamp>" or "retention not declared".
 
     2. **Key absent from every DB tier + PITR history.** For the live repo and each
        configured PITR-snapshot repo (`pitr_repos` — the pg_dump-based history from

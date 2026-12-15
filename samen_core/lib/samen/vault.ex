@@ -682,15 +682,17 @@ defmodule Samen.Vault do
       )
 
     # Every currently-live key that is NOT the erased subject's own.
-    # A live key that cannot be read ("cannot tell") is not skipped: the scan has not looked under it.
+    # The scan continues only past a shredded or an absent other key; any other answer for a live key ("cannot tell",
+    # a decrypt failure) halts it with that error: the scan has not looked under that key.
     foreign_keys =
       active_subjects
       |> Enum.reject(&(&1 == subject_id))
       |> Enum.reduce_while({:ok, []}, fn other, {:ok, keys} ->
         case adapter.unwrap(other) do
           {:ok, dek} -> {:cont, {:ok, [{other, dek} | keys]}}
-          {:error, :unavailable} -> {:halt, {:error, :unavailable}}
-          _shredded_or_absent -> {:cont, {:ok, keys}}
+          {:error, reason} when reason in [:shredded, :absent] -> {:cont, {:ok, keys}}
+          {:error, reason} -> {:halt, {:error, reason}}
+          other -> {:halt, {:error, other}}
         end
       end)
 

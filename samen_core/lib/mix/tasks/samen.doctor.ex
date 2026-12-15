@@ -30,8 +30,10 @@ defmodule Mix.Tasks.Samen.Doctor do
   The one exception to "configured, not reachable" is the key directory of the file-backed store: its read-only
   `store_status/0` reads the file metadata of the configured directory on this machine (it opens no key, writes nothing
   and never touches the network). This task runs in its own process, which holds no pin of the directory a running app
-  verified at start, so it answers what a separate process can know: the configured directory has a 32-byte `master.key`
-  (beside subject keys) and a `subjects/` directory. A directory replaced or renamed under a running app is found by that
+  verified at start, so it answers what a separate process can know about the configured directory: `NOT READY` when its
+  `master.key` is not 32 bytes; in a production build also when `master.key` or `subjects/` is missing; in development
+  also when `master.key` is missing beside subject keys (a development directory with no subject key and no `master.key`
+  reads as created on first use). A directory replaced or renamed under a running app is found by that
   running node (`/readyz`, the key store's own answers).
 
   ## `--db`: the one row that reads the database (ADR-055)
@@ -197,6 +199,10 @@ defmodule Mix.Tasks.Samen.Doctor do
       :ok -> "ready"
       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
     end
+  rescue
+    e -> "NOT READY: the adapter's store_status raised #{inspect(e.__struct__)}"
+  catch
+    kind, _reason -> "NOT READY: the adapter's store_status #{kind}"
   end
 
   # Dispatches on the adapter's OWN self-declaration — the same marker convention

@@ -156,6 +156,19 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "kms: FAIL"
     end
 
+    test "the readiness probe leaves a development directory with no subject key exactly as it was", %{oban: oban, parent: parent} do
+      fresh = Path.join(parent, "dev_fresh")
+      File.mkdir_p!(fresh)
+      File.write!(Path.join(fresh, "notes.txt"), "operator's note")
+      Application.put_env(:samen_core, :kms_key_dir, fresh)
+      FileBacked.clear_verified_dir()
+      before = File.ls!(fresh)
+
+      assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks[:kms] == :ok
+      assert File.ls!(fresh) == before
+    end
+
     test "control: the verified directory is ready", %{oban: oban} do
       assert {:ok, checks} = Readiness.check(repo: Repo, oban: oban)
       assert checks[:kms] == :ok
