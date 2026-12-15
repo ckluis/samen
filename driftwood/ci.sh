@@ -41,7 +41,7 @@ echo "    PASSED"
 # 1b. schema.dict.json drift check.
 echo "--- step 1b/20: schema.dict.json drift check"
 COMMITTED_DICT="$DW_DIR/schema.dict.json"
-FRESH_DICT="$(mktemp /tmp/driftwood_schema_dict_XXXXXX.json)"
+FRESH_DICT="$(mktemp "${TMPDIR:-/tmp}/driftwood_schema_dict.XXXXXX")"
 trap 'rm -f "$FRESH_DICT"' EXIT
 
 mix samen.catalog.dump --output "$FRESH_DICT"

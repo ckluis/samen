@@ -37,7 +37,12 @@ defmodule Samen.ApiKeyLookupGuardTest do
 
   @doc false
   def hand_rolled_lookup?(src) do
-    code = code_only(src)
+    # A file that never spells either name cannot match `@names_a_key_resource` (comments are only removed, never added),
+    # so the comment-stripping regex runs only over the few files that do.
+    String.contains?(src, ["ApiKey", "api_key"]) and hand_rolled_in_code?(code_only(src))
+  end
+
+  defp hand_rolled_in_code?(code) do
     Regex.match?(@names_a_key_resource, code) and Enum.any?(@keys_a_read_on_digest, &Regex.match?(&1, code))
   end
 
