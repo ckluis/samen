@@ -419,6 +419,18 @@ defmodule Samen.Web.CurrentOrg do
     end
   end
 
+  @doc """
+  The credential id of the live framework session in `session` (`samen_session_token`), or `nil`: the one way the
+  operator console's authority reads who is signed in. The legacy `samen_current_user` key is never consulted here.
+  """
+  @spec spine_principal_id(Mount.t() | nil, map()) :: String.t() | nil
+  def spine_principal_id(mount, session) do
+    case spine_credential_id(mount, session) do
+      {:ok, credential_id} when is_binary(credential_id) -> credential_id
+      _ -> nil
+    end
+  end
+
   defp spine_credential_id(%Mount{} = mount, session) do
     mount = identity_ns_mount(mount)
     session_mod = Mount.resource(mount, Session)

@@ -125,6 +125,14 @@ config :samen_web, Samen.WebTest.HomeEndpoint,
   render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
   server: false
 
+# The operator sign-in proofs (`operator_sign_in_test.exs`): the generated app's operator wiring behind the sign-in.
+config :samen_web, Samen.WebTest.OperatorSignInEndpoint,
+  secret_key_base: String.duplicate("samen-web-operator-signin-", 4),
+  live_view: [signing_salt: "operator-signin-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
 # The account-footer and dead-link proofs (`account_footer_test.exs`, `no_dead_links_test.exs`) drive two more routers
 # of the same shape, over a CSRF-protected browser pipeline: every module surface, and a subset labelled the way a
 # generated app's router labels it.

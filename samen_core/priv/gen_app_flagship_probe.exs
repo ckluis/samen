@@ -1583,6 +1583,41 @@ try do
 
   IO.puts("FLAGSHIP: account.create (generated, stdin, taken address -> exit 1) and account.password (generated, unknown address -> exit 1) ran as the generated tasks")
 
+  # the operator bootstrap: the literal command, a second run, and an address that already has an account (its output is
+  # printed here with the password replaced)
+  echo = fn label, out, secrets ->
+    shown = Enum.reduce(secrets, out, fn secret, acc -> String.replace(acc, secret, "<password>") end)
+    IO.puts("FLAGSHIP: $ mix #{otp_app}.#{label}\n" <> (shown |> String.trim() |> String.split("\n") |> Enum.map_join("\n", &("    " <> &1))))
+  end
+
+  {op1_out, op1_code} = task.("operator.create operator-made@example.test", nil)
+  [op_password] = line_value.(op1_out, "password: ")
+
+  if op1_code != 0 or not (op1_out =~ "operator account created") or op1_out =~ "/invite/" do
+    show.(op1_out, [op_password])
+    halt.(1, "FAIL (operator.create): the generated task did not make an operator account with a generated password.")
+  end
+
+  echo.("operator.create operator-made@example.test", op1_out, [op_password])
+
+  {op2_out, op2_code} = task.("operator.create operator-made@example.test", nil)
+
+  if op2_code != 0 or not (op2_out =~ "already an operator") or line_value.(op2_out, "password: ") != [] do
+    show.(op2_out, [op_password])
+    halt.(1, "FAIL (operator.create): a second run did not say the address is already an operator without printing a password.")
+  end
+
+  echo.("operator.create operator-made@example.test (second run)", op2_out, [op_password])
+
+  {op3_out, op3_code} = task.("operator.create made@example.test", nil)
+
+  if op3_code != 0 or not (op3_out =~ "added to the operator organisation") or line_value.(op3_out, "password: ") != [] do
+    show.(op3_out, [new_password])
+    halt.(1, "FAIL (operator.create): an address that already has an account was not added without a password.")
+  end
+
+  echo.("operator.create made@example.test (an address that already has an account)", op3_out, [new_password])
+
   {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
 
   if dd_code != 0 or not (dd_out =~ "FLAGDEV-DB dropped") do

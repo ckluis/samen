@@ -424,8 +424,8 @@ defmodule Samen.UI.Nav do
   @doc """
   The footer of every sidebar of a signed-in page of the framework (the module sidebars, settings, search, csv import,
   the AI, chat and analytics pages) and of a generated app's `/menu`: who is signed in (name, role, organisation) and
-  the Sign out button (`sign_out_form/1`). It replaces the static user chip. NOT covered: the operator console, whose
-  sign-in is a later unit.
+  the Sign out button (`sign_out_form/1`). It replaces the static user chip. The operator console's sidebar renders it for a person signed in through the framework session
+  (`Samen.Web.Operator.Live`).
 
   It reads nothing. The account is resolved ONCE per page mount and per change of organisation or person, by the hook
   `Samen.Web.Live.assign_mount/2` attaches, and carried on the mount (`:__account__`); a re-render that changes neither

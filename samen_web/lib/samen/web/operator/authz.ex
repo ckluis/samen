@@ -83,10 +83,11 @@ defmodule Samen.Web.Operator.Authz do
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
   def on_mount(:require_operator, _params, session, socket) when is_map(session) do
     mount = Mount.from_session(session["samen_mount"] || %{})
+    principal = safe_principal_id(mount, session)
 
-    case resolve_role(mount, session) do
+    case role_for(mount, principal) do
       role when role in @roles ->
-        {:cont, assign(socket, :samen_operator_role, role)}
+        {:cont, socket |> assign(:samen_operator_role, role) |> assign_signed_in(mount, principal)}
 
       _ ->
         {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
@@ -100,16 +101,25 @@ defmodule Samen.Web.Operator.Authz do
   @doc """
   The operator role the AUTHENTICATED principal holds on this `mount`, or `nil` (NOT an operator).
 
-  Derives the principal id from the SIGNED session (`Samen.Web.Auth.authenticated_user_id/1` —
-  never a query param), then calls the host `:operator_authority` MFA with it appended. Validates
-  the return is a real operator role. Fail-CLOSED: no seam, an error, or a non-role return → `nil`.
-  The mount is consulted ONLY for the host seam — the operator IDENTITY is the session principal.
+  Derives the principal id from the SIGNED session (`principal_id/2` — never a query param), then calls the host
+  `:operator_authority` MFA with it appended. Validates the return is a real operator role. Fail-CLOSED: no seam, an
+  error, or a non-role return → `nil`. The mount is consulted ONLY for the host seam and for which session the principal
+  is read from — the operator IDENTITY is the session principal.
   """
   @spec resolve_role(Mount.t() | nil, map()) :: Actor.operator_role() | nil
-  def resolve_role(%Mount{} = mount, session) when is_map(session) do
-    principal_id = Auth.authenticated_user_id(session)
+  def resolve_role(%Mount{} = mount, session) when is_map(session),
+    do: role_for(mount, safe_principal_id(mount, session))
 
-    case authority_mfa(mount) do
+  def resolve_role(_mount, _session), do: nil
+
+  @doc """
+  The operator role the host's app-env authority (`config otp_app, :operator_authority`, the conn-level twin of the mount
+  label) gives `principal_id`, or `nil`. The conn gate (`Samen.Web.AuthGate`) and the home page ask it. Fail-CLOSED: no
+  resolver, an error or a non-role return is `nil`; a raising resolver is reported by name and exception module.
+  """
+  @spec app_role(atom(), String.t() | nil) :: Actor.operator_role() | nil
+  def app_role(otp_app, principal_id) when is_atom(otp_app) do
+    case Application.get_env(otp_app, :operator_authority) do
       {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
         validate_role(apply(mod, fun, args ++ [principal_id]))
 
@@ -118,14 +128,65 @@ defmodule Samen.Web.Operator.Authz do
     end
   rescue
     e ->
-      # Fail-CLOSED (the principal is NOT an operator, the console renders nothing): but a raising
-      # authority seam is an OUTAGE the host operator must be able to see, so it is reported by
-      # name and exception module — never swallowed silently into "just not an operator".
-      Guard.report(:operator_authz_resolve_role, nil, e)
+      Guard.report(:auth_gate_operator_role, nil, e)
       nil
   end
 
-  def resolve_role(_mount, _session), do: nil
+  @doc """
+  The id of the signed-in principal the operator authority is asked about.
+
+  A mount that names its Identity namespace (`:identity_namespace` label, as every generated app's operator mount does)
+  has ONE principal: the person of the live framework session (`samen_session_token`), the same person the tenant pages
+  resolve. The legacy `samen_current_user` key is not read on such a mount, so a session that carries only that key has
+  no operator authority. A mount without the label belongs to a host that brings its own sign-in (the legacy key is
+  what it sets) and keeps the key it reads.
+  """
+  @spec principal_id(Mount.t() | nil, map()) :: String.t() | nil
+  def principal_id(%Mount{} = mount, session) when is_map(session) do
+    if is_nil(Mount.label(mount, :identity_namespace, nil)),
+      do: Auth.authenticated_user_id(session),
+      else: Samen.Web.CurrentOrg.spine_principal_id(mount, session)
+  end
+
+  def principal_id(_mount, _session), do: nil
+
+  @doc """
+  The operator authority a generated app wires (`config :otp_app, :operator_authority` and the operator mount's
+  `:operator_authority` label: `{Samen.Web.Operator.Authz, :operator_org_member_role, [otp_app, Namespace]}`).
+
+  Armed (`auth_required?`), the role is `:operator_admin` for a principal whose ACTIVE membership in EXACTLY the
+  organisation `config otp_app, :operator_org_id` names has the `:owner` or `:admin` role; for everyone else it is `nil`
+  (fail closed): a membership in any other organisation, with any role, gives none; an operator organisation that is not
+  configured gives none to anybody; a role below admin gives none. The answer is read at every request, so a membership
+  that is removed stops the next request. Not armed (development and test), it is the dev grant of
+  `dev_operator_role/2`.
+  """
+  @spec operator_org_member_role(atom(), module(), String.t() | nil) :: :operator_admin | nil
+  def operator_org_member_role(otp_app, namespace, principal_id) when is_atom(otp_app) and is_atom(namespace) do
+    if Samen.Web.TenantGate.armed?(otp_app),
+      do: membership_role(otp_app, namespace, principal_id),
+      else: dev_operator_role(otp_app)
+  end
+
+  defp membership_role(otp_app, namespace, principal_id) when is_binary(principal_id) do
+    case Application.get_env(otp_app, :operator_org_id) do
+      org_id when is_binary(org_id) and org_id != "" ->
+        mods = %{user: Module.concat(namespace, User), membership: Module.concat(namespace, Membership)}
+
+        case Samen.Auth.OrgActor.resolve(mods, principal_id, org_id) do
+          {:ok, %{role: role}} -> operator_role(role)
+          :error -> nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp membership_role(_otp_app, _namespace, _principal_id), do: nil
+
+  defp operator_role(role) when role in [:owner, :admin], do: :operator_admin
+  defp operator_role(_), do: nil
 
   @doc """
   A NAMED, opt-in DEV operator-authority resolver a host/generated router may wire as its
@@ -142,6 +203,40 @@ defmodule Samen.Web.Operator.Authz do
   end
 
   # -- internals --------------------------------------------------------------
+
+  # The role the host seam gives `principal_id` (appended to its MFA arguments). Fail-CLOSED: no seam, an error, or a
+  # non-role return is `nil`; a raising seam is an OUTAGE the host operator must be able to see, so it is reported by
+  # name and exception module, never swallowed silently into "just not an operator".
+  defp role_for(%Mount{} = mount, principal_id) do
+    case authority_mfa(mount) do
+      {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
+        validate_role(apply(mod, fun, args ++ [principal_id]))
+
+      _ ->
+        nil
+    end
+  rescue
+    e ->
+      Guard.report(:operator_authz_resolve_role, nil, e)
+      nil
+  end
+
+  # A principal that cannot be read (a failing session lookup) is nobody: the same fail-closed answer, reported.
+  defp safe_principal_id(mount, session) do
+    principal_id(mount, session)
+  rescue
+    e ->
+      Guard.report(:operator_authz_resolve_role, nil, e)
+      nil
+  end
+
+  # A mount with an Identity namespace signs people in through the framework session: the console's pages show who is
+  # signed in (the account footer) from the person the authority resolved.
+  defp assign_signed_in(socket, mount, principal) do
+    if is_binary(principal) and not is_nil(Mount.label(mount, :identity_namespace, nil)),
+      do: socket |> assign(:samen_operator_id, principal) |> assign(:samen_tenant_principal, principal),
+      else: socket
+  end
 
   defp authority_mfa(%Mount{} = mount), do: Mount.label(mount, :operator_authority, nil)
 

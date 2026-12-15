@@ -34,6 +34,10 @@ defmodule Samen.Web.AuthGate do
     * `:otp_app`    — REQUIRED. The host app whose `:auth_required?` runtime flag arms the gate
       (mirrors the `:authn` label's `{:app_env, otp_app, :auth_required?}` seam) and whose
       `:operator_authority` app-env holds the conn-level operator-role resolver MFA.
+    * `:namespace`  — the host's Identity namespace (a generated app's `<App>.Operator`). With it the principal is the
+      person of the live framework session (`samen_session_token`), the person the tenant pages and the operator
+      mount's authority resolve, and the legacy `samen_current_user` key is not read. Without it (a host that brings
+      its own sign-in) the legacy key is the principal.
     * `:login_path` — where an unauthenticated / non-operator request is redirected (default `"/login"`).
     * `:exempt`     — request paths always allowed through even when armed (default `[]`; the
       operator scope carries no pre-actor routes, so the generated mount needs none — `/login`
@@ -45,31 +49,33 @@ defmodule Samen.Web.AuthGate do
   import Plug.Conn, only: [get_session: 1, halt: 1]
   import Phoenix.Controller, only: [redirect: 2]
 
-  alias Samen.OperatorPlane.Actor
   alias Samen.Web.Auth, as: WebAuth
-
-  @roles Actor.roles()
 
   @impl Plug
   def init(opts) do
     %{
       otp_app: Keyword.fetch!(opts, :otp_app),
+      namespace: Keyword.get(opts, :namespace),
       login_path: Keyword.get(opts, :login_path, "/login"),
       exempt: Keyword.get(opts, :exempt, [])
     }
   end
 
   @impl Plug
-  def call(conn, %{otp_app: otp_app, login_path: login_path, exempt: exempt}) do
+  def call(conn, %{otp_app: otp_app, login_path: login_path, exempt: exempt} = opts) do
     cond do
       # Dev/test AUTHENTICATION no-op; the operator-ROLE gate still applies at the mount
       # (`Samen.Web.Operator.Authz` on_mount), so this dev relaxation cannot ship the exploit.
       not auth_required?(otp_app) -> conn
       conn.request_path in exempt -> conn
-      is_nil(WebAuth.authenticated_user_id(get_session(conn))) -> conn |> redirect(to: login_path) |> halt()
-      operator_role(conn, otp_app) -> conn
-      true -> conn |> redirect(to: login_path) |> halt()
+      true -> admit(conn, principal_id(conn, opts), otp_app, login_path)
     end
+  end
+
+  defp admit(conn, nil, _otp_app, login_path), do: conn |> redirect(to: login_path) |> halt()
+
+  defp admit(conn, principal_id, otp_app, login_path) do
+    if operator_role(principal_id, otp_app), do: conn, else: conn |> redirect(to: login_path) |> halt()
   end
 
   @doc """
@@ -81,27 +87,18 @@ defmodule Samen.Web.AuthGate do
   def auth_required?(otp_app) when is_atom(otp_app),
     do: Samen.Web.TenantGate.armed?(otp_app)
 
-  # T146 — resolve the authenticated principal's operator role via the host's app-env
-  # `:operator_authority` MFA (called with the principal id appended). Fail CLOSED: no resolver,
-  # an error, or a non-operator return → `nil` (the caller then denies).
-  defp operator_role(conn, otp_app) do
-    principal_id = WebAuth.authenticated_user_id(get_session(conn))
+  # The signed-in person: the live framework session's credential when the host named its Identity namespace, else the
+  # legacy key of a host with its own sign-in.
+  defp principal_id(conn, %{namespace: nil}), do: WebAuth.authenticated_user_id(get_session(conn))
 
-    case Application.get_env(otp_app, :operator_authority) do
-      {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
-        case apply(mod, fun, args ++ [principal_id]) do
-          role when role in @roles -> role
-          _ -> nil
-        end
-
-      _ ->
-        nil
+  defp principal_id(conn, %{namespace: namespace}) do
+    case WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)}) do
+      {:ok, %{credential_id: credential_id}} -> credential_id
+      _ -> nil
     end
-  rescue
-    e ->
-      # Fail-CLOSED (not an operator ⇒ the caller denies); a raising authority seam is reported by
-      # name and exception module rather than reading as a plain "not an operator".
-      Samen.Web.Reads.Guard.report(:auth_gate_operator_role, nil, e)
-      nil
   end
+
+  # T146 — the operator role the host's app-env `:operator_authority` MFA gives the principal (see
+  # `Samen.Web.Operator.Authz.app_role/2`). Fail CLOSED: no resolver, an error, or a non-operator return → `nil`.
+  defp operator_role(principal_id, otp_app), do: Samen.Web.Operator.Authz.app_role(otp_app, principal_id)
 end

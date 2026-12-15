@@ -45,8 +45,8 @@ defmodule Samen.Web.Operator.AnalyticsLive do
       # `Samen.Web.Operator.Authz` derives authority from) so the cross-tenant aggregate "ask"
       # authorizes from a VERIFIED principal, not a synthetic literal `%{plane: :operator}` tag.
       # `:samen_operator_role` is already assigned by the `{Authz, :require_operator}` on_mount.
-      |> Phoenix.Component.assign_new(:samen_operator_id, fn ->
-        Samen.Web.Auth.authenticated_user_id(session)
+      |> Phoenix.Component.assign_new(:samen_operator_id, fn assigns ->
+        Samen.Web.Operator.Authz.principal_id(assigns[:samen_mount], session)
       end)
 
     {:ok, load(socket)}

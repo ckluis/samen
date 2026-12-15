@@ -14,6 +14,14 @@ defmodule Samen.Web.Home.HomeLive do
   `Samen.Web.TenantActor` and the settings read layer: the membership role as it is now, never a fixed default.
   A person who belongs to no organisation sees that said plainly, with no data.
 
+  ## The operator console
+
+  A person who is a member of the operator organisation (the id `config otp_app, :operator_org_id` names) and whom the
+  app's operator authority accepts is sent to the console (`/operator/accounts`) when that is the only organisation they
+  belong to, so the first operator lands there after signing in. A person who belongs to the operator organisation and
+  to others keeps their own workspace here, and the page carries a link to the console. Nobody else sees the console
+  anywhere on this page.
+
   ## Setup first
 
   An administrator (admin rank or above) of an organisation whose setup is not finished is sent to the setup
@@ -40,13 +48,15 @@ defmodule Samen.Web.Home.HomeLive do
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
   @default_onboarding_path "/onboarding"
+  @console_path "/operator/accounts"
 
   @impl true
   def mount(params, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session, account: false)
     socket = Reads.assign_principal(socket, params, session)
     mount = socket.assigns[:samen_mount]
-    org_id = CurrentOrg.resolve(mount, params, session)
+    console = console(mount, session)
+    org_id = mount |> CurrentOrg.resolve(params, session) |> prefer_tenant(console, mount, params, session)
     user_id = Reads.current_user_id(mount, params, session)
 
     # Mount only names who and which organisation; `handle_params/3` (which always follows, on the dead render and
@@ -54,11 +64,15 @@ defmodule Samen.Web.Home.HomeLive do
     {:ok,
      socket
      |> assign(org_id: org_id, user_id: user_id, signed_in?: signed_in?(socket), loaded?: false)
+     |> assign(console: console, console_path: @console_path)
      |> assign(orgs_read: orgs_read(mount, org_id, session))
      |> blank()}
   end
 
   @impl true
+  def handle_params(_params, _uri, %{assigns: %{console: :only}} = socket),
+    do: {:noreply, push_navigate(socket, to: @console_path)}
+
   def handle_params(params, _uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
     user_id = Reads.reresolve_user(socket, params, org_id)
@@ -68,6 +82,33 @@ defmodule Samen.Web.Home.HomeLive do
       {:noreply, push_navigate(socket, to: onboarding_path(socket.assigns.samen_mount, org_id))}
     else
       {:noreply, socket}
+    end
+  end
+
+  # A person in the operator organisation and in others, who named no organisation, lands in one of their others: the
+  # console is one link away, and which of two organisations comes "first" is not a matter of the clock.
+  defp prefer_tenant(org_id, :also, mount, params, session) do
+    if org_id == Samen.Web.Operator.configured_org_id(mount) and is_nil(params["org"]) and is_nil(session[CurrentOrg.session_key()]) do
+      mount |> CurrentOrg.authorized_orgs(session) |> Enum.find(org_id, &(&1 != org_id))
+    else
+      org_id
+    end
+  end
+
+  defp prefer_tenant(org_id, _console, _mount, _params, _session), do: org_id
+
+  # `:only` (the operator organisation is the person's only one), `:also` (it is one of several) or `:none`: asked only when
+  # the app names an operator organisation, and only a person the app's operator authority accepts is ever `:only` / `:also`.
+  defp console(mount, session) do
+    with operator_org when is_binary(operator_org) <- Samen.Web.Operator.configured_org_id(mount),
+         otp_app when not is_nil(otp_app) <- Samen.Web.Operator.otp_app(mount),
+         [_ | _] = orgs <- CurrentOrg.authorized_orgs(mount, session),
+         true <- operator_org in orgs,
+         role when not is_nil(role) <-
+           Samen.Web.Operator.Authz.app_role(otp_app, Samen.Web.Operator.Authz.principal_id(mount, session)) do
+      if orgs == [operator_org], do: :only, else: :also
+    else
+      _ -> :none
     end
   end
 
@@ -207,6 +248,7 @@ defmodule Samen.Web.Home.HomeLive do
               <p style="margin:0 0 6px;color:var(--muted);font-size:13px">Go to</p>
               <a :for={{label, href} <- surface_links(@samen_mount, @org_id)} href={href} style="display:inline-block;margin:0 12px 6px 0">{label}</a>
             </nav>
+            <p :if={@console == :also} style="margin:18px 0 0"><a id="home-console" href={@console_path}>Operator console</a></p>
             <div style="margin-top:18px"><.sign_out_form mount={@samen_mount} /></div>
           </div>
       <% end %>

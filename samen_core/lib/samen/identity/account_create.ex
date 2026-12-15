@@ -14,6 +14,10 @@ defmodule Samen.Identity.AccountCreate do
   and `mix <app>.demo.account` tasks). The generated release holds no account command. No controller, LiveView, API route, MCP tool or
   automation action calls it: `Samen.AccountCreateReachTest` scans those trees.
 
+  `opts[:into]` (`%{org: org, role: role}`) puts the new person into an organisation that exists, with that role, and into
+  no other: no organisation is created or marked onboarded. The operator command uses it for the operator organisation
+  (`ensure_org/3`, `join/4`).
+
   `opts[:inject_failure_after]` and `opts[:after_precheck]` are TEST-ONLY (`:org | :credential | :user | :membership | :proof`): the transaction
   fails right after that step, so a test proves every earlier row rolled back.
   """
@@ -47,7 +51,8 @@ defmodule Samen.Identity.AccountCreate do
   def generate_password, do: :crypto.strong_rand_bytes(@password_bytes) |> Base.url_encode64()
 
   @doc """
-  Create the account. `attrs`: `:email`, `:password`, `:org_name`, optional `:first_name` / `:last_name`.
+  Create the account. `attrs`: `:email`, `:password`, `:org_name` (not read with `opts[:into]`), optional `:first_name` /
+  `:last_name`.
 
   `{:ok, %{org:, user:, credential:, membership:}}`, or `{:error, reason}` with `reason` one of `:bad_email`,
   `:weak_password`, `:address_taken`, `:identity_mods_missing` or the failure that rolled the transaction back.
@@ -62,7 +67,7 @@ defmodule Samen.Identity.AccountCreate do
          {:ok, bidx} <- BlindIndex.compute(email),
          nil <- Register.existing_credential_id(mods, bidx),
          :ok <- after_precheck(opts) do
-      write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
+      write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after), Keyword.get(opts, :into))
     else
       id when is_binary(id) -> {:error, :address_taken}
       {:error, _} = error -> error
@@ -102,21 +107,135 @@ defmodule Samen.Identity.AccountCreate do
     end
   end
 
+  @doc """
+  The organisation with id `org_id`, created with `name` when it does not exist (marked onboarded, no slug). The id is
+  the one the app's configuration names, so the row is made with that id (a column no input can set: it is forced here).
+  `{:ok, org}` or `{:error, reason}`.
+  """
+  @spec ensure_org(mods(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def ensure_org(mods, org_id, name) when is_binary(org_id) and is_binary(name) do
+    case Ash.get(mods.org, org_id, authorize?: false) do
+      {:ok, org} ->
+        {:ok, org}
+
+      {:error, _not_found} ->
+        mods.org
+        |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:id, org_id)
+        |> Ash.Changeset.force_change_attribute(:onboarded_at, DateTime.utc_now() |> DateTime.truncate(:second))
+        |> Ash.create()
+        |> case do
+          {:ok, org} -> {:ok, org}
+          {:error, reason} -> reread(mods, org_id, reason)
+        end
+    end
+  end
+
+  # Another run created the row between the read and the create: it is the row.
+  defp reread(mods, org_id, reason) do
+    case Ash.get(mods.org, org_id, authorize?: false) do
+      {:ok, org} -> {:ok, org}
+      _ -> {:error, reason}
+    end
+  end
+
+  @doc """
+  Put the person who holds `email` into the organisation `org` with `role`, keeping their password, their other
+  organisations and everything else they have: `{:ok, :added}` (a user row and a membership were written, and the audit
+  row `identity.auth.member_added by=server_command`), `{:ok, :already_member}` (an active membership with that role or
+  above exists; nothing was written) or `{:error, :no_account | :suspended_member | reason}`.
+  """
+  @spec join(String.t(), map(), atom(), mods()) :: {:ok, :added | :already_member} | {:error, term()}
+  def join(email, %{id: org_id} = org, role, mods) do
+    case credential_id(email, mods) do
+      nil -> {:error, :no_account}
+      credential_id -> join_credential(String.trim(email), credential_id, org, org_id, role, mods)
+    end
+  end
+
+  defp join_credential(email, credential_id, org, org_id, role, mods) do
+    case Samen.Auth.OrgActor.resolve_result(mods, credential_id, org_id) do
+      {:ok, %{role: held}} ->
+        if Samen.Scope.Role.at_least?(held, role), do: {:ok, :already_member}, else: {:error, :other_role}
+
+      :error ->
+        write_join(email, credential_id, org, role, mods)
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp write_join(email, credential_id, org, role, mods) do
+    result =
+      mods.repo.transaction(fn ->
+        with {:ok, user} <- user_in(mods, credential_id, org.id, email),
+             {:ok, _membership} <- membership_in(mods, org.id, user.id, role),
+             {:ok, _audit} <-
+               Audit.auth_event(mods.repo,
+                 event: "auth.member_added",
+                 subject_id: credential_id,
+                 actor_id: credential_id,
+                 correlation_id: org.id,
+                 detail: "by=server_command"
+               ) do
+          :added
+        else
+          {:error, reason} -> mods.repo.rollback(reason)
+        end
+      end)
+
+    case result do
+      {:ok, :added} -> {:ok, :added}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # The person's user row in `org_id`, written when there is none (a credential holds one user per organisation).
+  defp user_in(mods, credential_id, org_id, email) do
+    require Ash.Query
+
+    existing =
+      mods.user
+      |> Ash.Query.filter(credential_id == ^credential_id and org_id == ^org_id)
+      |> Ash.Query.ensure_selected([:id, :org_id])
+      |> Ash.Query.limit(1)
+      # authz-scope: server command, keyed on the credential and the one organisation it is added to (<=1 row)
+      |> Ash.read!(authorize?: false)
+
+    case existing do
+      [user] ->
+        {:ok, user}
+
+      [] ->
+        mods.user
+        |> Ash.Changeset.for_create(:create, %{org_id: org_id, emails: [%{label: "primary", address: email}]}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
+        |> Ash.create()
+    end
+  end
+
+  defp membership_in(mods, org_id, user_id, role) do
+    mods.membership
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user_id, role: role}, authorize?: false)
+    |> Ash.create()
+  end
+
   defp check_email(email) when is_binary(email),
     do: if(Regex.match?(@email, String.trim(email)), do: :ok, else: {:error, :bad_email})
 
   defp check_email(_), do: {:error, :bad_email}
 
-  defp write(attrs, mods, bidx, inject) do
+  defp write(attrs, mods, bidx, inject, into) do
     {hash, scheme} = Hasher.hash(Map.fetch!(attrs, :password))
     attrs = Map.update!(attrs, :email, &String.trim/1)
 
     result =
       mods.repo.transaction(fn ->
-        with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject),
+        with {:ok, rows} <- Register.create_records(mods, attrs, bidx, hash, scheme, inject, into),
              {:ok, proof} <- Confirm.prove(mods, rows.credential.id),
              :ok <- inject_proof(inject),
-             {:ok, _org} <- mark_onboarded(rows.org),
+             {:ok, _org} <- mark_onboarded(rows.org, into),
              {:ok, _audit} <- audit(mods, rows) do
           {rows, proof}
         else
@@ -135,12 +254,14 @@ defmodule Samen.Identity.AccountCreate do
   end
 
   # An account a person made on the server is ready to use: it does not meet the first-run wizard.
-  defp mark_onboarded(org) do
+  defp mark_onboarded(org, nil) do
     org
     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:onboarded_at, DateTime.utc_now() |> DateTime.truncate(:second))
     |> Ash.update()
   end
+
+  defp mark_onboarded(org, %{org: _}), do: {:ok, org}
 
   defp inject_proof(:proof), do: {:error, :injected_test_failure}
   defp inject_proof(_), do: :ok
