@@ -1,0 +1,19 @@
+# SABOTAGE: A create that loses the race for an address answers the raw failure instead of :address_taken.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_create_test.exs
+# MUST_FAIL: two creates for one address: the second answers :address_taken and nothing of it remains
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index a8493293..66be6fd4 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Identity.AccountCreate do
+         {:ok, rows}
+ 
+       {:error, reason} ->
+-        if Register.address_taken?(reason), do: {:error, :address_taken}, else: {:error, reason}
++        {:error, reason}
+     end
+   end
+ 

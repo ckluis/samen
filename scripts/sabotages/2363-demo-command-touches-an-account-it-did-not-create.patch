@@ -1,0 +1,20 @@
+# SABOTAGE: The demo command acts on whatever account holds the demo address, not only on one a server 
+#   command created.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_create_test.exs
+# MUST_FAIL: an unconfirmed self-registered account that holds the demo address is never touched
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 4849ba43..4d21c1af 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -153,7 +153,7 @@ defmodule Samen.Identity.AccountCommand do
+ 
+   defp demo_for(id, parsed, mods, io, _opts, prod?) do
+     cond do
+-      not AccountCreate.server_created?(id, mods) ->
++      false and not AccountCreate.server_created?(id, mods) ->
+         refuse(io, "an account with the demo address exists and was not created by this command")
+ 
+       parsed[:new_password] ->
