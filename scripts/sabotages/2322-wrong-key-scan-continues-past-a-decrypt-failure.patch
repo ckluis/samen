@@ -1,0 +1,19 @@
+# SABOTAGE: the wrong-key scan continues past a decrypt failure.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: the scan continues past a shredded or an absent other key and halts on any other answer
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 2c10ea2c..ee956dd8 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -690,7 +690,7 @@ defmodule Samen.Vault do
+       |> Enum.reduce_while({:ok, []}, fn other, {:ok, keys} ->
+         case adapter.unwrap(other) do
+           {:ok, dek} -> {:cont, {:ok, [{other, dek} | keys]}}
+-          {:error, reason} when reason in [:shredded, :absent] -> {:cont, {:ok, keys}}
++          {:error, reason} when reason in [:shredded, :absent, :decrypt_failed] -> {:cont, {:ok, keys}}
+           {:error, reason} -> {:halt, {:error, reason}}
+           other -> {:halt, {:error, other}}
+         end

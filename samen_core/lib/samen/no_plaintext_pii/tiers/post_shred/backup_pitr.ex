@@ -13,10 +13,13 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
   ciphertext but cannot resurrect the destroyed key. This tier proves it two ways:
 
     1. **Key absent from the external store's backup surface.** `backups_disabled?/0`
-       on the KMS adapter must be `true` (ADR-001 CI check 2; the doc's "the key
-       store is excluded from the backup surface"). `false` — PITR accidentally
-       enabled on the wrapped-DEK store — is a violation (the store would be
-       restorable and the shred reversible).
+       on the KMS adapter is `true` (ADR-001 CI check 2; the doc's "the key
+       store is excluded from the backup surface"). `false` — the store keeps
+       backups (a production file-backed directory, or PITR enabled on the
+       wrapped-DEK store) — is a violation until the retention the operator
+       declared (`:kms_key_backup_retention_days`) has passed since the key was
+       destroyed (`Samen.Vault.backup_exposure/2`); the finding says "not complete
+       until <UTC timestamp>" or "retention not declared".
 
     2. **Key absent from every DB tier + PITR history.** For the live repo and each
        configured PITR-snapshot repo (`pitr_repos` — the pg_dump-based history from
@@ -85,7 +88,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
   end
 
   def check(%Context{} = ctx) do
-    backups_disabled_findings() ++
+    backups_disabled_findings(ctx.subject_id) ++
       live_key_absent_findings(ctx) ++
       pitr_findings(ctx)
   end
@@ -94,7 +97,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
   # (2a) external store PITR/backup disabled
   # ---------------------------------------------------------------------------
 
-  defp backups_disabled_findings do
+  defp backups_disabled_findings(sid) do
     if Vault.backups_disabled?() do
       [
         Finding.pass(
@@ -106,15 +109,44 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
         )
       ]
     else
-      [
-        Finding.violation(
-          @tier,
-          "kms_store_backups",
-          "backups_disabled?/0 == false — PITR/continuous-backup is ENABLED on the " <>
-            "wrapped-DEK store. A restore could resurrect the shredded key and re-decrypt " <>
-            "every 'dead' copy. This is exactly the ADR-001 red path. Fail closed."
-        )
-      ]
+      backups_exposure_findings(sid)
+    end
+  end
+
+  # The store keeps backups: the erasure is complete once the declared retention has passed since the key was
+  # destroyed; until then (or with no retention declared) a restore could bring the key back.
+  defp backups_exposure_findings(sid) do
+    case Vault.backup_exposure_for(sid) do
+      :complete ->
+        [
+          Finding.pass(
+            @tier,
+            "kms_store_backups",
+            "the wrapped-DEK store keeps backups, and the declared retention " <>
+              "(kms_key_backup_retention_days) has passed since the key was destroyed — no backup " <>
+              "can still restore the shredded key"
+          )
+        ]
+
+      {:error, reason} ->
+        [
+          Finding.violation(
+            @tier,
+            "kms_store_backups",
+            "the wrapped-DEK store keeps backups and its attestation could not be read (#{inspect(reason)}) — " <>
+              "cannot say whether the declared retention has passed. Fail closed."
+          )
+        ]
+
+      pending ->
+        [
+          Finding.violation(
+            @tier,
+            "kms_store_backups",
+            "backups_disabled?/0 == false — backups are ENABLED on the wrapped-DEK store: " <>
+              Vault.backup_exposure_message(pending) <> ". A restore could resurrect the shredded key. Fail closed."
+          )
+        ]
     end
   end
 

@@ -27,6 +27,7 @@ Rules.
   cannot open its vaulted data. Never run `create_master_key` (the mix task or the function) against anything but a throwaway development
   directory, and never to make a refused start pass.
 - A write, a sign-in or a registration refused with `key_missing` is the product working (guide step D20): report it with the log line and stop; never create a key or a key directory to clear it. Restoring the key directory is the operator part of D20; list it for me. A refusal with `blind_index_columns_unknown` names a configuration finding (the app's list of domains, D20): report it with the log line.
+- The key directory's backup retention (`kms_key_backup_retention_days`, guide step B18) is a fact about the deployment's backups: list it for me as an operator step and never pick a number. A `mix samen.doctor` row `NOT READY` for the `kms` plane is the product reporting an incomplete configured key directory, and a `/readyz` 503 from a running node reports one that is gone, replaced or incomplete: report the line verbatim and stop; never create, copy or move a key directory to clear it.
 - Never set, invent or commit a production secret or environment variable (`SECRET_KEY_BASE`, `SAMEN_KMS_KEY_DIR`, database URLs): the
   person who operates the deployment sets them.
 - If a production-style start is refused by a boot check (endpoint secret, key directory, schema), report the refusal message verbatim and

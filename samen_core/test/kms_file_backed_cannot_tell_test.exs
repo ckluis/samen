@@ -236,6 +236,18 @@ defmodule Samen.KmsFileBackedCannotTellTest do
 
       assert FileBacked.key_material_present?(s, env_reader: prod()) == true
       refute File.exists?(Path.join(dir, "subjects"))
+
+      # The same rule inside the readers: a key name that is `:enoent` below a `subjects/` that cannot be seen is
+      # "cannot tell" in production (the store's own health check is not what answers here: `subjects/` exists).
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      gone = fn path -> if String.ends_with?(path, ["subjects", ".dek", ".tombstone"]), do: {:error, :enoent}, else: File.lstat(path) end
+
+      capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.attest(s, env_reader: prod(), lstat: gone)
+        assert {:error, :unavailable} = FileBacked.unwrap(s, env_reader: prod(), lstat: gone)
+      end)
+
+      assert FileBacked.key_material_present?(s, env_reader: prod(), lstat: gone) == true
     end
 
     test "development keeps its behaviour: the name is absent", %{s: s} do
@@ -250,7 +262,7 @@ defmodule Samen.KmsFileBackedCannotTellTest do
       assert FileBacked.key_material_present?(s, env_reader: prod()) == false
     end
 
-    test "an erasure on such a directory is NOT complete, where a development store ends it as absent", %{dir: dir} do
+    test "an erasure on such a directory is NOT complete; a subject with no vaulted data still completes as absent on a development store", %{dir: dir} do
       subject = Ash.UUID.generate()
       File.mkdir_p!(Path.join(dir, "subjects"))
       assert {:ok, _} = Vault.store_field(subject, :pii_email, :emails, "e@example.test", @repo)
@@ -267,9 +279,11 @@ defmodule Samen.KmsFileBackedCannotTellTest do
       refute Erasure.erased?(subject, repo: @repo)
       assert @repo.aggregate(from(r in Samen.Erasure.Report, where: r.subject_id == ^subject), :count) == 0
 
-      # Control: the same directory in a development build is read as "no key": the erasure ends as absent.
+      # Control: a subject with no vaulted data (plaintext only) on the same directory in a development build has no
+      # key to lose: its erasure ends as absent.
       Application.put_env(:samen_core, :kms_adapter, DevStore)
-      assert {:ok, %{report: report}} = Erasure.shred(subject, repo: @repo)
+      plaintext_only = Ash.UUID.generate()
+      assert {:ok, %{report: report}} = Erasure.shred(plaintext_only, repo: @repo)
       assert report.outcome == "absent"
     end
   end

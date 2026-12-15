@@ -27,6 +27,15 @@ defmodule Mix.Tasks.Samen.Doctor do
   **behaviour-dispatched, config-only** check — dispatched on the adapter's own declared
   shape, not a hardcoded module denylist, and it never reaches the network.
 
+  The one exception to "configured, not reachable" is the key directory of the file-backed store: its read-only
+  `store_status/0` reads the file metadata of the configured directory on this machine (it opens no key, writes nothing
+  and never touches the network). This task runs in its own process, which holds no pin of the directory a running app
+  verified at start, so it answers what a separate process can know about the configured directory: `NOT READY` when its
+  `master.key` is not 32 bytes; in a production build also when `master.key` or `subjects/` is missing; in development
+  also when `master.key` is missing beside subject keys (a development directory with no subject key and no `master.key`
+  reads as created on first use). A directory replaced or renamed under a running app is found by that
+  running node (`/readyz`, the key store's own answers).
+
   ## `--db`: the one row that reads the database (ADR-055)
 
   `mix samen.doctor --db` additionally starts the app's repo and adds two rows: `kernel_schema` (`ready (version n)` or
@@ -60,7 +69,9 @@ defmodule Mix.Tasks.Samen.Doctor do
   ## Fail-honest table (never a green row it did not earn)
 
   Every row is one of: `ready` (a working default or a self-declared non-skeleton
-  adapter), `skeleton (not production-ready)` (KMS only, behaviour-dispatched),
+  adapter), `NOT READY: <cause>` (KMS only: the adapter's read-only `store_status/0` says the configured key store
+  cannot be vouched for, for example a key directory without `master.key` or `subjects/`), `skeleton (not production-ready)`
+  (KMS only, behaviour-dispatched),
   `configured` / `not configured` (delivery provider), or `misconfigured` (malformed
   entry). An unconfigured plane is reported as unconfigured — never printed green.
   """
@@ -96,9 +107,9 @@ defmodule Mix.Tasks.Samen.Doctor do
   @type row :: %{plane: String.t(), adapter: String.t(), status: String.t()}
 
   @doc """
-  Build the readiness rows. Pure, config-only, zero I/O beyond `Application.get_env/3`
-  and the adapter modules' own config-only callbacks (`configured?/1`,
-  `__kms_skeleton__?/0`) — never a behaviour callback that could touch a vendor or the
+  Build the readiness rows. Config-only: `Application.get_env/3`, the adapter modules' own config-only callbacks
+  (`configured?/1`, `__kms_skeleton__?/0`) and, for the file-backed key store, a read of the key directory's file
+  metadata (`Samen.Kms.store_status/0`) — never a behaviour callback that could touch a vendor or the
   network. Exported (not `defp`) so tests can assert on the data directly.
   """
   @spec report(keyword()) :: [row()]
@@ -187,9 +198,22 @@ defmodule Mix.Tasks.Samen.Doctor do
     status =
       if kms_skeleton?(adapter),
         do: "skeleton (not production-ready)",
-        else: "ready"
+        else: kms_store_status(adapter)
 
     %{plane: "kms", adapter: inspect(adapter), status: status}
+  end
+
+  # The adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
+  # of the key directory on this machine, never a network call, a key read or a write.
+  defp kms_store_status(adapter) do
+    case Samen.Kms.store_status(adapter) do
+      :ok -> "ready"
+      {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
+    end
+  rescue
+    e -> "NOT READY: the adapter's store_status raised #{inspect(e.__struct__)}"
+  catch
+    kind, _reason -> "NOT READY: the adapter's store_status #{kind}"
   end
 
   # Dispatches on the adapter's OWN self-declaration — the same marker convention

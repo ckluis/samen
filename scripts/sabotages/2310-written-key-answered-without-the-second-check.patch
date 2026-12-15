@@ -1,0 +1,19 @@
+# SABOTAGE: a key is answered as written without the second identity check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_store_health_test.exs
+# MUST_FAIL: a key written while the directory is replaced is not answered as written
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5f8d7de1..df8d0ab1 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -471,7 +471,7 @@ defmodule Samen.Kms.FileBacked do
+   defp recheck_written(subject_id, wrapped, opts) do
+     if hook = opts[:before_recheck], do: hook.()
+ 
+-    case recheck_identity(opts) do
++    case :ok do
+       :ok ->
+         {:ok, wrapped}
+ 
