@@ -87,6 +87,15 @@ defmodule Samen.Vault do
   end
 
   @doc """
+  How many subjects have vault rows recorded `key_lost` (their key was recorded lost by an operator command). `doctor`,
+  `/readyz` and the start-up log show it.
+  """
+  @spec recorded_lost_count(Ecto.Repo.t()) :: non_neg_integer()
+  def recorded_lost_count(repo) do
+    repo.one(from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id, :distinct)))
+  end
+
+  @doc """
   Ensure a subject has a wrapped DEK in the KMS adapter. Idempotent: if the subject already has an active key, this is
   a no-op. A subject with active rows in the vault table never gets a new key:
 
@@ -265,7 +274,7 @@ defmodule Samen.Vault do
   """
   @spec reveal(Masked.t(), Ecto.Repo.t(), keyword()) ::
           {:ok, binary()}
-          | {:error, :subject_mismatch | :field_mismatch | :shredded | :unavailable | :not_found | term}
+          | {:error, :subject_mismatch | :field_mismatch | :shredded | :key_lost | :unavailable | :not_found | term}
   def reveal(%Masked{token: token}, repo, opts \\ []) do
     reveal_token(
       token,
@@ -421,6 +430,7 @@ defmodule Samen.Vault do
       %VaultRow{subject_id: subject_id, ciphertext: ciphertext} = row ->
         with :ok <- bind_subject(asserted_subject_id, subject_id),
              :ok <- bind_field(asserted_field, row),
+             :ok <- not_key_lost(row),
              {:ok, dek} <- unwrap_dek(subject_id, deks) do
           do_decrypt(dek, ciphertext)
         end
@@ -456,6 +466,11 @@ defmodule Samen.Vault do
       do: :ok,
       else: {:error, :field_mismatch}
   end
+
+  # A row recorded `key_lost` is never decrypted: whatever key the store holds for the subject now, it is not the key
+  # the row was written under. Before the DEK is touched, like the binds above.
+  defp not_key_lost(%VaultRow{state: "key_lost"}), do: {:error, :key_lost}
+  defp not_key_lost(%VaultRow{}), do: :ok
 
   # The ONLY call site of Crypto.decrypt/2 for a vault read. A second decrypt
   # path anywhere else is a structural violation caught by the C3 pii_reads verifier

@@ -50,6 +50,13 @@ defmodule Samen.Web.Readiness do
   instance has shared the database longer than that; `{:unknown, reason}` when the lease cannot read it. With
   `strict: true` the late instance additionally fails `check/1` with `single_node: FAIL` (503).
 
+  ## Keys recorded lost
+
+  When an operator has recorded subject keys lost (`mix <app>.kms.accept_lost_keys`), the body of `report/1` carries one
+  line, `kms_keys: N subject keys recorded lost`, and the HTTP status does not change: a recorded loss is a fact about
+  some subjects' data, not an outage, and no machine can cure it by restarting. The number is cached per node for the
+  advisory window (60 s) like the partition advisory, so a probe never scans the vault; a read that fails shows no line.
+
   `report/1` renders `check/1` + `advisories/1` as the `{status, body}` the controllers send.
   """
 
@@ -140,11 +147,44 @@ defmodule Samen.Web.Readiness do
     end
   end
 
-  @doc "Forget the cached partition advisory of `repo` (tests; a deploy that wants the next probe to read)."
+  @doc "Forget the cached partition advisory and recorded-lost count of `repo` (tests; a deploy that wants the next probe to read)."
   @spec reset_advisory_cache(module()) :: :ok
   def reset_advisory_cache(repo) do
     :persistent_term.erase({__MODULE__, :partitions, repo})
+    :persistent_term.erase({__MODULE__, :recorded_lost, repo})
     :ok
+  end
+
+  # `[line]` when subject keys are recorded lost, else `[]`. Cached for `@advisory_ttl_ms`; only a successful read is cached.
+  defp recorded_lost_lines(repo) do
+    key = {__MODULE__, :recorded_lost, repo}
+    now_ms = System.monotonic_time(:millisecond)
+
+    count =
+      case :persistent_term.get(key, nil) do
+        {read_at, count} when now_ms - read_at < @advisory_ttl_ms ->
+          count
+
+        _expired_or_missing ->
+          case read_recorded_lost(repo) do
+            {:ok, count} ->
+              :persistent_term.put(key, {now_ms, count})
+              count
+
+            :error ->
+              0
+          end
+      end
+
+    if count > 0, do: ["kms_keys: #{count} subject keys recorded lost"], else: []
+  end
+
+  defp read_recorded_lost(repo) do
+    {:ok, Samen.Vault.recorded_lost_count(repo)}
+  rescue
+    _ -> :error
+  catch
+    :exit, _ -> :error
   end
 
   defp read_partitions(repo) do
@@ -215,6 +255,8 @@ defmodule Samen.Web.Readiness do
         {level, detail} = advisory
         "#{component}: #{level |> to_string() |> String.upcase()} #{detail}"
       end
+
+    advisory_lines = advisory_lines ++ recorded_lost_lines(Keyword.fetch!(opts, :repo))
 
     case check(opts) do
       {:ok, _checks} ->

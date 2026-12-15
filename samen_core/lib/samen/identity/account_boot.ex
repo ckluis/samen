@@ -1,6 +1,6 @@
 defmodule Samen.Identity.AccountBoot do
   @moduledoc """
-  What a server command that makes an account needs running, and nothing else.
+  What a server command needs running (an account command, or a key store command of `Samen.Kms.Reconcile`), and nothing else.
 
   The command needs the repo and the key store. It does not need the application's supervision tree: no endpoint, no
   PubSub, no Oban instance (so no job queue starts), no observability reporters. This follows ADR-054 and the
@@ -28,7 +28,7 @@ defmodule Samen.Identity.AccountBoot do
     case repo.start_link(pool_size: @pool_size) do
       {:ok, _pid} -> :ok
       {:error, {:already_started, _pid}} -> :ok
-      {:error, reason} -> raise "#{inspect(repo)} could not start for the account command: #{inspect(reason)}"
+      {:error, reason} -> raise "#{inspect(repo)} could not start for the server command: #{inspect(reason)}"
     end
   end
 

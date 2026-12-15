@@ -427,4 +427,56 @@ defmodule Samen.Web.ReadinessTest do
       assert detail =~ "tmp_time_range"
     end
   end
+
+  describe "keys recorded lost" do
+    defp insert_vault_row(subject, state) do
+      %Samen.Vault.VaultRow{}
+      |> Ecto.Changeset.change(
+        token: "vt_rdy_#{System.unique_integer([:positive])}",
+        subject_id: subject,
+        vault_name: "pii_email",
+        field_name: "emails",
+        ciphertext: <<1, 2, 3>>,
+        label: "pii_email/emails",
+        state: state
+      )
+      |> Repo.insert!()
+    end
+
+    test "none recorded: the body is just `ready` (positive control)", %{oban: oban} do
+      insert_vault_row("rdy-live", "active")
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+    end
+
+    test "a recorded loss is a line in the body, never the status; check/1 is unchanged", %{oban: oban} do
+      insert_vault_row("rdy-lost-a", "key_lost")
+      insert_vault_row("rdy-lost-a", "key_lost")
+      insert_vault_row("rdy-lost-b", "key_lost")
+
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body == "ready\nkms_keys: 2 subject keys recorded lost"
+      refute body =~ "rdy-lost"
+      assert {:ok, _} = Readiness.check(repo: Repo, oban: oban)
+    end
+
+    test "a 503 for another reason still carries the line", %{oban: oban} do
+      insert_vault_row("rdy-lost-c", "key_lost")
+      Application.put_env(:samen_core, :kms_adapter, DownKms)
+
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "not ready"
+      assert body =~ "kms_keys: 1 subject keys recorded lost"
+    end
+
+    test "the count is cached for the advisory window and the cache can be reset", %{oban: oban} do
+      insert_vault_row("rdy-lost-d", "key_lost")
+      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+
+      insert_vault_row("rdy-lost-e", "key_lost")
+      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+
+      Readiness.reset_advisory_cache(Repo)
+      assert {200, "ready\nkms_keys: 2 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+    end
+  end
 end

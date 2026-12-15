@@ -70,8 +70,37 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
     ]
   end
 
-  def check(%Context{subject_id: sid}) do
-    attestation_findings(sid) ++ key_material_findings(sid) ++ backups_findings(sid)
+  def check(%Context{subject_id: sid} = context) do
+    case key_lost_report(context) do
+      nil -> attestation_findings(sid) ++ key_material_findings(sid) ++ backups_findings(sid)
+      report -> key_lost_findings(sid, report)
+    end
+  end
+
+  # An erasure that completed as `key_lost` (the subject's key had been recorded lost by an operator, so no key was
+  # destroyed by this system and no tombstone exists). This check claims "the KMS attests the key destroyed": for such a
+  # subject that claim is false, so the tier answers with ONE named violation and no pass (a copy of the key may exist
+  # outside the store, for example in a backup, and decrypt the retained ciphertext). It is not read as an absent key
+  # either: the loss is on record.
+  defp key_lost_report(%Context{subject_id: sid, repo: repo}) do
+    case Samen.Erasure.latest_report(sid, repo: repo) do
+      %{outcome: "key_lost"} = report -> report
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
+
+  defp key_lost_findings(sid, report) do
+    [
+      Finding.violation(
+        @tier,
+        sid,
+        "key recorded lost on #{DateTime.to_date(report.recorded_at)} (erasure outcome key_lost): the key was not " <>
+          "destroyed by this system, so no destruction can be attested. A copy of it may exist outside the store, " <>
+          "such as a backup, and could still decrypt the retained ciphertext. Named non-pass: not a :shredded tombstone."
+      )
+    ]
   end
 
   # ---------------------------------------------------------------------------
