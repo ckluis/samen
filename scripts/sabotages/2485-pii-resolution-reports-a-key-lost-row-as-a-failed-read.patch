@@ -1,0 +1,19 @@
+# SABOTAGE: a key_lost row is reported as a failed read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: per plane: clear before the loss, masked after it on every plane
+diff --git a/samen_core/lib/samen/api/pii_resolution.ex b/samen_core/lib/samen/api/pii_resolution.ex
+index f74d2424..85aaa255 100644
+--- a/samen_core/lib/samen/api/pii_resolution.ex
++++ b/samen_core/lib/samen/api/pii_resolution.ex
+@@ -446,7 +446,7 @@ defmodule Samen.Api.PiiResolution do
+ 
+           # A denial that is a fact about the DATA (the subject was shredded or its key recorded lost, the row is gone, the token belongs to
+           # another subject or field; the foreign-token cases are also reported by `report_unbound/4`): masked, not a failure.
+-          {:error, reason} when reason in @reveal_denials or reason == :key_lost ->
++          {:error, reason} when reason in @reveal_denials ->
+             nil
+ 
+           # Anything else (a KMS outage, a decrypt failure, an unknown error) is a failed read: the value stays masked
