@@ -28,7 +28,7 @@ defmodule S05Vault.MixProject do
   # path is executed against actual on-disk data, not a mock.
   defp deps do
     [
-      {:ecto_sql, "== 3.14.0"},
+      {:ecto_sql, "== 3.15.0"},
       {:postgrex, "== 0.22.4"},
       {:jason, "~> 1.4"},
       {:nimble_csv, "~> 1.2 and >= 1.3.1"}
