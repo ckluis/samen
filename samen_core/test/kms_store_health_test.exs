@@ -210,40 +210,50 @@ defmodule Samen.KmsStoreHealthTest do
 
     defp listing(dir), do: {File.ls!(dir), File.ls!(Path.join(dir, "subjects"))}
 
-    for {label, env} <- [{"a production build", :prod}, {"a development build", :dev}] do
-      test "attest answers :unavailable in #{label}, for a known and for an absent subject", ctx do
-        s = replaced_store(ctx, :copy_without_key)
-        opts = opts_for(unquote(env))
+    defp check_attest_unavailable(ctx, env) do
+      s = replaced_store(ctx, :copy_without_key)
+      opts = opts_for(env)
 
-        capture_log(fn ->
-          assert {:error, :unavailable} = FileBacked.attest(s, opts)
-          assert {:error, :unavailable} = FileBacked.attest(subj(), opts)
-        end)
-      end
-
-      test "shred answers :unavailable and writes nothing in #{label}", %{dir: dir} = ctx do
-        s = replaced_store(ctx, :copy_without_key)
-        before = listing(dir)
-        capture_log(fn -> assert {:error, :unavailable} = FileBacked.shred(s, opts_for(unquote(env))) end)
-        assert listing(dir) == before
-      end
-
-      test "unwrap answers :unavailable in #{label}", ctx do
-        s = replaced_store(ctx, :copy)
-        capture_log(fn -> assert {:error, :unavailable} = FileBacked.unwrap(s, opts_for(unquote(env))) end)
-      end
-
-      test "list_active_subjects answers :unavailable in #{label}", ctx do
-        replaced_store(ctx, :copy)
-        capture_log(fn -> assert {:error, :unavailable} = FileBacked.list_active_subjects(opts_for(unquote(env))) end)
-      end
-
-      test "key_material_present? is true in #{label}: unknown is never no material", ctx do
-        s = replaced_store(ctx, :copy_without_key)
-        assert FileBacked.key_material_present?(s, opts_for(unquote(env))) == true
-        assert FileBacked.key_material_present?(subj(), opts_for(unquote(env))) == true
-      end
+      capture_log(fn ->
+        assert {:error, :unavailable} = FileBacked.attest(s, opts)
+        assert {:error, :unavailable} = FileBacked.attest(subj(), opts)
+      end)
     end
+
+    defp check_shred_unavailable(%{dir: dir} = ctx, env) do
+      s = replaced_store(ctx, :copy_without_key)
+      before = listing(dir)
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.shred(s, opts_for(env)) end)
+      assert listing(dir) == before
+    end
+
+    defp check_unwrap_unavailable(ctx, env) do
+      s = replaced_store(ctx, :copy)
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.unwrap(s, opts_for(env)) end)
+    end
+
+    defp check_list_unavailable(ctx, env) do
+      replaced_store(ctx, :copy)
+      capture_log(fn -> assert {:error, :unavailable} = FileBacked.list_active_subjects(opts_for(env)) end)
+    end
+
+    defp check_material_true(ctx, env) do
+      s = replaced_store(ctx, :copy_without_key)
+      assert FileBacked.key_material_present?(s, opts_for(env)) == true
+      assert FileBacked.key_material_present?(subj(), opts_for(env)) == true
+    end
+
+    test "attest answers :unavailable in a production build, for a known and for an absent subject", ctx, do: check_attest_unavailable(ctx, :prod)
+    test "shred answers :unavailable and writes nothing in a production build", ctx, do: check_shred_unavailable(ctx, :prod)
+    test "unwrap answers :unavailable in a production build", ctx, do: check_unwrap_unavailable(ctx, :prod)
+    test "list_active_subjects answers :unavailable in a production build", ctx, do: check_list_unavailable(ctx, :prod)
+    test "key_material_present? is true in a production build: unknown is never no material", ctx, do: check_material_true(ctx, :prod)
+
+    test "attest answers :unavailable in a development build, for a known and for an absent subject", ctx, do: check_attest_unavailable(ctx, :dev)
+    test "shred answers :unavailable and writes nothing in a development build", ctx, do: check_shred_unavailable(ctx, :dev)
+    test "unwrap answers :unavailable in a development build", ctx, do: check_unwrap_unavailable(ctx, :dev)
+    test "list_active_subjects answers :unavailable in a development build", ctx, do: check_list_unavailable(ctx, :dev)
+    test "key_material_present? is true in a development build: unknown is never no material", ctx, do: check_material_true(ctx, :dev)
 
     test "an empty replacement directory: every answer is unavailable and nothing is written into it", %{dir: dir} = ctx do
       s = replaced_store(ctx, :empty)
