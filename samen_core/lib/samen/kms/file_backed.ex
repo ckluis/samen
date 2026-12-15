@@ -510,13 +510,14 @@ defmodule Samen.Kms.FileBacked do
     end
   end
 
-  # The directory at the path was read and is another directory than the pinned one.
+  # The directory at the verified path was read and is another directory than the pinned one.
   defp replaced_directory?(opts) do
-    with {:ok, dir} <- configured_dir(env_reader(opts)),
-         {^dir, dev, ino, _mdev, _mino} <- :persistent_term.get(@identity_key, nil) do
-      same_directory(dir, dev, ino, opts[:stat] || (&File.stat/1)) == {:error, :directory_replaced}
-    else
-      _ -> false
+    case :persistent_term.get(@identity_key, nil) do
+      {dir, dev, ino, _mdev, _mino} ->
+        same_directory(dir, dev, ino, opts[:stat] || (&File.stat/1)) == {:error, :directory_replaced}
+
+      _no_pin ->
+        false
     end
   end
 

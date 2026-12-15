@@ -27,6 +27,7 @@ defmodule Samen.KmsStoreHealthTest do
 
   @repo SamenCore.TestRepo
   @base Path.join(Mix.Project.build_path(), "kms_store_health_test")
+  @root? match?({"0\n", _}, System.cmd("id", ["-u"]))
 
   defmodule ProdFileStore do
     @moduledoc false
@@ -290,6 +291,22 @@ defmodule Samen.KmsStoreHealthTest do
       assert File.exists?(Path.join([dir, "subjects", s <> ".dek"]))
     end
 
+    test "a second check that fails after the pin is gone leaves the written key", %{dir: dir, seams: seams} do
+      assert :ok = FileBacked.prod_readiness(seams)
+      s = subj()
+
+      capture_log(fn ->
+        stat = fn _path ->
+          FileBacked.clear_verified_dir()
+          {:error, :eacces}
+        end
+
+        assert {:error, :unavailable} = FileBacked.generate_subject_key(s, stat: stat)
+      end)
+
+      assert File.exists?(Path.join([dir, "subjects", s <> ".dek"]))
+    end
+
     test "a shred answered :absent while the directory is replaced is answered :unavailable", %{parent: parent, dir: dir, seams: seams} do
       assert :ok = FileBacked.prod_readiness(seams)
 
@@ -492,6 +509,28 @@ defmodule Samen.KmsStoreHealthTest do
 
       assert {:error, :master_wrong_size} = FileBacked.store_status()
       assert File.read!(Path.join(odd, "master.key")) == "short"
+    end
+
+    test "a status that may write finishes a development store around a wrong-size master.key and reports the master", %{parent: parent} do
+      odd = Path.join(parent, "dev_odd_write")
+      File.mkdir_p!(odd)
+      File.write!(Path.join(odd, "master.key"), "short")
+      Application.put_env(:samen_core, :kms_key_dir, odd)
+
+      assert {:error, :master_wrong_size} = FileBacked.store_status(env_reader: fn -> :dev end)
+      assert File.dir?(Path.join(odd, "subjects"))
+      assert File.read!(Path.join(odd, "master.key")) == "short"
+    end
+
+    @tag skip: if(@root?, do: "runs as root: mode 000 does not stop root")
+    test "a development key directory whose master.key cannot be looked at is unreadable, not created on first use", %{parent: parent} do
+      closed = Path.join(parent, "dev_closed")
+      File.mkdir_p!(closed)
+      File.chmod!(closed, 0o000)
+      on_exit(fn -> File.chmod(closed, 0o700) end)
+      Application.put_env(:samen_core, :kms_key_dir, closed)
+
+      assert {:error, :unreadable} = FileBacked.store_status()
     end
 
     test "development never mints a master key over existing subject keys; the doctor and readiness status write nothing", %{dir: dir} do
