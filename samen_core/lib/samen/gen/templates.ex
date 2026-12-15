@@ -149,6 +149,8 @@ defmodule Samen.Gen.Templates do
   @runtime_exs File.read!(Path.join(@templates_dir, "runtime_exs.eex"))
   @external_resource Path.join(@templates_dir, "account_create_task_ex.eex")
   @account_create_task_ex File.read!(Path.join(@templates_dir, "account_create_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "account_password_task_ex.eex")
+  @account_password_task_ex File.read!(Path.join(@templates_dir, "account_password_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "demo_account_task_ex.eex")
   @demo_account_task_ex File.read!(Path.join(@templates_dir, "demo_account_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
@@ -301,6 +303,7 @@ defmodule Samen.Gen.Templates do
       {"lib/<%= otp_app %>_web/error_html.ex", error_html_ex()},
       # An account without mail: `mix <app>.account.create` (any build) and `mix <app>.demo.account` (`mix setup` in dev).
       {"lib/mix/tasks/<%= otp_app %>.account.create.ex", account_create_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.account.password.ex", account_password_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()}
     ]
 
@@ -730,6 +733,8 @@ defmodule Samen.Gen.Templates do
   defp seed_task_ex, do: @seed_task_ex
 
   defp account_create_task_ex, do: @account_create_task_ex
+
+  defp account_password_task_ex, do: @account_password_task_ex
 
   defp demo_account_task_ex, do: @demo_account_task_ex
 

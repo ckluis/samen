@@ -4,7 +4,7 @@ defmodule Samen.Identity.AccountCreate do
 
   One transaction creates the organisation, the user, the credential (the password hashed the house way,
   `Samen.Auth.Hasher`), the owner membership and the proof of the address. Every piece is the sign-up path's own:
-  `Samen.Identity.Register.create_records/5` writes the rows and `Samen.Identity.Confirm.prove/3` is the ONE event that
+  `Samen.Identity.Register.create_records/6` writes the rows and `Samen.Identity.Confirm.prove/3` is the ONE event that
   sets `verified_at` (so the sign-in finds no code step). The creation audit row `identity.auth.account_created` is
   written in the same transaction; the proof's own audit rows follow the commit, as for every proof.
 
@@ -12,9 +12,9 @@ defmodule Samen.Identity.AccountCreate do
 
   This module is for server commands only (`Samen.Identity.AccountCommand`, the generated `mix <app>.account.create`
   and `mix <app>.demo.account` tasks and the release function). No controller, LiveView, API route, MCP tool or
-  automation action calls it: `Samen.Identity.AccountCreateReachTest` scans those trees.
+  automation action calls it: `Samen.AccountCreateReachTest` scans those trees.
 
-  `opts[:inject_failure_after]` is TEST-ONLY (`:org | :credential | :user | :membership | :proof`): the transaction
+  `opts[:inject_failure_after]` and `opts[:after_precheck]` are TEST-ONLY (`:org | :credential | :user | :membership | :proof`): the transaction
   fails right after that step, so a test proves every earlier row rolled back.
   """
 
@@ -60,12 +60,37 @@ defmodule Samen.Identity.AccountCreate do
          :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
          :ok <- Confirm.require_proof_mods(mods),
          {:ok, bidx} <- BlindIndex.compute(email),
-         nil <- Register.existing_credential_id(mods, bidx) do
+         nil <- Register.existing_credential_id(mods, bidx),
+         :ok <- after_precheck(opts) do
       write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
     else
       id when is_binary(id) -> {:error, :address_taken}
       {:error, _} = error -> error
     end
+  end
+
+  # TEST-ONLY seam (the `Register` `:after_precheck` precedent): a zero-arity function run after the address was found
+  # free and before the write, so a test can let another create for the same address commit there.
+  defp after_precheck(opts) do
+    case Keyword.get(opts, :after_precheck) do
+      fun when is_function(fun, 0) ->
+        fun.()
+        :ok
+
+      _ ->
+        :ok
+    end
+  end
+
+  @doc """
+  Whether the account behind `credential_id` was created by a server command (its creation audit row says so). The
+  demo commands act only on such an account.
+  """
+  @spec server_created?(String.t(), mods()) :: boolean()
+  def server_created?(credential_id, mods) do
+    mods.repo
+    |> Samen.AuditEvent.for_subject(credential_id)
+    |> Enum.any?(&(&1.detail == "identity.auth.account_created by=server_command"))
   end
 
   @doc "The id of the credential holding `email`, or `nil`."
@@ -122,7 +147,7 @@ defmodule Samen.Identity.AccountCreate do
 
   defp audit(mods, rows) do
     Audit.auth_event(mods.repo,
-      event: "account_created",
+      event: "auth.account_created",
       subject_id: rows.credential.id,
       actor_id: rows.credential.id,
       correlation_id: rows.org.id,

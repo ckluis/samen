@@ -119,19 +119,28 @@ bounded attributes only (no SQL text, reveal spans carry three allow-listed keys
 
 ## An app with no mail service: accounts made on the server
 
-Sign-up and "forgot password" send mail. An app with no mail service declares it (`MAIL_PROVIDER=none` in the
-production environment) and the sign-up and reset pages then say that accounts and passwords are set by the
-administrator, show no form, and create and send nothing. The administrator creates each account with the release's
-`eval`, run where the release runs (`create_account/1` is `<%= module %>.Release`'s, the same function as
-`mix <%= otp_app %>.account.create`):
+Sign-up and "forgot password" send mail. A deployment that declares it sends no mail
+(`config :samen_core, :mail_declared_none, true`) shows the plain sentence "This deployment sends no mail, so accounts
+and passwords are set by the administrator." on both pages, with no form and no "send a new link or code" action, and
+the four requests behind them create and send nothing. The administrator makes accounts and sets passwords with the
+app's mix tasks, run from the app's checkout with the production environment (`MIX_ENV=prod`, the same variables the
+release reads; they start only the repo and the key store, never the endpoint or the job queues):
 
-    bin/<%= otp_app %> eval '<%= module %>.Release.create_account(["ada@example.com", "--org", "Acme"])'
+    MIX_ENV=prod mix <%= otp_app %>.account.create ada@example.com --org Acme
+    MIX_ENV=prod mix <%= otp_app %>.account.password ada@example.com
 
-It prints the email and a generated password once; the account signs in at once, with no code. With
-`--password-stdin` in the list the password is the first line of standard input (never an argument, which shows in the
-process list). It exits non-zero and writes nothing for an address that already has an account, a weak password or a bad
-address. `<%= module %>.Release.demo_account/1` makes the demo account `demo@example.com` the same way; it runs only when
-you call it, and it is a normal owner account: remove it or change its password (`["--new-password"]`) before real use.
+Each prints the email and a generated password once. With `--password-stdin` the password is the first line of
+standard input: pipe it in (there is no prompt; an argument would show in the process list). They exit with 1 and write
+nothing for an address that already has an account, an unknown address, a weak password or a bad address. A new
+password signs every session of the account out; a page that is open stays connected until it next loads.
+`MIX_ENV=prod mix <%= otp_app %>.demo.account` makes the demo account `demo@example.com`; it runs only when you call
+it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
+its password (`--new-password`) before real use.
+
+The generated release (`<%= module %>.Release`) holds the migration only. The scaffold's key store in a release is the
+AWS skeleton below, which refuses every vault operation until a real KMS is wired, and an account's name and address
+are vaulted, so a release cannot make accounts until then; the mix tasks above were run against the file-backed key
+directory of a production build.
 
 ## Verify fail-closed (before you trust the deploy)
 

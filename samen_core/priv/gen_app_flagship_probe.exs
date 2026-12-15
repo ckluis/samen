@@ -143,6 +143,12 @@ cleanup = fn ->
       end
   end
 
+  # the development scratch database `mix setup` created (a no-op when the phase did not start or already dropped it)
+  case :persistent_term.get({:flagship_probe, :drop_dev_db}, nil) do
+    nil -> :ok
+    drop -> drop.()
+  end
+
   ok? = restored_clean?.()
   File.rm_rf!(scratch_parent)
   File.rm(registry_scratch)
@@ -1357,95 +1363,184 @@ try do
 
   IO.puts("FLAGSHIP: empty key directory — a sign-up is refused with key_missing, nothing is created, no key is written")
 
-  # --- 1d. AN ACCOUNT WITHOUT MAIL: the demo account and the create-account command ----------------------------------
-  # `mix setup` (development) creates the demo account through `mix <app>.demo.account --setup`; the same command
-  # called explicitly works in any build. Here, in the test database that already holds the seed and the journey's
-  # accounts: the generated `mix help setup` names the alias, the demo account is created with a generated password
-  # that signs in with no code step, a second call says it exists, `--setup` outside development does nothing, and
-  # `account.create` takes a password on standard input and refuses an address that is taken. The journey ran before
-  # this block, so its sign-up and its row counts never see these accounts.
-  {help_out, help_code} = System.cmd("mix", ["help", "setup"], cd: app_dir, env: [{"MIX_ENV", "dev"}], stderr_to_stdout: true)
+  # --- 1d. AN ACCOUNT WITHOUT MAIL, in development: the literal `mix setup` -------------------------------------------
+  # The generated `mix setup` creates and migrates the development database and creates the demo account. Here the
+  # literal command runs (`System.cmd`) in the development environment against the app's OWN scratch development
+  # database (a name made unique for this run that `Samen.TestDb` accepts; the scratch copy of `config/dev.exs` points
+  # at it; created by `mix setup` itself, dropped by this probe on every exit path). The email and password are read
+  # from its output and used to sign in over real HTTP (the dev server, POST /login, a signed-in page, no code step). A
+  # second `mix setup` says the account exists and prints no password. Then the generated tasks themselves run:
+  # `account.create` (generated password; a password on standard input; a taken address refused with exit code 1) and
+  # `account.password` (generated; unknown address refused). The journey ran before this block, so its sign-up and row
+  # counts never see these accounts.
+  dev_db = "#{otp_app}_test_scratch_flagdev_#{System.unique_integer([:positive])}"
+  dev_exs = Path.join(app_dir, "config/dev.exs")
+  dev_exs_pristine = File.read!(dev_exs)
+  dev_exs_scratch = String.replace(dev_exs_pristine, ~s|database: "#{otp_app}_dev"|, ~s|database: "#{dev_db}"|)
 
-  unless help_code == 0 and help_out =~ "#{otp_app}.demo.account --setup" do
-    IO.puts(help_out)
-    halt.(1, "FAIL (demo account): the generated `mix setup` does not run `#{otp_app}.demo.account --setup`.")
+  if dev_exs_scratch == dev_exs_pristine do
+    halt.(1, "FAIL (mix setup): config/dev.exs of the generated app names no database `#{otp_app}_dev` to point at the scratch one.")
   end
 
-  demo_script = """
-  Application.put_env(:samen_core, :kms_key_dir, #{inspect(app_keys)})
-  Application.put_env(:samen_core, :delivery_env, :test)
-  Application.put_env(:#{otp_app}, :start_repo?, true)
+  File.write!(dev_exs, dev_exs_scratch)
 
-  repo_cfg = Application.get_env(:#{otp_app}, #{module}.Repo) |> Keyword.put(:pool, DBConnection.ConnectionPool)
-  Application.put_env(:#{otp_app}, #{module}.Repo, repo_cfg)
+  dev_db_path = Path.join(app_dir, "_flagship_dev_db.exs")
 
+  File.write!(dev_db_path, """
+  cfg = Keyword.put(#{module}.Repo.config(), :database, #{inspect(dev_db)})
+  :ok = Samen.TestDb.drop!(cfg)
+  IO.puts("FLAGDEV-DB dropped: " <> #{inspect(dev_db)})
+  """)
+
+  :persistent_term.put({:flagship_probe, :drop_dev_db}, fn ->
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  end)
+
+  dev_env = [{"MIX_ENV", "dev"}]
+  {setup_out, setup_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+
+  line_value = fn out, prefix ->
+    for l <- String.split(out, "\n"), String.starts_with?(l, prefix), do: String.replace_prefix(l, prefix, "") |> String.trim()
+  end
+
+  demo_email = line_value.(setup_out, "email: ")
+  demo_password = line_value.(setup_out, "password: ")
+
+  if setup_code != 0 or demo_email != ["demo@example.com"] or length(demo_password) != 1 or String.length(hd(demo_password)) < 20 do
+    IO.puts(String.replace(setup_out, ~r/password: \S+/, "password: <printed>"))
+    halt.(1, "FAIL (mix setup): `mix setup` did not print the demo account's email and one generated password.")
+  end
+
+  [demo_password] = demo_password
+  IO.puts("FLAGSHIP: `mix setup` (dev) printed: email: demo@example.com / password: <printed> (#{String.length(demo_password)} characters)")
+
+  signin_script = """
+  Mix.ensure_application!(:inets)
+  {:ok, _} = Application.ensure_all_started(:inets)
+  Application.put_env(:#{otp_app}, :auth_required?, true)
   {:ok, _} = Application.ensure_all_started(:#{otp_app})
 
-  alias Samen.Identity.AccountCommand
-  mods = AccountCommand.mods(#{module}.Operator, #{module}.Repo)
+  base = "http://127.0.0.1:#{http_port}"
+  fail = fn why -> IO.puts("DEVSIGNIN-FAIL " <> why); System.halt(1) end
 
-  fail = fn why -> IO.puts("DEMOACCOUNT-FAIL " <> why); System.halt(1) end
-
-  run = fn fun, argv, stdin, opts ->
-    {:ok, agent} = Agent.start_link(fn -> [] end)
-    io = %{stdin: fn -> stdin end, out: fn l -> Agent.update(agent, &(&1 ++ [l])) end, err: fn l -> Agent.update(agent, &(&1 ++ ["ERR " <> l])) end}
-    code = fun.(argv, mods, io, opts)
-    out = Agent.get(agent, & &1)
-    Agent.stop(agent)
-    {code, out}
+  cookies = fn headers ->
+    for {k, v} <- headers, to_string(k) == "set-cookie", do: v |> to_string() |> String.split(";") |> hd()
   end
 
-  password_of = fn out ->
-    case Enum.filter(out, &String.starts_with?(&1, "password: ")) do
-      [line] -> String.replace_prefix(line, "password: ", "")
-      other -> fail.("expected exactly one password line, got " <> inspect(length(other)))
-    end
-  end
+  {:ok, {{_, 200, _}, h1, page}} = :httpc.request(:get, {String.to_charlist(base <> "/login"), []}, [], body_format: :binary)
+  [_, csrf] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, page) || fail.("no csrf token on /login")
+  cookie1 = cookies.(h1) |> Enum.join("; ")
 
-  # `mix setup` outside development does nothing
-  {0, skipped} = run.(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: false)
-  if Samen.Identity.AccountCreate.credential_id("demo@example.com", mods), do: fail.("--setup outside development created the account")
-  unless Enum.any?(skipped, &(&1 =~ "development only")), do: fail.("--setup outside development said nothing")
+  body =
+    URI.encode_query(%{
+      "_csrf_token" => csrf,
+      "login[email]" => System.fetch_env!("DEMO_EMAIL"),
+      "login[password]" => System.fetch_env!("DEMO_PASSWORD")
+    })
 
-  # the call `mix setup` makes in development
-  {0, out} = run.(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: true, prod?: false)
-  password = password_of.(out)
-  if String.length(password) < 20, do: fail.("the demo password is short")
+  {:ok, {{_, status, _}, h2, _}} =
+    :httpc.request(
+      :post,
+      {String.to_charlist(base <> "/login"), [{~c"cookie", String.to_charlist(cookie1)}], ~c"application/x-www-form-urlencoded", body},
+      [autoredirect: false],
+      body_format: :binary
+    )
 
-  case Samen.Identity.SignIn.authenticate("demo@example.com", password, mods) do
-    {:ok, credential} ->
-      if is_nil(credential.verified_at), do: fail.("the demo address is not confirmed")
+  location = for {k, v} <- h2, to_string(k) == "location", do: to_string(v)
+  if status != 302 or location != ["/home"], do: fail.("POST /login answered " <> inspect({status, location}) <> " (no code step is expected)")
+  cookie2 = (cookies.(h2) ++ [cookie1]) |> Enum.join("; ")
 
-    other -> fail.("the demo account does not sign in: " <> inspect(other, limit: 3))
-  end
+  {:ok, {{_, home_status, _}, _, home}} =
+    :httpc.request(:get, {String.to_charlist(base <> "/home"), [{~c"cookie", String.to_charlist(cookie2)}]}, [autoredirect: false], body_format: :binary)
 
-  {0, again} = run.(&AccountCommand.demo_account/4, [], nil, prod?: false)
-  unless Enum.any?(again, &(&1 =~ "exists")), do: fail.("a second call did not say the account exists")
-
-  # account.create: a password on standard input, then the same address refused
-  {0, made} = run.(&AccountCommand.account_create/4, ["probe-made@example.test", "--password-stdin", "--org", "Probe Co"], "stdin password for the probe\\n", [])
-  if Enum.any?(made, &(&1 =~ "stdin password for the probe")), do: fail.("the stdin password was printed")
-  {:ok, _} = Samen.Identity.SignIn.authenticate("probe-made@example.test", "stdin password for the probe", mods)
-  {1, refused} = run.(&AccountCommand.account_create/4, ["probe-made@example.test"], nil, [])
-  unless Enum.any?(refused, &(&1 =~ "already has an account")), do: fail.("a taken address was not refused by name")
-
-  IO.puts("DEMOACCOUNT-OK the demo account is created with a generated password and signs in with no code step; --setup outside development does nothing; account.create reads stdin and refuses a taken address")
+  if home_status != 200 or not String.contains?(home, "Demo Company"), do: fail.("GET /home answered " <> inspect(home_status))
+  IO.puts("DEVSIGNIN-OK POST /login -> 302 /home, GET /home -> 200 naming the organisation, no code step")
   """
 
-  demo_path = Path.join(app_dir, "_flagship_demo_account_probe.exs")
-  File.write!(demo_path, demo_script)
+  signin_path = Path.join(app_dir, "_flagship_dev_signin.exs")
+  File.write!(signin_path, signin_script)
 
-  {out_d, code_d} =
-    System.cmd("mix", ["run", "--no-start", "_flagship_demo_account_probe.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  {signin_out, signin_code} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_signin.exs"],
+      cd: app_dir,
+      env: dev_env ++ [{"DEMO_EMAIL", "demo@example.com"}, {"DEMO_PASSWORD", demo_password}],
+      stderr_to_stdout: true
+    )
 
-  File.rm(demo_path)
+  File.rm(signin_path)
 
-  if code_d != 0 or not (out_d =~ "DEMOACCOUNT-OK") do
-    IO.puts(out_d)
-    halt.(1, "FAIL (demo account): the demo account or the create-account command did not behave as declared.")
+  if signin_code != 0 or not (signin_out =~ "DEVSIGNIN-OK") do
+    IO.puts(String.replace(signin_out, demo_password, "<printed>"))
+    halt.(1, "FAIL (mix setup): the demo account printed by `mix setup` did not sign in over HTTP.")
   end
 
-  IO.puts("FLAGSHIP: an account without mail — `mix setup` names the demo task; the demo account signs in with a generated password and no code; account.create reads stdin and refuses a taken address")
+  IO.puts("FLAGSHIP: " <> (signin_out |> String.split("\n") |> Enum.find(&(&1 =~ "DEVSIGNIN-OK"))))
+
+  {setup2_out, setup2_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+
+  if setup2_code != 0 or not (setup2_out =~ "demo@example.com exists") or line_value.(setup2_out, "password: ") != [] do
+    IO.puts(String.replace(setup2_out, ~r/password: \S+/, "password: <printed>"))
+    halt.(1, "FAIL (mix setup): a second `mix setup` did not say the demo account exists without printing a password.")
+  end
+
+  IO.puts("FLAGSHIP: a second `mix setup` says the demo account exists and prints no password")
+
+  # the generated tasks themselves (the task files, `Mix.Task.run("app.config")`, the exit codes), in development
+  task = fn args, stdin ->
+    cmd = ["mix", "#{otp_app}." <> args] |> Enum.join(" ")
+    full = if stdin, do: "printf '%s\\n' '#{stdin}' | #{cmd}", else: cmd
+    System.cmd("sh", ["-c", full], cd: app_dir, env: dev_env, stderr_to_stdout: true)
+  end
+
+  {c1_out, c1_code} = task.("account.create made@example.test --org 'Task Co'", nil)
+  [made_password] = line_value.(c1_out, "password: ")
+
+  if c1_code != 0 or length(line_value.(c1_out, "email: ")) != 1 do
+    IO.puts(String.replace(c1_out, made_password, "<printed>"))
+    halt.(1, "FAIL (account.create): the generated task did not create an account with a generated password.")
+  end
+
+  {c2_out, c2_code} = task.("account.create stdin-made@example.test --password-stdin", "a password from standard input")
+
+  if c2_code != 0 or c2_out =~ "a password from standard input" do
+    IO.puts(c2_out)
+    halt.(1, "FAIL (account.create): the stdin form failed or printed the password.")
+  end
+
+  {c3_out, c3_code} = task.("account.create made@example.test", nil)
+
+  if c3_code != 1 or not (c3_out =~ "already has an account") do
+    IO.puts(c3_out)
+    halt.(1, "FAIL (account.create): a taken address was not refused with exit code 1.")
+  end
+
+  {p1_out, p1_code} = task.("account.password made@example.test", nil)
+  [new_password] = line_value.(p1_out, "password: ")
+
+  if p1_code != 0 or new_password == made_password or not (p1_out =~ "every session of the account was signed out") do
+    IO.puts(String.replace(p1_out, new_password, "<printed>"))
+    halt.(1, "FAIL (account.password): the generated task did not set a new password.")
+  end
+
+  {p2_out, p2_code} = task.("account.password nobody@example.test", nil)
+
+  if p2_code != 1 or not (p2_out =~ "no account has that address") do
+    IO.puts(p2_out)
+    halt.(1, "FAIL (account.password): an unknown address was not refused with exit code 1.")
+  end
+
+  IO.puts("FLAGSHIP: account.create (generated, stdin, taken address -> exit 1) and account.password (generated, unknown address -> exit 1) ran as the generated tasks")
+
+  {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
+
+  if dd_code != 0 or not (dd_out =~ "FLAGDEV-DB dropped") do
+    IO.puts(dd_out)
+    halt.(1, "FAIL (mix setup): could not drop the development scratch database.")
+  end
+
+  :persistent_term.erase({:flagship_probe, :drop_dev_db})
+  File.rm(dev_db_path)
+  File.write!(dev_exs, dev_exs_pristine)
 
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
@@ -1808,6 +1903,54 @@ try do
   File.write!(master_file, master_bytes)
   File.chmod!(master_file, 0o600)
   IO.puts("FLAGSHIP: prod (g) — with master.key deleted the start is refused (restore from backup) and no key is created")
+
+  # An account without mail, in a production build: the generated tasks run with MIX_ENV=prod against this phase's own
+  # database and key directory (the environment a deployment sets: SECRET_KEY_BASE, the key directory, PG*). The
+  # create task prints one generated password, refuses a taken address with exit code 1 and takes a password on
+  # standard input; the demo command prints the production line; the password task sets a new one; each password
+  # signs in (in-process, in the same production environment).
+  prod_task = fn args, stdin ->
+    cmd = Enum.join(["mix", "#{otp_app}." <> args], " ")
+    full = if stdin, do: "printf '%s\\n' '#{stdin}' | #{cmd}", else: cmd
+    env = prod_env.([{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}])
+    System.cmd("sh", ["-c", full], cd: app_dir, env: env, stderr_to_stdout: true)
+  end
+
+  pw_lines = fn out -> for l <- String.split(out, "\n"), String.starts_with?(l, "password: "), do: String.replace_prefix(l, "password: ", "") end
+
+  {pc_out, pc_code} = prod_task.("account.create prod-made@example.test --org 'Prod Co'", nil)
+
+  case pw_lines.(pc_out) do
+    [pw] when pc_code == 0 and byte_size(pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_pw}, pw)
+    _ -> IO.puts(pc_out); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
+  end
+
+  {pt_out, pt_code} = prod_task.("account.create prod-taken@example.test --password-stdin", "a production stdin password")
+  {pd_out, pd_code} = prod_task.("account.create prod-made@example.test", nil)
+  {pdemo_out, pdemo_code} = prod_task.("demo.account", nil)
+  {ppw_out, ppw_code} = prod_task.("account.password prod-made@example.test", nil)
+
+  if pt_code != 0 or pt_out =~ "a production stdin password" or pd_code != 1 or not (pd_out =~ "already has an account") or
+       pdemo_code != 0 or not (pdemo_out =~ "before real use") or ppw_code != 0 or length(pw_lines.(ppw_out)) != 1 do
+    IO.puts(pt_out <> pd_out <> pdemo_out <> ppw_out)
+    halt.(1, "FAIL (prod account): the generated tasks did not behave as declared in a production build.")
+  end
+
+  [new_prod_pw] = pw_lines.(ppw_out)
+
+  signin_script = ~s|Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo); if Process.whereis(Oban) || Process.whereis(#{module}Web.Endpoint) || List.keymember?(Application.started_applications(), :#{otp_app}, 0), do: (IO.puts("PRODACCOUNT-FAIL the account boot started the application"); System.halt(1)); mods = %{credential: #{module}.Operator.Credential}; for {e, p, want} <- [{"prod-made@example.test", System.fetch_env!("PW_OLD"), false}, {"prod-made@example.test", System.fetch_env!("PW_NEW"), true}, {"prod-taken@example.test", "a production stdin password", true}] do case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do {{:ok, _}, true} -> :ok; {{:error, _}, false} -> :ok; other -> IO.puts("PRODACCOUNT-FAIL " <> inspect(other, limit: 3)); System.halt(1) end end; IO.puts("PRODACCOUNT-OK the app, its endpoint and Oban were not started")|
+
+  {ps_out, ps_code} =
+    prod_run.(["-e", signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}])
+
+  :persistent_term.erase({:flagship_probe, :prod_pw})
+
+  if ps_code != 0 or not (ps_out =~ "PRODACCOUNT-OK") do
+    IO.puts(ps_out)
+    halt.(1, "FAIL (prod account): the passwords the production tasks printed did not behave (old refused, new accepted, stdin accepted).")
+  end
+
+  IO.puts("FLAGSHIP: prod account — MIX_ENV=prod mix #{otp_app}.account.create printed one generated password; a taken address exit 1; stdin form; demo.account printed the production line; account.password set a new one; sign-in checked")
 
   {out_dd, code_dd} = prod_db_run.("drop")
 

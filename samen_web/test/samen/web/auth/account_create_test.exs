@@ -139,7 +139,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
       rows = details(credential.id)
       assert Enum.count(rows, &(&1 == "identity.email_verified")) == 1
-      assert Enum.count(rows, &(&1 == "identity.account_created by=server_command")) == 1
+      assert Enum.count(rows, &(&1 == "identity.auth.account_created by=server_command")) == 1
     end
 
     test "an existing address is refused: nothing changes, the exit code is not zero" do
@@ -238,7 +238,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert redirected_to(sign_in("demo@example.com", password)) == "/home"
 
       credential = credential_for("demo@example.com")
-      assert Enum.count(details(credential.id), &(&1 == "identity.account_created by=server_command")) == 1
+      assert Enum.count(details(credential.id), &(&1 == "identity.auth.account_created by=server_command")) == 1
 
       again = run(&AccountCommand.demo_account/4, [])
       assert again.code == 0
@@ -269,23 +269,160 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert result.code == 1
     end
 
-    test "--setup acts in development only; a production build prints the extra line and a development one does not" do
+    test "setup acts in development only: in the test environment `--setup` creates nothing" do
       before = counts()
+      result = run(&AccountCommand.demo_account/4, ["--setup"])
+      assert result.code == 0
+      assert Enum.any?(result.out, &(&1 =~ "development only"))
+      assert counts() == before
+      assert is_nil(credential_for("demo@example.com"))
+    end
 
-      skipped = run(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: false)
-      assert skipped.code == 0
-      assert Enum.any?(skipped.out, &(&1 =~ "development only"))
+    test "with the environment reader answering development, `--setup` creates the account and prints no production line" do
+      result = run(&AccountCommand.demo_account/4, ["--setup"], nil, env_reader: fn -> :dev end)
+      assert result.code == 0
+      assert printed_password(result)
+      refute Enum.any?(result.out, &(&1 =~ "before real use"))
+    end
+
+    test "with the environment reader answering production, `--setup` creates nothing and the explicit command prints the production line" do
+      prod = [env_reader: fn -> :prod end]
+      before = counts()
+      setup = run(&AccountCommand.demo_account/4, ["--setup"], nil, prod)
+      assert setup.code == 0
       assert counts() == before
 
-      dev = run(&AccountCommand.demo_account/4, ["--setup"], nil, dev?: true, prod?: false)
-      assert dev.code == 0
-      refute Enum.any?(dev.out, &(&1 =~ "before real use"))
+      explicit = run(&AccountCommand.demo_account/4, [], nil, prod)
+      assert explicit.code == 0
+      assert Enum.any?(explicit.out, &(&1 =~ "remove it or change its password before real use"))
     end
 
-    test "a production build prints the extra line: the account is a normal owner account" do
-      prod = run(&AccountCommand.demo_account/4, [], nil, prod?: true)
-      assert prod.code == 0
-      assert Enum.any?(prod.out, &(&1 =~ "remove it or change its password before real use"))
+    test "an environment that cannot be read (no Mix, as in a release) counts as production" do
+      assert AccountCommand.env(fn -> raise "no mix" end) == :prod
+      assert AccountCommand.env(fn -> :dev end) == :dev
     end
+
+    test "an unconfirmed self-registered account that holds the demo address is never touched" do
+      assert_foreign_demo_untouched(false)
+    end
+
+    test "a confirmed self-registered account that holds the demo address is never touched" do
+      assert_foreign_demo_untouched(true)
+    end
+
+    test "a production build prints the extra line on --new-password too" do
+      first = run(&AccountCommand.demo_account/4, [])
+      assert first.code == 0
+      changed = run(&AccountCommand.demo_account/4, ["--new-password"], nil, env_reader: fn -> :prod end)
+      assert Enum.any?(changed.out, &(&1 =~ "before real use"))
+    end
+  end
+
+  describe "account.password" do
+    test "sets a generated password once, signs every session out, records by=server_command and says what an open page does" do
+      address = email()
+      made = run(&AccountCommand.account_create/4, [address])
+      old = printed_password(made)
+      session = address |> sign_in(old) |> recycle()
+      assert session |> get("/home") |> html_response(200)
+
+      result = run(&AccountCommand.account_password/4, [address])
+      assert result.code == 0
+      new = printed_password(result)
+      refute new == old
+      assert Enum.count(result.out, &String.contains?(&1, new)) == 1
+      assert Enum.any?(result.out, &(&1 =~ "every session of the account was signed out"))
+      assert Enum.any?(result.out, &(&1 =~ "a page that is open stays connected until it next loads"))
+
+      refute redirected_to(sign_in(address, old)) == "/home"
+      assert redirected_to(sign_in(address, new)) == "/home"
+      assert session |> get("/home") |> redirected_to() == "/login"
+      refute result.log =~ new
+
+      credential = credential_for(address)
+      assert Enum.count(details(credential.id), &(&1 == "identity.password_reset by=server_command")) == 1
+    end
+
+    test "a password read from standard input is applied and not printed; a weak one is refused and changes nothing" do
+      address = email()
+      assert %{code: 0} = run(&AccountCommand.account_create/4, [address, "--password-stdin"], "first long password\n")
+      hash = credential_for(address).password_hash
+
+      weak = run(&AccountCommand.account_password/4, [address, "--password-stdin"], "tiny\n")
+      assert weak.code == 1
+      assert credential_for(address).password_hash == hash
+
+      pw = "second long password"
+      ok = run(&AccountCommand.account_password/4, [address, "--password-stdin"], pw <> "\n")
+      assert ok.code == 0
+      refute Enum.any?(ok.out ++ ok.err, &String.contains?(&1, pw))
+      assert redirected_to(sign_in(address, pw)) == "/home"
+    end
+
+    test "an unknown address is refused with one line and exit 1; nothing is written" do
+      before = counts()
+      result = run(&AccountCommand.account_password/4, [email()])
+      assert result.code == 1
+      assert [_one] = result.err
+      assert result.out == []
+      assert counts() == before
+    end
+
+    test "the reset path's own change applies the password rule itself and the mail reset keeps its own audit detail" do
+      address = email()
+      assert %{code: 0} = run(&AccountCommand.account_create/4, [address])
+      credential = credential_for(address)
+      hash = credential.password_hash
+
+      assert {:error, :weak_password} = Samen.Identity.Reset.change_password(mods(), credential.id, "tiny")
+      assert credential_for(address).password_hash == hash
+
+      assert {:ok, _} = Samen.Identity.Reset.change_password(mods(), credential.id, "a long enough new one")
+      assert Enum.count(details(credential.id), &(&1 == "identity.password_reset")) == 1
+      refute Enum.any?(details(credential.id), &(&1 =~ "password_reset by="))
+    end
+  end
+
+  describe "the unique-violation backstop" do
+    test "two creates for one address: the second answers :address_taken and nothing of it remains" do
+      address = email()
+      attrs = %{email: address, password: "a long enough password", org_name: "Race Co"}
+      before = counts()
+
+      second =
+        fn ->
+          # the first create commits between the second one's check and its write
+          assert {:ok, _} = AccountCreate.create(attrs, mods())
+        end
+
+      assert {:error, :address_taken} = AccountCreate.create(%{attrs | org_name: "Loser Co"}, mods(), after_precheck: second)
+      after_counts = counts()
+      assert after_counts.credential == before.credential + 1
+      assert after_counts.org == before.org + 1
+      assert after_counts.user == before.user + 1
+      assert after_counts.membership == before.membership + 1
+    end
+  end
+
+  defp assert_foreign_demo_untouched(confirmed?) do
+    {:ok, reg} =
+      Samen.Identity.Register.register(
+        %{org_name: "Self Co", email: "demo@example.com", password: "my own long password", first_name: "S", last_name: "R"},
+        Map.take(mods(), [:org, :credential, :user, :membership, :auth_token, :repo])
+      )
+
+    if confirmed?, do: Samen.WebTest.SpineAccounts.confirm!(reg)
+    before = counts()
+    hash = credential_for("demo@example.com").password_hash
+
+    for argv <- [[], ["--new-password"]] do
+      r = run(&AccountCommand.demo_account/4, argv)
+      assert r.code == 1
+      assert r.err == ["error: an account with the demo address exists and was not created by this command"]
+      assert r.out == []
+    end
+
+    assert counts() == before
+    assert credential_for("demo@example.com").password_hash == hash
   end
 end

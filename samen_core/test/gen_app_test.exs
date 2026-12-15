@@ -87,6 +87,7 @@ defmodule Samen.Gen.AppTest do
   # right after the web emissions.
   @account_paths [
     "lib/mix/tasks/<%= otp_app %>.account.create.ex",
+    "lib/mix/tasks/<%= otp_app %>.account.password.ex",
     "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
   ]
 

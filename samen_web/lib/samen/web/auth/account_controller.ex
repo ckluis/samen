@@ -155,13 +155,18 @@ defmodule Samen.Web.Auth.AccountController do
   def resend_verification(conn, %{"resend" => %{"email" => email}}) when is_binary(email) do
     path = signup_path(conn)
 
+    # mail declared none: no link can be mailed; this request mints and sends nothing
+    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: resend_link(conn, path, email)
+  end
+
+  def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
+
+  defp resend_link(conn, path, email) do
     case ConfirmCode.request(conn.private.samen_mount, trim(email)) do
       :throttled -> redirect(conn, to: "#{path}?throttled=1")
       :sent -> redirect(conn, to: "#{path}?resent=1")
     end
   end
-
-  def resend_verification(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?resent=1")
 
   @doc """
   `POST /verify/code/resend` — "Send a new code" on the code page. The address is the one in the pending marker
@@ -173,8 +178,12 @@ defmodule Samen.Web.Auth.AccountController do
   def resend_code(conn, _params) do
     conn = fetch_session(conn)
 
-    case ConfirmCode.fetch(get_session(conn)) do
-      {:ok, marker} ->
+    case {MailDeclaredNone.declared?(), ConfirmCode.fetch(get_session(conn))} do
+      {true, {:ok, _marker}} ->
+        # mail declared none: no code can be mailed; this request mints and sends nothing
+        redirect(conn, to: ConfirmCode.code_path(conn))
+
+      {_, {:ok, marker}} ->
         flag =
           case ConfirmCode.request(conn.private.samen_mount, marker.email) do
             :throttled -> "throttled=1"
@@ -185,7 +194,7 @@ defmodule Samen.Web.Auth.AccountController do
         |> ConfirmCode.put(ConfirmCode.refresh(marker))
         |> redirect(to: "#{ConfirmCode.code_path(conn)}?#{flag}")
 
-      :none ->
+      {_, :none} ->
         redirect(conn, to: conn.private[:samen_login_path] || "/login")
     end
   end

@@ -1,11 +1,13 @@
 defmodule Samen.Delivery.MailDeclaredNone do
   @moduledoc """
-  Whether the operator declared that this deployment sends no mail (`MAIL_PROVIDER=none`, which the production
-  runtime config turns into `config :samen_core, :mail_declared_none, true`). It defaults to `false`.
+  Whether this deployment declares that it sends no mail: `config :samen_core, :mail_declared_none, true` (default
+  `false`).
 
-  With it set, the sign-up and "forgot password" pages say so and the accounts are made by the administrator with
-  the server command (`Samen.Identity.AccountCommand`); `POST /signup` and `POST /reset` create and send nothing.
-  This is the only place the flag changes behaviour.
+  With it set, the sign-up page and the "forgot password" page say so and that the administrator sets accounts and
+  passwords, and show no form; the sign-up page and the code page offer no new link or code; and `POST /signup`,
+  `POST /reset`, `POST /verify/resend` and `POST /verify/code/resend` create, mint and send nothing. Accounts are made
+  and passwords set with the server commands (`Samen.Identity.AccountCommand`). This is the only place the flag
+  changes behaviour. Invitations are not covered by it.
   """
 
   @doc "True when the operator declared that no mail is sent."

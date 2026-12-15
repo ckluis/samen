@@ -1,11 +1,20 @@
 defmodule Samen.AccountCreateReachTest do
   @moduledoc """
-  The server commands that make an account without mail (`Samen.Identity.AccountCreate`, `Samen.Identity.AccountCommand`)
-  are reachable from a server command only: no controller, LiveView, API route, MCP tool or automation action calls
-  them, in any tracked source tree. And no template or seed assigns a literal password to the demo account.
+  What creates an account or sets a password from the server is reachable from a server command only. No web page,
+  API route, MCP tool or automation calls these names, in any shape, in any tracked source tree:
 
-  Both scans are bounded to the repository's source trees (never `deps`, `_build` or a generated app), and each has a
-  positive control: a call planted in a temporary fixture is found.
+    * the modules `AccountCreate` and `AccountCommand`;
+    * the functions `Reset.change_password`, `Register.create_records`, `Register.existing_credential_id` and
+      `Register.address_taken?`.
+
+  The scan reads the repository's source trees (never `deps`, `_build` or a generated app), strips doc heredocs,
+  comments and backticked text (a doc that names a module is not a call) and looks for the bare token, so every shape
+  is caught at once: a direct call, an alias (one line, several lines, grouped), a `&Mod.fun/n` capture, `apply/3`,
+  `defdelegate` and `import`. It is a tripwire: a module built at run time from pieces (`Module.concat/1`) is not seen.
+
+  Each shape has a positive control (planted in a temporary tree), each tree has one (a call planted there is found, and
+  dropping the tree from the scanned list loses it), and a package that appears under the repository root without being
+  in the list fails the first test.
   """
   use ExUnit.Case, async: true
 
@@ -14,61 +23,155 @@ defmodule Samen.AccountCreateReachTest do
   @trees ~w(samen_core/lib samen_core/priv/templates samen_web/lib demo/lib driftwood/lib pawchart/lib
             samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib)
 
-  # the modules themselves, and the places a server command is wired: the generated mix tasks and release function
-  @allowed ~w(
-    samen_core/lib/samen/identity/account_create.ex
+  # name => the files that may use it (the module itself, and the server commands that wire it)
+  @command_files ~w(
     samen_core/lib/samen/identity/account_command.ex
     samen_core/priv/templates/account_create_task_ex.eex
     samen_core/priv/templates/demo_account_task_ex.eex
-    samen_core/priv/templates/release_ex.eex
+    samen_core/priv/templates/account_password_task_ex.eex
   )
+  @allowed %{
+    "AccountCreate" => ~w(samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_command.ex),
+    "AccountCommand" => ["samen_core/lib/samen/identity/account_command.ex" | @command_files],
+    "change_password" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/account_command.ex),
+    "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
+    "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
+    "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex)
+  }
 
-  # a call, or an alias/import/require/use of the module (a doc that names the module in backticks is not a call)
-  @call ~r/\bAccount(Create|Command)\.\w+[(!?]|\b(alias|import|require|use)\s+[\w.{}, ]*Account(Create|Command)\b/
+  @tokens %{
+    "AccountCreate" => ~r/\bAccountCreate\b/,
+    "AccountCommand" => ~r/\bAccountCommand\b/,
+    "change_password" => ~r/\bchange_password\b/,
+    "create_records" => ~r/\bcreate_records\b/,
+    "existing_credential_id" => ~r/\bexisting_credential_id\b/,
+    "address_taken?" => ~r/\baddress_taken\?/
+  }
 
   @doc false
-  def callers(root, trees, allowed) do
+  # Doc heredocs (and every other heredoc), comments (not `#{`) and backticked text removed.
+  def code_only(src) do
+    src
+    |> String.replace(~r/"""(?:.|\n)*?"""/, "")
+    |> String.replace(~r/'''(?:.|\n)*?'''/, "")
+    |> String.replace(~r/`[^`\n]*`/, "")
+    |> String.replace(~r/(?m)(?<!#)#(?!\{).*$/, "")
+  end
+
+  @doc false
+  # [{relative file, name}] for every use of a name outside its allow-list
+  def uses(root, trees, allowed \\ @allowed) do
     for tree <- trees,
         file <- Path.wildcard(Path.join([root, tree, "**", "*.{ex,exs,eex}"])),
         rel = Path.relative_to(file, root),
-        rel not in allowed,
-        File.read!(file) =~ @call,
-        do: rel
+        code = code_only(File.read!(file)),
+        {name, regex} <- @tokens,
+        rel not in Map.fetch!(allowed, name),
+        Regex.match?(regex, code),
+        do: {rel, name}
   end
 
-  test "no web, API, MCP or automation source calls the account-creating commands" do
-    assert callers(@root, @trees, @allowed) == []
+  test "no web, API, MCP or automation source uses the account-creating and password-setting names" do
+    assert uses(@root, @trees) == []
   end
 
-  test "the scan is not vacuous: the trees exist and the allowed files are where they are said to be" do
-    for tree <- @trees, tree =~ ~r/samen_core|samen_web/, do: assert(File.dir?(Path.join(@root, tree)))
-    for file <- @allowed, do: assert(File.exists?(Path.join(@root, file)), "moved: #{file}")
+  test "the list of trees holds every package's lib directory and every allowed file exists" do
+    on_disk = Path.wildcard(Path.join(@root, "samen_*/lib")) |> Enum.map(&Path.relative_to(&1, @root))
+    for dir <- on_disk, do: assert(dir in @trees, "a package is not scanned: #{dir}")
+    for dir <- ~w(demo/lib driftwood/lib pawchart/lib samen_core/priv/templates), do: assert(dir in @trees)
+    for tree <- @trees, do: assert(File.dir?(Path.join(@root, tree)), "missing tree: #{tree}")
+    for {_name, files} <- @allowed, file <- files, do: assert(File.exists?(Path.join(@root, file)), "moved: #{file}")
   end
 
-  test "control: a call planted in a temporary fixture is found, in every kind of tree" do
+  # ---- positive controls: every shape, every name, every tree ----------------------------------------------------
+
+  @shapes %{
+    "direct call" => "def x, do: Samen.Identity.AccountCreate.create(%{}, %{})",
+    "single-line alias" => "alias Samen.Identity.AccountCommand",
+    "multi-line alias" => "alias Samen.Identity.{\n  Reset,\n  AccountCreate\n}",
+    "grouped alias" => "alias Samen.Identity.{AccountCreate, Reset}",
+    "capture" => "f = &AccountCreate.create/3",
+    "apply/3" => "apply(Samen.Identity.AccountCommand, :demo_account, [[], %{}, %{}])",
+    "defdelegate" => "defdelegate create(a, b), to: Samen.Identity.AccountCreate",
+    "import" => "import Samen.Identity.AccountCommand",
+    "Reset.change_password call" => "Samen.Identity.Reset.change_password(m, id, pw)",
+    "change_password capture" => "f = &Reset.change_password/3",
+    "change_password apply" => "apply(Samen.Identity.Reset, :change_password, [m, id, pw])",
+    "create_records call" => "Samen.Identity.Register.create_records(m, a, b, h, s, nil)",
+    "create_records capture" => "f = &Register.create_records/6",
+    "existing_credential_id call" => "Register.existing_credential_id(m, bidx)",
+    "address_taken? call" => "Register.address_taken?(reason)"
+  }
+
+  defp plant(dir, tree, name, body) do
+    path = Path.join([dir, tree, name])
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp with_tmp(fun) do
     dir = Path.join(System.tmp_dir!(), "account_reach_#{System.unique_integer([:positive])}")
 
     try do
-      for {tree, name, body} <- [
-            {"samen_web/lib", "a_controller.ex", "def x, do: Samen.Identity.AccountCreate.create(%{}, %{})"},
-            {"demo/lib", "api.ex", "Samen.Identity.AccountCommand.demo_account([], %{}, %{})"},
-            {"samen_core/lib", "mcp_tool.ex", "alias Samen.Identity.AccountCreate"},
-            {"samen_core/lib", "automation_action.ex", "AccountCreate.create(a, b)"}
-          ] do
-        path = Path.join([dir, tree, name])
-        File.mkdir_p!(Path.dirname(path))
-        File.write!(path, body)
-      end
-
-      found = callers(dir, @trees, [])
-      assert Enum.sort(found) == ~w(demo/lib/api.ex samen_core/lib/automation_action.ex samen_core/lib/mcp_tool.ex samen_web/lib/a_controller.ex)
-      assert callers(dir, @trees, ["demo/lib/api.ex"]) |> length() == 3
+      fun.(dir)
     after
       File.rm_rf!(dir)
     end
   end
 
-  # ---- no literal password for the demo account in a template or a seed ---------------------------------------------
+  test "control: every shape is found" do
+    with_tmp(fn dir ->
+      for {{label, body}, i} <- Enum.with_index(@shapes) do
+        plant(dir, "samen_web/lib", "shape_#{i}.ex", body)
+        found = uses(dir, ["samen_web/lib"]) |> Enum.filter(fn {rel, _} -> rel == "samen_web/lib/shape_#{i}.ex" end)
+        assert found != [], "the scan missed: #{label}"
+      end
+    end)
+  end
+
+  test "control: a doc heredoc, a comment and backticked text are not calls" do
+    with_tmp(fn dir ->
+      plant(dir, "samen_web/lib", "docs.ex", """
+      defmodule Docs do
+        @moduledoc \"\"\"
+        Calls AccountCreate.create(x) and Reset.change_password(a, b, c).
+        \"\"\"
+        # AccountCommand.demo_account and Register.create_records
+        @doc "see `AccountCreate` and `Register.address_taken?`"
+        def x, do: 1
+      end
+      """)
+
+      assert uses(dir, ["samen_web/lib"]) == []
+    end)
+  end
+
+  test "control: a call planted in each tree is found, and dropping that tree from the scanned list loses it" do
+    with_tmp(fn dir ->
+      for tree <- @trees, do: plant(dir, tree, "planted.ex", "x = AccountCreate.create(a, b)")
+
+      all = uses(dir, @trees)
+      assert length(all) == length(@trees)
+
+      for tree <- @trees do
+        assert Enum.any?(all, fn {rel, _} -> String.starts_with?(rel, tree <> "/") end), "not found in #{tree}"
+        dropped = uses(dir, List.delete(@trees, tree))
+        assert length(dropped) == length(@trees) - 1, "dropping #{tree} lost nothing"
+      end
+    end)
+  end
+
+  test "control: a file outside its allow-list is found, the same file inside it is not" do
+    with_tmp(fn dir ->
+      plant(dir, "samen_core/lib", "elsewhere.ex", "Samen.Identity.Reset.change_password(a, b, c)")
+      assert [{"samen_core/lib/elsewhere.ex", "change_password"}] = uses(dir, ["samen_core/lib"])
+
+      allowed = Map.put(@allowed, "change_password", ["samen_core/lib/elsewhere.ex"])
+      assert uses(dir, ["samen_core/lib"], allowed) == []
+    end)
+  end
+
+  # ---- no literal password for the demo account in a template or a seed -----------------------------------------------
 
   @password_trees ~w(samen_core/priv/templates samen_core/lib/samen/gen demo/priv driftwood/priv pawchart/priv)
 
@@ -88,17 +191,12 @@ defmodule Samen.AccountCreateReachTest do
   end
 
   test "control: a planted literal password for the demo account is found; a generated one is not" do
-    dir = Path.join(System.tmp_dir!(), "demo_password_#{System.unique_integer([:positive])}")
-
-    try do
-      File.mkdir_p!(Path.join(dir, "samen_core/priv/templates"))
-      File.write!(Path.join(dir, "samen_core/priv/templates/seeds.eex"), ~s|create(%{email: "demo@example.com", password: "demo1234"})|)
+    with_tmp(fn dir ->
+      plant(dir, "samen_core/priv/templates", "seeds.eex", ~s|create(%{email: "demo@example.com", password: "demo1234"})|)
       assert literal_demo_passwords(dir, @password_trees) == ["samen_core/priv/templates/seeds.eex"]
 
-      File.write!(Path.join(dir, "samen_core/priv/templates/seeds.eex"), ~s|create(%{email: "demo@example.com", password: generate_password()})|)
+      plant(dir, "samen_core/priv/templates", "seeds.eex", ~s|create(%{email: "demo@example.com", password: generate_password()})|)
       assert literal_demo_passwords(dir, @password_trees) == []
-    after
-      File.rm_rf!(dir)
-    end
+    end)
   end
 end

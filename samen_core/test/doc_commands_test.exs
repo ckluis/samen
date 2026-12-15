@@ -172,6 +172,25 @@ defmodule Samen.Gen.DocCommandsTest do
     assert :ok = DocCommands.verify([{"t.md", doc}], sources())
   end
 
+  test "RED PATH: `mix setup` is covered only while the probe EXECUTES the literal command, not by a mention of it" do
+    doc = "```bash\nmix setup\n```\n"
+    run = ~s|System.cmd("mix", ["setup"]|
+
+    # positive control: the real probe executes it
+    assert :ok = DocCommands.verify([{"t.md", doc}], sources())
+    assert sources().flagship_probe =~ run
+
+    # the execution removed: the rule fails
+    removed = Map.update!(sources(), :flagship_probe, &String.replace(&1, run, ~s|System.cmd("mix", ["help"]|))
+    assert {:error, failures} = DocCommands.verify([{"t.md", doc}], removed)
+    assert Enum.any?(failures, &(&1 =~ "GONE from :flagship_probe"))
+
+    # the execution only mentioned in a comment: the rule fails too
+    commented = Map.update!(sources(), :flagship_probe, &String.replace(&1, run, "# " <> run))
+    assert {:error, failures} = DocCommands.verify([{"t.md", doc}], commented)
+    assert Enum.any?(failures, &(&1 =~ "GONE from :flagship_probe"))
+  end
+
   test "RED PATH: gen.resource with --live REQUIRES a non-empty --description (the task refuses the old shape)" do
     fenced = fn cmd -> "```bash\n#{cmd}\n```\n" end
     good = ~S|mix samen.gen.resource --scope Crm --resource Widget --abbrev wdg --description "A widget a team keeps." --live|

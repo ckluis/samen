@@ -7,19 +7,21 @@ defmodule Mix.Tasks.Acme.Account.Create do
       mix acme.account.create <email> [--name NAME] [--org ORG_NAME] [--password-stdin]
 
   Without `--password-stdin` it generates a password and prints it once with the email and the sign-in path. With it,
-  the password is read from standard input (never from an argument, which shows in the process list):
+  the password is the first line of standard input: pipe it in (there is no prompt, a terminal would echo it; an
+  argument would show in the process list):
 
       printf '%s\\n' "$PASSWORD" | mix acme.account.create ada@example.com --password-stdin
 
   It refuses an address that already has an account, a weak password and a bad address (exit code 1, nothing written).
-  A release does the same through `Acme.Release.create_account/1` when the deploy layer is generated.
+  In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(args) do
-    # No HTTP listener: the dev config serves, which would collide with a running dev server.
-    Samen.SeedBoot.start!(:acme, AcmeWeb.Endpoint)
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
 
     mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
 

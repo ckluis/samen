@@ -168,7 +168,7 @@ defmodule Samen.Web.Auth.RegistrationLive do
         </.simple_form>
 
         <form
-          :if={@registered?}
+          :if={@registered? and not @mail_none?}
           id="resend-form"
           action={resend_action(@samen_mount)}
           method="post"

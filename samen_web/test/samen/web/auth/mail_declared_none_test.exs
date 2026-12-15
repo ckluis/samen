@@ -64,6 +64,17 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
     end
   end
 
+  # The mail the sink holds for one address's credential (the ring is bounded, so a total count would not move once it is full).
+  defp mail_for(address) do
+    {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
+    require Ash.Query
+
+    case Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.read!(authorize?: false) do
+      [credential] -> for m <- LocalSink.messages(), m.to_subscriber_id == credential.id, do: m.template
+      [] -> []
+    end
+  end
+
   defp signup_params(email) do
     %{
       "registration" => %{
@@ -93,13 +104,13 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
   test "mail declared none: POST /signup creates nothing and sends nothing" do
     declare_none!()
     before = counts()
-    mail = length(LocalSink.messages())
+    address = "none-#{System.unique_integer([:positive])}@example.test"
 
-    conn = post(build_conn(), "/signup", signup_params("none-#{System.unique_integer([:positive])}@example.test"))
+    conn = post(build_conn(), "/signup", signup_params(address))
 
     assert redirected_to(conn) == "/signup"
     assert counts() == before
-    assert length(LocalSink.messages()) == mail
+    assert mail_for(address) == []
   end
 
   test "mail declared none: POST /reset mints no token and sends nothing, for an address that has an account" do
@@ -107,13 +118,14 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
     {:ok, _} = AccountCreate.create(%{email: address, password: "a long enough password", org_name: "N Co"}, mods())
     declare_none!()
     before = counts()
-    mail = length(LocalSink.messages())
+    mail = mail_for(address)
 
     conn = post(build_conn(), "/reset", %{"reset" => %{"email" => address}})
 
     assert redirected_to(conn) == "/reset"
     assert counts() == before
-    assert length(LocalSink.messages()) == mail
+    assert mail_for(address) == mail
+    refute "password_reset" in mail_for(address)
   end
 
   test "control, flag false: both pages are the forms, and the same requests create the account and send mail" do
@@ -125,16 +137,75 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
     refute reset_html =~ @notice
 
     before = counts()
-    mail = length(LocalSink.messages())
     address = "none-#{System.unique_integer([:positive])}@example.test"
     _ = post(build_conn(), "/signup", signup_params(address))
 
     after_signup = counts()
     assert after_signup.credential == before.credential + 1
-    assert length(LocalSink.messages()) > mail
+    assert "email_verify" in mail_for(address)
 
     _ = post(build_conn(), "/reset", %{"reset" => %{"email" => address}})
     assert counts().token > after_signup.token
+    assert "password_reset" in mail_for(address)
+  end
+
+  defp unconfirmed_account!(address) do
+    {:ok, reg} =
+      Samen.Identity.Register.register(
+        %{org_name: "Resend Co", email: address, password: "a long enough password", first_name: "A", last_name: "B"},
+        Map.take(mods(), [:org, :credential, :user, :membership, :auth_token, :repo])
+      )
+
+    reg
+  end
+
+  test "mail declared none: POST /verify/resend mints no token and sends nothing, and offers no mail action" do
+    address = "none-#{System.unique_integer([:positive])}@example.test"
+    unconfirmed_account!(address)
+    declare_none!()
+    before = counts()
+    mail = mail_for(address)
+
+    conn = post(build_conn(), "/verify/resend", %{"resend" => %{"email" => address}})
+
+    assert redirected_to(conn) == "/signup"
+    assert counts() == before
+    assert mail_for(address) == mail
+
+    html = build_conn() |> get("/signup?resent=1") |> html_response(200)
+    refute html =~ ~s|id="resend-form"|
+  end
+
+  test "mail declared none: POST /verify/code/resend mints no token and sends nothing; the code page offers no new code" do
+    address = "none-#{System.unique_integer([:positive])}@example.test"
+    # the sign-up that put the marker in the session ran while mail was configured
+    signed_up = post(build_conn(), "/signup", signup_params(address))
+    assert redirected_to(signed_up) =~ "/verify/code"
+    client = recycle(signed_up)
+
+    mail = mail_for(address)
+    assert mail != []
+    declare_none!()
+    before = counts()
+
+    conn = post(client, "/verify/code/resend", %{})
+    assert redirected_to(conn) == "/verify/code"
+    assert counts() == before
+    assert mail_for(address) == mail
+
+    html = client |> get("/verify/code") |> html_response(200)
+    refute html =~ ~s|id="confirm-code-resend-form"|
+  end
+
+  test "control, flag false: the new-code and new-link forms are offered and the requests mint and send" do
+    address = "none-#{System.unique_integer([:positive])}@example.test"
+    unconfirmed_account!(address)
+    before = counts()
+    mail = mail_for(address)
+    _ = post(build_conn(), "/verify/resend", %{"resend" => %{"email" => address}})
+    assert counts().token > before.token
+    assert length(mail_for(address)) > length(mail)
+    assert build_conn() |> get("/signup?resent=1") |> html_response(200) =~ ~s|id="resend-form"|
   end
 
   test "the flag defaults to false" do
