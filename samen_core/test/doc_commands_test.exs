@@ -114,10 +114,14 @@ defmodule Samen.Gen.DocCommandsTest do
     assert has?.(&(&1 == ["mix", "harbor.seed"])), "mix harbor.seed not extracted"
     assert has?.(&(&1 == ["mix", "phx.server"])), "mix phx.server not extracted"
 
-    # `&&` chains split + env prefixes captured (the ecto.create && ecto.migrate line).
-    create = Enum.find(commands, &(&1.argv == ["mix", "ecto.create"]))
-    assert %{env: ["MIX_ENV=dev"]} = create
+    # the generated app's one setup command, and a migration line
+    assert has?.(&(&1 == ["mix", "setup"])), "mix setup not extracted"
     assert has?.(&(&1 == ["mix", "ecto.migrate"]))
+
+    # `&&` chains split + env prefixes captured (checked on a literal fence, as no doc carries one now).
+    chain = DocCommands.extract("chain.md", "```bash\nMIX_ENV=dev mix ecto.create && MIX_ENV=dev mix ecto.migrate\n```\n")
+    assert %{env: ["MIX_ENV=dev"]} = Enum.find(chain, &(&1.argv == ["mix", "ecto.create"]))
+    assert Enum.any?(chain, &(&1.argv == ["mix", "ecto.migrate"]))
   end
 
   # ------------------------------------------------------------------ red paths
@@ -166,6 +170,25 @@ defmodule Samen.Gen.DocCommandsTest do
 
     # Positive control: the same doc against the REAL sources is green.
     assert :ok = DocCommands.verify([{"t.md", doc}], sources())
+  end
+
+  test "RED PATH: `mix setup` is covered only while the probe EXECUTES the literal command, not by a mention of it" do
+    doc = "```bash\nmix setup\n```\n"
+    run = ~s|System.cmd("mix", ["setup"]|
+
+    # positive control: the real probe executes it
+    assert :ok = DocCommands.verify([{"t.md", doc}], sources())
+    assert sources().flagship_probe =~ run
+
+    # the execution removed: the rule fails
+    removed = Map.update!(sources(), :flagship_probe, &String.replace(&1, run, ~s|System.cmd("mix", ["help"]|))
+    assert {:error, failures} = DocCommands.verify([{"t.md", doc}], removed)
+    assert Enum.any?(failures, &(&1 =~ "GONE from :flagship_probe"))
+
+    # the execution only mentioned in a comment: the rule fails too
+    commented = Map.update!(sources(), :flagship_probe, &String.replace(&1, run, "# " <> run))
+    assert {:error, failures} = DocCommands.verify([{"t.md", doc}], commented)
+    assert Enum.any?(failures, &(&1 =~ "GONE from :flagship_probe"))
   end
 
   test "RED PATH: gen.resource with --live REQUIRES a non-empty --description (the task refuses the old shape)" do

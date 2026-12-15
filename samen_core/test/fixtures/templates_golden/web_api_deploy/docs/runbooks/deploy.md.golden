@@ -117,6 +117,30 @@ If the endpoint is set but the exporter dep is missing, the release **refuses to
 with a named error — it never claims to export traces while dropping them. Spans carry
 bounded attributes only (no SQL text, reveal spans carry three allow-listed keys).
 
+## An app with no mail service: accounts made on the server
+
+Sign-up and "forgot password" send mail. A deployment that declares it sends no mail
+(`config :samen_core, :mail_declared_none, true`) shows the plain sentence "This deployment sends no mail, so accounts
+and passwords are set by the administrator." on both pages, with no form and no "send a new link or code" action, and
+the four requests behind them create and send nothing. The administrator makes accounts and sets passwords with the
+app's mix tasks, run from the app's checkout with the production environment (`MIX_ENV=prod`, the same variables the
+release reads; they start only the repo and the key store, never the endpoint or the job queues):
+
+    MIX_ENV=prod mix acme.account.create ada@example.com --org Acme
+    MIX_ENV=prod mix acme.account.password ada@example.com
+
+Each prints the email and a generated password once. With `--password-stdin` the password is the first line of
+standard input: pipe it in (there is no prompt; an argument would show in the process list). They exit with 1 and write
+nothing for an address that already has an account, an unknown address, a weak password or a bad address. A new
+password signs every session of the account out; a page that is open stays connected until it next loads.
+`MIX_ENV=prod mix acme.demo.account` makes the demo account `demo@example.com`; it runs only when you call
+it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
+its password (`--new-password`) before real use.
+
+The release holds no account command. Make accounts with the mix tasks from the app's checkout, with the same production variables and the same key directory the server uses. The tasks read `config/runtime.exs`: on a `--deploy` app they need the key store of Operator TODO 1 below in place first.
+
+On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
+
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a

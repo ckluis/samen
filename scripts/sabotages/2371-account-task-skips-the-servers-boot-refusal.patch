@@ -1,0 +1,19 @@
+# SABOTAGE: The account boot no longer refuses where the server's boot would refuse (an unimplemented 
+#   key-store adapter in production).
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_boot_test.exs
+# MUST_FAIL: a production environment with an unimplemented key-store adapter: the command refuses, naming it
+diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
+index d16240ef..75a3b2c5 100644
+--- a/samen_core/lib/samen/identity/account_boot.ex
++++ b/samen_core/lib/samen/identity/account_boot.ex
+@@ -22,7 +22,6 @@ defmodule Samen.Identity.AccountBoot do
+   def start!(otp_app, repo, opts \\ []) when is_atom(otp_app) and is_atom(repo) do
+     :ok = Application.ensure_loaded(otp_app) |> loaded!(otp_app)
+     # the refusal the server's boot makes, before anything is started or written
+-    :ok = Samen.Kms.assert_prod_adapter_ready!(Keyword.get(opts, :env_reader, &Mix.env/0))
+     for app <- @apps, do: {:ok, _} = Application.ensure_all_started(app)
+ 
+     case repo.start_link(pool_size: @pool_size) do

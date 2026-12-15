@@ -1,0 +1,20 @@
+# SABOTAGE: POST /verify/code/resend mints a code and sends mail although the deployment declares it sends 
+#   none.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_declared_none_test.exs
+# MUST_FAIL: mail declared none: POST /verify/code/resend mints no token and sends nothing
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 834ee126..8b6e95c4 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Web.Auth.AccountController do
+     conn = fetch_session(conn)
+ 
+     case {MailDeclaredNone.declared?(), ConfirmCode.fetch(get_session(conn))} do
+-      {true, {:ok, _marker}} ->
++      {false, {:ok, _marker}} ->
+         # mail declared none: no code can be mailed; this request mints and sends nothing
+         redirect(conn, to: ConfirmCode.code_path(conn))
+ 

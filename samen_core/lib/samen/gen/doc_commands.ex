@@ -48,7 +48,7 @@ defmodule Samen.Gen.DocCommands do
   @type rule :: %{
           id: atom(),
           match: (argv :: [String.t()] -> boolean()),
-          evidence: [{source_key :: atom(), substring :: String.t()}]
+          evidence: [{source_key :: atom(), substring :: String.t() | {:code, String.t()}}]
         }
 
   @fence_langs ~w(bash sh shell console)
@@ -254,6 +254,17 @@ defmodule Samen.Gen.DocCommands do
         evidence: [{:templates, "Samen.TestDb.reset!"} | ci_sh_evidence]
       },
       %{
+        id: :mix_setup,
+        # `mix setup` is the emitted `setup` alias (create, migrate, the demo account in development). The flagship
+        # probe runs the literal command on the generated app against its own scratch development database; the rule
+        # holds only while that execution stands in the probe as code.
+        match: fn argv -> argv == ["mix", "setup"] end,
+        evidence: [
+          {:flagship_probe, {:code, ~s|System.cmd("mix", ["setup"]|}},
+          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", "<%= otp_app %>.demo.account --setup"]|}
+        ]
+      },
+      %{
         id: :ecto_migrate,
         match: fn argv -> argv == ["mix", "ecto.migrate"] end,
         evidence: [{:templates, "Ecto.Migrator.run(Repo, :up, all: true)"} | ci_sh_evidence]
@@ -384,6 +395,19 @@ defmodule Samen.Gen.DocCommands do
     if failures == [], do: :ok, else: {:error, failures}
   end
 
+  # `{:code, text}`: the text must stand in the source outside comments (a full-line comment or a trailing comment
+  # does not count).
+  defp evidence_present?(source, {:code, text}) do
+    source
+    |> String.split("\n")
+    |> Enum.map(fn line -> Regex.replace(~r/\s#(?!\{).*$/, line, "") end)
+    |> Enum.reject(&String.starts_with?(String.trim_leading(&1), "#"))
+    |> Enum.join("\n")
+    |> String.contains?(text)
+  end
+
+  defp evidence_present?(source, text), do: String.contains?(source, text)
+
   defp check_command(%{operator_todo?: true}, _sources), do: []
 
   defp check_command(%{split_error: reason} = cmd, _sources) when is_binary(reason) do
@@ -412,7 +436,7 @@ defmodule Samen.Gen.DocCommands do
               ]
 
             {:ok, source} ->
-              if String.contains?(source, substring) do
+              if evidence_present?(source, substring) do
                 []
               else
                 [

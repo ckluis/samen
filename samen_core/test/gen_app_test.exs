@@ -83,6 +83,14 @@ defmodule Samen.Gen.AppTest do
     "lib/<%= otp_app %>_web/error_html.ex"
   ]
 
+  # An account without mail: the create-account command and the demo account (`mix setup` in development), emitted
+  # right after the web emissions.
+  @account_paths [
+    "lib/mix/tasks/<%= otp_app %>.account.create.ex",
+    "lib/mix/tasks/<%= otp_app %>.account.password.ex",
+    "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
+  ]
+
   # WS-D D3 (AC-G4-2): the api-only emissions. The PageLimitClamp is deliberately ABSENT
   # from this list — it is the canonical Samen.Web.Api.PageLimitClamp, inherited from the
   # samen_web dep, never re-emitted (design §3 drift guard).
@@ -476,7 +484,7 @@ defmodule Samen.Gen.AppTest do
 
     test "web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, false), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths
     end
 
     test "headless templates carry NO web dependency (byte-level red path)" do
@@ -647,7 +655,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full file set = headless + web + the 5 api + the 3 seed emissions, in order (AC-G4-2/4)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths
 
       # files/1 with web on defaults api on (the ADR-022 default pairing).
       assert Samen.Gen.Templates.files(true) == Samen.Gen.Templates.files(true, true)
@@ -892,6 +900,18 @@ defmodule Samen.Gen.AppTest do
   end
 
   # ------------------------------------------------------------------ WS-D D10: --deploy
+  describe "the account task modules are the ones Mix looks up" do
+    test "a module with capitals inside (GenflagEA) names its tasks Mix.Tasks.GenflagEa.*, the module Mix expects for `mix genflag_ea.demo.account`" do
+      b = Gen.bindings(spec(module: "GenflagEA"))
+      assert b["task_module"] == "GenflagEa"
+
+      for {path, template} <- Samen.Gen.Templates.files(true, true, false), String.contains?(path, "mix/tasks"), String.contains?(path, "account") do
+        rendered = Gen.render(template, b)
+        assert rendered =~ "defmodule Mix.Tasks.GenflagEa.", "#{path}: #{String.slice(rendered, 0, 60)}"
+      end
+    end
+  end
+
   describe "the deploy flag (WS-D D10, ADR-024 — opt-in, fail-honest)" do
     test "deploy? defaults OFF (opt-in — AC-G16 / ADR-024 §2.6)" do
       assert spec().deploy? == false
@@ -913,7 +933,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full deploy set = headless + web + api + seeds + the 5 deploy emissions, in order (AC-G16-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths ++
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths ++
                  @deploy_paths
 
       # files/2 never emits the deploy layer (default OFF) — it equals files/3 with deploy? false.
@@ -922,7 +942,7 @@ defmodule Samen.Gen.AppTest do
 
     test "deploy on a --no-api web app appends the deploy files onto the web-only base" do
       paths = Enum.map(Samen.Gen.Templates.files(true, false, true), &elem(&1, 0))
-      assert paths == @headless_paths ++ @web_only_paths ++ @deploy_paths
+      assert paths == @headless_paths ++ @web_only_paths ++ @account_paths ++ @deploy_paths
     end
 
     test "the default set (no --deploy) emits NONE of the deploy files (red path)" do
