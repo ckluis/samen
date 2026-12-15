@@ -12,9 +12,9 @@
 #   * each lane is a git worktree of its own (a sabotage edits `samen_core/lib`, which every other app
 #     compiles as a path dep, so one shared tree would leak one lane's sabotage into another's tests),
 #   * and each lane gets its OWN test databases: lane 1 (this tree) keeps the inherited names, lane k>1
-#     sets SAMEN_TEST_DB_SUFFIX=<inherited>_lane<k> (every app's config/test.exs appends it to its database
+#     sets SAMEN_TEST_DB_SUFFIX=<inherited>_scratch_lane_<k> (every app's config/test.exs appends it to its database
 #     name). The inherited suffix is KEPT, not replaced: run inside lane 2 (a ci_driver_guard patch replays
-#     this script's self-test there), a bare `_lane2` would put lane 1 and lane 2 on the same databases.
+#     this script's self-test there), a bare `_scratch_lane_2` would put lane 1 and lane 2 on the same databases.
 #
 # Each lane is the unchanged `sabotage.sh` — apply → fresh `mix test` → named MUST_FAIL flips → revert →
 # SHA-256 byte-exact — so per-patch semantics and attribution are exactly the serial harness's.
@@ -36,7 +36,7 @@
 # (the driver uses this: a `pr` run is normally on an uncommitted tree), and every lane tree must be
 # exactly as clean/dirty after the run as it was after the sync.
 #
-# THE LANE TREES live under the repository's git dir (`<git-common-dir>/samen-lanes/<b|c|d…>`, lane 2
+# THE LANE TREES live under the repository's git dir (`<git-common-dir>/samen-lanes/<checkout key>/<b|c|d…>`, lane 2
 # honours SAMEN_LANE_B_DIR) — never tracked, never in the way — and are REUSED across runs so `_build`
 # stays warm; a lane tree with no `_build` of an app starts from an APFS clone (`cp -c`) of this tree's,
 # so a new lane is not a cold compile. Every run re-clones each app's `deps/` from this tree
@@ -79,8 +79,10 @@ if [[ -n "$DIRTY" && $WORKING_TREE -eq 0 ]]; then
 fi
 
 HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)"
-# lane 1 runs on whatever suffix this process inherited; lane k>1 appends _lane<k> to it, so every lane's databases
-# differ from every other's whatever the caller exported
+# lane 1 runs on whatever suffix this process inherited; lane k>1 appends _scratch_lane_<k> to it, so every lane's databases
+# differ from every other's whatever the caller exported. NOT `_lane<k>`: a builder checkout exports SAMEN_TEST_DB_SUFFIX=_lane2
+# for its own databases, and another checkout's lane 2 on `_lane2` would be on those very databases. (`Samen.TestDb` accepts
+# `_scratch_<tag>_<N>` after any `_lane<N>`.)
 BASE_SUFFIX="${SAMEN_TEST_DB_SUFFIX:-}"
 # THE selection, listed by this script itself: the number every lane's accounting is held to.
 LIST_OUT="$(cd "$REPO_ROOT" && bash "$SAB_REL" "${PASS[@]+"${PASS[@]}"}" --list 2>&1)" || { echo "$LIST_OUT" >&2; env_err "could not list the selection (see above)"; }
@@ -117,8 +119,12 @@ COMMON_DIR="$(cd "$REPO_ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/samen_lanes.XXXXXX")"
 PIDS=()
 
+# The lane trees are PER CHECKOUT: the git dir is shared by every worktree of the repository, so a fixed `samen-lanes/b`
+# was one tree for all of them and two gates running at once reset each other's lane. The key is the first 12 hex of the
+# SHA-256 of this checkout's physical path: stable for a checkout, different between checkouts (one rule, no special case).
+CHECKOUT_KEY="$(cd "$REPO_ROOT" && pwd -P | shasum -a 256 | cut -c1-12)"
 lane_dir() { # lane_dir <k>  (k >= 2)
-  if [[ "$1" -eq 2 && -n "${SAMEN_LANE_B_DIR:-}" ]]; then echo "$SAMEN_LANE_B_DIR"; else echo "$COMMON_DIR/samen-lanes/${LETTERS[$(( $1 - 1 ))]}"; fi
+  if [[ "$1" -eq 2 && -n "${SAMEN_LANE_B_DIR:-}" ]]; then echo "$SAMEN_LANE_B_DIR"; else echo "$COMMON_DIR/samen-lanes/$CHECKOUT_KEY/${LETTERS[$(( $1 - 1 ))]}"; fi
 }
 
 cleanup() {
@@ -198,7 +204,7 @@ PIDS=()
 echo "SABOTAGE LANES: certifying commit $HEAD_SHA — $TOTAL patches in $LANES lane(s)$([[ $WORKING_TREE -eq 1 && -n "$DIRTY" ]] && echo ' (working tree synced into every lane)')"
 for (( k = 1; k <= LANES; k++ )); do
   if (( k == 1 )); then echo "  lane 1: --shard 1/$LANES in $REPO_ROOT (test databases suffix '${BASE_SUFFIX}')"
-  else echo "  lane $k: --shard $k/$LANES in $(lane_dir "$k") (SAMEN_TEST_DB_SUFFIX=${BASE_SUFFIX}_lane$k)"; fi
+  else echo "  lane $k: --shard $k/$LANES in $(lane_dir "$k") (SAMEN_TEST_DB_SUFFIX=${BASE_SUFFIX}_scratch_lane_$k)"; fi
 done
 START=$(date +%s)
 
@@ -207,7 +213,7 @@ for (( k = 1; k <= LANES; k++ )); do
     (cd "$REPO_ROOT" && bash "$SAB_REL" "${PASS[@]+"${PASS[@]}"}" --shard "1/$LANES") > "$WORK/lane-1.log" 2>&1 &
   else
     # staggered: concurrent CREATE DATABASE from template1 can collide
-    (sleep $(( (k - 1) * 2 )); cd "$(lane_dir "$k")" && SAMEN_TEST_DB_SUFFIX="${BASE_SUFFIX}_lane$k" bash "$SAB_REL" "${PASS[@]+"${PASS[@]}"}" --shard "$k/$LANES") > "$WORK/lane-$k.log" 2>&1 &
+    (sleep $(( (k - 1) * 2 )); cd "$(lane_dir "$k")" && SAMEN_TEST_DB_SUFFIX="${BASE_SUFFIX}_scratch_lane_$k" bash "$SAB_REL" "${PASS[@]+"${PASS[@]}"}" --shard "$k/$LANES") > "$WORK/lane-$k.log" 2>&1 &
   fi
   PIDS+=("$!")
 done

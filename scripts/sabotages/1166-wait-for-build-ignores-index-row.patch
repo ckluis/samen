@@ -8,7 +8,7 @@ diff --git a/samen_core/test/indexing_test.exs b/samen_core/test/indexing_test.e
 index 920ff2bd..26ccab47 100644
 --- a/samen_core/test/indexing_test.exs
 +++ b/samen_core/test/indexing_test.exs
-@@ -779,7 +779,7 @@ defmodule Samen.IndexingTest do
+@@ -783,7 +783,7 @@ defmodule Samen.IndexingTest do
              "WHERE c.relname = 'ix_slow_idx' AND NOT i.indisvalid)"
          ).rows
  
@@ -16,4 +16,4 @@ index 920ff2bd..26ccab47 100644
 +      progress == 1 and invalid_rows >= 0
      end
  
-     defp wait_for_build(deadline \\ 100) do
+     defp session, do: elem(Postgrex.start_link(Keyword.take(@repo.config(), [:hostname, :port, :username, :password, :database, :socket_dir, :socket])), 1)
