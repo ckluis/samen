@@ -10,8 +10,8 @@
 #
 #   1. GREEN — all lanes pass: exit 0, "PROCESSED 8 of 8", "ALL PASSED ... 3 lanes".
 #   2. ISOLATION — lane 1 ran in the main tree and each other lane in its OWN tree, all at the SAME
-#      commit; lane 1 on the default DB names, lane k>1 with SAMEN_TEST_DB_SUFFIX=_lane<k>; an INHERITED suffix
-#      is kept (lane 1 on it, lane k>1 appends _lane<k>), so no two lanes ever share a database.
+#      commit; lane 1 on the default DB names, lane k>1 with SAMEN_TEST_DB_SUFFIX=_scratch_lane_<k>; an INHERITED suffix
+#      is kept (lane 1 on it, lane k>1 appends _scratch_lane_<k>), so no two lanes ever share a database.
 #   3. A FAILING LANE — lane 3 exits 1: the run fails and names lane 3.
 #   4. A LYING LANE — lane 2 exits 0 but reports PROCESSED 2 of 3: the run fails.
 #   5. C7 — A PARTITION GAP — lane 1 silently selects one patch fewer: each lane is internally
@@ -140,17 +140,17 @@ expect_says "3 lanes" "1d. and names the lane count"
 head_sha="$(git -C "$FIX" rev-parse HEAD)"
 read -r tree1 sha1 suf1 _ < "$MARK/lane-1"; read -r tree2 sha2 suf2 _ < "$MARK/lane-2"; read -r tree3 sha3 suf3 _ < "$MARK/lane-3"
 [[ "$tree1" == "$FIX" ]] && ok "2a. lane 1 ran in the main tree" || bad "2a. lane 1 ran in $tree1"
-[[ "$tree2" == "${LANE_DIRS[0]}" && "$tree3" == */.git/samen-lanes/c && "$tree2" != "$tree3" ]] \
+[[ "$tree2" == "${LANE_DIRS[0]}" && "$tree3" == */.git/samen-lanes/*/c && "$tree2" != "$tree3" ]] \
   && ok "2b. lanes 2 and 3 each ran in their OWN tree" || bad "2b. lane trees: $tree2 / $tree3"
 [[ "$sha1" == "$head_sha" && "$sha2" == "$head_sha" && "$sha3" == "$head_sha" ]] && ok "2c. all lanes certified the same commit" || bad "2c. commits differ: $sha1 / $sha2 / $sha3"
-[[ "$suf1" == "suffix=[]" && "$suf2" == "suffix=[_lane2]" && "$suf3" == "suffix=[_lane3]" ]] \
+[[ "$suf1" == "suffix=[]" && "$suf2" == "suffix=[_scratch_lane_2]" && "$suf3" == "suffix=[_scratch_lane_3]" ]] \
   && ok "2d. lane 1 on the default test DBs, lanes 2-3 on their own (SAMEN_TEST_DB_SUFFIX)" || bad "2d. suffixes: $suf1 $suf2 $suf3"
 # run INSIDE a lane (an inherited suffix, e.g. a guard patch replayed in lane 2): every lane must still be on
-# databases of its own — a bare `_lane2` for lane 2 would share lane 1's
+# databases of its own — a bare `_scratch_lane_2` for lane 2 would share lane 1's
 run inherited.log SAMEN_TEST_DB_SUFFIX=_lane2
 read -r _ _ isuf1 _ < "$MARK/lane-1"; read -r _ _ isuf2 _ < "$MARK/lane-2"; read -r _ _ isuf3 _ < "$MARK/lane-3"
-[[ $RC -eq 0 && "$isuf1" == "suffix=[_lane2]" && "$isuf2" == "suffix=[_lane2_lane2]" && "$isuf3" == "suffix=[_lane2_lane3]" ]] \
-  && ok "2e. an inherited SAMEN_TEST_DB_SUFFIX is kept: lane 1 on it, lanes 2-3 append _lane<k> (no two lanes share a DB)" \
+[[ $RC -eq 0 && "$isuf1" == "suffix=[_lane2]" && "$isuf2" == "suffix=[_lane2_scratch_lane_2]" && "$isuf3" == "suffix=[_lane2_scratch_lane_3]" ]] \
+  && ok "2e. an inherited SAMEN_TEST_DB_SUFFIX is kept: lane 1 on it, lanes 2-3 append _scratch_lane_<k> (no two lanes share a DB)" \
   || bad "2e. inherited suffix: rc=$RC $isuf1 $isuf2 $isuf3"
 
 echo "== 3. a failing lane =="
@@ -244,6 +244,25 @@ run explicit.log -- --min-per-lane 8
 expect_says "in 3 lane(s)" "11i. an explicit SAMEN_LANES=3 is honoured despite --min-per-lane"
 run guard.log -- --shard 1/2
 expect_rc 2 "11e. --shard is the lanes' own business and is refused"
+
+echo "== 12. two checkouts of one repository never share a lane tree or a lane database =="
+FIX2="$T/repo2"
+git -C "$FIX" worktree add -q "$FIX2" -b second >/dev/null 2>&1 || bad "12a. could not add the second checkout"
+mkdir -p "$FIX2/samen_web/deps" && cp -R "$FIX/samen_web/deps/." "$FIX2/samen_web/deps/"
+lane_trees() { # lane_trees <checkout> <suffix> → "<tree2> <tree3> <suffix2>" as the lanes saw them (no SAMEN_LANE_B_DIR)
+  rm -f "$MARK"/lane-*
+  env -u SAMEN_LANE_B_DIR PATH="$BIN:$PATH" STUB_MARKS="$MARK" SAMEN_LANES=3 ${2:+SAMEN_TEST_DB_SUFFIX=$2} bash "$1/scripts/sabotage-lanes.sh" > "$T/two.log" 2>&1 || { cat "$T/two.log"; bad "12b. a lane run failed in $1"; }
+  local t2 t3 s2; read -r t2 _ s2 _ < "$MARK/lane-2"; read -r t3 _ _ _ < "$MARK/lane-3"; echo "$t2 $t3 $s2"
+}
+read -r a2 a3 as2 <<<"$(lane_trees "$FIX" "")"
+read -r b2 b3 bs2 <<<"$(lane_trees "$FIX2" "")"
+[[ -n "$a2" && -n "$b2" && "$a2" != "$b2" && "$a3" != "$b3" ]] \
+  && ok "12c. two checkouts get different lane 2 and lane 3 tree directories" || bad "12c. shared trees: $a2 $b2 / $a3 $b3"
+[[ "$a2" == */samen-lanes/*/b && "$a3" == */samen-lanes/*/c ]] && ok "12d. each under samen-lanes/<key>/<letter>" || bad "12d. layout: $a2 $a3"
+# a checkout that exports `_lane2` (a builder lane) and one with no suffix: no lane of either is on the other's databases
+read -r c2 _ cs2 <<<"$(lane_trees "$FIX" "_lane2")"
+[[ "$as2" == "suffix=[_scratch_lane_2]" && "$cs2" == "suffix=[_lane2_scratch_lane_2]" && "$as2" != "suffix=[_lane2]" ]] \
+  && ok "12e. a bare-suffix checkout's lane 2 is not on the databases of a checkout exporting _lane2" || bad "12e. suffixes: $as2 / $cs2"
 
 echo ""
 echo "SABOTAGE LANES SELF-TEST: $pass_count passed, $fail_count failed"
