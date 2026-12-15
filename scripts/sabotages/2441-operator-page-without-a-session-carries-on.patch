@@ -1,0 +1,20 @@
+# SABOTAGE: An operator console page that holds no session to resolve its authority from carries on with 
+#   the event.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a page with no stored session is refused at its next event
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b9fdfb69..73f937a6 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -157,7 +157,7 @@ defmodule Samen.Web.Operator.Authz do
+   end
+ 
+   # Fail closed: a socket that holds no session to resolve again is nobody.
+-  defp recheck(socket), do: {:halt, Phoenix.LiveView.redirect(socket, to: @default_login_path)}
++  defp recheck(socket), do: {:cont, socket}
+ 
+   @doc """
+   The operator role the AUTHENTICATED principal holds on this `mount`, or `nil` (NOT an operator).

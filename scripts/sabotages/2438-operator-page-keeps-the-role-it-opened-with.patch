@@ -1,0 +1,20 @@
+# SABOTAGE: An open operator console page keeps the role it had at the mount after the host's authority 
+#   gave another.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a role that changed to a lower accepted role is applied before the page's own gate: the write is refused, nothing is written
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b9fdfb69..16685c96 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Web.Operator.Authz do
+     {role, _principal} = authorize(mount, session)
+ 
+     case role do
+-      role when role in @roles -> {:cont, assign(socket, :samen_operator_role, role)}
++      role when role in @roles -> {:cont, socket}
+       _ -> {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
+     end
+   end
