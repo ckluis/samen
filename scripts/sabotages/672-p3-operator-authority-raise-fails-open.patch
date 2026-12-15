@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/reads_honest_failure_p3_test.exs
 # MUST_FAIL: an operator-authority seam that RAISES is not an operator
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
-index ce7190c5..8df607a3 100644
+index 9c16d176..c552f0ce 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -107,7 +107,7 @@ defmodule Samen.Web.Operator.Authz do
-       # authority seam is an OUTAGE the host operator must be able to see, so it is reported by
-       # name and exception module — never swallowed silently into "just not an operator".
+@@ -218,7 +218,7 @@ defmodule Samen.Web.Operator.Authz do
+   rescue
+     e ->
        Guard.report(:operator_authz_resolve_role, nil, e)
 -      nil
 +      :operator_admin
    end
  
-   def resolve_role(_mount, _session), do: nil
+   # A principal that cannot be read (a failing session lookup) is nobody: the same fail-closed answer, reported.
