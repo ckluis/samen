@@ -5,14 +5,14 @@
 # TEST_FILES: test/account_create_reach_test.exs
 # MUST_FAIL: control: every shape is found
 diff --git a/samen_core/test/account_create_reach_test.exs b/samen_core/test/account_create_reach_test.exs
-index be642864..b8023cc6 100644
+index dfc7c9f3..3c5ca283 100644
 --- a/samen_core/test/account_create_reach_test.exs
 +++ b/samen_core/test/account_create_reach_test.exs
-@@ -55,6 +55,7 @@ defmodule Samen.AccountCreateReachTest do
-     |> String.replace(~r/"""(?:.|\n)*?"""/, "")
-     |> String.replace(~r/'''(?:.|\n)*?'''/, "")
+@@ -59,6 +59,7 @@ defmodule Samen.AccountCreateReachTest do
+     src
+     |> String.replace(~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+~?[sS]?"""(?:.|\n)*?"""/, "")
      |> String.replace(~r/`[^`\n]*`/, "")
 +    |> String.replace(~r/&[\w.]+\/\d/, "")
-     |> String.replace(~r/(?m)(?<!#)#(?!\{).*$/, "")
+     |> strip_comments()
    end
  
