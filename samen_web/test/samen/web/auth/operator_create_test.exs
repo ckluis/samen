@@ -222,8 +222,8 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     end
 
     test "an id or a name that is not text is not a call it answers" do
-      assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), nil, "x") end
-      assert_raise FunctionClauseError, fn -> AccountCreate.ensure_org(mods(), @org_id, nil) end
+      assert_raise FunctionClauseError, fn -> apply(AccountCreate, :ensure_org, [mods(), nil, "x"]) end
+      assert_raise FunctionClauseError, fn -> apply(AccountCreate, :ensure_org, [mods(), @org_id, nil]) end
     end
 
     test "a person who has a user row in it and no membership gets the membership, not a second user row" do
