@@ -49,6 +49,16 @@ defmodule Driftwood.BrokerRoleTest do
         repo: Driftwood.Repo
       })
 
+    # an invitation adds a membership to an account whose address is confirmed
+    {:ok, _} =
+      Samen.Identity.Confirm.consume(result.raw_verify_token, %{
+        credential: Credential,
+        auth_token: AuthToken,
+        user_identity: Driftwood.Operator.UserIdentity,
+        session: Driftwood.Operator.Session,
+        repo: Driftwood.Repo
+      })
+
     Map.put(result, :email, attrs.email)
   end
 

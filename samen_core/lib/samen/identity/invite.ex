@@ -150,8 +150,6 @@ defmodule Samen.Identity.Invite do
     |> Ash.Query.ensure_selected([:id, :org_id, :role, :status, :email])
     |> Ash.Query.limit(1)
     |> Ash.read!(scope: scope)
-  rescue
-    _ -> []
   end
 
   defp issue(mods, scope, email, role, opts) do
@@ -216,14 +214,22 @@ defmodule Samen.Identity.Invite do
 
   # What the credential of `bidx` holds in `org_id`: `:none`, `:active`, or `:suspended` (a membership that is not active).
   defp membership_state(mods, bidx, org_id) do
-    with [%{id: credential_id}] <- find_credential(mods, bidx),
-         [user | _] <- find_user(mods, credential_id, org_id),
-         [membership | _] <- find_membership(mods, user.id, org_id) do
-      if membership.status == "active", do: :active, else: :suspended
-    else
-      _ -> :none
+    case find_credential(mods, bidx) do
+      [%{id: credential_id}] -> user_state(mods, credential_id, org_id)
+      [] -> :none
     end
   end
+
+  defp user_state(mods, credential_id, org_id) do
+    case find_user(mods, credential_id, org_id) do
+      [user | _] -> membership_status(find_membership(mods, user.id, org_id))
+      [] -> :none
+    end
+  end
+
+  defp membership_status([%{status: "active"} | _]), do: :active
+  defp membership_status([_inactive | _]), do: :suspended
+  defp membership_status([]), do: :none
 
   defp live_invitation?(mods, org_id, bidx, except_id) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -663,11 +669,9 @@ defmodule Samen.Identity.Invite do
 
   # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
   defp not_suspended(mods, invitation, credential) do
-    with [user | _] <- find_user(mods, credential.id, invitation.org_id),
-         [%{status: status} | _] when status != "active" <- find_membership(mods, user.id, invitation.org_id) do
-      {:error, :suspended_member}
-    else
-      _ -> :ok
+    case user_state(mods, credential.id, invitation.org_id) do
+      :suspended -> {:error, :suspended_member}
+      _held_or_none -> :ok
     end
   end
 
