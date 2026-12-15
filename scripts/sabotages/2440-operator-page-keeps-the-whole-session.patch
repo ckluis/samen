@@ -1,0 +1,20 @@
+# SABOTAGE: An open operator console page keeps the whole session on its socket, not only the keys the 
+#   lookup reads.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: the page keeps only the session keys the lookup reads
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b9fdfb69..7bb4d2e2 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Web.Operator.Authz do
+   defp attach_recheck(socket, session) do
+     socket =
+       socket
+-      |> assign(:samen_operator_session, Map.take(session, @session_keys))
++      |> assign(:samen_operator_session, session)
+       |> assign(:samen_operator_fresh, true)
+       |> Samen.Web.TenantActor.attach_once(@event_hook, :handle_event, &__MODULE__.recheck_event/3)
+       |> Samen.Web.TenantActor.attach_once(@info_hook, :handle_info, &__MODULE__.recheck_info/2)

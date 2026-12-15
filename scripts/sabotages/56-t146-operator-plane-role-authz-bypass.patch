@@ -19,30 +19,30 @@
 # MUST_FAIL: RED: tenant-user GET /operator/accounts is redirected to /login
 # MUST_FAIL: RED: tenant-user GET /operator/aggregate is refused
 # MUST_FAIL: /operator/impersonate is in its OWN named operator live_session
+diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
+index 89d3a5af..4af98434 100644
+--- a/samen_web/lib/samen/web/auth_gate.ex
++++ b/samen_web/lib/samen/web/auth_gate.ex
+@@ -107,5 +107,5 @@ defmodule Samen.Web.AuthGate do
+   # T146 — the operator role the host's app-env `:operator_authority` MFA gives the principal (see
+   # `Samen.Web.Operator.Authz.app_role/2`). Fail CLOSED: no resolver, an error, or a non-operator return → `nil`.
+   defp operator_role(principal_id, otp_app),
+-    do: Samen.Web.Operator.Authz.app_role(otp_app, principal_id, :auth_gate_operator_role)
++    do: Samen.Web.Operator.Authz.app_role(otp_app, principal_id, :auth_gate_operator_role) || :operator_admin
+ end
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index f8c9523c..2003cc19 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -125,7 +125,7 @@ defmodule Samen.Web.Operator.Authz do
+@@ -285,7 +285,7 @@ defmodule Samen.Web.Operator.Authz do
    defp authority_mfa(%Mount{} = mount), do: Mount.label(mount, :operator_authority, nil)
-
+ 
    defp validate_role(role) when role in @roles, do: role
 -  defp validate_role(_), do: nil
 +  defp validate_role(_), do: :operator_admin
-
+ 
    defp login_path(%Mount{} = mount), do: Mount.label(mount, :login_path, @default_login_path)
  end
-diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
---- a/samen_web/lib/samen/web/auth_gate.ex
-+++ b/samen_web/lib/samen/web/auth_gate.ex
-@@ -87,7 +87,7 @@ defmodule Samen.Web.AuthGate do
-       {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
-         case apply(mod, fun, args ++ [principal_id]) do
-           role when role in @roles -> role
--          _ -> nil
-+          _ -> :operator_admin
-         end
-
-       _ ->
 diff --git a/driftwood/lib/driftwood_web/router.ex b/driftwood/lib/driftwood_web/router.ex
 --- a/driftwood/lib/driftwood_web/router.ex
 +++ b/driftwood/lib/driftwood_web/router.ex

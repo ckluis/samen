@@ -6,14 +6,15 @@
 # TEST_FILES: test/samen/web/operator/cross_product_authz_test.exs
 # MUST_FAIL: carol's single identity reaches product A and product B
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index f8c9523c..f3200721 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
 +++ b/samen_web/lib/samen/web/operator/authz.ex
-@@ -95,7 +95,7 @@
- 
-     case authority_mfa(mount) do
-       {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
--        validate_role(apply(mod, fun, args ++ [principal_id]))
-+        validate_role(apply(mod, fun, [principal_id | args]))
- 
-       _ ->
-         nil
+@@ -256,7 +256,7 @@ defmodule Samen.Web.Operator.Authz do
+   # error, a non-role) is `nil`. Fail-CLOSED: a raising seam is an OUTAGE the host operator must be able to see, so it is
+   # reported (by `tag` and exception module) and is not an operator.
+   defp authority_role({mod, fun, args}, principal_id, tag) when is_atom(mod) and is_atom(fun) and is_list(args) do
+-    validate_role(apply(mod, fun, args ++ [principal_id]))
++    validate_role(apply(mod, fun, [principal_id | args]))
+   rescue
+     e ->
+       Guard.report(tag, nil, e)

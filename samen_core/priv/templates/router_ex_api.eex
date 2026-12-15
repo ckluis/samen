@@ -85,7 +85,7 @@ defmodule <%= module %>Web.Router do
   # operator org id (NOT CurrentOrg), so it needs this conn-level gate — the driftwood
   # `plug(DriftwoodWeb.Auth)` house pattern, scoped to the operator plane.
   pipeline :require_authenticated_operator do
-    plug(Samen.Web.AuthGate, otp_app: :<%= otp_app %>)
+    plug(Samen.Web.AuthGate, otp_app: :<%= otp_app %>, namespace: <%= module %>.Operator)
   end
 
   # WS-D D3 — the versioned public API surface. `forward` sends `/api/v1/*` to the
@@ -188,11 +188,13 @@ defmodule <%= module %>Web.Router do
       labels: %{
         operator_workspace: "<%= module %> Ops",
         # T146 — the operator-ROLE authority seam. `Samen.Web.Operator.Authz`'s on_mount derives
-        # operator authority from the AUTHENTICATED SESSION PRINCIPAL via this MFA (fail CLOSED
-        # for any non-operator), so a plain tenant-user session cannot reach `/operator/*`. The
-        # generated default is a NAMED dev-only grant (see config/config.exs `:operator_authority`);
-        # a real deploy points this at your operator roster / `Membership` rows.
-        operator_authority: {Samen.Web.Operator.Authz, :dev_operator_role, [:<%= otp_app %>]},
+        # operator authority from the AUTHENTICATED SESSION PRINCIPAL (the person of the framework sign-in
+        # session, named through `:identity_namespace`) via this MFA, fail CLOSED for any non-operator: armed,
+        # only an owner or admin of EXACTLY the organisation `config :<%= otp_app %>, :operator_org_id` names
+        # holds operator authority, so a tenant's owner never reaches `/operator/*`. `mix <%= otp_app %>.operator.create`
+        # makes the first operator. Unarmed (development, test) it is the named dev grant.
+        operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:<%= otp_app %>, <%= module %>.Operator]},
+        identity_namespace: <%= module %>.Operator,
         # WS-B B6 — the FlagAdminLive namespace seam: the Primitives mount whose
         # FeatureFlag rows the platform flag admin manages.
         flags_namespace: <%= module %>.Primitives

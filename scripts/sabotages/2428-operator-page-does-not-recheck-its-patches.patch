@@ -1,0 +1,19 @@
+# SABOTAGE: An open operator console page does not resolve the operator authority again before a patch.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a patch to another page of the list after removal is redirected; control: before removal it runs the view
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b9fdfb69..debbb6cc 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Web.Operator.Authz do
+ 
+     if is_pid(socket.parent_pid) or is_nil(socket.router),
+       do: socket,
+-      else: Samen.Web.TenantActor.attach_once(socket, @params_hook, :handle_params, &__MODULE__.recheck_params/3)
++      else: socket
+   end
+ 
+   @doc false

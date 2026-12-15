@@ -266,11 +266,17 @@ Until these are done, `fly deploy` is not expected to yield a running app — an
 adapter / disarmed tenant gate) will **fail closed** at boot rather than pretend otherwise.
 
 **Operator-plane authority (T146).** The generated `:operator_authority` seam
-(`config :<%= otp_app %>, :operator_authority, ...` + the operator mount label) ships a
-NAMED dev-only default (`Samen.Web.Operator.Authz.dev_operator_role/2`) that grants operator
-access while `:auth_required?` is false and refuses everyone once armed for prod. Before you
-set `auth_required?: true`, REPLACE it with a resolver over your real operator roster /
-`Membership` rows — `{mod, fun, args}` returning an operator role
-(`Samen.OperatorPlane.Actor.roles/0`) or `nil`. It is fail-closed: leave it unset in prod and NO
-principal reaches `/operator/*`; a plain tenant user never holds an operator role, so the
-control plane (cross-tenant accounts/billing/MRR) stays refused to tenants by construction.
+(`config :<%= otp_app %>, :operator_authority, ...` + the operator mount label) is
+`Samen.Web.Operator.Authz.operator_org_member_role/3`. Armed (`:auth_required?` true, as in production) a
+person has operator authority only through an owner or admin membership in EXACTLY the organisation
+`config :<%= otp_app %>, :operator_org_id` names; a tenant's owner never holds it and an unset operator
+organisation gives it to nobody. Make the first operator once, from the app's checkout with the production
+environment and the key store in place (like the account commands; the release holds no account command):
+
+    mix <%= otp_app %>.operator.create <email> [--password-stdin]
+
+It makes the operator organisation when it does not exist, then an account that belongs to it and to no other
+(a generated password printed once, or the first line of standard input), or, for an address that already has an
+account, the membership alone (the password stays; an account whose address is not confirmed is refused until `mix <%= otp_app %>.account.password <email>` has confirmed it). The person signs in on the normal sign-in page and lands on
+`/operator/accounts`. Unarmed (development, test) the seam is the named dev grant
+(`Samen.Web.Operator.Authz.dev_operator_role/2`).

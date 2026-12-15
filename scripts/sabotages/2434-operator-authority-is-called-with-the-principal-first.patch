@@ -1,0 +1,20 @@
+# SABOTAGE: The operator authority is called with the principal id before its own arguments, for the mount 
+#   and for the gate.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth_gate_test.exs
+# MUST_FAIL: is called with the principal id appended after its own arguments
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index f8c9523c..f3200721 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -256,7 +256,7 @@ defmodule Samen.Web.Operator.Authz do
+   # error, a non-role) is `nil`. Fail-CLOSED: a raising seam is an OUTAGE the host operator must be able to see, so it is
+   # reported (by `tag` and exception module) and is not an operator.
+   defp authority_role({mod, fun, args}, principal_id, tag) when is_atom(mod) and is_atom(fun) and is_list(args) do
+-    validate_role(apply(mod, fun, args ++ [principal_id]))
++    validate_role(apply(mod, fun, [principal_id | args]))
+   rescue
+     e ->
+       Guard.report(tag, nil, e)

@@ -206,15 +206,18 @@ defmodule Samen.Identity.Register do
   # The four rows of an account, in the order sign-up writes them: org, credential, user, owner membership. Call it
   # inside a transaction. `inject` is the TEST-ONLY failure step (`:org | :credential | :user | :membership`).
   # Shared with `Samen.Identity.AccountCreate`, which makes the account ready to sign in instead of minting a code.
-  @spec create_records(map(), map(), String.t(), String.t(), term(), atom() | nil) :: {:ok, map()} | {:error, term()}
-  def create_records(mods, attrs, bidx, hash, scheme, inject) do
-    with {:ok, org} <- create_org(mods, attrs),
+  # `into` is `nil` (sign-up: a new organisation and an owner membership in it) or `%{org: org, role: role}` (a server
+  # command that puts the new person into an organisation that exists, with that role, and into no other).
+  @spec create_records(map(), map(), String.t(), String.t(), term(), atom() | nil, map() | nil) ::
+          {:ok, map()} | {:error, term()}
+  def create_records(mods, attrs, bidx, hash, scheme, inject, into \\ nil) do
+    with {:ok, org} <- create_org(mods, attrs, into),
          :ok <- maybe_inject(inject, :org),
          {:ok, credential} <- create_credential(mods, bidx, hash, scheme),
          :ok <- maybe_inject(inject, :credential),
          {:ok, user} <- create_user(mods, org, credential, attrs),
          :ok <- maybe_inject(inject, :user),
-         {:ok, membership} <- create_owner_membership(mods, org, user),
+         {:ok, membership} <- create_member(mods, org, user, into_role(into)),
          :ok <- maybe_inject(inject, :membership) do
       {:ok, %{org: org, credential: credential, user: user, membership: membership}}
     end
@@ -266,7 +269,9 @@ defmodule Samen.Identity.Register do
   defp maybe_inject(step, step), do: {:error, :injected_test_failure}
   defp maybe_inject(_other, _step), do: :ok
 
-  defp create_org(mods, attrs) do
+  defp create_org(_mods, _attrs, %{org: org}), do: {:ok, org}
+
+  defp create_org(mods, attrs, nil) do
     mods.org
     |> Ash.Changeset.for_create(:create, %{name: Map.fetch!(attrs, :org_name)}, authorize?: false)
     |> Ash.create()
@@ -309,11 +314,14 @@ defmodule Samen.Identity.Register do
     |> Ash.create()
   end
 
-  defp create_owner_membership(mods, org, user) do
+  defp into_role(%{role: role}), do: role
+  defp into_role(nil), do: :owner
+
+  defp create_member(mods, org, user, role) do
     mods.membership
     |> Ash.Changeset.for_create(
       :create,
-      %{org_id: org.id, user_id: user.id, role: :owner},
+      %{org_id: org.id, user_id: user.id, role: role},
       authorize?: false
     )
     |> Ash.create()
