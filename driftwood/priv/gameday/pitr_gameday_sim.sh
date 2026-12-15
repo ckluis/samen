@@ -54,8 +54,12 @@ PGHOST="${DRILL_PGHOST:-localhost}"
 PGPORT="${DRILL_PGPORT:-5432}"
 PGUSER="${USER}"
 
-BASE_DB="driftwood_pitr_drill_base"       # the "production" DB the incident happens on
-RESTORE_DB="driftwood_pitr_drill_restore" # the fresh DB we promote the branch into
+# A parallel checkout exports SAMEN_TEST_DB_SUFFIX (docs/ci.md): the drill databases take it too, so two checkouts
+# running this drill at once never create or drop each other's database. The evidence file records the base names.
+BASE_DB_NAME="driftwood_pitr_drill_base"       # the "production" DB the incident happens on
+RESTORE_DB_NAME="driftwood_pitr_drill_restore" # the fresh DB we promote the branch into
+BASE_DB="$BASE_DB_NAME${SAMEN_TEST_DB_SUFFIX:-}"
+RESTORE_DB="$RESTORE_DB_NAME${SAMEN_TEST_DB_SUFFIX:-}"
 DRILL_SUBJECT_ID="5c5f4d3e-0000-4000-8000-000000000d11"
 
 # Dataset scale (production-sized: thousands of loads/settlements across several tenants).
@@ -310,8 +314,8 @@ cat > "$EVIDENCE_JSON" <<EOF
   "timestamp_utc": "$TS",
   "postgres_version": "$PG_VER",
   "simulation_seam": "Neon branch-and-restore simulated with pg_dump (pre-contract snapshot) + psql restore into a fresh DB; real Neon drill registered as operator TODO in pitr-gameday.md",
-  "base_db": "$BASE_DB",
-  "restore_db": "$RESTORE_DB",
+  "base_db": "$BASE_DB_NAME",
+  "restore_db": "$RESTORE_DB_NAME",
   "dataset": {"tenants": $N_TENANTS, "carriers": $N_CARRIERS, "loads": $N_LOADS, "settlements": $N_SETTLE},
   "dataset_gen_ms": $GEN_MS,
   "dump_bytes": $DUMP_BYTES,
