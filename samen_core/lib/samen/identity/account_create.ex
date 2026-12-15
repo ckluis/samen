@@ -11,7 +11,7 @@ defmodule Samen.Identity.AccountCreate do
   An address that already has an account is refused (`{:error, :address_taken}`) and nothing is written.
 
   This module is for server commands only (`Samen.Identity.AccountCommand`, the generated `mix <app>.account.create`
-  and `mix <app>.demo.account` tasks and the release function). No controller, LiveView, API route, MCP tool or
+  and `mix <app>.demo.account` tasks). The generated release holds no account command. No controller, LiveView, API route, MCP tool or
   automation action calls it: `Samen.AccountCreateReachTest` scans those trees.
 
   `opts[:inject_failure_after]` and `opts[:after_precheck]` are TEST-ONLY (`:org | :credential | :user | :membership | :proof`): the transaction

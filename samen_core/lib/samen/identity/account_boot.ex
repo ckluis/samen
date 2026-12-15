@@ -7,17 +7,22 @@ defmodule Samen.Identity.AccountBoot do
   generated `Release.migrate`, which also load the app and start only the repo, so a command run beside a serving
   instance never takes its port, its single-instance lease or its queues.
 
-  `start!/2` loads the host app (its config and modules), starts the kernel's own application and the database
+  `start!/3` loads the host app (its config and modules), refuses where the server would refuse
+  (`Samen.Kms.assert_prod_adapter_ready!/2`: an unimplemented key-store adapter, or a key directory the check
+  rejects, in a production environment; a no-op elsewhere), starts the kernel's own application and the database
   drivers it depends on, and starts `repo` with a small pool. The host application itself is not started.
+  `opts[:env_reader]` (default `&Mix.env/0`) is the test seam of that check.
   """
 
   @apps [:samen_core, :ecto_sql, :postgrex, :ash_postgres]
   @pool_size 2
 
   @doc "Start what an account command needs. `:ok`, or it raises naming what failed."
-  @spec start!(atom(), module()) :: :ok
-  def start!(otp_app, repo) when is_atom(otp_app) and is_atom(repo) do
+  @spec start!(atom(), module(), keyword()) :: :ok
+  def start!(otp_app, repo, opts \\ []) when is_atom(otp_app) and is_atom(repo) do
     :ok = Application.ensure_loaded(otp_app) |> loaded!(otp_app)
+    # the refusal the server's boot makes, before anything is started or written
+    :ok = Samen.Kms.assert_prod_adapter_ready!(Keyword.get(opts, :env_reader, &Mix.env/0))
     for app <- @apps, do: {:ok, _} = Application.ensure_all_started(app)
 
     case repo.start_link(pool_size: @pool_size) do
@@ -27,7 +32,7 @@ defmodule Samen.Identity.AccountBoot do
     end
   end
 
-  @doc "The applications `start!/2` starts besides the repo (a test asserts the host application is not among them)."
+  @doc "The applications `start!/3` starts besides the repo (a test asserts the host application is not among them)."
   @spec applications() :: [atom()]
   def applications, do: @apps
 

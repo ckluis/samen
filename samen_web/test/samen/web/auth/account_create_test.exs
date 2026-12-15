@@ -384,6 +384,44 @@ defmodule Samen.Web.Auth.AccountCreateTest do
     end
   end
 
+  describe "account.password and the second factor (the administrator vouches for the address, as a completed reset does)" do
+    defp enroll_totp!(credential_id),
+      do: {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Op.Credential, repo: Samen.WebTest.Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
+
+    defp totp_on?(address) do
+      [c] =
+        Op.Credential
+        |> Ash.Query.filter(id == ^credential_for(address).id)
+        |> Ash.Query.ensure_selected([:id, :totp_enabled_at])
+        |> Ash.read!(authorize?: false)
+
+      not is_nil(c.totp_enabled_at)
+    end
+
+    test "an address that was not confirmed is confirmed and its second factor removed" do
+      address = email()
+      {:ok, _} = Samen.Identity.Register.register(%{org_name: "U Co", email: address, password: "an original long password", first_name: "U", last_name: "V"}, Map.take(mods(), [:org, :credential, :user, :membership, :auth_token, :repo]))
+      credential = credential_for(address)
+      assert is_nil(credential.verified_at)
+      enroll_totp!(credential.id)
+      assert totp_on?(address)
+
+      assert %{code: 0} = run(&AccountCommand.account_password/4, [address])
+
+      refute is_nil(credential_for(address).verified_at)
+      refute totp_on?(address)
+    end
+
+    test "a confirmed account keeps its second factor" do
+      address = email()
+      assert %{code: 0} = run(&AccountCommand.account_create/4, [address])
+      enroll_totp!(credential_for(address).id)
+
+      assert %{code: 0} = run(&AccountCommand.account_password/4, [address])
+      assert totp_on?(address)
+    end
+  end
+
   describe "the unique-violation backstop" do
     test "two creates for one address: the second answers :address_taken and nothing of it remains" do
       address = email()
@@ -419,7 +457,9 @@ defmodule Samen.Web.Auth.AccountCreateTest do
     for argv <- [[], ["--new-password"]] do
       r = run(&AccountCommand.demo_account/4, argv)
       assert r.code == 1
-      assert r.err == ["error: an account with the demo address exists and was not created by this command"]
+      assert r.err == [
+               "error: an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with `mix <app>.account.password demo@example.com`"
+             ]
       assert r.out == []
     end
 

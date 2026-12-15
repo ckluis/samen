@@ -7,10 +7,15 @@ defmodule Samen.AccountCreateReachTest do
     * the functions `Reset.change_password`, `Register.create_records`, `Register.existing_credential_id` and
       `Register.address_taken?`.
 
-  The scan reads the repository's source trees (never `deps`, `_build` or a generated app), strips doc heredocs,
-  comments and backticked text (a doc that names a module is not a call) and looks for the bare token, so every shape
-  is caught at once: a direct call, an alias (one line, several lines, grouped), a `&Mod.fun/n` capture, `apply/3`,
-  `defdelegate` and `import`. It is a tripwire: a module built at run time from pieces (`Module.concat/1`) is not seen.
+  The scan reads the repository's source trees (never `deps`, `_build` or a generated app). It strips only what is not
+  code: doc heredocs (`@moduledoc`, `@doc`, `@typedoc`, `@shortdoc`, with an optional `~S`/`~s`), comments (a `#` inside a
+  string literal is not a comment: `"\#{...}"` and `"a # b"` stay) and backticked text. Everything else is read as code,
+  including `~H` and every other heredoc. It then looks for the bare token, so every shape is caught at once: a direct
+  call, an alias (one line, several lines, grouped), a `&Mod.fun/n` capture, `apply/3`, `defdelegate` and `import`.
+
+  It is a tripwire, not a proof. Its blind spots: a name built at run time (`Module.concat/1`, an atom made from a
+  string, `String.to_existing_atom/1`), a `#` inside a sigil with a delimiter other than a quote (`~r/#/` is read as a
+  comment from there to the end of the line), and a call in a file outside the listed trees.
 
   Each shape has a positive control (planted in a temporary tree), each tree has one (a call planted there is found, and
   dropping the tree from the scanned list loses it), and a package that appears under the repository root without being
@@ -49,14 +54,50 @@ defmodule Samen.AccountCreateReachTest do
   }
 
   @doc false
-  # Doc heredocs (and every other heredoc), comments (not `#{`) and backticked text removed.
+  # Doc heredocs, comments and backticked text removed; everything else stays code.
   def code_only(src) do
     src
-    |> String.replace(~r/"""(?:.|\n)*?"""/, "")
-    |> String.replace(~r/'''(?:.|\n)*?'''/, "")
+    |> String.replace(~r/@(?:moduledoc|doc|typedoc|shortdoc)\s+~?[sS]?"""(?:.|\n)*?"""/, "")
     |> String.replace(~r/`[^`\n]*`/, "")
-    |> String.replace(~r/(?m)(?<!#)#(?!\{).*$/, "")
+    |> strip_comments()
   end
+
+  @doc false
+  # Remove `# ...` comments, but never inside a string literal, a heredoc or an interpolation.
+  def strip_comments(src), do: src |> scan([:code], []) |> Enum.reverse() |> IO.iodata_to_binary()
+
+  defp scan("", _modes, acc), do: acc
+
+  # heredoc: verbatim until the closing quotes
+  defp scan(<<"\"\"\"", rest::binary>>, [:heredoc | modes], acc), do: scan(rest, modes, ["\"\"\"" | acc])
+  defp scan(<<c::utf8, rest::binary>>, [:heredoc | _] = modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+
+  # string: escapes, the closing quote, interpolation
+  defp scan(<<"\\", c::utf8, rest::binary>>, [:str | _] = modes, acc), do: scan(rest, modes, [<<"\\", c::utf8>> | acc])
+  defp scan(<<"\"", rest::binary>>, [:str | modes], acc), do: scan(rest, modes, ["\"" | acc])
+  defp scan(<<"\#{", rest::binary>>, [:str | _] = modes, acc), do: scan(rest, [{:interp, 0} | modes], ["\#{" | acc])
+  defp scan(<<c::utf8, rest::binary>>, [:str | _] = modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+
+  # interpolation: code, with brace depth; a `#` here is kept
+  defp scan(<<"{", rest::binary>>, [{:interp, n} | modes], acc), do: scan(rest, [{:interp, n + 1} | modes], ["{" | acc])
+  defp scan(<<"}", rest::binary>>, [{:interp, 0} | modes], acc), do: scan(rest, modes, ["}" | acc])
+  defp scan(<<"}", rest::binary>>, [{:interp, n} | modes], acc), do: scan(rest, [{:interp, n - 1} | modes], ["}" | acc])
+
+  # code and interpolation: open a heredoc or a string
+  defp scan(<<"\"\"\"", rest::binary>>, modes, acc), do: scan(rest, [:heredoc | modes], ["\"\"\"" | acc])
+  defp scan(<<"\"", rest::binary>>, modes, acc), do: scan(rest, [:str | modes], ["\"" | acc])
+  defp scan(<<"?#", rest::binary>>, modes, acc), do: scan(rest, modes, ["?#" | acc])
+
+  defp scan(<<"#", rest::binary>>, [:code | _] = modes, acc) do
+    # a comment runs to the end of the line (the newline stays)
+    case String.split(rest, "\n", parts: 2) do
+      [_comment] -> acc
+      [_comment, tail] -> scan(tail, modes, ["\n" | acc])
+    end
+  end
+
+  defp scan(<<c::utf8, rest::binary>>, modes, acc), do: scan(rest, modes, [<<c::utf8>> | acc])
+  defp scan(<<c, rest::binary>>, modes, acc), do: scan(rest, modes, [<<c>> | acc])
 
   @doc false
   # [{relative file, name}] for every use of a name outside its allow-list
@@ -100,7 +141,11 @@ defmodule Samen.AccountCreateReachTest do
     "create_records call" => "Samen.Identity.Register.create_records(m, a, b, h, s, nil)",
     "create_records capture" => "f = &Register.create_records/6",
     "existing_credential_id call" => "Register.existing_credential_id(m, bidx)",
-    "address_taken? call" => "Register.address_taken?(reason)"
+    "address_taken? call" => "Register.address_taken?(reason)",
+    "inside ~H" => "def render(assigns) do\n  ~H\"\"\"\n  <p>{Samen.Identity.AccountCreate.credential_id(a, b)}</p>\n  \"\"\"\nend",
+    "after a # inside a string" => ~S|x = "a # b"; Samen.Identity.AccountCreate.create(a, b)|,
+    "inside an interpolation" => ~S|x = "#{Samen.Identity.AccountCommand.demo_email()}"|,
+    "after a string holding a quote and a #" => ~S|y = "say \"# hi\""; Samen.Identity.Reset.change_password(m, i, p)|
   }
 
   defp plant(dir, tree, name, body) do
@@ -129,7 +174,7 @@ defmodule Samen.AccountCreateReachTest do
     end)
   end
 
-  test "control: a doc heredoc, a comment and backticked text are not calls" do
+  test "control: a doc heredoc (with ~S too), a comment and backticked text are not calls; a trailing comment is cut" do
     with_tmp(fn dir ->
       plant(dir, "samen_web/lib", "docs.ex", """
       defmodule Docs do
@@ -138,7 +183,10 @@ defmodule Samen.AccountCreateReachTest do
         \"\"\"
         # AccountCommand.demo_account and Register.create_records
         @doc "see `AccountCreate` and `Register.address_taken?`"
-        def x, do: 1
+        @doc ~S\"\"\"
+        AccountCreate.create(a, b) in a sigil doc
+        \"\"\"
+        def x, do: 1 # AccountCreate.create(a, b)
       end
       """)
 

@@ -11,33 +11,91 @@ defmodule Samen.Identity.AccountBootTest do
 
   alias Samen.Identity.AccountBoot
 
-  @templates Path.expand("../priv/templates", __DIR__)
-  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex)
-
   defp code_only(src) do
     src
     |> String.replace(~r/"""(?:.|\n)*?"""/, "")
     |> String.replace(~r/(?m)(?<!#)#(?!\{).*$/, "")
   end
 
-  test "every account task boots through AccountBoot and starts neither the application nor the endpoint" do
-    for task <- @tasks do
-      src = File.read!(Path.join(@templates, task))
-      code = code_only(src)
+  @templates Path.expand("../priv/templates", __DIR__)
+  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex)
 
-      assert code =~ "Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)", "#{task} does not use AccountBoot"
-      assert code =~ ~s|Mix.Task.run("app.config")|
-      refute code =~ "app.start", "#{task} starts the application"
-      refute code =~ "SeedBoot", "#{task} boots through the seed boot (the whole tree)"
-      refute code =~ "ensure_all_started(:<%= otp_app %>)", "#{task} starts the application"
-      refute code =~ "Endpoint", "#{task} names the endpoint"
-    end
+  # What makes a task start more than the repo and key store (or fail to use AccountBoot), read as code.
+  defp findings(src) do
+    code = code_only(src)
+
+    [
+      {not (code =~ "Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)"), "does not use AccountBoot"},
+      {not (code =~ ~s|Mix.Task.run("app.config")|), "does not load the config"},
+      {code =~ "app.start", "starts the application"},
+      {code =~ "SeedBoot", "boots through the seed boot (the whole tree)"},
+      {code =~ "ensure_all_started(:<%= otp_app %>)", "starts the application"},
+      {code =~ "Endpoint", "names the endpoint"}
+    ]
+    |> Enum.filter(&elem(&1, 0))
+    |> Enum.map(&elem(&1, 1))
   end
 
-  test "control: the detector sees a task that starts the application" do
-    for bad <- [~s|Mix.Task.run("app.start")|, "Samen.SeedBoot.start!(:a, AWeb.Endpoint)", "Application.ensure_all_started(:<%= otp_app %>)"] do
-      code = code_only(bad)
-      assert code =~ "app.start" or code =~ "SeedBoot" or code =~ "ensure_all_started(:<%= otp_app %>)"
+  test "every account task boots through AccountBoot and starts neither the application nor the endpoint" do
+    for task <- @tasks, do: assert(findings(File.read!(Path.join(@templates, task))) == [], task)
+  end
+
+  test "control: the same detector finds a task that starts the application, one that boots through the seed boot, one that names the endpoint" do
+    good = File.read!(Path.join(@templates, "account_password_task_ex.eex"))
+
+    bad_app = String.replace(good, ~s|Mix.Task.run("app.config")|, ~s|Mix.Task.run("app.start")|)
+    assert "starts the application" in findings(bad_app)
+    assert "does not load the config" in findings(bad_app)
+
+    bad_seed = String.replace(good, "Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)", "Samen.SeedBoot.start!(:<%= otp_app %>, X.Endpoint)")
+    found = findings(bad_seed)
+    assert "does not use AccountBoot" in found
+    assert "boots through the seed boot (the whole tree)" in found
+    assert "names the endpoint" in found
+
+    # and a mention in the docs is not a finding
+    assert findings(good <> "\n# app.start SeedBoot Endpoint\n") == []
+  end
+
+  describe "the command refuses where the server would refuse (Samen.Kms.assert_prod_adapter_ready!/2)" do
+    setup do
+      adapter = Application.get_env(:samen_core, :kms_adapter)
+      dir = Application.get_env(:samen_core, :kms_key_dir)
+
+      on_exit(fn ->
+        if adapter, do: Application.put_env(:samen_core, :kms_adapter, adapter), else: Application.delete_env(:samen_core, :kms_adapter)
+        Application.put_env(:samen_core, :kms_key_dir, dir)
+      end)
+
+      :ok
+    end
+
+    test "a production environment with an unimplemented key-store adapter: the command refuses, naming it" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+
+      error =
+        assert_raise RuntimeError, fn ->
+          ExUnit.CaptureLog.capture_log(fn -> AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :prod end) end)
+        end
+
+      assert error.message =~ "UNIMPLEMENTED SKELETON"
+    end
+
+    test "a production environment with a key directory the check refuses (a temporary path): the command refuses" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
+      Application.put_env(:samen_core, :kms_key_dir, Path.join(System.tmp_dir!(), "account_boot_refused_#{System.unique_integer([:positive])}"))
+
+      error =
+        assert_raise RuntimeError, fn ->
+          ExUnit.CaptureLog.capture_log(fn -> AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :prod end) end)
+        end
+
+      assert error.message =~ ~r/temporary|SAMEN_KMS_KEY_DIR/i
+    end
+
+    test "control: outside production the same adapters are not refused" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :test end)
     end
   end
 

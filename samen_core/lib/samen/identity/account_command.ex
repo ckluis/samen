@@ -152,7 +152,10 @@ defmodule Samen.Identity.AccountCommand do
   defp demo_for(id, parsed, mods, io, _opts, prod?) do
     cond do
       not AccountCreate.server_created?(id, mods) ->
-        refuse(io, "an account with the demo address exists and was not created by this command")
+        refuse(
+          io,
+          "an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with `mix <app>.account.password demo@example.com`"
+        )
 
       parsed[:new_password] ->
         password = AccountCreate.generate_password()

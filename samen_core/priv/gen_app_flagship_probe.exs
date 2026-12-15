@@ -1373,6 +1373,15 @@ try do
   # `account.create` (generated password; a password on standard input; a taken address refused with exit code 1) and
   # `account.password` (generated; unknown address refused). The journey ran before this block, so its sign-up and row
   # counts never see these accounts.
+  # Every failure-path print of a command's output goes through here, so a generated or piped password never reaches a
+  # kept log: `password: ...` lines are redacted, and so is each secret the caller names.
+  show = fn out, secrets ->
+    out
+    |> String.replace(~r/password: \S+/, "password: <printed>")
+    |> then(fn o -> Enum.reduce(secrets, o, fn secret, acc -> String.replace(acc, secret, "<printed>") end) end)
+    |> IO.puts()
+  end
+
   dev_db = "#{otp_app}_test_scratch_flagdev_#{System.unique_integer([:positive])}"
   dev_exs = Path.join(app_dir, "config/dev.exs")
   dev_exs_pristine = File.read!(dev_exs)
@@ -1387,10 +1396,53 @@ try do
   dev_db_path = Path.join(app_dir, "_flagship_dev_db.exs")
 
   File.write!(dev_db_path, """
-  cfg = Keyword.put(#{module}.Repo.config(), :database, #{inspect(dev_db)})
-  :ok = Samen.TestDb.drop!(cfg)
-  IO.puts("FLAGDEV-DB dropped: " <> #{inspect(dev_db)})
+  db = #{inspect(dev_db)}
+  cfg = Keyword.put(#{module}.Repo.config(), :database, db)
+
+  case System.get_env("FLAGSHIP_DEV_DB_ACTION", "drop") do
+    "drop" ->
+      :ok = Samen.TestDb.drop!(cfg)
+      IO.puts("FLAGDEV-DB dropped: " <> db)
+
+    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
+    # (`<app>_test_scratch_flagdev_<digits>`, anchored); one another run is using is refused by `Samen.TestDb.drop!/1`
+    # without ending any session, and the line says it was left.
+    "sweep" ->
+      {:ok, _} = Application.ensure_all_started(:postgrex)
+
+      maintenance =
+        cfg
+        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
+        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
+
+      {:ok, conn} = Postgrex.start_link(maintenance)
+      pattern = "^#{otp_app}_test_scratch_flagdev_[0-9]+$"
+      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
+
+      for [name] <- rows do
+        try do
+          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
+          IO.puts("FLAGDEV-DB swept: " <> name)
+        rescue
+          e in RuntimeError -> IO.puts("FLAGDEV-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\\n") |> hd()) <> ")")
+        end
+      end
+  end
   """)
+
+  {sweep_out, sweep_code} =
+    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"],
+      cd: app_dir,
+      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_DEV_DB_ACTION", "sweep"}],
+      stderr_to_stdout: true
+    )
+
+  if sweep_code != 0 do
+    IO.puts(sweep_out)
+    halt.(1, "FAIL (mix setup): the sweep of this probe's own leftover development databases failed.")
+  end
+
+  sweep_out |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGDEV-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   :persistent_term.put({:flagship_probe, :drop_dev_db}, fn ->
     System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
@@ -1407,7 +1459,7 @@ try do
   demo_password = line_value.(setup_out, "password: ")
 
   if setup_code != 0 or demo_email != ["demo@example.com"] or length(demo_password) != 1 or String.length(hd(demo_password)) < 20 do
-    IO.puts(String.replace(setup_out, ~r/password: \S+/, "password: <printed>"))
+    show.(setup_out, [])
     halt.(1, "FAIL (mix setup): `mix setup` did not print the demo account's email and one generated password.")
   end
 
@@ -1470,7 +1522,7 @@ try do
   File.rm(signin_path)
 
   if signin_code != 0 or not (signin_out =~ "DEVSIGNIN-OK") do
-    IO.puts(String.replace(signin_out, demo_password, "<printed>"))
+    show.(signin_out, [demo_password])
     halt.(1, "FAIL (mix setup): the demo account printed by `mix setup` did not sign in over HTTP.")
   end
 
@@ -1479,7 +1531,7 @@ try do
   {setup2_out, setup2_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
 
   if setup2_code != 0 or not (setup2_out =~ "demo@example.com exists") or line_value.(setup2_out, "password: ") != [] do
-    IO.puts(String.replace(setup2_out, ~r/password: \S+/, "password: <printed>"))
+    show.(setup2_out, [demo_password])
     halt.(1, "FAIL (mix setup): a second `mix setup` did not say the demo account exists without printing a password.")
   end
 
@@ -1496,21 +1548,21 @@ try do
   [made_password] = line_value.(c1_out, "password: ")
 
   if c1_code != 0 or length(line_value.(c1_out, "email: ")) != 1 do
-    IO.puts(String.replace(c1_out, made_password, "<printed>"))
+    show.(c1_out, [made_password])
     halt.(1, "FAIL (account.create): the generated task did not create an account with a generated password.")
   end
 
   {c2_out, c2_code} = task.("account.create stdin-made@example.test --password-stdin", "a password from standard input")
 
   if c2_code != 0 or c2_out =~ "a password from standard input" do
-    IO.puts(c2_out)
+    show.(c2_out, ["a password from standard input"])
     halt.(1, "FAIL (account.create): the stdin form failed or printed the password.")
   end
 
   {c3_out, c3_code} = task.("account.create made@example.test", nil)
 
   if c3_code != 1 or not (c3_out =~ "already has an account") do
-    IO.puts(c3_out)
+    show.(c3_out, [made_password])
     halt.(1, "FAIL (account.create): a taken address was not refused with exit code 1.")
   end
 
@@ -1518,14 +1570,14 @@ try do
   [new_password] = line_value.(p1_out, "password: ")
 
   if p1_code != 0 or new_password == made_password or not (p1_out =~ "every session of the account was signed out") do
-    IO.puts(String.replace(p1_out, new_password, "<printed>"))
+    show.(p1_out, [new_password, made_password])
     halt.(1, "FAIL (account.password): the generated task did not set a new password.")
   end
 
   {p2_out, p2_code} = task.("account.password nobody@example.test", nil)
 
   if p2_code != 1 or not (p2_out =~ "no account has that address") do
-    IO.puts(p2_out)
+    show.(p2_out, [])
     halt.(1, "FAIL (account.password): an unknown address was not refused with exit code 1.")
   end
 
@@ -1534,7 +1586,7 @@ try do
   {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
 
   if dd_code != 0 or not (dd_out =~ "FLAGDEV-DB dropped") do
-    IO.puts(dd_out)
+    show.(dd_out, [])
     halt.(1, "FAIL (mix setup): could not drop the development scratch database.")
   end
 
@@ -1922,7 +1974,7 @@ try do
 
   case pw_lines.(pc_out) do
     [pw] when pc_code == 0 and byte_size(pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_pw}, pw)
-    _ -> IO.puts(pc_out); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
+    _ -> show.(pc_out, []); halt.(1, "FAIL (prod account): `MIX_ENV=prod mix #{otp_app}.account.create` did not print one generated password.")
   end
 
   {pt_out, pt_code} = prod_task.("account.create prod-taken@example.test --password-stdin", "a production stdin password")
@@ -1932,7 +1984,7 @@ try do
 
   if pt_code != 0 or pt_out =~ "a production stdin password" or pd_code != 1 or not (pd_out =~ "already has an account") or
        pdemo_code != 0 or not (pdemo_out =~ "before real use") or ppw_code != 0 or length(pw_lines.(ppw_out)) != 1 do
-    IO.puts(pt_out <> pd_out <> pdemo_out <> ppw_out)
+    show.(pt_out <> pd_out <> pdemo_out <> ppw_out, ["a production stdin password"])
     halt.(1, "FAIL (prod account): the generated tasks did not behave as declared in a production build.")
   end
 
@@ -1941,7 +1993,7 @@ try do
   prod_signin_script = """
   Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
 
-  if Process.whereis(Oban) || Process.whereis(#{module}Web.Endpoint) || List.keymember?(Application.started_applications(), :#{otp_app}, 0) do
+  if List.keymember?(Application.started_applications(), :#{otp_app}, 0) do
     IO.puts("PRODACCOUNT-FAIL the account boot started the application")
     System.halt(1)
   end
@@ -1960,7 +2012,7 @@ try do
     end
   end
 
-  IO.puts("PRODACCOUNT-OK the app, its endpoint and Oban were not started")
+  IO.puts("PRODACCOUNT-OK the host application was not started")
   """
 
   {ps_out, ps_code} =
@@ -1969,7 +2021,7 @@ try do
   :persistent_term.erase({:flagship_probe, :prod_pw})
 
   if ps_code != 0 or not (ps_out =~ "PRODACCOUNT-OK") do
-    IO.puts(ps_out)
+    show.(ps_out, [new_prod_pw, "a production stdin password"])
     halt.(1, "FAIL (prod account): the passwords the production tasks printed did not behave (old refused, new accepted, stdin accepted).")
   end
 

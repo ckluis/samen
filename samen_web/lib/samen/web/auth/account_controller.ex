@@ -206,7 +206,9 @@ defmodule Samen.Web.Auth.AccountController do
   limit (3/15min per `email_bidx`) HERE, then mints+dispatches the reset token
   via `Reset.request/2`. ALWAYS redirects to `?requested=1` — the uniform
   no-oracle outcome whether or not the account exists (the email is never
-  echoed to the URL).
+  echoed to the URL). With the deployment declared mail-less
+  (`config :samen_core, :mail_declared_none, true`) it mints and sends nothing
+  and redirects to the plain reset page, which says so.
   """
   def request_reset(conn, %{"reset" => %{"email" => email}}) do
     path = reset_path(conn)

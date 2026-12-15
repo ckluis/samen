@@ -395,8 +395,8 @@ defmodule Samen.Gen.DocCommands do
     if failures == [], do: :ok, else: {:error, failures}
   end
 
-  # `{:code, text}`: the text must stand in the source as code (a full-line comment or a trailing comment never counts),
-  # so a mention of a command cannot stand in for the probe running it.
+  # `{:code, text}`: the text must stand in the source outside comments (a full-line comment or a trailing comment
+  # does not count).
   defp evidence_present?(source, {:code, text}) do
     source
     |> String.split("\n")

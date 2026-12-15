@@ -137,10 +137,9 @@ password signs every session of the account out; a page that is open stays conne
 it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
 its password (`--new-password`) before real use.
 
-The generated release (`<%= module %>.Release`) holds the migration only. The scaffold's key store in a release is the
-AWS skeleton below, which refuses every vault operation until a real KMS is wired, and an account's name and address
-are vaulted, so a release cannot make accounts until then; the mix tasks above were run against the file-backed key
-directory of a production build.
+The release holds no account command. Make accounts with the mix tasks from the app's checkout, with the same production variables and the same key directory the server uses. The tasks read `config/runtime.exs`: on a `--deploy` app they need the key store of Operator TODO 1 below in place first.
+
+On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
 
 ## Verify fail-closed (before you trust the deploy)
 
