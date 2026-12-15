@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
 # MUST_FAIL: a token of such a person is refused at accept and nothing reactivates
 diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
-index 5574b624..5af91ef9 100644
+index 19af590d..0613227d 100644
 --- a/samen_core/lib/samen/identity/invite.ex
 +++ b/samen_core/lib/samen/identity/invite.ex
-@@ -670,7 +670,7 @@ defmodule Samen.Identity.Invite do
+@@ -669,7 +669,7 @@ defmodule Samen.Identity.Invite do
+ 
    # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
    defp not_suspended(mods, invitation, credential) do
-     case user_state(mods, credential.id, invitation.org_id) do
--      :suspended -> {:error, :suspended_member}
-+      :suspended -> :ok
-       _held_or_none -> :ok
-     end
+-    if user_state(mods, credential.id, invitation.org_id) == :suspended, do: {:error, :suspended_member}, else: :ok
++    if user_state(mods, credential.id, invitation.org_id) == :never_suspended, do: {:error, :suspended_member}, else: :ok
    end
+ 
+   defp join(mods, invitation, credential) do

@@ -669,10 +669,7 @@ defmodule Samen.Identity.Invite do
 
   # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
   defp not_suspended(mods, invitation, credential) do
-    case user_state(mods, credential.id, invitation.org_id) do
-      :suspended -> {:error, :suspended_member}
-      _held_or_none -> :ok
-    end
+    if user_state(mods, credential.id, invitation.org_id) == :suspended, do: {:error, :suspended_member}, else: :ok
   end
 
   defp join(mods, invitation, credential) do
