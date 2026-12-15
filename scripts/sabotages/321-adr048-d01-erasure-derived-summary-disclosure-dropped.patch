@@ -24,10 +24,10 @@
 # TEST_FILES: test/ai/agent_fold_source_test.exs
 # MUST_FAIL: D-01 DISCLOSURE: a STEP 0 read of {:error, :shredded}
 diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
-index 5154d35..c77c46e 100644
+index 1c8e35e..e51ed66 100644
 --- a/samen_core/lib/samen/erasure.ex
 +++ b/samen_core/lib/samen/erasure.ex
-@@ -909,14 +909,14 @@ defmodule Samen.Erasure do
+@@ -929,7 +929,7 @@ defmodule Samen.Erasure do
    defp acknowledged_detail(_), do: ""
  
    defp derived_summary_invalidation(:performed), do: "performed"
@@ -35,7 +35,8 @@ index 5154d35..c77c46e 100644
 +  defp derived_summary_invalidation(:shredded), do: "performed"
    defp derived_summary_invalidation(:lost_acknowledged), do: "unavailable"
    defp derived_summary_invalidation(:absent), do: "not_applicable"
-   # the pseudonym was keyed off the lost key: the fold-index rows cannot be matched, and the report says so
+   # withdrawn for the key that exists now; the rows of the key recorded lost could not be matched
+@@ -938,7 +938,7 @@ defmodule Samen.Erasure do
    defp derived_summary_invalidation(:key_lost), do: "unavailable"
  
    defp derived_summary_reason(:performed), do: nil

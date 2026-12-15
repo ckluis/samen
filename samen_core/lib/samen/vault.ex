@@ -131,16 +131,16 @@ defmodule Samen.Vault do
     locate = Keyword.get(opts, :locate, [])
 
     case Kms.adapter().attest(subject_id) do
-      {:ok, %{state: :active}} -> active_key(subject_id, repo, locate)
+      {:ok, %{state: :active}} -> :ok
       {:ok, %{state: :shredded}} -> {:error, :shredded}
       {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
       {:error, reason} = error -> refuse(error, reason, locate)
     end
   end
 
-  # The store holds a key. A subject whose vault holds only sealed rows was erased: a key file that came back (a restored
-  # backup) does not take new data, exactly as a tombstoned subject takes none.
-  defp active_key(subject_id, repo, locate) do
+  # A subject whose vault holds only sealed rows was erased: a key file that came back (a restored backup) takes no new
+  # data, exactly as a tombstoned subject takes none. Asked by the writers after the key store has answered with a key.
+  defp not_sealed(subject_id, repo, locate) do
     case read_vault_state(subject_id, repo) do
       {:ok, :erased} -> {:error, :shredded}
       {:ok, _state} -> :ok
@@ -196,6 +196,7 @@ defmodule Samen.Vault do
           {:ok, String.t()} | {:error, term}
   def store_field(subject_id, vault_name, field_name, plaintext, repo, opts \\ []) do
     with :ok <- ensure_subject_key(subject_id, repo, opts),
+         :ok <- not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])),
          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
       token = generate_token()
       ciphertext = Crypto.encrypt(dek, plaintext)
@@ -224,6 +225,7 @@ defmodule Samen.Vault do
           {:ok, %{atom() => String.t()}} | {:error, term}
   def store_fields(subject_id, vault_name, fields, repo, opts \\ []) do
     with :ok <- ensure_subject_key(subject_id, repo, opts),
+         :ok <- not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])),
          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
       tokens =
         Map.new(fields, fn {field_name, plaintext} ->

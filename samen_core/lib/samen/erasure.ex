@@ -411,7 +411,7 @@ defmodule Samen.Erasure do
 
   # How many of the subject's rows are recorded `key_lost` (before any seal of this call).
   defp key_lost_rows(subject_id, r) do
-    r.aggregate(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost"), :count)
+    r.one(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost", select: count(v.token)))
   end
 
   # The pseudonym the withdrawal arms ran under belongs to the key that exists now; index rows keyed by the pseudonym of

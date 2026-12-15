@@ -5,15 +5,15 @@
 # TEST_FILES: test/account_boot_test.exs
 # MUST_FAIL: every account task boots through AccountBoot
 diff --git a/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex b/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
-index cbe17bed..212908c6 100644
+index a23f6f0..0d56793 100644
 --- a/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
 +++ b/samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
-@@ -19,7 +19,7 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.AcceptLostKeys do
+@@ -21,7 +21,7 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.AcceptLostKeys do
    def run(args) do
      # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
      Mix.Task.run("app.config")
 -    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
 +    Mix.Task.run("app.start")
  
-     case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo) do
+     case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
        0 -> :ok

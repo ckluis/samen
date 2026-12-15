@@ -201,6 +201,43 @@ defmodule Samen.KmsReconcileTest do
       assert lost in Reconcile.report(@repo).lost
     end
 
+    test "accept records nothing on a store that says it is unhealthy even when its attest answers :absent",
+         %{dir: dir} do
+      defmodule UnhealthyAbsentKms2 do
+        @moduledoc false
+        defdelegate generate_subject_key(s), to: Samen.Kms.FileBacked
+        defdelegate unwrap(s), to: Samen.Kms.FileBacked
+        defdelegate shred(s), to: Samen.Kms.FileBacked
+        defdelegate key_material_present?(s), to: Samen.Kms.FileBacked
+        defdelegate pseudonym(a, b), to: Samen.Kms.FileBacked
+
+        def attest(s),
+          do:
+            {:ok,
+             %{
+               subject_id: s,
+               state: :absent,
+               destroyed_at: nil,
+               attestation_id: nil,
+               km_version: nil,
+               checked_at: DateTime.utc_now()
+             }}
+
+        def store_status, do: {:error, :directory_replaced}
+      end
+
+      s = lost_subject(dir)
+      before = rows(s)
+      Application.put_env(:samen_core, :kms_adapter, UnhealthyAbsentKms2)
+
+      # the count the store's own answers would give: one subject the store claims has no key
+      assert {:error, {:store_not_healthy, :directory_replaced}} =
+               Reconcile.accept_lost_keys!(@repo, 1, Reconcile.digest([s]))
+
+      assert rows(s) == before
+      assert audits() == []
+    end
+
     test "reads the subjects in keyset pages and stops at the bound, saying that more exist", %{
       dir: dir
     } do
@@ -423,6 +460,7 @@ defmodule Samen.KmsReconcileTest do
       assert text =~ s
       refute text =~ "example.test"
       assert text =~ "set #{report.lost_digest}"
+
       # a key present for a subject recorded lost may be the original or one made for new data: the report says no more
       assert text =~ "it may be the original or one made for new data"
       refute text =~ ~r/restored|reverted/i
@@ -1196,6 +1234,36 @@ defmodule Samen.KmsReconcileTest do
       assert log =~ "#{n} subject keys recorded lost"
       refute log =~ s
       assert length(Regex.scan(~r/recorded lost/, log)) == 1
+    end
+
+    defmodule BlockedCountReader do
+      @moduledoc false
+      def recorded_lost_count(_repo, opts) do
+        send(
+          Application.fetch_env!(:samen_core, :recorded_lost_test_pid),
+          {:read_by, self(), opts}
+        )
+
+        receive do
+          :release -> 5
+        end
+      end
+    end
+
+    @tag timeout: 5_000
+    test "the start-up check does not wait for the count: it returns while the read is blocked and nothing is cached yet" do
+      use_reader(0)
+      Application.put_env(:samen_core, :recorded_lost_reader, BlockedCountReader)
+
+      assert {:ok, _} = Status.checked({:ok, self()}, @repo, true)
+      assert_receive {:read_by, reader, _opts}
+      refute reader == self()
+      # the read has not answered: the boot did not wait for it
+      assert Samen.Kms.RecordedLost.read(@repo) == :not_read
+
+      send(reader, :release)
+      Samen.Kms.RecordedLost.await_idle()
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 5}
     end
 
     test "the count is of subjects, not rows", %{dir: dir} do
