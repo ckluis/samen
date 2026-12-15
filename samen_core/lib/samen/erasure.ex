@@ -378,7 +378,11 @@ defmodule Samen.Erasure do
       # The store says it has no key for a subject whose vault holds live rows: the key is missing, not never made.
       # Recording this as an erasure would seal data nothing can ever decrypt as if it had been destroyed on purpose.
       {:ok, nil, :absent} ->
-        refuse_missing_key(subject_id, r)
+        # no live row: a plaintext-only subject (`:absent`), or one whose rows were recorded `key_lost` (or whose
+        # earlier erasure completed as `key_lost`): the key is gone for good, the erasure completes and says so
+        with {:ok, nil, :absent} <- refuse_missing_key(subject_id, r) do
+          {:ok, nil, absent_disposition(subject_id, r)}
+        end
 
       {:ok, nil, :shredded} ->
         recover_reference(subject_id, r, acknowledge?)
@@ -389,12 +393,10 @@ defmodule Samen.Erasure do
   end
 
   # `{:ok, nil, :absent}` for a subject with no live vault row (a plaintext-only subject: the erasure is honoured and
-  # attested as "absent"); `{:ok, nil, :key_lost}` when the subject's rows were recorded `key_lost` (or an earlier erasure
-  # completed as `key_lost`): the key is gone for good, the erasure completes and says so;
-  # `{:error, {:kms_key_missing, live_rows}}` otherwise, before anything is recorded or destroyed.
+  # attested as "absent"); `{:error, {:kms_key_missing, live_rows}}` otherwise, before anything is recorded or destroyed.
   defp refuse_missing_key(subject_id, r) do
     case live_rows(subject_id, r) do
-      {:ok, 0} -> {:ok, nil, absent_disposition(subject_id, r)}
+      {:ok, 0} -> {:ok, nil, :absent}
       {:ok, rows} -> {:error, {:kms_key_missing, rows}}
       {:error, _} = unreadable -> unreadable
     end
