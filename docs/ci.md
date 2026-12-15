@@ -665,8 +665,9 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
   only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
   rate). Per-item costs live in `_ci/timings.json` on the machine that ran the replay.
 - Mutation shards are sized by count (`modulo`), not by cost.
-- Only samen_core's scratch databases got the lane suffix; the PITR drill databases of demo/driftwood
-  (`samen_pitr_drill*`) are not touched by any sabotage today.
+- The PITR drill databases of demo and driftwood (`samen_pitr_drill_*`, `driftwood_pitr_drill_*`) take
+  `SAMEN_TEST_DB_SUFFIX` like the test databases, so two checkouts can run a drill at the same time; the drill's
+  evidence file records the base names.
 - `reanchor` needs the patch's pre-image blob in the object database and does not handle
   create/delete/rename patches.
 - Branch protection (require `ci-pr`) is the operator's call.
