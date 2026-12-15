@@ -77,7 +77,7 @@ defmodule Samen.Identity.AccountCommand do
   """
   @spec env((-> atom())) :: atom()
   def env(reader) do
-    if Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0), do: reader.(), else: :prod
+    if Code.ensure_loaded?(Mix), do: reader.(), else: :prod
   rescue
     _ -> :prod
   end
