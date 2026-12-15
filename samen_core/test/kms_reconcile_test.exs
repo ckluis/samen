@@ -119,8 +119,11 @@ defmodule Samen.KmsReconcileTest do
       only_plain = subj()
       erased = live_subject()
       assert {:ok, _} = Erasure.shred(erased)
+      # sorts after every other subject: the scan's last element is a live subject it skips
+      last = "zzz-live-#{System.unique_integer([:positive])}"
+      {:ok, _} = Vault.store_field(last, :pii_email, :emails, "z@example.test", @repo)
 
-      assert %{store: :ok, lost: ids} = Reconcile.report(@repo)
+      assert %{store: :ok, lost: ids, truncated?: false} = Reconcile.report(@repo)
       assert lost in ids
       refute live in ids
       refute only_plain in ids
@@ -145,6 +148,7 @@ defmodule Samen.KmsReconcileTest do
       report = Reconcile.report(@repo)
       assert report.store == {:error, :master_wrong_size}
       assert report.lost == []
+      refute report.truncated?
     end
 
     test "a store that says it is unhealthy lists nothing as lost even when its attest answers :absent",
@@ -199,6 +203,12 @@ defmodule Samen.KmsReconcileTest do
       assert Enum.all?(subjects, &(&1 in all.lost))
       refute all.truncated?
       assert all.lost == Enum.sort(all.lost)
+      assert all.lost == Enum.uniq(all.lost)
+
+      # exactly as many as the bound is not "more exist"
+      exact = Reconcile.report(@repo, page_size: 2, max: length(all.lost))
+      assert exact.lost == all.lost
+      refute exact.truncated?
 
       capped = Reconcile.report(@repo, page_size: 2, max: 3)
       assert length(capped.lost) == 3
@@ -456,6 +466,89 @@ defmodule Samen.KmsReconcileTest do
     end
   end
 
+  describe "the other classes are read in pages, once each, and bounded" do
+    defp resurrected_lost(dir) do
+      s = lost_subject(dir)
+      {:ok, _} = Reconcile.accept_lost_keys!(@repo, length(Reconcile.report(@repo).lost))
+      {:ok, _} = FileBacked.generate_subject_key(s)
+      s
+    end
+
+    test "recorded lost with the key present again: every subject once, not a live one, truncated at the bound",
+         %{dir: dir} do
+      live = live_subject()
+      subjects = for _ <- 1..4, do: resurrected_lost(dir)
+
+      report = Reconcile.report(@repo, page_size: 2)
+      assert Enum.sort(report.recorded_lost_key_present) == Enum.sort(subjects)
+      refute live in report.recorded_lost_key_present
+      refute report.truncated?
+
+      capped = Reconcile.report(@repo, page_size: 2, max: 1)
+      assert length(capped.recorded_lost_key_present) == 1
+      assert capped.truncated?
+    end
+
+    test "erased with the key back: every subject once even after two erasures, not a key_lost erasure whose key came back, truncated at the bound",
+         %{dir: dir} do
+      subjects =
+        for _ <- 1..3 do
+          s = live_subject()
+          backup = File.read!(dek(dir, s))
+          assert {:ok, _} = Erasure.shred(s)
+          # a second report ("already_shredded") for the same subject
+          assert {:ok, _} = Erasure.shred(s)
+          File.write!(dek(dir, s), backup)
+          File.rm!(tomb(dir, s))
+          s
+        end
+
+      # an erasure that completed as key_lost, whose key then came back, is not a shredded erasure
+      lost = record_lost(dir)
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(lost)
+      assert {:ok, _} = FileBacked.generate_subject_key(lost)
+
+      report = Reconcile.report(@repo, page_size: 2)
+      assert Enum.sort(report.reshred) == Enum.sort(subjects)
+      refute lost in report.reshred
+      refute report.truncated?
+
+      capped = Reconcile.report(@repo, page_size: 2, max: 1)
+      assert length(capped.reshred) == 1
+      assert capped.truncated?
+    end
+  end
+
+  describe "the commands name their usage, and a run needs its audit event" do
+    test "a refusal for a missing or malformed argument prints the usage of that command" do
+      for {task, argv, usage} <- [
+            {:accept_lost_keys, [], "usage: kms.accept_lost_keys --count N"},
+            {:reshred, ["--count", "x"], "usage: kms.reshred --count N"},
+            {:report, ["extra"], "usage: kms.report"}
+          ] do
+        {io, lines} = io()
+        assert Reconcile.command(task, argv, io) == 1
+        err = for {:err, line} <- lines.(), do: line
+        assert usage in err
+        refute Enum.any?(err, &(&1 =~ "usage: kms.report --count"))
+      end
+    end
+
+    test "when the audit event cannot be written nothing is recorded", %{dir: dir} do
+      s = lost_subject(dir)
+      before = rows(s)
+      n = length(Reconcile.report(@repo).lost)
+      @repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_hidden")
+
+      assert {:error, {:audit_failed, _}} = Reconcile.accept_lost_keys!(@repo, n)
+      @repo.query!("ALTER TABLE aud_chain_hidden RENAME TO aud_chain")
+      assert rows(s) == before
+
+      # control: with the chain back the same call records
+      assert {:ok, %{count: ^n}} = Reconcile.accept_lost_keys!(@repo, n)
+    end
+  end
+
   describe "an erasure of a subject whose rows are key_lost" do
     defp record_lost(dir) do
       s = lost_subject(dir)
@@ -516,6 +609,13 @@ defmodule Samen.KmsReconcileTest do
       assert {:ok, %{report: %{outcome: "shredded"}}} = Erasure.shred(live)
       assert Erasure.erased?(live, repo: @repo)
       refute Erasure.key_lost?(live, repo: @repo)
+
+      # another subject's recorded loss (rows still key_lost) and another's completed key_lost erasure do not make a
+      # plaintext-only subject's erasure key_lost
+      still_lost = record_lost(dir)
+      erased_lost = record_lost(dir)
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(erased_lost)
+      assert states(still_lost) == ["key_lost", "key_lost"]
 
       plain = subj()
       assert {:ok, %{report: %{outcome: "absent"}}} = Erasure.shred(plain)
