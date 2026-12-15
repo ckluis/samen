@@ -1517,7 +1517,7 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
         state["invocations"] = state.get("invocations", 0) + 1
     else:
         state = {"version": 1, "mode": mode,
-                 "options": {k: opts[k] for k in opts if k not in ("markers", "_given", "apps", "plan")},
+                 "options": {k: opts[k] for k in opts if k not in ("markers", "_given", "apps", "plan", "_jobs_auto")},
                  "base": opts["base"], "base_sha": ctx.base_sha, "merge_base": ctx.merge_base,
                  "head": ctx.head, "tree": ctx.tree, "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
                  "invocations": 1, "cumulative_s": 0.0, "steps": {}}
@@ -1541,6 +1541,9 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
         ("%ds" % budget) if budget > 0 else "none", int(opts.get("jobs") or 1),
         " · resume #%d" % state["invocations"] if resume else "")
     out(hdr)
+    if opts.get("_jobs_auto") and not resume:
+        out("CI(%s): -j 2 chosen because SAMEN_TEST_DB_SUFFIX=%s marks this as one of several parallel checkouts sharing "
+            "one Postgres (100 connections); pass -j N to override" % (mode, opts["_jobs_auto"]))
     if mode == "quick":
         ch = ctx.changed()
         out("CI(quick): %d changed path(s) vs merge-base %s (tracked diff + untracked)%s" % (
@@ -2248,6 +2251,12 @@ def parse(argv):
         else:
             pos.append(a)
             i += 1
+    # a suffixed checkout is one of several parallel checkouts on one machine and one Postgres (100 connections): with no
+    # explicit -j it runs 2 steps at once, not cores/2 (an explicit -j always wins). main() prints the line saying so.
+    suffix = os.environ.get("SAMEN_TEST_DB_SUFFIX", "")
+    if suffix and not (opts["_given"] & {"-j", "--jobs"}):
+        opts["jobs"] = 2
+        opts["_jobs_auto"] = suffix
     return cmd, pos, opts
 
 

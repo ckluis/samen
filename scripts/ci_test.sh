@@ -2696,6 +2696,21 @@ SH
   has "$T/esc.d" 'was: HEAD=' "ESCAPE: ... naming the HEAD that changed"
   has "$T/esc.d" '^finish_rc=1$' "ESCAPE: ... and the run fails"
   git -C "$O" reset -q --hard "$(git -C "$O" rev-parse HEAD~1)"   # undo the deliberate escape in the throwaway
+  hasnt "$T/esc.d" 'only origin/main moved' "ESCAPE: a moved HEAD is not blamed on a fetch"
+  # (d2) the usual cause: ONLY origin/main moved (a `git fetch` elsewhere). It still FAILS, and the message names the cause.
+  cat > "$T/esc.d2.sh" <<SH
+set -u
+source '$O/scripts/fixture_guard.sh'
+T="\$(fixture_mktemp esc_d2)" || exit 1; fixture_arm "\$T" '$O' ci_test
+command git -C '$O' update-ref refs/remotes/origin/main "\$(command git -C '$O' commit-tree 'HEAD^{tree}' -p HEAD -m fetched)"
+fixture_finish; echo "finish_rc=\$?"
+rm -rf "\$T"
+SH
+  ( cd "$O" && TMPDIR="$TMP_OK" bash "$T/esc.d2.sh" > "$T/esc.d2" 2>&1 )
+  has "$T/esc.d2" 'ci_test: SELF-TEST ESCAPED INTO THE REAL REPO' "ESCAPE: a moved origin/main is still reported as an escape"
+  has "$T/esc.d2" '^finish_rc=1$' "ESCAPE: ... and still FAILS the run (the guard is not weakened)"
+  has "$T/esc.d2" 'a `git fetch` in this repository or another worktree of it moved origin/main during the self-test; rerun' "ESCAPE: ... and names the usual cause in one extra line"
+  command git -C "$O" update-ref refs/remotes/origin/main "$(command git -C "$O" rev-parse HEAD)"
   # a developer's own pre-existing dirty tree is not an escape
   echo wip >> "$O/samen_core/mix.exs"; echo new > "$O/samen_core/untracked.txt"
   cat > "$T/esc.e.sh" <<SH
@@ -3167,7 +3182,28 @@ case_SEAMGUARD() {
   eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
+# JAUTO: a checkout with SAMEN_TEST_DB_SUFFIX set (one of several parallel checkouts on one Postgres) runs -j 2 when the caller
+# gave no -j, and says so in one line; an explicit -j wins; no suffix (or an empty one) keeps the default cores/2.
+case_JAUTO() {
+  mkrepo jauto
+  { echo "$APPS"; step s_core "core/" "always = 1"; } > "$SAMEN_CI_MANIFEST"
+  local want_default=$(( $(python3 -c 'import os; print(os.cpu_count() or 2)') / 2 )); (( want_default < 1 )) && want_default=1
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache > "$T/o1" 2>&1
+  has "$T/o1" '· -j 2$' "JAUTO: a suffix and no -j runs -j 2"
+  has "$T/o1" '^CI\(pr\): -j 2 chosen because SAMEN_TEST_DB_SUFFIX=_lane9 marks this as one of several parallel checkouts' "JAUTO: ... and says why in one line"
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache -j 5 > "$T/o2" 2>&1
+  has "$T/o2" '· -j 5$' "JAUTO: an explicit -j 5 wins over the suffix rule"
+  hasnt "$T/o2" 'chosen because SAMEN_TEST_DB_SUFFIX' "JAUTO: ... and the rule says nothing"
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache --jobs 1 > "$T/o3" 2>&1
+  has "$T/o3" '· -j 1$' "JAUTO: an explicit --jobs 1 wins too"
+  env -u SAMEN_TEST_DB_SUFFIX "$CI" pr --no-cache > "$T/o4" 2>&1
+  has "$T/o4" "· -j $want_default\$" "JAUTO: no suffix keeps today's default (cores/2 = $want_default)"
+  hasnt "$T/o4" 'chosen because SAMEN_TEST_DB_SUFFIX' "JAUTO: ... with no such line"
+  env SAMEN_TEST_DB_SUFFIX= "$CI" pr --no-cache > "$T/o5" 2>&1
+  has "$T/o5" "· -j $want_default\$" "JAUTO: an EMPTY suffix is no suffix"
+}
+
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

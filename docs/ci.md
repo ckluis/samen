@@ -75,7 +75,7 @@ unfiltered verdict (`./ci.sh --only demo` never ends ALL PASSED). `SAMEN_SABOTAG
 | Option | Effect |
 |---|---|
 | `--budget S` | stop STARTING steps once the next one's `est_s` would overrun S seconds (default 540; `0` = no budget). The first step of an invocation always runs. |
-| `-j N` | concurrent non-serial steps (default cores/2). Serial steps run alone. |
+| `-j N` | concurrent non-serial steps (default cores/2; **2** when `SAMEN_TEST_DB_SUFFIX` is set and non-empty, i.e. one of several parallel checkouts on one Postgres: the run prints one line saying so). An explicit `-j` always wins. Serial steps run alone. |
 | `--only X[,Y]` | run only these steps or groups; never PR-ready. `--only-steps` takes step ids only (a step named like a group does not select the group). `--also X` adds an opt-in step outside the mode. |
 | `--no-cache` | ignore cached PASSes (this run's own progress still resumes). |
 | `--plan` | print what would run and what is CACHED; runs nothing, writes no state. |
@@ -374,6 +374,13 @@ unless `--working-tree` syncs your edits into every lane (the driver passes it).
 lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection. In the
 driver: locally `sabotage_changed` and `sabotage_corpus` use lanes; with `GITHUB_ACTIONS` set, or
 `SAMEN_LANES=1`, they use the plain harness (each Actions slice is already a runner).
+
+**Parallel checkouts (lanes of the machine).** Several checkouts of this repository may run gates at once on one machine and one
+Postgres (100 connections); each exports `SAMEN_TEST_DB_SUFFIX=_laneN`. The tools size themselves for it: with a non-empty suffix
+and no explicit `-j`, `scripts/ci` runs `-j 2` (and prints that it chose so); with a non-empty suffix and neither `--lanes` nor
+`SAMEN_LANES`, `scripts/sabotage-lanes.sh` (so `sabotage_changed` / `sabotage_corpus`) runs ONE lane, the plain harness. An explicit
+`-j` / `--lanes` / `SAMEN_LANES` wins in both. Do not `git fetch` while a gate runs in any worktree of the repository: the worktrees
+share `refs/remotes/origin/main`, and a self-test that sees it move reports `SELF-TEST ESCAPED INTO THE REAL REPO` (rerun).
 
 **Double sweep.** `scripts/double-sweep.sh` (the `double_sweep` step) is the cheap, no-DB half: (a) ANCHOR —
 each NEW patch must apply-fail or name a missing test against a pristine archive of the base; (b) DISARM —

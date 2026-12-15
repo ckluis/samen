@@ -113,6 +113,9 @@ fixture_finish() { # -> rc 0 clean, 1 if the guard tripped or the real repo move
     echo "$FG_TAG: SELF-TEST ESCAPED INTO THE REAL REPO ($FG_ROOT) — it changed while the self-test ran:" >&2
     diff <(printf '%s\n' "$FG_SNAP") <(printf '%s\n' "$now") | sed -n 's/^< /  was: /p;s/^> /  now: /p' >&2
     diff <(printf '%s\n' "$FG_STATUS_BEFORE") <(_fg_real -C "$FG_ROOT" diff --cached --name-status --no-renames 2>/dev/null) | sed -n 's/^< /  staged gone: /p;s/^> /  staged new:  /p' >&2
+    if [[ "$(printf '%s\n' "$FG_SNAP" | grep -v '^origin/main=')" == "$(printf '%s\n' "$now" | grep -v '^origin/main=')" ]]; then
+      echo "$FG_TAG: only origin/main moved (HEAD, branch and index are identical): a \`git fetch\` in this repository or another worktree of it moved origin/main during the self-test; rerun" >&2
+    fi
     echo "$FG_TAG: nothing was repaired — inspect 'git -C $FG_ROOT log -3', 'git -C $FG_ROOT reflog -5' and refs/remotes/origin/main" >&2
     rc=1
   fi

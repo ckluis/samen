@@ -264,6 +264,22 @@ read -r c2 _ cs2 <<<"$(lane_trees "$FIX" "_lane2")"
 [[ "$as2" == "suffix=[_scratch_lane_2]" && "$cs2" == "suffix=[_lane2_scratch_lane_2]" && "$as2" != "suffix=[_lane2]" ]] \
   && ok "12e. a bare-suffix checkout's lane 2 is not on the databases of a checkout exporting _lane2" || bad "12e. suffixes: $as2 / $cs2"
 
+echo "== 13. a suffixed checkout defaults to ONE lane; an explicit count wins =="
+run sfx.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX=_lane7 -- --min-per-lane 1
+expect_rc 0 "13a. a suffix and no lane count runs"
+expect_says "in 1 lane(s)" "13b. ONE lane"
+expect_says "SAMEN_TEST_DB_SUFFIX=_lane7 is set and no --lanes/SAMEN_LANES given: ONE lane" "13c. and says why"
+[[ -e "$MARK/lane-1" && ! -e "$MARK/lane-2" ]] && ok "13d. only the main tree ran" || bad "13d. unexpected lanes: $(ls "$MARK")"
+run nosfx.log SAMEN_LANES= -- --min-per-lane 1
+expect_silent "ONE lane (this checkout shares" "13e. no suffix: today's default, no such line"
+run sfxenv.log SAMEN_LANES=2 SAMEN_TEST_DB_SUFFIX=_lane7 -- --min-per-lane 1
+expect_says "in 2 lane(s)" "13f. an explicit SAMEN_LANES=2 wins over the suffix rule"
+expect_silent "ONE lane (this checkout shares" "13g. and the rule says nothing"
+run sfxflag.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX=_lane7 -- --lanes 3
+expect_says "in 3 lane(s)" "13h. an explicit --lanes 3 wins over the suffix rule"
+run sfxempty.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX= -- --min-per-lane 1
+expect_silent "ONE lane (this checkout shares" "13i. an EMPTY suffix is no suffix"
+
 echo ""
 echo "SABOTAGE LANES SELF-TEST: $pass_count passed, $fail_count failed"
 [[ $fail_count -eq 0 ]] || { echo "SABOTAGE LANES SELF-TEST: FAILED"; exit 1; }
