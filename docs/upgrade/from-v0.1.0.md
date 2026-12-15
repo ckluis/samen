@@ -133,23 +133,23 @@ Set Ash to `{:ash, "== 3.42.1"}` in your `mix.exs`. If you list these packages d
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
-floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, so your lock moves with it. Then move the lock. A
+floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, and pins `postgrex` to `== 0.23.1`, so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
     # headless app
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html decimal
+    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html decimal postgrex
     mix hex.audit
 
     # app with the web layer (with or without the API)
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint
+    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex
     mix hex.audit
 
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
+itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `postgrex` 0.23.1, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
 `phoenix_live_view` 1.2.17, `assent` 0.3.2, `bandit` 1.16.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
@@ -161,7 +161,7 @@ EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-1188
 (EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.18 (EEF-CVE-2026-129344,
 EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.17 (EEF-CVE-2026-147458, EEF-CVE-2026-126334, EEF-CVE-2026-144442),
 `assent` below 0.3.2 (EEF-CVE-2026-117656), `bandit` below 1.14.1 (EEF-CVE-2026-116078), `decimal` below 3.2.1 (EEF-CVE-2026-137152),
-`hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
+`hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527), `postgrex` below 0.23.1 (CVE-2026-151446; 0.23.0 is retired for security) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
 EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018, EEF-CVE-2026-140329, EEF-CVE-2026-134902) have published advisories.
 If skipped: `mix hex.audit` in your app reports them, and nothing else does.
 
