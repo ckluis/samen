@@ -196,6 +196,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert result.code == 0
       refute Enum.any?(result.out, &String.starts_with?(&1, "password: "))
       assert Enum.any?(result.out, &(&1 =~ "added to the operator organisation"))
+      assert Enum.any?(result.out, &(&1 =~ "open sessions reach the console at their next request"))
       assert Enum.sort(memberships_of(credential.id)) == Enum.sort([{tenant_org, :owner}, {@org_id, :owner}])
       assert credential_for(address).password_hash == credential.password_hash
       assert redirected_to(sign_in(address, password)) == "/home"
@@ -264,6 +265,72 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
 
       assert %{code: 0} = operator_create([other])
       refute counts() == before
+    end
+  end
+
+  describe "who already is an operator, and who is not yet one" do
+    defp set_membership(address, field, value) do
+      for m <- memberships_rows(credential_for(address).id) do
+        m |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(field, value) |> Ash.update!()
+      end
+    end
+
+    test "an admin of the operator organisation is already an operator: exit 0, the documented sentence, nothing changed" do
+      address = email()
+      assert %{code: 0} = operator_create([address])
+      set_membership(address, :role, :admin)
+      before = counts()
+
+      result = operator_create([address])
+
+      assert result.code == 0
+      assert Enum.any?(result.out, &(&1 =~ "is already an operator; nothing was changed"))
+      assert counts() == before
+      assert memberships_of(credential_for(address).id) == [{@org_id, :admin}]
+    end
+
+    test "an account whose address is not confirmed is refused: no membership, exit 1, one line saying how to go on" do
+      address = email()
+      password = "a long enough password"
+      {:ok, _} = Samen.Identity.Register.register(%{org_name: "Unconfirmed Co", email: address, password: password}, mods())
+      before = counts()
+
+      result = operator_create([address])
+
+      assert result.code == 1
+      assert [line] = result.err
+      assert line =~ "not confirmed"
+      assert line =~ "account.password"
+      assert result.out == []
+      assert counts() == before
+      refute {@org_id, :owner} in memberships_of(credential_for(address).id)
+    end
+
+    test "control: the same account once its address is confirmed is added" do
+      address = email()
+      {:ok, _} = Samen.Identity.Register.register(%{org_name: "Unconfirmed Co", email: address, password: "a long enough password"}, mods())
+      assert %{code: 1} = operator_create([address])
+
+      credential_for(address)
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:verified_at, DateTime.utc_now() |> DateTime.truncate(:second))
+      |> Ash.update!()
+
+      assert %{code: 0} = operator_create([address])
+      assert {@org_id, :owner} in memberships_of(credential_for(address).id)
+    end
+
+    test "a suspended membership of the operator organisation is not changed and the command says so" do
+      address = email()
+      assert %{code: 0} = operator_create([address])
+      set_membership(address, :status, "suspended")
+
+      result = operator_create([address])
+
+      assert result.code == 1
+      assert Enum.any?(result.err, &(&1 =~ "suspended"))
+      assert Enum.any?(result.err, &(&1 =~ "not changed"))
+      assert [%{status: "suspended"}] = memberships_rows(credential_for(address).id)
     end
   end
 

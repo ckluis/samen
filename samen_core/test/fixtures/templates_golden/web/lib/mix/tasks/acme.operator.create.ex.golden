@@ -14,7 +14,8 @@ defmodule Mix.Tasks.Acme.Operator.Create do
       printf '%s\\n' "$PASSWORD" | mix acme.operator.create ada@example.com --password-stdin
 
   For an address that already has an account it adds the membership in the operator organisation, keeps the password and
-  every other membership, and says so. An address that is already an operator is told so and nothing changes (exit code 0).
+  every other membership, and says so (its open sessions reach the console at their next request, with no new sign-in); an
+  account whose address is not confirmed is refused until `mix acme.account.password <email>` has confirmed it. An address that is already an operator is told so and nothing changes (exit code 0).
   A bad address, a weak password and a missing operator organisation id are refused (exit code 1, nothing written). No
   invitation and no mail are involved, and no token is printed. The audit rows say `by=server_command`.
 

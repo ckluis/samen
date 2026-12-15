@@ -92,13 +92,20 @@ defmodule Samen.Web.AuthGate do
   defp principal_id(conn, %{namespace: nil}), do: WebAuth.authenticated_user_id(get_session(conn))
 
   defp principal_id(conn, %{namespace: namespace}) do
-    case WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)}) do
-      {:ok, %{credential_id: credential_id}} -> credential_id
+    # A failed lookup (the database is down) is nobody: the sign-in redirect and one ids-only failure report, never an
+    # error page. `Guard.run/3` is the house read seam (`inject_faults/1` fails it in tests).
+    lookup = fn ->
+      WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)})
+    end
+
+    case Samen.Web.Reads.Guard.run(:auth_gate_principal, nil, lookup) do
+      {:ok, {:ok, %{credential_id: credential_id}}} -> credential_id
       _ -> nil
     end
   end
 
   # T146 — the operator role the host's app-env `:operator_authority` MFA gives the principal (see
   # `Samen.Web.Operator.Authz.app_role/2`). Fail CLOSED: no resolver, an error, or a non-operator return → `nil`.
-  defp operator_role(principal_id, otp_app), do: Samen.Web.Operator.Authz.app_role(otp_app, principal_id)
+  defp operator_role(principal_id, otp_app),
+    do: Samen.Web.Operator.Authz.app_role(otp_app, principal_id, :auth_gate_operator_role)
 end

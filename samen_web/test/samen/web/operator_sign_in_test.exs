@@ -127,13 +127,13 @@ defmodule Samen.Web.OperatorSignInTest do
   end
 
   # Every GET route of the console, read from the router, with a made-up value for each path parameter.
-  defp console_paths do
-    paths =
-      for %{verb: :get, path: "/operator" <> _ = path} <- Phoenix.Router.routes(@router), uniq: true do
-        Regex.replace(~r/:[a-z_]+/, path, "11111111-1111-4111-8111-111111111111")
-      end
+  defp console_routes, do: for(%{verb: :get, path: "/operator" <> _ = path} <- Phoenix.Router.routes(@router), uniq: true, do: path)
 
-    assert length(paths) >= 15, "the router mounts fewer console routes than expected: #{inspect(paths)}"
+  defp console_paths do
+    paths = Enum.map(console_routes(), &Regex.replace(~r/:[a-z_]+/, &1, "11111111-1111-4111-8111-111111111111"))
+
+    assert length(paths) == length(console_routes()), "a route was lost walking the router's operator routes"
+    assert paths != [], "the router mounts no console routes"
     paths
   end
 
@@ -144,10 +144,16 @@ defmodule Samen.Web.OperatorSignInTest do
     end
   end
 
+  # Admitted is an answer of the page itself: 200, or a redirect that is not the sign-in page. A 404 or 500 is a failure.
   defp assert_admitted_everywhere(conn) do
     for path <- console_paths() do
       answer = get(conn, path)
-      refute answer.status == 302 and redirected_to(answer) == "/login", "#{path} refused the operator"
+
+      case answer.status do
+        200 -> :ok
+        302 -> refute redirected_to(answer) == "/login", "#{path} refused the operator"
+        other -> flunk("#{path} answered #{other}")
+      end
     end
   end
 
@@ -234,6 +240,132 @@ defmodule Samen.Web.OperatorSignInTest do
       for membership <- memberships(operator.email), do: Ash.destroy!(membership, authorize?: false)
 
       assert redirected_to(get(conn, "/operator/accounts")) == "/login"
+    end
+  end
+
+  # An open page, as the channel holds it: the sign-in session and the route's mount session through the real
+  # `on_mount`, the view's own `mount/3` and `handle_params/3`, on a socket with a real LiveView lifecycle (`live/2` needs
+  # `lazy_html`, which samen_web does not depend on). Events and patches are dispatched the way the channel does it: the
+  # lifecycle hooks first, the view's own callback only if no hook halted.
+  defp open_page(person, view, path, params \\ %{}) do
+    login = post(build_conn(), "/login", %{"login" => %{"email" => person.email, "password" => person.password}})
+    session = Plug.Conn.get_session(login)
+
+    mount_session =
+      @router
+      |> Phoenix.Router.routes()
+      |> Enum.find_value(fn %{path: p} = r ->
+        if p == path, do: elem(r.metadata.phoenix_live_view, 3)[:extra][:session]
+      end)
+
+    session = Map.merge(session, mount_session)
+    socket = Phoenix.Component.assign(%Phoenix.LiveView.Socket{}, :__changed__, %{})
+
+    socket = %{
+      socket
+      | assigns: Map.put(socket.assigns, :flash, %{}),
+        private: Map.put(socket.private, :lifecycle, %Phoenix.LiveView.Lifecycle{}),
+        view: view,
+        router: @router
+    }
+
+    {:cont, socket} = Samen.Web.Operator.Authz.on_mount(:require_operator, params, session, socket)
+    {:ok, socket} = view.mount(params, session, socket)
+    uri = "http://localhost" <> String.replace(path, ":id", params["id"] || ":id")
+    {:cont, socket} = Phoenix.LiveView.Lifecycle.handle_params(params, uri, socket)
+    {:noreply, socket} = own_params(view, params, uri, socket)
+    {view, socket, path}
+  end
+
+  defp own_params(view, params, uri, socket),
+    do: if(function_exported?(view, :handle_params, 3), do: view.handle_params(params, uri, socket), else: {:noreply, socket})
+
+  # `:halted` with the redirect, or `:ran` (the view's own callback saw it).
+  defp send_event({view, socket, path}, name, params) do
+    case Phoenix.LiveView.Lifecycle.handle_event(name, params, socket) do
+      {:halt, socket} ->
+        {:halted, socket.redirected}
+
+      {:cont, socket} ->
+        {:noreply, socket} = view.handle_event(name, params, socket)
+        {:ran, {view, socket, path}}
+    end
+  end
+
+  defp send_patch({view, socket, path}, query, params) do
+    uri = "http://localhost" <> String.replace(path, ":id", params["id"] || ":id") <> query
+
+    case Phoenix.LiveView.Lifecycle.handle_params(params, uri, socket) do
+      {:halt, socket} -> {:halted, socket.redirected}
+      {:cont, socket} ->
+        {:noreply, socket} = own_params(view, params, uri, socket)
+        {:ran, {view, socket, path}}
+    end
+  end
+
+  alias Samen.Web.Operator.{AccountsLive, WebhookDlqLive}
+
+  defp accounts_in_book, do: Op.Org |> Ash.Query.filter(org_id == ^@org_id) |> Ash.count!(authorize?: false)
+
+  defp new_account_page(person) do
+    {:ran, page} = person |> open_page(AccountsLive, "/operator/accounts") |> send_event("new_account", %{})
+    page
+  end
+
+  defp save_account(page), do: send_event(page, "save_new", %{"form" => %{"name" => "Written #{System.unique_integer([:positive])}"}})
+
+  defp remove_membership(person), do: for(m <- memberships(person.email), do: Ash.destroy!(m, authorize?: false))
+
+  defp demote(person) do
+    for m <- memberships(person.email) do
+      m |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:role, :member) |> Ash.update!()
+    end
+  end
+
+  describe "an open console page loses its authority with the membership" do
+    test "removing the membership: the next event is redirected to sign-in and writes nothing; control: a kept membership writes" do
+      kept = operator!()
+      before = accounts_in_book()
+      assert {:ran, _} = kept |> new_account_page() |> save_account()
+      assert accounts_in_book() == before + 1, "control: an operator who keeps the membership creates the account"
+
+      gone = operator!()
+      page = new_account_page(gone)
+      before = accounts_in_book()
+      remove_membership(gone)
+
+      assert {:halted, {:redirect, %{to: "/login"}}} = save_account(page)
+      assert accounts_in_book() == before
+    end
+
+    test "a demotion below admin: the next event is redirected and writes nothing" do
+      person = operator!()
+      page = new_account_page(person)
+      before = accounts_in_book()
+      demote(person)
+
+      assert {:halted, {:redirect, %{to: "/login"}}} = save_account(page)
+      assert accounts_in_book() == before
+    end
+
+    test "the webhook replay is redirected after removal; control: an operator who keeps the membership gets the page's own answer" do
+      id = "11111111-1111-4111-8111-111111111111"
+      kept = operator!()
+      assert {:ran, _} = kept |> open_page(WebhookDlqLive, "/operator/webhooks") |> send_event("replay", %{"id" => id})
+
+      gone = operator!()
+      page = open_page(gone, WebhookDlqLive, "/operator/webhooks")
+      remove_membership(gone)
+      assert {:halted, {:redirect, %{to: "/login"}}} = send_event(page, "replay", %{"id" => id})
+    end
+
+    test "a patch to another page of the list after removal is redirected; control: before removal it runs the view" do
+      person = operator!()
+      page = open_page(person, Samen.Web.Operator.AccountDetailLive, "/operator/accounts/:id", %{"id" => @org_id})
+      assert {:ran, page} = send_patch(page, "?tab=one", %{"id" => @org_id, "tab" => "one"})
+
+      remove_membership(person)
+      assert {:halted, {:redirect, %{to: "/login"}}} = send_patch(page, "?tab=two", %{"id" => @org_id, "tab" => "two"})
     end
   end
 

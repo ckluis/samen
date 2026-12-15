@@ -174,7 +174,8 @@ defmodule Samen.Identity.AccountCommand do
   end
 
   defp operator_existing(email, org_id, name, mods, io, signin) do
-    with {:ok, org} <- AccountCreate.ensure_org(mods, org_id, name),
+    with :ok <- joinable(email, org_id, mods),
+         {:ok, org} <- AccountCreate.ensure_org(mods, org_id, name),
          {:ok, result} <- AccountCreate.join(email, org, @operator_role, mods) do
       operator_existing_done(result, email, io, signin)
     else
@@ -182,9 +183,13 @@ defmodule Samen.Identity.AccountCommand do
     end
   end
 
+  # An address nobody proved is refused before the operator organisation is made (the organisation's own members are
+  # judged by `join/4`).
+  defp joinable(email, _org_id, mods), do: AccountCreate.check_joinable(email, mods)
+
   defp operator_existing_done(:added, email, io, signin) do
     io.out.("#{String.trim(email)} was added to the operator organisation; the password and every other membership are unchanged")
-    io.out.("sign in at: #{signin} (the console is at /operator/accounts)")
+    io.out.("its open sessions reach the console at their next request, with no new sign-in; or sign in at: #{signin} (the console is at /operator/accounts)")
     0
   end
 
@@ -361,6 +366,13 @@ defmodule Samen.Identity.AccountCommand do
 
   defp describe(:weak_password),
     do: "the password is too weak: use at least #{PasswordPolicy.min_length()} characters; nothing was changed"
+
+  defp describe(:unconfirmed),
+    do:
+      "that account's address is not confirmed, so nothing was changed; set its password with `mix <app>.account.password <email>` (which confirms it) and run this again"
+
+  defp describe(:suspended_member),
+    do: "that account's membership of the operator organisation is suspended; it was not changed"
 
   defp describe(:other_role),
     do: "that account is already a member of the operator organisation with a role the operator console does not accept; nothing was changed"

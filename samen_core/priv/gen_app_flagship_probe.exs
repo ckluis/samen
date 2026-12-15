@@ -2025,6 +2025,23 @@ try do
 
   [new_prod_pw] = pw_lines.(ppw_out)
 
+  # The operator bootstrap, run as documented (`MIX_ENV=prod`, from the app's checkout): a new address, the same address
+  # again, an address that already has an account (confirmed by the account task above).
+  {po1_out, po1_code} = prod_task.("operator.create prod-operator@example.test", nil)
+  {po2_out, po2_code} = prod_task.("operator.create prod-operator@example.test", nil)
+  {po3_out, po3_code} = prod_task.("operator.create prod-made@example.test", nil)
+
+  case pw_lines.(po1_out) do
+    [op_pw] when po1_code == 0 and byte_size(op_pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_op_pw}, op_pw)
+    _ -> show.(po1_out, []); halt.(1, "FAIL (prod operator): `MIX_ENV=prod mix #{otp_app}.operator.create` did not print one generated password.")
+  end
+
+  if po2_code != 0 or not (po2_out =~ "is already an operator") or pw_lines.(po2_out) != [] or po3_code != 0 or
+       not (po3_out =~ "was added to the operator organisation") or pw_lines.(po3_out) != [] do
+    show.(po1_out <> po2_out <> po3_out, [:persistent_term.get({:flagship_probe, :prod_op_pw})])
+    halt.(1, "FAIL (prod operator): the operator task did not behave as declared in a production build.")
+  end
+
   prod_signin_script = """
   Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
 
@@ -2038,7 +2055,8 @@ try do
   for {e, p, want} <- [
         {"prod-made@example.test", System.fetch_env!("PW_OLD"), false},
         {"prod-made@example.test", System.fetch_env!("PW_NEW"), true},
-        {"prod-taken@example.test", "a production stdin password", true}
+        {"prod-taken@example.test", "a production stdin password", true},
+        {"prod-operator@example.test", System.fetch_env!("PW_OP"), true}
       ] do
     case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do
       {{:ok, _}, true} -> :ok
@@ -2051,15 +2069,17 @@ try do
   """
 
   {ps_out, ps_code} =
-    prod_run.(["-e", prod_signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}])
+    prod_run.(["-e", prod_signin_script], [{"SECRET_KEY_BASE", prod_secret}, {"SAMEN_KMS_KEY_DIR", key_dir}, {"PW_OLD", :persistent_term.get({:flagship_probe, :prod_pw})}, {"PW_NEW", new_prod_pw}, {"PW_OP", :persistent_term.get({:flagship_probe, :prod_op_pw})}])
 
   :persistent_term.erase({:flagship_probe, :prod_pw})
+  :persistent_term.erase({:flagship_probe, :prod_op_pw})
 
   if ps_code != 0 or not (ps_out =~ "PRODACCOUNT-OK") do
     show.(ps_out, [new_prod_pw, "a production stdin password"])
     halt.(1, "FAIL (prod account): the passwords the production tasks printed did not behave (old refused, new accepted, stdin accepted).")
   end
 
+  IO.puts("FLAGSHIP: prod operator — MIX_ENV=prod mix #{otp_app}.operator.create printed one generated password for a new address, said \"already an operator\" on a second run, added an address that already has an account without a password; the operator's printed password signs in")
   IO.puts("FLAGSHIP: prod account — MIX_ENV=prod mix #{otp_app}.account.create printed one generated password; a taken address exit 1; stdin form; demo.account printed the production line; account.password set a new one; sign-in checked")
 
   {out_dd, code_dd} = prod_db_run.("drop")

@@ -272,6 +272,6 @@ environment and the key store in place (like the account commands; the release h
 
 It makes the operator organisation when it does not exist, then an account that belongs to it and to no other
 (a generated password printed once, or the first line of standard input), or, for an address that already has an
-account, the membership alone (the password stays). The person signs in on the normal sign-in page and lands on
+account, the membership alone (the password stays; an account whose address is not confirmed is refused until `mix <%= otp_app %>.account.password <email>` has confirmed it). The person signs in on the normal sign-in page and lands on
 `/operator/accounts`. Unarmed (development, test) the seam is the named dev grant
 (`Samen.Web.Operator.Authz.dev_operator_role/2`).

@@ -138,8 +138,11 @@ defmodule Samen.Identity.AccountCreate do
   @doc """
   Put the person who holds `email` into the organisation `org` with `role`, keeping their password, their other
   organisations and everything else they have: `{:ok, :added}` (a user row and a membership were written, and the audit
-  row `identity.auth.member_added by=server_command`), `{:ok, :already_member}` (an active membership with that role or
-  above exists; nothing was written) or `{:error, :no_account | :suspended_member | reason}`.
+  row `identity.auth.member_added by=server_command`), `{:ok, :already_member}` (an active membership in a role the
+  operator console accepts, `Samen.Scope.Role.operator_console_roles/0`, exists; nothing was written) or
+  `{:error, :no_account | :unconfirmed | :suspended_member | :other_role | reason}`. An address that still needs
+  confirmation is refused (`:unconfirmed`): authority is never attached to an address nobody proved. A suspended
+  membership is refused (`:suspended_member`) and not reactivated.
   """
   @spec join(String.t(), map(), atom(), mods()) :: {:ok, :added | :already_member} | {:error, term()}
   def join(email, %{id: org_id} = org, role, mods) do
@@ -149,16 +152,74 @@ defmodule Samen.Identity.AccountCreate do
     end
   end
 
+  @doc """
+  `:ok` when the person who holds `email` may be put into an organisation (`{:error, :unconfirmed}` when their address needs
+  confirmation, `{:error, :no_account}` when there is none): the check `join/4` makes, so a command can refuse before it
+  writes anything else.
+  """
+  @spec check_joinable(String.t(), mods()) :: :ok | {:error, :no_account | :unconfirmed}
+  def check_joinable(email, mods) do
+    case credential_id(email, mods) do
+      nil -> {:error, :no_account}
+      id -> if unconfirmed?(id, mods), do: {:error, :unconfirmed}, else: :ok
+    end
+  end
+
   defp join_credential(email, credential_id, org, org_id, role, mods) do
     case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
       {:ok, %{role: held}} ->
-        if Samen.Scope.Role.at_least?(held, role), do: {:ok, :already_member}, else: {:error, :other_role}
+        if held in Samen.Scope.Role.operator_console_roles(), do: {:ok, :already_member}, else: {:error, :other_role}
 
       :error ->
-        write_join(email, credential_id, org, role, mods)
+        join_new(email, credential_id, org, role, mods)
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp join_new(email, credential_id, org, role, mods) do
+    cond do
+      unconfirmed?(credential_id, mods) -> {:error, :unconfirmed}
+      suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
+      true -> write_join(email, credential_id, org, role, mods)
+    end
+  end
+
+  defp unconfirmed?(credential_id, mods) do
+    require Ash.Query
+
+    mods.credential
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.ensure_selected([:id, :password_hash, :verified_at])
+    # authz-scope: server command, keyed on the one credential id (<=1 row); only a boolean leaves this function
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [credential] -> Confirm.required?(credential)
+      [] -> false
+    end
+  end
+
+  # A membership of the person in the organisation that is not active (the active ones were answered before this).
+  defp suspended_in?(credential_id, org_id, mods) do
+    require Ash.Query
+
+    mods.user
+    |> Ash.Query.filter(credential_id == ^credential_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:id])
+    # authz-scope: server command, keyed on the credential and the one organisation (<=1 row)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [user] ->
+        mods.membership
+        |> Ash.Query.filter(user_id == ^user.id and org_id == ^org_id)
+        |> Ash.Query.ensure_selected([:id])
+        # authz-scope: server command, the same user in the same organisation (<=1 row)
+        |> Ash.read!(authorize?: false)
+        |> Kernel.!=([])
+
+      [] ->
+        false
     end
   end
 
