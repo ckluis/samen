@@ -1,0 +1,19 @@
+# SABOTAGE: the credential's rows are walked newest first, so a later profile can be the recipient
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: the first profile that matches wins
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index a0f1aee9..c674a51f 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Identity.MailRecipient do
+       |> Ash.Query.filter(credential_id == ^credential_id)
+       # only what the walk needs: the address field is the one vault-routed value it decrypts
+       |> Ash.Query.select([:id, :emails])
+-      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
++      |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+       |> Ash.Query.limit(@max_users)
+       # authz-scope: system mail recipient resolve keyed on the unique credential id (a credential has no organization;
+       # one User row per organization it belongs to); an address is accepted only if it matches the credential's own

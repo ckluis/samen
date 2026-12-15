@@ -1,0 +1,19 @@
+# SABOTAGE: a send that raises leaves only the failure report, no warning with its ids
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: a provider that raises changes no answer and leaves one ids-only report
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index b09be636..5d275735 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Delivery.AuthMailer do
+     end
+   rescue
+     e ->
+-      warn_failed(context, opts, e.__struct__)
++      _ = {context, opts}
+       Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
+   catch
+     kind, _ ->

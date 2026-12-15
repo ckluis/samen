@@ -1,0 +1,19 @@
+# SABOTAGE: the Postmark request carries no HtmlBody
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/deliver_content_test.exs
+# MUST_FAIL: the request carries the rendered subject, text body, HTML body
+diff --git a/samen_postmark/lib/samen_postmark/provider.ex b/samen_postmark/lib/samen_postmark/provider.ex
+index 3da65a4b..31120139 100644
+--- a/samen_postmark/lib/samen_postmark/provider.ex
++++ b/samen_postmark/lib/samen_postmark/provider.ex
+@@ -198,7 +198,7 @@ defmodule SamenPostmark.Provider do
+   end
+ 
+   defp put_html(body, config) do
+-    if present?(config, :html_body), do: Map.put(body, "HtmlBody", config.html_body), else: body
++    if present?(config, :html_body) and false, do: Map.put(body, "HtmlBody", config.html_body), else: body
+   end
+ 
+   defp handle_response({:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => id}}})

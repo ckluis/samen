@@ -1,0 +1,19 @@
+# SABOTAGE: the invitation's address is handed to the provider as it was typed, whitespace included
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: a padded address on the invitation resolves trimmed
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index ae97d0a6..5d6d5907 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Identity.MailRecipient do
+     |> case do
+       [%{email: email}] ->
+         case addresses(email) do
+-          [address | _] -> {:ok, String.trim(address)}
++          [address | _] -> {:ok, address}
+           [] -> :error
+         end
+ 

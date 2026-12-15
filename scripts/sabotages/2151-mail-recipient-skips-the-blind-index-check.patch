@@ -1,0 +1,25 @@
+# SABOTAGE: the resolver accepts any address of the credential's rows without comparing its blind index to 
+#   the credential's own
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: a profile email that was edited is never the recipient
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index c555eac8..93a40e0f 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -99,10 +99,9 @@ defmodule Samen.Identity.MailRecipient do
+   end
+ 
+   defp matches?(address, bidx) do
+-    case BlindIndex.compute(address) do
+-      {:ok, ^bidx} -> true
+-      _ -> false
+-    end
++    _ = BlindIndex.compute(address)
++    _ = bidx
++    true
+   end
+ 
+   # -- an invitation's own address -------------------------------------------------------------------------------

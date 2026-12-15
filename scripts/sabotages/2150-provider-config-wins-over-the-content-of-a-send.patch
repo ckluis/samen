@@ -1,0 +1,20 @@
+# SABOTAGE: the provider config wins over the content of a send, so a host's own recipient resolver or 
+#   subject replaces the framework's
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/chokepoint_content_test.exs
+# MUST_FAIL: content wins over a key of the provider config with the same name
+diff --git a/samen_core/lib/samen/delivery/chokepoint.ex b/samen_core/lib/samen/delivery/chokepoint.ex
+index c7972534..c760e7c4 100644
+--- a/samen_core/lib/samen/delivery/chokepoint.ex
++++ b/samen_core/lib/samen/delivery/chokepoint.ex
+@@ -152,7 +152,7 @@ defmodule Samen.Delivery.Chokepoint do
+         if suppressed?(message.org_id, message.to_subscriber_id) do
+           {:error, :suppressed}
+         else
+-          adapter.deliver(message, Map.merge(config, content))
++          adapter.deliver(message, Map.merge(content, config))
+         end
+     end
+   end

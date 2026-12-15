@@ -113,7 +113,8 @@ defmodule Samen.Web.Auth.AccountController do
             send_mail(:email_verify,
               credential_id: registered.credential.id,
               raw_token: registered.raw_verify_token,
-              code: registered.raw_confirm_code
+              code: registered.raw_confirm_code,
+              mods: register_mods(mount)
             )
 
             # This request created the credential: its marker is the one real kind.
@@ -128,7 +129,7 @@ defmodule Samen.Web.Auth.AccountController do
           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
             # exists. No token is minted for it, and the marker is a decoy that names no credential.
-            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
+            send_mail(:account_exists, [credential_id: credential_id, mods: register_mods(mount)], fn -> notice_allowed?(attrs.email) end)
 
             conn
             |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))
@@ -232,7 +233,12 @@ defmodule Samen.Web.Auth.AccountController do
         redirect(conn, to: "#{path}?throttled=1")
 
       :ok ->
-        _ = Reset.request(email, reset_request_mods(mount))
+        # A failure of the request is reported by name and never changes the answer, like sign-up's and the resend's.
+        case safely(fn -> Reset.request(email, reset_request_mods(mount)) end) do
+          {:ok, :sent} -> :ok
+          {:error, reason} -> Failure.report_write(:reset_mail_dispatch, nil, reason)
+        end
+
         redirect(conn, to: "#{path}?requested=1")
     end
   end
@@ -311,6 +317,7 @@ defmodule Samen.Web.Auth.AccountController do
   defp reset_request_mods(%Mount{} = mount) do
     %{
       credential: Mount.resource(mount, Credential),
+      user: Mount.resource(mount, User),
       auth_token: Mount.resource(mount, AuthToken),
       repo: mount.repo
     }
@@ -359,7 +366,7 @@ defmodule Samen.Web.Auth.AccountController do
   # `allowed?` (the notice limiter) runs inside the same guarded call as the dispatch: a limiter that fails leaves the
   # answer unchanged, like a dispatch that fails.
   defp send_mail(context, opts, allowed? \\ fn -> true end) do
-    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch(context, opts), else: {:ok, :skipped} end) do
+    case safely(fn -> if allowed?.(), do: AuthMailer.dispatch_later(context, opts), else: {:ok, :skipped} end) do
       {:ok, _receipt} -> :ok
       {:error, reason} -> Failure.report_write(:signup_mail_dispatch, nil, reason)
     end

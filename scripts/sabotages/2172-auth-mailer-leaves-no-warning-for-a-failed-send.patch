@@ -1,0 +1,19 @@
+# SABOTAGE: a send the provider refuses leaves no warning in the log
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: a send the provider refuses leaves one warning
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index 37a671e3..caca8c4f 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Delivery.AuthMailer do
+ 
+         err
+ 
+-      {:error, reason} = err ->
++      {:error, reason} = err when reason == :never ->
+         Logger.warning(
+           "[AuthMailer] auth token email FAILED at the provider " <>
+             "context=#{context} subscriber_id=#{subscriber_id} reason=#{reason_tag(reason)}"

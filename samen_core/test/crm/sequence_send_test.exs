@@ -1220,4 +1220,32 @@ defmodule Samen.Crm.SequenceSendTest do
       assert reload_enrollment(enrollment.id).status == :paused
     end
   end
+
+  describe "a plain-text step body is not sent as HTML" do
+    test "the text body is the step's text as written; the HTML body is that text escaped, in paragraphs with line breaks" do
+      Application.put_env(:samen_core, Samen.Sequences.SendWorker,
+        sequence_resource: Sequence,
+        enrollment_resource: Enrollment,
+        step_send_resource: StepSend,
+        adapter: Samen.Test.RecordingMailProvider,
+        adapter_config: %{notify: self()}
+      )
+
+      org = Ash.UUID.generate()
+      scope = tenant_scope(org)
+      body = "Hi <b>there</b> & welcome\nsecond line\n\n<script>alert(1)</script>"
+      seq = new_sequence(scope, org, [%{"delay_hours" => 0, "subject" => "S <1>", "body" => body}])
+      _enrollment = enroll(scope, org, seq.id)
+
+      scan_and_drain()
+
+      assert_received {:recorded_delivery, _message, config}
+      assert config.text_body == body
+      assert config.subject == "S <1>"
+
+      assert config.html_body ==
+               "<p>Hi &lt;b&gt;there&lt;/b&gt; &amp; welcome<br>second line</p>" <>
+                 "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+    end
+  end
 end

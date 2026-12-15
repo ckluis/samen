@@ -1,0 +1,20 @@
+# SABOTAGE: MAIL_PROVIDER=none starts without declaring it, so the readiness row cannot say mail is 
+#   declared none
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: starts with no provider and declares it
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 1ba9c0cc..71449f9b 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -137,7 +137,7 @@ if config_env() == :prod do
+         {SamenPostmark.Provider, %{server_token: token, from: from}}
+ 
+     {"none", nil, nil} ->
+-      config :samen_core, :mail_declared_none, true
++      config :samen_core, :mail_declared_none, false
+ 
+     {nil, nil, nil} ->
+       raise "<%= module %> has no mail setting. " <> mail_ways_out

@@ -70,9 +70,14 @@ defmodule Samen.Identity.Reset do
   `auth.password_reset_requested` for a real account. `{:error, reason}`
   only when the account is real and Delivery is honestly blocked/failed.
   """
-  @typedoc "What `request/2` reads: no `:session` — revoking sessions is the reset's COMPLETION."
+  @typedoc """
+  What `request/2` reads: no `:session` — revoking sessions is the reset's COMPLETION. `:user` is required: the mail
+  goes to the address registered, which is read from the credential's `User` rows (`Samen.Identity.MailRecipient`); a
+  request without it mails nobody.
+  """
   @type request_mods :: %{
           required(:credential) => module(),
+          required(:user) => module(),
           required(:auth_token) => module(),
           required(:repo) => module(),
           optional(atom()) => module()
@@ -137,8 +142,8 @@ defmodule Samen.Identity.Reset do
       # into the email body's `/reset/:token` link (F1/T111) — never logged nor
       # returned (the public contract is the uniform `{:ok, :sent}`; the token
       # lives only on this stack and in the transient delivery content).
-      case AuthMailer.dispatch(:password_reset, credential_id: credential.id, raw_token: raw_token) do
-        {:ok, _receipt} -> {:ok, :sent}
+      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
+        {:ok, _receipt_or_queued} -> {:ok, :sent}
         {:error, reason} -> {:error, reason}
       end
     end

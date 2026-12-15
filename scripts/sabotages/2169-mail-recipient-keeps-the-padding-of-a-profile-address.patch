@@ -1,0 +1,20 @@
+# SABOTAGE: the credential's address is handed to the provider as the profile spelled it, whitespace 
+#   included
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: a profile that lists the registered address padded with whitespace resolves to the trimmed address
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index ae97d0a6..aa11d3a3 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Identity.MailRecipient do
+       |> Enum.find(&matches?(&1, bidx))
+       |> case do
+         nil -> nil
+-        address -> {:ok, String.trim(address)}
++        address -> {:ok, address}
+       end
+     end)
+   end

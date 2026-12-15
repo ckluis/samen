@@ -1,0 +1,20 @@
+# SABOTAGE: the account-exists notice is dispatched without the identity modules, so its recipient cannot 
+#   be resolved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: the notice of a duplicate sign-up resolves to the address that already has the account
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 81260deb..b4e595bd 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -121,7 +121,7 @@ defmodule Samen.Web.Auth.AccountController do
+           {:ok, %{status: :duplicate, credential_id: credential_id}} ->
+             # The same answer, and the same kind of work (one mail dispatch): the address's owner is told an account
+             # exists. No token is minted for it, and the marker is a decoy that names no credential.
+-            send_mail(:account_exists, [credential_id: credential_id, mods: register_mods(mount)], fn -> notice_allowed?(attrs.email) end)
++            send_mail(:account_exists, [credential_id: credential_id], fn -> notice_allowed?(attrs.email) end)
+ 
+             conn
+             |> ConfirmCode.start(ConfirmCode.decoy(attrs.email))

@@ -1,0 +1,19 @@
+# SABOTAGE: the supervisor of the mail sends has no bound, so a send past 200 in flight is started
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/auth_mailer_bound_test.exs
+# MUST_FAIL: a send past the bound is dropped and reported once
+diff --git a/samen_core/lib/samen_core/application.ex b/samen_core/lib/samen_core/application.ex
+index 75f79ed6..484f8f8a 100644
+--- a/samen_core/lib/samen_core/application.ex
++++ b/samen_core/lib/samen_core/application.ex
+@@ -42,7 +42,7 @@ defmodule SamenCore.Application do
+     # supervised, so a send that crashes is a child's crash, never the request's.
+     # At most `Samen.Delivery.AuthMailer.max_mail_tasks/0` sends are in flight; a send past that is dropped and reported.
+     mail_task_children = [
+-      {Task.Supervisor, name: Samen.Delivery.TaskSupervisor, max_children: Samen.Delivery.AuthMailer.max_mail_tasks()}
++      {Task.Supervisor, name: Samen.Delivery.TaskSupervisor}
+     ]
+ 
+     children =
