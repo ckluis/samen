@@ -1,0 +1,19 @@
+# SABOTAGE: the generated production config does not set the base of mail links from the public host
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: and links are based on the public host
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 6b36a7ea..e72eb5ab 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -105,7 +105,7 @@ if config_env() == :prod do
+     )
+ 
+   config :<%= otp_app %>, <%= module %>Web.Endpoint, url: [host: host, port: 443, scheme: "https"]
+-  config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host
++  config :samen_core, Samen.Delivery.AuthMailer, base_url: ""
+ 
+   # --- mail ----------------------------------------------------------------------------
+   # Exactly one of two states is accepted; anything else refuses the start, naming both ways out.

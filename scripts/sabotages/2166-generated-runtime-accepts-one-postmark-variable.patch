@@ -1,0 +1,20 @@
+# SABOTAGE: a production start with only one of the two Postmark variables is accepted and builds a 
+#   provider without it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: the start is refused, naming the variables
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 6b36a7ea..385f2d4c 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -132,7 +132,7 @@ if config_env() == :prod do
+       "without mail (no sign-up, password-reset or invitation mail is then sent)."
+ 
+   case {mail_provider, postmark_server_token, mail_from} do
+-    {nil, token, from} when is_binary(token) and is_binary(from) ->
++    {nil, token, from} when is_binary(token) or is_binary(from) ->
+       config :samen_core, :delivery_provider,
+         {SamenPostmark.Provider, %{server_token: token, from: from}}
+ 

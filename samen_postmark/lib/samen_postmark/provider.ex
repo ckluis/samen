@@ -10,21 +10,25 @@ defmodule SamenPostmark.Provider do
   CAPABILITY-SPECIFIC creds/glue it needs -> `{:error, :not_implemented}` (the
   honest "not wired yet", never a fake accept); else the real implementation runs.
 
-  ## `deliver/2` — real HTTP mechanics, honest recipient-resolution gap
+  ## `deliver/2` — what was rendered, or nothing
 
   `Samen.Delivery.Message` is token-only by design (ADR-014) — it carries NO
-  recipient email. Resolving `to_subscriber_id -> plaintext email` requires a
-  vault reveal under a grant that only the HOST (which owns the concrete
-  subscriber schema) can perform; no generic ESP adapter package can do this
-  itself. So `deliver/2` accepts an injectable `config[:resolve_recipient]`
-  (an arity-1 function `message -> {:ok, email} | {:error, reason}`) — ABSENT
-  in any real host wiring today, so `deliver/2` is honestly
-  `{:error, :not_implemented}` in production until an operator wires it
-  (exactly like `Samen.Delivery.Smtp`/`Samen.Delivery.Api`'s standing "operator
-  TODO"). The conformance/fixture harness supplies `:resolve_recipient` (and
-  `:transport`, §7.2) to prove the REST of the pipeline — request building,
-  the real Postmark HTTP call shape, response parsing, receipt shape — works,
-  without claiming production wiring that does not exist yet.
+  recipient email. `deliver/2` takes the recipient from `config[:resolve_recipient]`
+  (an arity-1 function `message -> {:ok, email} | {:error, reason}`), which
+  `Samen.Delivery.Chokepoint` merges into the config with the content of the send
+  (`Samen.Delivery.AuthMailer` supplies the framework's own resolver for auth mail);
+  without one `deliver/2` is honestly `{:error, :not_implemented}`.
+
+  The mail is the content the send carries: `config[:subject]`, `config[:text_body]`
+  and, when present, `config[:html_body]` (sent as `HtmlBody`). A send with no
+  subject or no text body is `{:error, :no_content}` BEFORE the recipient is resolved
+  and before any request is built: no placeholder text is ever mailed.
+
+  The error answers are an allowlist: a Postmark refusal is `{:error, {:postmark_error, status, error_code}}`
+  (integers), an answer that is not Postmark's shape `{:error, {:unexpected_response, status}}`, a transport failure
+  `{:error, {:transport, reason_atom}}`, a throttle `{:error, {:throttled, seconds}}`, a resolver that answers an
+  unexpected shape `{:error, :invalid_resolve_recipient_result}`. No provider message text, request, recipient or
+  token is in any returned term, and the adapter logs nothing.
 
   `verify_and_parse_event/3` and `parse_inbound/3` need NO such host glue (the
   vendor payload IS the input) and are FULLY implemented: Postmark's real
@@ -109,11 +113,14 @@ defmodule SamenPostmark.Provider do
       not is_function(Map.get(config, :resolve_recipient), 1) ->
         {:error, :not_implemented}
 
+      not (present?(config, :subject) and present?(config, :text_body)) ->
+        {:error, :no_content}
+
       true ->
         case config.resolve_recipient.(message) do
           {:ok, to_email} when is_binary(to_email) -> do_deliver(message, to_email, config)
-          {:error, reason} -> {:error, reason}
-          other -> {:error, {:invalid_resolve_recipient_result, other}}
+          {:error, reason} when is_atom(reason) -> {:error, reason}
+          _other -> {:error, :invalid_resolve_recipient_result}
         end
     end
   end
@@ -171,22 +178,27 @@ defmodule SamenPostmark.Provider do
   # ---------------------------------------------------------------------------
   # deliver/2
 
-  defp do_deliver(message, to_email, config) do
+  defp do_deliver(_message, to_email, config) do
     transport = Map.get(config, :transport, &Transport.live/1)
-    body = build_request_body(message, to_email, config)
+    body = build_request_body(to_email, config)
     request = %{server_token: Map.fetch!(config, :server_token), body: body}
 
     transport.(request) |> handle_response()
   end
 
-  defp build_request_body(message, to_email, config) do
+  defp build_request_body(to_email, config) do
     %{
       "From" => Map.fetch!(config, :from),
       "To" => to_email,
-      "Subject" => Map.get(config, :subject, "(rendering pending — template #{message.template_id || "none"})"),
-      "TextBody" => Map.get(config, :text_body, "(rendering pending — ADR-038 C3/T29)"),
+      "Subject" => Map.fetch!(config, :subject),
+      "TextBody" => Map.fetch!(config, :text_body),
       "MessageStream" => Map.get(config, :message_stream, "outbound")
     }
+    |> put_html(config)
+  end
+
+  defp put_html(body, config) do
+    if present?(config, :html_body), do: Map.put(body, "HtmlBody", config.html_body), else: body
   end
 
   defp handle_response({:ok, %{status: 200, body: %{"ErrorCode" => 0, "MessageID" => id}}})
@@ -204,15 +216,23 @@ defmodule SamenPostmark.Provider do
     Throttle.throttled(headers(response))
   end
 
-  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code, "Message" => msg}}}) do
-    {:error, {:postmark_error, status, code, msg}}
+  defp handle_response({:ok, %{status: status, body: %{"ErrorCode" => code}}}) when is_integer(status) and is_integer(code) do
+    {:error, {:postmark_error, status, code}}
   end
 
-  defp handle_response({:ok, %{status: status, body: body}}) do
-    {:error, {:unexpected_response, status, body}}
+  defp handle_response({:ok, %{status: status}}) when is_integer(status) do
+    {:error, {:unexpected_response, status}}
   end
 
-  defp handle_response({:error, reason}), do: {:error, reason}
+  defp handle_response({:ok, _other}), do: {:error, {:unexpected_response, 0}}
+
+  # A transport failure is reported by its reason's atom only: the reason itself (an exception, a request) can hold
+  # the request.
+  defp handle_response({:error, reason}), do: {:error, {:transport, transport_reason(reason)}}
+
+  defp transport_reason(reason) when is_atom(reason), do: reason
+  defp transport_reason(%{reason: reason}) when is_atom(reason), do: reason
+  defp transport_reason(_reason), do: :unknown
 
   # A fake transport (the §7.2 injectable hook, used by every hermetic test) may omit
   # `:headers`; an absent header set is not an error, it just means the wait falls back

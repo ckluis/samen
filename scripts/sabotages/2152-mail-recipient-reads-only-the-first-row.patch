@@ -1,0 +1,20 @@
+# SABOTAGE: the resolver reads one User row of the credential, so the address depends on which row comes 
+#   first
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_recipient_test.exs
+# MUST_FAIL: with one of two rows edited, the registered address still resolves
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index a0f1aee9..a0f1975e 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Identity.MailRecipient do
+       # only what the walk needs: the address field is the one vault-routed value it decrypts
+       |> Ash.Query.select([:id, :emails])
+       |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+-      |> Ash.Query.limit(@max_users)
++      |> Ash.Query.limit(@max_users - @max_users + 1)
+       # authz-scope: system mail recipient resolve keyed on the unique credential id (a credential has no organization;
+       # one User row per organization it belongs to); an address is accepted only if it matches the credential's own
+       # blind index

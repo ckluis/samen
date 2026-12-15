@@ -5,15 +5,14 @@
 # TEST_FILES: test/account_create_reach_test.exs
 # MUST_FAIL: no web, API, MCP or automation source uses the account-creating and password-setting names
 diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
-index 9fc5b4b4..8fd723d9 100644
 --- a/samen_web/lib/samen/web/auth/account_controller.ex
 +++ b/samen_web/lib/samen/web/auth/account_controller.ex
-@@ -221,7 +221,7 @@ defmodule Samen.Web.Auth.AccountController do
-         redirect(conn, to: "#{path}?throttled=1")
+@@ -234,7 +234,7 @@ defmodule Samen.Web.Auth.AccountController do
  
        :ok ->
--        _ = Reset.request(email, reset_request_mods(mount))
-+        _ = Samen.Identity.AccountCreate.credential_id(email, reset_request_mods(mount))
-         redirect(conn, to: "#{path}?requested=1")
-     end
-   end
+         # A failure of the request is reported by name and never changes the answer, like sign-up's and the resend's.
+-        case safely(fn -> Reset.request(email, reset_request_mods(mount)) end) do
++        case safely(fn -> Samen.Identity.AccountCreate.credential_id(email, reset_request_mods(mount)) end) do
+           {:ok, :sent} -> :ok
+           {:error, reason} -> Failure.report_write(:reset_mail_dispatch, nil, reason)
+         end

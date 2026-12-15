@@ -1,0 +1,21 @@
+# SABOTAGE: the refusal of an unknown MAIL_PROVIDER value prints the value
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: the start is refused, naming the variables
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index a7da9586..e25448f0 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -159,8 +159,8 @@ if config_env() == :prod do
+       raise "<%= module %> mail is set both ways: MAIL_PROVIDER=none together with #{set}. " <>
+               "Unset MAIL_PROVIDER to use Postmark, or unset #{set} to run without mail."
+ 
+-    {_other, _token, _from} ->
+-      raise "<%= module %> has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
++    {other, _token, _from} ->
++      raise "<%= module %> has a MAIL_PROVIDER value this app does not accept (#{other}): the only accepted value is none. " <>
+               "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
+   end
+   # @@deploy-begin@@

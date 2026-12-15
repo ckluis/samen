@@ -1,0 +1,19 @@
+# SABOTAGE: the Postmark smoke runs even where the app configures a delivery provider
+#
+# Flips the named test(s).
+# APP: samen_postmark
+# TEST_FILES: test/smoke_task_test.exs
+# MUST_FAIL: an app that sets :delivery_provider is refused before any request
+diff --git a/samen_postmark/lib/mix/tasks/samen.smoke.postmark.ex b/samen_postmark/lib/mix/tasks/samen.smoke.postmark.ex
+index 3070bfb3..4a039d61 100644
+--- a/samen_postmark/lib/mix/tasks/samen.smoke.postmark.ex
++++ b/samen_postmark/lib/mix/tasks/samen.smoke.postmark.ex
+@@ -43,7 +43,7 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
+   # Sends the rendered `:email_verify` mail (subject, text and HTML bodies of `Samen.Delivery.Rendering.auth_content/3`
+   # with a placeholder code and token) through the delivery chokepoint to `SamenPostmark.Provider`, from and to example.com addresses.
+   defp do_smoke do
+-    if app_provider_configured?() do
++    if app_provider_configured?() and false do
+       Mix.shell().info(
+         "POSTMARK-SMOKE: REFUSED (this app configures a delivery provider: `config :samen_core, :delivery_provider` or " <>
+           ":delivery_provider_overrides is set, and the smoke would send through it. Run the smoke where none is set.)"

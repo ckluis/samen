@@ -1,8 +1,8 @@
 # <%= module %> — production image (WS-D D10 / ADR-024). Two-stage mix release build.
 #
-# NOTE: this app depends on samen_core (+ samen_web) via `{:_, path: "..."}`, so the
+# NOTE: this app depends on samen_core, samen_web and samen_postmark via `{:_, path: "..."}`, so the
 # Docker BUILD CONTEXT must be the monorepo root that contains samen_core/, samen_web/,
-# and <%= otp_app %>/ — not the app dir alone. See docs/runbooks/deploy.md §"Build context".
+# samen_postmark/ and <%= otp_app %>/ — not the app dir alone. See docs/runbooks/deploy.md §"Build context".
 # FAIL-HONEST: this Dockerfile is structurally correct but is NOT built in CI and does
 # not imply a live image; the operator builds + pushes it (an OPERATOR-TODO in the runbook).
 
@@ -30,6 +30,7 @@ RUN mix local.hex --force && mix local.rebar --force
 # The path deps must be present in the build context (monorepo root).
 COPY samen_core samen_core
 COPY samen_web samen_web
+COPY samen_postmark samen_postmark
 COPY <%= otp_app %> <%= otp_app %>
 
 WORKDIR /build/<%= otp_app %>

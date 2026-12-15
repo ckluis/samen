@@ -1,0 +1,19 @@
+# SABOTAGE: the generated production config does not trim the mail settings
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/prod_endpoint_secret_runtime_test.exs
+# MUST_FAIL: values are trimmed: padded Postmark settings build the provider
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 1ba9c0cc..fa3f7981 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -119,7 +119,7 @@ if config_env() == :prod do
+   mail_var = fn var ->
+     case System.get_env(var) do
+       nil -> nil
+-      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
++      value -> if String.trim(value) == "", do: nil, else: value
+     end
+   end
+ 

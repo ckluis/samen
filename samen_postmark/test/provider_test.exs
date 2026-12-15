@@ -18,6 +18,10 @@ defmodule SamenPostmark.ProviderTest do
     %{server_token: "tok", from: "sender@example.test"}
   end
 
+  defp content_config do
+    Map.merge(base_config(), %{subject: "A subject", text_body: "A text body"})
+  end
+
   # ---------------------------------------------------------------------------
   # configured?/1
 
@@ -52,13 +56,13 @@ defmodule SamenPostmark.ProviderTest do
     end
 
     test "resolve_recipient error is surfaced as-is" do
-      config = Map.put(base_config(), :resolve_recipient, fn _ -> {:error, :vault_locked} end)
+      config = Map.put(content_config(), :resolve_recipient, fn _ -> {:error, :vault_locked} end)
       assert {:error, :vault_locked} = Provider.deliver(msg(), config)
     end
 
     test "configured + resolve_recipient + transport genuinely dispatches (anti-tautology)" do
       config =
-        base_config()
+        content_config()
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req ->
           {:ok, %{status: 200, body: %{"MessageID" => "real-id-1", "ErrorCode" => 0}}}
@@ -69,22 +73,22 @@ defmodule SamenPostmark.ProviderTest do
 
     test "a Postmark-side error response (ErrorCode != 0) is surfaced, never {:ok, _}" do
       config =
-        base_config()
+        content_config()
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req ->
           {:ok, %{status: 422, body: %{"ErrorCode" => 300, "Message" => "Invalid email request"}}}
         end)
 
-      assert {:error, {:postmark_error, 422, 300, "Invalid email request"}} = Provider.deliver(msg(), config)
+      assert {:error, {:postmark_error, 422, 300}} = Provider.deliver(msg(), config)
     end
 
     test "a transport-level failure (network) is surfaced, never {:ok, _}" do
       config =
-        base_config()
+        content_config()
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req -> {:error, :timeout} end)
 
-      assert {:error, :timeout} = Provider.deliver(msg(), config)
+      assert {:error, {:transport, :timeout}} = Provider.deliver(msg(), config)
     end
   end
 

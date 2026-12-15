@@ -1,0 +1,18 @@
+# SABOTAGE: the deploy image does not copy the mail adapter, so its build cannot find a path dependency
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every path dependency of a generated --deploy app's mix.exs has its COPY
+diff --git a/samen_core/priv/templates/dockerfile.eex b/samen_core/priv/templates/dockerfile.eex
+index 4f990d23..7a47fbb3 100644
+--- a/samen_core/priv/templates/dockerfile.eex
++++ b/samen_core/priv/templates/dockerfile.eex
+@@ -30,7 +30,6 @@ RUN mix local.hex --force && mix local.rebar --force
+ # The path deps must be present in the build context (monorepo root).
+ COPY samen_core samen_core
+ COPY samen_web samen_web
+-COPY samen_postmark samen_postmark
+ COPY <%= otp_app %> <%= otp_app %>
+ 
+ WORKDIR /build/<%= otp_app %>
