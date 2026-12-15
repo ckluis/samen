@@ -1,0 +1,19 @@
+# SABOTAGE: POST /signup creates the account although the operator declared that no mail is sent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/mail_declared_none_test.exs
+# MUST_FAIL: mail declared none: POST /signup creates nothing and sends nothing
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 9fc5b4b4..a9b12fb6 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Web.Auth.AccountController do
+     path = signup_path(conn)
+ 
+     # mail declared none: the administrator makes the accounts; this request creates and sends nothing
+-    if MailDeclaredNone.declared?(), do: redirect(conn, to: path), else: register_account(conn, mount, path, params)
++    if MailDeclaredNone.declared?() and false, do: redirect(conn, to: path), else: register_account(conn, mount, path, params)
+   end
+ 
+   def register(conn, _params), do: redirect(conn, to: "#{signup_path(conn)}?error=1")

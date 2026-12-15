@@ -1,0 +1,19 @@
+# SABOTAGE: The demo account command called by mix setup creates the account outside development too.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_create_test.exs
+# MUST_FAIL: setup acts in development only
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 4849ba43..da95b937 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Identity.AccountCommand do
+     case OptionParser.parse(argv, strict: switches) do
+       {parsed, [], []} ->
+         cond do
+-          parsed[:setup] && env != :dev ->
++          parsed[:setup] && false ->
+             io.out.("demo account: not created (it is created by `mix setup` in development only)")
+             0
+ 
