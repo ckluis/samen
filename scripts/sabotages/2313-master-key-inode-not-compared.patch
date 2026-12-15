@@ -5,13 +5,13 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: the same directory with another master.key file
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5f8d7de1..c85581d9 100644
+index 3a718fcb..a277ec83 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -235,7 +235,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -237,7 +237,7 @@ defmodule Samen.Kms.FileBacked do
    # A master key that is gone is reported by `check_master_file/1`; one that is another file is not the verified one.
-   defp same_master(dir, mdev, mino) do
-     case File.stat(Path.join(dir, "master.key")) do
+   defp same_master(dir, mdev, mino, stat) do
+     case stat.(Path.join(dir, "master.key")) do
 -      {:ok, %File.Stat{major_device: ^mdev, inode: ^mino}} -> :ok
 +      {:ok, %File.Stat{major_device: ^mdev}} -> :ok
        {:ok, %File.Stat{}} -> {:error, :directory_replaced}

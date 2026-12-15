@@ -5,13 +5,13 @@
 # TEST_FILES: test/kms_file_backed_cannot_tell_test.exs
 # MUST_FAIL: key_material_present? is true for a name it cannot look at and false only for enoent
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index e657e4a8..49c645f7 100644
+index 3a718fcb..e3bec75c 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -711,7 +711,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -849,7 +849,7 @@ defmodule Samen.Kms.FileBacked do
      # looked at: only `:enoent` in a store that can be seen reads as destroyed.
      # A store that cannot be vouched for (`store_status/1`) cannot say a key is gone either.
-     if Samen.Kms.valid_subject?(subject_id) and store_status(opts) == :ok,
+     if Samen.Kms.valid_subject?(subject_id) and store_status(Keyword.put(opts, :read_only, true)) == :ok,
 -      do: name_state(dek_path(subject_id), opts) != :not_there,
 +      do: name_state(dek_path(subject_id), opts) == :there,
        else: true

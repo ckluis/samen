@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: development never mints a master key over existing subject keys
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5f8d7de1..cce48e0c 100644
+index 3a718fcb..a2c23e62 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -249,7 +249,7 @@ defmodule Samen.Kms.FileBacked do
+@@ -251,7 +251,7 @@ defmodule Samen.Kms.FileBacked do
      cond do
        Samen.Kms.prod?(env_reader) -> :ready
        File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects")) -> :ready
 -      holds_subject_keys?(dir) -> :ready
 +      false and holds_subject_keys?(dir) -> :ready
+       Keyword.get(opts, :read_only, false) and master_unusable?(dir) -> :ready
        opts[:read_only] -> :on_first_use
        true -> create_store(env_reader, opts)
-     end

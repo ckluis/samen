@@ -5,16 +5,16 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: another directory holding a hard link to the same master.key is not the verified directory
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index 5f8d7de1..a0a99b1c 100644
+index 3a718fcb..62a1c093 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
-@@ -223,9 +223,9 @@ defmodule Samen.Kms.FileBacked do
+@@ -225,9 +225,9 @@ defmodule Samen.Kms.FileBacked do
      end
    end
  
--  defp same_directory(dir, dev, ino) do
-+  defp same_directory(dir, dev, _ino) do
-     case File.stat(dir) do
+-  defp same_directory(dir, dev, ino, stat) do
++  defp same_directory(dir, dev, _ino, stat) do
+     case stat.(dir) do
 -      {:ok, %File.Stat{major_device: ^dev, inode: ^ino, type: :directory}} -> :ok
 +      {:ok, %File.Stat{major_device: ^dev, type: :directory}} -> :ok
        {:ok, %File.Stat{}} -> {:error, :directory_replaced}
