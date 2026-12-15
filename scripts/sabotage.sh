@@ -447,6 +447,13 @@ if [[ $LIST_ONLY -eq 1 ]]; then
     for patch in "${selected[@]}"; do
       printf '  %-64s app=%s\n' "$(basename "$patch")" "$(meta "$patch" APP)"
     done
+    # per-kind counts for the Actions plan (`shard_rate_item` of ci/steps.conf): a patch's cost is a function of the tests it runs,
+    # which its header names, so the plan prices a selection per `<APP>:<TEST_FILES, comma-joined>` (scripts/sabotages/rates.tsv)
+    echo ""
+    echo "  seconds-per-patch kinds (the key of scripts/sabotages/rates.tsv):"
+    for patch in "${selected[@]}"; do
+      printf '%s:%s\n' "$(meta "$patch" APP | head -1)" "$(meta "$patch" TEST_FILES | tr -s ' ' ',' | paste -sd, -)"
+    done | LC_ALL=C sort | uniq -c | awk '{ printf "  %s %d patches\n", $2, $1 }'
   fi
   echo ""
   echo "SABOTAGE SELECTION: $sel_count of $grand_total patches selected (dry-run — nothing applied)"

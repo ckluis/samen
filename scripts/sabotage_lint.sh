@@ -65,6 +65,26 @@ if [[ -f "$LEDGER" ]]; then
   fi
 fi
 
+# The Actions rate table (scripts/sabotages/rates.tsv: `<APP>:<TEST_FILES, comma-joined> <TAB> seconds <TAB> source`): a row whose
+# test file no longer exists is a stale rate that the plan's lookup would silently ignore.
+RATES="$SABOTAGE_DIR/rates.tsv"
+rates_bad=0
+if [[ -f "$RATES" ]]; then
+  rates_errs="$(awk -F'\t' -v root="$REPO_ROOT" '
+    /^[[:space:]]*$/ || /^#/ { next }
+    NF != 3 { printf "SABOTAGE LINT: rates.tsv:%d — want exactly 3 tab-separated columns (kind, seconds, source)\n", NR; next }
+    { n = split($1, k, ":"); if (n != 2 || k[1] == "" || k[2] == "") { printf "SABOTAGE LINT: rates.tsv:%d — the kind must be <APP>:<test files>: \047%s\047\n", NR, $1; next }
+      m = split(k[2], f, ",")
+      for (i = 1; i <= m; i++) if (system("test -f \"" root "/" k[1] "/" f[i] "\"") != 0) printf "SABOTAGE LINT: rates.tsv:%d — %s/%s does not exist\n", NR, k[1], f[i] }
+    ($1 in seen) { printf "SABOTAGE LINT: rates.tsv:%d — %s is listed twice\n", NR, $1 }
+    { seen[$1] = 1 }
+  ' "$RATES")"
+  if [[ -n "$rates_errs" ]]; then
+    printf '%s\n' "$rates_errs"
+    rates_bad=$(printf '%s\n' "$rates_errs" | wc -l | tr -d ' ')
+  fi
+fi
+
 if [[ $total -eq 0 ]]; then
   echo "SABOTAGE LINT: FAILED — no patches found in $SABOTAGE_DIR"
   exit 1
@@ -79,6 +99,12 @@ fi
 if [[ $ledger_bad -gt 0 ]]; then
   echo ""
   echo "SABOTAGE LINT: FAILED — $ledger_bad invalid BUILD_REFUSED.tsv problem(s) above"
+  exit 1
+fi
+
+if [[ $rates_bad -gt 0 ]]; then
+  echo ""
+  echo "SABOTAGE LINT: FAILED — $rates_bad invalid rates.tsv problem(s) above"
   exit 1
 fi
 

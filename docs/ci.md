@@ -547,8 +547,17 @@ when no fixed release exists, the finding is reported, not suppressed.
   `timeout = min(360, max(history value, 5 * ceil(2 * selected * shard_each_s / 60 / 5)))` — twice the lane-seconds at
   the manifest's conservative per-item rate (`shard_each_s`: 32 s per sabotage patch, 20 s per mutant for `mutation_changed`), never below the
   history value, never over GitHub's ceiling. A lister that fails or has no count line REFUSES the plan. Without
-  `--selection` (a local `actions plan`) the history value alone applies. Not distinguished: guard vs ordinary
-  patches (one rate; the 2x margin and the cap carry it).
+  `--selection` (a local `actions plan`) the history value alone applies.
+  **`sabotage_changed` is sized per KIND of patch and slices like `mutation_changed`.** A patch's cost is the cost of the
+  tests it replays, which its header names: the key is `<APP>:<TEST_FILES, comma-joined>` and `scripts/sabotages/rates.tsv` holds
+  the measured seconds per patch for the kinds that cost more than the flat `shard_each_s` (a source for every row; the
+  `ci_driver_guard_test.exs` kind = 66 s, from PR #226's cancelled job: 85 such patches in ONE job were 93.5 min). `sabotage.sh
+  --list` prints the per-kind counts (`shard_rate_item`), and the plan estimates, limits and slices exactly as for
+  `mutation_changed`: past `actions_slice_max_s` (1,800 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
+  count-balanced share of the selection's patch numbers (`balanced_chunks`, the nightly corpus slices' own code path, so
+  `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
+  `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are balanced by count, not by rate: a selection that mixes
+  a few slow kinds into many fast ones is priced by its sum, so a slice's real cost can differ from the plan's even share.
   **`mutation_changed` is sized per TARGET, not at one flat rate.** Targets whose owning tests are slow cost a multiple of
   the flat 20 s (PR #177: 28 `vault.ex` mutants, 48.5 s each; the flat rate gave a 1,120 s limit for ~1,360 s of work and the
   job was cancelled). `scripts/mutation/rates.tsv` holds the measured seconds per mutant per target (a source for every
@@ -577,8 +586,7 @@ when no fixed release exists, the finding is reported, not suppressed.
 - Third-party actions are pinned to full SHAs; no `${{ }}` inside `run:`; no secrets.
 - Limits: a PR runs its OWN workflow files, `ci/steps.conf` and driver, so requiring `ci-pr` is only as
   strong as review of `.github/`, `ci/` and `scripts/ci*` (CODEOWNERS or a required workflow from `main`).
-  `sabotage_changed` is one job: a PR touching most of samen_core replays hundreds of patches in a single job.
-  `mutation_changed` is one job until its estimate passes the slice ceiling, then k slices (above).
+  `sabotage_changed` and `mutation_changed` are each one job until their estimate passes the slice ceiling, then k slices (above).
 - Reading a failure: the job summary has the digest; artifact `ci-result-<job>` holds `last.json`.
   A FLAKY job turning green on a re-run shows as attempt 2 — a human action GitHub records.
 
@@ -673,8 +681,8 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 - The three concurrent gen probes are CPU-bound. Their hex dependencies are cached (§4, P6); what stays cold on
   every run, by design, is `samen_core` + `samen_web` + the generated app (≈ 12 s alone, more under load), the
   probe's own `ci.sh`, its sabotages and boot checks.
-- `sabotage_changed` is one job on Actions and there it uses the plain harness, so its chunks are cost-weighted
-  only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
+- `sabotage_changed` is one job on Actions per slice (one job until its estimate passes the slice ceiling) and there it uses the
+  plain harness, so its chunks are cost-weighted only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
   rate). Per-item costs live in `_ci/timings.json` on the machine that ran the replay.
 - Mutation shards are sized by count (`modulo`), not by cost.
 - The PITR drill databases of demo and driftwood (`samen_pitr_drill_*`, `driftwood_pitr_drill_*`) take

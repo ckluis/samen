@@ -2455,6 +2455,97 @@ case_MUTRATE() {
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
 }
 
+# SABRATE: `sabotage_changed` on Actions is sized per KIND of patch (scripts/sabotages/rates.tsv, key <APP>:<TEST_FILES>) and, past
+# actions_slice_max_s of work, runs as the selection's own slices `--slice i/k` (the mechanism of MUTRATE; PR #226's single job
+# replayed 85 driver-guard patches at 66 s = 93.5 min and was cancelled at its limit with nothing failed). The fixture takes
+# the REAL step's rate keys out of ci/steps.conf, so a manifest without them fails here, and the REAL lister's output shape.
+case_SABRATE() {
+  local keys
+  keys="$(python3 -I - "$ROOT/ci/steps.conf" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+m = re.search(r"^\[step sabotage_changed\]\n(.*?)(?=^\[step )", text, re.M | re.S)
+sec = m.group(1) if m else ""
+for k in ("shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_each_s", "shard_total", "shard_kind"):
+    mm = re.search(r"^%s = (.*)$" % k, sec, re.M)
+    print("%s=%s" % (k, mm.group(1) if mm else ""))
+PY
+)"
+  local rates item maxs each total kind
+  rates="$(sed -n 's/^shard_rates=//p' <<<"$keys")"; item="$(sed -n 's/^shard_rate_item=//p' <<<"$keys")"; maxs="$(sed -n 's/^actions_slice_max_s=//p' <<<"$keys")"
+  each="$(sed -n 's/^shard_each_s=//p' <<<"$keys")"; total="$(sed -n 's/^shard_total=//p' <<<"$keys")"; kind="$(sed -n 's/^shard_kind=//p' <<<"$keys")"
+  [[ -n "$rates" && -n "$item" && -n "$maxs" ]] && ok || { bad "SABRATE: sabotage_changed declares shard_rates, shard_rate_item and actions_slice_max_s (got [$rates] [$item] [$maxs])"; return; }
+  eq "$rates" "scripts/sabotages/rates.tsv" "SABRATE: sabotage_changed is priced from scripts/sabotages/rates.tsv"
+  # the real lister prints the per-kind counts, in the shape the real shard_rate_item reads, and they add up to its own total
+  ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-510 --list ) > "$T/sr.list" 2>&1
+  python3 -I - "$T/sr.list" "$item" "$total" > "$T/sr.shape" 2>&1 <<'PY'
+import re, sys
+text, item, total = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3]
+per = [(m.group(1), int(m.group(2))) for m in re.finditer(item, text, re.M)]
+tot = [int(m.group(1)) for m in re.finditer(total, text, re.M)]
+print("kinds=%d sum=%d total=%s" % (len(per), sum(c for _p, c in per), tot))
+print("OK" if per and len(tot) == 1 and sum(c for _p, c in per) == tot[0] else "BAD")
+PY
+  has "$T/sr.shape" '^OK$' "SABRATE: the real sabotage.sh --list prints per-kind counts that shard_rate_item reads and that sum to its total"
+  [[ -s "$T/sr.shape" ]] && grep -q '^BAD$' "$T/sr.shape" && sed 's/^/      | /' "$T/sr.list" | tail -12
+
+  mkrepo sabrate
+  { echo "$APPS"; step sab core/ 'actions_job=alpha' \
+      'shard_list = n=0; g=${CI_TEST_G:-85}; o=${CI_TEST_O:-0}; i=0; while [ $i -lt $g ]; do n=$((n+1)); printf "  %d-guard.patch  app=samen_core\n" $((500+n)); i=$((i+1)); done; i=0; while [ $i -lt $o ]; do n=$((n+1)); printf "  %d-other.patch  app=samen_core\n" $((500+n)); i=$((i+1)); done; echo; [ $g -gt 0 ] && printf "  samen_core:test/meta/ci_driver_guard_test.exs %d patches\n" $g; [ $o -gt 0 ] && printf "  samen_core:test/other_test.exs %d patches\n" $o; printf "SABOTAGE SELECTION: %d of 999 patches selected (dry-run)\n" $((n+${CI_TEST_X:-0}))' \
+      "shard_kind = $kind" "shard_total = $total" "shard_each_s = $each" 'shard_item = ^  ([0-9]+-\S+\.patch)\s' \
+      "shard_rates = $rates" "shard_rate_item = $item" "actions_slice_max_s = $maxs"; } > "$SAMEN_CI_MANIFEST"
+  mkdir -p "$SAMEN_CI_REPO/ci" "$SAMEN_CI_REPO/scripts/sabotages"; cp "$SAMEN_CI_MANIFEST" "$SAMEN_CI_REPO/ci/steps.conf"
+  cp "$ROOT/scripts/sabotages/rates.tsv" "$SAMEN_CI_REPO/scripts/sabotages/rates.tsv"
+  export SAMEN_CI_MANIFEST="$SAMEN_CI_REPO/ci/steps.conf"
+  printf 'alpha\t0.9\t15\t16\n' > "$SAMEN_CI_REPO/ci/actions_timeouts.tsv"
+  # PR #226: 85 driver-guard patches -> k >= 2 slice jobs, each planned at no more than HALF its limit (the TIMEOUT case's rule)
+  CI_TEST_G=85 drive "$T/sr1" actions plan pr --json --selection
+  eq "$RC" 0 "SABRATE: the 85-guard-patch selection plans"
+  python3 -I - "$T/sr1" "$maxs" > "$T/sr1.fit" 2>&1 <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); jobs = d["jobs"]
+k = len(jobs)
+est = 85 * 66.0
+share = est / k
+ok = k >= 2 and all(j["slice"] == "%d/%d" % (i, k) for i, j in enumerate(jobs, 1)) and all(share <= j["timeout_min"] * 60 / 2.0 for j in jobs) \
+    and all(j["timeout_min"] <= 60 for j in jobs)
+print("jobs=%d share=%.0fs limits=%s" % (k, share, [j["timeout_min"] for j in jobs]))
+print("OK" if ok else "BAD")
+PY
+  has "$T/sr1.fit" '^OK$' "SABRATE: 85 guard patches plan k >= 2 slices, each planned at <= half its (<= 60 min) limit"
+  [[ "$(sed -n 2p "$T/sr1.fit")" == OK ]] || sed 's/^/      | /' "$T/sr1.fit"
+  eq "$(jsonget "$T/sr1" '[j["name"] for j in d["jobs"]][0]')" "sab_01" "SABRATE: ... named <step>_01..k"
+  # the slices PARTITION the selection (the driver's own balanced_chunks, the nightly slices' code path): disjoint, complete, k of them
+  local k; k="$(jsonget "$T/sr1" 'len(d["jobs"])')"
+  python3 -I - "$ROOT/scripts/ci_driver.py" "$k" > "$T/sr1.part" 2>&1 <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ci_driver", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+k = int(sys.argv[2]); nums = [(500 + i, "%d-guard.patch" % (500 + i)) for i in range(1, 86)]
+chunks = m.balanced_chunks(nums, k)
+flat = [it for c in chunks for _n, it in c]
+print("OK" if len(chunks) == k and sorted(flat) == sorted(it for _n, it in nums) and len(set(flat)) == 85 else "BAD %d chunks" % len(chunks))
+PY
+  has "$T/sr1.part" '^OK$' "SABRATE: ... and the k slices' items partition the 85 selected patches (each exactly once)"
+  # nine ordinary patches (no row: the flat rate) stay ONE job at the history floor
+  CI_TEST_G=0 CI_TEST_O=9 drive "$T/sr2" actions plan pr --json --selection
+  eq "$(jsonget "$T/sr2" '[(j["name"], j["slice"]) for j in d["jobs"]]')" "[('alpha', '')]" "SABRATE: nine ordinary patches plan ONE job, no slices"
+  # a mixed selection is priced per kind: 20 guard x 66 + 20 other x flat rate stays under one job's ceiling
+  CI_TEST_G=20 CI_TEST_O=20 drive "$T/sr3" actions plan pr --json --selection
+  has "$T/sr3" "est $((20 * 66 + 20 * each))s by rate" "SABRATE: a mixed selection sums per kind (20 x 66 + 20 x the flat $each s)"
+  # a listing whose kinds do not add up to the total refuses the plan (never a job sized from a partial listing)
+  CI_TEST_G=20 CI_TEST_X=3 drive "$T/sr4" actions plan pr --json --selection
+  eq "$RC" 2 "SABRATE: per-kind counts that do not sum to the selected total REFUSE the plan"
+  has "$T/sr4" 'partial listing' "SABRATE: ... saying why"
+  # the committed table is lint-clean, and a row naming a test file that no longer exists FAILS the lint (never silently ignored)
+  local L="$T/sr.lint"; rm -rf "$L"; mkdir -p "$L/scripts/sabotages" "$L/samen_core/test/meta"; cp "$ROOT/scripts/sabotage_lint.sh" "$L/scripts/"
+  printf '# SABOTAGE: x\n# APP: samen_core\n# TEST_FILES: test/meta/a_test.exs\n# MUST_FAIL: x\n' > "$L/scripts/sabotages/1-x.patch"; : > "$L/samen_core/test/meta/a_test.exs"
+  printf 'samen_core:test/meta/a_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr5a" 2>&1; eq "$?" 0 "SABRATE: positive control — the lint passes a rate row whose test file exists"
+  printf 'samen_core:test/meta/gone_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr5b" 2>&1; eq "$?" 1 "SABRATE: a rate row for a test file that does not exist FAILS the lint"
+  has "$T/sr5b" 'rates.tsv:1 — samen_core/test/meta/gone_test.exs does not exist' "SABRATE: ... naming the row"
+}
+
 case_MUTOVH() {
   # A chunk pays the command's FIXED cost once: a fake mutate that sleeps `overhead + n x each` for its chunk of n mutants.
   # 4 mutants, overhead 2 s, each 0.5 s, chunk target 3 s: one class would take 4 s (> 3), so the plan makes TWO classes of
@@ -3239,7 +3330,7 @@ case_JAUTO() {
   has "$T/o5" "· -j $want_default\$" "JAUTO: an EMPTY suffix is no suffix"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE SABRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do
