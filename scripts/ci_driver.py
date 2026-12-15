@@ -224,7 +224,7 @@ STEP_KEYS = {"cmd", "cwd", "modes", "inputs", "reads", "always", "serial", "lock
              "marker", "marker_if", "skip_marker", "echo_log", "exunit_dir", "superseded_by",
              "shard_list", "shard_kind", "shard_item", "shard_total", "shard_each_s", "shard_target_s",
              "shard_check", "shard_cost", "unsharded_cmd", "desc", "actions_job", "actions_skip", "actions_dirs", "actions_slices",
-             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s"}
+             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind"}
 
 
 class Step(object):
@@ -277,6 +277,11 @@ class Step(object):
         self.slice_max = float(d["actions_slice_max_s"]) if d.get("actions_slice_max_s", "").strip() else None
         if bool(self.shard_rates) != bool(self.shard_rate_item) or (self.slice_max and not self.shard_rates):
             raise UsageError("manifest: step %s: shard_rates and shard_rate_item go together, and actions_slice_max_s needs them" % sid)
+        # (ranges) `shard_item_kind`: a regex over the lister's output with two groups (item, kind) - the kind whose rate in
+        # `shard_rates` prices that item. A SLICED step then balances its slices by that cost, not by item count
+        self.shard_item_kind = d.get("shard_item_kind", "").strip() or None
+        if self.shard_item_kind and not self.shard_rates:
+            raise UsageError("manifest: step %s: shard_item_kind needs shard_rates" % sid)
         # (P5) how to read a per-item wall-clock out of a sub-step's log: ONE regex, two groups (item name, seconds).
         # With it, `ranges` chunks are cost-weighted by what each item last cost on this machine.
         self.shard_cost = d.get("shard_cost", "").strip() or None
@@ -673,8 +678,36 @@ def per_item_bucket(old, rate):
     return old
 
 
-def balanced_chunks(nums, n):
-    """nums = sorted [(number, item)] -> at most n chunks of near-equal size, never splitting a number."""
+def balanced_chunks(nums, n, cost=None):
+    """nums = sorted [(number, item)] -> at most n chunks of near-equal size, never splitting a number.
+    With `cost` (item -> seconds) the chunks are CONTIGUOUS runs of near-equal planned cost instead: the smallest bound B such
+    that a greedy fill needs at most n runs (a slice of 60 driver-guard patches at 66 s took 63 min on the nightly while a slice of
+    60 others took 8: balanced by count, the worst slice is bounded only by the worst per-item cost)."""
+    if cost is not None and nums:
+        w = [float(cost(it)) for _k, it in nums]
+
+        def fill(bound):
+            runs, cur, tot = [], [], 0.0
+            for (k, it), c in zip(nums, w):
+                if cur and k != cur[-1][0] and tot + c > bound:
+                    runs.append(cur)
+                    cur, tot = [], 0.0
+                cur.append((k, it))
+                tot += c
+            if cur:
+                runs.append(cur)
+            return runs
+        lo, hi = max(w), sum(w)
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            if len(fill(mid)) <= n:
+                hi = mid
+            else:
+                lo = mid
+        chunks = fill(hi)
+        if len(chunks) > n:
+            raise UsageError("slice accounting: %d chunks for %d slices" % (len(chunks), n))
+        return chunks
     per = max(1, int(math.ceil(len(nums) / float(n))))
     chunks, cur = [], []
     for k, it in nums:
@@ -807,7 +840,12 @@ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, do
             if not all(it in by_item for sc in stored["chunks"] for it in sc[1]):
                 stored = None  # a damaged store is never trusted: plan afresh
         if slice_:
-            chunks = balanced_chunks(nums, slice_[1])
+            item_cost = None
+            if step.shard_item_kind:  # slices balanced by the per-kind rate (the rates source `actions plan` prices from)
+                rates = load_rates(step.shard_rates)
+                kind_of = dict((m.group(1), m.group(2)) for m in re.finditer(step.shard_item_kind, text, re.M))
+                item_cost = lambda it: rates.get(kind_of.get(it), step.shard_each)
+            chunks = balanced_chunks(nums, slice_[1], item_cost)
         elif stored and stored.get("kind") == "ranges":
             chunks, run = [], []
             for sc in stored["chunks"]:

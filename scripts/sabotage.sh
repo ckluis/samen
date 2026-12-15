@@ -191,6 +191,9 @@ meta() { # meta <patch> <key> -> values, one per line
   sed -n "s/^# $2: //p" "$1"
 }
 
+# the kind a patch is priced by (scripts/sabotages/rates.tsv): `<APP>:<TEST_FILES, comma-joined>`, read from its header
+sabotage_kind() { printf '%s:%s\n' "$(meta "$1" APP | head -1)" "$(meta "$1" TEST_FILES | tr -s ' ' ',' | paste -sd, -)"; }
+
 # touched_paths <patch> -> repo-relative paths the patch writes, one per line.
 # Normalizes the plain-diff `+++ b/path<TAB>timestamp` form (6 patches ship this
 # way) down to the bare path — so the SHA baseline actually hashes a real file
@@ -445,14 +448,14 @@ if [[ $LIST_ONLY -eq 1 ]]; then
   fi
   if [[ $sel_count -gt 0 ]]; then
     for patch in "${selected[@]}"; do
-      printf '  %-64s app=%s\n' "$(basename "$patch")" "$(meta "$patch" APP)"
+      printf '  %-64s app=%s kind=%s\n' "$(basename "$patch")" "$(meta "$patch" APP)" "$(sabotage_kind "$patch")"
     done
     # per-kind counts for the Actions plan (`shard_rate_item` of ci/steps.conf): a patch's cost is a function of the tests it runs,
     # which its header names, so the plan prices a selection per `<APP>:<TEST_FILES, comma-joined>` (scripts/sabotages/rates.tsv)
     echo ""
     echo "  seconds-per-patch kinds (the key of scripts/sabotages/rates.tsv):"
     for patch in "${selected[@]}"; do
-      printf '%s:%s\n' "$(meta "$patch" APP | head -1)" "$(meta "$patch" TEST_FILES | tr -s ' ' ',' | paste -sd, -)"
+      sabotage_kind "$patch"
     done | LC_ALL=C sort | uniq -c | awk '{ printf "  %s %d patches\n", $2, $1 }'
   fi
   echo ""

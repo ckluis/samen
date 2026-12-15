@@ -2325,6 +2325,42 @@ for step, items, was_per, was_min in (("sabotage_corpus", count("sabotages"), 90
 print("fit bad=%d" % bad)
 PY
   has "$T/to.fit" '^fit bad=0$' "TIMEOUT: the planned nightly slices (corpus, watch-list) take at most half their timeout at the measured per-item cost"
+  # FIT, per slice: the corpus slices are balanced by the per-kind rate that prices sabotage_changed, so EVERY slice's planned cost
+  # (the sum over ITS patches of their kind's rate in scripts/sabotages/rates.tsv, the step's shard_each_s for a kind with no row) is at
+  # most half its limit, not only the mean (items / slices). Nightly run 49562237801, balanced by count: `ci (sabotage_corpus_10)` 63.1 min
+  # of 70 (the driver-guard patches: 60 x 66 s planned = 66 min > 35), `ci (sabotage_corpus_28)` 8.5 min. The partition is the driver's own
+  # (`balanced_chunks` with the step's cost), and a manifest whose corpus step has no `shard_item_kind` falls back to count and fails here.
+  ( cd "$ROOT" && bash scripts/sabotage.sh --list ) > "$T/to.corpus.list" 2>&1
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$T/to.full" "$T/to.corpus.list" "$ROOT/scripts/sabotages/rates.tsv" > "$T/to.slices" 2>&1 <<'PY'
+import importlib.util, json, re, sys
+spec = importlib.util.spec_from_file_location("ci_driver", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+jobs = {j["name"]: j for j in json.load(open(sys.argv[2]))["jobs"]}
+text = open(sys.argv[3]).read()
+rates = m.load_rates(sys.argv[4]) if False else {}
+for line in open(sys.argv[4]):
+    c = line.rstrip("\n").split("\t")
+    if len(c) == 3 and not line.startswith("#"):
+        rates[c[0]] = float(c[1])
+step = [s for s in m.Manifest(m.MANIFEST).steps if s.id == "sabotage_corpus"][0]
+kind_of = dict(re.findall(r"^  (\d+-\S+\.patch)\s.* kind=(\S+)\s*$", text, re.M))
+nums = sorted((int(re.match(r"(\d+)-", it).group(1)), it) for it in kind_of)
+price = lambda it: rates.get(kind_of[it], step.shard_each)
+cost = price if step.shard_item_kind else None   # what the step's own manifest says the driver balances by
+chunks = m.balanced_chunks(nums, step.actions_slices, cost)
+chunks += [[]] * (step.actions_slices - len(chunks))
+bad = 0
+total = sum(price(it) for _k, it in nums)
+for i, ch in enumerate(chunks, 1):
+    planned = sum(price(it) for _k, it in ch)
+    limit = jobs["sabotage_corpus_%02d" % i]["timeout_min"]
+    ok = planned <= limit * 60 / 2.0
+    bad += 0 if ok else 1
+    print("%s sabotage_corpus_%02d: %d patches, planned %.1f min vs limit %d min (half = %.1f)" % ("OK  " if ok else "FAIL", i, len(ch), planned / 60.0, limit, limit / 2.0))
+print("items=%d planned_total=%.1f min mean=%.1f min" % (len(nums), total / 60.0, total / 60.0 / step.actions_slices))
+print("slices bad=%d" % bad)
+PY
+  has "$T/to.slices" '^slices bad=0$' "TIMEOUT: EVERY nightly corpus slice's planned cost (per-kind rates) is at most half its limit"
+  grep -q '^slices bad=0$' "$T/to.slices" || grep -E '^(FAIL|items)' "$T/to.slices" | head -8 | sed 's/^/      | /'
   # the workflows use it; the flat limits are gone from the ci jobs
   has "$W/pr.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: pr.yml's ci job reads matrix.timeout_min"
   has "$W/nightly.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: nightly.yml's ci job reads matrix.timeout_min"
@@ -2524,8 +2560,16 @@ k = int(sys.argv[2]); nums = [(500 + i, "%d-guard.patch" % (500 + i)) for i in r
 chunks = m.balanced_chunks(nums, k)
 flat = [it for c in chunks for _n, it in c]
 print("OK" if len(chunks) == k and sorted(flat) == sorted(it for _n, it in nums) and len(set(flat)) == 85 else "BAD %d chunks" % len(chunks))
+# by COST: 20 slow patches (66 s) among 100 fast (24 s) in number order: contiguous, complete, and no run over the bound the count split breaks
+mixed = [(i, "%d-%s.patch" % (i, "slow" if 40 <= i < 60 else "fast")) for i in range(1, 121)]
+price = lambda it: 66.0 if "slow" in it else 24.0
+byc = m.balanced_chunks(mixed, 6, price); byn = m.balanced_chunks(mixed, 6)
+flat2 = [it for c in byc for _n, it in c]
+worst = lambda cs: max(sum(price(it) for _n, it in c) for c in cs)
+print("OK" if flat2 == [it for _n, it in mixed] and len(byc) <= 6 and worst(byc) < worst(byn) and worst(byc) <= (20 * 66 + 100 * 24) / 6.0 + 66 else "BAD cost %.0f vs count %.0f" % (worst(byc), worst(byn)))
 PY
   has "$T/sr1.part" '^OK$' "SABRATE: ... and the k slices' items partition the 85 selected patches (each exactly once)"
+  [[ "$(grep -c '^OK$' "$T/sr1.part")" == 2 ]] && ok || bad "SABRATE: balanced_chunks by cost: contiguous, complete, and a smaller worst slice than the count split ($(tail -2 "$T/sr1.part" | tr '\n' ' '))"
   # nine ordinary patches (no row: the flat rate) stay ONE job at the history floor
   CI_TEST_G=0 CI_TEST_O=9 drive "$T/sr2" actions plan pr --json --selection
   eq "$(jsonget "$T/sr2" '[(j["name"], j["slice"]) for j in d["jobs"]]')" "[('alpha', '')]" "SABRATE: nine ordinary patches plan ONE job, no slices"

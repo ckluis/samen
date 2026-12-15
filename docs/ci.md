@@ -554,10 +554,15 @@ when no fixed release exists, the finding is reported, not suppressed.
   `ci_driver_guard_test.exs` kind = 66 s, from PR #226's cancelled job: 85 such patches in ONE job were 93.5 min). `sabotage.sh
   --list` prints the per-kind counts (`shard_rate_item`), and the plan estimates, limits and slices exactly as for
   `mutation_changed`: past `actions_slice_max_s` (1,800 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
-  count-balanced share of the selection's patch numbers (`balanced_chunks`, the nightly corpus slices' own code path, so
+  cost-balanced share of the selection's patch numbers (`balanced_chunks` with the step's per-kind cost, the nightly corpus slices' own code path, so
   `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
-  `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are balanced by count, not by rate: a selection that mixes
-  a few slow kinds into many fast ones is priced by its sum, so a slice's real cost can differ from the plan's even share.
+  `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are CONTIGUOUS runs of
+  patch numbers of near-equal planned cost (`shard_item_kind`: the kind each listed patch is priced by).
+  **The nightly corpus slices use the same rates source** (`sabotage_corpus`: `actions_slices = 36`, the same `rates.tsv` and
+  `shard_item_kind`), so no slice holds all the slow patches. Balanced by count, corpus slice 10 (the driver-guard patches, 66 s
+  each) took 63 min of its 70 while slice 28 took 8.5 (run 49562237801); balanced by cost every slice plans 26-28 min (mean 27.1), and
+  `TIMEOUT` in `scripts/ci_test.sh` checks EVERY slice's planned cost against half its limit. The 36 slices stay: 976 planned minutes / 36
+  = 27.1 min, under the 35 min half of the 70 min limit, with the slowest single patch (66 s) as the only granularity.
   **`mutation_changed` is sized per TARGET, not at one flat rate.** Targets whose owning tests are slow cost a multiple of
   the flat 20 s (PR #177: 28 `vault.ex` mutants, 48.5 s each; the flat rate gave a 1,120 s limit for ~1,360 s of work and the
   job was cancelled). `scripts/mutation/rates.tsv` holds the measured seconds per mutant per target (a source for every
