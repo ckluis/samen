@@ -73,7 +73,7 @@ old one. (Observed in the upgrade test.)
 ### A2. Check the toolchain and dependency pins
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
-pins are Ash `3.40.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.40.1` since step A6); samen's own `mix.exs` files declare them, so a
+pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.42.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
@@ -127,9 +127,9 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-Set Ash to `{:ash, "== 3.40.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
+Set Ash to `{:ash, "== 3.42.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
-`{:phoenix_live_view, "~> 1.0 and >= 1.2.16"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
+`{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.20.4"}` and `{:assent, "~> 0.3 and >= 0.3.2"}`. `samen_core` carries the
 floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
@@ -147,17 +147,17 @@ headless app (no web layer) locks fewer packages than a web or API app, so the c
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.40.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.0, `db_connection` 2.10.3, `plug` 1.20.4, `phoenix` 1.8.18, `phoenix_html` 4.4.0,
-`phoenix_live_view` 1.2.16, `assent` 0.3.2, `bandit` 1.15.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
+itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.20.6, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
+`phoenix_live_view` 1.2.17, `assent` 0.3.2, `bandit` 1.16.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
 Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
 
-Why: Ash below 3.40.1 (EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
+Why: Ash below 3.42.1 (EEF-CVE-2026-137151, EEF-CVE-2026-141257, EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
 EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-118894), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
 (EEF-CVE-2026-140436), `db_connection` below 2.10.3
 (EEF-CVE-2026-133555), `plug` below 1.20.4 (EEF-CVE-2026-120287), `phoenix` below 1.8.18 (EEF-CVE-2026-129344,
-EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.16 (EEF-CVE-2026-126334, EEF-CVE-2026-144442),
+EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.17 (EEF-CVE-2026-147458, EEF-CVE-2026-126334, EEF-CVE-2026-144442),
 `assent` below 0.3.2 (EEF-CVE-2026-117656), `bandit` below 1.14.1 (EEF-CVE-2026-116078), `decimal` below 3.2.1 (EEF-CVE-2026-137152),
 `hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
 EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018, EEF-CVE-2026-140329, EEF-CVE-2026-134902) have published advisories.
