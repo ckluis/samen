@@ -427,10 +427,14 @@ defmodule Samen.Vault do
       nil ->
         {:error, :not_found}
 
+      # A row recorded `key_lost` is never decrypted: whatever key the store holds for the subject now, it is not the key
+      # the row was written under. Answered before the DEK is touched (a subject asserted wrongly still gets the bind refusal).
+      %VaultRow{state: "key_lost", subject_id: subject_id} when asserted_subject_id in [nil, subject_id] ->
+        {:error, :key_lost}
+
       %VaultRow{subject_id: subject_id, ciphertext: ciphertext} = row ->
         with :ok <- bind_subject(asserted_subject_id, subject_id),
              :ok <- bind_field(asserted_field, row),
-             :ok <- not_key_lost(row),
              {:ok, dek} <- unwrap_dek(subject_id, deks) do
           do_decrypt(dek, ciphertext)
         end
@@ -466,11 +470,6 @@ defmodule Samen.Vault do
       do: :ok,
       else: {:error, :field_mismatch}
   end
-
-  # A row recorded `key_lost` is never decrypted: whatever key the store holds for the subject now, it is not the key
-  # the row was written under. Before the DEK is touched, like the binds above.
-  defp not_key_lost(%VaultRow{state: "key_lost"}), do: {:error, :key_lost}
-  defp not_key_lost(%VaultRow{}), do: :ok
 
   # The ONLY call site of Crypto.decrypt/2 for a vault read. A second decrypt
   # path anywhere else is a structural violation caught by the C3 pii_reads verifier
