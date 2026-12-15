@@ -80,8 +80,12 @@ defmodule Samen.Gen.AppTest do
     "lib/<%= otp_app %>_web/router.ex",
     "lib/<%= otp_app %>_web/layouts.ex",
     "lib/<%= otp_app %>_web/page_controller.ex",
-    "lib/<%= otp_app %>_web/error_html.ex",
-    # An account without mail: the create-account command and the demo account (`mix setup` in development).
+    "lib/<%= otp_app %>_web/error_html.ex"
+  ]
+
+  # An account without mail: the create-account command and the demo account (`mix setup` in development), emitted
+  # right after the web emissions.
+  @account_paths [
     "lib/mix/tasks/<%= otp_app %>.account.create.ex",
     "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
   ]
@@ -477,9 +481,9 @@ defmodule Samen.Gen.AppTest do
       assert Samen.Gen.Templates.files(false) == Samen.Gen.Templates.files(false, false)
     end
 
-    test "web-only file set = the headless paths + the 13 web emissions, in order (AC-G4-1)" do
+    test "web-only file set = the headless paths + the 11 web emissions, in order (AC-G4-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, false), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths
     end
 
     test "headless templates carry NO web dependency (byte-level red path)" do
@@ -650,7 +654,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full file set = headless + web + the 5 api + the 3 seed emissions, in order (AC-G4-2/4)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths
 
       # files/1 with web on defaults api on (the ADR-022 default pairing).
       assert Samen.Gen.Templates.files(true) == Samen.Gen.Templates.files(true, true)
@@ -916,7 +920,7 @@ defmodule Samen.Gen.AppTest do
 
     test "full deploy set = headless + web + api + seeds + the 5 deploy emissions, in order (AC-G16-1)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true, true), &elem(&1, 0)) ==
-               @headless_paths ++ @web_only_paths ++ @api_only_paths ++ @seeds_paths ++
+               @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths ++
                  @deploy_paths
 
       # files/2 never emits the deploy layer (default OFF) — it equals files/3 with deploy? false.
@@ -925,7 +929,7 @@ defmodule Samen.Gen.AppTest do
 
     test "deploy on a --no-api web app appends the deploy files onto the web-only base" do
       paths = Enum.map(Samen.Gen.Templates.files(true, false, true), &elem(&1, 0))
-      assert paths == @headless_paths ++ @web_only_paths ++ @deploy_paths
+      assert paths == @headless_paths ++ @web_only_paths ++ @account_paths ++ @deploy_paths
     end
 
     test "the default set (no --deploy) emits NONE of the deploy files (red path)" do
