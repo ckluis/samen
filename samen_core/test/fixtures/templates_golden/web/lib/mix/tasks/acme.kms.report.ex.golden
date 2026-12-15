@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Acme.Kms.Report do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
 
-    case Samen.Kms.Reconcile.command(:report, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo) do
+    case Samen.Kms.Reconcile.command(:report, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
       0 -> :ok
       code -> exit({:shutdown, code})
     end

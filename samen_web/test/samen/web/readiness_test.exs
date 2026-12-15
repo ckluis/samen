@@ -60,7 +60,8 @@ defmodule Samen.Web.ReadinessTest do
       assert checks[:schema] == :ok
     end
 
-    test "a database without the kernel schema is NOT ready: 503, and the body names the fix; the other components stay :ok", %{oban: oban} do
+    test "a database without the kernel schema is NOT ready: 503, and the body names the fix; the other components stay :ok",
+         %{oban: oban} do
       Repo.query!("ALTER TABLE samen_schema_version RENAME TO samen_schema_version_hidden")
 
       assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
@@ -91,7 +92,9 @@ defmodule Samen.Web.ReadinessTest do
   describe "red: Postgres unreachable" do
     test "repo down flips {:ok}→{:error}; kms + oban stay :ok (positive control)", %{oban: oban} do
       # A never-started repo — `Ecto.Adapters.SQL.query/3` raises on lookup; check fails closed.
-      assert {:error, checks} = Readiness.check(repo: Samen.Web.ReadinessTest.PhantomRepo, oban: oban)
+      assert {:error, checks} =
+               Readiness.check(repo: Samen.Web.ReadinessTest.PhantomRepo, oban: oban)
+
       assert match?({:error, _}, checks[:repo])
       # Anti-tautology: the OTHER probes still passed — the failure is discriminating.
       assert checks[:kms] == :ok
@@ -100,7 +103,9 @@ defmodule Samen.Web.ReadinessTest do
   end
 
   describe "red: KMS wrapped-DEK store unreachable" do
-    test "kms :unavailable flips {:ok}→{:error}; repo + oban stay :ok (positive control)", %{oban: oban} do
+    test "kms :unavailable flips {:ok}→{:error}; repo + oban stay :ok (positive control)", %{
+      oban: oban
+    } do
       Application.put_env(:samen_core, :kms_adapter, DownKms)
 
       assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
@@ -115,7 +120,13 @@ defmodule Samen.Web.ReadinessTest do
     alias Samen.Kms.KeyDir
 
     setup do
-      parent = Path.join([Mix.Project.build_path(), "readiness_key_store", "t#{System.unique_integer([:positive])}"])
+      parent =
+        Path.join([
+          Mix.Project.build_path(),
+          "readiness_key_store",
+          "t#{System.unique_integer([:positive])}"
+        ])
+
       File.mkdir_p!(parent)
       File.chmod!(parent, 0o755)
       mountinfo = Path.join(parent, "mountinfo_ext4")
@@ -135,7 +146,10 @@ defmodule Samen.Web.ReadinessTest do
       :ok = FileBacked.prod_readiness(seams)
 
       on_exit(fn ->
-        if saved_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_dir), else: Application.delete_env(:samen_core, :kms_key_dir)
+        if saved_dir,
+          do: Application.put_env(:samen_core, :kms_key_dir, saved_dir),
+          else: Application.delete_env(:samen_core, :kms_key_dir)
+
         FileBacked.clear_verified_dir()
         File.rm_rf!(parent)
       end)
@@ -143,7 +157,9 @@ defmodule Samen.Web.ReadinessTest do
       %{parent: parent, dir: dir}
     end
 
-    test "an adapter whose store_status answers another term is NOT ready: 503, no crash", %{oban: oban} do
+    test "an adapter whose store_status answers another term is NOT ready: 503, no crash", %{
+      oban: oban
+    } do
       defmodule WeirdStatusKms do
         def store_status, do: :weird
         def attest(_subject), do: {:ok, %{state: :absent}}
@@ -156,7 +172,8 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "kms: FAIL"
     end
 
-    test "the readiness probe leaves a development directory with no subject key exactly as it was", %{oban: oban, parent: parent} do
+    test "the readiness probe leaves a development directory with no subject key exactly as it was",
+         %{oban: oban, parent: parent} do
       fresh = Path.join(parent, "dev_fresh")
       File.mkdir_p!(fresh)
       File.write!(Path.join(fresh, "notes.txt"), "operator's note")
@@ -205,8 +222,10 @@ defmodule Samen.Web.ReadinessTest do
   # A repo whose catalog cannot be read.
   defmodule BlindRepo do
     def query(_sql, _params \\ []), do: {:error, %DBConnection.ConnectionError{message: "down"}}
+
     # the probe reads inside a transaction (to carry `lock_timeout`): an unreachable database fails it the same way
-    def transaction(_fun, _opts \\ []), do: {:error, %DBConnection.ConnectionError{message: "down"}}
+    def transaction(_fun, _opts \\ []),
+      do: {:error, %DBConnection.ConnectionError{message: "down"}}
   end
 
   describe "single_node (ADR-054): a second instance on this database" do
@@ -216,17 +235,30 @@ defmodule Samen.Web.ReadinessTest do
     defp publish(raw) do
       :ets.new(@table, [:named_table, :public])
       # the lease stamps every state with when it was published and how long that stays believable
-      :ets.insert(@table, {:status, Map.merge(%{at: System.monotonic_time(:millisecond), stale_ms: 3_600_000}, raw)})
+      :ets.insert(
+        @table,
+        {:status, Map.merge(%{at: System.monotonic_time(:millisecond), stale_ms: 3_600_000}, raw)}
+      )
     end
 
     defp overlap(opts) do
       Map.merge(
-        %{state: :overlap, peers: 1, since: System.monotonic_time(:millisecond), late?: true, verified?: true, grace_ms: 300_000, strict: false},
+        %{
+          state: :overlap,
+          peers: 1,
+          since: System.monotonic_time(:millisecond),
+          late?: true,
+          verified?: true,
+          grace_ms: 300_000,
+          strict: false
+        },
         Map.new(opts)
       )
     end
 
-    test "no lease on this node: no single_node line at all (existing bodies unchanged)", %{oban: oban} do
+    test "no lease on this node: no single_node line at all (existing bodies unchanged)", %{
+      oban: oban
+    } do
       refute Keyword.has_key?(Readiness.advisories(repo: Repo), :single_node)
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
@@ -243,7 +275,9 @@ defmodule Samen.Web.ReadinessTest do
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
 
-    test "overlap past the grace period: `single_node: CRITICAL` in a 200 body (strict off)", %{oban: oban} do
+    test "overlap past the grace period: `single_node: CRITICAL` in a 200 body (strict off)", %{
+      oban: oban
+    } do
       publish(overlap(since: System.monotonic_time(:millisecond) - 301_000))
       assert {:critical, detail} = Readiness.advisories(repo: Repo)[:single_node]
       assert detail =~ "ADR-054"
@@ -259,7 +293,8 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "single_node: UNKNOWN single-node state unreadable (connection_pooler)"
     end
 
-    test "strict: the LATE instance past grace is a 503; the early one and a within-grace late one stay ready", %{oban: oban} do
+    test "strict: the LATE instance past grace is a 503; the early one and a within-grace late one stay ready",
+         %{oban: oban} do
       stale = System.monotonic_time(:millisecond) - 301_000
 
       publish(overlap(since: stale, strict: true, late?: true))
@@ -280,7 +315,8 @@ defmodule Samen.Web.ReadinessTest do
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
 
-    test "a lease that died (armed node, no table) is UNKNOWN in a 200 body, also with strict on", %{oban: oban} do
+    test "a lease that died (armed node, no table) is UNKNOWN in a 200 body, also with strict on",
+         %{oban: oban} do
       Samen.SingleNode.arm(@table)
       on_exit(fn -> Samen.SingleNode.disarm(@table) end)
 
@@ -296,8 +332,15 @@ defmodule Samen.Web.ReadinessTest do
       assert {200, _} = Readiness.report(repo: Repo, oban: oban)
     end
 
-    test "a hung lease's last word expires: a published `single` older than its stale_ms is UNKNOWN", %{oban: oban} do
-      publish(%{state: :single, strict: false, at: System.monotonic_time(:millisecond) - 10_000, stale_ms: 5_000})
+    test "a hung lease's last word expires: a published `single` older than its stale_ms is UNKNOWN",
+         %{oban: oban} do
+      publish(%{
+        state: :single,
+        strict: false,
+        at: System.monotonic_time(:millisecond) - 10_000,
+        stale_ms: 5_000
+      })
+
       assert {:unknown, detail} = Readiness.advisories(repo: Repo)[:single_node]
       assert detail =~ "lease_stale"
       assert {200, body} = Readiness.report(repo: Repo, oban: oban)
@@ -316,9 +359,16 @@ defmodule Samen.Web.ReadinessTest do
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
 
-    test "rows in DEFAULT: a WARNING line in a 200 body (not a 503); positive control above", %{oban: oban} do
+    test "rows in DEFAULT: a WARNING line in a 200 body (not a 503); positive control above", %{
+      oban: oban
+    } do
       Repo.query!("TRUNCATE aud_event_default")
-      {:ok, _} = Samen.AuditEvent.insert(Repo, %{event_type: "system", occurred_at: ~U[1999-01-01 00:00:00Z]})
+
+      {:ok, _} =
+        Samen.AuditEvent.insert(Repo, %{
+          event_type: "system",
+          occurred_at: ~U[1999-01-01 00:00:00Z]
+        })
 
       assert [partitions: {:warn, detail}] = Readiness.advisories(repo: Repo)
       assert detail =~ "default_rows=1"
@@ -348,7 +398,8 @@ defmodule Samen.Web.ReadinessTest do
       assert detail =~ "DBConnection.ConnectionError"
       refute detail =~ "down"
 
-      assert [partitions: {:unknown, _}] = Readiness.advisories(repo: Samen.Web.ReadinessTest.PhantomRepo)
+      assert [partitions: {:unknown, _}] =
+               Readiness.advisories(repo: Samen.Web.ReadinessTest.PhantomRepo)
     end
 
     test "a dependency failure is still a 503, advisory lines appended", %{oban: _oban} do
@@ -357,6 +408,7 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "oban: FAIL"
     end
   end
+
   # A repo whose catalog read never returns: a probe stuck behind a lock the database never grants.
   defmodule HangRepo do
     def query(_sql, _params \\ []), do: hang()
@@ -380,7 +432,14 @@ defmodule Samen.Web.ReadinessTest do
     test "a read that never returns is UNKNOWN within the deadline (not a hung probe) and emits runway_unknown" do
       me = self()
       id = {__MODULE__, make_ref()}
-      :telemetry.attach(id, [:samen, :audit, :partition, :runway_unknown], fn _, meas, _, _ -> send(me, {:unknown_signal, meas}) end, nil)
+
+      :telemetry.attach(
+        id,
+        [:samen, :audit, :partition, :runway_unknown],
+        fn _, meas, _, _ -> send(me, {:unknown_signal, meas}) end,
+        nil
+      )
+
       on_exit(fn -> :telemetry.detach(id) end)
 
       started = System.monotonic_time(:millisecond)
@@ -407,7 +466,13 @@ defmodule Samen.Web.ReadinessTest do
     test "a successful read is cached: a change in the database shows only after the TTL / a reset" do
       Repo.query!("TRUNCATE aud_event_default")
       assert [partitions: :ok] = Readiness.advisories(repo: Repo)
-      {:ok, _} = Samen.AuditEvent.insert(Repo, %{event_type: "system", occurred_at: ~U[1999-01-01 00:00:00Z]})
+
+      {:ok, _} =
+        Samen.AuditEvent.insert(Repo, %{
+          event_type: "system",
+          occurred_at: ~U[1999-01-01 00:00:00Z]
+        })
+
       assert [partitions: :ok] = Readiness.advisories(repo: Repo)
       Readiness.reset_advisory_cache(Repo)
       assert [partitions: {:warn, _}] = Readiness.advisories(repo: Repo)
@@ -421,7 +486,10 @@ defmodule Samen.Web.ReadinessTest do
 
     test "a table whose bounds cannot be read is UNKNOWN and the detail names it" do
       Repo.query!("CREATE TABLE tmp_time_range (at timestamptz NOT NULL) PARTITION BY RANGE (at)")
-      Repo.query!("CREATE TABLE tmp_time_range_p PARTITION OF tmp_time_range FOR VALUES FROM (MINVALUE) TO (MAXVALUE)")
+
+      Repo.query!(
+        "CREATE TABLE tmp_time_range_p PARTITION OF tmp_time_range FOR VALUES FROM (MINVALUE) TO (MAXVALUE)"
+      )
 
       assert [partitions: {:unknown, detail}] = Readiness.advisories(repo: Repo)
       assert detail =~ "tmp_time_range"
@@ -429,6 +497,8 @@ defmodule Samen.Web.ReadinessTest do
   end
 
   describe "keys recorded lost" do
+    alias Samen.Kms.RecordedLost
+
     defp insert_vault_row(subject, state) do
       %Samen.Vault.VaultRow{}
       |> Ecto.Changeset.change(
@@ -443,15 +513,58 @@ defmodule Samen.Web.ReadinessTest do
       |> Repo.insert!()
     end
 
+    # the refresh the probe asks for, run to its end (a deterministic join: no sleeping)
+    defp refreshed do
+      RecordedLost.await_idle()
+      RecordedLost.refresh(Repo)
+    end
+
+    defmodule BlockedReader do
+      @moduledoc false
+      # reports who reads and with which options, then waits for the test to release it
+      def recorded_lost_count(_repo, opts) do
+        send(
+          Application.fetch_env!(:samen_core, :recorded_lost_test_pid),
+          {:read_by, self(), opts}
+        )
+
+        receive do
+          :release -> 3
+        end
+      end
+    end
+
+    defmodule RaisingReader do
+      @moduledoc false
+      def recorded_lost_count(_repo, _opts), do: raise("the vault cannot be read")
+    end
+
+    setup do
+      RecordedLost.await_idle()
+      RecordedLost.reset(Repo)
+
+      on_exit(fn ->
+        RecordedLost.reset(Repo)
+        Application.delete_env(:samen_core, :recorded_lost_reader)
+        Application.delete_env(:samen_core, :recorded_lost_test_pid)
+      end)
+
+      :ok
+    end
+
     test "none recorded: the body is just `ready` (positive control)", %{oban: oban} do
       insert_vault_row("rdy-live", "active")
+      assert {:ok, 0} = refreshed()
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
 
-    test "a recorded loss is a line in the body, never the status; check/1 is unchanged", %{oban: oban} do
+    test "a recorded loss is a line in the body, never the status; check/1 is unchanged", %{
+      oban: oban
+    } do
       insert_vault_row("rdy-lost-a", "key_lost")
       insert_vault_row("rdy-lost-a", "key_lost")
       insert_vault_row("rdy-lost-b", "key_lost")
+      assert {:ok, 2} = refreshed()
 
       assert {200, body} = Readiness.report(repo: Repo, oban: oban)
       assert body == "ready\nkms_keys: 2 subject keys recorded lost"
@@ -461,6 +574,7 @@ defmodule Samen.Web.ReadinessTest do
 
     test "a 503 for another reason still carries the line", %{oban: oban} do
       insert_vault_row("rdy-lost-c", "key_lost")
+      assert {:ok, 1} = refreshed()
       Application.put_env(:samen_core, :kms_adapter, DownKms)
 
       assert {503, body} = Readiness.report(repo: Repo, oban: oban)
@@ -468,15 +582,63 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "kms_keys: 1 subject keys recorded lost"
     end
 
-    test "the count is cached for the advisory window and the cache can be reset", %{oban: oban} do
+    test "the count is served from the cache, and the cache can be reset", %{oban: oban} do
       insert_vault_row("rdy-lost-d", "key_lost")
-      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+      assert {:ok, 1} = refreshed()
+
+      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} =
+               Readiness.report(repo: Repo, oban: oban)
 
       insert_vault_row("rdy-lost-e", "key_lost")
-      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+
+      assert {200, "ready\nkms_keys: 1 subject keys recorded lost"} =
+               Readiness.report(repo: Repo, oban: oban)
 
       Readiness.reset_advisory_cache(Repo)
-      assert {200, "ready\nkms_keys: 2 subject keys recorded lost"} = Readiness.report(repo: Repo, oban: oban)
+      assert {:ok, 2} = refreshed()
+
+      assert {200, "ready\nkms_keys: 2 subject keys recorded lost"} =
+               Readiness.report(repo: Repo, oban: oban)
+    end
+
+    @tag timeout: 5_000
+    test "the probe never reads the vault itself: it returns while the read is blocked, which runs in another process with a statement timeout",
+         %{oban: oban} do
+      Application.put_env(:samen_core, :recorded_lost_test_pid, self())
+      Application.put_env(:samen_core, :recorded_lost_reader, BlockedReader)
+
+      # the probe returns at once, with no line (nothing is known yet), although the read it asked for is blocked
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+      assert_receive {:read_by, reader, opts}
+      refute reader == self()
+      assert opts[:statement_timeout_ms] > 0
+
+      # a second probe while the read is still blocked does not start another one or wait for it
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+      refute_receive {:read_by, _, _}, 0
+
+      send(reader, :release)
+      RecordedLost.await_idle()
+
+      assert {200, "ready\nkms_keys: 3 subject keys recorded lost"} =
+               Readiness.report(repo: Repo, oban: oban)
+    end
+
+    test "a failed read says the count is unknown and never fails the probe", %{oban: oban} do
+      Application.put_env(:samen_core, :recorded_lost_reader, RaisingReader)
+      assert :failed = RecordedLost.refresh(Repo)
+
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+
+      assert body ==
+               "ready\nkms_keys: UNKNOWN the count of subject keys recorded lost could not be read"
+
+      assert {:ok, _} = Readiness.check(repo: Repo, oban: oban)
+
+      # control: a later good read replaces it
+      Application.delete_env(:samen_core, :recorded_lost_reader)
+      assert {:ok, 0} = refreshed()
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
   end
 end

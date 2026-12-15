@@ -103,6 +103,13 @@ defmodule Samen.KmsReconcileTest do
 
   defp audits, do: Grants.audit_for(@audit_subject, repo: @repo)
 
+  # the writers with the digest of the set the report lists now (a wrong count is then the only thing that can differ)
+  defp accept!(count, opts \\ []),
+    do: Reconcile.accept_lost_keys!(@repo, count, Reconcile.report(@repo).lost_digest, opts)
+
+  defp reshred!(count, opts \\ []),
+    do: Reconcile.reshred!(@repo, count, Reconcile.report(@repo).reshred_digest, opts)
+
   defp io do
     {:ok, agent} = Agent.start_link(fn -> [] end)
     push = fn kind -> fn line -> Agent.update(agent, &[{kind, line} | &1]) end end
@@ -238,8 +245,8 @@ defmodule Samen.KmsReconcileTest do
       computed = length(Reconcile.report(@repo).lost)
 
       for wrong <- [computed - 1, computed + 1, 0] do
-        assert {:error, {:count_mismatch, ^computed, ids}} =
-                 Reconcile.accept_lost_keys!(@repo, wrong)
+        assert {:error, {:count_mismatch, ^computed, _digest, ids}} =
+                 accept!(wrong)
 
         assert a in ids and b in ids
       end
@@ -248,7 +255,7 @@ defmodule Samen.KmsReconcileTest do
       assert audits() == []
 
       # positive control: the same call with the computed number acts
-      assert {:ok, %{count: ^computed}} = Reconcile.accept_lost_keys!(@repo, computed)
+      assert {:ok, %{count: ^computed}} = accept!(computed)
       assert states(a) == ["key_lost", "key_lost"]
     end
 
@@ -261,7 +268,7 @@ defmodule Samen.KmsReconcileTest do
       before = rows(a) ++ rows(b)
       n = length(Reconcile.report(@repo).lost)
 
-      assert {:ok, %{count: ^n, subjects: ids}} = Reconcile.accept_lost_keys!(@repo, n)
+      assert {:ok, %{count: ^n, subjects: ids}} = accept!(n)
       assert a in ids and b in ids
 
       after_rows = rows(a) ++ rows(b)
@@ -284,12 +291,12 @@ defmodule Samen.KmsReconcileTest do
     test "a second run computes 0 and changes nothing, and writes no event", %{dir: dir} do
       s = lost_subject(dir)
       n = length(Reconcile.report(@repo).lost)
-      assert {:ok, %{count: ^n}} = Reconcile.accept_lost_keys!(@repo, n)
+      assert {:ok, %{count: ^n}} = accept!(n)
       snapshot = rows(s)
       events = length(audits())
 
-      assert {:ok, %{count: 0, subjects: []}} = Reconcile.accept_lost_keys!(@repo, 0)
-      assert {:error, {:count_mismatch, 0, []}} = Reconcile.accept_lost_keys!(@repo, 1)
+      assert {:ok, %{count: 0, subjects: []}} = accept!(0)
+      assert {:error, {:count_mismatch, 0, _digest, []}} = accept!(1)
       assert rows(s) == snapshot
       assert length(audits()) == events
     end
@@ -302,10 +309,10 @@ defmodule Samen.KmsReconcileTest do
       File.write!(Path.join(dir, "master.key"), "short")
 
       assert {:error, {:store_not_healthy, :master_wrong_size}} =
-               Reconcile.accept_lost_keys!(@repo, 1)
+               accept!(1)
 
       assert {:error, {:store_not_healthy, :master_wrong_size}} =
-               Reconcile.accept_lost_keys!(@repo, 0)
+               accept!(0)
 
       assert rows(s) == before
       assert audits() == []
@@ -318,7 +325,7 @@ defmodule Samen.KmsReconcileTest do
       File.mkdir_p!(dek(dir, s))
       before = rows(s)
 
-      assert {:error, {:store_unreadable, 1}} = Reconcile.accept_lost_keys!(@repo, 0)
+      assert {:error, {:store_unreadable, 1}} = accept!(0)
       assert rows(s) == before
     end
 
@@ -326,7 +333,7 @@ defmodule Samen.KmsReconcileTest do
          %{dir: dir} do
       s = lost_subject(dir)
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
       assert {:ok, _} = FileBacked.generate_subject_key(s)
 
       report = Reconcile.report(@repo)
@@ -335,8 +342,8 @@ defmodule Samen.KmsReconcileTest do
       refute s in report.reshred
 
       snapshot = rows(s)
-      assert {:ok, %{count: 0}} = Reconcile.accept_lost_keys!(@repo, 0)
-      assert {:ok, %{count: 0}} = Reconcile.reshred!(@repo, 0)
+      assert {:ok, %{count: 0}} = accept!(0)
+      assert {:ok, %{count: 0}} = reshred!(0)
       assert rows(s) == snapshot
       assert File.exists?(dek(dir, s))
     end
@@ -366,13 +373,13 @@ defmodule Samen.KmsReconcileTest do
       refute erased_gone in report.reshred
       n = length(report.reshred)
 
-      assert {:error, {:count_mismatch, ^n, ids}} = Reconcile.reshred!(@repo, n + 1)
+      assert {:error, {:count_mismatch, ^n, _digest, ids}} = reshred!(n + 1)
       assert s in ids
       assert File.exists?(dek(dir, s))
       refute File.exists?(tomb(dir, s))
       assert audits() == []
 
-      assert {:ok, %{count: ^n, subjects: done}} = Reconcile.reshred!(@repo, n)
+      assert {:ok, %{count: ^n, subjects: done}} = reshred!(n)
       assert s in done
       refute File.exists?(dek(dir, s))
       assert File.exists?(tomb(dir, s))
@@ -388,7 +395,7 @@ defmodule Samen.KmsReconcileTest do
                event.detail =~ "by=server_command"
 
       # second run: nothing computed, nothing changes
-      assert {:ok, %{count: 0}} = Reconcile.reshred!(@repo, 0)
+      assert {:ok, %{count: 0}} = reshred!(0)
       assert length(audits()) == 1
     end
 
@@ -396,80 +403,219 @@ defmodule Samen.KmsReconcileTest do
       s = resurrect(dir)
       File.write!(Path.join(dir, "master.key"), "short")
 
-      assert {:error, {:store_not_healthy, :master_wrong_size}} = Reconcile.reshred!(@repo, 1)
+      assert {:error, {:store_not_healthy, :master_wrong_size}} = reshred!(1)
       assert File.exists?(dek(dir, s))
     end
   end
 
   describe "the commands" do
-    test "report prints the state and exits 0; ids only", %{dir: dir} do
+    defp out(lines), do: lines.() |> Enum.map_join("\n", &elem(&1, 1))
+
+    test "report prints the state, ids only, the digest of the set and the exact command to run",
+         %{dir: dir} do
       s = lost_subject(dir)
       {io, lines} = io()
 
-      assert Reconcile.command(:report, [], io) == 0
-      text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+      assert Reconcile.command(:report, [], io, app: "myapp") == 0
+      text = out(lines)
+      report = Reconcile.report(@repo)
       assert text =~ "key store: healthy"
       assert text =~ s
       refute text =~ "example.test"
+      assert text =~ "set #{report.lost_digest}"
+      # a key present for a subject recorded lost may be the original or one made for new data: the report says no more
+      assert text =~ "it may be the original or one made for new data"
+      refute text =~ ~r/restored|reverted/i
+
+      assert text =~
+               "mix myapp.kms.accept_lost_keys --count #{length(report.lost)} --set #{report.lost_digest}"
+
+      refute text =~ "pass --count"
     end
 
-    test "accept_lost_keys without --count, or with a wrong one, exits 1, prints the computed number and the ids, changes nothing",
+    test "accept_lost_keys without --count and --set, or with a wrong one, exits 1, prints the number, the digest, the ids and the command, changes nothing",
          %{dir: dir} do
       s = lost_subject(dir)
       before = rows(s)
-      n = length(Reconcile.report(@repo).lost)
+      report = Reconcile.report(@repo)
+      n = length(report.lost)
+      d = report.lost_digest
 
       for argv <- [
             [],
-            ["--count", Integer.to_string(n + 1)],
-            ["--count", "abc"],
-            ["--count"],
-            ["--count", "-1"],
+            ["--count", Integer.to_string(n)],
+            ["--set", d],
+            ["--count", Integer.to_string(n + 1), "--set", d],
+            ["--count", Integer.to_string(n), "--set", "000000000000"],
+            ["--count", "abc", "--set", d],
+            ["--count", "--set", d],
             ["extra"]
           ] do
         {io, lines} = io()
-        assert Reconcile.command(:accept_lost_keys, argv, io) == 1, "argv #{inspect(argv)}"
-        text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+
+        assert Reconcile.command(:accept_lost_keys, argv, io, app: "myapp") == 1,
+               "argv #{inspect(argv)}"
+
+        text = out(lines)
         assert text =~ "#{n}"
+        assert text =~ d
+        assert text =~ "mix myapp.kms.accept_lost_keys --count #{n} --set #{d}"
         assert rows(s) == before
       end
 
       {io, lines} = io()
-      assert Reconcile.command(:accept_lost_keys, ["--count", Integer.to_string(n + 1)], io) == 1
-      text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+
+      assert Reconcile.command(
+               :accept_lost_keys,
+               ["--count", Integer.to_string(n + 1), "--set", d],
+               io
+             ) == 1
+
+      text = out(lines)
       assert text =~ "nothing was changed"
       assert text =~ s
 
       {io, lines} = io()
-      assert Reconcile.command(:accept_lost_keys, ["--count", Integer.to_string(n)], io) == 0
-      assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "recorded #{n} subject key"
+
+      assert Reconcile.command(
+               :accept_lost_keys,
+               ["--count", Integer.to_string(n), "--set", d],
+               io
+             ) == 0
+
+      assert out(lines) =~ "recorded #{n} subject key"
       assert states(s) == ["key_lost", "key_lost"]
     end
 
-    test "reshred with a wrong or missing --count exits 1 and changes nothing", %{dir: dir} do
+    test "reshred with a wrong or missing --count or --set exits 1 and changes nothing", %{
+      dir: dir
+    } do
       s = live_subject()
       backup = File.read!(dek(dir, s))
       {:ok, _} = Erasure.shred(s)
       File.write!(dek(dir, s), backup)
       File.rm!(tomb(dir, s))
+      report = Reconcile.report(@repo)
+      n = length(report.reshred)
 
-      for argv <- [[], ["--count", "0"], ["--count", "99"]] do
+      for argv <- [
+            [],
+            ["--count", "0", "--set", report.reshred_digest],
+            ["--count", "99", "--set", report.reshred_digest],
+            ["--count", Integer.to_string(n), "--set", "000000000000"]
+          ] do
         {io, _} = io()
         assert Reconcile.command(:reshred, argv, io) == 1
         assert File.exists?(dek(dir, s))
       end
 
       {io, _} = io()
-      n = length(Reconcile.report(@repo).reshred)
-      assert Reconcile.command(:reshred, ["--count", Integer.to_string(n)], io) == 0
+
+      assert Reconcile.command(
+               :reshred,
+               ["--count", Integer.to_string(n), "--set", report.reshred_digest],
+               io
+             ) == 0
+
       refute File.exists?(dek(dir, s))
+    end
+  end
+
+  describe "consent binds the set, the run is serialized and the write is checked" do
+    test "an equal count with another set changes nothing (digest mismatch); the right set acts",
+         %{dir: dir} do
+      a = lost_subject(dir)
+      report = Reconcile.report(@repo)
+      n = length(report.lost)
+      before = rows(a)
+
+      assert {:error, {:count_mismatch, ^n, digest, ids}} =
+               Reconcile.accept_lost_keys!(@repo, n, "000000000000")
+
+      assert digest == report.lost_digest
+      assert a in ids
+      assert rows(a) == before
+      assert audits() == []
+
+      # the same count, a set of other ids: a different digest
+      assert Reconcile.digest([a]) != Reconcile.digest(["another-subject"])
+      assert {:ok, %{count: ^n}} = Reconcile.accept_lost_keys!(@repo, n, report.lost_digest)
+    end
+
+    test "a second run while one holds the lock changes nothing and writes no audit event", %{
+      dir: dir
+    } do
+      s = lost_subject(dir)
+      before = rows(s)
+      n = length(Reconcile.report(@repo).lost)
+
+      {:ok, holder} =
+        Postgrex.start_link(
+          @repo.config()
+          |> Keyword.take([
+            :hostname,
+            :port,
+            :username,
+            :password,
+            :database,
+            :socket_dir,
+            :socket
+          ])
+        )
+
+      Postgrex.query!(holder, "BEGIN", [])
+
+      assert %{rows: [[true]]} =
+               Postgrex.query!(holder, "SELECT pg_try_advisory_xact_lock(hashtext($1))", [
+                 "samen_kms_reconcile"
+               ])
+
+      assert {:error, :another_run_in_progress} = accept!(n)
+      assert {:error, :another_run_in_progress} = reshred!(0)
+      assert rows(s) == before
+      assert audits() == []
+
+      {io, lines} = io()
+
+      assert Reconcile.command(
+               :accept_lost_keys,
+               ["--count", Integer.to_string(n), "--set", Reconcile.report(@repo).lost_digest],
+               io
+             ) == 1
+
+      assert out(lines) =~ "another kms command is running"
+
+      Postgrex.query!(holder, "ROLLBACK", [])
+      GenServer.stop(holder)
+
+      # control: with the lock free the same call acts
+      assert {:ok, %{count: ^n}} = accept!(n)
+      assert states(s) == ["key_lost", "key_lost"]
+    end
+
+    test "a write that touches other subjects than the computed ones is rolled back", %{dir: dir} do
+      a = lost_subject(dir)
+      b = lost_subject(dir)
+      before = rows(a) ++ rows(b)
+      n = length(Reconcile.report(@repo).lost)
+
+      # between the computation and the write one subject's rows are sealed (as a concurrent erasure would)
+      seal_b = fn _report ->
+        @repo.query!("UPDATE pii_vault SET state = 'shredded' WHERE subject_id = $1", [b])
+        :ok
+      end
+
+      assert {:error, {:write_mismatch, _touched, _computed}} = accept!(n, after_report: seal_b)
+      assert rows(a) == Enum.filter(before, &(&1.subject_id == a))
+      assert states(a) == ["active", "active"]
+      assert audits() == []
     end
   end
 
   describe "the other classes are read in pages, once each, and bounded" do
     defp resurrected_lost(dir) do
       s = lost_subject(dir)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, length(Reconcile.report(@repo).lost))
+      {:ok, _} = accept!(length(Reconcile.report(@repo).lost))
       {:ok, _} = FileBacked.generate_subject_key(s)
       s
     end
@@ -489,7 +635,7 @@ defmodule Samen.KmsReconcileTest do
       assert capped.truncated?
     end
 
-    test "erased with the key back: every subject once even after two erasures, not a key_lost erasure whose key came back, truncated at the bound",
+    test "erased with the key back: every subject once even after two erasures, not an absent erasure that later got a key, truncated at the bound",
          %{dir: dir} do
       subjects =
         for _ <- 1..3 do
@@ -503,14 +649,14 @@ defmodule Samen.KmsReconcileTest do
           s
         end
 
-      # an erasure that completed as key_lost, whose key then came back, is not a shredded erasure
-      lost = record_lost(dir)
-      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(lost)
-      assert {:ok, _} = FileBacked.generate_subject_key(lost)
+      # an erasure that completed as "absent" (no vaulted data, no key) whose subject later has a key is no erased key coming back
+      plain = subj()
+      assert {:ok, %{report: %{outcome: "absent"}}} = Erasure.shred(plain)
+      assert {:ok, _} = FileBacked.generate_subject_key(plain)
 
       report = Reconcile.report(@repo, page_size: 2)
       assert Enum.sort(report.reshred) == Enum.sort(subjects)
-      refute lost in report.reshred
+      refute plain in report.reshred
       refute report.truncated?
 
       capped = Reconcile.report(@repo, page_size: 2, max: 1)
@@ -522,15 +668,16 @@ defmodule Samen.KmsReconcileTest do
   describe "the commands name their usage, and a run needs its audit event" do
     test "a refusal for a missing or malformed argument prints the usage of that command" do
       for {task, argv, usage} <- [
-            {:accept_lost_keys, [], "usage: kms.accept_lost_keys --count N"},
-            {:reshred, ["--count", "x"], "usage: kms.reshred --count N"},
+            {:accept_lost_keys, [], "usage: kms.accept_lost_keys --count N --set DIGEST"},
+            {:reshred, ["--count", "x"], "usage: kms.reshred --count N --set DIGEST"},
             {:report, ["extra"], "usage: kms.report"}
           ] do
         {io, lines} = io()
         assert Reconcile.command(task, argv, io) == 1
         err = for {:err, line} <- lines.(), do: line
         assert usage in err
-        refute Enum.any?(err, &(&1 =~ "usage: kms.report --count"))
+        # the report takes no count: its usage line and refusal never ask for one
+        if task == :report, do: refute(Enum.any?(err, &(&1 =~ "--count" or &1 =~ "pass")))
       end
     end
 
@@ -540,12 +687,12 @@ defmodule Samen.KmsReconcileTest do
       n = length(Reconcile.report(@repo).lost)
       @repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_hidden")
 
-      assert {:error, {:audit_failed, _}} = Reconcile.accept_lost_keys!(@repo, n)
+      assert {:error, {:audit_failed, _}} = accept!(n)
       @repo.query!("ALTER TABLE aud_chain_hidden RENAME TO aud_chain")
       assert rows(s) == before
 
       # control: with the chain back the same call records
-      assert {:ok, %{count: ^n}} = Reconcile.accept_lost_keys!(@repo, n)
+      assert {:ok, %{count: ^n}} = accept!(n)
     end
   end
 
@@ -553,7 +700,7 @@ defmodule Samen.KmsReconcileTest do
     defp record_lost(dir) do
       s = lost_subject(dir)
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
       s
     end
 
@@ -637,7 +784,7 @@ defmodule Samen.KmsReconcileTest do
       {:ok, token} = Vault.store_field(s, :pii_email, :emails, "kept@example.test", @repo)
       File.rm!(dek(dir, s))
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
 
       assert {:error, :key_lost} = Vault.reveal(Masked.new(token, :emails), @repo)
 
@@ -668,7 +815,7 @@ defmodule Samen.KmsReconcileTest do
 
       File.rm!(dek(dir, s))
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
       # new data makes a new key: the old row must still not be read under it
       :ok = Vault.ensure_subject_key(s, @repo)
 
@@ -690,6 +837,238 @@ defmodule Samen.KmsReconcileTest do
     end
   end
 
+  describe "an erasure of a subject recorded lost that has newer data under a new key" do
+    test "tombstones the new key, seals every row and still says rows were under a key recorded lost",
+         %{dir: dir} do
+      s = lost_subject(dir)
+      n = length(Reconcile.report(@repo).lost)
+      {:ok, _} = accept!(n)
+
+      # the app writes new data: a new key is made for the subject, the recorded rows stay key_lost
+      assert :ok = Vault.ensure_subject_key(s, @repo)
+      {:ok, _} = Vault.store_field(s, :pii_email, :emails, "new@example.test", @repo)
+      assert states(s) == ["active", "key_lost", "key_lost"]
+      assert File.exists?(dek(dir, s))
+
+      assert {:ok, %{report: report}} = Erasure.shred(s)
+
+      assert report.outcome == "key_lost"
+      assert report.vault_rows_sealed == 3
+      assert states(s) == ["shredded", "shredded", "shredded"]
+      # both facts: the new key was destroyed, and 2 rows were under a key recorded lost
+      assert report.tiers["kms"]["state"] == "shredded"
+      assert report.tiers["kms"]["positive_tombstone"] == true
+      assert report.tiers["kms"]["key_lost_rows"] == 2
+      assert File.exists?(tomb(dir, s))
+      refute File.exists?(dek(dir, s))
+
+      # the derived-summary disclosure says what is true: withdrawn for the key that exists, not for the lost one
+      assert report.tiers["derived_summaries"]["invalidation"] == "partial"
+      assert report.tiers["derived_summaries"]["reason"] == "key_recorded_lost"
+
+      # not "erased" in the sense of destroyed by this system; the oracle's attestation is the named non-pass
+      refute Erasure.erased?(s, repo: @repo)
+      assert Erasure.key_lost?(s, repo: @repo)
+      found = findings(s)
+
+      assert [%{detail: detail}] =
+               Enum.filter(found, &(&1.severity == :violation and &1.subject == s))
+
+      assert detail =~ "2 of its vault row(s) were under that key"
+
+      refute Enum.any?(
+               found,
+               &(&1.severity == :pass and &1.detail =~ ~r/POSITIVE :shredded tombstone/)
+             )
+    end
+
+    test "control: a subject with no recorded rows and a new key is shredded, with no key_lost_rows",
+         %{dir: _dir} do
+      s = live_subject()
+      assert {:ok, %{report: report}} = Erasure.shred(s)
+      assert report.outcome == "shredded"
+      refute Map.has_key?(report.tiers["kms"], "key_lost_rows")
+      assert report.tiers["derived_summaries"]["invalidation"] == "performed"
+      assert Erasure.erased?(s, repo: @repo)
+    end
+  end
+
+  describe "a key file that comes back after an erasure" do
+    test "an erasure that completed as key_lost, with the ORIGINAL key restored: listed, never read, takes no new data, re-shredded on the count",
+         %{dir: dir} do
+      s = subj()
+      {:ok, token} = Vault.store_field(s, :pii_email, :emails, "original@example.test", @repo)
+      original = File.read!(dek(dir, s))
+      File.rm!(dek(dir, s))
+      {:ok, _} = accept!(1)
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(s)
+
+      # a restored backup brings the original key file back
+      File.write!(dek(dir, s), original)
+
+      report = Reconcile.report(@repo)
+      assert s in report.reshred
+
+      # the sealed row is not read, whatever the store answers
+      assert {:error, :shredded} = Vault.reveal(Masked.new(token, :emails), @repo)
+
+      # a write for the erased subject is refused as a tombstoned subject's is, and no row is made
+      assert {:error, :shredded} =
+               Vault.store_field(s, :pii_email, :emails, "again@example.test", @repo)
+
+      assert [_one_row] = rows(s)
+
+      n = length(report.reshred)
+      assert {:ok, %{subjects: done}} = reshred!(n)
+      assert s in done
+      assert File.exists?(tomb(dir, s))
+      refute File.exists?(dek(dir, s))
+
+      assert {:error, :shredded} =
+               Vault.store_field(s, :pii_email, :emails, "again@example.test", @repo)
+    end
+
+    test "an erasure that completed as shredded, with its key restored: the sealed row is not read and no new data is taken",
+         %{dir: dir} do
+      s = live_subject()
+      [%{token: token}] = rows(s)
+      backup = File.read!(dek(dir, s))
+      assert {:ok, %{report: %{outcome: "shredded"}}} = Erasure.shred(s)
+      File.write!(dek(dir, s), backup)
+      File.rm!(tomb(dir, s))
+
+      assert {:error, :shredded} = Vault.reveal(Masked.new(token, :emails), @repo)
+
+      assert {:error, :shredded} =
+               Vault.store_field(s, :pii_email, :emails, "x@example.test", @repo)
+
+      assert {:error, :subject_mismatch} =
+               Vault.reveal(Masked.new(token, :emails), @repo, subject_id: "someone-else")
+    end
+
+    test "controls: a live subject with its key reads and takes new data", %{dir: _dir} do
+      s = subj()
+      {:ok, token} = Vault.store_field(s, :pii_email, :emails, "alive@example.test", @repo)
+      assert {:ok, "alive@example.test"} = Vault.reveal(Masked.new(token, :emails), @repo)
+      assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "alive2@example.test", @repo)
+    end
+  end
+
+  describe "a store that is not there is unknown, in every environment" do
+    test "a development store with no master.key and no subjects/ lists nothing and accept refuses",
+         %{dir: dir} do
+      {:ok, _} = Vault.store_field(subj(), :pii_email, :emails, "orphan@example.test", @repo)
+      File.rm_rf!(dir)
+      File.mkdir_p!(dir)
+
+      # `store_status/0` calls this healthy (a development store is created by its first use) and attest says :absent
+      assert :ok = Samen.Kms.store_status()
+      report = Reconcile.report(@repo)
+      assert report.store == {:error, :store_missing}
+      assert report.lost == []
+      assert {:error, {:store_not_healthy, :store_missing}} = accept!(0)
+      assert {:error, {:store_not_healthy, :store_missing}} = reshred!(0)
+      refute File.exists?(Path.join(dir, "master.key"))
+    end
+
+    test "a production reader with subjects/ missing is unknown (the store's own refusal), not every key lost",
+         %{dir: dir} do
+      lost_subject(dir)
+      File.rm_rf!(Path.join(dir, "subjects"))
+
+      report = Reconcile.report(@repo, env_reader: fn -> :prod end)
+      assert report.store == {:error, :subjects_missing}
+      assert report.lost == []
+    end
+
+    test "control: a present store lists the lost subject", %{dir: dir} do
+      s = lost_subject(dir)
+      assert %{store: :ok, lost: lost} = Reconcile.report(@repo)
+      assert s in lost
+    end
+  end
+
+  describe "other readers of a key_lost value" do
+    defmodule HookRepo do
+      @moduledoc false
+      def get_by(_module, id: id), do: Process.get(:hook_endpoints, %{}) |> Map.get(id)
+    end
+
+    defmodule HookVault do
+      @moduledoc false
+      def reveal(_masked, _repo, _opts), do: {:error, Process.get(:hook_reveal_error, :key_lost)}
+    end
+
+    defp hook_job(reveal_error) do
+      id = Ecto.UUID.generate()
+      Process.put(:hook_reveal_error, reveal_error)
+
+      Process.put(:hook_endpoints, %{
+        id => %{
+          id: id,
+          url: "https://hook.example.test/h",
+          signing_secret: Masked.new("vt_hook", :signing_secret)
+        }
+      })
+
+      Application.put_env(:samen_core, :vault_module, HookVault)
+
+      Application.put_env(:samen_core, Samen.Egress.Guard,
+        resolver: Samen.Egress.Guard.Resolver.Test,
+        resolver_map: %{"hook.example.test" => {93, 184, 216, 34}}
+      )
+
+      on_exit(fn ->
+        Application.delete_env(:samen_core, :vault_module)
+        Application.delete_env(:samen_core, Samen.Egress.Guard)
+      end)
+
+      %Oban.Job{
+        args: %{
+          "endpoint_id" => id,
+          "idempotency_key" => Ecto.UUID.generate(),
+          "event_type" => "invoice.created",
+          "body" => ~s({"id":"abc"}),
+          "org_id" => Ecto.UUID.generate(),
+          "repo" => inspect(HookRepo)
+        }
+      }
+    end
+
+    test "webhook delivery discards a signing secret whose key was recorded lost (no retry), like a shredded one" do
+      assert {:discard, reason} = Samen.Webhook.DeliveryWorker.perform(hook_job(:key_lost))
+      assert reason =~ "key recorded lost"
+      refute reason =~ "shredded"
+    end
+
+    test "control: a failure that is not a fact about the data is still retried" do
+      assert {:error, :unavailable} = Samen.Webhook.DeliveryWorker.perform(hook_job(:unavailable))
+    end
+
+    test "a data-subject export shows a key_lost value with its own sentinel, not [shredded]", %{
+      dir: dir
+    } do
+      s = lost_subject(dir)
+      {:ok, _} = accept!(length(Reconcile.report(@repo).lost))
+
+      assert {:ok, bundle} =
+               Samen.Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+
+      values = Enum.map(bundle.personal_data, & &1.value)
+      assert values == ["[key lost]", "[key lost]"]
+      refute "[shredded]" in values
+
+      # control: a shredded subject keeps its own sentinel
+      shredded = live_subject()
+      {:ok, _} = Erasure.shred(shredded)
+
+      assert {:ok, other} =
+               Samen.Dsar.export_subject(shredded, repo: @repo, plane: :tenant, org_id: "org-1")
+
+      assert Enum.map(other.personal_data, & &1.value) == ["[shredded]"]
+    end
+  end
+
   describe "the destruction oracle's key attestation" do
     alias Samen.NoPlaintextPii.Context
     alias Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation
@@ -701,7 +1080,7 @@ defmodule Samen.KmsReconcileTest do
          %{dir: dir} do
       s = lost_subject(dir)
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
       assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(s)
 
       found = findings(s)
@@ -742,10 +1121,47 @@ defmodule Samen.KmsReconcileTest do
   describe "a recorded loss is shown" do
     alias Samen.Schema.Status
 
+    # the count is read by a reader that reports which process read it and with which options
+    defmodule CountReader do
+      @moduledoc false
+      def recorded_lost_count(_repo, opts) do
+        send(
+          Application.fetch_env!(:samen_core, :recorded_lost_test_pid),
+          {:read_by, self(), opts}
+        )
+
+        Application.fetch_env!(:samen_core, :recorded_lost_test_count)
+      end
+    end
+
+    defp use_reader(count) do
+      Samen.Kms.RecordedLost.await_idle()
+      Samen.Kms.RecordedLost.reset(@repo)
+      Application.put_env(:samen_core, :recorded_lost_test_pid, self())
+      Application.put_env(:samen_core, :recorded_lost_test_count, count)
+      Application.put_env(:samen_core, :recorded_lost_reader, CountReader)
+
+      on_exit(fn ->
+        Application.delete_env(:samen_core, :recorded_lost_reader)
+        Application.delete_env(:samen_core, :recorded_lost_test_pid)
+        Application.delete_env(:samen_core, :recorded_lost_test_count)
+        Samen.Kms.RecordedLost.reset(@repo)
+      end)
+    end
+
+    # `Status.checked/3` returns at once; the read happens in a child of the refresh supervisor, with a statement timeout
+    defp boot_check do
+      assert {:ok, _} = Status.checked({:ok, self()}, @repo, true)
+      assert_receive {:read_by, reader, opts}
+      refute reader == self()
+      assert opts[:statement_timeout_ms] > 0
+      Samen.Kms.RecordedLost.await_idle()
+    end
+
     defp record_one(dir) do
       s = lost_subject(dir)
       n = length(Reconcile.report(@repo).lost)
-      {:ok, _} = Reconcile.accept_lost_keys!(@repo, n)
+      {:ok, _} = accept!(n)
       s
     end
 
@@ -766,15 +1182,17 @@ defmodule Samen.KmsReconcileTest do
       refute Enum.any?(Mix.Tasks.Samen.Doctor.report(), &(&1.plane == "kms_recorded_lost"))
     end
 
-    test "the start-up check logs one line with the count, never an id; no line before any loss",
+    test "the start-up check returns at once and logs one line with the count from a supervised child, never an id; no line before any loss",
          %{dir: dir} do
-      quiet = capture_log(fn -> assert {:ok, _} = Status.checked({:ok, self()}, @repo, true) end)
+      use_reader(0)
+      quiet = capture_log(fn -> boot_check() end)
       refute quiet =~ "recorded lost"
 
       s = record_one(dir)
       n = Vault.recorded_lost_count(@repo)
+      use_reader(n)
 
-      log = capture_log(fn -> assert {:ok, _} = Status.checked({:ok, self()}, @repo, true) end)
+      log = capture_log(fn -> boot_check() end)
       assert log =~ "#{n} subject keys recorded lost"
       refute log =~ s
       assert length(Regex.scan(~r/recorded lost/, log)) == 1

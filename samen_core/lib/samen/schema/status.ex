@@ -123,16 +123,10 @@ defmodule Samen.Schema.Status do
     :ok
   end
 
-  # once per boot, in the log: how many subjects have keys an operator recorded lost (a count, never an id)
+  # once per boot, in the log: how many subjects have keys an operator recorded lost (a count, never an id). The read runs
+  # in a supervised child with a deadline and a statement timeout (`Samen.Kms.RecordedLost`), never in the boot's process.
   defp log_recorded_lost_keys(repo) do
-    case Samen.Vault.recorded_lost_count(repo) do
-      0 -> :ok
-      n -> Logger.warning("[Samen.Kms] #{n} subject keys recorded lost")
-    end
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:recorded_lost_keys, nil, e)
-      :ok
+    Samen.Kms.RecordedLost.log_async(repo)
   end
 
   @doc """

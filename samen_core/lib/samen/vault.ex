@@ -90,9 +90,24 @@ defmodule Samen.Vault do
   How many subjects have vault rows recorded `key_lost` (their key was recorded lost by an operator command). `doctor`,
   `/readyz` and the start-up log show it.
   """
-  @spec recorded_lost_count(Ecto.Repo.t()) :: non_neg_integer()
-  def recorded_lost_count(repo) do
-    repo.one(from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id, :distinct)))
+  @spec recorded_lost_count(Ecto.Repo.t(), keyword()) :: non_neg_integer()
+  def recorded_lost_count(repo, opts \\ []) do
+    query = from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id, :distinct))
+
+    case Keyword.get(opts, :statement_timeout_ms) do
+      ms when is_integer(ms) and ms > 0 ->
+        # the server stops the read after `ms` (it is a refresh off the request path: a slow vault never holds a connection)
+        {:ok, count} =
+          repo.transaction(fn ->
+            repo.query!("SET LOCAL statement_timeout = #{ms}")
+            repo.one(query)
+          end)
+
+        count
+
+      _none ->
+        repo.one(query)
+    end
   end
 
   @doc """
@@ -116,10 +131,20 @@ defmodule Samen.Vault do
     locate = Keyword.get(opts, :locate, [])
 
     case Kms.adapter().attest(subject_id) do
-      {:ok, %{state: :active}} -> :ok
+      {:ok, %{state: :active}} -> active_key(subject_id, repo, locate)
       {:ok, %{state: :shredded}} -> {:error, :shredded}
       {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
       {:error, reason} = error -> refuse(error, reason, locate)
+    end
+  end
+
+  # The store holds a key. A subject whose vault holds only sealed rows was erased: a key file that came back (a restored
+  # backup) does not take new data, exactly as a tombstoned subject takes none.
+  defp active_key(subject_id, repo, locate) do
+    case read_vault_state(subject_id, repo) do
+      {:ok, :erased} -> {:error, :shredded}
+      {:ok, _state} -> :ok
+      {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
     end
   end
 
@@ -431,6 +456,11 @@ defmodule Samen.Vault do
       # the row was written under. Answered before the DEK is touched (a subject asserted wrongly still gets the bind refusal).
       %VaultRow{state: "key_lost", subject_id: subject_id} when asserted_subject_id in [nil, subject_id] ->
         {:error, :key_lost}
+
+      # A sealed row is never decrypted either, whatever the store answers for the subject now (a restored key file does
+      # not read erased data).
+      %VaultRow{state: "shredded", subject_id: subject_id} when asserted_subject_id in [nil, subject_id] ->
+        {:error, :shredded}
 
       %VaultRow{subject_id: subject_id, ciphertext: ciphertext} = row ->
         with :ok <- bind_subject(asserted_subject_id, subject_id),

@@ -54,8 +54,10 @@ defmodule Samen.Web.Readiness do
 
   When an operator has recorded subject keys lost (`mix <app>.kms.accept_lost_keys`), the body of `report/1` carries one
   line, `kms_keys: N subject keys recorded lost`, and the HTTP status does not change: a recorded loss is a fact about
-  some subjects' data, not an outage, and no machine can cure it by restarting. The number is cached per node for the
-  advisory window (60 s) like the partition advisory, so a probe never scans the vault; a read that fails shows no line.
+  some subjects' data, not an outage, and no machine can cure it by restarting. The probe only reads a cached number
+  (`Samen.Kms.RecordedLost`): the vault is read by a refresh in a supervised child with a deadline and a statement timeout,
+  never in the probe, so a slow or failing read never blocks or fails a probe. After a failed or late refresh the line says
+  `kms_keys: UNKNOWN ...`; a node that has not finished its first refresh shows no line.
 
   `report/1` renders `check/1` + `advisories/1` as the `{status, body}` the controllers send.
   """
@@ -151,40 +153,19 @@ defmodule Samen.Web.Readiness do
   @spec reset_advisory_cache(module()) :: :ok
   def reset_advisory_cache(repo) do
     :persistent_term.erase({__MODULE__, :partitions, repo})
-    :persistent_term.erase({__MODULE__, :recorded_lost, repo})
+    Samen.Kms.RecordedLost.reset(repo)
     :ok
   end
 
-  # `[line]` when subject keys are recorded lost, else `[]`. Cached for `@advisory_ttl_ms`; only a successful read is cached.
+  # The recorded-lost line, from the cached count only (`Samen.Kms.RecordedLost.read/1`: no query, no wait; a refresh runs
+  # in a supervised child). `[line]` when subject keys are recorded lost, a line saying the count is unknown after a failed
+  # or late refresh, and nothing when none is recorded or none has been read yet.
   defp recorded_lost_lines(repo) do
-    key = {__MODULE__, :recorded_lost, repo}
-    now_ms = System.monotonic_time(:millisecond)
-
-    count =
-      case :persistent_term.get(key, nil) do
-        {read_at, count} when now_ms - read_at < @advisory_ttl_ms ->
-          count
-
-        _expired_or_missing ->
-          case read_recorded_lost(repo) do
-            {:ok, count} ->
-              :persistent_term.put(key, {now_ms, count})
-              count
-
-            {:error, _reason} ->
-              0
-          end
-      end
-
-    if count > 0, do: ["kms_keys: #{count} subject keys recorded lost"], else: []
-  end
-
-  defp read_recorded_lost(repo) do
-    {:ok, Samen.Vault.recorded_lost_count(repo)}
-  rescue
-    e -> {:error, Exception.message(e)}
-  catch
-    :exit, reason -> {:error, reason}
+    case Samen.Kms.RecordedLost.read(repo) do
+      {:ok, count} when count > 0 -> ["kms_keys: #{count} subject keys recorded lost"]
+      :failed -> ["kms_keys: UNKNOWN the count of subject keys recorded lost could not be read"]
+      _none_or_not_read -> []
+    end
   end
 
   defp read_partitions(repo) do

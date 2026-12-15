@@ -90,13 +90,17 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
   end
 
   defp key_lost_findings(sid, report) do
+    rows = get_in(report.tiers, ["kms", "key_lost_rows"])
+    under = if is_integer(rows), do: " #{rows} of its vault row(s) were under that key;", else: ""
+
     [
       Finding.violation(
         @tier,
         sid,
-        "key recorded lost on #{DateTime.to_date(report.recorded_at)} (erasure outcome key_lost): the key was not " <>
-          "destroyed by this system, so no destruction can be attested. A copy of it may exist outside the store, " <>
-          "such as a backup, and could still decrypt the retained ciphertext. Named non-pass: not a :shredded tombstone."
+        "key recorded lost on #{DateTime.to_date(report.recorded_at)} (erasure outcome key_lost):#{under} the key was not " <>
+          "destroyed by this system, so no destruction can be attested for it (a tombstone for a newer key of the " <>
+          "subject does not attest the old one). A copy of it may exist outside the store, such as a backup, and could " <>
+          "still decrypt the retained ciphertext. Named non-pass: not a :shredded tombstone."
       )
     ]
   end

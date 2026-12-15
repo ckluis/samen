@@ -1627,26 +1627,39 @@ try do
 
   {ka_out, ka_code} = task.("kms.accept_lost_keys", nil)
 
-  if ka_code != 1 or not (ka_out =~ "nothing was changed") or not (ka_out =~ "pass --count 0") do
+  [empty_digest] =
+    case Regex.run(~r/--count 0 --set ([0-9a-f]{12})/, ka_out, capture: :all_but_first) do
+      nil -> show.(ka_out, []); halt.(1, "FAIL (kms.accept_lost_keys): without --count and --set the task did not refuse with exit code 1, the computed number, the digest and the exact command.")
+      found -> found
+    end
+
+  if ka_code != 1 or not (ka_out =~ "nothing was changed") do
     show.(ka_out, [])
-    halt.(1, "FAIL (kms.accept_lost_keys): without --count the task did not refuse with exit code 1 and the computed number.")
+    halt.(1, "FAIL (kms.accept_lost_keys): without --count and --set the task did not refuse with exit code 1 and nothing changed.")
   end
 
-  {ka0_out, ka0_code} = task.("kms.accept_lost_keys --count 0", nil)
+  {ka1_out, ka1_code} = task.("kms.accept_lost_keys --count 0 --set 000000000000", nil)
+
+  if ka1_code != 1 or not (ka1_out =~ "nothing was changed") do
+    show.(ka1_out, [])
+    halt.(1, "FAIL (kms.accept_lost_keys): a count with another set was not refused with exit code 1.")
+  end
+
+  {ka0_out, ka0_code} = task.("kms.accept_lost_keys --count 0 --set #{empty_digest}", nil)
 
   if ka0_code != 0 or not (ka0_out =~ "nothing to do") do
     show.(ka0_out, [])
-    halt.(1, "FAIL (kms.accept_lost_keys): `--count 0` with nothing lost did not say there was nothing to do.")
+    halt.(1, "FAIL (kms.accept_lost_keys): `--count 0 --set <digest>` with nothing lost did not say there was nothing to do.")
   end
 
-  {kr1_out, kr1_code} = task.("kms.reshred --count 5", nil)
+  {kr1_out, kr1_code} = task.("kms.reshred --count 5 --set #{empty_digest}", nil)
 
   if kr1_code != 1 or not (kr1_out =~ "nothing was changed") do
     show.(kr1_out, [])
     halt.(1, "FAIL (kms.reshred): a count that is not the computed number was not refused with exit code 1.")
   end
 
-  IO.puts("FLAGSHIP: kms.report (healthy, none recorded lost), kms.accept_lost_keys (no count -> exit 1; --count 0 -> nothing to do) and kms.reshred (wrong count -> exit 1) ran as the generated tasks")
+  IO.puts("FLAGSHIP: kms.report (healthy, none recorded lost), kms.accept_lost_keys (no count and set -> exit 1 with the exact command; another set -> exit 1; --count 0 --set <digest> -> nothing to do) and kms.reshred (wrong count -> exit 1) ran as the generated tasks")
 
   {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
 
@@ -2307,27 +2320,34 @@ try do
   File.rm!(lost_dek)
 
   {pr_out, pr_code} = prod_task.("kms.report", nil)
-  {pw_out, pw_code} = prod_task.("kms.accept_lost_keys --count 0", nil)
+
+  {computed, digest} =
+    case Regex.run(~r/mix #{otp_app}\.kms\.accept_lost_keys --count (\d+) --set ([0-9a-f]{12})/, pr_out, capture: :all_but_first) do
+      [n, d] -> {n, d}
+      nil -> show.(pr_out, []); halt.(1, "FAIL (prod kms): the report did not print the exact accept_lost_keys command with its count and set.")
+    end
+
+  {pw_out, pw_code} = prod_task.("kms.accept_lost_keys --count 0 --set #{digest}", nil)
+  {ps_out, ps_code} = prod_task.("kms.accept_lost_keys --count #{computed} --set 000000000000", nil)
   {pn_out, pn_code} = prod_task.("kms.accept_lost_keys", nil)
 
   if pr_code != 0 or not (pr_out =~ lost_subject) or pw_code != 1 or not (pw_out =~ "nothing was changed") or not (pw_out =~ lost_subject) or
-       pn_code != 1 or not (pn_out =~ lost_subject) or pr_out =~ "lost@example.test" do
-    show.(pr_out <> pw_out <> pn_out, ["lost@example.test"])
-    halt.(1, "FAIL (prod kms): the report did not list the subject whose key is gone, or a wrong or missing count was not refused.")
+       ps_code != 1 or not (ps_out =~ "nothing was changed") or pn_code != 1 or not (pn_out =~ lost_subject) or pr_out =~ "lost@example.test" do
+    show.(pr_out <> pw_out <> ps_out <> pn_out, ["lost@example.test"])
+    halt.(1, "FAIL (prod kms): the report did not list the subject whose key is gone, or a wrong count, another set or a missing argument was not refused.")
   end
 
-  [computed] = Regex.run(~r/pass --count (\d+)/, pw_out, capture: :all_but_first)
-  {pa_out, pa_code} = prod_task.("kms.accept_lost_keys --count #{computed}", nil)
-  {pa2_out, pa2_code} = prod_task.("kms.accept_lost_keys --count 0", nil)
+  {pa_out, pa_code} = prod_task.("kms.accept_lost_keys --count #{computed} --set #{digest}", nil)
+  {pa2_out, pa2_code} = prod_task.("kms.accept_lost_keys --count 0 --set #{digest}", nil)
   {pr2_out, pr2_code} = prod_task.("kms.report", nil)
 
-  if pa_code != 0 or not (pa_out =~ "recorded #{computed} subject key") or pa2_code != 0 or not (pa2_out =~ "nothing to do") or pr2_code != 0 or
+  if pa_code != 0 or not (pa_out =~ "recorded #{computed} subject key") or pa2_code != 1 or not (pa2_out =~ "nothing was changed") or pr2_code != 0 or
        not (pr2_out =~ "subject keys recorded lost: #{computed}") or File.exists?(lost_dek) do
     show.(pa_out <> pa2_out <> pr2_out, [])
-    halt.(1, "FAIL (prod kms): the exact count did not record the loss, or a second run did not compute 0, or a key was created.")
+    halt.(1, "FAIL (prod kms): the exact count and set did not record the loss, or the old set was still accepted, or a key was created.")
   end
 
-  IO.puts("FLAGSHIP: prod kms — MIX_ENV=prod mix #{otp_app}.kms.report listed the subject whose key is gone (ids only); a wrong or missing --count exit 1 and nothing changed; `kms.accept_lost_keys --count #{computed}` recorded it; a second run computed 0; no key was created")
+  IO.puts("FLAGSHIP: prod kms — MIX_ENV=prod mix #{otp_app}.kms.report listed the subject whose key is gone (ids only) and printed the exact command; a wrong count, another set or a missing argument exit 1 and nothing changed; `kms.accept_lost_keys --count #{computed} --set #{digest}` recorded it; the same set is refused afterwards; no key was created")
 
   {out_dd, code_dd} = prod_db_run.("drop")
 

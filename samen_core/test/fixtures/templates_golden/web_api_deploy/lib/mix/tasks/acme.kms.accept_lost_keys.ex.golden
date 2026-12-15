@@ -1,13 +1,15 @@
 defmodule Mix.Tasks.Acme.Kms.AcceptLostKeys do
-  @shortdoc "Record that subject keys are lost for good (acts only on the exact count)"
+  @shortdoc "Record that subject keys are lost for good (acts only on the exact count and set)"
   @moduledoc """
   Record that the keys of the subjects `mix acme.kms.report` lists as lost are gone for good. Run it on the server,
   not from the web.
 
-      mix acme.kms.accept_lost_keys --count N
+      mix acme.kms.accept_lost_keys --count N --set DIGEST
 
-  It acts only when N equals the number the command itself computes when it runs. Any other number, or none, changes
-  nothing, prints the computed number and the subjects' ids, and exits with code 1. When it acts, those subjects' live
+  `mix acme.kms.report` prints N, the DIGEST of the listed set and this exact command. It acts only when N and
+  DIGEST equal the number and the digest of the set the command itself computes when it runs (under a lock: a second run at
+  the same time changes nothing). Any other number or digest, or none, changes nothing, prints the computed number, digest
+  and the subjects' ids, and exits with code 1. When it acts, those subjects' live
   vault rows become `key_lost` (the ciphertext is kept, never decrypted, never re-keyed), one audit event records how many
   and which subjects, and an erasure of such a subject then completes with the outcome `key_lost`. It refuses on a key store
   that is not healthy. A second run computes 0 and changes nothing. In production run it from the app's checkout with the
@@ -21,7 +23,7 @@ defmodule Mix.Tasks.Acme.Kms.AcceptLostKeys do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
 
-    case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo) do
+    case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
       0 -> :ok
       code -> exit({:shutdown, code})
     end
