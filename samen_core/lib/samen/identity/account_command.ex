@@ -369,11 +369,7 @@ defmodule Samen.Identity.AccountCommand do
   defp describe(:weak_password),
     do: "the password is too weak: use at least #{PasswordPolicy.min_length()} characters; nothing was changed"
 
-  defp describe(:unconfirmed, form),
-    do:
-      "that account's address is not confirmed, so nothing was changed; set its password with #{command_hint(form, :account_password, "<email>")} (which proves the address and retires the identities bound before it) and run this again"
-
-  defp describe(reason, _form), do: describe(reason)
+  defp describe(:unconfirmed), do: describe(:unconfirmed, :mix)
 
   defp describe(:suspended_member),
     do: "that account's membership of the operator organisation is not active (suspended or invited); it was not changed"
@@ -385,6 +381,12 @@ defmodule Samen.Identity.AccountCommand do
   defp describe(:no_password_on_stdin), do: "no password was given on standard input; nothing was changed"
   defp describe(:identity_mods_missing), do: "the identity resources are not configured; nothing was changed"
   defp describe(_other), do: "the command could not finish; nothing was written"
+
+  defp describe(:unconfirmed, form),
+    do:
+      "that account's address is not confirmed, so nothing was changed; set its password with #{command_hint(form, :account_password, "<email>")} (which proves the address and retires the identities bound before it) and run this again"
+
+  defp describe(reason, _form), do: describe(reason)
 
   # Where a message names a next step, the form the caller runs: `:mix` (the generated mix tasks, the default) or
   # `:release` (the generated `<App>.Release` functions, called with `bin/<app> eval`; there is no Mix there).
