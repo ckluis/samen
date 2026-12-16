@@ -201,6 +201,12 @@ run_new() {
   ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --check > "$T/n1c" 2>&1 ); eq "$?" 0 "N1: every count in CLAUDE.md is current after sabotage new (corpus targets and mutants included)"
   says "$T/n1c" "COUNTS: OK (6 count" "N1: ... all six checked"
   ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --check --docs > "$T/n1d" 2>&1 ); eq "$?" 0 "N1: the README/docs front-door numbers are current after sabotage new"
+  # `sabotage new` writes the counts through ONE process (--all: CLAUDE.md's run, then the docs'); its output is exactly the two runs'
+  ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --check > "$T/n1e" 2>&1; PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --check --docs >> "$T/n1e" 2>&1 )
+  ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --check --all > "$T/n1f" 2>&1 ); eq "$?" 0 "N1: counts --check --all passes when both documents are current"
+  eq "$(cat "$T/n1f")" "$(cat "$T/n1e")" "N1: ... and prints exactly what the two separate runs print"
+  ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/counts --write --all --snapshot "$T/n1snap" > "$T/n1g" 2>&1 ); eq "$?" 0 "N1: counts --write --all --snapshot succeeds on a current tree"
+  eq "$(cd "$T/n1snap" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" "./CLAUDE.md ./README.md ./docs/README.md ./docs/adr/README.md ./docs/guides/cookbook.md ./docs/guides/gate-failures.md ./docs/guides/generators.md ./docs/guides/getting-started.md " "N1: ... and the snapshot holds every file --write can rewrite"
   eq "$(grep -c 'count:sabotages-->2<' "$F/README.md")" 1 "N1: ... README.md's sabotage count moved 1 -> 2"
   eq "$(grep -c 'count:sabotages-->2<' "$F/docs/guides/cookbook.md")" 1 "N1: ... and the cookbook's"
   eq "$(grep -c 'count:corpus_targets-->2<' "$F/CLAUDE.md")" 1 "N1: ... and CLAUDE.md's corpus target count (not only the sabotage ones)"
