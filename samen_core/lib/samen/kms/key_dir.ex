@@ -285,6 +285,7 @@ defmodule Samen.Kms.KeyDir do
          :ok <- absolute(dir),
          {:ok, real} <- resolve(dir),
          :ok <- not_temporary(real, opts),
+         :ok <- not_in_code_root(real, opts),
          :ok <- parents_closed(real, opts),
          {:ok, stat} <- directory(real),
          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),
@@ -323,6 +324,35 @@ defmodule Samen.Kms.KeyDir do
             "(a mounted volume in a container)."
         ),
       else: :ok
+  end
+
+  # A new release replaces the tree it runs from, so a key directory inside it would not survive the next deploy.
+  defp not_in_code_root(real, opts) do
+    case Enum.find(code_roots(opts), &under?(real, &1)) do
+      nil ->
+        :ok
+
+      root ->
+        refuse(
+          :code_root,
+          "The key directory #{real} is inside the application's code root (#{root}): a new release replaces that tree. " <>
+            "Use a directory on storage that outlives a redeploy (a mounted volume in a container)."
+        )
+    end
+  end
+
+  # The directory the VM runs its code from (the release root in a release) and `RELEASE_ROOT`, when set.
+  defp code_roots(opts) do
+    opts
+    |> Keyword.get_lazy(:code_roots, fn -> [to_string(:code.root_dir()), System.get_env("RELEASE_ROOT")] end)
+    |> Enum.filter(&(is_binary(&1) and Path.type(&1) == :absolute))
+    |> Enum.flat_map(fn root ->
+      case realpath(root) do
+        {:ok, "/"} -> []
+        {:ok, real} -> [real]
+        {:error, _} -> []
+      end
+    end)
   end
 
   defp temp_roots(opts) do

@@ -1,8 +1,7 @@
 # Secrets rotation
 
 Rotation procedures for the fail-closed secret set a deployed Samen app reads at boot
-(`config/runtime.exs`, ADR-024/AC-G16-2): `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`,
-`SAMEN_KMS_KEY_ID`, `SAMEN_KMS_REGION` — plus the per-webhook HMAC signing secret, which is
+(`config/runtime.exs`, ADR-024/AC-G16-2): `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST` — and the key directory `SAMEN_KMS_KEY_DIR` (a path, not a secret value; section 3) — plus the per-webhook HMAC signing secret, which is
 vaulted data, not an env var. Also see the generated per-app [`deploy.md`](deploy.md) for the
 original secrets checklist.
 
@@ -14,7 +13,7 @@ gap boots nothing.
 |---|---|---|---|---|
 | `DATABASE_URL` | `fly secrets` (Neon connection string) | Credential compromise, scheduled rotation, Neon role change | Zero, if rolled per §1 | §1 |
 | `SECRET_KEY_BASE` | `fly secrets` | Compromise, scheduled rotation | Invalidates existing sessions/signed cookies — forced re-login | §2 |
-| `SAMEN_KMS_KEY_ID` / `SAMEN_KMS_REGION` | `fly secrets` | CMK rotation/replacement, region migration | High-risk if changing to a **different** key — requires DEK re-wrap | §3 |
+| `SAMEN_KMS_KEY_DIR` (the key directory) | the platform's environment, next to the volume | Moving the directory to another volume | None if the directory is copied whole and verified first; a new directory without the old keys makes every vaulted field unreadable | §3 |
 | Webhook HMAC signing secret (`pii_wh_signing_secret`) | Vaulted per-webhook field, minted via governed Primitives webhook resource | Compromise, scheduled rotation, consumer offboarding | Per-webhook; old signature verification breaks for that endpoint once retired | §4 |
 
 ---
@@ -47,38 +46,21 @@ assuming otherwise).
 4. Communicate the impact ahead of the window if this is a synchronous cutover — every logged-in user is signed out and any outstanding signed URL/token (e.g. email confirmation links) becomes invalid.
 5. Confirm `/readyz` and a fresh login flow work post-rotation.
 
-## 3. KMS (`SAMEN_KMS_KEY_ID` / `SAMEN_KMS_REGION`)
+## 3. The key directory (`SAMEN_KMS_KEY_DIR`)
 
-This is the vault master-key context for `Samen.Kms.AwsKmsDynamo`: per-subject DEKs are
-wrapped by the configured CMK, and unwrapped through it on every governed read. There are two
-very different operations hiding under "KMS rotation" — treat them differently:
+The file-backed key store (`Samen.Kms.FileBacked`) keeps the vault's master key (`master.key`) and the per-subject wrapped
+keys (`subjects/`) in the directory `SAMEN_KMS_KEY_DIR` names. The file-backed store has no command that replaces
+`master.key` in place, and no key is ever created over an existing directory that holds keys. What you can do is move the
+directory:
 
-- **AWS-native CMK key rotation** (automatic annual rotation, or manual re-key of the *same*
-  key ARN) — AWS re-wraps the key material internally; `SAMEN_KMS_KEY_ID` does not change and
-  existing wrapped DEKs remain valid. This is the low-risk, routine case; no app-side action
-  needed beyond confirming AWS rotation is enabled on the key.
-- **Changing `SAMEN_KMS_KEY_ID` to a genuinely different key** (new CMK, region migration,
-  key replacement after suspected compromise) — every existing wrapped DEK in the DynamoDB
-  store was wrapped by the OLD key. Pointing the app at a new key ID without re-wrapping means
-  every existing subject's DEK becomes unwrappable — a fail-closed outage on every vaulted
-  field read for that subject, not a graceful fallback.
-
-For the second case:
-
-1. Treat this as a **careful, staged, drill-first operation** — do not attempt it live on a
-   production key for the first time. Apply the same philosophy as
-   [pitr-gameday.md](pitr-gameday.md): rehearse the full re-wrap procedure against a
-   non-production KMS key + DynamoDB table first, and only promote to production once the
-   drill is clean.
-2. Plan the re-wrap: for every existing wrapped-DEK record, unwrap with the OLD key, wrap with
-   the NEW key, write back — an online migration, not a config flip. Do this BEFORE changing
-   `SAMEN_KMS_KEY_ID` in the running app, or run it in a mode that accepts both keys during the
-   transition (unwrap-tries-old-then-new) if the adapter supports it.
-3. Confirm IAM grants `kms:Decrypt` on the OLD key and `kms:Encrypt`/`kms:GenerateDataKey` on
-   the NEW key to the migration runner for the duration of the re-wrap.
-4. Only after every wrapped DEK is confirmed re-wrapped under the new key: `fly secrets set SAMEN_KMS_KEY_ID=<new-id> SAMEN_KMS_REGION=<region>`.
-5. Watch `/readyz`'s `:kms` check and the KMS error-rate alert ([alerts.md](alerts.md) §4) closely through the rollout.
-6. Keep the old CMK enabled (not scheduled for deletion) for a safety window after cutover, in case a re-wrap gap surfaces.
+1. Take a backup of the directory (`master.key` together with `subjects/`) and of the database first.
+2. Stop every instance (one deployment has one key directory; a second machine uses the same volume).
+3. Copy the whole directory to the new volume, keeping the owner (the user the app runs as), mode `0700` for the directory and
+   `subjects/`, and mode `0600` for `master.key`. The new location must be on storage that outlives a redeploy and outside the release.
+4. Point `SAMEN_KMS_KEY_DIR` at the new directory and run `bin/<app> eval 'Samen.Kms.assert_prod_adapter_ready!()'` with the
+   production variables: no output means the directory is usable; otherwise it exits non-zero naming the cause.
+5. Start the app; confirm `/readyz` (the `:kms` check) and a read of a vaulted field.
+6. Keep the old directory and its backup until the backups that hold the keys have expired for any subject you erase.
 
 ## 4. Webhook HMAC signing secret
 

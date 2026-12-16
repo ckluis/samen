@@ -13,7 +13,7 @@ that apply to it are done. The count of tests passing must not fall below what i
 Operator steps. A step marked `**Operator step.**` is done by a person on the running deployment, and one marked `**Operator part.**`
 has a code or config part for you and an operator part for a person. Do the code and config part of a mixed step. Do not perform any
 operator step or operator part: list it for me with the guide's instructions, in the order it must happen relative to deploying (A9
-puts the key directory copy before the deploy; B19 and B20 are commands the person runs from the app's checkout once the key store is in place, B20 making the first operator; on a packaged release of a `--deploy` app B23 gives the same commands as `bin/<app> eval` calls, after the key directory is created).
+puts the key directory copy before the deploy; B19 and B20 are commands the person runs from the app's checkout once the key store is in place, B20 making the first operator; on a packaged release of a `--deploy` app B23 gives the same commands as `bin/<app> eval` calls, after the key directory is created; B23 step 1 applies only to an app whose `config/runtime.exs` still selects `Samen.Kms.AwsKmsDynamo`: an app that selects another adapter keeps it).
 
 Order of work. Follow the guide's groups in order: A before you start, B config and what stops the app compiling, C generators and
 migrations, D code, E tests, F data checks, G verify. Before step A1, run the app's tests and its gate and record the result. Do

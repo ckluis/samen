@@ -9,6 +9,9 @@ defmodule <%= module %>.Release do
   release form of `mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account` and `.operator.create`: each
   takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
   code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
+  Run them as a one-off `bin/<%= otp_app %> eval`: on a node that is serving (`bin/<%= otp_app %> remote`, `rpc`) they refuse,
+  print why and return `{:error, :server_running}`, and the node keeps running. The list is Elixir code: type only values
+  you trust.
 
       bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'
       bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["ada@example.com", "--org", "Acme"])'
@@ -46,17 +49,16 @@ defmodule <%= module %>.Release do
     server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
   end
 
-  # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the
-  # process with its exit code (0 returns).
+  # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM
+  # with its exit code when it is not 0. Called on a node that serves (`bin/<%= otp_app %> remote` / `rpc`) it refuses
+  # and returns `{:error, :server_running}`: only a one-off `eval` runs it.
   defp server_command(args, command) do
     load_app()
-    Samen.Identity.AccountBoot.start!(@app, <%= module %>.Repo)
     mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
 
-    case command.(args, mods, Samen.Identity.AccountCommand.stdio()) do
-      0 -> :ok
-      code -> System.halt(code)
-    end
+    Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
+      command.(args, mods, Samen.Identity.AccountCommand.stdio())
+    end)
   end
 
   defp load_app do

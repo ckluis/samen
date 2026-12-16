@@ -218,64 +218,119 @@ defmodule Samen.GenDeployBootabilityTest do
   end
 
   describe "the release carries the account commands (first account on a packaged release)" do
-    @commands [
-      account_create: :account_create,
-      account_password: :account_password,
-      demo_account: :demo_account,
-      operator_create: :operator_create
-    ]
+    @commands [:account_create, :account_password, :demo_account, :operator_create]
 
-    test "Release has one arity-1 function per account command, each through AccountBoot and the shared AccountCommand" do
-      files = Templates.files(true, true, true)
-      src = render_file(files, "lib/<%= otp_app %>/release.ex", spec())
-      {:ok, ast} = Code.string_to_quoted(src)
-
-      for {fun, command} <- @commands do
-        assert defines?(ast, fun, 1), "Acme.Release.#{fun}/1 is missing"
-        # the same function the mix task calls
-        assert src =~ "Samen.Identity.AccountCommand.#{command}/3" or src =~ "Samen.Identity.AccountCommand.#{command}(",
-               "#{fun} does not call AccountCommand.#{command}"
-      end
-
-      # one boot path: the shared AccountBoot, no second key-store check
-      assert src =~ "Samen.Identity.AccountBoot.start!(@app, Acme.Repo)"
-      # messages that name a next step name the release form, not a mix task
-      assert src =~ "@opts [form: :release]"
-      assert length(Regex.scan(~r/@opts/, src)) >= 5
-      refute src =~ "assert_prod_adapter_ready"
-
-      # the task templates call the same commands (one implementation behind both)
-      for {_fun, command} <- @commands do
-        task = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{task_file(command)}_task_ex.eex"]))
-        assert task =~ "Samen.Identity.AccountCommand.#{command}("
-      end
-    end
-
-    test "a command that refuses ends the process with its exit code" do
+    defp release_ast do
       src = render_file(Templates.files(true, true, true), "lib/<%= otp_app %>/release.ex", spec())
-      assert src =~ "code -> System.halt(code)"
+      {src, elem(Code.string_to_quoted(src), 1)}
     end
 
-    test "the --deploy runtime selects the file-backed key store and not the AWS skeleton (control: the skeleton is refused)" do
-      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
-      assert rt =~ "config :samen_core, :kms_adapter, Samen.Kms.FileBacked"
-      refute rt =~ "AwsKmsDynamo"
-    end
-
-    defp task_file(:account_create), do: "account_create"
-    defp task_file(:account_password), do: "account_password"
-    defp task_file(:demo_account), do: "demo_account"
-    defp task_file(:operator_create), do: "operator_create"
-
-    defp defines?(ast, name, arity) do
+    # the body of `def`/`defp name(...)` (with or without a guard), read from the parsed module
+    defp body_of(ast, kind, name) do
       {_, found} =
-        Macro.prewalk(ast, false, fn
-          {:def, _, [{^name, _, args} | _]} = node, acc when is_list(args) -> {node, acc or length(args) == arity}
-          {:def, _, [{:when, _, [{^name, _, args} | _]} | _]} = node, acc when is_list(args) -> {node, acc or length(args) == arity}
+        Macro.prewalk(ast, nil, fn
+          {^kind, _, [{:when, _, [{^name, _, _} | _]}, body]} = node, nil -> {node, body}
+          {^kind, _, [{^name, _, _}, body]} = node, nil -> {node, body}
           node, acc -> {node, acc}
         end)
 
       found
+    end
+
+    # the names of the `Samen.Identity.<module>.<name>` functions a body calls (calls and captures alike)
+    defp calls_of(body, module) do
+      {_, names} =
+        Macro.prewalk(body, [], fn
+          {{:., _, [{:__aliases__, _, [:Samen, :Identity, ^module]}, name]}, _, _} = node, acc -> {node, [name | acc]}
+          node, acc -> {node, acc}
+        end)
+
+      names |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp uses_opts?(body) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {:@, _, [{:opts, _, _}]} = node, _ -> {node, true}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    test "each release function calls ITS OWN AccountCommand function, with the release form, and nothing else of the commands" do
+      {_src, ast} = release_ast()
+
+      for command <- @commands do
+        body = body_of(ast, :def, command)
+        assert body, "Acme.Release.#{command}/1 is missing"
+
+        # `mods/2` and `stdio/0` belong to the shared runner; the function itself names exactly its own command
+        assert calls_of(body, :AccountCommand) -- [:mods, :stdio] == [command],
+               "#{command} calls #{inspect(calls_of(body, :AccountCommand))}"
+
+        assert uses_opts?(body), "#{command} does not pass the release form to the command"
+      end
+
+      # control: the detector tells two commands apart (a body swapped for another command's is found)
+      swapped = body_of(ast, :def, :account_password)
+      refute calls_of(swapped, :AccountCommand) == [:account_create]
+    end
+
+    test "the shared runner boots through AccountBoot.run_command! and holds no second key-store check" do
+      {src, ast} = release_ast()
+      body = body_of(ast, :defp, :server_command)
+      assert calls_of(body, :AccountBoot) == [:run_command!]
+      assert :mods in calls_of(body, :AccountCommand) and :stdio in calls_of(body, :AccountCommand)
+      assert src =~ "@opts [form: :release]"
+      refute src =~ "assert_prod_adapter_ready"
+      refute src =~ "System.halt"
+    end
+
+    test "the mix tasks call the same AccountCommand functions (one implementation behind both)" do
+      for command <- @commands do
+        task = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{command}_task_ex.eex"]))
+        assert task =~ "Samen.Identity.AccountCommand.#{command}("
+      end
+    end
+
+    # The rendered runtime config, read the way a release reads it at boot.
+    defp runtime_config(source) do
+      path = Path.join(System.tmp_dir!(), "runtime_eval_#{System.unique_integer([:positive])}.exs")
+      File.write!(path, source)
+
+      env = %{
+        "DATABASE_URL" => "postgres://u:p@h/db?sslmode=require",
+        "SECRET_KEY_BASE" => String.duplicate("z", 64),
+        "PHX_HOST" => "example.test",
+        "MAIL_PROVIDER" => "none"
+      }
+
+      saved = Map.new(Map.keys(env) ++ ["SAMEN_KMS_KEY_DIR", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"], &{&1, System.get_env(&1)})
+
+      try do
+        for k <- ["SAMEN_KMS_KEY_DIR", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"], do: System.delete_env(k)
+        for {k, v} <- env, do: System.put_env(k, v)
+        Config.Reader.read!(path, env: :prod)
+      after
+        for {k, v} <- saved, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+        File.rm(path)
+      end
+    end
+
+    test "evaluated in production, the --deploy runtime config selects the file-backed key store, with no AWS settings" do
+      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
+      core = runtime_config(rt)[:samen_core]
+      assert core[:kms_adapter] == Samen.Kms.FileBacked
+      refute Keyword.has_key?(core, Samen.Kms.AwsKmsDynamo)
+      refute Keyword.has_key?(core, :aws_kms_dynamo_enabled)
+    end
+
+    test "control: the same evaluation sees the AWS skeleton when the line selects it" do
+      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
+      sabotaged = String.replace(rt, "config :samen_core, :kms_adapter, Samen.Kms.FileBacked", "config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo")
+      refute sabotaged == rt
+      assert runtime_config(sabotaged)[:samen_core][:kms_adapter] == Samen.Kms.AwsKmsDynamo
     end
   end
 end

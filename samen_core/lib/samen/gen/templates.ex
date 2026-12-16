@@ -798,9 +798,9 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------------ config/runtime.exs
   # FAIL-CLOSED prod runtime config (ADR-024 / AC-G16-2). Evaluated at BOOT (not compile),
   # so it is the right place to read secrets. In :prod it reads DATABASE_URL, SECRET_KEY_BASE,
-  # PHX_HOST + the KMS env (SAMEN_KMS_KEY_ID / SAMEN_KMS_REGION) and RAISES a clear, NAMED
+  # PHX_HOST (the key store is the file-backed one, whose directory is SAMEN_KMS_KEY_DIR, checked at boot) and RAISES a clear, NAMED
   # error via `fetch_secret!/2` if any required secret is absent — a vaulted SaaS must fail
-  # closed on a missing KMS key or secret_key_base, never boot with an empty-password/localhost
+  # closed on a missing secret_key_base, never boot with an empty-password/localhost
   # fallback (ADR-024 §2 "Boot with insecure defaults" rejected). Sabotaging the raise (making
   # a required secret optional) flips the D10 deploy probe's red path.
   #

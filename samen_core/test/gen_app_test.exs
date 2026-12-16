@@ -1008,12 +1008,13 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
-    test "selects the file-backed key store, whose directory is SAMEN_KMS_KEY_DIR (vault keystore)", %{runtime: rt} do
-      assert rt =~ "config :samen_core, :kms_adapter, Samen.Kms.FileBacked"
-      assert rt =~ "SAMEN_KMS_KEY_DIR"
-      # the raise-only AWS skeleton is not selected, so the app does not boot green and 500 on every vault operation
-      refute rt =~ "config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo"
-      refute rt =~ "aws_kms_dynamo_enabled"
+    test "selects the file-backed key store (vault keystore); the raise-only AWS skeleton is not configured", %{runtime: rt} do
+      # code lines, not comments: a comment may name the variable or the skeleton
+      code = for line <- String.split(rt, "\n"), not String.starts_with?(String.trim(line), "#"), do: line
+      code = Enum.join(code, "\n")
+      assert code =~ "config :samen_core, :kms_adapter, Samen.Kms.FileBacked"
+      refute code =~ "AwsKmsDynamo"
+      refute code =~ "aws_kms_dynamo_enabled"
     end
 
     test "NO insecure dev fallback (empty password / localhost) in the prod runtime", %{runtime: rt} do

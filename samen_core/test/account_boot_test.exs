@@ -103,4 +103,53 @@ defmodule Samen.Identity.AccountBootTest do
     assert AccountBoot.applications() == [:samen_core, :ecto_sql, :postgrex, :ash_postgres]
     assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo)
   end
+
+  describe "run_command!/4 (the release's account commands)" do
+    setup do
+      adapter = Application.get_env(:samen_core, :kms_adapter)
+      on_exit(fn -> if adapter, do: Application.put_env(:samen_core, :kms_adapter, adapter) end)
+      :ok
+    end
+
+    defp collect(fun) do
+      parent = self()
+
+      opts = [
+        env_reader: fn -> :test end,
+        halt: fn code -> send(parent, {:halted, code}) end,
+        err: fn line -> send(parent, {:err, line}) end
+      ]
+
+      result = fun.(opts)
+      {result, parent}
+    end
+
+    test "a host application that is already started in this VM: nothing runs, the VM is not halted, the cause is printed" do
+      assert List.keymember?(Application.started_applications(), :samen_core, 0)
+      ran = :counters.new(1, [])
+
+      {result, _} = collect(fn opts -> AccountBoot.run_command!(:samen_core, SamenCore.TestRepo, fn -> :counters.add(ran, 1, 1); 1 end, opts) end)
+
+      assert result == {:error, :server_running}
+      assert :counters.get(ran, 1) == 0
+      refute_received {:halted, _}
+      assert_received {:err, line}
+      assert line =~ "is running in this VM"
+      assert line =~ "eval"
+    end
+
+    test "a one-off eval (the host application is not started): a failing command halts with its exit code, a succeeding one does not" do
+      # an application that is loaded and not started, as the host application is under `bin/<app> eval`
+      spec = {:application, :account_boot_idle, [description: ~c"idle", vsn: ~c"1", modules: [], registered: [], applications: [:kernel, :stdlib]]}
+      assert :ok = :application.load(spec)
+      refute List.keymember?(Application.started_applications(), :account_boot_idle, 0)
+
+      collect(fn opts -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 3 end, opts) end)
+      assert_received {:halted, 3}
+
+      {ok, _} = collect(fn opts -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 0 end, opts) end)
+      assert ok == :ok
+      refute_received {:halted, _}
+    end
+  end
 end

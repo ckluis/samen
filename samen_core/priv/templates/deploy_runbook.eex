@@ -87,10 +87,10 @@ any is missing, naming the variable:
       user the app runs as, mode `0700`. **The vault cannot encrypt PII without it**; the app and every account command refuse
       to start while it is unset or unusable, naming the variable. Create the key once, see Operator TODO 1.
 
-Set them on Fly with:
+Set the secrets on Fly with (`SAMEN_KMS_KEY_DIR` is a path, not a secret: set it in the platform's environment next to its volume):
 
     fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
-      POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_DIR=…
+      POSTMARK_SERVER_TOKEN=… MAIL_FROM=…
 
 ## Metrics egress (optional — WS-F5 F5.1)
 
@@ -150,7 +150,7 @@ On an address that was not confirmed the password command confirms it and remove
 ## Make the first operator and the first account
 
 On the packaged release, with the production variables of the checklist set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`,
-the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` (the first migration needs it), no mail is needed. After the migration
+the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. After the migration
 (`bin/<%= otp_app %> eval <%= module %>.Release.migrate`):
 
     bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'
@@ -161,11 +161,21 @@ A new password for an account, and the demo account (a normal owner account: rem
     bin/<%= otp_app %> eval '<%= module %>.Release.account_password(["grace@example.com"])'
     bin/<%= otp_app %> eval '<%= module %>.Release.demo_account([])'
 
-Each prints a generated password once to standard output; sign in at `/login` with the address and that password. Run again,
-a command for an address that already has an account answers that it exists and changes nothing. With `SAMEN_KMS_KEY_DIR`
-unset a command exits non-zero, names the variable and writes nothing. Each function takes the arguments of its mix task
+Each prints a generated password once to standard output; sign in at `/login` with the address and that password. A
+password printed by a one-off command can be kept in the platform's logs of that command: change it at the first sign-in,
+or give the password on standard input instead (`--password-stdin` in the list, the password as the first line of standard
+input). The list given to `eval` is Elixir code: type only values you trust.
+
+Run again:
+
+- `account_create` for an address that already has an account refuses (exit 1) and writes nothing.
+- `operator_create` for an address that is already an operator says so (exit 0) and changes nothing; for an address that has an account and is not an operator it adds the operator membership and keeps the password and every other membership (an address nobody proved is refused until `account_password` has confirmed it).
+- `account_password` sets a new password every time and signs every session of the account out; an address with no account is refused (exit 1).
+- `demo_account` says the account exists (exit 0); with `--new-password` it sets and prints a new password.
+
+With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
 (`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
-names the `bin/<%= otp_app %> eval` form there.
+names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: on a node that is serving (`remote`, `rpc`) they refuse and the node keeps running.
 
 ## Verify fail-closed (before you trust the deploy)
 
@@ -175,6 +185,11 @@ named error (never a silent half-secure boot):
     # missing SECRET_KEY_BASE → must raise naming SECRET_KEY_BASE
     DATABASE_URL=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_DIR=… \
       /app/bin/<%= otp_app %> eval ":ok"
+
+The key store, with the production variables set: this returns with no output while `SAMEN_KMS_KEY_DIR` names a usable
+directory, and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`) while it is unset or unusable:
+
+    /app/bin/<%= otp_app %> eval 'Samen.Kms.assert_prod_adapter_ready!()'
 
 ## Audit-log partitions (nothing to do)
 
@@ -224,7 +239,9 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in `<%= otp_app %>/application.ex`) raises a named error naming
    `SAMEN_KMS_KEY_DIR` until the directory is ready. Set `SAMEN_KMS_KEY_DIR` to an
    absolute path on durable storage that is case-sensitive and supports hard links: a mounted volume in a container, owned by the user the app runs
-   as, mode `0700`. `master.key` is never recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
+   as, mode `0700`, and not inside the release (a new release replaces that tree; the app refuses a directory there). It must be on storage that
+   outlives a redeploy. One deployment has one key directory: a second machine uses the SAME directory (a shared volume), and a
+   key is never created on a second machine. `master.key` is never recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
    erasure of a subject is complete when the backups that hold its key have expired.
    On a container platform the operations and their requirements are: the volume is mounted at the key
    directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
@@ -254,6 +271,8 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    `:username`, so set the knob explicitly before the first `release_command` migration:
 
        config :<%= otp_app %>, :aud_event_app_role, "<the DB role in your DATABASE_URL>"
+
+   `config/prod.exs` is read when the release is built: set it before `mix release`, not on the running deployment.
 
    A REVOKE against the WRONG role silently leaves `aud_event` mutable for the real app role — an
    audit-integrity gap — which is why the migration refuses to emit an arbitrary/guessed role.

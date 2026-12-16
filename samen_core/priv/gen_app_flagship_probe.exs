@@ -2340,6 +2340,24 @@ try do
   rel_built_ms = System.monotonic_time(:millisecond) - rel_t0
   IO.puts("FLAGSHIP: release — `MIX_ENV=prod mix release` of the generated --deploy app built #{Float.round(rel_built_ms / 1000, 1)}s after generation started")
 
+  # The Postgres server programs this phase needs: `pg_config --bindir`, then PATH, then the Debian layout
+  # (/usr/lib/postgresql/<n>/bin, where the server package puts them off PATH). Not found: the probe FAILS naming them.
+  rel_search =
+    (case System.find_executable("pg_config") do
+       nil -> []
+       pgc -> (case System.cmd(pgc, ["--bindir"], stderr_to_stdout: true) do {o, 0} -> [String.trim(o)]; _ -> [] end)
+     end) ++ String.split(System.get_env("PATH") || "", ":", trim: true) ++ (Path.wildcard("/usr/lib/postgresql/*/bin") |> Enum.sort(:desc))
+
+  rel_exe = fn name ->
+    Enum.find_value(rel_search, fn d -> path = Path.join(d, name); if File.regular?(path), do: path end) ||
+      halt.(1, "FAIL (release): `#{name}` was not found (looked in `pg_config --bindir`, PATH and /usr/lib/postgresql/*/bin). Phase 2c needs the Postgres server programs initdb and pg_ctl, and the client programs createdb and psql (apt: postgresql-16 postgresql-16-pgvector).")
+  end
+
+  rel_initdb = rel_exe.("initdb")
+  rel_pg_ctl = rel_exe.("pg_ctl")
+  rel_createdb = rel_exe.("createdb")
+  rel_psql = rel_exe.("psql")
+
   # A throwaway TLS-enabled Postgres cluster, in the scratch directory, on a free local port, no unix socket.
   rel_user = System.get_env("USER") || "postgres"
   rel_pg = Path.join(scratch_parent, "relpg")
@@ -2353,7 +2371,7 @@ try do
   :gen_tcp.close(rel_sock)
 
   :persistent_term.put({:flagship_probe, :stop_release_pg}, fn ->
-    if File.dir?(rel_data), do: System.cmd("pg_ctl", ["stop", "-m", "immediate", "-w", "-D", rel_data], stderr_to_stdout: true), else: :ok
+    if File.dir?(rel_data), do: System.cmd(rel_pg_ctl, ["stop", "-m", "immediate", "-w", "-D", rel_data], stderr_to_stdout: true), else: :ok
   end)
 
   # a CA and a server certificate it signs (a self-signed leaf is not accepted as a trust anchor: `selfsigned_peer`)
@@ -2374,7 +2392,7 @@ try do
 
   File.chmod!(rel_key, 0o600)
 
-  {out_init, code_init} = rel_run.("initdb", ["-D", rel_data, "-U", rel_user, "--auth=trust", "-E", "UTF8", "--no-locale"], [])
+  {out_init, code_init} = rel_run.(rel_initdb, ["-D", rel_data, "-U", rel_user, "--auth=trust", "-E", "UTF8", "--no-locale"], [])
   if code_init != 0, do: (IO.puts(out_init); halt.(1, "FAIL (release): initdb of the throwaway cluster failed."))
 
   File.write!(Path.join(rel_data, "postgresql.conf"), """
@@ -2389,18 +2407,18 @@ try do
   max_connections = 40
   """, [:append])
 
-  {out_start, code_start} = rel_run.("pg_ctl", ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], [])
+  {out_start, code_start} = rel_run.(rel_pg_ctl, ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], [])
   if code_start != 0, do: (IO.puts(out_start); halt.(1, "FAIL (release): the throwaway cluster did not start."))
 
   rel_db = "#{rel_app}_release"
   rel_pgargs = ["-h", "localhost", "-p", Integer.to_string(rel_port), "-U", rel_user]
-  {out_cdb, code_cdb} = rel_run.("createdb", rel_pgargs ++ [rel_db], [])
+  {out_cdb, code_cdb} = rel_run.(rel_createdb, rel_pgargs ++ [rel_db], [])
   if code_cdb != 0, do: (IO.puts(out_cdb); halt.(1, "FAIL (release): createdb failed."))
 
-  # the total row count of every public table (partitions included): a refused command must leave it unchanged
+  # the total row count of every table of every schema the app owns (partitions included): a refused command must leave it unchanged
   rel_rows = fn ->
-    sql = "select coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int), 0) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
-    {out, 0} = rel_run.("psql", rel_pgargs ++ ["-d", rel_db, "-Atc", sql], [])
+    sql = "select coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int), 0) from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_type = 'BASE TABLE'"
+    {out, 0} = rel_run.(rel_psql, rel_pgargs ++ ["-d", rel_db, "-Atc", sql], [])
     String.trim(out)
   end
 
@@ -2464,6 +2482,51 @@ try do
 
   IO.puts("FLAGSHIP: release — with SAMEN_KMS_KEY_DIR unset the operator command exits #{code_n}, names the variable and writes nothing (#{rows_after} rows)")
 
+  # a key directory that is set and unusable: each exits non-zero naming the cause and writes nothing, through the binary
+  rel_release_root = Path.dirname(Path.dirname(rel_bin))
+  rel_tmp_keys = Path.join(System.tmp_dir!(), "flagship_rel_tmp_keys_#{System.unique_integer([:positive])}")
+  rel_open = Path.join(scratch_parent, "rel_open_keys")
+  rel_nomaster = Path.join(scratch_parent, "rel_nomaster_keys")
+  rel_in_release = Path.join(rel_release_root, "rel_keys_inside")
+
+  for {dir, mode} <- [{rel_tmp_keys, 0o700}, {rel_open, 0o755}, {rel_nomaster, 0o700}, {rel_in_release, 0o700}] do
+    File.mkdir_p!(dir)
+    File.chmod!(dir, mode)
+  end
+
+  File.mkdir_p!(Path.join(rel_nomaster, "subjects"))
+  File.chmod!(Path.join(rel_nomaster, "subjects"), 0o700)
+
+  unusable = [
+    {"a temporary directory", rel_tmp_keys, ~r/temporary/},
+    {"a directory with mode 0755", rel_open, ~r/0700/},
+    {"a directory with no master.key", rel_nomaster, ~r/master\.key/},
+    {"a directory inside the release", rel_in_release, ~r/code root/}
+  ]
+
+  for {what, dir, cause} <- unusable do
+    before = rel_rows.()
+    {out_u, code_u} = rel_eval.(rel_cmd.("operator_create", ["unusable-#{System.unique_integer([:positive])}@example.test"]), [{"SAMEN_KMS_KEY_DIR", dir}])
+    {out_c, code_c} = rel_eval.("Samen.Kms.assert_prod_adapter_ready!()", [{"SAMEN_KMS_KEY_DIR", dir}])
+
+    if code_u == 0 or not Regex.match?(cause, out_u) or rel_pw.(out_u) != [] or rel_rows.() != before or code_c == 0 or not Regex.match?(cause, out_c) do
+      show.(out_u <> out_c, [])
+      halt.(1, "FAIL (release): with #{what} as SAMEN_KMS_KEY_DIR the command (exit #{code_u}) or the key-store check (exit #{code_c}) did not refuse naming the cause with nothing written.")
+    end
+  end
+
+  File.rm_rf!(rel_tmp_keys)
+  File.rm_rf!(rel_in_release)
+  {_, code_ready} = rel_eval.("Samen.Kms.assert_prod_adapter_ready!()", [])
+  {out_unset, code_unset} = rel_eval.("Samen.Kms.assert_prod_adapter_ready!()", [{"SAMEN_KMS_KEY_DIR", nil}])
+
+  if code_ready != 0 or code_unset == 0 or not (out_unset =~ "SAMEN_KMS_KEY_DIR") do
+    show.(out_unset, [])
+    halt.(1, "FAIL (release): `eval 'Samen.Kms.assert_prod_adapter_ready!()'` did not return with a usable directory (exit #{code_ready}) and refuse naming the variable without one (exit #{code_unset}).")
+  end
+
+  IO.puts("FLAGSHIP: release — a temporary directory, a 0755 directory, one with no master.key and one inside the release each make the command and the key-store check exit non-zero naming the cause, writing nothing; the check returns with the usable directory")
+
   # the operator, the same address again, the account, the same address again, the account with a password on stdin
   {o1, c1} = rel_eval.(rel_cmd.("operator_create", ["rel-operator@example.test"]), [])
   {o2, c2} = rel_eval.(rel_cmd.("operator_create", ["rel-operator@example.test"]), [])
@@ -2511,7 +2574,16 @@ try do
       _ -> show.(m1, rel_secrets); halt.(1, "FAIL (release): `Release.demo_account` did not print one generated password (exit #{g1}).")
     end
 
-  rel_all = [new_pw, demo_pw, op_pw, ac_pw | rel_secrets]
+  # the password on standard input: a new operator, and a new password for an existing account (the old one is refused)
+  {so1, sc1} = rel_eval_stdin.(rel_cmd.("operator_create", ["rel-op-stdin@example.test", "--password-stdin"]), "an operator stdin password", [])
+  {sp1, sd1} = rel_eval_stdin.(rel_cmd.("account_password", ["rel-stdin@example.test", "--password-stdin"]), "a second stdin password", [])
+
+  rel_all = [new_pw, demo_pw, op_pw, ac_pw, "an operator stdin password", "a second stdin password" | rel_secrets]
+
+  if sc1 != 0 or so1 =~ "an operator stdin password" or rel_pw.(so1) != [] or sd1 != 0 or sp1 =~ "a second stdin password" or rel_pw.(sp1) != [] do
+    show.(so1 <> sp1, rel_all)
+    halt.(1, "FAIL (release): operator_create or account_password with --password-stdin did not behave as declared (exits #{sc1}, #{sd1}).")
+  end
 
   if f2 != 1 or not (p2 =~ "no account has that address") or rel_pw.(p2) != [] or g2 != 0 or not (m1 =~ "before real use") or
        not (m2 =~ "exists") or rel_pw.(m2) != [] do
@@ -2530,7 +2602,9 @@ try do
         {"rel-made@example.test", System.fetch_env!("PW_AC"), false},
         {"rel-made@example.test", System.fetch_env!("PW_NEW"), true},
         {"demo@example.com", System.fetch_env!("PW_DEMO"), true},
-        {"rel-stdin@example.test", "a release stdin password", true},
+        {"rel-stdin@example.test", "a release stdin password", false},
+        {"rel-stdin@example.test", "a second stdin password", true},
+        {"rel-op-stdin@example.test", "an operator stdin password", true},
         {"rel-made@example.test", System.fetch_env!("PW_OP"), false}
       ] do
     case {Samen.Identity.SignIn.authenticate(e, p, mods), want} do

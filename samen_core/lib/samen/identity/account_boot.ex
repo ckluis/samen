@@ -32,6 +32,34 @@ defmodule Samen.Identity.AccountBoot do
     end
   end
 
+  @doc """
+  Run one account command from a packaged release (`bin/<app> eval`): `command` is a zero-arity function returning the
+  command's exit code. Only a one-off `eval` runs it: `start!/3` first, then the command; an exit code other than 0 ends
+  the VM with that code (`opts[:halt]`, default `&System.halt/1`, is the test seam).
+
+  When the host application is already started in this VM (the call arrived through `bin/<app> remote` or `rpc` on the
+  serving node) nothing is started, nothing runs and the VM is never halted: a refusal naming the cause goes to standard
+  error (`opts[:err]`, default `&IO.puts(:stderr, &1)`) and `{:error, :server_running}` is returned.
+  """
+  @spec run_command!(atom(), module(), (-> non_neg_integer()), keyword()) :: :ok | {:error, :server_running}
+  def run_command!(otp_app, repo, command, opts \\ []) when is_atom(otp_app) and is_function(command, 0) do
+    if List.keymember?(Application.started_applications(), otp_app, 0) do
+      Keyword.get(opts, :err, &IO.puts(:stderr, &1)).(
+        "error: #{otp_app} is running in this VM, so an account command is not run here (it would stop the server on a " <>
+          "failure). Run it as a one-off: bin/#{otp_app} eval '<App>.Release.<command>([...])'."
+      )
+
+      {:error, :server_running}
+    else
+      :ok = start!(otp_app, repo, opts)
+
+      case command.() do
+        0 -> :ok
+        code -> Keyword.get(opts, :halt, &System.halt/1).(code)
+      end
+    end
+  end
+
   @doc "The applications `start!/3` starts besides the repo (a test asserts the host application is not among them)."
   @spec applications() :: [atom()]
   def applications, do: @apps
