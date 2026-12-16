@@ -191,7 +191,7 @@ defmodule Demo.IdentityCatalogBehaviourTest do
     assert resource_text("inv_invitation") =~ "14-day expiry. Written sending until its mail was sent, then pending"
     assert resource_text("inv_invitation") =~ "revoked or expired, each only from pending"
     assert described("inv_invitation", "expires_at") =~ "14 days after creation, set by every create"
-    assert described("inv_invitation", "status") =~ "pending by default and on every create"
+    assert described("inv_invitation", "status") =~ "sending until the mail was sent, then pending, or send_failed"
     assert described("inv_invitation", "role") =~ "Creating needs a verified admin or owner and a role strictly below their own"
 
     org = mk_org()

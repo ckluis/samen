@@ -911,7 +911,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "An invitation for an email address to join the organization with a role. 14-day expiry. Written sending until its mail was sent, then pending (send_failed if not); pending becomes accepted, revoked or expired; the generic update is refused. Only a token digest is stored; the email is vault-routed."
+            "An invitation for an email address to join the organization with a role. 14-day expiry. Written sending until its mail was sent, then pending (send_failed if not); pending becomes accepted, revoked or expired, each only from pending; generic update refused. Token digest only; email vault-routed."
           )
         end
 
