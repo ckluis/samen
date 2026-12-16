@@ -258,23 +258,58 @@ defmodule Samen.GenDeployBootabilityTest do
       found
     end
 
-    test "each release function calls ITS OWN AccountCommand function, with the release form, and nothing else of the commands" do
-      {_src, ast} = release_ast()
+    defp local_calls_of(body, name) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {^name, _, args} = node, _ when is_list(args) -> {node, true}
+          node, acc -> {node, acc}
+        end)
 
-      for command <- @commands do
-        body = body_of(ast, :def, command)
-        assert body, "Acme.Release.#{command}/1 is missing"
+      found
+    end
 
-        # `mods/2` and `stdio/0` belong to the shared runner; the function itself names exactly its own command
-        assert calls_of(body, :AccountCommand) -- [:mods, :stdio] == [command],
-               "#{command} calls #{inspect(calls_of(body, :AccountCommand))}"
+    # What is wrong with the release module's public account functions (an empty list: nothing).
+    defp release_findings(ast) do
+      for command <- @commands, finding <- command_findings(ast, command), do: finding
+    end
 
-        assert uses_opts?(body), "#{command} does not pass the release form to the command"
+    defp command_findings(ast, command) do
+      case body_of(ast, :def, command) do
+        nil ->
+          ["#{command}/1 is missing"]
+
+        body ->
+          own = calls_of(body, :AccountCommand) -- [:mods, :stdio]
+
+          [
+            if(local_calls_of(body, :server_command), do: nil, else: "#{command} does not go through server_command"),
+            if(own == [command], do: nil, else: "#{command} calls #{inspect(own)}"),
+            if(uses_opts?(body), do: nil, else: "#{command} does not pass the release form")
+          ]
+          |> Enum.reject(&is_nil/1)
       end
+    end
 
-      # control: the detector tells two commands apart (a body swapped for another command's is found)
-      swapped = body_of(ast, :def, :account_password)
-      refute calls_of(swapped, :AccountCommand) == [:account_create]
+    test "each release function goes through the shared runner, calls ITS OWN AccountCommand function and passes the release form" do
+      {_src, ast} = release_ast()
+      assert release_findings(ast) == []
+    end
+
+    test "control: the same check finds a swapped command, a function that skips the shared runner and one that drops the release form" do
+      {src, _ast} = release_ast()
+      parse = fn text -> elem(Code.string_to_quoted(text), 1) end
+
+      swapped = String.replace(src, "&Samen.Identity.AccountCommand.account_password(&1, &2, &3, @opts)", "&Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts)")
+      refute swapped == src
+      assert Enum.any?(release_findings(parse.(swapped)), &(&1 =~ "account_password calls"))
+
+      skipped = String.replace(src, "def demo_account(args) when is_list(args), do: server_command(args, ", "def demo_account(args) when is_list(args), do: other_runner(args, ")
+      refute skipped == src
+      assert "demo_account does not go through server_command" in release_findings(parse.(skipped))
+
+      no_form = String.replace(src, "&Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts)", "&Samen.Identity.AccountCommand.account_create(&1, &2, &3)")
+      refute no_form == src
+      assert "account_create does not pass the release form" in release_findings(parse.(no_form))
     end
 
     test "the shared runner boots through AccountBoot.run_command! and holds no second key-store check" do

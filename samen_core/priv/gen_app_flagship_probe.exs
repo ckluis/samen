@@ -2498,10 +2498,10 @@ try do
   File.chmod!(Path.join(rel_nomaster, "subjects"), 0o700)
 
   unusable = [
-    {"a temporary directory", rel_tmp_keys, ~r/temporary/},
-    {"a directory with mode 0755", rel_open, ~r/0700/},
-    {"a directory with no master.key", rel_nomaster, ~r/master\.key/},
-    {"a directory inside the release", rel_in_release, ~r/code root/}
+    {"a temporary directory", rel_tmp_keys, "is temporary storage"},
+    {"a directory with mode 0755", rel_open, "has mode 0755"},
+    {"a directory with no master.key", rel_nomaster, "has no master.key."},
+    {"a directory inside the release", rel_in_release, "is inside the application's code root"}
   ]
 
   for {what, dir, cause} <- unusable do
@@ -2509,10 +2509,21 @@ try do
     {out_u, code_u} = rel_eval.(rel_cmd.("operator_create", ["unusable-#{System.unique_integer([:positive])}@example.test"]), [{"SAMEN_KMS_KEY_DIR", dir}])
     {out_c, code_c} = rel_eval.("Samen.Kms.assert_prod_adapter_ready!()", [{"SAMEN_KMS_KEY_DIR", dir}])
 
-    if code_u == 0 or not Regex.match?(cause, out_u) or rel_pw.(out_u) != [] or rel_rows.() != before or code_c == 0 or not Regex.match?(cause, out_c) do
+    if code_u == 0 or not String.contains?(out_u, cause) or rel_pw.(out_u) != [] or rel_rows.() != before or code_c == 0 or not String.contains?(out_c, cause) do
       show.(out_u <> out_c, [])
       halt.(1, "FAIL (release): with #{what} as SAMEN_KMS_KEY_DIR the command (exit #{code_u}) or the key-store check (exit #{code_c}) did not refuse naming the cause with nothing written.")
     end
+  end
+
+  # the read-only health check the incident runbook names: `:ok` for the usable directory, the cause for one without master.key
+  status_expr = "IO.puts(inspect(Samen.Kms.store_status()))"
+  rows_s = rel_rows.()
+  {st_ok, st_ok_code} = rel_eval.(status_expr, [])
+  {st_bad, st_bad_code} = rel_eval.(status_expr, [{"SAMEN_KMS_KEY_DIR", rel_nomaster}])
+
+  if st_ok_code != 0 or not (st_ok =~ ~r/^:ok$/m) or st_bad_code != 0 or not (st_bad =~ "master_missing") or rel_rows.() != rows_s do
+    show.(st_ok <> st_bad, [])
+    halt.(1, "FAIL (release): `Samen.Kms.store_status()` did not answer :ok for the usable directory and master_missing without master.key, or wrote a row.")
   end
 
   File.rm_rf!(rel_tmp_keys)

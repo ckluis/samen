@@ -105,51 +105,76 @@ defmodule Samen.Identity.AccountBootTest do
   end
 
   describe "run_command!/4 (the release's account commands)" do
+    import ExUnit.CaptureIO
+
     setup do
       adapter = Application.get_env(:samen_core, :kms_adapter)
       on_exit(fn -> if adapter, do: Application.put_env(:samen_core, :kms_adapter, adapter) end)
       :ok
     end
 
-    defp collect(fun) do
+    defp opts_with(extra) do
       parent = self()
-
-      opts = [
-        env_reader: fn -> :test end,
-        halt: fn code -> send(parent, {:halted, code}) end,
-        err: fn line -> send(parent, {:err, line}) end
-      ]
-
-      result = fun.(opts)
-      {result, parent}
+      [env_reader: fn -> :test end, halt: fn code -> send(parent, {:halted, code}) end] ++ extra
     end
 
-    test "a host application that is already started in this VM: nothing runs, the VM is not halted, the cause is printed" do
+    test "a host application that is already started in this VM: the refusal is printed to the caller and raised, nothing runs, the VM is not halted" do
       assert List.keymember?(Application.started_applications(), :samen_core, 0)
       ran = :counters.new(1, [])
+      command = fn -> :counters.add(ran, 1, 1); 1 end
 
-      {result, _} = collect(fn opts -> AccountBoot.run_command!(:samen_core, SamenCore.TestRepo, fn -> :counters.add(ran, 1, 1); 1 end, opts) end)
+      out =
+        capture_io(fn ->
+          error = assert_raise RuntimeError, fn -> AccountBoot.run_command!(:samen_core, SamenCore.TestRepo, command, opts_with(one_off?: true)) end
+          assert error.message =~ "is running in this VM"
+        end)
 
-      assert result == {:error, :server_running}
+      assert out =~ "error: samen_core is running in this VM"
+      assert out =~ "eval"
       assert :counters.get(ran, 1) == 0
       refute_received {:halted, _}
-      assert_received {:err, line}
-      assert line =~ "is running in this VM"
-      assert line =~ "eval"
+    end
+
+    test "not a one-off eval (an rpc on a node that is still starting): the same refusal, the host application need not be started" do
+      assert_idle_app()
+
+      out =
+        capture_io(fn ->
+          assert_raise RuntimeError, fn -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 1 end, opts_with(one_off?: false)) end
+        end)
+
+      assert out =~ "not a one-off eval"
+      refute_received {:halted, _}
+    end
+
+    test "the one-off is decided by RELEASE_COMMAND: eval runs, anything else is refused" do
+      assert_idle_app()
+      saved = System.get_env("RELEASE_COMMAND")
+      on_exit(fn -> if saved, do: System.put_env("RELEASE_COMMAND", saved), else: System.delete_env("RELEASE_COMMAND") end)
+
+      System.put_env("RELEASE_COMMAND", "rpc")
+      capture_io(fn -> assert_raise RuntimeError, fn -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 0 end, opts_with([])) end end)
+
+      System.put_env("RELEASE_COMMAND", "eval")
+      assert :ok = AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 0 end, opts_with([]))
     end
 
     test "a one-off eval (the host application is not started): a failing command halts with its exit code, a succeeding one does not" do
-      # an application that is loaded and not started, as the host application is under `bin/<app> eval`
-      spec = {:application, :account_boot_idle, [description: ~c"idle", vsn: ~c"1", modules: [], registered: [], applications: [:kernel, :stdlib]]}
-      assert :ok = :application.load(spec)
-      refute List.keymember?(Application.started_applications(), :account_boot_idle, 0)
+      assert_idle_app()
 
-      collect(fn opts -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 3 end, opts) end)
+      AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 3 end, opts_with(one_off?: true))
       assert_received {:halted, 3}
 
-      {ok, _} = collect(fn opts -> AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 0 end, opts) end)
-      assert ok == :ok
+      assert :ok = AccountBoot.run_command!(:account_boot_idle, SamenCore.TestRepo, fn -> 0 end, opts_with(one_off?: true))
       refute_received {:halted, _}
+    end
+
+    # An application that is loaded and not started, as the host application is under `bin/<app> eval`; unloaded after.
+    defp assert_idle_app do
+      spec = {:application, :account_boot_idle, [description: ~c"idle", vsn: ~c"1", modules: [], registered: [], applications: [:kernel, :stdlib]]}
+      assert :ok = :application.load(spec)
+      on_exit(fn -> :application.unload(:account_boot_idle) end)
+      refute List.keymember?(Application.started_applications(), :account_boot_idle, 0)
     end
   end
 end

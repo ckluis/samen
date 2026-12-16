@@ -33,23 +33,27 @@ defmodule Samen.Identity.AccountBoot do
   end
 
   @doc """
-  Run one account command from a packaged release (`bin/<app> eval`): `command` is a zero-arity function returning the
-  command's exit code. Only a one-off `eval` runs it: `start!/3` first, then the command; an exit code other than 0 ends
-  the VM with that code (`opts[:halt]`, default `&System.halt/1`, is the test seam).
+  Run one account command from a packaged release: `command` is a zero-arity function returning the command's exit
+  code. Only a one-off `bin/<app> eval` runs it (`RELEASE_COMMAND` is `eval`, `opts[:one_off?]` is the test seam): it
+  calls `start!/3`, runs the command, and ends the VM with the exit code (`opts[:halt]`, default `&System.halt/1`) when
+  that is not 0.
 
-  When the host application is already started in this VM (the call arrived through `bin/<app> remote` or `rpc` on the
-  serving node) nothing is started, nothing runs and the VM is never halted: a refusal naming the cause goes to standard
-  error (`opts[:err]`, default `&IO.puts(:stderr, &1)`) and `{:error, :server_running}` is returned.
+  Called any other way, or when the host application is already started in this VM (a call through `bin/<app> remote`
+  or `rpc` on a node that serves or is still starting), nothing is started, nothing runs and the VM is never halted:
+  the refusal is written through the caller's group leader (`IO.puts/1`, so `rpc` prints it) and raised, which ends
+  only the calling process and makes `rpc` exit non-zero.
   """
-  @spec run_command!(atom(), module(), (-> non_neg_integer()), keyword()) :: :ok | {:error, :server_running}
+  @spec run_command!(atom(), module(), (-> non_neg_integer()), keyword()) :: :ok
   def run_command!(otp_app, repo, command, opts \\ []) when is_atom(otp_app) and is_function(command, 0) do
-    if List.keymember?(Application.started_applications(), otp_app, 0) do
-      Keyword.get(opts, :err, &IO.puts(:stderr, &1)).(
-        "error: #{otp_app} is running in this VM, so an account command is not run here (it would stop the server on a " <>
-          "failure). Run it as a one-off: bin/#{otp_app} eval '<App>.Release.<command>([...])'."
-      )
+    one_off? = Keyword.get_lazy(opts, :one_off?, fn -> System.get_env("RELEASE_COMMAND") == "eval" end)
 
-      {:error, :server_running}
+    if not one_off? or List.keymember?(Application.started_applications(), otp_app, 0) do
+      message =
+        "#{otp_app} is running in this VM (or this is not a one-off eval), so an account command is not run here: " <>
+          "a failure would stop the node. Run it as a one-off: bin/#{otp_app} eval '<App>.Release.<command>([...])'."
+
+      IO.puts("error: " <> message)
+      raise message
     else
       :ok = start!(otp_app, repo, opts)
 

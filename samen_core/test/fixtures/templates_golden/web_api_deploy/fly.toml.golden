@@ -1,9 +1,9 @@
 # acme — Fly.io manifest (WS-D D10 / ADR-024). FAIL-HONEST scaffold:
 # structurally correct, but NOT a live deploy. Before `fly deploy` the operator must
 # complete docs/runbooks/deploy.md (real Fly account, `fly apps create`, the Neon
-# DATABASE_URL + SECRET_KEY_BASE + SAMEN_KMS_* secrets). `config/runtime.exs` RAISES on
-# a missing secret, so a half-configured app refuses to boot rather than come up
-# insecure. Set `app` and `primary_region` to your real values.
+# DATABASE_URL + SECRET_KEY_BASE secrets, and the key directory SAMEN_KMS_KEY_DIR). `config/runtime.exs` RAISES on
+# a missing secret and the boot guard refuses an unusable key directory, so a half-configured app refuses to boot
+# rather than come up insecure. Set `app` and `primary_region` to your real values.
 app = "acme"
 primary_region = "iad"
 

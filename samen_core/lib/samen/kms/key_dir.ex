@@ -12,6 +12,8 @@ defmodule Samen.Kms.KeyDir do
     * `:relative` — the path is absolute
     * `:temporary` — the resolved path is not the system temporary directory, `$TMPDIR`, `$TEMP`, `$TMP`, `/tmp`,
       `/var/tmp` or `/dev/shm`, nor inside one (symbolic links are resolved first, see `realpath/1`)
+    * `:code_root` — the resolved path is not inside the application's code root (`:code.root_dir()`, the release root of
+      a release, and `RELEASE_ROOT`): a new release replaces that tree
     * `:world_writable_parent` — no resolved ancestor is writable by others
     * `:not_directory` — the path is a directory
     * `:wrong_owner` / `:owner_unknown` — the directory belongs to the user the app runs as
@@ -48,7 +50,8 @@ defmodule Samen.Kms.KeyDir do
   Options (both functions; the last five are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
   `master.key` must have; default `:uid`), `:mountinfo` (path of the mount table; default `/proc/self/mountinfo`,
   skipped when unreadable), `:proc_status` (default `/proc/self/status`), `:id_command` (default `/usr/bin/id`),
-  `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:trusted_root` (the
+  `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:code_roots` (the code roots
+  judged; default the VM's root directory and `RELEASE_ROOT`), `:trusted_root` (the
   ancestor walk stops above this directory), `:after_write` (a function called with the key path after the key is
   written and before it is read back), `:list_dir` (a function from a directory path to `{:ok, names} | {:error, reason}`
   that lists `subjects/` for the wrapped-key sample; default `&File.ls/1`; it exists to prove the verdict does not

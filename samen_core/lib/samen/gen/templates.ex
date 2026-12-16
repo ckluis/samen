@@ -391,8 +391,9 @@ defmodule Samen.Gen.Templates do
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
       # (`config/runtime.exs` is the web layer's, swapped above for the FAIL-CLOSED deploy form
-      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL, PHX_HOST + the KMS env (SAMEN_KMS_*) and
-      # RAISES a named error on any missing required secret rather than booting insecurely.)
+      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL and PHX_HOST, and RAISES a named error on
+      # any missing required secret rather than booting insecurely; the key directory SAMEN_KMS_KEY_DIR is checked by the
+      # framework boot guard.)
       # The honest operator runbook (AC-G16-3): Neon branch-per-env provisioning, the
       # secrets checklist (incl. KMS + SECRET_KEY_BASE generation), and an explicit
       # OPERATOR-TODO block naming what stays human (Fly account, Neon project, KMS keys,

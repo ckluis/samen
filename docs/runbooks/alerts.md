@@ -93,11 +93,11 @@ leak plaintext, so any sustained key-store failure is directly user-facing.
 
 First response:
 1. Check that the volume holding `SAMEN_KMS_KEY_DIR` is mounted and readable by the user the app runs as; the directory is the one the app started with (owner, mode `0700`).
-2. Run `bin/<app> eval 'Samen.Kms.assert_prod_adapter_ready!()'` with the production variables: it returns with no output while the directory is usable and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`) otherwise.
-3. Check that `master.key` and `subjects/` are present and unchanged (restore them from the backup that holds `master.key` together with `subjects/`; a key is never created over data).
+2. Read the store's health without writing anything: `bin/<app> eval 'IO.puts(inspect(Samen.Kms.store_status()))'` with the production variables prints `:ok` or `{:error, cause}` (`Samen.Kms.describe_store_status/1` says the cause in words). Do not run `Samen.Kms.assert_prod_adapter_ready!()` beside a serving instance: it is the boot check and finishes interrupted erasures and removes stale temporary files in the key directory.
+3. Restore only what is missing or damaged, `master.key` first, from the backup that holds it. Never overwrite a file that exists under `subjects/`: a wholesale restore from an older backup drops the keys created since and brings back the keys of subjects erased since. A key is never created over data.
 4. Confirm `/readyz` is failing closed as expected (503, not a false 200) — this is correct behavior, not a bug to work around.
 5. If the volume is healthy, check what changed on the host (a redeploy that replaced the directory, a changed owner or mode, a second machine without the shared volume).
-6. Do not attempt a workaround that bypasses the vault chokepoint — there is no degraded path that manufactures plaintext by design; restore the key directory.
+6. Do not attempt a workaround that bypasses the vault chokepoint — there is no degraded path that manufactures plaintext by design; restore what is missing (step 3).
 
 ## 5. `/readyz` failing
 

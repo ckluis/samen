@@ -53,14 +53,17 @@ keys (`subjects/`) in the directory `SAMEN_KMS_KEY_DIR` names. The file-backed s
 `master.key` in place, and no key is ever created over an existing directory that holds keys. What you can do is move the
 directory:
 
-1. Take a backup of the directory (`master.key` together with `subjects/`) and of the database first.
+1. Take a backup of the directory (`master.key` together with `subjects/`) and of the database first. Keep these backups for the normal backup retention.
 2. Stop every instance (one deployment has one key directory; a second machine uses the same volume).
 3. Copy the whole directory to the new volume, keeping the owner (the user the app runs as), mode `0700` for the directory and
    `subjects/`, and mode `0600` for `master.key`. The new location must be on storage that outlives a redeploy and outside the release.
 4. Point `SAMEN_KMS_KEY_DIR` at the new directory and run `bin/<app> eval 'Samen.Kms.assert_prod_adapter_ready!()'` with the
-   production variables: no output means the directory is usable; otherwise it exits non-zero naming the cause.
+   production variables (no instance is serving, so the check may finish interrupted erasures and remove stale temporary files):
+   no output means the directory is usable; otherwise it exits non-zero naming the cause.
 5. Start the app; confirm `/readyz` (the `:kms` check) and a read of a vaulted field.
-6. Keep the old directory and its backup until the backups that hold the keys have expired for any subject you erase.
+6. Once vaulted reads work from the new directory, delete the old directory. It is a live copy of every key and would keep the
+   key of any subject erased from now on; an erasure is complete only when no copy of its key remains outside the backups, and
+   those expire with the retention of step 1.
 
 ## 4. Webhook HMAC signing secret
 

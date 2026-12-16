@@ -9,8 +9,9 @@ defmodule <%= module %>.Release do
   release form of `mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account` and `.operator.create`: each
   takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
   code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
-  Run them as a one-off `bin/<%= otp_app %> eval`: on a node that is serving (`bin/<%= otp_app %> remote`, `rpc`) they refuse,
-  print why and return `{:error, :server_running}`, and the node keeps running. The list is Elixir code: type only values
+  Run them as a one-off `bin/<%= otp_app %> eval`: called any other way (`bin/<%= otp_app %> remote`, `rpc`, a node that is
+  serving or still starting) they print a refusal to the caller and raise, which ends only the calling process
+  (`rpc` exits non-zero), and the node keeps running. The list is Elixir code: type only values
   you trust.
 
       bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'

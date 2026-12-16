@@ -71,8 +71,8 @@ each env has an isolated copy that shares the parent's schema:
 
 ## Secrets checklist
 
-Set every secret before the first deploy — `config/runtime.exs` RAISES (fail-closed) if
-any is missing, naming the variable:
+Set every variable before the first deploy — `config/runtime.exs` RAISES (fail-closed) if a secret is
+missing, naming the variable, and the framework boot guard refuses an unusable `SAMEN_KMS_KEY_DIR`, naming it:
 
 - [ ] `DATABASE_URL` — the Neon connection string (`postgres://…/<%= otp_app %>?sslmode=require`).
 - [ ] `DATABASE_DIRECT_URL` — the DIRECT (unpooled) Neon connection string, for the single-instance lease (the one OPTIONAL
@@ -175,7 +175,7 @@ Run again:
 
 With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
 (`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
-names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: on a node that is serving (`remote`, `rpc`) they refuse and the node keeps running.
+names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
 ## Verify fail-closed (before you trust the deploy)
 
@@ -186,8 +186,10 @@ named error (never a silent half-secure boot):
     DATABASE_URL=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_DIR=… \
       /app/bin/<%= otp_app %> eval ":ok"
 
-The key store, with the production variables set: this returns with no output while `SAMEN_KMS_KEY_DIR` names a usable
-directory, and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`) while it is unset or unusable:
+The key store, with the production variables set, before the first start (or with the app stopped): this returns with no
+output while `SAMEN_KMS_KEY_DIR` names a usable directory, and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`)
+while it is unset or unusable. It is the check the boot runs, so it also finishes erasures that stopped half way and removes
+stale temporary files of the store; do not use it beside a serving instance:
 
     /app/bin/<%= otp_app %> eval 'Samen.Kms.assert_prod_adapter_ready!()'
 
@@ -240,8 +242,8 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    `SAMEN_KMS_KEY_DIR` until the directory is ready. Set `SAMEN_KMS_KEY_DIR` to an
    absolute path on durable storage that is case-sensitive and supports hard links: a mounted volume in a container, owned by the user the app runs
    as, mode `0700`, and not inside the release (a new release replaces that tree; the app refuses a directory there). It must be on storage that
-   outlives a redeploy. One deployment has one key directory: a second machine uses the SAME directory (a shared volume), and a
-   key is never created on a second machine. `master.key` is never recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
+   outlives a redeploy. One deployment has one key directory: every machine uses the SAME directory (a shared volume). Create the key once,
+   for a new deployment, on one machine; run the create on no other. `master.key` is never recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
    erasure of a subject is complete when the backups that hold its key have expired.
    On a container platform the operations and their requirements are: the volume is mounted at the key
    directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
