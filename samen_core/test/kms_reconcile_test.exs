@@ -533,6 +533,41 @@ defmodule Samen.KmsReconcileTest do
                "mix myapp.kms.reshred --count #{length(shred_report.reshred)} --set #{shred_report.reshred_digest}"
     end
 
+    test "next-step lines name the release functions in the release form and the mix tasks in the mix form", %{dir: dir} do
+      s = lost_subject(dir)
+      release = [app: "myapp", form: :release, release: "MyApp.Release"]
+      report = Reconcile.report(@repo)
+      n = length(report.lost)
+      line = ~s|bin/myapp eval 'MyApp.Release.kms_accept_lost_keys(["--count", "#{n}", "--set", "#{report.lost_digest}"])'|
+
+      # the report's next step, and the refusal of a wrong count, both name the release function
+      {io, lines} = io()
+      assert Reconcile.command(:report, [], io, release) == 0
+      assert out(lines) =~ s
+      assert out(lines) =~ line
+      refute out(lines) =~ "mix myapp"
+
+      {io2, lines2} = io()
+      assert Reconcile.command(:accept_lost_keys, ["--count", "#{n + 1}", "--set", report.lost_digest], io2, release) == 1
+      assert out(lines2) =~ "to act on exactly this set: " <> line
+      refute out(lines2) =~ "mix myapp"
+
+      # the reshred line is the release form too
+      resurrect(dir)
+      shred = Reconcile.report(@repo)
+      {io3, lines3} = io()
+      assert Reconcile.command(:report, [], io3, release) == 0
+
+      assert out(lines3) =~
+               ~s|bin/myapp eval 'MyApp.Release.kms_reshred(["--count", "#{length(shred.reshred)}", "--set", "#{shred.reshred_digest}"])'|
+
+      # control: without the form the same refusal names the mix task
+      {io4, lines4} = io()
+      assert Reconcile.command(:accept_lost_keys, ["--count", "#{n + 1}", "--set", report.lost_digest], io4, app: "myapp") == 1
+      assert out(lines4) =~ "to act on exactly this set: mix myapp.kms.accept_lost_keys --count #{n} --set #{report.lost_digest}"
+      refute out(lines4) =~ "bin/myapp"
+    end
+
     test "accept_lost_keys without --count and --set, or with a wrong one, exits 1, prints the number, the digest, the ids and the command, changes nothing",
          %{dir: dir} do
       s = lost_subject(dir)

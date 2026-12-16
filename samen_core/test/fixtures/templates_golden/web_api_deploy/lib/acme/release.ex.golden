@@ -17,6 +17,16 @@ defmodule Acme.Release do
       bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
       bin/acme eval 'Acme.Release.account_create(["ada@example.com", "--org", "Acme"])'
 
+  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`) are the release form of
+  `mix acme.kms.report`, `.kms.accept_lost_keys` and `.kms.reshred`: each takes the arguments of its mix task and
+  runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
+  that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
+  key is missing, with the count, the digest and the exact line to run:
+
+      bin/acme eval 'Acme.Release.kms_report([])'
+      bin/acme eval 'Acme.Release.kms_accept_lost_keys(["--count", "1", "--set", "0123456789ab"])'
+      bin/acme eval 'Acme.Release.kms_reshred(["--count", "1", "--set", "0123456789ab"])'
+
   A generated password is printed once to standard output. With `--password-stdin` the password is the first line of
   standard input. A command that refuses (a bad address, a weak password, an address that has an account) ends the
   process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_KEY_DIR` unset or unusable)
@@ -25,6 +35,7 @@ defmodule Acme.Release do
   @app :acme
   # messages that name a next step name the release form (`bin/acme eval ...`), not a mix task
   @opts [form: :release]
+  @kms_opts [repo: Acme.Repo, app: "acme", form: :release, release: "Acme.Release"]
 
   def migrate do
     load_app()
@@ -48,6 +59,25 @@ defmodule Acme.Release do
   def operator_create(args) when is_list(args) do
     opts = [operator_org_id: Application.get_env(@app, :operator_org_id), operator_org_name: "Acme operator"]
     server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
+  end
+
+  @doc "Release form of `mix acme.kms.report` (read-only)."
+  def kms_report(args) when is_list(args), do: kms_command(:report, args)
+
+  @doc "Release form of `mix acme.kms.accept_lost_keys --count N --set DIGEST`."
+  def kms_accept_lost_keys(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
+
+  @doc "Release form of `mix acme.kms.reshred --count N --set DIGEST`."
+  def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
+
+  # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
+  # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps.
+  defp kms_command(task, args) do
+    load_app()
+
+    Samen.Identity.AccountBoot.run_command!(@app, Acme.Repo, fn ->
+      Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts)
+    end)
   end
 
   # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM

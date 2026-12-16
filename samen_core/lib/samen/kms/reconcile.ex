@@ -2,7 +2,8 @@ defmodule Samen.Kms.Reconcile do
   @moduledoc """
   What an operator does when the key store and the data disagree. Server commands only: a generated app has
   `mix <app>.kms.report`, `mix <app>.kms.accept_lost_keys --count N --set DIGEST` and
-  `mix <app>.kms.reshred --count N --set DIGEST`, started through `Samen.Identity.AccountBoot.start!/3` (the repo and the
+  `mix <app>.kms.reshred --count N --set DIGEST` (on a packaged release, the `<App>.Release` functions `kms_report/1`,
+  `kms_accept_lost_keys/1` and `kms_reshred/1`, called with `bin/<app> eval`), started through `Samen.Identity.AccountBoot.start!/3` (the repo and the
   key store, nothing else). No web page, API route, MCP tool or automation calls this module
   (`Samen.AccountCreateReachTest` scans for it).
 
@@ -285,7 +286,8 @@ defmodule Samen.Kms.Reconcile do
 
   # The body of `mix <app>.kms.report`, `kms.accept_lost_keys` and `kms.reshred`: `task` is `:report`, `:accept_lost_keys`
   # or `:reshred`, `argv` the command's arguments (`--count N --set DIGEST`), `io` the `:out` / `:err` line writers.
-  # `opts[:app]` names the app in the commands the report prints. The repo is the one `Samen.Vault` reads (`:vault_repo`).
+  # `opts[:app]` names the app in the commands the report prints; `opts[:form]` (`:mix`, the default, or `:release`) and
+  # `opts[:release]` (the release module's name) choose the form of those commands. The repo is the one `Samen.Vault` reads (`:vault_repo`).
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
@@ -383,7 +385,21 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
-  defp command_line(task, n, digest, opts), do: "mix #{Keyword.get(opts, :app, "<app>")}.kms.#{task} --count #{n} --set #{digest}"
+  # The exact command to run next, in the caller's form: `opts[:form]` is `:mix` (the default: `mix <app>.kms.<task> ...`) or
+  # `:release` (`bin/<app> eval '<Release module>.kms_<task>(["--count", "N", "--set", "DIGEST"])'`, `opts[:release]` naming
+  # the module).
+  defp command_line(task, n, digest, opts) do
+    app = Keyword.get(opts, :app, "<app>")
+
+    case Keyword.get(opts, :form, :mix) do
+      :release ->
+        release = Keyword.get(opts, :release, "<App>.Release")
+        ~s|bin/#{app} eval '#{release}.kms_#{task}(["--count", "#{n}", "--set", "#{digest}"])'|
+
+      _mix ->
+        "mix #{app}.kms.#{task} --count #{n} --set #{digest}"
+    end
+  end
 
   defp computed_for(:reshred, report), do: {length(report.reshred), report.reshred_digest, report.reshred}
   defp computed_for(_task, report), do: {length(report.lost), report.lost_digest, report.lost}
