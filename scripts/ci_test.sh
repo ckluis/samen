@@ -1794,10 +1794,21 @@ STUB
   git -C "$F" init -q 2>/dev/null; rm -rf "$F"/_gen_* 2>/dev/null
   # 5. HTTP ports: the three booting probes draw from disjoint ranges
   local pf="$ROOT/samen_core/priv" ranges
-  ranges="$(grep -hE '^http_port = [0-9]+ \+ rem' "$pf/gen_app_flagship_probe.exs" "$pf/gen_post_probe.exs" "$pf/gen_app_deploy_probe.exs" \
-    | sed -E 's/^http_port = ([0-9]+) \+ rem.*, ([0-9]+)\)$/\1 \2/' | sort -n)"
+  ranges="$(grep -hE '^http_port_start = [0-9]+ \+ rem' "$pf/gen_app_flagship_probe.exs" "$pf/gen_post_probe.exs" "$pf/gen_app_deploy_probe.exs" \
+    | sed -E 's/^http_port_start = ([0-9]+) \+ rem.*, ([0-9]+)\)$/\1 \2/' | sort -n)"
   eq "$(printf '%s\n' "$ranges" | wc -l | tr -d ' ')" 3 "GENPROBE: positive control — the three probes' port draws were found"
   eq "$(printf '%s\n' "$ranges" | awk 'NR>1 && $1 < prev + plen {bad=1} {prev=$1; plen=$2} END{print bad+0}')" 0 "GENPROBE: the three port ranges do not overlap"
+  # 5b. every gen_*_probe.exs that derives an app identity builds its base through ProbeAbbrev.probe_base/1,2 (the base
+  # carries SAMEN_TEST_DB_SUFFIX, so two checkouts never generate the same app name and share its database); a new probe
+  # that passes a bare string literal to app_identity would collide with the same probe in another checkout
+  local pb_probes pb_n=0 pb_bare=""
+  pb_probes="$(grep -lE 'ProbeAbbrev\.app_identity\(' "$pf"/gen_*_probe.exs)"
+  for f in $pb_probes; do
+    pb_n=$((pb_n + 1))
+    awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"\),$' || pb_bare="$pb_bare $(basename "$f")"
+  done
+  eq "$pb_n" 4 "GENPROBE: positive control — the four probes that derive an app identity were found"
+  eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
   for id in gen_flagship_probe gen_post_probe gen_deploy_probe; do
