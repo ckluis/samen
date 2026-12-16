@@ -46,7 +46,7 @@ registry_loaded = Samen.AbbrevRegistry.load()
 
 identity =
   Samen.Gen.ProbeAbbrev.app_identity(
-    "Gentype",
+    Samen.Gen.ProbeAbbrev.probe_base("Gentype"),
     [web: true, api: true, target: "."],
     registry_loaded,
     System.unique_integer([:positive]),

@@ -125,6 +125,74 @@ defmodule Samen.Gen.ProbeAbbrevTest do
     assert App.validate_against!(build(id), registry) == :ok
   end
 
+  # ==========================================================================
+  # probe_base/2 — per-checkout app names (two checkouts never share a probe database)
+  # ==========================================================================
+
+  test "probe_base leaves the base unchanged for the empty or an unset suffix" do
+    assert ProbeAbbrev.probe_base("Genflag", "") == "Genflag"
+    assert ProbeAbbrev.probe_base("Genflag", nil) == "Genflag"
+  end
+
+  test "probe_base is letters-only, injective over suffixes, and never equals the empty one" do
+    suffixes = [
+      "",
+      "_lane1",
+      "_lane2",
+      "_lane3",
+      "_lane10",
+      "_Lane2",
+      "_lane2_",
+      "a",
+      "b",
+      "_a",
+      "a_",
+      "x1",
+      "1x"
+    ]
+
+    bases = Enum.map(suffixes, &ProbeAbbrev.probe_base("Genflag", &1))
+
+    assert Enum.uniq(bases) == bases, "two suffixes produced the same base"
+    assert Enum.all?(bases, &Regex.match?(~r/\A[A-Z][a-z]+\z/, &1))
+    assert ProbeAbbrev.probe_base("Genflag", "_lane2") == "Genflagfpgmgbgogfdc"
+  end
+
+  test "probe_base names the lane in the OTP app, which is what names the database" do
+    base = ProbeAbbrev.probe_base("Genflag", "_lane2")
+    assert base == "Genflagfpgmgbgogfdc"
+    otp_app = Macro.underscore(base <> "EA")
+    refute otp_app == "genflag_ea"
+    assert otp_app == "genflagfpgmgbgogfdc_ea"
+  end
+
+  test "probe_base refuses a suffix whose derived database names would pass Postgres's 63 bytes" do
+    ok = String.duplicate("a", 9)
+    assert ProbeAbbrev.probe_base("Genflag", ok)
+    too_long = String.duplicate("a", 10)
+
+    assert_raise ArgumentError, ~r/too long.*63-byte/s, fn ->
+      ProbeAbbrev.probe_base("Genflag", too_long)
+    end
+
+    longest_db =
+      Macro.underscore(ProbeAbbrev.probe_base("Genflag", ok) <> "EA") <>
+        "_test_scratch_flagprod_" <> String.duplicate("9", 12)
+
+    assert byte_size(longest_db) <= 63
+  end
+
+  test "free_port skips a bound port and a bound offset port, and wraps inside the range" do
+    {:ok, l} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, busy} = :inet.port(l)
+    on_exit(fn -> :gen_tcp.close(l) end)
+
+    # `busy` itself is skipped
+    assert ProbeAbbrev.free_port(busy, busy, 50) != busy
+    # a free base whose +1 offset is bound is skipped too
+    assert ProbeAbbrev.free_port(busy - 1, busy - 1, 50, [0, 1]) != busy - 1
+  end
+
   # --- helpers ---------------------------------------------------------------------------
   defp sample_spec(prefix, abbrev) do
     App.build_spec(Keyword.merge(@shape, module: "Sample", prefix: prefix, abbrev: abbrev))
