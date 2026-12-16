@@ -1,0 +1,19 @@
+# SABOTAGE: Two tokens for an address with no account are not serialized, so each can make the account.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: an accept holds the address lock while it decides whether the address has an account; free before and after
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 9a5c1464..1a8c3d0d 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -604,8 +604,6 @@ defmodule Samen.Identity.Invite do
+   defp land_membership(mods, invitation, password) do
+     # Two tokens for one address that has no account yet would each make one: the address is serialized for this
+     # transaction first, so the second finds the account the first made.
+-    lock_address(mods, invitation.email_bidx)
+-
+     case find_credential(mods, invitation.email_bidx) do
+       [] ->
+         with {:ok, credential} <- create_credential_for_invite(mods, invitation, password),
