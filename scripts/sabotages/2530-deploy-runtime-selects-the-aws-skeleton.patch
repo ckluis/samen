@@ -5,8 +5,8 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/gen_deploy_bootability_test.exs test/gen_app_test.exs
-# MUST_FAIL: the --deploy runtime selects the file-backed key store and not the AWS skeleton
-# MUST_FAIL: selects the file-backed key store, whose directory is SAMEN_KMS_KEY_DIR
+# MUST_FAIL: evaluated in production, the --deploy runtime config selects the file-backed key store, with no AWS settings
+# MUST_FAIL: selects the file-backed key store (vault keystore); the raise-only AWS skeleton is not configured
 diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
 index 8be7585e..795f92ad 100644
 --- a/samen_core/priv/templates/runtime_exs.eex
