@@ -1,0 +1,19 @@
+# SABOTAGE: a subject the store could not answer for is counted lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a subject whose key store answer is an error is counted unknown
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 3554b7ff..a8fb8b4d 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -307,7 +307,7 @@ defmodule Samen.Kms.Reconcile do
+         case Kms.adapter().attest(id) do
+           {:ok, %{state: :absent}} -> {:keep, {:lost, id}}
+           {:ok, _} -> :skip
+-          {:error, _} -> {:keep, {:unknown, id}}
++          {:error, _} -> {:keep, {:lost, id}}
+         end
+       end)
+ 

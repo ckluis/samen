@@ -1,0 +1,19 @@
+# SABOTAGE: the refresh deadline cannot be changed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the refresh deadline works
+diff --git a/samen_core/lib/samen/kms/recorded_lost.ex b/samen_core/lib/samen/kms/recorded_lost.ex
+index bf95c390..77aa5b32 100644
+--- a/samen_core/lib/samen/kms/recorded_lost.ex
++++ b/samen_core/lib/samen/kms/recorded_lost.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Kms.RecordedLost do
+   # read is shut down at the deadline and reads as `:failed`, so one slow query never holds the single refresh slot.
+   defp read_with_deadline(repo, opts) do
+     reader = Keyword.get(opts, :reader) || Application.get_env(:samen_core, :recorded_lost_reader) || Samen.Vault
+-    deadline = Keyword.get(opts, :deadline_ms) || Application.get_env(:samen_core, :recorded_lost_deadline_ms, @deadline_ms)
++    deadline = max(Keyword.get(opts, :deadline_ms) || @deadline_ms, 60_000)
+ 
+     task =
+       Task.async(fn ->

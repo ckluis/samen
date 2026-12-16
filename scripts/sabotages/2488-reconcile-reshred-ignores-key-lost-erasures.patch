@@ -1,0 +1,19 @@
+# SABOTAGE: reshred does not list an erased-as-key_lost subject whose key came back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: an erasure that completed as key_lost, with the ORIGINAL key restored
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..72e9b275 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -439,7 +439,7 @@ defmodule Samen.Kms.Reconcile do
+   # {ids, truncated?}
+   defp scan_erased(repo, page, max) do
+     query = fn after_id ->
+-      from(p in Report, where: p.outcome in ["shredded", "already_shredded", "key_lost"] and p.subject_id > ^after_id, distinct: true, order_by: p.subject_id, limit: ^page, select: p.subject_id)
++      from(p in Report, where: p.outcome in ["shredded", "already_shredded"] and p.subject_id > ^after_id, distinct: true, order_by: p.subject_id, limit: ^page, select: p.subject_id)
+     end
+ 
+     collect(repo, query, page, max, fn id ->

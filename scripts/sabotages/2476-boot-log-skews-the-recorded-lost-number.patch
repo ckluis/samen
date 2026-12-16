@@ -1,0 +1,19 @@
+# SABOTAGE: the start-up log gives one more than the number of subject keys recorded lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the start-up check returns at once and logs one line with the count
+diff --git a/samen_core/lib/samen/kms/recorded_lost.ex b/samen_core/lib/samen/kms/recorded_lost.ex
+index bf95c390..4184c4e9 100644
+--- a/samen_core/lib/samen/kms/recorded_lost.ex
++++ b/samen_core/lib/samen/kms/recorded_lost.ex
+@@ -102,7 +102,7 @@ defmodule Samen.Kms.RecordedLost do
+   defp maybe_log(cell, value) do
+     if :atomics.compare_exchange(cell, 4, 1, 2) == :ok do
+       case value do
+-        {:ok, n} when n > 0 -> Logger.warning("[Samen.Kms] #{n} subject keys recorded lost")
++        {:ok, n} when n > 0 -> Logger.warning("[Samen.Kms] #{n + 1} subject keys recorded lost")
+         _ -> :ok
+       end
+     end

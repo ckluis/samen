@@ -29,9 +29,9 @@ defmodule Samen.KmsKeyDirTest do
     File.chmod!(parent, 0o755)
     ext4 = Path.join(parent, "mountinfo_ext4")
     File.write!(ext4, "36 35 98:0 / / rw,noatime - ext4 src rw\n")
-    Process.put(:base_opts, temp_roots: [], mountinfo: ext4, trusted_root: parent)
+    Process.put(:base_opts, temp_roots: [], code_roots: [], mountinfo: ext4, trusted_root: parent)
 
-    saved = for k <- ["TMPDIR", "TEMP", "TMP", "PATH"], do: {k, System.get_env(k)}
+    saved = for k <- ["TMPDIR", "TEMP", "TMP", "PATH", "RELEASE_ROOT"], do: {k, System.get_env(k)}
 
     on_exit(fn ->
       for {k, v} <- saved, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
@@ -123,6 +123,37 @@ defmodule Samen.KmsKeyDirTest do
       assert {:ok, _} = check(dir)
       assert_rule(check("keys/relative"), :relative)
       assert_rule(check("./keys"), :relative)
+    end
+  end
+
+  describe "the application's code root" do
+    test "a directory inside the code root is refused: a new release replaces that tree; the same directory elsewhere passes", %{parent: p} do
+      dir = prepared(p)
+      assert {:ok, _} = check(dir)
+      assert_rule(check(dir, code_roots: [p]), :code_root)
+      assert_rule(check(dir, code_roots: [dir]), :code_root)
+      assert {:ok, _} = check(dir, code_roots: [Path.join(p, "elsewhere")])
+      # a path that only shares a prefix with the root is not inside it
+      assert {:ok, _} = check(dir, code_roots: [dir <> "x"])
+    end
+
+    test "the default code roots are the VM's root directory and RELEASE_ROOT", %{parent: p} do
+      dir = prepared(p)
+      opts = Keyword.delete(Process.get(:base_opts), :code_roots)
+      assert {:ok, _} = KeyDir.check(dir, opts)
+
+      System.put_env("RELEASE_ROOT", p)
+      assert_rule(KeyDir.check(dir, opts), :code_root)
+      System.put_env("RELEASE_ROOT", Path.join(p, "elsewhere"))
+      assert {:ok, _} = KeyDir.check(dir, opts)
+      System.delete_env("RELEASE_ROOT")
+
+      # no options at all: the Erlang root of this VM is a code root, so a directory inside it is refused
+      assert_rule(KeyDir.check(Path.join(to_string(:code.root_dir()), "samen_kd_keys")), :code_root)
+    end
+
+    test "the filesystem root as a code root names nothing (it would refuse every directory)", %{parent: p} do
+      assert {:ok, _} = check(prepared(p), code_roots: ["/"])
     end
   end
 

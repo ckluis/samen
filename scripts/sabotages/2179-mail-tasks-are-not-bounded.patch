@@ -5,7 +5,7 @@
 # TEST_FILES: test/delivery/auth_mailer_bound_test.exs
 # MUST_FAIL: a send past the bound is dropped and reported once
 diff --git a/samen_core/lib/samen_core/application.ex b/samen_core/lib/samen_core/application.ex
-index 75f79ed6..484f8f8a 100644
+index 88a59e1..0dce4e4 100644
 --- a/samen_core/lib/samen_core/application.ex
 +++ b/samen_core/lib/samen_core/application.ex
 @@ -42,7 +42,7 @@ defmodule SamenCore.Application do
@@ -16,4 +16,4 @@ index 75f79ed6..484f8f8a 100644
 +      {Task.Supervisor, name: Samen.Delivery.TaskSupervisor}
      ]
  
-     children =
+     # The refresh of the recorded-lost count (`Samen.Kms.RecordedLost`): one child at a time, never on a probe's or the

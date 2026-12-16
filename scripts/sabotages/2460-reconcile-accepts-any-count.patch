@@ -1,0 +1,19 @@
+# SABOTAGE: accept_lost_keys acts whatever number it is given
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a number that is not the computed one changes nothing
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..ea7cd297 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Kms.Reconcile do
+     run(repo, opts, fn report ->
+       with :ok <- healthy(report),
+            [] <- report.unknown |> unreadable(),
+-           :ok <- consent(report.lost, count, set) do
++           _ <- consent(report.lost, count, set) do
+         write_lost(repo, report, opts)
+       end
+     end)

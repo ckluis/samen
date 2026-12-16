@@ -1,0 +1,28 @@
+# SABOTAGE: accept_lost_keys records subjects lost on a key store that says it is not healthy
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: accept records nothing on a store that says it is unhealthy even when its attest answers :absent
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..2bf3aef3 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Kms.Reconcile do
+         %{base | lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
+ 
+       {:error, _cause} ->
+-        base
++        %{base | lost: elem(scan_live(repo, page, max), 0), lost_digest: digest(elem(scan_live(repo, page, max), 0))}
+     end
+   end
+ 
+@@ -243,7 +243,7 @@ defmodule Samen.Kms.Reconcile do
+   end
+ 
+   defp healthy(%{store: :ok}), do: :ok
+-  defp healthy(%{store: {:error, cause}}), do: {:error, {:store_not_healthy, cause}}
++  defp healthy(%{store: {:error, _cause}}), do: :ok
+ 
+   defp unreadable([]), do: []
+   defp unreadable(unknown), do: {:error, {:store_unreadable, length(unknown)}}

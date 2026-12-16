@@ -64,9 +64,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
     * `--deploy` (default: OFF, WS-D D10 / ADR-024) — emit the FAIL-HONEST deploy layer:
       `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `lib/<app>/release.ex`, a fail-CLOSED
       `config/runtime.exs` (adds to the block above a named error on any missing `DATABASE_URL` /
-      `PHX_HOST` / `SAMEN_KMS_*` setting rather than booting insecurely),
+      `PHX_HOST` setting rather than booting insecurely; the key directory `SAMEN_KMS_KEY_DIR` is checked by the boot guard),
       and a per-app `docs/runbooks/deploy.md` with an explicit operator-TODO block. These
-      artifacts compile/parse but do NOT claim a live deploy — real Fly/Neon/KMS accounts stay
+      artifacts compile/parse but do NOT claim a live deploy — real Fly/Neon accounts and the key directory stay
       operator work. REQUIRES the web layer (`--no-web --deploy` fails closed).
     * `--modules` (optional, default: none) — a comma-separated selection of the framework
       END-USER surfaces to ALSO mount over the generated app's existing mounts, at ≈0

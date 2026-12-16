@@ -106,3 +106,5 @@ samen_core/lib/samen/identity/mail_recipient.ex	samen_web	test/samen/web/auth/ma
 samen_core/lib/samen/identity/account_create.ex	samen_web	test/samen/web/auth/account_create_test.exs
 samen_core/lib/samen/identity/account_command.ex	samen_web	test/samen/web/auth/account_create_test.exs
 samen_core/lib/samen/identity/invite.ex	samen_web	test/samen/web/auth/invitation_proof_test.exs test/samen/web/auth/invitation_test.exs
+samen_core/lib/samen/kms/reconcile.ex	samen_core	test/kms_reconcile_test.exs
+samen_core/lib/samen/kms/recorded_lost.ex	samen_core	test/kms_reconcile_test.exs

@@ -1,0 +1,19 @@
+# SABOTAGE: reshred lists an erased subject whose key is still gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: re-shreds the key of an erased subject whose key came back, only on the computed number
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 3554b7ff..449ef360 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -336,7 +336,7 @@ defmodule Samen.Kms.Reconcile do
+ 
+     collect(repo, query, page, max, fn id ->
+       with {:ok, _} <- Kms.adapter().attest(id),
+-           true <- Kms.adapter().key_material_present?(id),
++           true <- is_binary(id),
+            state when state != :live <- Vault.vault_state(id, repo) do
+         {:keep, id}
+       else

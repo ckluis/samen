@@ -11,7 +11,7 @@ matches) until egress is enabled.
 | Oban backlog | `samen.oban.job.queue_time` (event `[:samen,:oban,:job,:stop]`) + `oban_jobs` backlog count | p95 queue_time > 30s, OR backlog > 500 in a queue | p95 queue_time > 2m sustained 5m, OR `erasure`/`reveal` backlog > 50 | this file, §1 |
 | Discarded jobs | `oban_jobs` state=`discarded`, or `[:samen,:oban,:job,:stop]` result=`:error` rate | >5/hr outside `erasure`/`reveal` | ANY discarded job in `erasure` or `reveal` | this file, §2 |
 | Seal-lag | `[:samen,:audit_chain,:verify]` recency; `[:samen,:break_glass,:unanchored]` age | no verify success in 30m; unanchored entry > 20m | no verify success in 60m; ANY `[:samen,:audit_chain,:tamper]` | this file, §3; [breach-notification.md](breach-notification.md) |
-| KMS error rate | wrap/unwrap failure rate on `Samen.Kms.AwsKmsDynamo`; `/readyz` `:kms` check | any failures, non-sustained | ANY sustained KMS failure > 1m | this file, §4 |
+| KMS error rate | key-store failures (wrap/unwrap errors of the file-backed key store); `/readyz` `:kms` check | any failures, non-sustained | ANY sustained KMS failure > 1m | this file, §4 |
 | `/readyz` failing | `GET /readyz` 503 (`Samen.Web.Readiness.check/1`) | single flaky 503 | 503 sustained > 2m OR any machine failing Fly's health check | this file, §5 |
 | Audit partition runway | `samen.audit.partition.runway_days`, `.default_rows`, `.default_landing.count`, `.runway_unknown.count`; `/readyz` body line `partitions:` | runway < 31 days, OR any `default_rows` > 0, OR no DEFAULT partition, OR any `runway_unknown` | runway <= 0 (`partitions: CRITICAL`), OR `runway_unknown` for > 1h, OR `default_landing` still rising after the roll-forward ran | this file, §7 |
 | Second instance on the database | `samen.single_node.peers`, `.overlap_seconds`, `.unknown`, `.overlap.count`, `.unknown.count`, `.peer_refused.count`; `/readyz` body line `single_node:` | `peers` > 0 (a rolling deploy does this for up to the 5-minute grace period; do not page on it), OR `peer_refused.count` rising | `single_node: CRITICAL` (overlap past the grace period), OR `single_node: UNKNOWN` sustained > 15m, OR `overlap.count` > 0 outside a deploy | this file, §8 |
@@ -82,22 +82,22 @@ First response:
 
 ## 4. KMS error rate
 
-Prod KMS adapter is `Samen.Kms.AwsKmsDynamo` (AWS KMS wrap/unwrap of per-subject DEKs +
-DynamoDB wrapped-DEK store). Config: `SAMEN_KMS_KEY_ID`, `SAMEN_KMS_REGION`. The vault is
-**fail-closed** — a KMS failure means reads/writes of vaulted PII fields error rather than
-leak plaintext, so any sustained KMS failure is directly user-facing.
+The production key store is the file-backed one (`Samen.Kms.FileBacked`): per-subject keys are wrapped by the master
+key in the directory `SAMEN_KMS_KEY_DIR` names. The vault is
+**fail-closed** — a key-store failure means reads/writes of vaulted PII fields error rather than
+leak plaintext, so any sustained key-store failure is directly user-facing.
 
 - **Warn:** any wrap/unwrap failures observed, not yet sustained.
 - **Page:** sustained KMS failure > 1m. Cross-check `/readyz`'s `:kms` component — a `/readyz`
   503 with `kms: {:error, _}` corroborates this at the probe level (§5).
 
 First response:
-1. Check AWS KMS and DynamoDB service health (AWS Health Dashboard) for the configured `SAMEN_KMS_REGION`.
-2. Verify `SAMEN_KMS_KEY_ID` / `SAMEN_KMS_REGION` are still correct and the key isn't disabled/scheduled for deletion (AWS Console → KMS → key state).
-3. Check IAM: the deploying role/credential still has `kms:Encrypt`/`kms:Decrypt`/`kms:GenerateDataKey` on the key, and DynamoDB table access for the wrapped-DEK store.
+1. Check that the volume holding `SAMEN_KMS_KEY_DIR` is mounted and readable by the user the app runs as; the directory is the one the app started with (owner, mode `0700`).
+2. Read the store's health without writing anything: `bin/<app> eval 'IO.puts(inspect(Samen.Kms.store_status()))'` with the production variables prints `:ok` or `{:error, cause}` (`Samen.Kms.describe_store_status/1` says the cause in words). Do not run `Samen.Kms.assert_prod_adapter_ready!()` beside a serving instance: it is the boot check and finishes interrupted erasures and removes stale temporary files in the key directory.
+3. Restore only what is missing or damaged, `master.key` first, from the backup that holds it. Never overwrite a file that exists under `subjects/`: a wholesale restore from an older backup drops the keys created since and brings back the keys of subjects erased since. A key is never created over data.
 4. Confirm `/readyz` is failing closed as expected (503, not a false 200) — this is correct behavior, not a bug to work around.
-5. If AWS-side and healthy, check network egress from the Fly app to AWS (VPC peering / firewall changes).
-6. Do not attempt a workaround that bypasses the vault chokepoint — there is no degraded path that manufactures plaintext by design; wait for KMS to recover or engage AWS support.
+5. If the volume is healthy, check what changed on the host (a redeploy that replaced the directory, a changed owner or mode, a second machine without the shared volume).
+6. Do not attempt a workaround that bypasses the vault chokepoint — there is no degraded path that manufactures plaintext by design; restore what is missing (step 3).
 
 ## 5. `/readyz` failing
 

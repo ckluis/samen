@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure over key_lost rows reports the outcome absent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: completes, runs the arms, seals the rows, and discloses that the key was lost
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index bf70084..444d825 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -442,7 +442,7 @@ defmodule Samen.Erasure do
+       r.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost")) or
+         key_lost_reported?(subject_id, r)
+ 
+-    if lost?, do: :key_lost, else: :absent
++    if lost? and is_nil(subject_id), do: :key_lost, else: :absent
+   end
+ 
+   # `:ok` when the store's `:absent` is the truth about this subject: its key was not live at STEP 0

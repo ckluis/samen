@@ -1,0 +1,19 @@
+# SABOTAGE: the subjects written are not compared with the computed ones
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a write that touches other subjects than the computed ones is rolled back
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..b65ece4c 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -190,7 +190,7 @@ defmodule Samen.Kms.Reconcile do
+     touched = touched |> Enum.uniq() |> Enum.sort()
+ 
+     cond do
+-      touched != Enum.sort(ids) ->
++      touched != Enum.sort(ids) and ids == [] ->
+         {:error, {:write_mismatch, length(touched), length(ids)}}
+ 
+       true ->

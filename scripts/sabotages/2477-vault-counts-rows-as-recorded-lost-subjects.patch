@@ -1,0 +1,19 @@
+# SABOTAGE: the recorded-lost number counts rows, not subjects
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the count is of subjects, not rows
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 6522a32..02edc81 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -92,7 +92,7 @@ defmodule Samen.Vault do
+   """
+   @spec recorded_lost_count(Ecto.Repo.t(), keyword()) :: non_neg_integer()
+   def recorded_lost_count(repo, opts \\ []) do
+-    query = from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id, :distinct))
++    query = from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id))
+ 
+     case Keyword.get(opts, :statement_timeout_ms) do
+       ms when is_integer(ms) and ms in 1..3_600_000 ->

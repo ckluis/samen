@@ -1,0 +1,19 @@
+# SABOTAGE: /readyz waits for the vault read instead of reading the cached count
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/readiness_test.exs
+# MUST_FAIL: the probe never reads the vault itself
+diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
+index 2c5e9760..fb86ecf1 100644
+--- a/samen_web/lib/samen/web/readiness.ex
++++ b/samen_web/lib/samen/web/readiness.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Web.Readiness do
+   # in a supervised child). `[line]` when subject keys are recorded lost, a line saying the count is unknown after a failed
+   # or late refresh, and nothing when none is recorded or none has been read yet.
+   defp recorded_lost_lines(repo) do
+-    case Samen.Kms.RecordedLost.read(repo) do
++    case Samen.Kms.RecordedLost.refresh(repo) do
+       {:ok, count} when count > 0 -> ["kms_keys: #{count} subject keys recorded lost"]
+       :failed -> ["kms_keys: UNKNOWN the count of subject keys recorded lost could not be read"]
+       _none_or_not_read -> []

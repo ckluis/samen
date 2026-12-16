@@ -1,0 +1,19 @@
+# SABOTAGE: a partial reshred rolls back the audit event of the keys it destroyed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a reshred that fails on the k-th key keeps the audit event
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index af22dea0..ac7f7141 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -248,7 +248,7 @@ defmodule Samen.Kms.Reconcile do
+     case failure do
+       nil -> {:ok, %{count: length(done), subjects: done, truncated?: report.truncated?}}
+       # keys are destroyed and cannot be un-destroyed: the audit event of the ones that were commits with the run
+-      {id, reason} when done != [] -> {:commit_then_error, {:shred_failed, id, reason, done}}
++      {id, reason} when length(done) < 0 -> {:commit_then_error, {:shred_failed, id, reason, done}}
+       {id, reason} -> {:error, {:shred_failed, id, reason, done}}
+     end
+   end

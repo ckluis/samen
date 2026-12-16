@@ -198,6 +198,7 @@ defmodule Samen.Kms do
   def describe_store_status(:master_wrong_size), do: "master.key is not 32 bytes"
   def describe_store_status(:subjects_missing), do: "the key directory has no subjects/ directory"
   def describe_store_status(:not_configured), do: "no key directory is configured"
+  def describe_store_status(:store_missing), do: "the key directory has no master.key and subjects/ yet (nothing to read keys from)"
   def describe_store_status(:unreadable), do: "the key directory cannot be read"
   def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
   def describe_store_status(_other), do: "the key store is not healthy (unavailable)"
@@ -344,7 +345,7 @@ defmodule Samen.Kms do
            config :samen_core, :kms_adapter, Samen.Kms.FileBacked
          then set SAMEN_KMS_KEY_DIR (see docs/runbooks/deploy.md).
 
-    See docs/runbooks/deploy.md ("Operator TODO" — wire a real KMS adapter).
+    See docs/runbooks/deploy.md, section "Operator TODO — the human prerequisites", item 1 (the key directory).
     """
   end
 

@@ -38,7 +38,8 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   ## `--db`: the one row that reads the database (ADR-055)
 
-  `mix samen.doctor --db` additionally starts the app's repo and adds two rows: `kernel_schema` (`ready (version n)` or
+  `mix samen.doctor --db` additionally starts the app's repo and adds two rows (and a third, `kms_recorded_lost`, when an
+  operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
   append-only REVOKE cannot bind that role). Without `--db` this task stays config-only and prints a note saying the
@@ -138,7 +139,17 @@ defmodule Mix.Tasks.Samen.Doctor do
         limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
       end
 
-    [schema | role]
+    [schema | role] ++ recorded_lost_rows(repo)
+  end
+
+  # Only when an operator has recorded keys lost: the number, as a row (not a failure: a recorded loss is not an outage).
+  defp recorded_lost_rows(repo) do
+    case Samen.Vault.recorded_lost_count(repo) do
+      0 -> []
+      n -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "#{n} subject keys recorded lost"}]
+    end
+  rescue
+    e -> [%{plane: "kms_recorded_lost", adapter: inspect(repo), status: "NOT READ: #{inspect(e.__struct__)}"}]
   end
 
   # --- the adapter-configuration walk -------------------------------------------------

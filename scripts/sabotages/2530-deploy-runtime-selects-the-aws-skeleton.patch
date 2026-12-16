@@ -1,0 +1,22 @@
+# SABOTAGE: The --deploy runtime.exs selects the raise-only AWS key-store skeleton again instead of the 
+#   file-backed store named by SAMEN_KMS_KEY_DIR: the packaged release refuses to boot in 
+#   production and no account can be made.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs test/gen_app_test.exs
+# MUST_FAIL: evaluated in production, the --deploy runtime config selects the file-backed key store, with no AWS settings
+# MUST_FAIL: selects the file-backed key store (vault keystore); the raise-only AWS skeleton is not configured
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 8be7585e..795f92ad 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -193,7 +193,7 @@ if config_env() == :prod do
+   # commands through `Samen.Identity.AccountBoot`) refuses to start, naming SAMEN_KMS_KEY_DIR, while the variable is
+   # unset or the directory is not usable. Create the key once before the first start:
+   # `bin/<%= otp_app %> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` (docs/runbooks/deploy.md).
+-  config :samen_core, :kms_adapter, Samen.Kms.FileBacked
++  config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo
+ 
+   # --- trace export (ADR-052 §2.1) — OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set -------
+   # Unset/empty → nothing here; config.exs keeps `traces_exporter: :none`. Set → the OTLP

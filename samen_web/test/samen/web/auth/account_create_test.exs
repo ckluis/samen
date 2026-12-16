@@ -311,6 +311,14 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert_foreign_demo_untouched(true)
     end
 
+    test "the next step a message names is the release form on a release" do
+      assert_foreign_demo_untouched(true, [form: :release], "`bin/<app> eval '<App>.Release.account_password([\"demo@example.com\"])'`")
+    end
+
+    test "the next step a message names is the mix form when the caller says so (control)" do
+      assert_foreign_demo_untouched(true, [form: :mix], "`mix <app>.account.password demo@example.com`")
+    end
+
     test "a production build prints the extra line on --new-password too" do
       first = run(&AccountCommand.demo_account/4, [])
       assert first.code == 0
@@ -443,7 +451,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
     end
   end
 
-  defp assert_foreign_demo_untouched(confirmed?) do
+  defp assert_foreign_demo_untouched(confirmed?, opts \\ [], hint \\ "`mix <app>.account.password demo@example.com`") do
     {:ok, reg} =
       Samen.Identity.Register.register(
         %{org_name: "Self Co", email: "demo@example.com", password: "my own long password", first_name: "S", last_name: "R"},
@@ -455,10 +463,10 @@ defmodule Samen.Web.Auth.AccountCreateTest do
     hash = credential_for("demo@example.com").password_hash
 
     for argv <- [[], ["--new-password"]] do
-      r = run(&AccountCommand.demo_account/4, argv)
+      r = run(&AccountCommand.demo_account/4, argv, nil, opts)
       assert r.code == 1
       assert r.err == [
-               "error: an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with `mix <app>.account.password demo@example.com`"
+               "error: an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with " <> hint
              ]
       assert r.out == []
     end

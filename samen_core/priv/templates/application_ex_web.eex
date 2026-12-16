@@ -12,10 +12,8 @@ defmodule <%= module %>.Application do
     Samen.Web.TenantGate.assert_prod_armed!(:<%= otp_app %>)
 
     # ADR-045 §4.2 (V-F1 sibling, O5) — the FAIL-SECURE KMS boot guard. A production build keeps its master key
-    # in a directory you configure (SAMEN_KMS_KEY_DIR) and refuses to start without it. The `--deploy`
-    # `runtime.exs` selects the AWS KMS skeleton (`Samen.Kms.AwsKmsDynamo`) with `aws_kms_dynamo_enabled: false`;
-    # this guard turns that into an honest boot REFUSAL naming the ADR-001 §8.2 obligations, until a real KMS is
-    # wired. A no-op in dev/test. The crypto twin of the ADR-024 `runtime.exs` prod-secret raise + the
+    # in a directory you configure (SAMEN_KMS_KEY_DIR) and refuses to start without it, naming the variable
+    # (the `--deploy` `runtime.exs` selects the same file-backed key store). A no-op in dev/test. The crypto twin of the ADR-024 `runtime.exs` prod-secret raise + the
     # tenant-gate boot guard above.
     Samen.Kms.assert_prod_adapter_ready!()
 

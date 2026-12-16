@@ -1,0 +1,29 @@
+# SABOTAGE: a write for an erased subject is taken when its key file is back, through either writer
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: an erasure that completed as key_lost, with the ORIGINAL key restored
+# MUST_FAIL: store_fields refuses a sealed subject
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index c71854ef..b49cee7e 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -211,7 +211,7 @@ defmodule Samen.Vault do
+           {:ok, String.t()} | {:error, term}
+   def store_field(subject_id, vault_name, field_name, plaintext, repo, opts \\ []) do
+     with :ok <- ensure_subject_key(subject_id, repo, opts),
+-         :ok <- not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])),
++         :ok <- (if subject_id == nil, do: not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])), else: :ok),
+          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
+       token = generate_token()
+       ciphertext = Crypto.encrypt(dek, plaintext)
+@@ -240,7 +240,7 @@ defmodule Samen.Vault do
+           {:ok, %{atom() => String.t()}} | {:error, term}
+   def store_fields(subject_id, vault_name, fields, repo, opts \\ []) do
+     with :ok <- ensure_subject_key(subject_id, repo, opts),
+-         :ok <- not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])),
++         :ok <- (if subject_id == nil, do: not_sealed(subject_id, repo, Keyword.get(opts, :locate, [])), else: :ok),
+          {:ok, dek} <- Kms.adapter().unwrap(subject_id) do
+       tokens =
+         Map.new(fields, fn {field_name, plaintext} ->

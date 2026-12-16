@@ -36,8 +36,9 @@ defmodule Samen.Vault.VaultRow do
     field(:ciphertext, :binary)
     field(:label, :string)
     # Row state: "active" | "shredded" | "key_lost". "shredded" is stamped by Samen.Erasure on crypto-shred. The
-    # "key_lost" state is recognised when deciding whether a subject may get a new key (`Samen.Vault.vault_state/2`);
-    # this release never writes it. The column is free text with an index on (subject_id, state). The domain-row token
+    # "key_lost" state is written only by the server command `Samen.Kms.Reconcile.accept_lost_keys!/3` (an operator recorded the
+    # subject's key lost); it is recognised when deciding whether a subject may get a new key (`Samen.Vault.vault_state/2`) and
+    # such a row is never decrypted (`Samen.Vault.reveal/3`: `{:error, :key_lost}`). The column is free text with an index on (subject_id, state). The domain-row token
     # FK then points at a dangling/sentinel row.
     field(:state, :string, default: "active")
     field(:erased_at, :utc_datetime_usec)

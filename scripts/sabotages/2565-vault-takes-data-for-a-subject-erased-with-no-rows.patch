@@ -1,0 +1,19 @@
+# SABOTAGE: a subject erased over no vault rows takes new data when its key file is back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a subject erased with no vault rows takes no new data
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index c71854ef..873c27f3 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -150,7 +150,7 @@ defmodule Samen.Vault do
+   defp not_sealed(subject_id, repo, locate) do
+     case read_vault_state(subject_id, repo) do
+       {:ok, :erased} -> {:error, :shredded}
+-      {:ok, :none} -> not_erased_without_rows(subject_id, repo, locate)
++      {:ok, :none} -> :ok
+       {:ok, _state} -> :ok
+       {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
+     end

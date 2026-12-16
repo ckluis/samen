@@ -157,6 +157,12 @@ defmodule Samen.Gen.Templates do
   @operator_create_task_ex File.read!(Path.join(@templates_dir, "operator_create_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "demo_account_task_ex.eex")
   @demo_account_task_ex File.read!(Path.join(@templates_dir, "demo_account_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_report_task_ex.eex")
+  @kms_report_task_ex File.read!(Path.join(@templates_dir, "kms_report_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex")
+  @kms_accept_lost_keys_task_ex File.read!(Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_reshred_task_ex.eex")
+  @kms_reshred_task_ex File.read!(Path.join(@templates_dir, "kms_reshred_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
   @seed_task_ex File.read!(Path.join(@templates_dir, "seed_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seeds_ex.eex")
@@ -311,7 +317,11 @@ defmodule Samen.Gen.Templates do
       # The person who runs the deployment signs in to the operator console: `mix <app>.operator.create`.
       {"lib/mix/tasks/<%= otp_app %>.member.add.ex", member_add_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.operator.create.ex", operator_create_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()}
+      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()},
+      # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
+      {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()}
     ]
 
     base ++ web_new ++ domain_files(@mounted_domains)
@@ -394,8 +404,9 @@ defmodule Samen.Gen.Templates do
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
       # (`config/runtime.exs` is the web layer's, swapped above for the FAIL-CLOSED deploy form
-      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL, PHX_HOST + the KMS env (SAMEN_KMS_*) and
-      # RAISES a named error on any missing required secret rather than booting insecurely.)
+      # (ADR-024 / AC-G16-2): it also reads DATABASE_URL and PHX_HOST, and RAISES a named error on
+      # any missing required secret rather than booting insecurely; the key directory SAMEN_KMS_KEY_DIR is checked by the
+      # framework boot guard.)
       # The honest operator runbook (AC-G16-3): Neon branch-per-env provisioning, the
       # secrets checklist (incl. KMS + SECRET_KEY_BASE generation), and an explicit
       # OPERATOR-TODO block naming what stays human (Fly account, Neon project, KMS keys,
@@ -749,6 +760,12 @@ defmodule Samen.Gen.Templates do
 
   defp demo_account_task_ex, do: @demo_account_task_ex
 
+  defp kms_report_task_ex, do: @kms_report_task_ex
+
+  defp kms_accept_lost_keys_task_ex, do: @kms_accept_lost_keys_task_ex
+
+  defp kms_reshred_task_ex, do: @kms_reshred_task_ex
+
   defp seeds_vault_test, do: @seeds_vault_test
 
   # ------------------------------------------------------------------ README (api)
@@ -803,9 +820,9 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------------ config/runtime.exs
   # FAIL-CLOSED prod runtime config (ADR-024 / AC-G16-2). Evaluated at BOOT (not compile),
   # so it is the right place to read secrets. In :prod it reads DATABASE_URL, SECRET_KEY_BASE,
-  # PHX_HOST + the KMS env (SAMEN_KMS_KEY_ID / SAMEN_KMS_REGION) and RAISES a clear, NAMED
+  # PHX_HOST (the key store is the file-backed one, whose directory is SAMEN_KMS_KEY_DIR, checked at boot) and RAISES a clear, NAMED
   # error via `fetch_secret!/2` if any required secret is absent — a vaulted SaaS must fail
-  # closed on a missing KMS key or secret_key_base, never boot with an empty-password/localhost
+  # closed on a missing secret_key_base, never boot with an empty-password/localhost
   # fallback (ADR-024 §2 "Boot with insecure defaults" rejected). Sabotaging the raise (making
   # a required secret optional) flips the D10 deploy probe's red path.
   #

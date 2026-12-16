@@ -1,0 +1,19 @@
+# SABOTAGE: the oracle's decrypt probe stops at a sealed row instead of trying the key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a sealed row whose original key is back is a leak for both probes
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index c71854ef..2e20ae21 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -657,7 +657,7 @@ defmodule Samen.Vault do
+   defp probe_token(token, repo) do
+     # `sealed_refused?` is false only here: the oracle asks whether the KEY still opens the ciphertext, so a sealed row is
+     # tried like any other. `reveal/3` has no such option (it always refuses a sealed row, whatever its caller passes).
+-    case reveal_token(token, repo, {nil, nil}, nil, nil, false) do
++    case reveal_token(token, repo, {nil, nil}, nil, nil, true) do
+       {:ok, _plaintext} ->
+         :decryptable
+ 

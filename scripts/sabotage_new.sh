@@ -219,12 +219,9 @@ git apply --check "$PATCH" 2>"$WORK/apply.err" || refuse "the new patch does not
 #        current when this command succeeds; every file they can rewrite is snapshotted and restored on a refusal
 COUNTS_NOTE="(scripts/counts not present)"
 if [[ -x scripts/counts ]]; then
-  while IFS= read -r c; do
-    [[ -f "$c" ]] || continue
-    mkdir -p "$WORK/counts_snap/$(dirname "$c")"
-    cp -p "$c" "$WORK/counts_snap/$c"
-  done < <(bash scripts/counts --files)
-  bash scripts/counts --write > "$WORK/counts.out" 2>&1 && bash scripts/counts --write --docs >> "$WORK/counts.out" 2>&1 \
+  # ONE counts process: it snapshots every file it can rewrite into $WORK/counts_snap, then writes CLAUDE.md's counts and the
+  # docs' (two runs and a --files listing were three python start-ups per call)
+  bash scripts/counts --write --all --snapshot "$WORK/counts_snap" > "$WORK/counts.out" 2>&1 \
     || refuse "scripts/counts could not bring the generated counts up to date." "$(tail -6 "$WORK/counts.out")"
   COUNTS_NOTE="$(grep -E '^COUNTS: [a-z_]+ ' "$WORK/counts.out" | sed 's/^COUNTS: //' | awk '!seen[$0]++' | tr '\n' ';')"
   [[ -n "$COUNTS_NOTE" ]] || COUNTS_NOTE="all current"

@@ -70,8 +70,35 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation do
     ]
   end
 
-  def check(%Context{subject_id: sid}) do
-    attestation_findings(sid) ++ key_material_findings(sid) ++ backups_findings(sid)
+  def check(%Context{subject_id: sid} = context) do
+    case key_lost_report(context) do
+      nil -> attestation_findings(sid) ++ key_material_findings(sid) ++ backups_findings(sid)
+      report -> key_lost_findings(sid, report)
+    end
+  end
+
+  # A subject that was ever erased as `key_lost` (an operator had recorded its key lost, so no key was destroyed by this
+  # system for those rows and no tombstone attests it; every later erasure of it is `key_lost` too). This check claims
+  # "the KMS attests the key destroyed": for such a subject that claim is false, so the tier answers with ONE named
+  # violation and no pass (a copy of the key may exist outside the store, for example in a backup, and decrypt the
+  # retained ciphertext). It is not read as an absent key either: the loss is on record. The earliest such report is read
+  # (its date and the number of rows it counted), whatever the latest report says.
+  defp key_lost_report(%Context{subject_id: sid, repo: repo}), do: Samen.Erasure.key_lost_report(sid, repo: repo)
+
+  defp key_lost_findings(sid, report) do
+    rows = get_in(report.tiers, ["kms", "key_lost_rows"])
+    under = if is_integer(rows), do: " #{rows} of its vault row(s) were under that key;", else: ""
+
+    [
+      Finding.violation(
+        @tier,
+        sid,
+        "key recorded lost on #{DateTime.to_date(report.recorded_at)} (erasure outcome key_lost):#{under} the key was not " <>
+          "destroyed by this system, so no destruction can be attested for it (a tombstone for a newer key of the " <>
+          "subject does not attest the old one). A copy of it may exist outside the store, such as a backup, and could " <>
+          "still decrypt the retained ciphertext. Named non-pass: not a :shredded tombstone."
+      )
+    ]
   end
 
   # ---------------------------------------------------------------------------

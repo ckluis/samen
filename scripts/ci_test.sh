@@ -87,6 +87,9 @@
 #          counts that do not sum to the total refuse the plan; a rate for a non-target fails the lint; verify checks the
 #          published plan.
 #
+#   SPAWN    sabotage.sh --list (and the header lint it runs first) start the same number of external processes for 10
+#          patches as for 60 (logging shims, not a stopwatch): a process per patch put cases past the guard test's 60 s.
+#
 #   MUTOVH   a sharded step's fixed per-invocation cost (shard_overhead_s) is charged once per chunk: the plan sizes chunks as
 #          overhead + n x each and the rate it learns is (duration - overhead) / n, so a small selection is not ratcheted
 #          into single-item chunks that each pay the overhead again.
@@ -2609,6 +2612,34 @@ PY
   has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
 
+# SPAWN: the corpus-wide operations a case drives (sabotage.sh --list, which runs the header lint first) start the SAME number of
+# external processes for 10 patches as for 60. A process per patch (a sed per header, a git per patch) cost 18 s, then 50 s, over the
+# 2,200-patch corpus and put TIMEOUT and SABNEW past the guard test's 60 s under load; this is the structural check, not a stopwatch:
+# every external command of a fixed list is a logging shim, so the count is what the script spawned, not how fast the machine is.
+case_SPAWN() {
+  local S="$T/spawn" c r n d
+  rm -rf "$S"; mkdir -p "$S/shim"
+  for c in sed grep awk cut sort uniq head tail xargs find ls cat git basename dirname tr wc date python3 shasum mktemp cp rm mkdir; do
+    r="$(command -v "$c")" || continue
+    printf '#!/bin/bash\necho %s >> "$SPAWN_LOG"\nexec %s "$@"\n' "$c" "$r" > "$S/shim/$c"; chmod +x "$S/shim/$c"
+  done
+  spawn_corpus() { # spawn_corpus <n> -> a fixture corpus of n valid patches at $S/f<n>
+    local d="$S/f$1" i; rm -rf "$d"; mkdir -p "$d/scripts/sabotages" "$d/samen_core/test"
+    cp "$ROOT/scripts/sabotage.sh" "$ROOT/scripts/sabotage_lint.sh" "$d/scripts/"; : > "$d/samen_core/test/a_test.exs"
+    for ((i = 1; i <= $1; i++)); do printf '# SABOTAGE: x\n# APP: samen_core\n# TEST_FILES: test/a_test.exs\n# MUST_FAIL: x\n--- a\n+++ b\n' > "$d/scripts/sabotages/$i-p.patch"; done
+  }
+  for n in 10 60; do
+    spawn_corpus "$n"; d="$S/f$n"; : > "$S/real$n"; : > "$S/ctl$n"
+    ( cd "$d" && SPAWN_LOG="$S/real$n" PATH="$S/shim:$PATH" bash scripts/sabotage.sh --list > "$S/out$n" 2>&1 )
+    has "$S/out$n" "^SABOTAGE SELECTION: $n of $n patches selected" "SPAWN: sabotage.sh --list over $n patches lists them all (the run is real)"
+    # positive control: a script that reads each header with its own process DOES spawn more for more patches
+    ( cd "$d" && SPAWN_LOG="$S/ctl$n" PATH="$S/shim:$PATH" bash -c 'for p in scripts/sabotages/*.patch; do sed -n "s/^# APP: //p" "$p"; done' > /dev/null 2>&1 )
+  done
+  eq "$(wc -l < "$S/real10" | tr -d ' ')" "$(wc -l < "$S/real60" | tr -d ' ')" "SPAWN: sabotage.sh --list (and the lint it runs first) start the same number of processes for 10 patches as for 60"
+  [[ "$(wc -l < "$S/real10" | tr -d ' ')" -gt 0 ]] && ok || bad "SPAWN: the shims saw no process at all (the check cannot see anything)"
+  [[ "$(wc -l < "$S/ctl60" | tr -d ' ')" -gt "$(wc -l < "$S/ctl10" | tr -d ' ')" ]] && ok || bad "SPAWN: positive control — a process per patch is seen as growing with the corpus"
+}
+
 case_MUTOVH() {
   # A chunk pays the command's FIXED cost once: a fake mutate that sleeps `overhead + n x each` for its chunk of n mutants.
   # 4 mutants, overhead 2 s, each 0.5 s, chunk target 3 s: one class would take 4 s (> 3), so the plan makes TWO classes of
@@ -2761,8 +2792,8 @@ PY
   has "$T/gd.t" 'MISS' "GENDEPS: a temp dir of a publisher that died is not an entry"
   # races: a live holder is waited for (bounded), a dead one is taken over
   rm -rf "$C"; mkgd "$A"; mkdir -p "$C/v1/$k0.lock"; echo "$$" > "$C/v1/$k0.lock/owner"
-  SAMEN_GEN_DEPS_CACHE_WAIT=3 $G seed "$A" > "$T/gd.w" 2>&1
-  has "$T/gd.w" 'waited 3s .* compiling my own' "GENDEPS: a live lock holder is waited for, then the probe compiles its own"
+  SAMEN_GEN_DEPS_CACHE_WAIT=1 $G seed "$A" > "$T/gd.w" 2>&1
+  has "$T/gd.w" 'waited 1s .* compiling my own' "GENDEPS: a live lock holder is waited for, then the probe compiles its own"
   rm -rf "$C"; mkgd "$A"; mkdir -p "$C/v1/$k0.lock"; echo 99999999 > "$C/v1/$k0.lock/owner"
   SAMEN_GEN_DEPS_CACHE_WAIT=3 $G seed "$A" > "$T/gd.d" 2>&1
   has "$T/gd.d" 'MISS' "GENDEPS: a lock whose owner died is taken over, not waited on"
@@ -3393,7 +3424,7 @@ case_JAUTO() {
   has "$T/o5" "· -j $want_default\$" "JAUTO: an EMPTY suffix is no suffix"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE SABRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

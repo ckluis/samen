@@ -1,0 +1,19 @@
+# SABOTAGE: the refresh read carries no statement timeout
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/readiness_test.exs
+# MUST_FAIL: the probe never reads the vault itself
+diff --git a/samen_core/lib/samen/kms/recorded_lost.ex b/samen_core/lib/samen/kms/recorded_lost.ex
+index 63c56adf..93d1d6c4 100644
+--- a/samen_core/lib/samen/kms/recorded_lost.ex
++++ b/samen_core/lib/samen/kms/recorded_lost.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Kms.RecordedLost do
+     task =
+       Task.async(fn ->
+         try do
+-          {:ok, reader.recorded_lost_count(repo, statement_timeout_ms: @statement_ms)}
++          {:ok, reader.recorded_lost_count(repo, statement_timeout_ms: 0)}
+         rescue
+           e -> {:raised, e}
+         catch

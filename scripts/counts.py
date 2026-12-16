@@ -40,6 +40,7 @@ import glob
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -251,11 +252,11 @@ def run_file(mode, path, wanted):
     return 0
 
 
-USAGE = "usage: scripts/counts --check|--write|--list [--docs] [--file PATH] [--only a,b] | --files"
+USAGE = "usage: scripts/counts --check|--write|--list [--docs] [--file PATH] [--only a,b] | --check|--write --all [--snapshot DIR] | --files"
 
 
 def main(argv):
-    mode, path, only, docs = None, os.path.join(REPO, "CLAUDE.md"), None, False
+    mode, path, only, docs, both, snap = None, os.path.join(REPO, "CLAUDE.md"), None, False, False, None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -266,6 +267,15 @@ def main(argv):
             mode = a[2:]
         elif a == "--docs":
             docs = True
+        elif a == "--all":
+            # CLAUDE.md's counts, then the docs' front-door numbers, in ONE process (one start-up, one derivation of each
+            # count): the output is the two runs' output one after the other, and a failing first run stops the second
+            both = True
+        elif a == "--snapshot" and i + 1 < len(argv):
+            # before --write rewrites anything, copy every file it can rewrite (the --files list) that exists into this
+            # directory, mode and mtime kept, under its repo-relative path: `sabotage new` puts them back on a refusal
+            i += 1
+            snap = argv[i]
         elif a == "--files":
             # every file --write / --write --docs can rewrite (repo-relative): `sabotage new` snapshots them so a
             # refusal leaves each byte-identical
@@ -286,6 +296,19 @@ def main(argv):
     if not mode:
         print(USAGE, file=sys.stderr)
         return 2
+    if snap is not None:
+        for rel in ["CLAUDE.md"] + list(DOC_COUNTS):
+            src = os.path.join(REPO, rel)
+            if os.path.isfile(src):
+                os.makedirs(os.path.dirname(os.path.join(snap, rel)) or snap, exist_ok=True)
+                shutil.copy2(src, os.path.join(snap, rel))
+    if both:
+        if docs or only is not None or mode == "list":
+            print("counts: --all takes only --check or --write (alone, or with --file)", file=sys.stderr)
+            return 2
+        rest = ["--" + mode] + (["--file", path] if path != os.path.join(REPO, "CLAUDE.md") else [])
+        rc = main(rest)
+        return rc if rc != 0 else main(rest + ["--docs"])
     if docs:
         if mode == "list":
             for n in DOC_NAMES:
