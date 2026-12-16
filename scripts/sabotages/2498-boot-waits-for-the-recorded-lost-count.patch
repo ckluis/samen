@@ -1,0 +1,19 @@
+# SABOTAGE: the boot reads the count itself instead of in a background task
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the start-up check does not wait for the count
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index c209a0c1..7b2c31fb 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Schema.Status do
+   # once per boot, in the log: how many subjects have keys an operator recorded lost (a count, never an id). The read runs
+   # in a supervised child with a deadline and a statement timeout (`Samen.Kms.RecordedLost`), never in the boot's process.
+   defp log_recorded_lost_keys(repo) do
+-    Samen.Kms.RecordedLost.log_async(repo)
++    Samen.Kms.RecordedLost.refresh(repo)
+   end
+ 
+   @doc """

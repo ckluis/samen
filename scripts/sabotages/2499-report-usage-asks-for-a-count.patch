@@ -1,0 +1,19 @@
+# SABOTAGE: the report's usage line asks for a count
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a refusal for a missing or malformed argument prints the usage of that command
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..4f61a2e0 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -290,7 +290,7 @@ defmodule Samen.Kms.Reconcile do
+   end
+ 
+   defp do_command(:report, _parsed, _repo, io, _opts) do
+-    io.err.("usage: kms.report")
++    io.err.("usage: kms.report --count N")
+     1
+   end
+ 

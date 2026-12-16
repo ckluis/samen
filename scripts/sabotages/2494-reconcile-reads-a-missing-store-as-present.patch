@@ -1,0 +1,19 @@
+# SABOTAGE: a key store that is not there lists every subject as lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a development store with no master.key and no subjects/ lists nothing and accept refuses
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..e0c30b20 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Kms.Reconcile do
+ 
+   defp store_there(adapter) do
+     if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :store_present?, 0) do
+-      if adapter.store_present?(), do: :ok, else: {:error, :store_missing}
++      if adapter.store_present?() or is_atom(adapter), do: :ok, else: {:error, :store_missing}
+     else
+       :ok
+     end

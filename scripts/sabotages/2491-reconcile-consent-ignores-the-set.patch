@@ -1,0 +1,19 @@
+# SABOTAGE: the digest of the set is not compared
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: an equal count with another set changes nothing
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..a8d02eb0 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -249,7 +249,7 @@ defmodule Samen.Kms.Reconcile do
+   defp unreadable(unknown), do: {:error, {:store_unreadable, length(unknown)}}
+ 
+   defp consent(ids, count, set) when is_integer(count) and count == length(ids) do
+-    if set == digest(ids), do: :ok, else: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
++    if is_binary(set), do: :ok, else: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
+   end
+ 
+   defp consent(ids, _count, _set), do: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
