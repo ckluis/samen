@@ -2,7 +2,7 @@
 
 Scaffolded by `mix samen.gen.app --deploy` (WS-D D10 / ADR-024). These artifacts are
 **fail-honest**: structurally correct, but a fresh generation has NO Fly account, NO Neon
-project, and NO KMS keys, so they do **not** claim a live deploy. `config/runtime.exs`
+project, and NO key directory, so they do **not** claim a live deploy. `config/runtime.exs`
 **fails closed** — the app RAISES on any missing required secret rather than booting a
 vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human work.
 
@@ -13,7 +13,8 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 | `fly.toml` | Fly manifest — `[http_service]` on port `4050`, `/healthz` check, a `release_command` running migrations. |
 | `Dockerfile` | Two-stage `mix release` build. **Build context = the monorepo root** (see below). |
 | `rel/env.sh.eex` | Release env shim (node name / cookie). |
-| `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), `SAMEN_KMS_KEY_ID`, `SAMEN_KMS_REGION`; raises a named error on any missing one. |
+| `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), raises a named error on any missing one. The key store reads `SAMEN_KMS_KEY_DIR` (the framework's boot guard names it while it is unset or unusable). |
+| `lib/acme/release.ex` | The release's commands without Mix: `migrate/0` and the account commands (see "Make the first operator and the first account").  |
 
 ## Build context
 
@@ -70,8 +71,8 @@ each env has an isolated copy that shares the parent's schema:
 
 ## Secrets checklist
 
-Set every secret before the first deploy — `config/runtime.exs` RAISES (fail-closed) if
-any is missing, naming the variable:
+Set every variable before the first deploy — `config/runtime.exs` RAISES (fail-closed) if a secret is
+missing, naming the variable, and the framework boot guard refuses an unusable `SAMEN_KMS_KEY_DIR`, naming it:
 
 - [ ] `DATABASE_URL` — the Neon connection string (`postgres://…/acme?sslmode=require`).
 - [ ] `DATABASE_DIRECT_URL` — the DIRECT (unpooled) Neon connection string, for the single-instance lease (the one OPTIONAL
@@ -82,14 +83,14 @@ any is missing, naming the variable:
       `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender
       signature, or verify its domain, in Postmark first) both set; or `MAIL_PROVIDER=none` with neither of them set, which
       starts the app with no mail (no sign-up, password-reset or invitation mail is sent; accounts are created by the operator).
-- [ ] `SAMEN_KMS_KEY_ID` — the AWS KMS key id/ARN that wraps per-subject DEKs. **The vault
-      cannot encrypt/decrypt PII without it** — the single most-forgotten prod requirement.
-- [ ] `SAMEN_KMS_REGION` — the AWS region of the KMS key + the wrapped-DEK DynamoDB table.
+- [ ] `SAMEN_KMS_KEY_DIR` — the key directory of the file-backed key store: an absolute path on durable storage, owned by the
+      user the app runs as, mode `0700`. **The vault cannot encrypt PII without it**; the app and every account command refuse
+      to start while it is unset or unusable, naming the variable. Create the key once, see Operator TODO 1.
 
-Set them on Fly with:
+Set the secrets on Fly with (`SAMEN_KMS_KEY_DIR` is a path, not a secret: set it in the platform's environment next to its volume):
 
     fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
-      POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_ID=… SAMEN_KMS_REGION=…
+      POSTMARK_SERVER_TOKEN=… MAIL_FROM=…
 
 ## Metrics egress (optional — WS-F5 F5.1)
 
@@ -142,18 +143,55 @@ password signs every session of the account out; a page that is open stays conne
 it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
 its password (`--new-password`) before real use.
 
-The release holds no account command. Make accounts with the mix tasks from the app's checkout, with the same production variables and the same key directory the server uses. The tasks read `config/runtime.exs`: on a `--deploy` app they need the key store of Operator TODO 1 below in place first.
+On a packaged release the same four commands are functions of `Acme.Release`, called with `bin/acme eval` (see "Make the first operator and the first account" below). They need the production variables and the key directory the server uses.
 
 On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
+
+## Make the first operator and the first account
+
+On the packaged release, with the production variables of the checklist set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`,
+the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. After the migration
+(`bin/acme eval Acme.Release.migrate`):
+
+    bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
+    bin/acme eval 'Acme.Release.account_create(["grace@example.com", "--org", "Acme"])'
+
+A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use):
+
+    bin/acme eval 'Acme.Release.account_password(["grace@example.com"])'
+    bin/acme eval 'Acme.Release.demo_account([])'
+
+Each prints a generated password once to standard output; sign in at `/login` with the address and that password. A
+password printed by a one-off command can be kept in the platform's logs of that command: change it at the first sign-in,
+or give the password on standard input instead (`--password-stdin` in the list, the password as the first line of standard
+input). The list given to `eval` is Elixir code: type only values you trust.
+
+Run again:
+
+- `account_create` for an address that already has an account refuses (exit 1) and writes nothing.
+- `operator_create` for an address that is already an operator says so (exit 0) and changes nothing; for an address that has an account and is not an operator it adds the operator membership and keeps the password and every other membership (an address nobody proved is refused until `account_password` has confirmed it).
+- `account_password` sets a new password every time and signs every session of the account out; an address with no account is refused (exit 1).
+- `demo_account` says the account exists (exit 0); with `--new-password` it sets and prints a new password.
+
+With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
+(`mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
+names the `bin/acme eval` form there. Run them with `bin/acme eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a
 named error (never a silent half-secure boot):
 
-    # missing SAMEN_KMS_KEY_ID → must raise naming SAMEN_KMS_KEY_ID
-    DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_REGION=… \
+    # missing SECRET_KEY_BASE → must raise naming SECRET_KEY_BASE
+    DATABASE_URL=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_DIR=… \
       /app/bin/acme eval ":ok"
+
+The key store, with the production variables set, before the first start (or with the app stopped): this returns with no
+output while `SAMEN_KMS_KEY_DIR` names a usable directory, and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`)
+while it is unset or unusable. It is the check the boot runs, so it also finishes erasures that stopped half way and removes
+stale temporary files of the store; do not use it beside a serving instance:
+
+    /app/bin/acme eval 'Samen.Kms.assert_prod_adapter_ready!()'
 
 ## Audit-log partitions (nothing to do)
 
@@ -198,41 +236,27 @@ These are deliberately **not** automated (ADR-024 — no live deploy claim). The
 a fail-honest on-ramp, not a turnkey deploy. They are ordered **by consequence** — the first
 three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do them:
 
-1. **Wire a real KMS adapter — the app REFUSES TO BOOT without one (ADR-045 §4.2, O5).** The
-   `config/runtime.exs` selects `Samen.Kms.AwsKmsDynamo`, but that adapter is a **raise-only
-   skeleton** (its AWS KMS + DynamoDB calls are NOT wired). It ships with
-   `aws_kms_dynamo_enabled: false` and is backstopped by the framework boot guard
-   (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in `acme/application.ex`): a prod
-   boot with an unimplemented KMS adapter selected **raises a named error and refuses to start**,
-   naming the ADR-001 §8.2 obligations — rather than booting green and then **500-ing on every
-   vault operation**. Choose ONE:
-     - **Implement `Samen.Kms.AwsKmsDynamo`** (its `@moduledoc` lists the seven ADR-001 §8.2
-       obligations: PITR-off, post-shred `unwrap` raises `:shredded`, positive `:shredded`
-       attestation, pseudonym unlink, outage fails closed, `key_material_present?` false after a
-       real `DeleteItem`, `list_active_subjects` wired), then REMOVE its `__kms_skeleton__?/0`
-       marker so the boot guard admits it; create the AWS KMS key + the wrapped-DEK DynamoDB
-       table (PITR OFF, per ADR-001) and set `SAMEN_KMS_KEY_ID` / `SAMEN_KMS_REGION`; or
-     - **Keep the file-backed key store in a directory you configure** (the supported single-instance
-       store until a managed key store is wired). Select it in `config/runtime.exs`
-       (`config :samen_core, :kms_adapter, Samen.Kms.FileBacked`) and set `SAMEN_KMS_KEY_DIR` to an
-       absolute path on durable storage that is case-sensitive and supports hard links: a mounted volume in a container, owned by the user the app runs
-       as, mode `0700`. The app refuses to start until the directory is ready, and `master.key` is never
-       recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
-       erasure of a subject is complete when the backups that hold its key have expired.
-       On a container platform the operations and their requirements are: the volume is mounted at the key
-       directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
-       the copy-in of an existing deployment (`docs/upgrade/from-v0.1.0.md`, step A9) is done by root and
-       followed by a recursive owner change to that uid, with mode `0700` for the directory and `subjects/`
-       and mode `0600` for `master.key`; the create for a NEW deployment
-       (`bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`) runs as the app user with the
-       volume mounted and with the same environment the release needs to evaluate `config/runtime.exs`
-       (`eval` evaluates it, so the required production variables must be set); then the release starts.
-       Platform commands are not given here because they depend on the platform. Creating a key is for a new
-       deployment with no vaulted data; an app that already stores vaulted data copies its existing key
-       directory in instead.
-     - **Select a real KMS you operate** (`config :samen_core, :kms_adapter, MyKms` in
-       `config/runtime.exs`).
-   The in-memory adapter is refused in production; the vault needs a keystore that outlives the process.
+1. **Create the key directory — the app REFUSES TO BOOT without it (ADR-045 §4.2, O5).** `config/runtime.exs`
+   selects the file-backed key store (`Samen.Kms.FileBacked`) and the framework boot guard
+   (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in `acme/application.ex`) raises a named error naming
+   `SAMEN_KMS_KEY_DIR` until the directory is ready. Set `SAMEN_KMS_KEY_DIR` to an
+   absolute path on durable storage that is case-sensitive and supports hard links: a mounted volume in a container, owned by the user the app runs
+   as, mode `0700`, and not inside the release (a new release replaces that tree; the app refuses a directory there). It must be on storage that
+   outlives a redeploy. One deployment has one key directory: every machine uses the SAME directory (a shared volume). Create the key once,
+   for a new deployment, on one machine; run the create on no other. `master.key` is never recreated over existing keys. **Back up `master.key` together with `subjects/` and the database**;
+   erasure of a subject is complete when the backups that hold its key have expired.
+   On a container platform the operations and their requirements are: the volume is mounted at the key
+   directory; its owner is the numeric uid the app runs as (the image runs as `nobody`), set by root;
+   the copy-in of an existing deployment (`docs/upgrade/from-v0.1.0.md`, step A9) is done by root and
+   followed by a recursive owner change to that uid, with mode `0700` for the directory and `subjects/`
+   and mode `0600` for `master.key`; the create for a NEW deployment
+   (`bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`) runs as the app user with the
+   volume mounted and with the same environment the release needs to evaluate `config/runtime.exs`
+   (`eval` evaluates it, so the required production variables must be set); then the release starts.
+   Platform commands are not given here because they depend on the platform. Creating a key is for a new
+   deployment with no vaulted data; an app that already stores vaulted data copies its existing key
+   directory in instead. To use a key store you operate yourself, set `config :samen_core, :kms_adapter, MyKms` in
+   `config/runtime.exs`; the in-memory adapter is refused in production.
 
 2. **A real auth path for the ARMED tenant gate (ADR-045 §2).** The gate is **armed by default
    in prod** (see "Tenant-auth gate" above): the tenant actor is derived only from an
@@ -250,6 +274,8 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
 
        config :acme, :aud_event_app_role, "<the DB role in your DATABASE_URL>"
 
+   `config/prod.exs` is read when the release is built: set it before `mix release`, not on the running deployment.
+
    A REVOKE against the WRONG role silently leaves `aud_event` mutable for the real app role — an
    audit-integrity gap — which is why the migration refuses to emit an arbitrary/guessed role.
 
@@ -262,21 +288,20 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    to `:none`). Point it at your real collector to see traces in production.
 
 Until these are done, `fly deploy` is not expected to yield a running app — and both
-`config/runtime.exs` (missing secret) and `acme/application.ex` (unimplemented KMS
-adapter / disarmed tenant gate) will **fail closed** at boot rather than pretend otherwise.
+`config/runtime.exs` (missing secret) and `acme/application.ex` (key store not ready / disarmed tenant gate) will **fail closed** at boot rather than pretend otherwise.
 
 **Operator-plane authority (T146).** The generated `:operator_authority` seam
 (`config :acme, :operator_authority, ...` + the operator mount label) is
 `Samen.Web.Operator.Authz.operator_org_member_role/3`. Armed (`:auth_required?` true, as in production) a
 person has operator authority only through an owner or admin membership in EXACTLY the organisation
 `config :acme, :operator_org_id` names; a tenant's owner never holds it and an unset operator
-organisation gives it to nobody. Make the first operator once, from the app's checkout with the production
-environment and the key store in place (like the account commands; the release holds no account command):
+organisation gives it to nobody. Make the first operator once, on the packaged release with the production variables and the key directory set
+(see "Make the first operator and the first account"):
 
-    mix acme.operator.create <email> [--password-stdin]
+    bin/acme eval 'Acme.Release.operator_create(["<email>"])'
 
 It makes the operator organisation when it does not exist, then an account that belongs to it and to no other
 (a generated password printed once, or the first line of standard input), or, for an address that already has an
-account, the membership alone (the password stays; an account whose address is not confirmed is refused until `mix acme.account.password <email>` has confirmed it). The person signs in on the normal sign-in page and lands on
-`/operator/accounts`. Unarmed (development, test) the seam is the named dev grant
+account, the membership alone (the password stays; an account whose address is not confirmed is refused until `Acme.Release.account_password(["<email>"])` has confirmed it). The person signs in on the normal sign-in page and lands on
+`/operator/accounts`. `--password-stdin` is an argument of the list, the password is then the first line of standard input. Unarmed (development, test) the seam is the named dev grant
 (`Samen.Web.Operator.Authz.dev_operator_role/2`).

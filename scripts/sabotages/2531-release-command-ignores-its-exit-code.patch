@@ -1,0 +1,21 @@
+# SABOTAGE: AccountBoot.run_command! drops the command's exit code: a refused release command (taken 
+#   address, weak password, unusable key store) exits 0 under eval, so a script that runs it cannot 
+#   tell it failed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_boot_test.exs
+# MUST_FAIL: a one-off eval (the host application is not started): a failing command halts with its exit code, a succeeding one does not
+diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
+index b08f7593..c680f624 100644
+--- a/samen_core/lib/samen/identity/account_boot.ex
++++ b/samen_core/lib/samen/identity/account_boot.ex
+@@ -55,7 +55,7 @@ defmodule Samen.Identity.AccountBoot do
+ 
+       case command.() do
+         0 -> :ok
+-        code -> Keyword.get(opts, :halt, &System.halt/1).(code)
++        _code -> :ok
+       end
+     end
+   end

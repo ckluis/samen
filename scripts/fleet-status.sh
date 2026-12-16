@@ -15,7 +15,7 @@
 # WHERE THE REQUIRED KEYS COME FROM
 #   1. A BASELINE prod-secrets contract — the fail-closed set every deployed Samen
 #      app's `config/runtime.exs` reads via `fetch_secret!/2` (raises on absence):
-#      DATABASE_URL, SECRET_KEY_BASE, PHX_HOST, SAMEN_KMS_KEY_ID, SAMEN_KMS_REGION.
+#      DATABASE_URL, SECRET_KEY_BASE, PHX_HOST, and the key directory SAMEN_KMS_KEY_DIR (read by the key-store boot guard).
 #      (See samen_core/lib/samen/gen/templates.ex `runtime_exs`.)
 #   2. Each product's OWN config expectations — the script greps that product's
 #      `config/*.exs` for `System.get_env("VAR")` / `fetch_secret!.("VAR"` references
@@ -39,7 +39,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The baseline fail-closed prod-secrets contract (runtime.exs fetch_secret!).
-BASELINE_REQUIRED=(DATABASE_URL SECRET_KEY_BASE PHX_HOST SAMEN_KMS_KEY_ID SAMEN_KMS_REGION)
+BASELINE_REQUIRED=(DATABASE_URL SECRET_KEY_BASE PHX_HOST SAMEN_KMS_KEY_DIR)
 
 # Optional keys — reported but never a failure (egress is opt-in).
 OPTIONAL_KEYS=(SAMEN_METRICS_ENABLED)

@@ -1,0 +1,20 @@
+# SABOTAGE: AccountBoot.run_command! treats every call as a one-off eval: an rpc on a node that is still 
+#   starting would start the repo and halt that node on a failing command.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_boot_test.exs
+# MUST_FAIL: the one-off is decided by RELEASE_COMMAND: eval runs, anything else is refused
+diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
+index 9926a822..08dd3dc4 100644
+--- a/samen_core/lib/samen/identity/account_boot.ex
++++ b/samen_core/lib/samen/identity/account_boot.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Identity.AccountBoot do
+   """
+   @spec run_command!(atom(), module(), (-> non_neg_integer()), keyword()) :: :ok
+   def run_command!(otp_app, repo, command, opts \\ []) when is_atom(otp_app) and is_function(command, 0) do
+-    one_off? = Keyword.get_lazy(opts, :one_off?, fn -> System.get_env("RELEASE_COMMAND") == "eval" end)
++    one_off? = Keyword.get_lazy(opts, :one_off?, fn -> true end)
+ 
+     if not one_off? or List.keymember?(Application.started_applications(), otp_app, 0) do
+       message =

@@ -4,8 +4,27 @@ defmodule Acme.Release do
   (`bin/acme eval Acme.Release.migrate`) — NO Mix at runtime.
 
   `fly.toml`'s `release_command` calls `migrate/0` before a new release takes traffic.
+
+  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`) are the
+  release form of `mix acme.account.create`, `.account.password`, `.demo.account` and `.operator.create`: each
+  takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
+  code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
+  Run them as a one-off `bin/acme eval`: called any other way (`bin/acme remote`, `rpc`, a node that is
+  serving or still starting) they print a refusal to the caller and raise, which ends only the calling process
+  (`rpc` exits non-zero), and the node keeps running. The list is Elixir code: type only values
+  you trust.
+
+      bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
+      bin/acme eval 'Acme.Release.account_create(["ada@example.com", "--org", "Acme"])'
+
+  A generated password is printed once to standard output. With `--password-stdin` the password is the first line of
+  standard input. A command that refuses (a bad address, a weak password, an address that has an account) ends the
+  process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_KEY_DIR` unset or unusable)
+  stops it before anything is written, naming the variable.
   """
   @app :acme
+  # messages that name a next step name the release form (`bin/acme eval ...`), not a mix task
+  @opts [form: :release]
 
   def migrate do
     load_app()
@@ -14,6 +33,33 @@ defmodule Acme.Release do
       Ecto.Migrator.with_repo(Acme.Repo, fn repo ->
         Ecto.Migrator.run(repo, :up, all: true)
       end)
+  end
+
+  @doc "Release form of `mix acme.account.create`."
+  def account_create(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.account.password`."
+  def account_password(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_password(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.demo.account`."
+  def demo_account(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.demo_account(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.operator.create`."
+  def operator_create(args) when is_list(args) do
+    opts = [operator_org_id: Application.get_env(@app, :operator_org_id), operator_org_name: "Acme operator"]
+    server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
+  end
+
+  # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM
+  # with its exit code when it is not 0. Called on a node that serves (`bin/acme remote` / `rpc`) it refuses
+  # and returns `{:error, :server_running}`: only a one-off `eval` runs it.
+  defp server_command(args, command) do
+    load_app()
+    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+
+    Samen.Identity.AccountBoot.run_command!(@app, Acme.Repo, fn ->
+      command.(args, mods, Samen.Identity.AccountCommand.stdio())
+    end)
   end
 
   defp load_app do
