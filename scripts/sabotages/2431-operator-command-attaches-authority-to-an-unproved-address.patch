@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: an account whose address is not confirmed is refused: no membership, exit 1, one line saying how to go on
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index acef691..4107f85 100644
+index acef691b..3b0a6cda 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
 @@ -169,7 +169,7 @@ defmodule Samen.Identity.AccountCreate do
@@ -26,3 +26,12 @@ index acef691..4107f85 100644
        suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
        true -> write_join(email, credential_id, org, role, mods, opts)
      end
+@@ -261,7 +261,7 @@ defmodule Samen.Identity.AccountCreate do
+     end
+   end
+ 
+-  defp joinable_under_lock(%{verified_at: nil}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
++  defp joinable_under_lock(%{verified_at: :never}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
+ 
+   defp joinable_under_lock(_locked, credential_id, org_id, mods),
+     do: if(suspended_in?(credential_id, org_id, mods), do: {:error, :suspended_member}, else: :ok)
