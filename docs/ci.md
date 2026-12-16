@@ -420,7 +420,7 @@ without an `N) test` header is `BUILD-REFUSED`, never a kill, and owning suites 
 report, then fail. A survivor is closed one of two honest ways: write the test that kills it, or, only if
 the mutation provably cannot change behaviour, add its printed key to `scripts/mutation/ledger.tsv` as
 `EQUIVALENT` + a specific proof, or `ACCEPTED_GAP` + a mandatory `ref=`. Ledger rows hash the source line
-they excuse (editing it expires the exemption; an exemption whose mutant is now killed fails as obsolete).
+they excuse (editing it expires the exemption; an exemption whose mutant is now killed fails as obsolete, on a full, `--shard`, `--file` or `--changed` run alike).
 Do not widen a target's owning tests to make red go green unless the added file genuinely guards the module.
 
 **Promotion path:** `scripts/mutate.sh --corpus --file <lib path> --emit-patches <dir>` writes each survivor
