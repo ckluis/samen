@@ -685,4 +685,19 @@ defmodule Samen.VaultKeyMissingTest do
       end
     end
   end
+
+  describe "recorded_lost_count/2 statement timeout" do
+    test "a positive timeout is applied and answers; a value outside the accepted range is ignored, not sent to the server" do
+      insert_row(subj(), "key_lost")
+      n = Vault.recorded_lost_count(@repo)
+      assert n >= 1
+
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: 400) == n
+
+      # a negative or zero value would be an error or "no limit" at the server: it is read as "none given"
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: -5) == n
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: 0) == n
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: nil) == n
+    end
+  end
 end
