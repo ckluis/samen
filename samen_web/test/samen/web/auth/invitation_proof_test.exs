@@ -123,10 +123,27 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     :ok
   end
 
+  # An account an accept made for `email` is removed with the rest when the test ends.
+  defp track_email(email) do
+    {:ok, bidx} = BlindIndex.compute(email)
+
+    with agent when is_pid(agent) <- Process.get(:made) do
+      Agent.update(agent, &Map.update(&1, :bidx, [bidx], fn l -> [bidx | l] end))
+    end
+
+    :ok
+  end
+
   defp col(resource, name), do: Ash.Resource.Info.attribute(resource, name).source |> to_string()
   defp table(resource), do: AshPostgres.DataLayer.Info.table(resource)
 
-  defp purge!(%{orgs: orgs, credentials: credentials}) do
+  defp purge!(%{orgs: orgs, credentials: credentials} = made) do
+    made_by_accept =
+      for bidx <- Map.get(made, :bidx, []),
+          row <- Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false),
+          do: row.id
+
+    credentials = credentials ++ made_by_accept
     orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
     credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
     users = "SELECT #{col(Op.User, :id)} FROM #{table(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)"
@@ -740,6 +757,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       tenant = tenant!()
       email = unique_email()
       {_inv, raw} = invite!(tenant, email)
+      track_email(email)
       {:ok, bidx} = BlindIndex.compute(email)
       probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))", [bidx]).rows end) end
       assert {:ok, [[true]]} = probe.()
@@ -758,6 +776,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {b, raw_b} = invite!(tenant, unique_email())
       force_email_bidx!(a.id, email)
       force_email_bidx!(b.id, email)
+      track_email(email)
       parent = self()
 
       for raw <- [raw_a, raw_b] do
