@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the key store commands on a packaged release
+
+A packaged release has no Mix, so the commands that record a key lost for good are functions of `<App>.Release` too.
+
+- `<App>.Release` has `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1`: `bin/<app> eval '<App>.Release.kms_report([])'`. Each takes the arguments of its mix task (`mix <app>.kms.report`, `.kms.accept_lost_keys --count N --set DIGEST`, `.kms.reshred --count N --set DIGEST`) as a list of strings and runs the same `Samen.Kms.Reconcile.command/4` after the same boot (`Samen.Identity.AccountBoot.run_command!/4`: a one-off `eval`, the repo and the key store only, a refusal on a node that serves). The exit codes are the mix tasks'.
+- The next-step line a command prints is in the form of the command that printed it: the `mix <app>.kms.accept_lost_keys --count N --set DIGEST` line under Mix, the `bin/<app> eval '<App>.Release.kms_accept_lost_keys(["--count", "N", "--set", "DIGEST"])'` line on a release (`Samen.Kms.Reconcile.command/4` takes `form: :release`).
+- The deploy runbook of a generated app shows the release form. The flagship probe runs `kms_report` from the built release of a `--deploy` app on a healthy key store and after one subject's key file was removed, and runs a wrong count, another set and a missing argument (exit 1, nothing written), the exact line and the same line again.
+
+Upgrading an app: step B21 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: the slow CI driver self-test cases are several short cases
 
 `scripts/ci_test.sh` runs the cases C1, C2, C7, SABNEW, RECHUNK, GENDEPS, KILLWAIT and GROUPKILL as 26 cases (C1INT, C1ORPH, C2DEF, C2MISC, C7B, C7DB, SABNEWREFUSE, SABNEWKEPT, SABNEWTREE, RECHUNKMOD, RECHUNKEMPTY, GENDEPSKEY, GENDEPSSTORE, GENDEPSCORRUPT, GENDEPSCORRUPT2, GENDEPSRACE, GROUPKILLRERUN, KILLWAITLOUD and the originals), each its own `Samen.Meta.CiDriverGuardTest` test, and each takes under 10 seconds on its own.
