@@ -1,0 +1,20 @@
+# SABOTAGE: The settle of a sent invitation writes whatever status the row has by then.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a settle that finds its row revoked writes nothing, and the inviter is told the mail was sent and not recorded
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..5284835b 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -340,8 +340,7 @@ defmodule Samen.Identity.Invite do
+     run_hook(mods, :before_status_write)
+ 
+     mods.invitation
+-    |> Ash.Query.filter(id == ^id and status == ^from)
+-    |> Ash.Query.lock(:for_update)
++    |> Ash.Query.filter(id == ^id and ^from == ^from)
+     |> Ash.Query.ensure_selected([:id, :status])
+     |> Ash.Query.limit(1)
+     # authz-scope: a system transition of the row this call just wrote, keyed on its id (<=1 row)

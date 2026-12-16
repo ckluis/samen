@@ -1,0 +1,20 @@
+# SABOTAGE: Two creates for one address in one organisation are not serialized: the lock call is skipped, 
+#   the test hook still runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a create holds the organisation-and-address lock from before its check to its commit; free before and after
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..f076dfc6 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -202,7 +202,7 @@ defmodule Samen.Identity.Invite do
+   end
+ 
+   defp lock_invite(mods, org_id, bidx) do
+-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
++    _ = {org_id, bidx}
+     run_hook(mods, :after_invite_lock)
+   end
+ 

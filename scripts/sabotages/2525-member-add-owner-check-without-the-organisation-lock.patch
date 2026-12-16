@@ -1,0 +1,20 @@
+# SABOTAGE: The owner check of the server command runs without the lock on the organisation; the test hook 
+#   still runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/member_add_test.exs
+# MUST_FAIL: the command holds the organisation's lock from the owner check to its write; free before and after
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 4ab2f23f..2c0979a8 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -244,7 +244,7 @@ defmodule Samen.Identity.AccountCommand do
+   # after the other and the second finds the first's owner. `opts[:after_org_lock]` is a TEST-ONLY seam.
+   defp locked_for_owner(mods, org, :owner, opts, fun) do
+     mods.repo.checkout(fn ->
+-      Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_lock(hashtextextended($1, 2))", [org.id])
++      _ = org
+ 
+       try do
+         case Keyword.get(opts, :after_org_lock) do

@@ -1,0 +1,19 @@
+# SABOTAGE: The log line of a raising mail adapter carries the exception message, which can hold the link.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_accept_page_test.exs
+# MUST_FAIL: the log names the exception, never its message: no token in it
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..4f192127 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -276,7 +276,7 @@ defmodule Samen.Identity.Invite do
+     e ->
+       # A dispatch failure is a FAILURE, never faked to success (ADR-014's fail-honest invariant, applied caller-side).
+       # The exception's module only: its message could carry the link.
+-      Logger.error("[Invite] invite email dispatch RAISED for invitation_id=#{invitation.id}: #{inspect(e.__struct__)}")
++      Logger.error("[Invite] invite email dispatch RAISED for invitation_id=#{invitation.id}: #{Exception.message(e)}")
+ 
+       {:error, :provider_refused}
+   end

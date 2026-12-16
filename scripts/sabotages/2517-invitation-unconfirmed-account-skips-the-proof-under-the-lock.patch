@@ -1,0 +1,21 @@
+# SABOTAGE: An accept of an account whose address was never confirmed, read under the claim lock, does not 
+#   run the proof.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: with a password: the accept asks for a new password and the earlier one never signs in again
+# MUST_FAIL: without a password (an identity provider's account): the identity is retired, the session revoked
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..aab8887e 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -654,7 +654,7 @@ defmodule Samen.Identity.Invite do
+     end
+   end
+ 
+-  defp join_existing(mods, invitation, %{verified_at: nil} = credential, password) do
++  defp join_existing(mods, invitation, %{verified_at: :never} = credential, password) do
+     # An address nobody proved: the person who holds the token proves it through the reset path's own change.
+     with :ok <- Confirm.require_proof_mods(mods),
+          :ok <- not_suspended(mods, invitation, credential),
