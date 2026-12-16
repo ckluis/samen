@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the slow CI driver self-test cases are several short cases
+
+`scripts/ci_test.sh` runs the cases C1, C2, C7, SABNEW, RECHUNK, GENDEPS, KILLWAIT and GROUPKILL as 26 cases (C1INT, C1ORPH, C2DEF, C2MISC, C7B, C7DB, SABNEWREFUSE, SABNEWKEPT, SABNEWTREE, RECHUNKMOD, RECHUNKEMPTY, GENDEPSKEY, GENDEPSSTORE, GENDEPSCORRUPT, GENDEPSCORRUPT2, GENDEPSRACE, GROUPKILLRERUN, KILLWAITLOUD and the originals), each its own `Samen.Meta.CiDriverGuardTest` test, and each takes under 10 seconds on its own.
+
+- A fake step that has to be running when the test acts on it waits for a file the test creates; the interrupted step of C1INT and the long step of C1ORPH release on that file.
+- The driver's SIGTERM grace is the seam `SAMEN_CI_TEST_TERM_GRACE_S`, set once per case, and the bound the test waits for the driver's exit is derived from it.
+- The per-item cost and the shard targets of the C1 re-chunk scenario are scaled by one factor.
+- `scripts/sabotage_tooling_test.sh` takes `new-counts`, `new-refusals`, `new-refusals-b` and `new-tree` besides `new`; `scripts/sabotage_lanes_test.sh` takes `A` or `B`; with no argument each runs everything.
+
 ### Added: the first operator and the first account on a packaged release
 
 A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has a key store that can encrypt and one command per account action, so a person who deploys it makes the first operator and the first account without Mix and without mail.
