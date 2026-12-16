@@ -199,9 +199,9 @@ defmodule Samen.Kms.FileBacked do
   `:absent` for every subject; `Samen.Kms.Reconcile` asks this as well, so a store that is not there is never read as
   "every key is lost".
   """
-  @spec store_present?() :: boolean()
-  def store_present? do
-    case configured_dir(&Mix.env/0) do
+  @spec store_present?((-> atom())) :: boolean()
+  def store_present?(env_reader \\ &Mix.env/0) do
+    case configured_dir(env_reader) do
       {:ok, dir} -> File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects"))
       :error -> false
     end

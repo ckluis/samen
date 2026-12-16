@@ -95,7 +95,7 @@ defmodule Samen.Vault do
     query = from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id, :distinct))
 
     case Keyword.get(opts, :statement_timeout_ms) do
-      ms when is_integer(ms) and ms > 0 ->
+      ms when is_integer(ms) and ms in 1..3_600_000 ->
         # the server stops the read after `ms` (it is a refresh off the request path: a slow vault never holds a connection)
         {:ok, count} =
           repo.transaction(fn ->

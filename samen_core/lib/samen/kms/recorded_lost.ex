@@ -35,7 +35,7 @@ defmodule Samen.Kms.RecordedLost do
   def read(repo) do
     case :persistent_term.get(key(repo), nil) do
       {read_at, value} ->
-        if System.monotonic_time(:millisecond) - read_at >= @ttl_ms, do: refresh_async(repo)
+        if stale?(read_at), do: refresh_async(repo)
         value
 
       nil ->
@@ -127,6 +127,9 @@ defmodule Samen.Kms.RecordedLost do
         :failed
     end
   end
+
+  # a value is stale once it is `@ttl_ms` old
+  defp stale?(read_at), do: min(System.monotonic_time(:millisecond) - read_at, @ttl_ms) == @ttl_ms
 
   defp key(repo), do: {__MODULE__, repo}
 end

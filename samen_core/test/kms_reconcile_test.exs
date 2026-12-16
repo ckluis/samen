@@ -469,6 +469,17 @@ defmodule Samen.KmsReconcileTest do
                "mix myapp.kms.accept_lost_keys --count #{length(report.lost)} --set #{report.lost_digest}"
 
       refute text =~ "pass --count"
+      # nothing to shred again: no reshred line
+      refute text =~ "to shred them again"
+
+      # an erased subject whose key came back: the report prints the exact reshred command
+      resurrect(dir)
+      {io2, lines2} = io()
+      assert Reconcile.command(:report, [], io2, app: "myapp") == 0
+      shred_report = Reconcile.report(@repo)
+
+      assert out(lines2) =~
+               "mix myapp.kms.reshred --count #{length(shred_report.reshred)} --set #{shred_report.reshred_digest}"
     end
 
     test "accept_lost_keys without --count and --set, or with a wrong one, exits 1, prints the number, the digest, the ids and the command, changes nothing",
@@ -1264,6 +1275,29 @@ defmodule Samen.KmsReconcileTest do
       send(reader, :release)
       Samen.Kms.RecordedLost.await_idle()
       assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 5}
+    end
+
+    test "a fresh cached count is served without a read; a stale one is served and refreshed in the background" do
+      use_reader(2)
+      assert Samen.Kms.RecordedLost.refresh(@repo) == {:ok, 2}
+      assert_receive {:read_by, _, _}
+
+      # fresh: no read is asked for
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 2}
+      Samen.Kms.RecordedLost.await_idle()
+      refute_receive {:read_by, _, _}, 0
+
+      # stale: the old value is served, and a refresh runs
+      :persistent_term.put(
+        {Samen.Kms.RecordedLost, @repo},
+        {System.monotonic_time(:millisecond) - 61_000, {:ok, 1}}
+      )
+
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 1}
+      assert_receive {:read_by, reader, _}
+      refute reader == self()
+      Samen.Kms.RecordedLost.await_idle()
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 2}
     end
 
     test "the count is of subjects, not rows", %{dir: dir} do
