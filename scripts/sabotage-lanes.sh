@@ -22,7 +22,8 @@
 # HOW MANY LANES. Default min(cores/2, RAM GB/3, Postgres connections free / 22, 8), at least 1 and
 # never more than the selection. Each lane is a BEAM + an app compile (~1-1.5 GB) and holds a 20-connection
 # test pool, and the server's max_connections is 100. `--lanes N` / SAMEN_LANES=N overrides (N=1 runs
-# the plain harness in this tree).
+# the plain harness in this tree). A checkout with
+# SAMEN_TEST_DB_SUFFIX set (one of several parallel checkouts) defaults to ONE lane when neither is given.
 #
 # C7 — ACCOUNTING (the same rule the serial harness enforces, across lanes). The run FAILS unless
 #   * every lane exits 0 AND reports `PROCESSED n of n SELECTED` with n > 0,
@@ -108,7 +109,12 @@ default_lanes() {
 }
 # an explicit --lanes/SAMEN_LANES is honoured (capped at the selection); the default also keeps every lane
 # worth its setup: at least --min-per-lane patches each (a 20-patch chunk is one lane, i.e. the plain harness)
-if [[ -z "$LANES" ]]; then
+if [[ -z "$LANES" && -n "${SAMEN_TEST_DB_SUFFIX:-}" ]]; then
+  # a suffixed checkout is one of several lanes of this machine (each already runs its own gate on the one shared Postgres,
+  # 100 connections): the default is ONE lane here (the plain harness), as SAMEN_LANES=1 says; --lanes/SAMEN_LANES still wins
+  LANES=1
+  echo "SABOTAGE LANES: SAMEN_TEST_DB_SUFFIX=$SAMEN_TEST_DB_SUFFIX is set and no --lanes/SAMEN_LANES given: ONE lane (this checkout shares the machine's Postgres with other checkouts)"
+elif [[ -z "$LANES" ]]; then
   LANES="$(default_lanes)"
   (( LANES > TOTAL / MIN_PER_LANE )) && LANES=$(( TOTAL / MIN_PER_LANE ))
   (( LANES < 1 )) && LANES=1

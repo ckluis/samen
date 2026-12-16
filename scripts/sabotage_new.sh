@@ -107,23 +107,35 @@ restore_snapshot() {
 }
 cleanup() {
   local rc=$?
+  local keep=0 f
   if [[ $DONE -eq 0 ]]; then
     [[ -n "$PATCH" ]] && rm -f "$PATCH"
     restore_snapshot
+    # the promise is byte-exact: check it, and never delete the only copy of the user's edit if it did not hold
+    if [[ $SNAPPED -eq 1 ]]; then
+      for f in "${FILES[@]}"; do
+        cmp -s "$SNAP/$f" "$REPO_ROOT/$f" || { keep=1; echo "SABOTAGE NEW: COULD NOT RESTORE $f — your edit of it is kept byte-exact at $SNAP/$f (copy it back)" >&2; }
+      done
+    fi
   fi
-  rm -rf "$WORK"
+  [[ $keep -eq 1 ]] || rm -rf "$WORK"
   return $rc
 }
 trap cleanup EXIT
-trap 'echo "sabotage new: interrupted — restoring your tree" >&2; exit 130' INT TERM
+trap 'echo "sabotage new: interrupted — restoring your tree" >&2; exit 130' INT
+trap 'echo "sabotage new: terminated — restoring your tree" >&2; exit 143' TERM
+trap 'echo "sabotage new: hung up — restoring your tree" >&2; exit 129' HUP
 
 refuse() {
   echo "" >&2
   echo "SABOTAGE NEW: REFUSED — $1" >&2
   shift
   local l; for l in "$@"; do echo "  $l" >&2; done
-  if [[ $DONE -eq 0 && $SNAPPED -eq 1 ]]; then
+  if [[ $DONE -eq 0 ]]; then
+    # the contract (header): a refusal leaves the tree exactly as it was, YOUR sabotage edit included — the edit is yours, this
+    # command only moves it aside while it tests the patch and puts it back byte-exact on every exit path (trap above)
     echo "  (no patch was kept; your working tree is exactly as you left it, sabotage edit included)" >&2
+    echo "  left as is: your unstaged edit of ${FILES[*]} — to discard it instead: git checkout -- ${FILES[*]}" >&2
   fi
   exit 1
 }
@@ -168,8 +180,9 @@ if ls "$SAB_DIR" | grep -qE "^0*${NUMBER}-.*\.patch$"; then
   refuse "patch number $NUMBER is already taken ($(ls "$SAB_DIR" | grep -E "^0*${NUMBER}-" | head -1)); omit --number to take $((10#$HIGHEST + 1))"
 fi
 NAME="${NUMBER}-${SLUG}.patch"
+# PATCH stays empty until this command has written the file itself: a refusal deletes only what it created
+[[ ! -e "$SAB_DIR/$NAME" ]] || refuse "$NAME already exists"
 PATCH="$SAB_DIR/$NAME"
-[[ ! -e "$PATCH" ]] || refuse "$NAME already exists"
 
 # ── 2. capture: working tree vs INDEX, then restore FROM THE INDEX ───────────
 mkdir -p "$SNAP"

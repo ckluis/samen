@@ -55,6 +55,9 @@ cat > "$BIN/mix" <<'FAKE'
 [[ "$1" == test ]] || exit 0
 shift
 f=lib/a.ex
+if [[ -n "${FAKE_MIX_HOLD:-}" ]] && ! grep -q 'def limit, do: 11' "$f"; then   # interruptible while the tree is NOT sabotaged (the baseline run): announce, wait for the release file
+  : > "$FAKE_MIX_HOLD"; while [[ ! -e "$FAKE_MIX_HOLD.release" ]]; do sleep 0.1; done
+fi
 if grep -q BROKEN "$f"; then echo "** (CompileError) lib/a.ex: boom"; exit 1; fi
 if grep -q REFUSED "$f"; then
   printf '== Compilation error in file lib/a.ex ==\n** (Spark.Error.DslError) [A]\n  reveal action violates the probe rule: :reveal_x takes the identity argument :actor_id: nope\n'; exit 1
@@ -317,6 +320,56 @@ run_new() {
   silent "$T/n13" "does not anchor" "N13: ... and not as a patch that failed to anchor"
   eq "$(tree_state)" "$before" "N13: ... tree as it was"
   no_patch && [[ ! -f "$F/scripts/sabotages/2-limit-eleven.patch" ]] && ok "N13: ... no patch kept" || bad "N13: a patch was kept"
+
+  # N14 ─ THE CONTRACT (header of scripts/sabotage_new.sh: "otherwise it is deleted and the working tree is left exactly as
+  # it was, your sabotage edit included"): the unstaged edit is the user's, the tool moves it aside (checkout-index) to
+  # test the patch and puts it back byte-exact on EVERY refusal path, and every refusal says what state the tree is in and
+  # the one command that discards the edit if the user wants it gone. Each remaining refusal path, tree compared whole.
+  n14() { # n14 <label> <expect-says> <args…> — a sabotaged a.ex, then `new`, then the whole tree must be as it was
+    local label="$1" want="$2"; shift 2
+    mkfix; sabotage_limit; before="$(tree_state)"; sum="$(sha_of "$F/app1/lib/a.ex")"
+    sab "$T/n14$label" new "$@"
+    eq "$RC" 1 "N14 $label: refused"
+    says "$T/n14$label" "$want" "N14 $label: ... saying why"
+    eq "$(tree_state)" "$before" "N14 $label: ... the tree (status, diff, index) is exactly as it was"
+    eq "$(sha_of "$F/app1/lib/a.ex")" "$sum" "N14 $label: ... the sabotage edit is still there, byte-exact"
+    says "$T/n14$label" "git checkout -- app1/lib/a.ex" "N14 $label: ... and the output names the one command that discards the edit"
+    no_patch && ok "N14 $label: ... no patch kept" || bad "N14 $label: a patch was kept"
+  }
+  n14 app "no such app directory" limit-eleven --app nope --test-file test/a_test.exs --must-fail "limit is ten" -- app1/lib/a.ex
+  n14 testfile "no such file in app1/" limit-eleven --app app1 --test-file test/missing_test.exs --must-fail "limit is ten" -- app1/lib/a.ex
+  n14 number "is already taken" "${NEWARGS[@]}" --number 1 -- app1/lib/a.ex
+  n14 base "does not exist here" "${NEWARGS[@]}" --base nonexistent-ref -- app1/lib/a.ex
+  n14 wrongtest "NOT the test you named" limit-eleven --app app1 --test-file test/a_test.exs --must-fail "ok is true" -- app1/lib/a.ex
+  # the refusal's tree report when the edit was never moved (cheap validation) is the same sentence
+  mkfix; sabotage_limit; before="$(tree_state)"
+  sab "$T/n14b" new limit-eleven --app app1 --test-file test/a_test.exs --must-fail 'limit is #{n}' -- app1/lib/a.ex
+  says "$T/n14b" "git checkout -- app1/lib/a.ex" "N14 interpolation: the output names the one command that discards the edit"
+  eq "$(tree_state)" "$before" "N14 interpolation: ... tree as it was"
+  # a pre-existing patch file is never deleted by a refusal that mentions it
+  mkfix; sabotage_limit; before="$(tree_state)"; psum="$(sha_of "$F/scripts/sabotages/1-existing.patch")"
+  sab "$T/n14c" new existing --app app1 --test-file test/a_test.exs --must-fail "limit is ten" --number 1 -- app1/lib/a.ex
+  eq "$RC" 1 "N14 existing: a taken number is refused"
+  eq "$(sha_of "$F/scripts/sabotages/1-existing.patch")" "$psum" "N14 existing: ... and the patch that holds it is not deleted"
+  # an interrupt in the middle of the replay (the edit is moved aside at that moment): SIGTERM puts it back, byte-exact
+  mkfix; sabotage_limit; before="$(tree_state)"; sum="$(sha_of "$F/app1/lib/a.ex")"
+  rm -f "$T/hold" "$T/hold.release"
+  ( cd "$F" && PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" FAKE_MIX_HOLD="$T/hold" bash scripts/sabotage new sigcase --app app1 --test-file test/a_test.exs --must-fail "limit is ten" -- app1/lib/a.ex ) > "$T/n14sig" 2>&1 &
+  sigpid=$!
+  for _ in $(seq 1 300); do [[ -e "$T/hold" ]] && break; sleep 0.1; done
+  if [[ -e "$T/hold" ]]; then
+    ok "N14 interrupt: the run reached its first test run with the edit moved aside"
+    [[ "$(sha_of "$F/app1/lib/a.ex")" != "$sum" ]] && ok "N14 interrupt: ... a.ex really is restored-from-index at that moment" || bad "N14 interrupt: a.ex still carried the edit mid-run (the test proves nothing)"
+    pkill -TERM -f 'sabotage_new.sh sigcase' 2>/dev/null
+    sleep 1
+    : > "$T/hold.release"; wait "$sigpid" 2>/dev/null
+    eq "$(sha_of "$F/app1/lib/a.ex")" "$sum" "N14 interrupt: ... SIGTERM puts the edit back, byte-exact"
+    eq "$(tree_state)" "$before" "N14 interrupt: ... and the whole tree is as it was"
+    no_patch && ok "N14 interrupt: ... no patch kept" || bad "N14 interrupt: a patch was kept"
+  else
+    : > "$T/hold.release"; wait "$sigpid" 2>/dev/null
+    bad "N14 interrupt: the fake mix never announced itself — $(tail -3 "$T/n14sig")"
+  fi
 }
 
 run_ledger() {

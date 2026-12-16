@@ -224,7 +224,7 @@ STEP_KEYS = {"cmd", "cwd", "modes", "inputs", "reads", "always", "serial", "lock
              "marker", "marker_if", "skip_marker", "echo_log", "exunit_dir", "superseded_by",
              "shard_list", "shard_kind", "shard_item", "shard_total", "shard_each_s", "shard_target_s",
              "shard_check", "shard_cost", "unsharded_cmd", "desc", "actions_job", "actions_skip", "actions_dirs", "actions_slices",
-             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s"}
+             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind"}
 
 
 class Step(object):
@@ -277,6 +277,11 @@ class Step(object):
         self.slice_max = float(d["actions_slice_max_s"]) if d.get("actions_slice_max_s", "").strip() else None
         if bool(self.shard_rates) != bool(self.shard_rate_item) or (self.slice_max and not self.shard_rates):
             raise UsageError("manifest: step %s: shard_rates and shard_rate_item go together, and actions_slice_max_s needs them" % sid)
+        # (ranges) `shard_item_kind`: a regex over the lister's output with two groups (item, kind) - the kind whose rate in
+        # `shard_rates` prices that item. A SLICED step then balances its slices by that cost, not by item count
+        self.shard_item_kind = d.get("shard_item_kind", "").strip() or None
+        if self.shard_item_kind and not self.shard_rates:
+            raise UsageError("manifest: step %s: shard_item_kind needs shard_rates" % sid)
         # (P5) how to read a per-item wall-clock out of a sub-step's log: ONE regex, two groups (item name, seconds).
         # With it, `ranges` chunks are cost-weighted by what each item last cost on this machine.
         self.shard_cost = d.get("shard_cost", "").strip() or None
@@ -673,8 +678,36 @@ def per_item_bucket(old, rate):
     return old
 
 
-def balanced_chunks(nums, n):
-    """nums = sorted [(number, item)] -> at most n chunks of near-equal size, never splitting a number."""
+def balanced_chunks(nums, n, cost=None):
+    """nums = sorted [(number, item)] -> at most n chunks of near-equal size, never splitting a number.
+    With `cost` (item -> seconds) the chunks are CONTIGUOUS runs of near-equal planned cost instead: the smallest bound B such
+    that a greedy fill needs at most n runs (a slice of 60 driver-guard patches at 66 s took 63 min on the nightly while a slice of
+    60 others took 8: balanced by count, the worst slice is bounded only by the worst per-item cost)."""
+    if cost is not None and nums:
+        w = [float(cost(it)) for _k, it in nums]
+
+        def fill(bound):
+            runs, cur, tot = [], [], 0.0
+            for (k, it), c in zip(nums, w):
+                if cur and k != cur[-1][0] and tot + c > bound:
+                    runs.append(cur)
+                    cur, tot = [], 0.0
+                cur.append((k, it))
+                tot += c
+            if cur:
+                runs.append(cur)
+            return runs
+        lo, hi = max(w), sum(w)
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            if len(fill(mid)) <= n:
+                hi = mid
+            else:
+                lo = mid
+        chunks = fill(hi)
+        if len(chunks) > n:
+            raise UsageError("slice accounting: %d chunks for %d slices" % (len(chunks), n))
+        return chunks
     per = max(1, int(math.ceil(len(nums) / float(n))))
     chunks, cur = [], []
     for k, it in nums:
@@ -807,7 +840,12 @@ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, do
             if not all(it in by_item for sc in stored["chunks"] for it in sc[1]):
                 stored = None  # a damaged store is never trusted: plan afresh
         if slice_:
-            chunks = balanced_chunks(nums, slice_[1])
+            item_cost = None
+            if step.shard_item_kind:  # slices balanced by the per-kind rate (the rates source `actions plan` prices from)
+                rates = load_rates(step.shard_rates)
+                kind_of = dict((m.group(1), m.group(2)) for m in re.finditer(step.shard_item_kind, text, re.M))
+                item_cost = lambda it: rates.get(kind_of.get(it), step.shard_each)
+            chunks = balanced_chunks(nums, slice_[1], item_cost)
         elif stored and stored.get("kind") == "ranges":
             chunks, run = [], []
             for sc in stored["chunks"]:
@@ -1517,7 +1555,7 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
         state["invocations"] = state.get("invocations", 0) + 1
     else:
         state = {"version": 1, "mode": mode,
-                 "options": {k: opts[k] for k in opts if k not in ("markers", "_given", "apps", "plan")},
+                 "options": {k: opts[k] for k in opts if k not in ("markers", "_given", "apps", "plan", "_jobs_auto")},
                  "base": opts["base"], "base_sha": ctx.base_sha, "merge_base": ctx.merge_base,
                  "head": ctx.head, "tree": ctx.tree, "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
                  "invocations": 1, "cumulative_s": 0.0, "steps": {}}
@@ -1541,6 +1579,9 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
         ("%ds" % budget) if budget > 0 else "none", int(opts.get("jobs") or 1),
         " · resume #%d" % state["invocations"] if resume else "")
     out(hdr)
+    if opts.get("_jobs_auto") and not resume:
+        out("CI(%s): -j 2 chosen because SAMEN_TEST_DB_SUFFIX=%s marks this as one of several parallel checkouts sharing "
+            "one Postgres (100 connections); pass -j N to override" % (mode, opts["_jobs_auto"]))
     if mode == "quick":
         ch = ctx.changed()
         out("CI(quick): %d changed path(s) vs merge-base %s (tracked diff + untracked)%s" % (
@@ -2248,6 +2289,12 @@ def parse(argv):
         else:
             pos.append(a)
             i += 1
+    # a suffixed checkout is one of several parallel checkouts on one machine and one Postgres (100 connections): with no
+    # explicit -j it runs 2 steps at once, not cores/2 (an explicit -j always wins). main() prints the line saying so.
+    suffix = os.environ.get("SAMEN_TEST_DB_SUFFIX", "")
+    if suffix and not (opts["_given"] & {"-j", "--jobs"}):
+        opts["jobs"] = 2
+        opts["_jobs_auto"] = suffix
     return cmd, pos, opts
 
 

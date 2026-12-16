@@ -73,7 +73,7 @@ defmodule SamenWeb.MixProject do
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # AshPhoenix.Form — the A2 form-primitive contract (ADR-016 §2): `simple_form/1`
       # is `AshPhoenix.Form`-backed (create/edit + inline validation errors).
-      {:ash_phoenix, "~> 2.3 and >= 2.3.25"},
+      {:ash_phoenix, "~> 2.3 and >= 2.3.27"},
       {:jason, "~> 1.4"},
       # ADR-035 §5 A6/§7 — the OPTIONAL OIDC module's protocol library (Google the
       # reference IdP). A protocol implementation, NOT a vendor SDK — what

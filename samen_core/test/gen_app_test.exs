@@ -917,6 +917,18 @@ defmodule Samen.Gen.AppTest do
     end
   end
 
+  describe "the seed task module is the one Mix looks up" do
+    test "a module with capitals inside (GenflagEA) names its seed task Mix.Tasks.GenflagEa.Seed, the module Mix expects for `mix genflag_ea.seed`" do
+      b = Gen.bindings(spec(module: "GenflagEA"))
+
+      {_path, template} =
+        Enum.find(Samen.Gen.Templates.files(true, true, false), fn {path, _} -> String.ends_with?(path, ".seed.ex") end)
+
+      rendered = Gen.render(template, b)
+      assert rendered =~ "defmodule Mix.Tasks.GenflagEa.Seed do", String.slice(rendered, 0, 60)
+    end
+  end
+
   describe "the deploy flag (WS-D D10, ADR-024 — opt-in, fail-honest)" do
     test "deploy? defaults OFF (opt-in — AC-G16 / ADR-024 §2.6)" do
       assert spec().deploy? == false

@@ -194,6 +194,10 @@ package changes. The floor is `>= 1.8.18` in `samen_web`, `samen_core`, `demo`, 
 templates (and their golden files). `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen takes the release with
 [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
 
+### Changed: ash_phoenix 2.3.27
+
+Every lockfile that locks `ash_phoenix` (`samen_web`, `driftwood`, `pawchart`) moves it from 2.3.25 to 2.3.27, the release the registry's advisory for ash_phoenix names as fixed (EEF-CVE-2026-149224). Nothing else in any lock moves. `samen_web` requires `ash_phoenix >= 2.3.27`, and the hosts take it through `samen_web`. `scripts/dep_audit` passes for all 17 mix projects. An app that uses `ash_phoenix` moves its lock with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.
+
 ### Changed: Postgrex 0.23.1
 
 Every lockfile that locks `postgrex` moves it from 0.22.4 to 0.23.1, the release the registry's advisory for postgrex names as fixed (CVE-2026-151446, "Enforce require channel binding"; 0.23.0 is retired for security). Nothing else in any lock moves. `samen_core` and the six spikes pin `postgrex == 0.23.1`, and the generated apps and the hosts take it through `samen_core`. `scripts/dep_audit` passes for all 17 mix projects. An app built on Samen moves its lock with [docs/upgrade/from-v0.1.0.md](docs/upgrade/from-v0.1.0.md) step A6.

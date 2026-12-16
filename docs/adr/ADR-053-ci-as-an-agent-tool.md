@@ -423,7 +423,8 @@ this phase; worth its own fix.
 
 **Not in P2 / risks.** Branch protection is the operator's call: require `ci-pr`. `sabotage_changed` and
 `mutation_changed` are one job each, so a PR touching most of samen_core replays hundreds of patches in a
-single job (hours; the corpus slicing is nightly-only). The nightly must run on `main` once to seed the
+single job (hours; the corpus slicing is nightly-only). *(Since 2026-12-15 both slice on Actions when their rated estimate
+passes `actions_slice_max_s`: `docs/ci.md`, "per KIND of patch".)* The nightly must run on `main` once to seed the
 default-branch caches.
 
 ### 2.9 As built (P3) — sabotage/mutation ergonomics: `sabotage new`, `reanchor`, N lanes, `counts`, the estimate fix
@@ -672,7 +673,7 @@ runs); a cron run only fires from `main`, so the first one also seeds the defaul
 
 **Where the time goes now / follow-ups.** `pr` after a kernel edit is dominated by the four serial gen probes
 (≈ 370 s) and samen_core's whole-tree cache key (deviation 1 of P1): narrowing their `reads` is the next large win.
-`sabotage_changed` / `mutation_changed` remain one Actions job each; cost-weighted chunking (P3 deviation 4) is
+`sabotage_changed` / `mutation_changed` remain one Actions job each *(until their estimate passes the slice ceiling, 2026-12-15)*; cost-weighted chunking (P3 deviation 4) is
 still open. Branch protection (require `ci-pr`) stays the operator's call.
 
 ### 2.9 As built (P5) — follow-ups: concurrent gen probes, narrowed keys, finished chunks survive a re-plan, per-job timeouts, no shared-sandbox leak

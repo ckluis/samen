@@ -305,14 +305,13 @@ done
 FILTER_ACTIVE=0
 [[ "$MODE" != "tier1" || -n "$FILTER_APP" || -n "$FILTER_FILE" || -n "$FILTER_FAMILY" \
    || $TOUCH_MODE -eq 1 || -n "$SHARD_I" ]] && FILTER_ACTIVE=1
-# The OBSOLETE-exemption refusal holds on an unfiltered run AND on a --shard-only run (ADR-053):
-# a shard runs each of its mutants against the very owning tests the unfiltered run would, so a
-# ledgered mutant killed in ANY shard is killed in the unfiltered run too — the n shards of the
-# watch-list therefore reproduce the unfiltered check exactly, with nothing deferred to a run
-# that never happens. Every other filter keeps it off (a narrowed exploratory run is not a verdict).
+# The OBSOLETE-exemption refusal holds on an unfiltered run, a --shard-only run (ADR-053), and a --file or --changed run:
+# each of those runs a mutant against the very owning tests the unfiltered run would, so a ledgered mutant killed in ANY
+# of them is killed in the unfiltered run too. A row is judged only when its mutant was run, so a --file or --changed
+# run reports the obsolete rows of the files it covers and nothing else. --app and --family keep it off (a narrowed
+# exploratory run is not a verdict).
 OBSOLETE_ENFORCED=0
-[[ "$MODE" == "tier1" && -z "$FILTER_APP" && -z "$FILTER_FILE" && -z "$FILTER_FAMILY" \
-   && $TOUCH_MODE -eq 0 ]] && OBSOLETE_ENFORCED=1
+[[ "$MODE" == "tier1" && -z "$FILTER_APP" && -z "$FILTER_FAMILY" ]] && OBSOLETE_ENFORCED=1
 
 filter_label() {
   local parts=()
