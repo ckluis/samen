@@ -62,7 +62,7 @@ alias Samen.Gen.App, as: Gen
 
 # --- unique, COLLISION-CHECKED identities (fresh each run, collision-proof by construction)
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/5`: it searches the prefix + abbrev space
-# (seeded fresh each run for the unique-scratch property) for an identity whose ENTIRE derived
+# (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
 # reserved set — billing + aggregate + the authored resource + the web Primitives/Operator
 # families — is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
 # global collision oracle) AND internally distinct, PLUS a second `resource_abbrev` (the
@@ -72,7 +72,7 @@ alias Samen.Gen.App, as: Gen
 # (`jwh`/`jfl`) could, and twice DID, flake ci.sh. See Samen.Gen.ProbeAbbrev.
 identity =
   Samen.Gen.ProbeAbbrev.app_identity(
-    "Genpost",
+    Samen.Gen.ProbeAbbrev.probe_base("Genpost"),
     [web: true, api: true, target: "."],
     Samen.AbbrevRegistry.load(),
     System.unique_integer([:positive]),
@@ -84,7 +84,9 @@ prefix = identity.prefix
 app_abbrev = identity.abbrev
 resource_abbrev = identity.resource_abbrev
 
-http_port = 4880 + rem(System.unique_integer([:positive]), 90)
+http_port_start = 4880 + rem(System.unique_integer([:positive]), 90)
+# `unique_integer` is nearly the same in every fresh VM, so another checkout may pick the same port: take the first free one.
+http_port = Samen.Gen.ProbeAbbrev.free_port(http_port_start, 4880, 90, [0])
 
 samen_core_root = Gen.default_target() |> Path.join("samen_core")
 scratch_root = Path.expand(Path.join(samen_core_root, ".."))

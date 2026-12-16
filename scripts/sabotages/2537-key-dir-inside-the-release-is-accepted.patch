@@ -1,0 +1,19 @@
+# SABOTAGE: Samen.Kms.KeyDir.check/2 accepts a key directory inside the release: the next release replaces 
+#   that tree and the vault's keys are gone.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_key_dir_test.exs
+# MUST_FAIL: a directory inside the code root is refused: a new release replaces that tree; the same directory elsewhere passes
+diff --git a/samen_core/lib/samen/kms/key_dir.ex b/samen_core/lib/samen/kms/key_dir.ex
+index 761e2f57..185177f8 100644
+--- a/samen_core/lib/samen/kms/key_dir.ex
++++ b/samen_core/lib/samen/kms/key_dir.ex
+@@ -285,7 +285,6 @@ defmodule Samen.Kms.KeyDir do
+          :ok <- absolute(dir),
+          {:ok, real} <- resolve(dir),
+          :ok <- not_temporary(real, opts),
+-         :ok <- not_in_code_root(real, opts),
+          :ok <- parents_closed(real, opts),
+          {:ok, stat} <- directory(real),
+          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),

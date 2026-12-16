@@ -12,6 +12,8 @@ defmodule Samen.Kms.KeyDir do
     * `:relative` — the path is absolute
     * `:temporary` — the resolved path is not the system temporary directory, `$TMPDIR`, `$TEMP`, `$TMP`, `/tmp`,
       `/var/tmp` or `/dev/shm`, nor inside one (symbolic links are resolved first, see `realpath/1`)
+    * `:code_root` — the resolved path is not inside the application's code root (`:code.root_dir()`, the release root of
+      a release, and `RELEASE_ROOT`): a new release replaces that tree
     * `:world_writable_parent` — no resolved ancestor is writable by others
     * `:not_directory` — the path is a directory
     * `:wrong_owner` / `:owner_unknown` — the directory belongs to the user the app runs as
@@ -48,7 +50,8 @@ defmodule Samen.Kms.KeyDir do
   Options (both functions; the last five are test seams): `:uid` (the user the app runs as), `:master_uid` (the owner
   `master.key` must have; default `:uid`), `:mountinfo` (path of the mount table; default `/proc/self/mountinfo`,
   skipped when unreadable), `:proc_status` (default `/proc/self/status`), `:id_command` (default `/usr/bin/id`),
-  `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:trusted_root` (the
+  `:temp_roots` (the temporary roots judged; default `env_temp_roots/0 ++ fixed_temp_roots/0`), `:code_roots` (the code roots
+  judged; default the VM's root directory and `RELEASE_ROOT`), `:trusted_root` (the
   ancestor walk stops above this directory), `:after_write` (a function called with the key path after the key is
   written and before it is read back), `:list_dir` (a function from a directory path to `{:ok, names} | {:error, reason}`
   that lists `subjects/` for the wrapped-key sample; default `&File.ls/1`; it exists to prove the verdict does not
@@ -285,6 +288,7 @@ defmodule Samen.Kms.KeyDir do
          :ok <- absolute(dir),
          {:ok, real} <- resolve(dir),
          :ok <- not_temporary(real, opts),
+         :ok <- not_in_code_root(real, opts),
          :ok <- parents_closed(real, opts),
          {:ok, stat} <- directory(real),
          :ok <- owned(stat, run_uid(opts), :wrong_owner, "directory", real),
@@ -323,6 +327,35 @@ defmodule Samen.Kms.KeyDir do
             "(a mounted volume in a container)."
         ),
       else: :ok
+  end
+
+  # A new release replaces the tree it runs from, so a key directory inside it would not survive the next deploy.
+  defp not_in_code_root(real, opts) do
+    case Enum.find(code_roots(opts), &under?(real, &1)) do
+      nil ->
+        :ok
+
+      root ->
+        refuse(
+          :code_root,
+          "The key directory #{real} is inside the application's code root (#{root}): a new release replaces that tree. " <>
+            "Use a directory on storage that outlives a redeploy (a mounted volume in a container)."
+        )
+    end
+  end
+
+  # The directory the VM runs its code from (the release root in a release) and `RELEASE_ROOT`, when set.
+  defp code_roots(opts) do
+    opts
+    |> Keyword.get_lazy(:code_roots, fn -> [to_string(:code.root_dir()), System.get_env("RELEASE_ROOT")] end)
+    |> Enum.filter(&(is_binary(&1) and Path.type(&1) == :absolute))
+    |> Enum.flat_map(fn root ->
+      case realpath(root) do
+        {:ok, "/"} -> []
+        {:ok, real} -> [real]
+        {:error, _} -> []
+      end
+    end)
   end
 
   defp temp_roots(opts) do

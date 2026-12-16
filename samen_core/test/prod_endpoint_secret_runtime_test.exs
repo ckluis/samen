@@ -15,9 +15,7 @@ defmodule Samen.ProdEndpointSecretRuntimeTest do
   @value String.duplicate("k", 64) <> "-from-the-environment"
   # The rest of the deploy layer's variables, set so the `--deploy` shape evaluates past its own reads.
   @deploy_env %{
-    "DATABASE_URL" => "postgres://u:p@ep-1-pooler.eu-central-1.aws.neon.tech/acme?sslmode=require",
-    "SAMEN_KMS_KEY_ID" => "kms-key",
-    "SAMEN_KMS_REGION" => "eu-west-1"
+    "DATABASE_URL" => "postgres://u:p@ep-1-pooler.eu-central-1.aws.neon.tech/acme?sslmode=require"
   }
   # Every generated web shape reads the public host and the two mail settings in production.
   @mail_env %{"PHX_HOST" => "acme.example", "POSTMARK_SERVER_TOKEN" => "pm-server-token", "MAIL_FROM" => "no-reply@acme.example"}

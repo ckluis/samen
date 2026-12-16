@@ -5,8 +5,8 @@ defmodule Samen.GenDeployBootabilityTest do
   cannot be targeted by the `mix test`-based sabotage harness. Each guarantee below is proven
   here as a NAMED `mix test` assertion the harness can flip:
 
-    * **O5 / X6** — the `--deploy` KMS posture selects `Samen.Kms.AwsKmsDynamo`, a raise-only
-      SKELETON. The framework prod BOOT GUARD (`Samen.Kms.assert_prod_adapter_ready!/1`) must
+    * **O5 / X6** — an unimplemented (raise-only skeleton) KMS adapter in prod. The `--deploy` app selects the
+      file-backed key store from `SAMEN_KMS_KEY_DIR`; the framework prod BOOT GUARD (`Samen.Kms.assert_prod_adapter_ready!/1`) must
       REFUSE to boot in prod rather than let the app come up green and 500 on every vault op.
     * **O4** — the generated `aud_event` migration must derive its `REVOKE` role, never ship the
       hardcoded developer laptop role `"clank"` into an adopter's prod migration.
@@ -60,6 +60,23 @@ defmodule Samen.GenDeployBootabilityTest do
       assert err.message =~ "UNIMPLEMENTED SKELETON"
       assert err.message =~ "ADR-001 §8.2"
       assert err.message =~ "refuses to boot"
+    end
+
+    test "the skeleton refusal names a section that exists in the runbook the scaffold ships (O5)" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      err = assert_raise RuntimeError, fn -> Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end) end
+
+      assert [_, section] = Regex.run(~r/docs\/runbooks\/deploy\.md, section "([^"]+)"/, err.message),
+             "the refusal must name the runbook section it points at"
+
+      runbook = File.read!(Path.join([__DIR__, "..", "priv", "templates", "deploy_runbook.eex"]))
+      headings = for "## " <> h <- String.split(runbook, "\n"), do: h
+
+      assert Enum.any?(headings, &String.starts_with?(&1, section)),
+             "the runbook has no section #{inspect(section)}; its sections are #{inspect(headings)}"
+
+      # control: a section that is not there is not found
+      refute Enum.any?(headings, &String.starts_with?(&1, "Operator TODO — wire a real KMS adapter"))
     end
 
     test "admits a working KMS adapter in prod — positive control (O5)" do
@@ -197,6 +214,158 @@ defmodule Samen.GenDeployBootabilityTest do
       after
         File.rm_rf!(dir)
       end
+    end
+  end
+
+  describe "the release carries the account commands (first account on a packaged release)" do
+    @commands [:account_create, :account_password, :demo_account, :operator_create]
+
+    defp release_ast do
+      src = render_file(Templates.files(true, true, true), "lib/<%= otp_app %>/release.ex", spec())
+      {src, elem(Code.string_to_quoted(src), 1)}
+    end
+
+    # the body of `def`/`defp name(...)` (with or without a guard), read from the parsed module
+    defp body_of(ast, kind, name) do
+      {_, found} =
+        Macro.prewalk(ast, nil, fn
+          {^kind, _, [{:when, _, [{^name, _, _} | _]}, body]} = node, nil -> {node, body}
+          {^kind, _, [{^name, _, _}, body]} = node, nil -> {node, body}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    # the names of the `Samen.Identity.<module>.<name>` functions a body calls (calls and captures alike)
+    defp calls_of(body, module) do
+      {_, names} =
+        Macro.prewalk(body, [], fn
+          {{:., _, [{:__aliases__, _, [:Samen, :Identity, ^module]}, name]}, _, _} = node, acc -> {node, [name | acc]}
+          node, acc -> {node, acc}
+        end)
+
+      names |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp uses_opts?(body) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {:@, _, [{:opts, _, _}]} = node, _ -> {node, true}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    defp local_calls_of(body, name) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {^name, _, args} = node, _ when is_list(args) -> {node, true}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    # What is wrong with the release module's public account functions (an empty list: nothing).
+    defp release_findings(ast) do
+      for command <- @commands, finding <- command_findings(ast, command), do: finding
+    end
+
+    defp command_findings(ast, command) do
+      case body_of(ast, :def, command) do
+        nil ->
+          ["#{command}/1 is missing"]
+
+        body ->
+          own = calls_of(body, :AccountCommand) -- [:mods, :stdio]
+
+          [
+            if(local_calls_of(body, :server_command), do: nil, else: "#{command} does not go through server_command"),
+            if(own == [command], do: nil, else: "#{command} calls #{inspect(own)}"),
+            if(uses_opts?(body), do: nil, else: "#{command} does not pass the release form")
+          ]
+          |> Enum.reject(&is_nil/1)
+      end
+    end
+
+    test "each release function goes through the shared runner, calls ITS OWN AccountCommand function and passes the release form" do
+      {_src, ast} = release_ast()
+      assert release_findings(ast) == []
+    end
+
+    test "control: the same check finds a swapped command, a function that skips the shared runner and one that drops the release form" do
+      {src, _ast} = release_ast()
+      parse = fn text -> elem(Code.string_to_quoted(text), 1) end
+
+      swapped = String.replace(src, "&Samen.Identity.AccountCommand.account_password(&1, &2, &3, @opts)", "&Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts)")
+      refute swapped == src
+      assert Enum.any?(release_findings(parse.(swapped)), &(&1 =~ "account_password calls"))
+
+      skipped = String.replace(src, "def demo_account(args) when is_list(args), do: server_command(args, ", "def demo_account(args) when is_list(args), do: other_runner(args, ")
+      refute skipped == src
+      assert "demo_account does not go through server_command" in release_findings(parse.(skipped))
+
+      no_form = String.replace(src, "&Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts)", "&Samen.Identity.AccountCommand.account_create(&1, &2, &3)")
+      refute no_form == src
+      assert "account_create does not pass the release form" in release_findings(parse.(no_form))
+    end
+
+    test "the shared runner boots through AccountBoot.run_command! and holds no second key-store check" do
+      {src, ast} = release_ast()
+      body = body_of(ast, :defp, :server_command)
+      assert calls_of(body, :AccountBoot) == [:run_command!]
+      assert :mods in calls_of(body, :AccountCommand) and :stdio in calls_of(body, :AccountCommand)
+      assert src =~ "@opts [form: :release]"
+      refute src =~ "assert_prod_adapter_ready"
+      refute src =~ "System.halt"
+    end
+
+    test "the mix tasks call the same AccountCommand functions (one implementation behind both)" do
+      for command <- @commands do
+        task = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{command}_task_ex.eex"]))
+        assert task =~ "Samen.Identity.AccountCommand.#{command}("
+      end
+    end
+
+    # The rendered runtime config, read the way a release reads it at boot.
+    defp runtime_config(source) do
+      path = Path.join(System.tmp_dir!(), "runtime_eval_#{System.unique_integer([:positive])}.exs")
+      File.write!(path, source)
+
+      env = %{
+        "DATABASE_URL" => "postgres://u:p@h/db?sslmode=require",
+        "SECRET_KEY_BASE" => String.duplicate("z", 64),
+        "PHX_HOST" => "example.test",
+        "MAIL_PROVIDER" => "none"
+      }
+
+      saved = Map.new(Map.keys(env) ++ ["SAMEN_KMS_KEY_DIR", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"], &{&1, System.get_env(&1)})
+
+      try do
+        for k <- ["SAMEN_KMS_KEY_DIR", "POSTMARK_SERVER_TOKEN", "MAIL_FROM"], do: System.delete_env(k)
+        for {k, v} <- env, do: System.put_env(k, v)
+        Config.Reader.read!(path, env: :prod)
+      after
+        for {k, v} <- saved, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+        File.rm(path)
+      end
+    end
+
+    test "evaluated in production, the --deploy runtime config selects the file-backed key store, with no AWS settings" do
+      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
+      core = runtime_config(rt)[:samen_core]
+      assert core[:kms_adapter] == Samen.Kms.FileBacked
+      refute Keyword.has_key?(core, Samen.Kms.AwsKmsDynamo)
+      refute Keyword.has_key?(core, :aws_kms_dynamo_enabled)
+    end
+
+    test "control: the same evaluation sees the AWS skeleton when the line selects it" do
+      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
+      sabotaged = String.replace(rt, "config :samen_core, :kms_adapter, Samen.Kms.FileBacked", "config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo")
+      refute sabotaged == rt
+      assert runtime_config(sabotaged)[:samen_core][:kms_adapter] == Samen.Kms.AwsKmsDynamo
     end
   end
 end

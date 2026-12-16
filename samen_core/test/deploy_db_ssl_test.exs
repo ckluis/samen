@@ -209,9 +209,7 @@ defmodule Samen.DeployDbSslTest do
       "SECRET_KEY_BASE" => String.duplicate("k", 64),
       "PHX_HOST" => "acme.example",
       "POSTMARK_SERVER_TOKEN" => "pm-server-token",
-      "MAIL_FROM" => "no-reply@acme.example",
-      "SAMEN_KMS_KEY_ID" => "kms-key",
-      "SAMEN_KMS_REGION" => "eu-west-1"
+      "MAIL_FROM" => "no-reply@acme.example"
     }
     @tls_vars ["DATABASE_DIRECT_URL", "DATABASE_SSL_VERIFY", "DATABASE_SSL_CACERTFILE"]
 

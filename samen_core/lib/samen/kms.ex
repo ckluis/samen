@@ -345,7 +345,7 @@ defmodule Samen.Kms do
            config :samen_core, :kms_adapter, Samen.Kms.FileBacked
          then set SAMEN_KMS_KEY_DIR (see docs/runbooks/deploy.md).
 
-    See docs/runbooks/deploy.md ("Operator TODO" — wire a real KMS adapter).
+    See docs/runbooks/deploy.md, section "Operator TODO — the human prerequisites", item 1 (the key directory).
     """
   end
 

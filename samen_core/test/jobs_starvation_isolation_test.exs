@@ -122,15 +122,17 @@ defmodule Samen.Jobs.StarvationIsolationTest do
 
     :ets.insert(:starvation_counter, {:concurrent, 0})
 
-    # Started after `shared!/1`, so ExUnit stops it before that owner is released. The PG notifier relays insert
-    # events in-process: the Postgres notifier's NOTIFY is delivered only on COMMIT, which a sandbox never does.
+    # Started after `shared!/1`, so ExUnit stops it before that owner is released. The Isolated notifier relays insert
+    # events in-process: the Postgres notifier's NOTIFY is delivered only on COMMIT, which a sandbox never does, and
+    # the PG notifier's process-group scope is one VM-wide name owned by the first instance (see
+    # `Samen.TestObanNotifierGuardTest`).
     # No peer: with no plugins there is nothing to lead.
     start_supervised!(
       {Oban,
        repo: repo,
        queues: [slow_queue: 1, fast_queue: 2],
        plugins: false,
-       notifier: Oban.Notifiers.PG,
+       notifier: Oban.Notifiers.Isolated,
        peer: false,
        name: StarvationTestOban}
     )

@@ -32,6 +32,7 @@ defmodule Samen.AccountCreateReachTest do
   # name => the files that may use it (the module itself, and the server commands that wire it)
   @command_files ~w(
     samen_core/lib/samen/identity/account_command.ex
+    samen_core/priv/templates/release_ex.eex
     samen_core/priv/templates/account_create_task_ex.eex
     samen_core/priv/templates/demo_account_task_ex.eex
     samen_core/priv/templates/account_password_task_ex.eex

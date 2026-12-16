@@ -133,8 +133,9 @@ defmodule Demo.ApiVaultSortFilterTest do
         {:ok, raw} = Base.decode64(cursor)
 
         case unquote(codec) do
-          :json -> assert match?(<<"[", _::binary>>, raw)
-          :signed -> refute match?(<<"[", _::binary>>, raw)
+          # decoding, not the first byte: a signed cursor starts with a byte of the signature, which is "[" once in 256
+          :json -> assert match?({:ok, list} when is_list(list), Jason.decode(raw))
+          :signed -> refute match?({:ok, _}, Jason.decode(raw))
         end
       end
     end

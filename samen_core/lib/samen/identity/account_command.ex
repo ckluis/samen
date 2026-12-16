@@ -24,7 +24,9 @@ defmodule Samen.Identity.AccountCommand do
   A server-set password revokes every session of the account. A page that is open stays connected until it next
   loads: the command runs in another process than the server, so no socket is closed from here.
   `opts[:env_reader]` (default `&Mix.env/0`) is the environment seam, as in `Samen.Kms.prod?/1`: with no Mix (a release)
-  the environment counts as production.
+  the environment counts as production. `opts[:form]` (`:mix`, the default, or `:release`) names the form of a next step a
+  message points at: `mix <app>.account.password <email>` for the mix tasks, `bin/<app> eval '<App>.Release.account_password(["<email>"])'`
+  for the generated release functions.
   """
 
   alias Samen.Auth.PasswordPolicy
@@ -149,7 +151,7 @@ defmodule Samen.Identity.AccountCommand do
     case check_address(email) do
       :ok ->
         if AccountCreate.credential_id(email, mods),
-          do: operator_existing(email, org_id, name, mods, io, signin),
+          do: operator_existing(email, org_id, name, mods, io, signin, form(opts)),
           else: operator_new(email, parsed, org_id, name, mods, io, signin)
 
       {:error, reason} ->
@@ -173,13 +175,13 @@ defmodule Samen.Identity.AccountCommand do
     end
   end
 
-  defp operator_existing(email, org_id, name, mods, io, signin) do
+  defp operator_existing(email, org_id, name, mods, io, signin, form) do
     with :ok <- joinable(email, org_id, mods),
          {:ok, org} <- AccountCreate.ensure_org(mods, org_id, name),
          {:ok, result} <- AccountCreate.join(email, org, @operator_role, mods) do
       operator_existing_done(result, email, io, signin)
     else
-      {:error, reason} -> refuse(io, describe(reason))
+      {:error, reason} -> refuse(io, describe(reason, form))
     end
   end
 
@@ -236,12 +238,12 @@ defmodule Samen.Identity.AccountCommand do
       else: demo_create(mods, io, opts, prod?)
   end
 
-  defp demo_for(id, parsed, mods, io, _opts, prod?) do
+  defp demo_for(id, parsed, mods, io, opts, prod?) do
     cond do
       not AccountCreate.server_created?(id, mods) ->
         refuse(
           io,
-          "an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with `mix <app>.account.password demo@example.com`"
+          "an account with the demo address exists and was not created by this command, or its creation record is gone; set a password with #{command_hint(form(opts), :account_password, "demo@example.com")}"
         )
 
       parsed[:new_password] ->
@@ -367,9 +369,7 @@ defmodule Samen.Identity.AccountCommand do
   defp describe(:weak_password),
     do: "the password is too weak: use at least #{PasswordPolicy.min_length()} characters; nothing was changed"
 
-  defp describe(:unconfirmed),
-    do:
-      "that account's address is not confirmed, so nothing was changed; set its password with `mix <app>.account.password <email>` (which proves the address and retires the identities bound before it) and run this again"
+  defp describe(:unconfirmed), do: describe(:unconfirmed, :mix)
 
   defp describe(:suspended_member),
     do: "that account's membership of the operator organisation is not active (suspended or invited); it was not changed"
@@ -381,6 +381,19 @@ defmodule Samen.Identity.AccountCommand do
   defp describe(:no_password_on_stdin), do: "no password was given on standard input; nothing was changed"
   defp describe(:identity_mods_missing), do: "the identity resources are not configured; nothing was changed"
   defp describe(_other), do: "the command could not finish; nothing was written"
+
+  defp describe(:unconfirmed, form),
+    do:
+      "that account's address is not confirmed, so nothing was changed; set its password with #{command_hint(form, :account_password, "<email>")} (which proves the address and retires the identities bound before it) and run this again"
+
+  defp describe(reason, _form), do: describe(reason)
+
+  # Where a message names a next step, the form the caller runs: `:mix` (the generated mix tasks, the default) or
+  # `:release` (the generated `<App>.Release` functions, called with `bin/<app> eval`; there is no Mix there).
+  defp form(opts), do: Keyword.get(opts, :form, :mix)
+
+  defp command_hint(:release, command, arg), do: "`bin/<app> eval '<App>.Release.#{command}([\"#{arg}\"])'`"
+  defp command_hint(_mix, command, arg), do: "`mix <app>.#{command |> to_string() |> String.replace("_", ".")} #{arg}`"
 
   defp refuse(io, line) do
     io.err.("error: " <> line)
