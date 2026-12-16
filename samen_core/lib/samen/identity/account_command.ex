@@ -224,7 +224,7 @@ defmodule Samen.Identity.AccountCommand do
         with :ok <- check_address(email),
              {:ok, role} <- member_role(parsed[:role]),
              {:ok, org} <- find_org(mods, parsed[:org]) do
-          locked_for_owner(mods, org, role, opts, fn ->
+          locked_for_owner(mods, org, role, opts, io, fn ->
             case owner_rule(role, org, mods) do
               :ok -> member_for(email, org, role, parsed, mods, io, opts)
               {:error, reason} -> refuse(io, member_describe(reason))
@@ -242,24 +242,29 @@ defmodule Samen.Identity.AccountCommand do
   # The "no active owner" check and the write are one step under a lock on the organisation (a session advisory lock on
   # one connection, held through the whole command), so two commands that give `owner` to one organisation run one
   # after the other and the second finds the first's owner. `opts[:after_org_lock]` is a TEST-ONLY seam.
-  defp locked_for_owner(mods, org, :owner, opts, fun) do
+  defp locked_for_owner(mods, org, :owner, opts, io, fun) do
     mods.repo.checkout(fn ->
-      Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_lock(hashtextextended($1, 2))", [org.id])
+      # the try form: another command that holds the organisation's lock is told so, never waited for
+      %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
 
-      try do
-        case Keyword.get(opts, :after_org_lock) do
-          hook when is_function(hook, 0) -> hook.()
-          _ -> :ok
+      if got? do
+        try do
+          case Keyword.get(opts, :after_org_lock) do
+            hook when is_function(hook, 0) -> hook.()
+            _ -> :ok
+          end
+
+          fun.()
+        after
+          Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
         end
-
-        fun.()
-      after
-        Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
+      else
+        refuse(io, "another member.add is giving a role to this organisation right now; run this one again in a moment; nothing was changed")
       end
     end)
   end
 
-  defp locked_for_owner(_mods, _org, _role, _opts, fun), do: fun.()
+  defp locked_for_owner(_mods, _org, _role, _opts, _io, fun), do: fun.()
 
   defp member_role(nil), do: {:error, :role_required}
 

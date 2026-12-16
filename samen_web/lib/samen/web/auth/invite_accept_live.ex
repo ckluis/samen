@@ -89,9 +89,8 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         {:ok, assign(socket, join_org: org_name(mount, invitation.org_id))}
 
       {:ok, %{needs_registration?: true, case: kind}} ->
-        # preview/2 is NON-mutating — the needs-registration form render (and the
-        # terminal-error render below) re-derive identically on the connected
-        # re-mount, so only the mutating auto-accept branch needed the guard.
+        # preview/2 is NON-mutating: the password form and the terminal-error render below read the same row on the
+        # dead render and on the connected re-mount, so the page is the same both times. Nothing joins on a GET.
         {:ok, assign(socket, needs_registration?: true, invite_case: kind)}
 
       {:error, reason} ->

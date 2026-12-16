@@ -375,5 +375,43 @@ defmodule Samen.Web.Auth.MemberAddTest do
       made(:credentials, new_cred.id)
       assert [%{role: :owner}] = memberships_of(new_cred.id)
     end
+
+    test "an owner command that finds the organisation's lock held says so in one line and changes nothing" do
+      owner = register!()
+      made(:orgs, owner.org.id)
+      made(:credentials, owner.credential.id)
+
+      org =
+        Op.Org
+        |> Ash.get!(owner.org.id, authorize?: false)
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:slug, "busy-#{System.unique_integer([:positive])}")
+        |> Ash.update!()
+
+      row = Enum.find(memberships_of(owner.credential.id), &(&1.org_id == org.id))
+      row |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false) |> Ash.update!()
+
+      parent = self()
+      hook = fn -> send(parent, {:held, self()}); receive do: (:go -> :ok) end
+      quiet = %{stdin: fn -> nil end, out: fn _ -> :ok end, err: fn _ -> :ok end}
+      first = Task.async(fn -> AccountCommand.member_add([email(), "--org", org.id, "--role", "owner"], mods(), quiet, after_org_lock: hook) end)
+      assert_receive {:held, holder}, 10_000
+
+      {:ok, agent} = Agent.start_link(fn -> [] end)
+      io = %{stdin: fn -> nil end, out: fn _ -> :ok end, err: fn l -> Agent.update(agent, &(&1 ++ [l])) end}
+      address = email()
+      assert 1 = AccountCommand.member_add([address, "--org", org.id, "--role", "owner"], mods(), io)
+      assert [line] = Agent.get(agent, & &1)
+      assert line =~ "another member.add is giving a role to this organisation"
+      assert line =~ "nothing was changed"
+      {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
+      assert [] = Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+
+      send(holder, :go)
+      assert 0 = Task.await(first, 30_000)
+      {:ok, _} = Agent.stop(agent) |> then(fn :ok -> {:ok, :stopped} end)
+      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "DELETE FROM #{tbl(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = $1", [Ecto.UUID.dump!(org.id)])
+      for c <- Op.Credential |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false), do: made(:credentials, c.id)
+    end
   end
 end

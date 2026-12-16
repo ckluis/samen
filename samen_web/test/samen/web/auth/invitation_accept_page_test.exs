@@ -163,6 +163,43 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
     end
   end
 
+  describe "the other pages of the link" do
+    test "the page after a join says so" do
+      html = mount_smoke(InviteAcceptLive, build_mount(:auth), %{"token" => "any", "joined" => "1"})
+      assert html =~ "You're in"
+      assert html =~ "you can sign in now"
+    end
+
+    test "a suspended member who opens the link sees why, on the GET, and the invitation stays pending" do
+      host = register!()
+      guest = confirm!(register!())
+      {inv, raw} = invite!(host, guest.email)
+      {:ok, _} = Invite.accept(mods(), raw)
+
+      {inv2, raw2} = invite!(host, unique_email())
+      {:ok, bidx} = Samen.Auth.BlindIndex.compute(guest.email)
+
+      Op.Invitation
+      |> Ash.get!(inv2.id, authorize?: false)
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
+      |> Ash.update!()
+
+      [membership] =
+        Op.Membership
+        |> Ash.Query.filter(org_id == ^host.org.id and role == :member)
+        |> Ash.read!(authorize?: false)
+
+      membership |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false) |> Ash.update!()
+
+      html = mount_smoke(InviteAcceptLive, build_mount(:auth), %{"token" => raw2})
+      assert html =~ "Your membership of this organisation is suspended"
+      refute html =~ ~s(id="invite-join-form")
+      assert status_of(inv2.id) == "pending"
+      assert status_of(inv.id) == "accepted"
+    end
+  end
+
   describe "an accept of an account whose address was never confirmed" do
     test "disconnects the sockets of that account's sessions, and only those" do
       host = register!()

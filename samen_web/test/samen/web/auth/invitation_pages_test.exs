@@ -31,11 +31,12 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
   end
 
   setup do
-    prev = for k <- [:mail_declared_none, :delivery_provider], do: {k, Application.get_env(:samen_core, k)}
+    prev = for k <- [:mail_declared_none, :delivery_provider, :delivery_env], do: {k, Application.get_env(:samen_core, k)}
     prev_worker = Application.get_env(:samen_core, EmailWorker)
     prev_limits = Application.get_env(:samen_web, Samen.Web.RateLimit)
 
     on_exit(fn ->
+      Application.delete_env(:samen_web, :invitation_pages_test_pid)
       for {k, v} <- prev, do: if(v == nil, do: Application.delete_env(:samen_core, k), else: Application.put_env(:samen_core, k, v))
       if prev_worker, do: Application.put_env(:samen_core, EmailWorker, prev_worker), else: Application.delete_env(:samen_core, EmailWorker)
       if prev_limits, do: Application.put_env(:samen_web, Samen.Web.RateLimit, prev_limits), else: Application.delete_env(:samen_web, Samen.Web.RateLimit)
@@ -167,8 +168,6 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
 
       refute inspect(sent.assigns) =~ token
       refute html(sent) =~ token
-      Application.put_env(:samen_core, :delivery_env, :test)
-      Application.delete_env(:samen_web, :invitation_pages_test_pid)
     end
 
     test "a member's crafted resend sends nothing", ctx do
@@ -276,8 +275,10 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       {:ok, other, raw} = invite_other_for(ctx, ctx.viewer.email)
       assert other.status == "pending"
 
-      # the page offers Join (a GET joins nobody); the Join POST is refused and nothing is reactivated
-      assert mount_smoke(InviteAcceptLive, mount, %{"token" => raw}) =~ ~s(id="invite-join-form")
+      # the page says why on the GET (nothing is changed); the Join POST is refused the same way and nothing is reactivated
+      page = mount_smoke(InviteAcceptLive, mount, %{"token" => raw})
+      assert page =~ "Your membership of this organisation is suspended"
+      refute page =~ ~s(id="invite-join-form")
       conn =
         Plug.Test.conn(:post, "/invite/#{raw}")
         |> Plug.Conn.put_private(:samen_mount, mount_for_post())

@@ -741,6 +741,66 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     end
   end
 
+  describe "a settle that raises, a link that is opened, a case that changed" do
+    test "a settle that raises after the mail went out answers :sent_not_recorded and leaves a row that can be sent again" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      email = unique_email()
+      {:ok, bidx} = BlindIndex.compute(email)
+      hook = fn -> raise "the settle failed" end
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :sent_not_recorded} = Invite.create(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), %{email: email, role: :member})
+        end)
+
+      assert log =~ "RuntimeError"
+      assert_receive {:mail, _message, _config}, 1_000
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      assert row.status == "sending"
+      refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
+
+      assert {:ok, new, _raw} = Invite.resend(mods(), owner_scope(tenant), row.id)
+      assert status_of(new.id) == "pending"
+      assert status_of(row.id) == "revoked"
+    end
+
+    test "a suspended member who opens the link is told so at the preview, and nothing changes" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      person = tenant!()
+      {_inv, raw1} = invite!(tenant, person.email)
+      {:ok, %{membership: membership}} = Invite.accept(mods(), raw1)
+      {inv2, raw2} = invite!(tenant, unique_email())
+      force_email_bidx!(inv2.id, person.email)
+      suspend!(membership)
+
+      assert {:error, :suspended_member} = Invite.preview(mods(), raw2)
+      assert status_of(inv2.id) == "pending"
+      assert [%{status: "suspended"}] = memberships(person.credential.id, tenant.org.id)
+    end
+
+    test "when the case the preview read and the case under the lock disagree, no password is asked for and nothing is written" do
+      tenant = tenant!()
+      person = tenant!()
+      {inv, raw} = invite!(tenant, person.email)
+      assert {:ok, %{case: :confirmed}} = Invite.preview(mods(), raw)
+
+      # the account stops being confirmed between the preview and the lock
+      hook = fn ->
+        Op.Credential
+        |> Ash.get!(person.credential.id, authorize?: false)
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:verified_at, nil)
+        |> Ash.update!()
+      end
+
+      assert {:error, :password_required} = Invite.accept(Map.put(mods(), :after_address_lock, hook), raw)
+      assert status_of(inv.id) == "pending"
+      assert [] = memberships(person.credential.id, tenant.org.id)
+    end
+  end
+
   # ===========================================================================
   # Decision 7: joins are serialized per credential
   # ===========================================================================
@@ -772,6 +832,13 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     end
 
     defp id_column, do: Ash.Resource.Info.attribute(Op.Credential, :id).source |> to_string()
+
+    defp use_adapter_committed, do: Application.put_env(:samen_core, :delivery_env, :test)
+
+    defp row_bidx(id) do
+      [row] = Op.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :email_bidx]) |> Ash.read!(authorize?: false)
+      row.email_bidx
+    end
 
     # Runs `fun` (given a `hold` function that parks it, the claim lock held, until released) in a process of its own and
     # returns once it is parked. The wait is on the message the process sends from inside its transaction, not on time.
@@ -818,6 +885,70 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       send(holder, :go)
       assert {:ok, :added} = Task.await(task, 30_000)
       refute lock_error?(person.credential.id)
+    end
+
+    test "a settle takes the address lock before any row; two resends of one address leave exactly one token live" do
+      tenant = tenant!()
+      use_adapter_committed()
+      {first, _raw} = invite!(tenant, unique_email())
+      scope = owner_scope(tenant)
+      bidx = row_bidx(first.id)
+      key = "#{tenant.org.id}:#{bidx}"
+
+      row_probe = fn id ->
+        sql = "SELECT #{col(Op.Invitation, :id)} FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
+
+        case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+          {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
+          {:ok, _} -> :free
+        end
+      end
+
+      addr_probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 1))", [key]).rows end) end
+
+      {r1, holder} = hold_inside(fn hold -> Invite.resend(Map.put(mods(), :after_settle_lock, hold), scope, first.id) end)
+      # the settle holds the address lock and has locked no row yet: the order is the address, then the rows
+      assert {:ok, [[false]]} = addr_probe.()
+      rows = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+      assert length(rows) == 2
+      assert Enum.all?(rows, &(row_probe.(&1.id) == :free))
+      send(holder, :go)
+      assert {:ok, a, _} = Task.await(r1, 30_000)
+      assert {:ok, [[true]]} = addr_probe.()
+
+      assert {:ok, b, _} = Invite.resend(mods(), scope, a.id)
+      statuses = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      assert Enum.sort(Enum.map(statuses, & &1.status)) == ["pending", "revoked", "revoked"]
+      assert Enum.find(statuses, &(&1.status == "pending")).id == b.id
+    end
+
+    test "a settle holds its row under FOR UPDATE from the read to its write: pending, then revoked by a resend, never an overwrite" do
+      tenant = tenant!()
+      email = unique_email()
+      scope = owner_scope(tenant)
+      {:ok, bidx} = BlindIndex.compute(email)
+
+      probe = fn id ->
+        sql = "SELECT #{col(Op.Invitation, :id)} FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
+
+        case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+          {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
+          {:ok, _} -> :free
+        end
+      end
+
+      {task, holder} = hold_inside(fn hold -> Invite.create(Map.put(mods(), :after_status_read, hold), scope, %{email: email, role: :member}) end)
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      assert row.status == "sending"
+      assert probe.(row.id) == :locked
+      send(holder, :go)
+      assert {:ok, inv, _raw} = Task.await(task, 30_000)
+      assert probe.(row.id) == :free
+      assert status_of(inv.id) == "pending"
+
+      assert {:ok, new, _} = Invite.resend(mods(), scope, inv.id)
+      assert status_of(inv.id) == "revoked"
+      assert status_of(new.id) == "pending"
     end
 
     test "a create holds the organisation-and-address lock from before its check to its commit; free before and after" do

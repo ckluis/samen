@@ -275,9 +275,11 @@ defmodule Samen.Web.Auth.AccountController do
   # -- A5 invitation accept ---------------------------------------------------
 
   @doc """
-  `POST /invite/:token`. Params: `accept[password]` (the new member's password,
-  in the body) plus the invite `:token` in the URL path. Runs the atomic A5
-  accept (`Invite.accept/3` — mints the pre-verified credential + membership).
+  `POST /invite/:token`. Two forms. With `accept[password]` (the password form of an address with no account, or the
+  NEW password of one whose account was never confirmed; in the body, with the invite `:token` in the URL path) it runs
+  the atomic A5 accept (`Invite.accept/3`: the confirmed account and the membership, or the reset path's change and the
+  membership). With no body (the Join button of an account whose address is confirmed) it runs the same accept with no
+  password: it adds the membership and changes nothing else; a token whose case needs a password is `?error=weak_password`.
   Redirects to `/invite/:token` with a status flag: `?joined=1`,
   `?error=weak_password` (also the `:password_required` case — the form is
   re-shown), or `?error=<terminal>` for expired/revoked/already-accepted, or

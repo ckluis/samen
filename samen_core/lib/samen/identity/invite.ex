@@ -46,7 +46,7 @@ defmodule Samen.Identity.Invite do
       (`:auth_token`, `:user_identity`, `:session`) in `mods`; without them the accept is `{:error,
       :identity_mods_missing}` and writes nothing.
 
-  An accept of a suspended member's token is `{:error, :suspended_member}` and nothing changes. The profile written for
+  An accept of a suspended member's token is `{:error, :suspended_member}` and nothing changes; `preview/2` answers the same when the link is opened. A send whose mail went out and could not be recorded is `{:error, :sent_not_recorded}`: the row stays `sending` and can be sent again. The profile written for
   an account that exists lists the registered address (`emails`, through the governed PII write path), so auth mail
   resolves for the person in the new organisation (`Samen.Identity.MailRecipient`).
 
@@ -177,6 +177,7 @@ defmodule Samen.Identity.Invite do
     mods.repo.transaction(fn ->
       # Two creates for one address in one organisation run one after the other: the second sees the first's row.
       lock_invite(mods, org_id, bidx)
+      run_hook(mods, :after_invite_lock)
 
       created =
         mods.invitation
@@ -201,9 +202,11 @@ defmodule Samen.Identity.Invite do
     end
   end
 
+  # The one lock of an address in an organisation: a create takes it before it checks and writes, a settle takes it
+  # before any row (always in this order: this lock, then rows; an accept never takes it).
   defp lock_invite(mods, org_id, bidx) do
     {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
-    run_hook(mods, :after_invite_lock)
+    :ok
   end
 
   # TEST-ONLY seams (like `Confirm.lock_claim/2`'s): `mods[key]`, a zero-arity function, runs at that point.
@@ -292,16 +295,26 @@ defmodule Samen.Identity.Invite do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     result =
-      mods.repo.transaction(fn ->
-        with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
-             :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
-             {:ok, _audit} <-
-               Audit.auth_event(mods.repo, event: "invite_sent", subject_id: invitation.id, actor_id: actor_id(scope)) do
-          :ok
-        else
-          {:error, reason} -> mods.repo.rollback(reason)
-        end
-      end)
+      try do
+        mods.repo.transaction(fn ->
+          lock_invite(mods, org_id, bidx)
+          run_hook(mods, :after_settle_lock)
+
+          with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
+               :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
+               {:ok, _audit} <-
+                 Audit.auth_event(mods.repo, event: "invite_sent", subject_id: invitation.id, actor_id: actor_id(scope)) do
+            :ok
+          else
+            {:error, reason} -> mods.repo.rollback(reason)
+          end
+        end)
+      rescue
+        # a settle that raises is rolled back like one that fails: the mail went out and was not recorded
+        e ->
+          Logger.error("[Invite] settle of invitation_id=#{invitation.id} RAISED: #{inspect(e.__struct__)}")
+          {:error, :raised}
+      end
 
     case result do
       {:ok, :ok} ->
@@ -348,6 +361,8 @@ defmodule Samen.Identity.Invite do
     |> Ash.read!(authorize?: false)
     |> case do
       [row] ->
+        run_hook(mods, :after_status_read)
+
         changeset =
           Enum.reduce(Map.put(extra, :status, to), Ash.Changeset.for_update(row, :update, %{}, authorize?: false), fn {k, v}, cs ->
             Ash.Changeset.force_change_attribute(cs, k, v)
@@ -367,6 +382,7 @@ defmodule Samen.Identity.Invite do
     older =
       mods.invitation
       |> Ash.Query.filter(org_id == ^org_id and email_bidx == ^bidx and status in ^@resendable and id != ^new_id)
+      |> Ash.Query.sort(id: :asc)
       |> Ash.Query.ensure_selected([:id, :status])
       # authz-scope: the inviter's own organisation (the create policy has passed), keyed on the address blind index
       |> Ash.read!(authorize?: false)
@@ -432,7 +448,7 @@ defmodule Samen.Identity.Invite do
   """
   @spec preview(mods(), String.t()) ::
           {:ok, %{invitation: term(), needs_registration?: boolean(), case: :new | :confirmed | :unconfirmed}}
-          | {:error, :expired | :revoked | :already_accepted | :invalid_token}
+          | {:error, :expired | :revoked | :already_accepted | :invalid_token | :suspended_member}
   def preview(%{} = mods, raw_token) when is_binary(raw_token) do
     digest = TokenMint.digest(raw_token)
     now = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -440,8 +456,12 @@ defmodule Samen.Identity.Invite do
     case find_by_digest(mods.invitation, digest) do
       [%{status: "pending", expires_at: expires_at} = invitation] ->
         if expires_at && DateTime.compare(expires_at, now) == :gt do
-          kind = credential_case(find_credential(mods, invitation.email_bidx))
-          {:ok, %{invitation: invitation, needs_registration?: kind != :confirmed, case: kind}}
+          credentials = find_credential(mods, invitation.email_bidx)
+
+          # a suspended member sees it when the link is opened (nothing changes; the accept refuses the same way)
+          if suspended_credential?(mods, credentials, invitation.org_id),
+            do: {:error, :suspended_member},
+            else: preview_case(invitation, credentials)
         else
           {:error, :expired}
         end
@@ -459,6 +479,14 @@ defmodule Samen.Identity.Invite do
         {:error, :invalid_token}
     end
   end
+
+  defp preview_case(invitation, credentials) do
+    kind = credential_case(credentials)
+    {:ok, %{invitation: invitation, needs_registration?: kind != :confirmed, case: kind}}
+  end
+
+  defp suspended_credential?(mods, [%{id: credential_id}], org_id), do: user_state(mods, credential_id, org_id) == :suspended
+  defp suspended_credential?(_mods, _none, _org_id), do: false
 
   defp credential_case([]), do: :new
   defp credential_case([%{verified_at: nil}]), do: :unconfirmed
@@ -653,6 +681,10 @@ defmodule Samen.Identity.Invite do
         end
     end
   end
+
+  # The case the preview read and the case under the lock disagree (an account that was confirmed a moment ago is not):
+  # no password was asked for, so nothing is written.
+  defp join_existing(_mods, _invitation, %{verified_at: nil}, nil), do: {:error, :password_required}
 
   defp join_existing(mods, invitation, %{verified_at: nil} = credential, password) do
     # An address nobody proved: the person who holds the token proves it through the reset path's own change.

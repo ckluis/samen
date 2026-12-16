@@ -540,9 +540,4 @@ defmodule Samen.Web.Auth.InvitationTest do
       refute match?(%Ash.NotLoaded{}, message.org_id)
     end
   end
-
-  # ===========================================================================
-  # 7. T126 — InviteAcceptLive auto-accept: the connected-mount double-consume
-  #    REGRESSION (P0, T113-caused; same root cause as ConfirmLive).
-  # ===========================================================================
 end

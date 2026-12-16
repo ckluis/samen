@@ -90,7 +90,7 @@ defmodule Samen.Web.Settings.Invitations do
   @doc """
   The one message the inviter sees for each cause of an invitation that was not sent: no mail service declared, none
   configured, the provider refused, the rate limit, the address already a member, a suspended member, the address
-  already invited. `nil` for any other reason (the caller keeps its own copy: a role refusal, an outage).
+  already invited, and a send whose mail went out and could not be recorded (`:sent_not_recorded`). `nil` for any other reason (the caller keeps its own copy: a role refusal, an outage).
   """
   @spec cause_message(term()) :: String.t() | nil
   def cause_message(:mail_declared_none),
