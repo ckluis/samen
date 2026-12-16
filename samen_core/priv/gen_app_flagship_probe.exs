@@ -2580,7 +2580,7 @@ try do
 
   rel_all = [new_pw, demo_pw, op_pw, ac_pw, "an operator stdin password", "a second stdin password" | rel_secrets]
 
-  if sc1 != 0 or so1 =~ "an operator stdin password" or rel_pw.(so1) != [] or sd1 != 0 or sp1 =~ "a second stdin password" or rel_pw.(sp1) != [] do
+  if sc1 != 0 or so1 =~ "an operator stdin password" or rel_pw.(so1) != ["the one read from standard input"] or sd1 != 0 or sp1 =~ "a second stdin password" or rel_pw.(sp1) != ["the one read from standard input"] do
     show.(so1 <> sp1, rel_all)
     halt.(1, "FAIL (release): operator_create or account_password with --password-stdin did not behave as declared (exits #{sc1}, #{sd1}).")
   end
