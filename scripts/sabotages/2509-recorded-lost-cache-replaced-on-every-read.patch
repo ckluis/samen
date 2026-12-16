@@ -1,0 +1,19 @@
+# SABOTAGE: the cache array is made and put again on every access
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the cache is mutated in place
+diff --git a/samen_core/lib/samen/kms/recorded_lost.ex b/samen_core/lib/samen/kms/recorded_lost.ex
+index bf95c390..d27fe9ca 100644
+--- a/samen_core/lib/samen/kms/recorded_lost.ex
++++ b/samen_core/lib/samen/kms/recorded_lost.ex
+@@ -168,7 +168,7 @@ defmodule Samen.Kms.RecordedLost do
+   defp cell(repo) do
+     key = {__MODULE__, repo}
+ 
+-    case :persistent_term.get(key, nil) do
++    case :persistent_term.get(key, nil) && nil do
+       nil ->
+         cell = :atomics.new(@slots, signed: true)
+         :persistent_term.put(key, cell)

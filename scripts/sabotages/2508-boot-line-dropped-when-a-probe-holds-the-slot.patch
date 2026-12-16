@@ -1,0 +1,19 @@
+# SABOTAGE: the start-up line is not written by a refresh that finishes after the boot asked for it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the start-up line is written by the refresh a probe started
+diff --git a/samen_core/lib/samen/kms/recorded_lost.ex b/samen_core/lib/samen/kms/recorded_lost.ex
+index bf95c390..58a31eff 100644
+--- a/samen_core/lib/samen/kms/recorded_lost.ex
++++ b/samen_core/lib/samen/kms/recorded_lost.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Kms.RecordedLost do
+     :atomics.put(cell, 2, if(value == :failed, do: -1, else: elem(value, 1)))
+     :atomics.put(cell, 1, System.monotonic_time(:millisecond))
+     :atomics.put(cell, 3, 1)
+-    maybe_log(cell, value)
++    if value == :never, do: maybe_log(cell, value)
+     value
+   end
+ 

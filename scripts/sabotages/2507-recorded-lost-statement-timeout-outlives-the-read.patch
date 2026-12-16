@@ -1,0 +1,18 @@
+# SABOTAGE: the statement timeout stays on the session after the read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the statement timeout is applied by the server and does not outlive the read
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index c71854ef..a9ad4bb2 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -103,7 +103,6 @@ defmodule Samen.Vault do
+             count = repo.one(query)
+             # the limit ends with this read: under a caller's open transaction (a sandboxed test) it would otherwise
+             # outlive the call, since `SET LOCAL` lasts until the OUTER transaction ends
+-            repo.query!("SET LOCAL statement_timeout = DEFAULT")
+             count
+           end)
+ 

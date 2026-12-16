@@ -1,0 +1,19 @@
+# SABOTAGE: the store's presence is asked with the real environment, not the reader given
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: the presence of the store is asked with the environment reader
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index af22dea0..479133bc 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Kms.Reconcile do
+   defp store_there(adapter, opts) do
+     cond do
+       not (is_atom(adapter) and Code.ensure_loaded?(adapter)) -> :ok
+-      function_exported?(adapter, :store_present?, 1) -> present(adapter.store_present?(Keyword.get(opts, :env_reader, &Mix.env/0)))
++      function_exported?(adapter, :store_present?, 1) -> present(adapter.store_present?(&Mix.env/0))
+       function_exported?(adapter, :store_present?, 0) -> present(adapter.store_present?())
+       true -> :ok
+     end
