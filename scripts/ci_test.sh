@@ -2325,6 +2325,42 @@ for step, items, was_per, was_min in (("sabotage_corpus", count("sabotages"), 90
 print("fit bad=%d" % bad)
 PY
   has "$T/to.fit" '^fit bad=0$' "TIMEOUT: the planned nightly slices (corpus, watch-list) take at most half their timeout at the measured per-item cost"
+  # FIT, per slice: the corpus slices are balanced by the per-kind rate that prices sabotage_changed, so EVERY slice's planned cost
+  # (the sum over ITS patches of their kind's rate in scripts/sabotages/rates.tsv, the step's shard_each_s for a kind with no row) is at
+  # most half its limit, not only the mean (items / slices). Nightly run 49562237801, balanced by count: `ci (sabotage_corpus_10)` 63.1 min
+  # of 70 (the driver-guard patches: 60 x 66 s planned = 66 min > 35), `ci (sabotage_corpus_28)` 8.5 min. The partition is the driver's own
+  # (`balanced_chunks` with the step's cost), and a manifest whose corpus step has no `shard_item_kind` falls back to count and fails here.
+  ( cd "$ROOT" && bash scripts/sabotage.sh --list ) > "$T/to.corpus.list" 2>&1
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$T/to.full" "$T/to.corpus.list" "$ROOT/scripts/sabotages/rates.tsv" > "$T/to.slices" 2>&1 <<'PY'
+import importlib.util, json, re, sys
+spec = importlib.util.spec_from_file_location("ci_driver", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+jobs = {j["name"]: j for j in json.load(open(sys.argv[2]))["jobs"]}
+text = open(sys.argv[3]).read()
+rates = m.load_rates(sys.argv[4]) if False else {}
+for line in open(sys.argv[4]):
+    c = line.rstrip("\n").split("\t")
+    if len(c) == 3 and not line.startswith("#"):
+        rates[c[0]] = float(c[1])
+step = [s for s in m.Manifest(m.MANIFEST).steps if s.id == "sabotage_corpus"][0]
+kind_of = dict(re.findall(r"^  (\d+-\S+\.patch)\s.* kind=(\S+)\s*$", text, re.M))
+nums = sorted((int(re.match(r"(\d+)-", it).group(1)), it) for it in kind_of)
+price = lambda it: rates.get(kind_of[it], step.shard_each)
+cost = price if step.shard_item_kind else None   # what the step's own manifest says the driver balances by
+chunks = m.balanced_chunks(nums, step.actions_slices, cost)
+chunks += [[]] * (step.actions_slices - len(chunks))
+bad = 0
+total = sum(price(it) for _k, it in nums)
+for i, ch in enumerate(chunks, 1):
+    planned = sum(price(it) for _k, it in ch)
+    limit = jobs["sabotage_corpus_%02d" % i]["timeout_min"]
+    ok = planned <= limit * 60 / 2.0
+    bad += 0 if ok else 1
+    print("%s sabotage_corpus_%02d: %d patches, planned %.1f min vs limit %d min (half = %.1f)" % ("OK  " if ok else "FAIL", i, len(ch), planned / 60.0, limit, limit / 2.0))
+print("items=%d planned_total=%.1f min mean=%.1f min" % (len(nums), total / 60.0, total / 60.0 / step.actions_slices))
+print("slices bad=%d" % bad)
+PY
+  has "$T/to.slices" '^slices bad=0$' "TIMEOUT: EVERY nightly corpus slice's planned cost (per-kind rates) is at most half its limit"
+  grep -q '^slices bad=0$' "$T/to.slices" || grep -E '^(FAIL|items)' "$T/to.slices" | head -8 | sed 's/^/      | /'
   # the workflows use it; the flat limits are gone from the ci jobs
   has "$W/pr.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: pr.yml's ci job reads matrix.timeout_min"
   has "$W/nightly.yml" 'timeout-minutes: \$\{\{ matrix\.timeout_min \}\}' "TIMEOUT: nightly.yml's ci job reads matrix.timeout_min"
@@ -2453,6 +2489,113 @@ case_MUTRATE() {
   # the committed table itself is lint-clean and its slow row is the measured one
   has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	49	PR #177' "MUTRATE: the committed table carries the vault.ex measurement"
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
+}
+
+# SABRATE: `sabotage_changed` on Actions is sized per KIND of patch (scripts/sabotages/rates.tsv, key <APP>:<TEST_FILES>) and, past
+# actions_slice_max_s of work, runs as the selection's own slices `--slice i/k` (the mechanism of MUTRATE; PR #226's single job
+# replayed 85 driver-guard patches at 66 s = 93.5 min and was cancelled at its limit with nothing failed). The fixture takes
+# the REAL step's rate keys out of ci/steps.conf, so a manifest without them fails here, and the REAL lister's output shape.
+case_SABRATE() {
+  local keys
+  keys="$(python3 -I - "$ROOT/ci/steps.conf" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+m = re.search(r"^\[step sabotage_changed\]\n(.*?)(?=^\[step )", text, re.M | re.S)
+sec = m.group(1) if m else ""
+for k in ("shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_each_s", "shard_total", "shard_kind"):
+    mm = re.search(r"^%s = (.*)$" % k, sec, re.M)
+    print("%s=%s" % (k, mm.group(1) if mm else ""))
+PY
+)"
+  local rates item maxs each total kind
+  rates="$(sed -n 's/^shard_rates=//p' <<<"$keys")"; item="$(sed -n 's/^shard_rate_item=//p' <<<"$keys")"; maxs="$(sed -n 's/^actions_slice_max_s=//p' <<<"$keys")"
+  each="$(sed -n 's/^shard_each_s=//p' <<<"$keys")"; total="$(sed -n 's/^shard_total=//p' <<<"$keys")"; kind="$(sed -n 's/^shard_kind=//p' <<<"$keys")"
+  [[ -n "$rates" && -n "$item" && -n "$maxs" ]] && ok || { bad "SABRATE: sabotage_changed declares shard_rates, shard_rate_item and actions_slice_max_s (got [$rates] [$item] [$maxs])"; return; }
+  eq "$rates" "scripts/sabotages/rates.tsv" "SABRATE: sabotage_changed is priced from scripts/sabotages/rates.tsv"
+  # the real lister prints the per-kind counts, in the shape the real shard_rate_item reads, and they add up to its own total
+  ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-510 --list ) > "$T/sr.list" 2>&1
+  python3 -I - "$T/sr.list" "$item" "$total" > "$T/sr.shape" 2>&1 <<'PY'
+import re, sys
+text, item, total = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3]
+per = [(m.group(1), int(m.group(2))) for m in re.finditer(item, text, re.M)]
+tot = [int(m.group(1)) for m in re.finditer(total, text, re.M)]
+print("kinds=%d sum=%d total=%s" % (len(per), sum(c for _p, c in per), tot))
+print("OK" if per and len(tot) == 1 and sum(c for _p, c in per) == tot[0] else "BAD")
+PY
+  has "$T/sr.shape" '^OK$' "SABRATE: the real sabotage.sh --list prints per-kind counts that shard_rate_item reads and that sum to its total"
+  [[ -s "$T/sr.shape" ]] && grep -q '^BAD$' "$T/sr.shape" && sed 's/^/      | /' "$T/sr.list" | tail -12
+
+  mkrepo sabrate
+  { echo "$APPS"; step sab core/ 'actions_job=alpha' \
+      'shard_list = n=0; g=${CI_TEST_G:-85}; o=${CI_TEST_O:-0}; i=0; while [ $i -lt $g ]; do n=$((n+1)); printf "  %d-guard.patch  app=samen_core\n" $((500+n)); i=$((i+1)); done; i=0; while [ $i -lt $o ]; do n=$((n+1)); printf "  %d-other.patch  app=samen_core\n" $((500+n)); i=$((i+1)); done; echo; [ $g -gt 0 ] && printf "  samen_core:test/meta/ci_driver_guard_test.exs %d patches\n" $g; [ $o -gt 0 ] && printf "  samen_core:test/other_test.exs %d patches\n" $o; printf "SABOTAGE SELECTION: %d of 999 patches selected (dry-run)\n" $((n+${CI_TEST_X:-0}))' \
+      "shard_kind = $kind" "shard_total = $total" "shard_each_s = $each" 'shard_item = ^  ([0-9]+-\S+\.patch)\s' \
+      "shard_rates = $rates" "shard_rate_item = $item" "actions_slice_max_s = $maxs"; } > "$SAMEN_CI_MANIFEST"
+  mkdir -p "$SAMEN_CI_REPO/ci" "$SAMEN_CI_REPO/scripts/sabotages"; cp "$SAMEN_CI_MANIFEST" "$SAMEN_CI_REPO/ci/steps.conf"
+  cp "$ROOT/scripts/sabotages/rates.tsv" "$SAMEN_CI_REPO/scripts/sabotages/rates.tsv"
+  export SAMEN_CI_MANIFEST="$SAMEN_CI_REPO/ci/steps.conf"
+  printf 'alpha\t0.9\t15\t16\n' > "$SAMEN_CI_REPO/ci/actions_timeouts.tsv"
+  # PR #226: 85 driver-guard patches -> k >= 2 slice jobs, each planned at no more than HALF its limit (the TIMEOUT case's rule)
+  CI_TEST_G=85 drive "$T/sr1" actions plan pr --json --selection
+  eq "$RC" 0 "SABRATE: the 85-guard-patch selection plans"
+  python3 -I - "$T/sr1" "$maxs" > "$T/sr1.fit" 2>&1 <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); jobs = d["jobs"]
+k = len(jobs)
+est = 85 * 66.0
+share = est / k
+ok = k >= 2 and all(j["slice"] == "%d/%d" % (i, k) for i, j in enumerate(jobs, 1)) and all(share <= j["timeout_min"] * 60 / 2.0 for j in jobs) \
+    and all(j["timeout_min"] <= 60 for j in jobs)
+print("jobs=%d share=%.0fs limits=%s" % (k, share, [j["timeout_min"] for j in jobs]))
+print("OK" if ok else "BAD")
+PY
+  has "$T/sr1.fit" '^OK$' "SABRATE: 85 guard patches plan k >= 2 slices, each planned at <= half its (<= 60 min) limit"
+  [[ "$(sed -n 2p "$T/sr1.fit")" == OK ]] || sed 's/^/      | /' "$T/sr1.fit"
+  eq "$(jsonget "$T/sr1" '[j["name"] for j in d["jobs"]][0]')" "sab_01" "SABRATE: ... named <step>_01..k"
+  # the slices PARTITION the selection (the driver's own balanced_chunks, the nightly slices' code path): disjoint, complete, k of them
+  local k; k="$(jsonget "$T/sr1" 'len(d["jobs"])')"
+  python3 -I - "$ROOT/scripts/ci_driver.py" "$k" > "$T/sr1.part" 2>&1 <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ci_driver", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+k = int(sys.argv[2]); nums = [(500 + i, "%d-guard.patch" % (500 + i)) for i in range(1, 86)]
+chunks = m.balanced_chunks(nums, k)
+flat = [it for c in chunks for _n, it in c]
+print("OK" if len(chunks) == k and sorted(flat) == sorted(it for _n, it in nums) and len(set(flat)) == 85 else "BAD %d chunks" % len(chunks))
+# by COST: 20 slow patches (66 s) among 100 fast (24 s) in number order: contiguous, complete, and no run over the bound the count split breaks
+mixed = [(i, "%d-%s.patch" % (i, "slow" if 40 <= i < 60 else "fast")) for i in range(1, 121)]
+price = lambda it: 66.0 if "slow" in it else 24.0
+byc = m.balanced_chunks(mixed, 6, price); byn = m.balanced_chunks(mixed, 6)
+flat2 = [it for c in byc for _n, it in c]
+worst = lambda cs: max(sum(price(it) for _n, it in c) for c in cs)
+print("OK" if flat2 == [it for _n, it in mixed] and len(byc) <= 6 and worst(byc) < worst(byn) and worst(byc) <= (20 * 66 + 100 * 24) / 6.0 + 66 else "BAD cost %.0f vs count %.0f" % (worst(byc), worst(byn)))
+PY
+  has "$T/sr1.part" '^OK$' "SABRATE: ... and the k slices' items partition the 85 selected patches (each exactly once)"
+  [[ "$(grep -c '^OK$' "$T/sr1.part")" == 2 ]] && ok || bad "SABRATE: balanced_chunks by cost: contiguous, complete, and a smaller worst slice than the count split ($(tail -2 "$T/sr1.part" | tr '\n' ' '))"
+  # nine ordinary patches (no row: the flat rate) stay ONE job at the history floor
+  CI_TEST_G=0 CI_TEST_O=9 drive "$T/sr2" actions plan pr --json --selection
+  eq "$(jsonget "$T/sr2" '[(j["name"], j["slice"]) for j in d["jobs"]]')" "[('alpha', '')]" "SABRATE: nine ordinary patches plan ONE job, no slices"
+  # a mixed selection is priced per kind: 20 guard x 66 + 20 other x flat rate stays under one job's ceiling
+  CI_TEST_G=20 CI_TEST_O=20 drive "$T/sr3" actions plan pr --json --selection
+  has "$T/sr3" "est $((20 * 66 + 20 * each))s by rate" "SABRATE: a mixed selection sums per kind (20 x 66 + 20 x the flat $each s)"
+  # a listing whose kinds do not add up to the total refuses the plan (never a job sized from a partial listing)
+  CI_TEST_G=20 CI_TEST_X=3 drive "$T/sr4" actions plan pr --json --selection
+  eq "$RC" 2 "SABRATE: per-kind counts that do not sum to the selected total REFUSE the plan"
+  has "$T/sr4" 'partial listing' "SABRATE: ... saying why"
+  # the committed table is lint-clean, and a row naming a test file that no longer exists FAILS the lint (never silently ignored)
+  local L="$T/sr.lint"; rm -rf "$L"; mkdir -p "$L/scripts/sabotages" "$L/samen_core/test/meta"; cp "$ROOT/scripts/sabotage_lint.sh" "$L/scripts/"
+  printf '# SABOTAGE: x\n# APP: samen_core\n# TEST_FILES: test/meta/a_test.exs\n# MUST_FAIL: x\n' > "$L/scripts/sabotages/1-x.patch"; : > "$L/samen_core/test/meta/a_test.exs"
+  printf 'samen_core:test/meta/a_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr5a" 2>&1; eq "$?" 0 "SABRATE: positive control — the lint passes a rate row whose test file exists"
+  printf 'samen_core:test/meta/gone_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr5b" 2>&1; eq "$?" 1 "SABRATE: a rate row for a test file that does not exist FAILS the lint"
+  has "$T/sr5b" 'rates.tsv:1 — samen_core/test/meta/gone_test.exs does not exist' "SABRATE: ... naming the row"
+  # the headers are read in ONE pass (a process per header per patch cost 18 s over the corpus and put TIMEOUT past the guard test's 60 s):
+  # the one-pass lint still names a patch missing a header, and the one-pass listing prints every patch with its APP and kind
+  printf '# SABOTAGE: y\n# APP: samen_core\n# MUST_FAIL: x\n' > "$L/scripts/sabotages/2-y.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr6a" 2>&1; eq "$?" 1 "SABRATE: a patch missing TEST_FILES FAILS the one-pass lint"
+  has "$T/sr6a" '2-y.patch — missing header\(s\): TEST_FILES$' "SABRATE: ... naming the patch and the header"
+  hasnt "$T/sr6a" '1-x.patch' "SABRATE: ... and not the patch that has all three"
+  ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
+  has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
 
 case_MUTOVH() {
@@ -2732,6 +2875,21 @@ SH
   has "$T/esc.d" 'was: HEAD=' "ESCAPE: ... naming the HEAD that changed"
   has "$T/esc.d" '^finish_rc=1$' "ESCAPE: ... and the run fails"
   git -C "$O" reset -q --hard "$(git -C "$O" rev-parse HEAD~1)"   # undo the deliberate escape in the throwaway
+  hasnt "$T/esc.d" 'only origin/main moved' "ESCAPE: a moved HEAD is not blamed on a fetch"
+  # (d2) the usual cause: ONLY origin/main moved (a `git fetch` elsewhere). It still FAILS, and the message names the cause.
+  cat > "$T/esc.d2.sh" <<SH
+set -u
+source '$O/scripts/fixture_guard.sh'
+T="\$(fixture_mktemp esc_d2)" || exit 1; fixture_arm "\$T" '$O' ci_test
+command git -C '$O' update-ref refs/remotes/origin/main "\$(command git -C '$O' commit-tree 'HEAD^{tree}' -p HEAD -m fetched)"
+fixture_finish; echo "finish_rc=\$?"
+rm -rf "\$T"
+SH
+  ( cd "$O" && TMPDIR="$TMP_OK" bash "$T/esc.d2.sh" > "$T/esc.d2" 2>&1 )
+  has "$T/esc.d2" 'ci_test: SELF-TEST ESCAPED INTO THE REAL REPO' "ESCAPE: a moved origin/main is still reported as an escape"
+  has "$T/esc.d2" '^finish_rc=1$' "ESCAPE: ... and still FAILS the run (the guard is not weakened)"
+  has "$T/esc.d2" 'a `git fetch` in this repository or another worktree of it moved origin/main during the self-test; rerun' "ESCAPE: ... and names the usual cause in one extra line"
+  command git -C "$O" update-ref refs/remotes/origin/main "$(command git -C "$O" rev-parse HEAD)"
   # a developer's own pre-existing dirty tree is not an escape
   echo wip >> "$O/samen_core/mix.exs"; echo new > "$O/samen_core/untracked.txt"
   cat > "$T/esc.e.sh" <<SH
@@ -3203,7 +3361,28 @@ case_SEAMGUARD() {
   eq "$(runs_of 'start m=unset')" 1 "SEAMGUARD: ... and the step ran once, with the marker stripped from its environment"
 }
 
-ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD)
+# JAUTO: a checkout with SAMEN_TEST_DB_SUFFIX set (one of several parallel checkouts on one Postgres) runs -j 2 when the caller
+# gave no -j, and says so in one line; an explicit -j wins; no suffix (or an empty one) keeps the default cores/2.
+case_JAUTO() {
+  mkrepo jauto
+  { echo "$APPS"; step s_core "core/" "always = 1"; } > "$SAMEN_CI_MANIFEST"
+  local want_default=$(( $(python3 -c 'import os; print(os.cpu_count() or 2)') / 2 )); (( want_default < 1 )) && want_default=1
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache > "$T/o1" 2>&1
+  has "$T/o1" '· -j 2$' "JAUTO: a suffix and no -j runs -j 2"
+  has "$T/o1" '^CI\(pr\): -j 2 chosen because SAMEN_TEST_DB_SUFFIX=_lane9 marks this as one of several parallel checkouts' "JAUTO: ... and says why in one line"
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache -j 5 > "$T/o2" 2>&1
+  has "$T/o2" '· -j 5$' "JAUTO: an explicit -j 5 wins over the suffix rule"
+  hasnt "$T/o2" 'chosen because SAMEN_TEST_DB_SUFFIX' "JAUTO: ... and the rule says nothing"
+  env SAMEN_TEST_DB_SUFFIX=_lane9 "$CI" pr --no-cache --jobs 1 > "$T/o3" 2>&1
+  has "$T/o3" '· -j 1$' "JAUTO: an explicit --jobs 1 wins too"
+  env -u SAMEN_TEST_DB_SUFFIX "$CI" pr --no-cache > "$T/o4" 2>&1
+  has "$T/o4" "· -j $want_default\$" "JAUTO: no suffix keeps today's default (cores/2 = $want_default)"
+  hasnt "$T/o4" 'chosen because SAMEN_TEST_DB_SUFFIX' "JAUTO: ... with no such line"
+  env SAMEN_TEST_DB_SUFFIX= "$CI" pr --no-cache > "$T/o5" 2>&1
+  has "$T/o5" "· -j $want_default\$" "JAUTO: an EMPTY suffix is no suffix"
+}
+
+ALL=(C1 C2 C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C8 SABNEW LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK COSTW TIMEOUT SELTMO MUTRATE SABRATE MUTOVH GENDEPS ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL KILLWAIT SEAMGUARD JAUTO)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

@@ -24,27 +24,23 @@ meta() { # meta <patch> <key> -> values, one per line
   sed -n "s/^# $2: //p" "$1"
 }
 
-bad=0
+# ONE awk pass over every patch (a process per header per patch, 2,187 patches, was 18 s of the 60 s a guard test may take)
 total=0
-
-for patch in "$SABOTAGE_DIR"/*.patch; do
-  total=$((total + 1))
-  name="$(basename "$patch")"
-
-  app="$(meta "$patch" APP)"
-  test_files="$(meta "$patch" TEST_FILES)"
-  must_fail="$(meta "$patch" MUST_FAIL)"
-
-  missing=""
-  [[ -n "$app" ]] || missing="$missing APP"
-  [[ -n "$test_files" ]] || missing="$missing TEST_FILES"
-  [[ -n "$must_fail" ]] || missing="$missing MUST_FAIL"
-
-  if [[ -n "$missing" ]]; then
-    echo "SABOTAGE LINT: $name — missing header(s):$missing"
-    bad=$((bad + 1))
-  fi
-done
+for patch in "$SABOTAGE_DIR"/*.patch; do [[ -e "$patch" ]] && total=$((total + 1)); done
+lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C sort -z | xargs -0 awk '
+  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = 0 }
+  /^# APP: ./ { app = 1 }
+  /^# TEST_FILES: ./ { tf = 1 }
+  /^# MUST_FAIL: ./ { mf = 1 }
+  function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"
+    if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m }
+  END { if (name != "") report() }
+')"
+bad=0
+if [[ -n "$lint_out" ]]; then
+  printf '%s\n' "$lint_out"
+  bad=$(printf '%s\n' "$lint_out" | wc -l | tr -d ' ')
+fi
 
 # The ledger: `patch<TAB>required substring<TAB>reason`; `#` comments and blank lines are skipped.
 LEDGER="$SABOTAGE_DIR/BUILD_REFUSED.tsv"
@@ -65,6 +61,26 @@ if [[ -f "$LEDGER" ]]; then
   fi
 fi
 
+# The Actions rate table (scripts/sabotages/rates.tsv: `<APP>:<TEST_FILES, comma-joined> <TAB> seconds <TAB> source`): a row whose
+# test file no longer exists is a stale rate that the plan's lookup would silently ignore.
+RATES="$SABOTAGE_DIR/rates.tsv"
+rates_bad=0
+if [[ -f "$RATES" ]]; then
+  rates_errs="$(awk -F'\t' -v root="$REPO_ROOT" '
+    /^[[:space:]]*$/ || /^#/ { next }
+    NF != 3 { printf "SABOTAGE LINT: rates.tsv:%d — want exactly 3 tab-separated columns (kind, seconds, source)\n", NR; next }
+    { n = split($1, k, ":"); if (n != 2 || k[1] == "" || k[2] == "") { printf "SABOTAGE LINT: rates.tsv:%d — the kind must be <APP>:<test files>: \047%s\047\n", NR, $1; next }
+      m = split(k[2], f, ",")
+      for (i = 1; i <= m; i++) if (system("test -f \"" root "/" k[1] "/" f[i] "\"") != 0) printf "SABOTAGE LINT: rates.tsv:%d — %s/%s does not exist\n", NR, k[1], f[i] }
+    ($1 in seen) { printf "SABOTAGE LINT: rates.tsv:%d — %s is listed twice\n", NR, $1 }
+    { seen[$1] = 1 }
+  ' "$RATES")"
+  if [[ -n "$rates_errs" ]]; then
+    printf '%s\n' "$rates_errs"
+    rates_bad=$(printf '%s\n' "$rates_errs" | wc -l | tr -d ' ')
+  fi
+fi
+
 if [[ $total -eq 0 ]]; then
   echo "SABOTAGE LINT: FAILED — no patches found in $SABOTAGE_DIR"
   exit 1
@@ -79,6 +95,12 @@ fi
 if [[ $ledger_bad -gt 0 ]]; then
   echo ""
   echo "SABOTAGE LINT: FAILED — $ledger_bad invalid BUILD_REFUSED.tsv problem(s) above"
+  exit 1
+fi
+
+if [[ $rates_bad -gt 0 ]]; then
+  echo ""
+  echo "SABOTAGE LINT: FAILED — $rates_bad invalid rates.tsv problem(s) above"
   exit 1
 fi
 
