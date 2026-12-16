@@ -156,10 +156,16 @@ the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `
     bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
     bin/acme eval 'Acme.Release.account_create(["grace@example.com", "--org", "Acme"])'
 
+A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use):
+
+    bin/acme eval 'Acme.Release.account_password(["grace@example.com"])'
+    bin/acme eval 'Acme.Release.demo_account([])'
+
 Each prints a generated password once to standard output; sign in at `/login` with the address and that password. Run again,
 a command for an address that already has an account answers that it exists and changes nothing. With `SAMEN_KMS_KEY_DIR`
-unset a command exits non-zero, names the variable and writes nothing. `account_password`, `demo_account` and `operator_create`
-take the arguments of their mix tasks (`mix acme.account.password`, `.demo.account`, `.operator.create`), as a list.
+unset a command exits non-zero, names the variable and writes nothing. Each function takes the arguments of its mix task
+(`mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
+names the `bin/acme eval` form there.
 
 ## Verify fail-closed (before you trust the deploy)
 

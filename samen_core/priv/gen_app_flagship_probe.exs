@@ -2493,13 +2493,43 @@ try do
   {op_pw, ac_pw} = :persistent_term.get({:flagship_probe, :rel_pws})
   :persistent_term.erase({:flagship_probe, :rel_pws})
 
+  # the other two commands, from the same binary: a new password for the account made above, and the demo account
+  {p1, f1} = rel_eval.(rel_cmd.("account_password", ["rel-made@example.test"]), [])
+  {p2, f2} = rel_eval.(rel_cmd.("account_password", ["rel-nobody@example.test"]), [])
+  {m1, g1} = rel_eval.(rel_cmd.("demo_account", []), [])
+  {m2, g2} = rel_eval.(rel_cmd.("demo_account", []), [])
+
+  new_pw =
+    case rel_pw.(p1) do
+      [pw] when f1 == 0 and byte_size(pw) >= 20 -> pw
+      _ -> show.(p1, rel_secrets); halt.(1, "FAIL (release): `Release.account_password` did not print one generated password (exit #{f1}).")
+    end
+
+  demo_pw =
+    case rel_pw.(m1) do
+      [pw] when g1 == 0 and byte_size(pw) >= 20 -> pw
+      _ -> show.(m1, rel_secrets); halt.(1, "FAIL (release): `Release.demo_account` did not print one generated password (exit #{g1}).")
+    end
+
+  rel_all = [new_pw, demo_pw, op_pw, ac_pw | rel_secrets]
+
+  if f2 != 1 or not (p2 =~ "no account has that address") or rel_pw.(p2) != [] or g2 != 0 or not (m1 =~ "before real use") or
+       not (m2 =~ "exists") or rel_pw.(m2) != [] do
+    show.(p2 <> m1 <> m2, rel_all)
+    halt.(1, "FAIL (release): account_password for an unknown address or demo_account did not behave as declared (exits #{f2}, #{g2}).")
+  end
+
+  IO.puts("FLAGSHIP: release — account_password prints a new password (an unknown address exits 1); demo_account prints one and says so in production, a second run says it exists")
+
   rel_signin = """
   Samen.Identity.AccountBoot.start!(:#{rel_app}, #{rel_mod}.Repo)
   mods = %{credential: #{rel_mod}.Operator.Credential}
 
   for {e, p, want} <- [
         {"rel-operator@example.test", System.fetch_env!("PW_OP"), true},
-        {"rel-made@example.test", System.fetch_env!("PW_AC"), true},
+        {"rel-made@example.test", System.fetch_env!("PW_AC"), false},
+        {"rel-made@example.test", System.fetch_env!("PW_NEW"), true},
+        {"demo@example.com", System.fetch_env!("PW_DEMO"), true},
         {"rel-stdin@example.test", "a release stdin password", true},
         {"rel-made@example.test", System.fetch_env!("PW_OP"), false}
       ] do
@@ -2513,14 +2543,14 @@ try do
   IO.puts("RELSIGNIN-OK")
   """
 
-  {out_si, code_si} = rel_eval.(rel_signin, [{"PW_OP", op_pw}, {"PW_AC", ac_pw}])
+  {out_si, code_si} = rel_eval.(rel_signin, [{"PW_OP", op_pw}, {"PW_AC", ac_pw}, {"PW_NEW", new_pw}, {"PW_DEMO", demo_pw}])
 
   if code_si != 0 or not (out_si =~ "RELSIGNIN-OK") do
-    show.(out_si, [op_pw, ac_pw, "a release stdin password"])
+    show.(out_si, rel_all)
     halt.(1, "FAIL (release): a password the release printed did not sign in (or a wrong one did).")
   end
 
-  IO.puts("FLAGSHIP: release — every printed password signs in; a password of another account does not")
+  IO.puts("FLAGSHIP: release — every printed password signs in; the replaced password and a password of another account do not")
 
   {_, 0} = :persistent_term.get({:flagship_probe, :stop_release_pg}).()
   :persistent_term.erase({:flagship_probe, :stop_release_pg})

@@ -62,6 +62,23 @@ defmodule Samen.GenDeployBootabilityTest do
       assert err.message =~ "refuses to boot"
     end
 
+    test "the skeleton refusal names a section that exists in the runbook the scaffold ships (O5)" do
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      err = assert_raise RuntimeError, fn -> Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end) end
+
+      assert [_, section] = Regex.run(~r/docs\/runbooks\/deploy\.md, section "([^"]+)"/, err.message),
+             "the refusal must name the runbook section it points at"
+
+      runbook = File.read!(Path.join([__DIR__, "..", "priv", "templates", "deploy_runbook.eex"]))
+      headings = for "## " <> h <- String.split(runbook, "\n"), do: h
+
+      assert Enum.any?(headings, &String.starts_with?(&1, section)),
+             "the runbook has no section #{inspect(section)}; its sections are #{inspect(headings)}"
+
+      # control: a section that is not there is not found
+      refute Enum.any?(headings, &String.starts_with?(&1, "Operator TODO — wire a real KMS adapter"))
+    end
+
     test "admits a working KMS adapter in prod — positive control (O5)" do
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
 
@@ -222,6 +239,9 @@ defmodule Samen.GenDeployBootabilityTest do
 
       # one boot path: the shared AccountBoot, no second key-store check
       assert src =~ "Samen.Identity.AccountBoot.start!(@app, Acme.Repo)"
+      # messages that name a next step name the release form, not a mix task
+      assert src =~ "@opts [form: :release]"
+      assert length(Regex.scan(~r/@opts/, src)) >= 5
       refute src =~ "assert_prod_adapter_ready"
 
       # the task templates call the same commands (one implementation behind both)

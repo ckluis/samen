@@ -307,6 +307,21 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       refute {@org_id, :owner} in memberships_of(credential_for(address).id)
     end
 
+    test "the unconfirmed-address line names the release form on a release and the mix form otherwise (control)" do
+      address = email()
+      {:ok, _} = Samen.Identity.Register.register(%{org_name: "Unconfirmed Co", email: address, password: "a long enough password"}, mods())
+
+      release = operator_create([address], nil, @opts ++ [form: :release])
+      assert [line] = release.err
+      assert line =~ "bin/<app> eval '<App>.Release.account_password([\"<email>\"])'"
+      refute line =~ "mix <app>"
+
+      mix = operator_create([address], nil, @opts ++ [form: :mix])
+      assert [line] = mix.err
+      assert line =~ "`mix <app>.account.password <email>`"
+      refute line =~ "bin/<app>"
+    end
+
     # A credential no password was ever set on (an identity provider made it) and whose address nobody proved.
     defp passwordless_unproved!(address) do
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)

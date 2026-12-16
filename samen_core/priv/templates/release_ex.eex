@@ -19,6 +19,8 @@ defmodule <%= module %>.Release do
   stops it before anything is written, naming the variable.
   """
   @app :<%= otp_app %>
+  # messages that name a next step name the release form (`bin/<%= otp_app %> eval ...`), not a mix task
+  @opts [form: :release]
 
   def migrate do
     load_app()
@@ -30,18 +32,18 @@ defmodule <%= module %>.Release do
   end
 
   @doc "Release form of `mix <%= otp_app %>.account.create`."
-  def account_create(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_create/3)
+  def account_create(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts))
 
   @doc "Release form of `mix <%= otp_app %>.account.password`."
-  def account_password(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_password/3)
+  def account_password(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_password(&1, &2, &3, @opts))
 
   @doc "Release form of `mix <%= otp_app %>.demo.account`."
-  def demo_account(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.demo_account/3)
+  def demo_account(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.demo_account(&1, &2, &3, @opts))
 
   @doc "Release form of `mix <%= otp_app %>.operator.create`."
   def operator_create(args) when is_list(args) do
     opts = [operator_org_id: Application.get_env(@app, :operator_org_id), operator_org_name: "<%= module %> operator"]
-    server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, opts))
+    server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
   end
 
   # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the
