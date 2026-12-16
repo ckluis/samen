@@ -556,6 +556,90 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   end
 
   # ===========================================================================
+  # The reads around the token: what a resend finds, what a preview says, what a spent token can still change
+  # ===========================================================================
+
+  describe "the reads around a token" do
+    test "a resend on a deployment that sends no mail sends nothing and says why" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      {first, _raw} = invite!(tenant, unique_email())
+      Application.put_env(:samen_core, :mail_declared_none, true)
+
+      assert {:error, :mail_declared_none} = Invite.resend(mods(), owner_scope(tenant), first.id)
+      assert status_of(first.id) == "pending"
+    end
+
+    test "a resend takes the invitation it was asked for, and only one that can be sent again" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      {a, _} = invite!(tenant, unique_email())
+      {b, _} = invite!(tenant, unique_email())
+      {accepted, raw} = invite!(tenant, unique_email())
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @password)
+      assert status_of(accepted.id) == "accepted"
+
+      # an accepted invitation is not found, although others of the organisation could be sent again
+      assert {:error, :not_found} = Invite.resend(mods(), owner_scope(tenant), accepted.id)
+      assert status_of(a.id) == "pending"
+      assert status_of(b.id) == "pending"
+
+      # the one asked for is the one sent again; its neighbour is left alone
+      assert {:ok, _new, _raw} = Invite.resend(mods(), owner_scope(tenant), b.id)
+      assert status_of(b.id) == "revoked"
+      assert status_of(a.id) == "pending"
+    end
+
+    test "the token is 43 url-safe characters with no padding" do
+      tenant = tenant!()
+      {_inv, raw} = invite!(tenant, unique_email())
+      assert raw =~ ~r/\A[A-Za-z0-9_-]{43}\z/
+    end
+
+    test "a pending invitation past its expiry previews as expired" do
+      tenant = tenant!()
+      {inv, raw} = invite!(tenant, unique_email())
+      assert {:ok, _} = Invite.preview(mods(), raw)
+
+      Op.Invitation
+      |> Ash.get!(inv.id, authorize?: false)
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
+      |> Ash.update!()
+
+      assert {:error, :expired} = Invite.preview(mods(), raw)
+    end
+
+    test "a spent token whose expiry has passed stays accepted: a second accept changes nothing" do
+      tenant = tenant!()
+      {inv, raw} = invite!(tenant, unique_email())
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @password)
+
+      Op.Invitation
+      |> Ash.get!(inv.id, authorize?: false)
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
+      |> Ash.update!()
+
+      assert {:error, :already_accepted} = Invite.accept(mods(), raw, password: @password)
+      assert status_of(inv.id) == "accepted"
+    end
+
+    test "a member's revoke is a policy refusal, not 'not found'; an admin's revokes it" do
+      tenant = tenant!()
+      {inv, _raw} = invite!(tenant, unique_email())
+      member_scope = put_in(owner_scope(tenant).actor.role, :member)
+
+      assert {:error, reason} = Invite.revoke(mods(), member_scope, inv.id)
+      refute reason == :not_found
+      assert status_of(inv.id) == "pending"
+
+      assert {:ok, _} = Invite.revoke(mods(), owner_scope(tenant), inv.id)
+      assert status_of(inv.id) == "revoked"
+    end
+  end
+
+  # ===========================================================================
   # Decision 7: joins are serialized per credential
   # ===========================================================================
 
