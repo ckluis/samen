@@ -1213,6 +1213,13 @@ defmodule Samen.KmsReconcileTest do
       assert Reconcile.report(@repo, env_reader: fn -> :dev end).store == {:error, :store_missing}
     end
 
+    test "an adapter that is not a module is no store to ask about presence (and never raises)" do
+      Application.put_env(:samen_core, :kms_adapter, {:not, :a_module})
+      assert Reconcile.report(@repo).store == :ok
+      Application.put_env(:samen_core, :kms_adapter, :no_such_adapter_module)
+      assert Reconcile.report(@repo).store == :ok
+    end
+
     test "control: a present store lists the lost subject", %{dir: dir} do
       s = lost_subject(dir)
       assert %{store: :ok, lost: lost} = Reconcile.report(@repo)
