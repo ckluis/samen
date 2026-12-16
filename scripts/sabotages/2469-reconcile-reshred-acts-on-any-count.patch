@@ -1,0 +1,19 @@
+# SABOTAGE: reshred acts whatever number it is given
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: re-shreds the key of an erased subject whose key came back, only on the computed number
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..d1b49e20 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -209,7 +209,7 @@ defmodule Samen.Kms.Reconcile do
+   def reshred!(repo, count, set, opts \\ []) do
+     run(repo, opts, fn report ->
+       with :ok <- healthy(report),
+-           :ok <- consent(report.reshred, count, set) do
++           _ <- consent(report.reshred, count, set) do
+         shred_all(repo, report)
+       end
+     end)

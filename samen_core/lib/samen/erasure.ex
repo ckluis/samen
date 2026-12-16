@@ -78,7 +78,7 @@ defmodule Samen.Erasure do
   import Ecto.Query, only: [from: 2]
 
   @pending_outcome "pending"
-  @completed_outcomes ["shredded", "already_shredded", "absent"]
+  @completed_outcomes ["shredded", "already_shredded", "absent", "key_lost"]
 
   @doc """
   DERIVE the canonical erasure specs for a host from its LIVE Ash schema.
@@ -317,6 +317,10 @@ defmodule Samen.Erasure do
     # transaction that completes the erasure, so a finished erasure leaves no extra row. A `:shredded` key with NO
     # marker and NO earlier completed report cannot be reconstructed, and is refused loudly — never recorded as
     # `:no_pseudonym` as if there had been nothing to withdraw.
+    # Rows recorded `key_lost` are counted BEFORE anything seals them: a key made for newer data of the same subject does
+    # not make the old rows "shredded", and the report says how many were under a key recorded lost.
+    lost_rows = key_lost_rows(subject_id, r)
+
     case resolve_reference(subject_id, r, Keyword.get(opts, :acknowledge_lost_reference, false)) do
       {:error, _} = fail_closed ->
         fail_closed
@@ -328,7 +332,10 @@ defmodule Samen.Erasure do
         # attestation).
         case Kms.shred(subject_id) do
           {:ok, attestation} ->
-            seal_db_tiers(subject_id, attestation, :from_state, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition)
+            # the key that was destroyed may be a newer one: the outcome still says rows were under a key recorded lost, and
+            # the derived-summary tier says the old pseudonym could not be withdrawn
+            {mode, disclosed} = key_lost_disclosure(subject_id, r, lost_rows, disposition)
+            seal_db_tiers(subject_id, attestation, mode, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disclosed, lost_rows)
 
           {:error, :absent} ->
             # Subject never had a key. Still redact any non_pii! rows and write a
@@ -345,7 +352,8 @@ defmodule Samen.Erasure do
                 checked_at: DateTime.utc_now()
               }
 
-              seal_db_tiers(subject_id, absent_att, "absent", actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition)
+              outcome = if disposition == :key_lost, do: "key_lost", else: "absent"
+              seal_db_tiers(subject_id, absent_att, outcome, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition, lost_rows)
             end
 
           {:error, reason} ->
@@ -377,7 +385,11 @@ defmodule Samen.Erasure do
       # The store says it has no key for a subject whose vault holds live rows: the key is missing, not never made.
       # Recording this as an erasure would seal data nothing can ever decrypt as if it had been destroyed on purpose.
       {:ok, nil, :absent} ->
-        refuse_missing_key(subject_id, r)
+        # no live row: a plaintext-only subject (`:absent`), or one whose rows were recorded `key_lost` (or whose
+        # earlier erasure completed as `key_lost`): the key is gone for good, the erasure completes and says so
+        with {:ok, nil, :absent} <- refuse_missing_key(subject_id, r) do
+          {:ok, nil, absent_disposition(subject_id, r)}
+        end
 
       {:ok, nil, :shredded} ->
         recover_reference(subject_id, r, acknowledge?)
@@ -395,6 +407,42 @@ defmodule Samen.Erasure do
       {:ok, rows} -> {:error, {:kms_key_missing, rows}}
       {:error, _} = unreadable -> unreadable
     end
+  end
+
+  # The outcome mode and the disclosed disposition of an erasure that destroyed a key. Rows recorded `key_lost` are
+  # counted before they are sealed (`lost_rows`); a subject with ANY earlier `key_lost` report stays `key_lost` on every
+  # later erasure, when no row is left to count (`key_lost_reported?/2`).
+  defp key_lost_disclosure(subject_id, r, lost_rows, disposition) do
+    cond do
+      lost_rows > 0 -> {"key_lost", partial_after_loss(disposition)}
+      key_lost_reported?(subject_id, r) -> {"key_lost", disposition}
+      true -> {:from_state, disposition}
+    end
+  end
+
+  # Does the subject have ANY earlier erasure report with the outcome `key_lost`? The one question every reader of
+  # "was this subject erased as key_lost" asks (`absent_disposition/2`, `key_lost_disclosure/4`, `key_lost?/2`, the
+  # oracle's key attestation through `key_lost_report/2`).
+  defp key_lost_reported?(subject_id, r), do: r.exists?(key_lost_reports(subject_id))
+
+  defp key_lost_reports(subject_id), do: from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "key_lost")
+
+  # How many of the subject's rows are recorded `key_lost` (before any seal of this call).
+  defp key_lost_rows(subject_id, r) do
+    r.one(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost", select: count(v.token)))
+  end
+
+  # The pseudonym the withdrawal arms ran under belongs to the key that exists now; index rows keyed by the pseudonym of
+  # the key recorded lost cannot be matched, so the disclosure says so.
+  defp partial_after_loss(:performed), do: :performed_after_loss
+  defp partial_after_loss(other), do: other
+
+  defp absent_disposition(subject_id, r) do
+    lost? =
+      r.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost")) or
+        key_lost_reported?(subject_id, r)
+
+    if lost?, do: :key_lost, else: :absent
   end
 
   # `:ok` when the store's `:absent` is the truth about this subject: its key was not live at STEP 0
@@ -610,7 +658,7 @@ defmodule Samen.Erasure do
   # STEP 2–5 in one transaction. `outcome_mode` is `:from_state` (derive from the
   # seal result — "shredded" on the first call that seals rows, "already_shredded"
   # on an idempotent later call) or a fixed string (e.g. "absent").
-  defp seal_db_tiers(subject_id, attestation, outcome_mode, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition) do
+  defp seal_db_tiers(subject_id, attestation, outcome_mode, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disposition, lost_rows) do
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
     multi =
@@ -726,7 +774,7 @@ defmodule Samen.Erasure do
         record_bag_report = changes.record_bag
 
         tiers =
-          build_tiers(subject_id, attestation, sealed, redaction_details, rollup_report, file_report, blind_index_report, custom_bag_report, record_bag_report, repo, disposition)
+          build_tiers(subject_id, attestation, sealed, redaction_details, rollup_report, file_report, blind_index_report, custom_bag_report, record_bag_report, repo, disposition, lost_rows)
         outcome = resolve_outcome(outcome_mode, subject_id, sealed, repo)
 
         report_attrs = %{
@@ -813,7 +861,7 @@ defmodule Samen.Erasure do
   # Tier descriptors — what the T2.9 oracle reads (D7 report).
   # ---------------------------------------------------------------------------
 
-  defp build_tiers(subject_id, attestation, sealed, redaction_details, rollup_report, file_report, blind_index_report, custom_bag_report, record_bag_report, repo, disposition) do
+  defp build_tiers(subject_id, attestation, sealed, redaction_details, rollup_report, file_report, blind_index_report, custom_bag_report, record_bag_report, repo, disposition, lost_rows) do
     remaining_active =
       repo.aggregate(
         from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"),
@@ -823,9 +871,13 @@ defmodule Samen.Erasure do
     total_vault =
       repo.aggregate(from(v in VaultRow, where: v.subject_id == ^subject_id), :count)
 
+    kms_tier =
+      if lost_rows > 0, do: %{"key_lost_rows" => lost_rows}, else: %{}
+
     %{
-      "kms" => %{
-        "state" => to_string(attestation[:state]),
+      "kms" => Map.merge(kms_tier, %{
+        # a key recorded lost is neither destroyed by this system nor never made: its own disclosed state
+        "state" => if(disposition == :key_lost, do: "key_lost", else: to_string(attestation[:state])),
         "attestation_id" => attestation[:attestation_id],
         # Oracle check-3: a positive :shredded tombstone is required. We surface
         # the state so the oracle can assert it (:absent/:active => FAIL there).
@@ -833,7 +885,7 @@ defmodule Samen.Erasure do
         # Oracle check-2b (Gate-0 P2 shred defence-in-depth): the wrapped DEK must
         # be ACTUALLY destroyed, not merely tombstoned. false == key gone == good.
         "key_material_present" => Kms.adapter().key_material_present?(subject_id)
-      },
+      }),
       "vault" => %{
         "rows_total" => total_vault,
         "rows_sealed_this_call" => sealed,
@@ -898,11 +950,17 @@ defmodule Samen.Erasure do
   defp derived_summary_invalidation(:shredded), do: "unavailable"
   defp derived_summary_invalidation(:lost_acknowledged), do: "unavailable"
   defp derived_summary_invalidation(:absent), do: "not_applicable"
+  # withdrawn for the key that exists now; the rows of the key recorded lost could not be matched
+  defp derived_summary_invalidation(:performed_after_loss), do: "partial"
+  # the pseudonym was keyed off the lost key: the fold-index rows cannot be matched, and the report says so
+  defp derived_summary_invalidation(:key_lost), do: "unavailable"
 
   defp derived_summary_reason(:performed), do: nil
   defp derived_summary_reason(:shredded), do: "pseudonym_shredded"
   defp derived_summary_reason(:lost_acknowledged), do: "shred_reference_lost_acknowledged"
   defp derived_summary_reason(:absent), do: "no_dek"
+  defp derived_summary_reason(:key_lost), do: "key_recorded_lost"
+  defp derived_summary_reason(:performed_after_loss), do: "key_recorded_lost"
 
   # ---------------------------------------------------------------------------
   # Read side — the oracle / operator consumes these.
@@ -936,7 +994,8 @@ defmodule Samen.Erasure do
        tombstone alone, AND
     3. no vault row for the subject is still `"active"` (DB-tier sentinel witness).
 
-  Any of these failing → `false` (fail closed).
+  Any of these failing → `false` (fail closed). A subject that was ever erased as `key_lost` is NOT `erased?`: some of its rows were under a key this system did
+  not destroy (see `key_lost?/2`).
   """
   @spec erased?(String.t(), keyword()) :: boolean()
   def erased?(subject_id, opts \\ []) do
@@ -952,11 +1011,30 @@ defmodule Samen.Erasure do
           :count
         )
 
-      active == 0
+      # a subject whose erasure completed as `key_lost` had rows under a key this system did not destroy: not erased
+      active == 0 and not key_lost?(subject_id, opts)
     else
       _ -> false
     end
   end
+
+  @doc """
+  The earliest erasure report of `subject_id` with the outcome `key_lost`, or `nil`: the subject's key had been recorded
+  lost (`Samen.Kms.Reconcile`) when it was erased, so its remaining arms ran and its rows were sealed, but no key was
+  destroyed by this system for them. Once a subject has such a report, every later erasure of it is `key_lost` too, so this
+  answers "was it ever erased as key_lost", not "what was the latest outcome".
+  """
+  @spec key_lost_report(String.t(), keyword()) :: Report.t() | nil
+  def key_lost_report(subject_id, opts \\ []) do
+    r = Keyword.get(opts, :repo) || default_repo()
+    r.one(from(p in key_lost_reports(subject_id), order_by: [asc: p.recorded_at], limit: 1))
+  end
+
+  @doc """
+  Was `subject_id` ever erased as `key_lost` (see `key_lost_report/2`)? Never true for a subject that was only shredded.
+  """
+  @spec key_lost?(String.t(), keyword()) :: boolean()
+  def key_lost?(subject_id, opts \\ []), do: key_lost_report(subject_id, opts) != nil
 
   # Resolve the report outcome. A fixed string (e.g. "absent") passes through.
   # For `:from_state` we distinguish the FIRST erasure (rows newly sealed > 0)

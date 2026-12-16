@@ -1,0 +1,20 @@
+# SABOTAGE: a second run proceeds while one holds the lock
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a second run while one holds the lock changes nothing
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..f541267e 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -174,8 +174,7 @@ defmodule Samen.Kms.Reconcile do
+ 
+   defp lock(repo) do
+     case repo.query!("SELECT pg_try_advisory_xact_lock(hashtext($1))", [@lock_key]) do
+-      %{rows: [[true]]} -> :ok
+-      _ -> {:error, :another_run_in_progress}
++      _ -> :ok
+     end
+   end
+ 

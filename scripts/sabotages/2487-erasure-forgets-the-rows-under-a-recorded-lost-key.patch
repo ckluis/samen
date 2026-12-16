@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure does not count the rows recorded key_lost before it seals them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: tombstones the new key, seals every row and still says rows were under a key recorded lost
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index 1c8e35e8..4265db72 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -319,7 +319,7 @@ defmodule Samen.Erasure do
+     # `:no_pseudonym` as if there had been nothing to withdraw.
+     # Rows recorded `key_lost` are counted BEFORE anything seals them: a key made for newer data of the same subject does
+     # not make the old rows "shredded", and the report says how many were under a key recorded lost.
+-    lost_rows = key_lost_rows(subject_id, r)
++    lost_rows = min(key_lost_rows(subject_id, r), 0)
+ 
+     case resolve_reference(subject_id, r, Keyword.get(opts, :acknowledge_lost_reference, false)) do
+       {:error, _} = fail_closed ->

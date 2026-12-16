@@ -1,0 +1,19 @@
+# SABOTAGE: a tombstoned (destroyed) key is counted lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: lists the subjects whose vault rows are live while the store has no key, and only those
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 3554b7ff..c9087f34 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -305,7 +305,7 @@ defmodule Samen.Kms.Reconcile do
+     {found, truncated?} =
+       collect(repo, query, page, max, fn id ->
+         case Kms.adapter().attest(id) do
+-          {:ok, %{state: :absent}} -> {:keep, {:lost, id}}
++          {:ok, %{state: state}} when state in [:absent, :shredded] -> {:keep, {:lost, id}}
+           {:ok, _} -> :skip
+           {:error, _} -> {:keep, {:unknown, id}}
+         end

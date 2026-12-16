@@ -89,7 +89,11 @@ defmodule Samen.Gen.AppTest do
     "lib/mix/tasks/<%= otp_app %>.account.create.ex",
     "lib/mix/tasks/<%= otp_app %>.account.password.ex",
     "lib/mix/tasks/<%= otp_app %>.operator.create.ex",
-    "lib/mix/tasks/<%= otp_app %>.demo.account.ex"
+    "lib/mix/tasks/<%= otp_app %>.demo.account.ex",
+    # when the key store and the data disagree: server commands that act on an exact count
+    "lib/mix/tasks/<%= otp_app %>.kms.report.ex",
+    "lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex",
+    "lib/mix/tasks/<%= otp_app %>.kms.reshred.ex"
   ]
 
   # WS-D D3 (AC-G4-2): the api-only emissions. The PageLimitClamp is deliberately ABSENT

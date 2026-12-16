@@ -193,6 +193,20 @@ defmodule Samen.Kms.FileBacked do
   @impl true
   def store_status, do: store_status(read_only: true)
 
+  @doc """
+  Whether the configured key directory exists with a regular `master.key` and a `subjects/` directory. Read-only. Outside
+  production a store that is not there yet reads as healthy in `store_status/0` (its first use creates it) and answers
+  `:absent` for every subject; `Samen.Kms.Reconcile` asks this as well, so a store that is not there is never read as
+  "every key is lost".
+  """
+  @spec store_present?((-> atom())) :: boolean()
+  def store_present?(env_reader \\ &Mix.env/0) do
+    case configured_dir(env_reader) do
+      {:ok, dir} -> File.regular?(Path.join(dir, "master.key")) and File.dir?(Path.join(dir, "subjects"))
+      :error -> false
+    end
+  end
+
   # Only the lookup of the directory answers `:not_configured`: any other raise is not a configuration finding.
   defp configured_dir(env_reader) do
     {:ok, key_dir(env_reader)}

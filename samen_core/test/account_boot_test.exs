@@ -1,10 +1,10 @@
 defmodule Samen.Identity.AccountBootTest do
   @moduledoc """
-  The account commands start only what they need (`Samen.Identity.AccountBoot`): the repo and the key store, never the
+  The account commands and the key store commands start only what they need (`Samen.Identity.AccountBoot`): the repo and the key store, never the
   application's supervision tree, endpoint or job queues (ADR-054; the generated `Release.migrate` pattern).
 
   A command's real boot is run by the flagship probe (`MIX_ENV=prod mix <app>.account.create`, then a script asserting
-  the host application, its endpoint and Oban are not running). Here, the parts a unit can pin: the three generated
+  the host application, its endpoint and Oban are not running). Here, the parts a unit can pin: the six generated
   task templates boot through `AccountBoot` and through nothing that starts the application.
   """
   use ExUnit.Case, async: true
@@ -18,7 +18,8 @@ defmodule Samen.Identity.AccountBootTest do
   end
 
   @templates Path.expand("../priv/templates", __DIR__)
-  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex operator_create_task_ex.eex)
+  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex operator_create_task_ex.eex
+            kms_report_task_ex.eex kms_accept_lost_keys_task_ex.eex kms_reshred_task_ex.eex)
 
   # What makes a task start more than the repo and key store (or fail to use AccountBoot), read as code.
   defp findings(src) do

@@ -1,0 +1,19 @@
+# SABOTAGE: erased? answers true for a subject whose key was recorded lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: is never reported as shredded or erased
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index 1c8e35e..df22744 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -996,7 +996,7 @@ defmodule Samen.Erasure do
+       # a subject whose erasure completed as `key_lost` had rows under a key this system did not destroy: not erased
+       active == 0 and not key_lost?(subject_id, opts)
+     else
+-      _ -> false
++      _ -> key_lost?(subject_id, opts)
+     end
+   end
+ 

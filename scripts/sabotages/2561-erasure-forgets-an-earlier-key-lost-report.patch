@@ -1,0 +1,19 @@
+# SABOTAGE: a later erasure does not see an earlier key_lost report
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a second and a third erasure keep the disclosure
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index bf700842..fb657af3 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -423,7 +423,7 @@ defmodule Samen.Erasure do
+   # Does the subject have ANY earlier erasure report with the outcome `key_lost`? The one question every reader of
+   # "was this subject erased as key_lost" asks (`absent_disposition/2`, `key_lost_disclosure/4`, `key_lost?/2`, the
+   # oracle's key attestation through `key_lost_report/2`).
+-  defp key_lost_reported?(subject_id, r), do: r.exists?(key_lost_reports(subject_id))
++  defp key_lost_reported?(subject_id, r), do: r.exists?(key_lost_reports(subject_id)) and subject_id == nil
+ 
+   defp key_lost_reports(subject_id), do: from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "key_lost")
+ 

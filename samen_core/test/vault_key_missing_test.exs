@@ -96,7 +96,11 @@ defmodule Samen.VaultKeyMissingTest do
 
   defp vault_rows(s) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(@repo, "SELECT token, state, ciphertext FROM pii_vault WHERE subject_id = $1 ORDER BY token", [s])
+      Ecto.Adapters.SQL.query!(
+        @repo,
+        "SELECT token, state, ciphertext FROM pii_vault WHERE subject_id = $1 ORDER BY token",
+        [s]
+      )
 
     rows
   end
@@ -160,7 +164,10 @@ defmodule Samen.VaultKeyMissingTest do
         %{rows: rows} = @repo.query!("EXPLAIN " <> query, params)
 
         plan = rows |> List.flatten() |> Enum.join("\n")
-        assert plan =~ ~r/(Index (Only )?Scan using|Bitmap Index Scan on) pii_vault_subject_id\w*_index/
+
+        assert plan =~
+                 ~r/(Index (Only )?Scan using|Bitmap Index Scan on) pii_vault_subject_id\w*_index/
+
         assert plan =~ ~r/Index Cond: .*subject_id/
         refute plan =~ "Seq Scan"
       end)
@@ -175,7 +182,8 @@ defmodule Samen.VaultKeyMissingTest do
   end
 
   describe "a key that is missing while the subject has live rows" do
-    test "the write is refused with :key_missing, no key is created, the earlier rows are untouched", %{dir: dir} do
+    test "the write is refused with :key_missing, no key is created, the earlier rows are untouched",
+         %{dir: dir} do
       # A canonical id: if the report named its subject (as the org of the line) it would show here.
       s = Ash.UUID.generate()
       assert {:ok, token} = Vault.store_field(s, :pii_email, :emails, "first@example.test", @repo)
@@ -187,7 +195,8 @@ defmodule Samen.VaultKeyMissingTest do
 
       log =
         capture_log(fn ->
-          assert {:error, :key_missing} = Vault.store_field(s, :pii_email, :emails, "second@example.test", @repo)
+          assert {:error, :key_missing} =
+                   Vault.store_field(s, :pii_email, :emails, "second@example.test", @repo)
         end)
 
       refute File.exists?(dek(dir, s))
@@ -207,7 +216,9 @@ defmodule Samen.VaultKeyMissingTest do
       File.rm!(dek(dir, s))
 
       capture_log(fn ->
-        assert {:error, :key_missing} = Vault.store_fields(s, :pii_email, [{:emails, "b@example.test"}], @repo)
+        assert {:error, :key_missing} =
+                 Vault.store_fields(s, :pii_email, [{:emails, "b@example.test"}], @repo)
+
         assert {:error, :key_missing} = Vault.ensure_subject_key(s, @repo)
       end)
 
@@ -243,7 +254,8 @@ defmodule Samen.VaultKeyMissingTest do
       refute_received {:generate_subject_key, _}
     end
 
-    test "a subject with both live and erased rows and no key is :key_missing, never :shredded and never a new key", %{dir: dir} do
+    test "a subject with both live and erased rows and no key is :key_missing, never :shredded and never a new key",
+         %{dir: dir} do
       s = subj()
       insert_row(s, "shredded")
       insert_row(s, "active")
@@ -262,15 +274,20 @@ defmodule Samen.VaultKeyMissingTest do
   end
 
   describe "a subject with a tombstone or with erased rows never gets a key" do
-    test "end to end through the key store's own refusal: after an erasure the write is :shredded, no key material appears, the subject stays erased", %{dir: dir} do
+    test "end to end through the key store's own refusal: after an erasure the write is :shredded, no key material appears, the subject stays erased",
+         %{dir: dir} do
       s = subj()
       assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "gone@example.test", @repo)
       assert {:ok, _} = Erasure.shred(s)
       assert Erasure.erased?(s)
       refute File.exists?(dek(dir, s))
 
-      assert {:error, :shredded} = Vault.store_field(s, :pii_email, :emails, "again@example.test", @repo)
-      assert {:error, :shredded} = Vault.store_fields(s, :pii_email, [{:emails, "again@example.test"}], @repo)
+      assert {:error, :shredded} =
+               Vault.store_field(s, :pii_email, :emails, "again@example.test", @repo)
+
+      assert {:error, :shredded} =
+               Vault.store_fields(s, :pii_email, [{:emails, "again@example.test"}], @repo)
+
       assert {:error, :shredded} = Vault.ensure_subject_key(s, @repo)
 
       refute File.exists?(dek(dir, s))
@@ -278,7 +295,8 @@ defmodule Samen.VaultKeyMissingTest do
       assert {:ok, %{state: :shredded}} = FileBacked.attest(s)
     end
 
-    test "a subject whose rows are all erased is :shredded even where the store holds no tombstone", %{dir: dir} do
+    test "a subject whose rows are all erased is :shredded even where the store holds no tombstone",
+         %{dir: dir} do
       s = subj()
       insert_row(s, "shredded")
 
@@ -287,7 +305,8 @@ defmodule Samen.VaultKeyMissingTest do
       assert {:ok, %{state: :absent}} = FileBacked.attest(s)
     end
 
-    test "end to end through the key store's own refusal: a tombstone in the store is :shredded whatever the vault holds", %{dir: dir} do
+    test "end to end through the key store's own refusal: a tombstone in the store is :shredded whatever the vault holds",
+         %{dir: dir} do
       s = subj()
       assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "x@example.test", @repo)
       assert {:ok, _} = Vault.shred(s)
@@ -325,12 +344,16 @@ defmodule Samen.VaultKeyMissingTest do
       refute_received {:generate_subject_key, _}
     end
 
-    test "a key that cannot be written is the store's :unavailable, and no row is stored", %{dir: dir} do
+    test "a key that cannot be written is the store's :unavailable, and no row is stored", %{
+      dir: dir
+    } do
       s = subj()
       Application.put_env(:samen_core, :kms_adapter, ScriptedKms)
       Process.put(:generate_answer, {:error, :unavailable})
 
-      assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+      assert {:error, :unavailable} =
+               Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+
       assert_received {:generate_subject_key, ^s}
       assert vault_rows(s) == []
       refute File.exists?(dek(dir, s))
@@ -360,8 +383,21 @@ defmodule Samen.VaultKeyMissingTest do
     end
 
     for {name, error} <- [
-          {"a missing table", %Postgrex.Error{postgres: %{code: :undefined_table, pg_code: "42P01", message: "relation does not exist", severity: "ERROR"}}},
-          {"an unreachable database", %DBConnection.ConnectionError{message: "connection refused", severity: :error, reason: :error}}
+          {"a missing table",
+           %Postgrex.Error{
+             postgres: %{
+               code: :undefined_table,
+               pg_code: "42P01",
+               message: "relation does not exist",
+               severity: "ERROR"
+             }
+           }},
+          {"an unreachable database",
+           %DBConnection.ConnectionError{
+             message: "connection refused",
+             severity: :error,
+             reason: :error
+           }}
         ] do
       test "#{name} refuses the write with :unavailable, reports it, and creates no key" do
         Process.put(:repo_error, unquote(Macro.escape(error)))
@@ -387,9 +423,13 @@ defmodule Samen.VaultKeyMissingTest do
   end
 
   describe "a key store directory that cannot be read (end to end; skipped as root)" do
-    @describetag skip: if(match?({"0\n", _}, System.cmd("id", ["-u"])), do: "runs as root: mode 000 does not stop root")
+    @describetag skip:
+                   if(match?({"0\n", _}, System.cmd("id", ["-u"])),
+                     do: "runs as root: mode 000 does not stop root"
+                   )
 
-    test "the write is refused with :unavailable, nothing is created, and the refusal is reported", %{dir: dir} do
+    test "the write is refused with :unavailable, nothing is created, and the refusal is reported",
+         %{dir: dir} do
       s = subj()
       subjects = Path.join(dir, "subjects")
       File.chmod!(subjects, 0o000)
@@ -397,7 +437,8 @@ defmodule Samen.VaultKeyMissingTest do
 
       log =
         capture_log(fn ->
-          assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+          assert {:error, :unavailable} =
+                   Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
         end)
 
       File.chmod!(subjects, 0o700)
@@ -432,11 +473,24 @@ defmodule Samen.VaultKeyMissingTest do
         @moduledoc false
         @behaviour Samen.Kms
         alias Samen.Kms.FileBacked, as: F
-        defp opts, do: [lstat: fn path -> if String.ends_with?(path, ".dek"), do: {:error, :eacces}, else: File.lstat(path) end]
+
+        defp opts,
+          do: [
+            lstat: fn path ->
+              if String.ends_with?(path, ".dek"), do: {:error, :eacces}, else: File.lstat(path)
+            end
+          ]
+
         @impl true
         def attest(s), do: F.attest(s, opts())
         @impl true
-        def generate_subject_key(s), do: (send(self(), {:generate_subject_key, s}); F.generate_subject_key(s))
+        def generate_subject_key(s),
+          do:
+            (
+              send(self(), {:generate_subject_key, s})
+              F.generate_subject_key(s)
+            )
+
         @impl true
         def unwrap(s), do: F.unwrap(s, opts())
         @impl true
@@ -453,7 +507,8 @@ defmodule Samen.VaultKeyMissingTest do
 
       log =
         capture_log(fn ->
-          assert {:error, :unavailable} = Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
+          assert {:error, :unavailable} =
+                   Vault.store_field(s, :pii_email, :emails, "w@example.test", @repo)
         end)
 
       refute_received {:generate_subject_key, _}
@@ -467,7 +522,8 @@ defmodule Samen.VaultKeyMissingTest do
   describe "the refusal names the record" do
     alias SamenCore.Support.Clinical.Patient
 
-    test "a write through an Ash action reports the resource and the canonical record id, never a value", %{dir: dir} do
+    test "a write through an Ash action reports the resource and the canonical record id, never a value",
+         %{dir: dir} do
       patient =
         Patient
         |> Ash.Changeset.for_create(:create, %{
@@ -483,7 +539,9 @@ defmodule Samen.VaultKeyMissingTest do
       log =
         capture_log(fn ->
           assert {:error, _} =
-                   patient |> Ash.Changeset.for_update(:update, %{mrn: "MRN-NEW-77"}) |> Ash.update()
+                   patient
+                   |> Ash.Changeset.for_update(:update, %{mrn: "MRN-NEW-77"})
+                   |> Ash.update()
         end)
 
       assert log =~ "write=vault_subject_key"
@@ -504,7 +562,9 @@ defmodule Samen.VaultKeyMissingTest do
       log =
         capture_log(fn ->
           assert {:error, :key_missing} =
-                   Vault.store_field(s, :pii_email, :emails, "v@example.test", @repo, locate: [resource: __MODULE__, record: s])
+                   Vault.store_field(s, :pii_email, :emails, "v@example.test", @repo,
+                     locate: [resource: __MODULE__, record: s]
+                   )
         end)
 
       assert log =~ "record=#{s}"
@@ -518,7 +578,10 @@ defmodule Samen.VaultKeyMissingTest do
 
       log =
         capture_log(fn ->
-          assert {:error, _} = Vault.store_field(s, :pii_email, :emails, "v@example.test", @repo, locate: [record: s])
+          assert {:error, _} =
+                   Vault.store_field(s, :pii_email, :emails, "v@example.test", @repo,
+                     locate: [record: s]
+                   )
         end)
 
       refute log =~ "forged"
@@ -546,7 +609,9 @@ defmodule Samen.VaultKeyMissingTest do
       assert {:ok, "fresh@example.test"} = Vault.reveal(Samen.Masked.new(token, :emails), @repo)
 
       # The lost row is still lost: it was not touched, and it does not open under the new key.
-      assert [[_, "active", _], [_, "key_lost", _]] = Enum.sort_by(vault_rows(s), fn [_, state, _] -> state end)
+      assert [[_, "active", _], [_, "key_lost", _]] =
+               Enum.sort_by(vault_rows(s), fn [_, state, _] -> state end)
+
       assert Enum.any?(vault_rows(s), fn [t, _, _] -> t == lost.token end)
     end
   end
@@ -569,7 +634,9 @@ defmodule Samen.VaultKeyMissingTest do
     :telemetry.attach(
       id,
       [:samen_core, :test_repo, :query],
-      fn _event, _measure, meta, _config -> if self() == me, do: send(me, {ref, {meta.query, meta.params}}) end,
+      fn _event, _measure, meta, _config ->
+        if self() == me, do: send(me, {ref, {meta.query, meta.params}})
+      end,
       nil
     )
 
@@ -587,6 +654,50 @@ defmodule Samen.VaultKeyMissingTest do
       {^ref, query} -> drain(ref, [query | acc])
     after
       0 -> Enum.reverse(acc)
+    end
+  end
+
+  describe "FileBacked.store_present?/0" do
+    test "is true only with a regular master.key and a subjects/ directory in the configured directory",
+         %{dir: dir} do
+      assert FileBacked.store_present?()
+
+      File.rm_rf!(Path.join(dir, "subjects"))
+      refute FileBacked.store_present?()
+
+      File.mkdir_p!(Path.join(dir, "subjects"))
+      assert FileBacked.store_present?()
+
+      File.rm!(Path.join(dir, "master.key"))
+      refute FileBacked.store_present?()
+    end
+
+    test "is false when no key directory is configured" do
+      saved = Application.get_env(:samen_core, :kms_key_dir)
+      Application.delete_env(:samen_core, :kms_key_dir)
+      System.delete_env("SAMEN_KMS_KEY_DIR")
+
+      try do
+        # a production reader with no directory configured has no store to ask
+        refute FileBacked.store_present?(fn -> :prod end)
+      after
+        if saved, do: Application.put_env(:samen_core, :kms_key_dir, saved)
+      end
+    end
+  end
+
+  describe "recorded_lost_count/2 statement timeout" do
+    test "a positive timeout is applied and answers; a value outside the accepted range is ignored, not sent to the server" do
+      insert_row(subj(), "key_lost")
+      n = Vault.recorded_lost_count(@repo)
+      assert n >= 1
+
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: 400) == n
+
+      # a negative or zero value would be an error or "no limit" at the server: it is read as "none given"
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: -5) == n
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: 0) == n
+      assert Vault.recorded_lost_count(@repo, statement_timeout_ms: nil) == n
     end
   end
 end

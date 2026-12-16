@@ -444,9 +444,9 @@ defmodule Samen.Api.PiiResolution do
           {:ok, plaintext} ->
             plaintext
 
-          # A denial that is a fact about the DATA (the subject was shredded, the row is gone, the token belongs to
+          # A denial that is a fact about the DATA (the subject was shredded or its key recorded lost, the row is gone, the token belongs to
           # another subject or field; the foreign-token cases are also reported by `report_unbound/4`): masked, not a failure.
-          {:error, reason} when reason in @reveal_denials ->
+          {:error, reason} when reason in @reveal_denials or reason == :key_lost ->
             nil
 
           # Anything else (a KMS outage, a decrypt failure, an unknown error) is a failed read: the value stays masked

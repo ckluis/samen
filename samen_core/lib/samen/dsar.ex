@@ -68,6 +68,8 @@ defmodule Samen.Dsar do
   alias Samen.Vault.VaultRow
 
   @shredded_sentinel "[shredded]"
+  # a value whose key an operator recorded lost: not shredded (nobody destroyed that key), not readable either
+  @key_lost_sentinel "[key lost]"
 
   @type plane :: :tenant | :operator
 
@@ -199,6 +201,7 @@ defmodule Samen.Dsar do
   defp resolve_value(_v, _subject_id, _repo, true), do: Masked.mask()
 
   defp resolve_value(%VaultRow{state: "shredded"}, _subject_id, _repo, false), do: @shredded_sentinel
+  defp resolve_value(%VaultRow{state: "key_lost"}, _subject_id, _repo, false), do: @key_lost_sentinel
 
   defp resolve_value(%VaultRow{token: token}, subject_id, repo, false) do
     case Vault.reveal(%Masked{token: token, label: :dsar}, repo, subject_id: subject_id) do

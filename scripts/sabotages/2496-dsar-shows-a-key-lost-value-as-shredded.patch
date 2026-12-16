@@ -1,0 +1,19 @@
+# SABOTAGE: an export shows a key_lost value as [shredded]
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a data-subject export shows a key_lost value with its own sentinel
+diff --git a/samen_core/lib/samen/dsar.ex b/samen_core/lib/samen/dsar.ex
+index 48a4a5e6..7aef6ad3 100644
+--- a/samen_core/lib/samen/dsar.ex
++++ b/samen_core/lib/samen/dsar.ex
+@@ -201,7 +201,7 @@ defmodule Samen.Dsar do
+   defp resolve_value(_v, _subject_id, _repo, true), do: Masked.mask()
+ 
+   defp resolve_value(%VaultRow{state: "shredded"}, _subject_id, _repo, false), do: @shredded_sentinel
+-  defp resolve_value(%VaultRow{state: "key_lost"}, _subject_id, _repo, false), do: @key_lost_sentinel
++  defp resolve_value(%VaultRow{state: "key_lost"}, _subject_id, _repo, false), do: @shredded_sentinel
+ 
+   defp resolve_value(%VaultRow{token: token}, subject_id, repo, false) do
+     case Vault.reveal(%Masked{token: token, label: :dsar}, repo, subject_id: subject_id) do

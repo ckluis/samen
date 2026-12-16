@@ -45,8 +45,13 @@ defmodule SamenCore.Application do
       {Task.Supervisor, name: Samen.Delivery.TaskSupervisor, max_children: Samen.Delivery.AuthMailer.max_mail_tasks()}
     ]
 
+    # The refresh of the recorded-lost count (`Samen.Kms.RecordedLost`): one child at a time, never on a probe's or the
+    # boot's own process.
+    kms_task_children = [Samen.Kms.RecordedLost]
+
     children =
-      kms_children ++ flag_cache_children ++ mail_ring_children ++ mail_task_children ++ repo_children ++ oban_children
+      kms_children ++
+        flag_cache_children ++ mail_ring_children ++ mail_task_children ++ kms_task_children ++ repo_children ++ oban_children
 
     Supervisor.start_link(children, strategy: :one_for_one, name: SamenCore.Supervisor)
   end

@@ -1,0 +1,19 @@
+# SABOTAGE: a refused count does not print the ids
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: accept_lost_keys without --count and --set
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..059c14a4 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -367,7 +367,7 @@ defmodule Samen.Kms.Reconcile do
+ 
+   defp refuse(task, {n, digest, ids}, :ok, io, opts) do
+     io.err.("refused: #{n} subjects #{task_noun(task)} computed now (set #{digest}); the count and the set must both match; nothing was changed")
+-    Enum.each(ids, &io.err.("  " <> &1))
++    Enum.each(Enum.take(ids, 0), &io.err.("  " <> &1))
+     io.err.("to act on exactly this set: " <> command_line(task, n, digest, opts))
+     1
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: the report lists lost subjects although the key store is not healthy
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a store that says it is unhealthy lists nothing as lost even when its attest answers :absent
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4..83cd60f 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Kms.Reconcile do
+         %{base | lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
+ 
+       {:error, _cause} ->
+-        base
++        %{base | lost: elem(scan_live(repo, page, max), 0)}
+     end
+   end
+ 

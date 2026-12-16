@@ -177,6 +177,21 @@ With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside
 (`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
 names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
+## When a key is gone for good: record it, then finish the erasure
+
+An erasure whose key is missing while the person's vaulted data is live is refused (`kms_key_missing`) and stays pending. First restore the key directory from its backup and restart the app. When no backup holds the key, record the loss with the
+app's mix tasks, run from the app's checkout with the production environment (they start only the repo and the key store):
+
+    MIX_ENV=prod mix <%= otp_app %>.kms.report
+    MIX_ENV=prod mix <%= otp_app %>.kms.accept_lost_keys --count 3 --set 0123456789ab
+
+`kms.report` lists the subjects whose key is missing while their data is live (ids only; on a key store that is unhealthy, unknown or not there it prints `NOT USABLE`, lists nothing as lost and exits 0, and the two commands below refuse with exit 1), with the number, a digest of the listed set and the exact `accept_lost_keys` line to run (the digest above is an example: copy the line the report prints).
+`kms.accept_lost_keys` acts only when `--count` and `--set` equal the number and the digest of the set it computes inside its run, under a lock (a second run at the same time changes nothing); any other number or digest, or either missing, changes
+nothing, prints the computed number, digest and ids and the exact line, and exits with 1. When it acts, those subjects' vault rows become `key_lost` (kept, never decrypted) with one audit event, and an erasure of such a subject then completes
+with the outcome `key_lost`, never `shredded` (on every later erasure of that subject too, even after new data was written under a new key): a copy of the key may still exist in a backup. `MIX_ENV=prod mix <%= otp_app %>.kms.reshred --count 1 --set 0123456789ab` (again, the line the report prints) shreds again the key of an erased
+subject whose key file a restored backup brought back. A key store that is unhealthy, unknown or not there lists nothing as lost and the commands refuse. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log show how
+many subject keys are recorded lost. The release holds no such command.
+
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a

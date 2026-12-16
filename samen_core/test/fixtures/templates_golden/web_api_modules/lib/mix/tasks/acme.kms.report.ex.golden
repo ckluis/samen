@@ -1,0 +1,27 @@
+defmodule Mix.Tasks.Acme.Kms.Report do
+  @shortdoc "Show what the key store and the data disagree about (read-only)"
+  @moduledoc """
+  Show what the key store and the vaulted data disagree about. Read-only: it changes nothing. Run it on the server, not
+  from the web.
+
+      mix acme.kms.report
+
+  It lists (ids only, never a value): the subjects whose vault rows are live while a healthy key store has no key for
+  them; the subjects the store could not answer for; how many subject keys are recorded lost; subjects recorded lost whose
+  key file is present again; and erased subjects whose key file came back. On a key store that is not healthy it says so and
+  lists nothing as lost. In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
+
+    case Samen.Kms.Reconcile.command(:report, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

@@ -1,0 +1,19 @@
+# SABOTAGE: key_lost? reads the latest report, not every report
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a later report of another outcome (written before repeat erasures kept the disclosure) does not hide the earlier key_lost one
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index bf700842..308e4942 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -1034,7 +1034,7 @@ defmodule Samen.Erasure do
+   Was `subject_id` ever erased as `key_lost` (see `key_lost_report/2`)? Never true for a subject that was only shredded.
+   """
+   @spec key_lost?(String.t(), keyword()) :: boolean()
+-  def key_lost?(subject_id, opts \\ []), do: key_lost_report(subject_id, opts) != nil
++  def key_lost?(subject_id, opts \\ []), do: match?(%Report{outcome: "key_lost"}, latest_report(subject_id, opts))
+ 
+   # Resolve the report outcome. A fixed string (e.g. "absent") passes through.
+   # For `:from_state` we distinguish the FIRST erasure (rows newly sealed > 0)

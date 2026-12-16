@@ -480,8 +480,20 @@ subjects_dir = Path.join([kms_dir, "subjects"])
 tomb = Path.join(subjects_dir, "#{pd}.tombstone")
 _ = File.rm(tomb)
 {:ok, _} = Samen.Kms.adapter().generate_subject_key(pd)
-# Re-store the CDL under the resurrected key (a fresh active vault row that decrypts).
-{:ok, _} = Samen.Vault.store_field(pd, :pii_cdl, :cdl_number, probe.cdl_plaintext, Repo)
+# Re-store the CDL under the resurrected key (a fresh active vault row that decrypts). The vault's writers refuse an
+# erased subject (a key file that came back takes no new data), so the botched shred is modelled at the row level: an
+# active row, encrypted under the resurrected key, written around the chokepoint.
+{:ok, resurrected_dek} = Samen.Kms.adapter().unwrap(pd)
+
+Repo.insert!(%Samen.Vault.VaultRow{
+  token: "vt_gameday_#{System.unique_integer([:positive])}",
+  subject_id: pd,
+  vault_name: "pii_cdl",
+  field_name: "cdl_number",
+  ciphertext: Samen.Kms.Crypto.encrypt(resurrected_dek, probe.cdl_plaintext),
+  label: "pii_cdl/cdl_number",
+  state: "active"
+})
 
 sabotaged = PostShred.DbContent.check(post_ctx.(pd, []))
 caught = find_v.(sabotaged, "live") != nil

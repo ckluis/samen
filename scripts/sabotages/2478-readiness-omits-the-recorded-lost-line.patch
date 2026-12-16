@@ -1,0 +1,19 @@
+# SABOTAGE: /readyz does not show the subject keys recorded lost
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/readiness_test.exs
+# MUST_FAIL: a recorded loss is a line in the body, never the status
+diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
+index 2c5e9760..e076e0e4 100644
+--- a/samen_web/lib/samen/web/readiness.ex
++++ b/samen_web/lib/samen/web/readiness.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Web.Readiness do
+   # or late refresh, and nothing when none is recorded or none has been read yet.
+   defp recorded_lost_lines(repo) do
+     case Samen.Kms.RecordedLost.read(repo) do
+-      {:ok, count} when count > 0 -> ["kms_keys: #{count} subject keys recorded lost"]
++      {:ok, count} when count > 1_000_000_000 -> ["kms_keys: #{count} subject keys recorded lost"]
+       :failed -> ["kms_keys: UNKNOWN the count of subject keys recorded lost could not be read"]
+       _none_or_not_read -> []
+     end

@@ -118,6 +118,10 @@ defmodule Samen.Webhook.DeliveryWorker do
         # The endpoint's org has been shredded — the secret is gone. Discard.
         {:discard, "signing secret shredded (org erasure)"}
 
+      {:error, :key_lost} ->
+        # The key of the secret was recorded lost: it can never be read, and no retry changes that. Discard.
+        {:discard, "signing secret key recorded lost"}
+
       {:error, :not_found} ->
         # Endpoint row deleted between enqueue and delivery. Discard.
         {:discard, "webhook endpoint not found: #{endpoint_id}"}

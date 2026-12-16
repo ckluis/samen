@@ -18,6 +18,8 @@ defmodule Acme.Repo.Migrations.VaultTables do
     create(index(:pii_vault, [:subject_id]))
     create(index(:pii_vault, [:subject_id, :vault_name]))
     create(index(:pii_vault, [:subject_id, :state]))
+    # serves "how many subjects have keys recorded lost" (`Samen.Vault.recorded_lost_count/2`) without reading the table
+    create(index(:pii_vault, [:subject_id], where: "state = 'key_lost'", name: :pii_vault_key_lost_index))
   end
 
   def down, do: drop(table(:pii_vault))

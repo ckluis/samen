@@ -107,6 +107,7 @@ defmodule Samen.Schema.Status do
   def checked({:ok, supervisor} = started, repo, true) do
     boot_check!(repo)
     log_append_only_limitation(repo)
+    log_recorded_lost_keys(repo)
     started
   rescue
     e in Samen.Schema.NotReady ->
@@ -120,6 +121,12 @@ defmodule Samen.Schema.Status do
   defp log_append_only_limitation(repo) do
     if limitation = append_only_limitation(repo), do: Logger.warning("[Samen.Schema] " <> limitation)
     :ok
+  end
+
+  # once per boot, in the log: how many subjects have keys an operator recorded lost (a count, never an id). The read runs
+  # in a supervised child with a deadline and a statement timeout (`Samen.Kms.RecordedLost`), never in the boot's process.
+  defp log_recorded_lost_keys(repo) do
+    Samen.Kms.RecordedLost.log_async(repo)
   end
 
   @doc """

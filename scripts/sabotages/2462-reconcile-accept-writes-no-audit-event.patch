@@ -1,0 +1,19 @@
+# SABOTAGE: accept_lost_keys writes no audit event
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: marks exactly the lost subjects' live rows
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..a67e3c7e 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -194,7 +194,7 @@ defmodule Samen.Kms.Reconcile do
+         {:error, {:write_mismatch, length(touched), length(ids)}}
+ 
+       true ->
+-        case audit(repo, "keys_recorded_lost", ids) do
++        case (if ids == [], do: audit(repo, "keys_recorded_lost", ids), else: {:ok, nil}) do
+           {:ok, _} -> {:ok, %{count: length(ids), subjects: ids, truncated?: report.truncated?}}
+           {:error, reason} -> {:error, {:audit_failed, reason}}
+         end

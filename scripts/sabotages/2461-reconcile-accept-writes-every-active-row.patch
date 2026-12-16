@@ -1,0 +1,19 @@
+# SABOTAGE: accept_lost_keys marks every live row, not only the lost subjects'
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: marks exactly the lost subjects' live rows
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 7391ab4e..916395f2 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Kms.Reconcile do
+     Keyword.get(opts, :after_report, fn _report -> :ok end).(report)
+ 
+     {_n, touched} =
+-      repo.update_all(from(v in VaultRow, where: v.subject_id in ^ids and v.state == "active", select: v.subject_id), set: [state: "key_lost"])
++      repo.update_all(from(v in VaultRow, where: v.state == "active", select: v.subject_id), set: [state: "key_lost"])
+ 
+     touched = touched |> Enum.uniq() |> Enum.sort()
+ 
