@@ -1004,6 +1004,32 @@ defmodule Samen.KmsReconcileTest do
       end
     end
 
+    test "a later report of another outcome (written before repeat erasures kept the disclosure) does not hide the earlier key_lost one",
+         %{dir: dir} do
+      s = lost_subject(dir)
+      {:ok, _} = accept!(length(Reconcile.report(@repo).lost))
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(s)
+
+      # a report row of a repeat erasure that said "already_shredded", newer than the key_lost one
+      @repo.insert!(%Report{
+        subject_id: s,
+        outcome: "already_shredded",
+        tiers: %{},
+        recorded_at: DateTime.add(DateTime.utc_now(), 60, :second)
+      })
+
+      assert %Report{outcome: "already_shredded"} = Erasure.latest_report(s, repo: @repo)
+
+      assert Erasure.key_lost?(s, repo: @repo)
+      refute Erasure.erased?(s, repo: @repo)
+
+      assert Enum.any?(
+               findings(s),
+               &(&1.severity == :violation and &1.subject == s and
+                   &1.detail =~ "key recorded lost")
+             )
+    end
+
     test "control: a subject with no recorded rows and a new key is shredded, with no key_lost_rows",
          %{dir: _dir} do
       s = live_subject()

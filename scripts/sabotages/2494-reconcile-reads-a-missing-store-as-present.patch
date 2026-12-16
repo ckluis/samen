@@ -1,0 +1,19 @@
+# SABOTAGE: a key store that is not there lists every subject as lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: a development store with no master.key and no subjects/ lists nothing and accept refuses
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index af22dea0..318f6578 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Kms.Reconcile do
+   end
+ 
+   defp present(true), do: :ok
+-  defp present(_), do: {:error, :store_missing}
++  defp present(_), do: :ok
+ 
+   # Record the keys of the `lost` subjects as lost for good, when `count` and `set` (the digest of the sorted ids) equal
+   # the number and the digest of the set computed inside this run, under the advisory lock.

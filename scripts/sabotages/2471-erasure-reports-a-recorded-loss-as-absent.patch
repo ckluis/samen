@@ -5,12 +5,12 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: completes, runs the arms, seals the rows, and discloses that the key was lost
 diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
-index 90fb97bd..24c48a69 100644
+index bf70084..444d825 100644
 --- a/samen_core/lib/samen/erasure.ex
 +++ b/samen_core/lib/samen/erasure.ex
-@@ -405,7 +405,7 @@ defmodule Samen.Erasure do
+@@ -442,7 +442,7 @@ defmodule Samen.Erasure do
        r.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost")) or
-         r.exists?(from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "key_lost"))
+         key_lost_reported?(subject_id, r)
  
 -    if lost?, do: :key_lost, else: :absent
 +    if lost? and is_nil(subject_id), do: :key_lost, else: :absent
