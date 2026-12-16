@@ -33,11 +33,12 @@ defmodule Samen.Kms.Reconcile do
 
   ## Bounds
 
-  A run reads vault rows in keyset pages of 500 distinct subject ids (`:page_size`) and asks the key store once per live
-  subject (one `attest`, a file stat for the file-backed store); it holds at most 1,000 ids per class (`:max`) in memory
-  and stops reading a class when more exist (the report says `truncated?`: act, then run again). The work is therefore
-  proportional to the number of subjects with live rows, and what is kept is bounded by the ids. One run is one
-  transaction and one audit event, so the ids of an event stay within the bound.
+  A run reads, in keyset pages of 500 subject ids (`:page_size`): every subject with live vault rows (one `attest` of the key
+  store each), every subject recorded lost (one `attest` each) and every subject with a completed erasure report (one
+  `attest`, one key-presence check and one vault-state query each). It does not stop at the bound: a class is read to its end
+  unless more than `:max` (1,000) of its ids are found, which stops that class (the report says `truncated?`: act, then run
+  again). What is bounded is the ids kept in memory per class, and with them the ids of an audit event; the work is
+  proportional to those three populations, not to the rows of the vault. One run is one transaction and one audit event.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -117,20 +118,24 @@ defmodule Samen.Kms.Reconcile do
         do: normalize_status(adapter.store_status(Keyword.merge([read_only: true], Keyword.take(opts, [:env_reader])))),
         else: Kms.store_status(adapter)
 
-    with :ok <- status, do: store_there(adapter)
+    with :ok <- status, do: store_there(adapter, opts)
   end
 
   defp normalize_status(:ok), do: :ok
   defp normalize_status({:error, cause}) when is_atom(cause), do: {:error, cause}
   defp normalize_status(_other), do: {:error, :unavailable}
 
-  defp store_there(adapter) do
-    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :store_present?, 0) do
-      if adapter.store_present?(), do: :ok, else: {:error, :store_missing}
-    else
-      :ok
+  defp store_there(adapter, opts) do
+    cond do
+      not (is_atom(adapter) and Code.ensure_loaded?(adapter)) -> :ok
+      function_exported?(adapter, :store_present?, 1) -> present(adapter.store_present?(Keyword.get(opts, :env_reader, &Mix.env/0)))
+      function_exported?(adapter, :store_present?, 0) -> present(adapter.store_present?())
+      true -> :ok
     end
   end
+
+  defp present(true), do: :ok
+  defp present(_), do: {:error, :store_missing}
 
   # Record the keys of the `lost` subjects as lost for good, when `count` and `set` (the digest of the sorted ids) equal
   # the number and the digest of the set computed inside this run, under the advisory lock.
@@ -160,14 +165,17 @@ defmodule Samen.Kms.Reconcile do
       repo.transaction(fn ->
         with :ok <- lock(repo),
              {:ok, done} <- fun.(report(repo, opts)) do
-          done
+          {:done, done}
         else
+          # an error that must still commit what was done before it (the audit event of keys already destroyed)
+          {:commit_then_error, reason} -> {:failed, reason}
           {:error, reason} -> repo.rollback(reason)
         end
       end)
 
     case result do
-      {:ok, done} -> {:ok, done}
+      {:ok, {:done, done}} -> {:ok, done}
+      {:ok, {:failed, reason}} -> {:error, reason}
       {:error, reason} -> {:error, reason}
     end
   end
@@ -203,7 +211,8 @@ defmodule Samen.Kms.Reconcile do
 
   # Shred again the keys of the `reshred` subjects (erasure completed as `shredded` or `key_lost`, key present again),
   # when `count` and `set` equal the number and digest computed inside this run. Results as `accept_lost_keys!/4`; a key the
-  # store fails to shred stops the run, and the keys shredded before it are audited.
+  # store fails to shred stops the run with `{:error, {:shred_failed, id, reason, done}}`, and the audit event of the keys
+  # destroyed before it (`done`) is committed, not rolled back.
   @doc false
   @spec reshred!(Ecto.Repo.t(), integer(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def reshred!(repo, count, set, opts \\ []) do
@@ -238,6 +247,8 @@ defmodule Samen.Kms.Reconcile do
 
     case failure do
       nil -> {:ok, %{count: length(done), subjects: done, truncated?: report.truncated?}}
+      # keys are destroyed and cannot be un-destroyed: the audit event of the ones that were commits with the run
+      {id, reason} when done != [] -> {:commit_then_error, {:shred_failed, id, reason, done}}
       {id, reason} -> {:error, {:shred_failed, id, reason, done}}
     end
   end

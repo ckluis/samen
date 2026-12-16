@@ -546,6 +546,7 @@ defmodule Samen.Web.ReadinessTest do
       on_exit(fn ->
         RecordedLost.reset(Repo)
         Application.delete_env(:samen_core, :recorded_lost_reader)
+        Application.delete_env(:samen_core, :recorded_lost_deadline_ms)
         Application.delete_env(:samen_core, :recorded_lost_test_pid)
       end)
 
@@ -606,6 +607,9 @@ defmodule Samen.Web.ReadinessTest do
          %{oban: oban} do
       Application.put_env(:samen_core, :recorded_lost_test_pid, self())
       Application.put_env(:samen_core, :recorded_lost_reader, BlockedReader)
+
+      # a blocked reader must not be killed by a clock: the deadline is large here (it is tested on its own in samen_core)
+      Application.put_env(:samen_core, :recorded_lost_deadline_ms, 60_000)
 
       # the probe returns at once, with no line (nothing is known yet), although the read it asked for is blocked
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)

@@ -436,6 +436,57 @@ defmodule Samen.KmsReconcileTest do
       assert length(audits()) == 1
     end
 
+    defmodule FailingShredKms do
+      @moduledoc false
+      # the file-backed store whose `shred/1` fails for the subjects named in the app env
+      defdelegate generate_subject_key(s), to: Samen.Kms.FileBacked
+      defdelegate unwrap(s), to: Samen.Kms.FileBacked
+      defdelegate attest(s), to: Samen.Kms.FileBacked
+      defdelegate key_material_present?(s), to: Samen.Kms.FileBacked
+      defdelegate pseudonym(a, b), to: Samen.Kms.FileBacked
+      defdelegate backups_disabled?(), to: Samen.Kms.FileBacked
+      defdelegate list_active_subjects(), to: Samen.Kms.FileBacked
+      defdelegate store_status(), to: Samen.Kms.FileBacked
+      defdelegate store_present?(), to: Samen.Kms.FileBacked
+
+      def shred(s) do
+        if s in Application.get_env(:samen_core, :failing_shreds, []),
+          do: {:error, :boom},
+          else: Samen.Kms.FileBacked.shred(s)
+      end
+    end
+
+    test "a reshred that fails on the k-th key keeps the audit event of the k-1 it destroyed, and the command exits 1 naming the failure",
+         %{dir: dir} do
+      for _ <- 1..3, do: resurrect(dir)
+      report = Reconcile.report(@repo)
+      [first, second, third] = report.reshred
+      Application.put_env(:samen_core, :kms_adapter, FailingShredKms)
+      Application.put_env(:samen_core, :failing_shreds, [second])
+      on_exit(fn -> Application.delete_env(:samen_core, :failing_shreds) end)
+
+      assert {:error, {:shred_failed, ^second, :boom, [^first]}} =
+               Reconcile.reshred!(@repo, 3, report.reshred_digest)
+
+      # what WAS destroyed is audited, and only that
+      assert [event] = audits()
+      assert event.event == "keys_reshredded"
+      assert event.detail =~ "count=1"
+      assert event.detail =~ first
+      refute event.detail =~ second
+      refute event.detail =~ third
+      assert File.exists?(tomb(dir, first))
+      refute File.exists?(tomb(dir, second))
+      assert File.exists?(dek(dir, third))
+
+      # the command: exit 1, naming the key that failed (two keys are left; the first of them is the failing one)
+      left = Reconcile.report(@repo)
+      assert left.reshred == [second, third]
+      {io, lines} = io()
+      assert Reconcile.command(:reshred, ["--count", "2", "--set", left.reshred_digest], io) == 1
+      assert out(lines) =~ "the key of #{second} could not be shredded"
+    end
+
     test "a store that is not healthy refuses", %{dir: dir} do
       s = resurrect(dir)
       File.write!(Path.join(dir, "master.key"), "short")
@@ -931,6 +982,28 @@ defmodule Samen.KmsReconcileTest do
              )
     end
 
+    test "a second and a third erasure keep the disclosure: still key_lost, never erased, still the named non-pass",
+         %{dir: dir} do
+      s = lost_subject(dir)
+      {:ok, _} = accept!(length(Reconcile.report(@repo).lost))
+      assert :ok = Vault.ensure_subject_key(s, @repo)
+      {:ok, _} = Vault.store_field(s, :pii_email, :emails, "new@example.test", @repo)
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(s)
+
+      for _repeat <- 1..2 do
+        # no row is key_lost any more (all are sealed): the earlier report is what says so
+        assert {:ok, %{report: report}} = Erasure.shred(s)
+        assert report.outcome == "key_lost"
+        assert Erasure.key_lost?(s, repo: @repo)
+        refute Erasure.erased?(s, repo: @repo)
+
+        assert [%{detail: detail}] =
+                 Enum.filter(findings(s), &(&1.severity == :violation and &1.subject == s))
+
+        assert detail =~ "key recorded lost"
+      end
+    end
+
     test "control: a subject with no recorded rows and a new key is shredded, with no key_lost_rows",
          %{dir: _dir} do
       s = live_subject()
@@ -995,11 +1068,79 @@ defmodule Samen.KmsReconcileTest do
                Vault.reveal(Masked.new(token, :emails), @repo, subject_id: "someone-else")
     end
 
+    test "a subject erased with no vault rows takes no new data when its key file is back, through both writers",
+         %{dir: dir} do
+      s = subj()
+      {:ok, _} = FileBacked.generate_subject_key(s)
+      original = File.read!(dek(dir, s))
+      assert {:ok, %{report: %{outcome: "shredded"}}} = Erasure.shred(s)
+      assert rows(s) == []
+      assert Vault.vault_state(s, @repo) == :none
+
+      # a restored key directory: the key file is back, the tombstone is not
+      File.write!(dek(dir, s), original)
+      File.rm!(tomb(dir, s))
+
+      assert {:error, :shredded} =
+               Vault.store_field(s, :pii_email, :emails, "x@example.test", @repo)
+
+      # the path `Vault.Change` uses
+      assert {:error, :shredded} =
+               Vault.store_fields(s, :pii_email, [{:emails, "x@example.test"}], @repo)
+
+      assert rows(s) == []
+      assert s in Reconcile.report(@repo).reshred
+    end
+
+    test "store_fields refuses a sealed subject (rows left) and takes a live one", %{dir: dir} do
+      s = resurrect(dir)
+
+      assert {:error, :shredded} =
+               Vault.store_fields(s, :pii_email, [{:emails, "y@example.test"}], @repo)
+
+      live = live_subject()
+
+      assert {:ok, %{emails: _token}} =
+               Vault.store_fields(live, :pii_email, [{:emails, "z@example.test"}], @repo)
+    end
+
     test "controls: a live subject with its key reads and takes new data", %{dir: _dir} do
       s = subj()
       {:ok, token} = Vault.store_field(s, :pii_email, :emails, "alive@example.test", @repo)
       assert {:ok, "alive@example.test"} = Vault.reveal(Masked.new(token, :emails), @repo)
       assert {:ok, _} = Vault.store_field(s, :pii_email, :emails, "alive2@example.test", @repo)
+    end
+  end
+
+  describe "the oracle's decrypt probes try the key on a sealed row" do
+    test "a sealed row whose original key is back is a leak for both probes; a sealed row with no key is clean",
+         %{dir: dir} do
+      s = resurrect(dir)
+
+      # the original key file is back: the ciphertext of the sealed row decrypts, and the oracle must say so
+      assert {:leaks, [_ | _]} = Vault.scan_no_plaintext(s, @repo)
+      assert {:leaks, [_ | _]} = Vault.scan_pitr_key_absent(s, @repo)
+
+      # control: after the key is shredded again nothing decrypts
+      assert {:ok, _} = reshred!(1)
+      assert {:ok, :no_plaintext} = Vault.scan_no_plaintext(s, @repo)
+      assert {:ok, :key_absent} = Vault.scan_pitr_key_absent(s, @repo)
+    end
+
+    test "the probe's option is not reachable from a reveal caller: reveal/3 ignores it and still refuses the sealed row",
+         %{dir: dir} do
+      s = resurrect(dir)
+      [%{token: token} | _] = rows(s)
+      assert {:error, :shredded} = Vault.reveal(Masked.new(token, :emails), @repo, probe: true)
+
+      assert {:error, :shredded} =
+               Vault.reveal(Masked.new(token, :emails), @repo, skip_state: true)
+    end
+
+    test "the state-skipping read is private to the vault module: it is not an exported function" do
+      for arity <- 5..7, do: refute(function_exported?(Samen.Vault, :reveal_token, arity))
+
+      refute Enum.any?(Samen.Vault.__info__(:functions), fn {name, _} -> name == :reveal_token end)
     end
   end
 
@@ -1028,6 +1169,22 @@ defmodule Samen.KmsReconcileTest do
       report = Reconcile.report(@repo, env_reader: fn -> :prod end)
       assert report.store == {:error, :subjects_missing}
       assert report.lost == []
+    end
+
+    test "the presence of the store is asked with the environment reader the report was given", %{
+      dir: _dir
+    } do
+      defmodule PresenceKms do
+        @moduledoc false
+        defdelegate attest(s), to: Samen.Kms.FileBacked
+        def store_status, do: :ok
+        # present only for a production reader
+        def store_present?(env_reader), do: env_reader.() == :prod
+      end
+
+      Application.put_env(:samen_core, :kms_adapter, PresenceKms)
+      assert Reconcile.report(@repo, env_reader: fn -> :prod end).store == :ok
+      assert Reconcile.report(@repo, env_reader: fn -> :dev end).store == {:error, :store_missing}
     end
 
     test "control: a present store lists the lost subject", %{dir: dir} do
@@ -1190,8 +1347,12 @@ defmodule Samen.KmsReconcileTest do
       Application.put_env(:samen_core, :recorded_lost_test_count, count)
       Application.put_env(:samen_core, :recorded_lost_reader, CountReader)
 
+      # a blocked reader must not be killed by a clock: the deadline is large here, and tested on its own below
+      Application.put_env(:samen_core, :recorded_lost_deadline_ms, 60_000)
+
       on_exit(fn ->
         Application.delete_env(:samen_core, :recorded_lost_reader)
+        Application.delete_env(:samen_core, :recorded_lost_deadline_ms)
         Application.delete_env(:samen_core, :recorded_lost_test_pid)
         Application.delete_env(:samen_core, :recorded_lost_test_count)
         Samen.Kms.RecordedLost.reset(@repo)
@@ -1238,11 +1399,12 @@ defmodule Samen.KmsReconcileTest do
       refute quiet =~ "recorded lost"
 
       s = record_one(dir)
-      n = Vault.recorded_lost_count(@repo)
-      use_reader(n)
+
+      # ten: a count that is not a suffix of another number ("11 subject keys" would contain "1 subject keys")
+      use_reader(10)
 
       log = capture_log(fn -> boot_check() end)
-      assert log =~ "#{n} subject keys recorded lost"
+      assert log =~ ~r/\[Samen\.Kms\] 10 subject keys recorded lost/
       refute log =~ s
       assert length(Regex.scan(~r/recorded lost/, log)) == 1
     end
@@ -1288,16 +1450,99 @@ defmodule Samen.KmsReconcileTest do
       refute_receive {:read_by, _, _}, 0
 
       # stale: the old value is served, and a refresh runs
-      :persistent_term.put(
-        {Samen.Kms.RecordedLost, @repo},
-        {System.monotonic_time(:millisecond) - 61_000, {:ok, 1}}
-      )
+      cell = :persistent_term.get({Samen.Kms.RecordedLost, @repo})
+      :atomics.put(cell, 2, 1)
+      :atomics.put(cell, 1, System.monotonic_time(:millisecond) - 61_000)
 
       assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 1}
       assert_receive {:read_by, reader, _}
       refute reader == self()
       Samen.Kms.RecordedLost.await_idle()
       assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 2}
+    end
+
+    test "the cache is mutated in place: the persistent term holding it is put once, not on every refresh" do
+      use_reader(2)
+      Samen.Kms.RecordedLost.refresh(@repo)
+      first = :persistent_term.get({Samen.Kms.RecordedLost, @repo})
+      Samen.Kms.RecordedLost.refresh(@repo)
+      Samen.Kms.RecordedLost.refresh(@repo)
+
+      assert :persistent_term.get({Samen.Kms.RecordedLost, @repo}) === first
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 2}
+    end
+
+    @tag timeout: 5_000
+    test "the start-up line is written by the refresh a probe started, when that one holds the single slot",
+         %{dir: dir} do
+      use_reader(0)
+      Application.put_env(:samen_core, :recorded_lost_reader, BlockedCountReader)
+      s = record_one(dir)
+
+      # a probe asks for a refresh first; it holds the one slot, blocked
+      assert Samen.Kms.RecordedLost.read(@repo) == :not_read
+      assert_receive {:read_by, reader, _}
+
+      log =
+        capture_log(fn ->
+          # the boot asks for its line while the slot is taken: it is not dropped
+          assert {:ok, _} = Status.checked({:ok, self()}, @repo, true)
+          send(reader, :release)
+          Samen.Kms.RecordedLost.await_idle()
+          # a later refresh does not write it again
+          Samen.Kms.RecordedLost.refresh(@repo, reader: CountReader)
+        end)
+
+      assert length(Regex.scan(~r/5 subject keys recorded lost/, log)) == 1
+      refute log =~ s
+    end
+
+    test "the refresh deadline works: a blocked read is cut off at the deadline and reads as unknown (no sleeping)" do
+      use_reader(0)
+      Application.put_env(:samen_core, :recorded_lost_reader, BlockedCountReader)
+      Application.put_env(:samen_core, :recorded_lost_deadline_ms, 1)
+
+      assert Samen.Kms.RecordedLost.refresh(@repo) == :failed
+      assert Samen.Kms.RecordedLost.read(@repo) == :failed
+      # the blocked reader was killed, not left holding the slot
+      assert_receive {:read_by, reader, _}
+      refute Process.alive?(reader)
+    end
+
+    test "the statement timeout is applied by the server and does not outlive the read", %{
+      dir: _dir
+    } do
+      before = @repo.query!("SHOW statement_timeout").rows
+
+      {:ok, holder} =
+        Postgrex.start_link(
+          @repo.config()
+          |> Keyword.take([
+            :hostname,
+            :port,
+            :username,
+            :password,
+            :database,
+            :socket_dir,
+            :socket
+          ])
+        )
+
+      Postgrex.query!(holder, "BEGIN", [])
+      Postgrex.query!(holder, "LOCK TABLE pii_vault IN ACCESS EXCLUSIVE MODE", [])
+
+      # the read waits on the lock held by another connection; the server cancels it at the statement timeout
+      assert_raise Postgrex.Error, ~r/statement timeout/, fn ->
+        Vault.recorded_lost_count(@repo, statement_timeout_ms: 50)
+      end
+
+      Postgrex.query!(holder, "ROLLBACK", [])
+      GenServer.stop(holder)
+
+      # a failed read and a good read both leave the session as they found it
+      assert @repo.query!("SHOW statement_timeout").rows == before
+      assert is_integer(Vault.recorded_lost_count(@repo, statement_timeout_ms: 400))
+      assert @repo.query!("SHOW statement_timeout").rows == before
     end
 
     test "the count is of subjects, not rows", %{dir: dir} do

@@ -334,7 +334,7 @@ defmodule Samen.Erasure do
           {:ok, attestation} ->
             # the key that was destroyed may be a newer one: the outcome still says rows were under a key recorded lost, and
             # the derived-summary tier says the old pseudonym could not be withdrawn
-            {mode, disclosed} = if lost_rows > 0, do: {"key_lost", partial_after_loss(disposition)}, else: {:from_state, disposition}
+            {mode, disclosed} = key_lost_disclosure(subject_id, r, lost_rows, disposition)
             seal_db_tiers(subject_id, attestation, mode, actor_id, org_id, r, rollup_opts, file_opts, bidx_specs, custom_bag_specs, record_bag_specs, subject_ref, disclosed, lost_rows)
 
           {:error, :absent} ->
@@ -409,6 +409,24 @@ defmodule Samen.Erasure do
     end
   end
 
+  # The outcome mode and the disclosed disposition of an erasure that destroyed a key. Rows recorded `key_lost` are
+  # counted before they are sealed (`lost_rows`); a subject with ANY earlier `key_lost` report stays `key_lost` on every
+  # later erasure, when no row is left to count (`key_lost_reported?/2`).
+  defp key_lost_disclosure(subject_id, r, lost_rows, disposition) do
+    cond do
+      lost_rows > 0 -> {"key_lost", partial_after_loss(disposition)}
+      key_lost_reported?(subject_id, r) -> {"key_lost", disposition}
+      true -> {:from_state, disposition}
+    end
+  end
+
+  # Does the subject have ANY earlier erasure report with the outcome `key_lost`? The one question every reader of
+  # "was this subject erased as key_lost" asks (`absent_disposition/2`, `key_lost_disclosure/4`, `key_lost?/2`, the
+  # oracle's key attestation through `key_lost_report/2`).
+  defp key_lost_reported?(subject_id, r), do: r.exists?(key_lost_reports(subject_id))
+
+  defp key_lost_reports(subject_id), do: from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "key_lost")
+
   # How many of the subject's rows are recorded `key_lost` (before any seal of this call).
   defp key_lost_rows(subject_id, r) do
     r.one(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost", select: count(v.token)))
@@ -422,7 +440,7 @@ defmodule Samen.Erasure do
   defp absent_disposition(subject_id, r) do
     lost? =
       r.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "key_lost")) or
-        r.exists?(from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "key_lost"))
+        key_lost_reported?(subject_id, r)
 
     if lost?, do: :key_lost, else: :absent
   end
@@ -976,7 +994,7 @@ defmodule Samen.Erasure do
        tombstone alone, AND
     3. no vault row for the subject is still `"active"` (DB-tier sentinel witness).
 
-  Any of these failing → `false` (fail closed). A subject whose latest erasure completed as `key_lost` is NOT `erased?`: some of its rows were under a key this system did
+  Any of these failing → `false` (fail closed). A subject that was ever erased as `key_lost` is NOT `erased?`: some of its rows were under a key this system did
   not destroy (see `key_lost?/2`).
   """
   @spec erased?(String.t(), keyword()) :: boolean()
@@ -1001,14 +1019,22 @@ defmodule Samen.Erasure do
   end
 
   @doc """
-  Did the latest erasure of `subject_id` complete as `key_lost`: the subject's key had been recorded lost
-  (`Samen.Kms.Reconcile`), so its remaining arms ran and its rows were sealed, but no key was destroyed by this system and
-  no tombstone exists? Never true for a subject that was shredded.
+  The earliest erasure report of `subject_id` with the outcome `key_lost`, or `nil`: the subject's key had been recorded
+  lost (`Samen.Kms.Reconcile`) when it was erased, so its remaining arms ran and its rows were sealed, but no key was
+  destroyed by this system for them. Once a subject has such a report, every later erasure of it is `key_lost` too, so this
+  answers "was it ever erased as key_lost", not "what was the latest outcome".
+  """
+  @spec key_lost_report(String.t(), keyword()) :: Report.t() | nil
+  def key_lost_report(subject_id, opts \\ []) do
+    r = Keyword.get(opts, :repo) || default_repo()
+    r.one(from(p in key_lost_reports(subject_id), order_by: [asc: p.recorded_at], limit: 1))
+  end
+
+  @doc """
+  Was `subject_id` ever erased as `key_lost` (see `key_lost_report/2`)? Never true for a subject that was only shredded.
   """
   @spec key_lost?(String.t(), keyword()) :: boolean()
-  def key_lost?(subject_id, opts \\ []) do
-    match?(%Report{outcome: "key_lost"}, latest_report(subject_id, opts))
-  end
+  def key_lost?(subject_id, opts \\ []), do: key_lost_report(subject_id, opts) != nil
 
   # Resolve the report outcome. A fixed string (e.g. "absent") passes through.
   # For `:from_state` we distinguish the FIRST erasure (rows newly sealed > 0)

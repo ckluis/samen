@@ -100,7 +100,11 @@ defmodule Samen.Vault do
         {:ok, count} =
           repo.transaction(fn ->
             repo.query!("SET LOCAL statement_timeout = #{ms}")
-            repo.one(query)
+            count = repo.one(query)
+            # the limit ends with this read: under a caller's open transaction (a sandboxed test) it would otherwise
+            # outlive the call, since `SET LOCAL` lasts until the OUTER transaction ends
+            repo.query!("SET LOCAL statement_timeout = DEFAULT")
+            count
           end)
 
         count
@@ -138,14 +142,25 @@ defmodule Samen.Vault do
     end
   end
 
-  # A subject whose vault holds only sealed rows was erased: a key file that came back (a restored backup) takes no new
-  # data, exactly as a tombstoned subject takes none. Asked by the writers after the key store has answered with a key.
+  # A subject whose vault holds only sealed rows was erased, and so was one whose erasure completed over no vault row at all:
+  # a key file that came back (a restored backup) takes no new data, exactly as a tombstoned subject takes none. Asked by
+  # the writers after the key store has answered with a key. Cost: the vault-state query every write already made for an
+  # absent key, once per write, plus ONE indexed existence query on the erasure reports (`era_subject_id`) when the subject
+  # has no vault row yet (a subject's first write).
   defp not_sealed(subject_id, repo, locate) do
     case read_vault_state(subject_id, repo) do
       {:ok, :erased} -> {:error, :shredded}
+      {:ok, :none} -> not_erased_without_rows(subject_id, repo, locate)
       {:ok, _state} -> :ok
       {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
     end
+  end
+
+  defp not_erased_without_rows(subject_id, repo, locate) do
+    erased? = repo.exists?(from(p in Samen.Erasure.Report, where: p.subject_id == ^subject_id and p.outcome in ["shredded", "already_shredded", "key_lost"]))
+    if erased?, do: {:error, :shredded}, else: :ok
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> refuse({:error, :unavailable}, :unavailable, locate)
   end
 
   defp absent_key(subject_id, repo, locate) do
@@ -449,7 +464,7 @@ defmodule Samen.Vault do
 
   defp unwrap_dek(subject_id, _no_memo), do: Kms.adapter().unwrap(subject_id)
 
-  defp reveal_token(token, repo, {asserted_subject_id, asserted_field}, prefetched, deks) do
+  defp reveal_token(token, repo, {asserted_subject_id, asserted_field}, prefetched, deks, sealed_refused? \\ true) do
     case fetch_row(token, repo, prefetched) do
       nil ->
         {:error, :not_found}
@@ -461,7 +476,7 @@ defmodule Samen.Vault do
 
       # A sealed row is never decrypted either, whatever the store answers for the subject now (a restored key file does
       # not read erased data).
-      %VaultRow{state: "shredded", subject_id: subject_id} when asserted_subject_id in [nil, subject_id] ->
+      %VaultRow{state: "shredded", subject_id: subject_id} when sealed_refused? and asserted_subject_id in [nil, subject_id] ->
         {:error, :shredded}
 
       %VaultRow{subject_id: subject_id, ciphertext: ciphertext} = row ->
@@ -591,7 +606,8 @@ defmodule Samen.Vault do
     2. Reveal against THIS repo's ciphertext denies (the key is not resurrectable
        from the snapshot) — the same `reveal_token/5` path, which routes through
        the external KMS adapter and returns `:shredded`/`:absent`/`:unavailable`
-       post-shred.
+       post-shred. A row already sealed (state `shredded`) is tried like any other: the probe asks whether the KEY still
+       opens the ciphertext, so a key file that came back is a leak even though `reveal/3` refuses the sealed row.
 
   Returns `{:ok, :key_absent}` when the key is provably absent and no ciphertext
   decrypts; `{:leaks, details}` if a row decrypts or a key-shaped column exists.
@@ -639,7 +655,9 @@ defmodule Samen.Vault do
 
   # :decryptable | :clean | {:failed, reason}
   defp probe_token(token, repo) do
-    case reveal_token(token, repo, {nil, nil}, nil, nil) do
+    # `sealed_refused?` is false only here: the oracle asks whether the KEY still opens the ciphertext, so a sealed row is
+    # tried like any other. `reveal/3` has no such option (it always refuses a sealed row, whatever its caller passes).
+    case reveal_token(token, repo, {nil, nil}, nil, nil, false) do
       {:ok, _plaintext} ->
         :decryptable
 
