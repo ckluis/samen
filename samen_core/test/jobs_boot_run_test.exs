@@ -45,7 +45,7 @@ defmodule Samen.Jobs.BootRunTest do
        repo: Repo,
        queues: false,
        plugins: [{BootRun, plugin_opts}],
-       notifier: Oban.Notifiers.PG,
+       notifier: Oban.Notifiers.Isolated,
        peer: false,
        name: BootRunTestOban},
       id: :boot_run_oban
