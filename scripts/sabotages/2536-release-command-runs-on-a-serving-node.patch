@@ -1,0 +1,20 @@
+# SABOTAGE: AccountBoot.run_command! does not notice that the host application is started in this VM: a 
+#   release account command called through remote or rpc would run on, and halt, the serving node.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/account_boot_test.exs
+# MUST_FAIL: a host application that is already started in this VM: the refusal is printed to the caller and raised, nothing runs, the VM is not halted
+diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
+index 9926a822..ea39d2c0 100644
+--- a/samen_core/lib/samen/identity/account_boot.ex
++++ b/samen_core/lib/samen/identity/account_boot.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Identity.AccountBoot do
+   def run_command!(otp_app, repo, command, opts \\ []) when is_atom(otp_app) and is_function(command, 0) do
+     one_off? = Keyword.get_lazy(opts, :one_off?, fn -> System.get_env("RELEASE_COMMAND") == "eval" end)
+ 
+-    if not one_off? or List.keymember?(Application.started_applications(), otp_app, 0) do
++    if false and (not one_off? or List.keymember?(Application.started_applications(), otp_app, 0)) do
+       message =
+         "#{otp_app} is running in this VM (or this is not a one-off eval), so an account command is not run here: " <>
+           "a failure would stop the node. Run it as a one-off: bin/#{otp_app} eval '<App>.Release.<command>([...])'."
