@@ -439,7 +439,7 @@ defmodule Samen.Identity.Invite do
   Accept a raw invite token. `opts[:password]` is REQUIRED when `preview/2` reported `needs_registration?: true` (`:new`:
   the password of the account made; `:unconfirmed`: the NEW password the reset path sets, see the moduledoc). Returns
   `{:ok, %{status: :joined, org_id:, credential:, user:, membership:}}` or `{:error, reason}` — `:password_required`,
-  `:weak_password`, `:identity_mods_missing`, `:suspended_member`, or one of `preview/2`'s terminal errors (a race
+  `:weak_password`, `:identity_mods_missing`, `:suspended_member`, `:address_taken` (a password was given for an address that has an account by now: nothing is written, the link still works), or one of `preview/2`'s terminal errors (a race
   between `preview/2` and this call still resolves correctly: the atomic transition below is the REAL single-use
   guarantee, not the preview read).
   """
@@ -602,6 +602,10 @@ defmodule Samen.Identity.Invite do
 
   # Inside the accept transaction. `{:ok, joined, after_commit}`.
   defp land_membership(mods, invitation, password) do
+    # Two tokens for one address that has no account yet would each make one: the address is serialized for this
+    # transaction first, so the second finds the account the first made.
+    lock_address(mods, invitation.email_bidx)
+
     case find_credential(mods, invitation.email_bidx) do
       [] ->
         with {:ok, credential} <- create_credential_for_invite(mods, invitation, password),
@@ -628,6 +632,10 @@ defmodule Samen.Identity.Invite do
     end
   end
 
+  # A password was set for an address that had no account when the page was shown, and one exists now (made by another
+  # token for the same address): the password is not applied; the person opens the link again and joins.
+  defp join_existing(_mods, _invitation, _credential, password) when is_binary(password), do: {:error, :address_taken}
+
   defp join_existing(mods, invitation, credential, _password) do
     with {:ok, user, membership} <- join(mods, invitation, credential) do
       {:ok, joined(invitation, credential, user, membership), after_accept(mods, invitation, credential, user, nil)}
@@ -639,6 +647,16 @@ defmodule Samen.Identity.Invite do
       if finish, do: finish.()
       audit_accept(mods, invitation, credential)
       notify_accept(mods, invitation, user)
+    end
+  end
+
+  defp lock_address(mods, bidx) do
+    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
+
+    # TEST-ONLY seam (like `Confirm.lock_claim/2`'s): `mods[:after_address_lock]`, a zero-arity function, runs while held.
+    case Map.get(mods, :after_address_lock) do
+      fun when is_function(fun, 0) -> fun.()
+      _ -> :ok
     end
   end
 

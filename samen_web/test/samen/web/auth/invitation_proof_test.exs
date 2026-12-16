@@ -639,6 +639,24 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     end
   end
 
+  describe "an address that has an account by the time a second token for it is accepted" do
+    test "a second token for the address, with a password, joins the account that exists and the first password stands" do
+      tenant = tenant!()
+      email = unique_email()
+      {a, raw_a} = invite!(tenant, unique_email())
+      {b, raw_b} = invite!(tenant, unique_email())
+      force_email_bidx!(a.id, email)
+      force_email_bidx!(b.id, email)
+
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw_a, password: @password)
+      assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw_b, password: @new_password)
+      credential = credential_row(email)
+      assert Hasher.verify(@password, credential.password_hash, credential.hash_scheme)
+      refute Hasher.verify(@new_password, credential.password_hash, credential.hash_scheme)
+      assert [_one] = memberships(credential.id, tenant.org.id)
+    end
+  end
+
   # ===========================================================================
   # Decision 7: joins are serialized per credential
   # ===========================================================================
@@ -716,6 +734,57 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       send(holder, :go)
       assert {:ok, :added} = Task.await(task, 30_000)
       refute lock_error?(person.credential.id)
+    end
+
+    test "an accept holds the address lock while it decides whether the address has an account; free before and after" do
+      tenant = tenant!()
+      email = unique_email()
+      {_inv, raw} = invite!(tenant, email)
+      {:ok, bidx} = BlindIndex.compute(email)
+      probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))", [bidx]).rows end) end
+      assert {:ok, [[true]]} = probe.()
+
+      {task, holder} = hold_inside(fn hold -> Invite.accept(Map.put(mods(), :after_address_lock, hold), raw, password: @password) end)
+      assert {:ok, [[false]]} = probe.()
+      send(holder, :go)
+      assert {:ok, %{status: :joined}} = Task.await(task, 30_000)
+      assert {:ok, [[true]]} = probe.()
+    end
+
+    test "two tokens for one NEW address accepted at once: one account; the second joins or is refused cleanly, and a refused invitation stays pending" do
+      tenant = tenant!()
+      email = unique_email()
+      {a, raw_a} = invite!(tenant, unique_email())
+      {b, raw_b} = invite!(tenant, unique_email())
+      force_email_bidx!(a.id, email)
+      force_email_bidx!(b.id, email)
+      parent = self()
+
+      for raw <- [raw_a, raw_b] do
+        spawn(fn -> send(parent, {:accepted, raw, Invite.accept(mods(), raw, password: @password)}) end)
+      end
+
+      results =
+        for _ <- 1..2 do
+          assert_receive {:accepted, raw, result}, 60_000
+          {raw, result}
+        end
+
+      # Whoever runs second either sees the account by now (the confirmed case: it joins and its password is not used) or
+      # met the window between its read and the first's commit (`:address_taken`, nothing written). Never a crash.
+      assert Enum.any?(results, &match?({_, {:ok, %{status: :joined}}}, &1))
+      assert Enum.all?(results, fn {_, r} -> match?({:ok, %{status: :joined}}, r) or r == {:error, :address_taken} end)
+
+      credential = credential_row(email)
+      assert [_one] = memberships(credential.id, tenant.org.id)
+      {:ok, bidx} = BlindIndex.compute(email)
+      assert Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length() == 1
+
+      for {raw, {:error, :address_taken}} <- results do
+        row = if raw == raw_a, do: a, else: b
+        assert status_of(row.id) == "pending"
+        assert {:ok, %{case: :confirmed}} = Invite.preview(mods(), raw)
+      end
     end
 
     test "after the one join, a second join of the same credential into the same organisation adds no membership" do

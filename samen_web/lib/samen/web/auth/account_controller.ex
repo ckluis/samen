@@ -402,6 +402,7 @@ defmodule Samen.Web.Auth.AccountController do
   defp invite_error_code(:revoked), do: "revoked"
   defp invite_error_code(:already_accepted), do: "already_accepted"
   defp invite_error_code(:suspended_member), do: "suspended"
+  defp invite_error_code(:address_taken), do: "account_exists"
   defp invite_error_code(_), do: "invalid"
 
   defp signup_path(conn), do: conn.private[:samen_signup_path] || "/signup"

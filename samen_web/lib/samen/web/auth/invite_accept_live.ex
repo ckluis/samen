@@ -128,6 +128,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
   # `error_code_message/1` — same vocabulary `AccountController.accept_invite/2`
   # redirects with, so the no-JS POST path and this GET-mount path converge.
   defp invite_error_flag(:suspended_member), do: "suspended"
+  defp invite_error_flag(:address_taken), do: "account_exists"
   defp invite_error_flag(:expired), do: "expired"
   defp invite_error_flag(:revoked), do: "revoked"
   defp invite_error_flag(:already_accepted), do: "already_accepted"
@@ -155,6 +156,9 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
   defp preview_error(:suspended_member),
     do: "Your membership of this organisation is suspended. An administrator reactivates it; an invitation does not."
 
+  defp preview_error(:address_taken),
+    do: "An account for this address was made while you were on this page. Open the invitation link again to join; your password was not changed."
+
   defp preview_error(:expired), do: "This invitation has expired."
   defp preview_error(:revoked), do: "This invitation was revoked."
   defp preview_error(:already_accepted), do: "This invitation has already been accepted."
@@ -162,6 +166,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
 
   # The `?error=<code>` flags `AccountController.accept_invite/2` redirects with.
   defp error_code_message("suspended"), do: preview_error(:suspended_member)
+  defp error_code_message("account_exists"), do: preview_error(:address_taken)
   defp error_code_message("expired"), do: preview_error(:expired)
   defp error_code_message("revoked"), do: preview_error(:revoked)
   defp error_code_message("already_accepted"), do: preview_error(:already_accepted)
