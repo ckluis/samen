@@ -33,7 +33,7 @@
 #  10  NEGATIVE CONTROL: ACCEPTED_GAP with no ref= → lint FAILS
 #  11  NEGATIVE CONTROL: a reason too short to be a reason → lint FAILS
 #  12  NEGATIVE CONTROL: an exemption whose mutant is now KILLED → gate FAILS obsolete
-#      (unfiltered AND under --shard i/n, so a sharded sweep refuses it too — 12b)
+#      (unfiltered AND under --shard i/n, so a sharded sweep refuses it too — 12b; and under --file / --changed — 12c)
 #  13  lint refuses a target with ZERO mutation sites (certifies nothing)
 #  14  lint refuses a missing owning test file (the gate's quietest failure mode)
 #  14b lint refuses a row whose app is outside a mutation step's actions_dirs (Actions would run it without deps)
@@ -346,6 +346,39 @@ if [[ $obs_shards -ge 1 ]]; then
   ok "NEGATIVE CONTROL: a --shard sweep still FAILS an obsolete exemption (the shards reproduce the unfiltered check)"
 else
   bad "an obsolete exemption passed every --shard i/2 run — a sharded watch-list would never refuse it"
+fi
+
+# 12c. ... and so does a run narrowed to the file (--file) or to the changed files (--changed): the ledgered mutant is
+# run against its full owning tests there, so an exemption it outlived is reported the same way.
+out="$(SAMEN_MUTATION_RUNNER="$R_KILL" bash "$MUTATE" --targets "$TARGETS" --ledger "$LEDGER_OK" --file "$PROBE_REL" 2>&1)"; st=$?
+if [[ $st -ne 0 ]] && grep -q "OBSOLETE ledger entries" <<<"$out"; then
+  ok "NEGATIVE CONTROL: a --file run FAILS an obsolete exemption of that file"
+else
+  echo "$out"
+  bad "--file passed an obsolete exemption (exit $st)"
+fi
+out="$(SAMEN_MUTATION_RUNNER="$R_KILL" bash "$MUTATE" --targets "$TARGETS" --ledger "$LEDGER_OK" --changed HEAD 2>&1)"; st=$?
+if [[ $st -ne 0 ]] && grep -q "OBSOLETE ledger entries" <<<"$out"; then
+  ok "NEGATIVE CONTROL: a --changed run FAILS an obsolete exemption of a changed file"
+else
+  echo "$out"
+  bad "--changed passed an obsolete exemption (exit $st)"
+fi
+# the same exemption, with the runner that leaves its mutant alive, is not obsolete under either filter
+out="$(SAMEN_MUTATION_RUNNER="$R_SURVIVE" bash "$MUTATE" --targets "$TARGETS" --ledger "$LEDGER_OK" --file "$PROBE_REL" 2>&1)"; st=$?
+if ! grep -q "OBSOLETE ledger entries" <<<"$out"; then
+  ok "a --file run does not call a still-surviving exemption obsolete (positive control)"
+else
+  echo "$out"
+  bad "--file called a surviving exemption obsolete"
+fi
+# an --app run stays an exploratory run: it does not judge the ledger
+out="$(SAMEN_MUTATION_RUNNER="$R_KILL" bash "$MUTATE" --targets "$TARGETS" --ledger "$LEDGER_OK" --app samen_core 2>&1)"; st=$?
+if [[ $st -eq 0 ]] && ! grep -q "OBSOLETE ledger entries" <<<"$out"; then
+  ok "an --app run does not judge the ledger"
+else
+  echo "$out"
+  bad "--app judged the ledger (exit $st)"
 fi
 
 echo ""
