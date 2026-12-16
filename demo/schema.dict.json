@@ -4058,7 +4058,7 @@
       "table_name": "ido_org"
     },
     {
-      "description": "An invitation for an email address to join the organization with a role. Every create has a 14-day expiry. The invitation service writes it sending until its mail was sent, then pending (send_failed when the send was refused or failed); pending becomes accepted, revoked or expired, each only from pending; the generic update is refused. Only a digest of the invite token is stored; the invited email is vault-routed.",
+      "description": "An invitation for an email address to join the organization with a role. 14-day expiry. Written sending until its mail was sent, then pending (send_failed if not); pending becomes accepted, revoked or expired; the generic update is refused. Only a token digest is stored; the email is vault-routed.",
       "fields": [
         {
           "column_name": "inv_accepted_at",
@@ -4140,7 +4140,7 @@
         },
         {
           "column_name": "inv_status",
-          "description": "Lifecycle state as text: pending on the resource's own create; the invitation service writes sending until the mail was sent, then pending, or send_failed. From pending only the accept, revoke and expire actions change it, and no actor can run accept or expire or edit it directly; the column itself does not constrain the values.",
+          "description": "Lifecycle state as text: sending until the mail was sent, then pending, or send_failed. From pending only the accept, revoke and expire actions change it; no actor can run accept or expire or edit it directly; the column does not constrain the values.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
