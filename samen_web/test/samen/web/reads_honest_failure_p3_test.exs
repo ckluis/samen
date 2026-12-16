@@ -1100,7 +1100,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
          testing: :manual,
          queues: false,
          plugins: false,
-         notifier: Oban.Notifiers.PG}
+         notifier: Oban.Notifiers.Isolated}
       )
 
       assert {:error, :queue_repo_mismatch} = Event.replay(Repo, dead, oban: MismatchedOban)
