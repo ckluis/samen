@@ -5,7 +5,7 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: the count is of subjects, not rows
 diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
-index 278589d5..eea7f5b5 100644
+index 6522a32..02edc81 100644
 --- a/samen_core/lib/samen/vault.ex
 +++ b/samen_core/lib/samen/vault.ex
 @@ -92,7 +92,7 @@ defmodule Samen.Vault do
@@ -16,4 +16,4 @@ index 278589d5..eea7f5b5 100644
 +    query = from(r in VaultRow, where: r.state == "key_lost", select: count(r.subject_id))
  
      case Keyword.get(opts, :statement_timeout_ms) do
-       ms when is_integer(ms) and ms > 0 ->
+       ms when is_integer(ms) and ms in 1..3_600_000 ->
