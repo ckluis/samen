@@ -5,8 +5,8 @@ defmodule Samen.GenDeployBootabilityTest do
   cannot be targeted by the `mix test`-based sabotage harness. Each guarantee below is proven
   here as a NAMED `mix test` assertion the harness can flip:
 
-    * **O5 / X6** — the `--deploy` KMS posture selects `Samen.Kms.AwsKmsDynamo`, a raise-only
-      SKELETON. The framework prod BOOT GUARD (`Samen.Kms.assert_prod_adapter_ready!/1`) must
+    * **O5 / X6** — an unimplemented (raise-only skeleton) KMS adapter in prod. The `--deploy` app selects the
+      file-backed key store from `SAMEN_KMS_KEY_DIR`; the framework prod BOOT GUARD (`Samen.Kms.assert_prod_adapter_ready!/1`) must
       REFUSE to boot in prod rather than let the app come up green and 500 on every vault op.
     * **O4** — the generated `aud_event` migration must derive its `REVOKE` role, never ship the
       hardcoded developer laptop role `"clank"` into an adopter's prod migration.
@@ -197,6 +197,65 @@ defmodule Samen.GenDeployBootabilityTest do
       after
         File.rm_rf!(dir)
       end
+    end
+  end
+
+  describe "the release carries the account commands (first account on a packaged release)" do
+    @commands [
+      account_create: :account_create,
+      account_password: :account_password,
+      demo_account: :demo_account,
+      operator_create: :operator_create
+    ]
+
+    test "Release has one arity-1 function per account command, each through AccountBoot and the shared AccountCommand" do
+      files = Templates.files(true, true, true)
+      src = render_file(files, "lib/<%= otp_app %>/release.ex", spec())
+      {:ok, ast} = Code.string_to_quoted(src)
+
+      for {fun, command} <- @commands do
+        assert defines?(ast, fun, 1), "Acme.Release.#{fun}/1 is missing"
+        # the same function the mix task calls
+        assert src =~ "Samen.Identity.AccountCommand.#{command}/3" or src =~ "Samen.Identity.AccountCommand.#{command}(",
+               "#{fun} does not call AccountCommand.#{command}"
+      end
+
+      # one boot path: the shared AccountBoot, no second key-store check
+      assert src =~ "Samen.Identity.AccountBoot.start!(@app, Acme.Repo)"
+      refute src =~ "assert_prod_adapter_ready"
+
+      # the task templates call the same commands (one implementation behind both)
+      for {_fun, command} <- @commands do
+        task = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{task_file(command)}_task_ex.eex"]))
+        assert task =~ "Samen.Identity.AccountCommand.#{command}("
+      end
+    end
+
+    test "a command that refuses ends the process with its exit code" do
+      src = render_file(Templates.files(true, true, true), "lib/<%= otp_app %>/release.ex", spec())
+      assert src =~ "code -> System.halt(code)"
+    end
+
+    test "the --deploy runtime selects the file-backed key store and not the AWS skeleton (control: the skeleton is refused)" do
+      rt = render_file(Templates.files(true, true, true), "config/runtime.exs", spec())
+      assert rt =~ "config :samen_core, :kms_adapter, Samen.Kms.FileBacked"
+      refute rt =~ "AwsKmsDynamo"
+    end
+
+    defp task_file(:account_create), do: "account_create"
+    defp task_file(:account_password), do: "account_password"
+    defp task_file(:demo_account), do: "demo_account"
+    defp task_file(:operator_create), do: "operator_create"
+
+    defp defines?(ast, name, arity) do
+      {_, found} =
+        Macro.prewalk(ast, false, fn
+          {:def, _, [{^name, _, args} | _]} = node, acc when is_list(args) -> {node, acc or length(args) == arity}
+          {:def, _, [{:when, _, [{^name, _, args} | _]} | _]} = node, acc when is_list(args) -> {node, acc or length(args) == arity}
+          node, acc -> {node, acc}
+        end)
+
+      found
     end
   end
 end

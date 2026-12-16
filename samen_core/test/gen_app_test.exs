@@ -969,10 +969,10 @@ defmodule Samen.Gen.AppTest do
       %{runtime: rendered_deploy_files()["config/runtime.exs"]}
     end
 
-    test "reads every required secret + the KMS env, gated to :prod", %{runtime: rt} do
+    test "reads every required secret, gated to :prod", %{runtime: rt} do
       assert rt =~ "if config_env() == :prod do"
 
-      for var <- ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SAMEN_KMS_KEY_ID SAMEN_KMS_REGION) do
+      for var <- ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST) do
         assert rt =~ var, "runtime.exs must read the required secret #{var}"
       end
     end
@@ -990,19 +990,18 @@ defmodule Samen.Gen.AppTest do
       # Every required secret is routed through fetch_secret! (no bare System.get_env
       # fallback for a required one): the var name appears as the first arg of a
       # `fetch_secret!.(` call (indentation-agnostic).
-      for var <- ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SAMEN_KMS_KEY_ID SAMEN_KMS_REGION) do
+      for var <- ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST) do
         assert Regex.match?(~r/fetch_secret!\.\(\s*"#{var}"/, rt),
                "required secret #{var} must be read through the fail-closed fetch_secret!"
       end
     end
 
-    test "wires the prod KMS adapter from the SAMEN_KMS_* env (vault keystore)", %{runtime: rt} do
-      assert rt =~ "config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo"
-      # ADR-045 §4.2 (O5): the AWS adapter is a raise-only SKELETON, so it is selected with
-      # aws_kms_dynamo_enabled:FALSE (NOT the old `true`, which booted green then 500'd per op)
-      # and backstopped by the application.ex boot guard. Enabling it in prod is the O5/X6 defect.
-      assert rt =~ "config :samen_core, :aws_kms_dynamo_enabled, false"
-      refute rt =~ "config :samen_core, :aws_kms_dynamo_enabled, true"
+    test "selects the file-backed key store, whose directory is SAMEN_KMS_KEY_DIR (vault keystore)", %{runtime: rt} do
+      assert rt =~ "config :samen_core, :kms_adapter, Samen.Kms.FileBacked"
+      assert rt =~ "SAMEN_KMS_KEY_DIR"
+      # the raise-only AWS skeleton is not selected, so the app does not boot green and 500 on every vault operation
+      refute rt =~ "config :samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo"
+      refute rt =~ "aws_kms_dynamo_enabled"
     end
 
     test "NO insecure dev fallback (empty password / localhost) in the prod runtime", %{runtime: rt} do
@@ -1069,10 +1068,10 @@ defmodule Samen.Gen.AppTest do
 
     test "the Operator TODO names all four human prerequisites", %{runbook: rb} do
       todo = rb |> String.split("## Operator TODO") |> List.last()
-      # Fly account, Neon project, KMS keys, OTLP exporter — the honest carries.
+      # Fly account, Neon project, key directory, OTLP exporter — the honest carries.
       assert todo =~ ~r/Fly account/i
       assert todo =~ ~r/Neon project/i
-      assert todo =~ ~r/KMS key/i
+      assert todo =~ ~r/key directory/i
       assert todo =~ ~r/OTLP exporter/i
     end
 
@@ -1092,7 +1091,7 @@ defmodule Samen.Gen.AppTest do
          %{runbook: rb} do
       assert rb =~ ~r/branch-per-env/i
       assert rb =~ "SECRET_KEY_BASE"
-      assert rb =~ "SAMEN_KMS_KEY_ID"
+      assert rb =~ "SAMEN_KMS_KEY_DIR"
       assert rb =~ "mix phx.gen.secret"
     end
 

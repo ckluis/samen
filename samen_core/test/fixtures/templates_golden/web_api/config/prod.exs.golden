@@ -32,7 +32,5 @@ config :acme, auth_required?: true
 # volume in a container), owned by the user the app runs as, mode 0700, and create the key once:
 # `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up `master.key` together with `subjects/` and the
 # database. `Samen.Kms.assert_prod_adapter_ready!/0` (wired in application.ex) checks the directory at boot.
-# With --deploy, the vault's keystore is selected in `config/runtime.exs`, which names `Samen.Kms.AwsKmsDynamo`
-# (a raise-only SKELETON) with `aws_kms_dynamo_enabled: false`; the same boot guard refuses to start a production
-# host with an unimplemented adapter selected. Provision a real KMS you operate before trusting that path (see the
-# deploy runbook).
+# With --deploy, `config/runtime.exs` selects the same file-backed keystore, and the same boot guard checks the
+# directory (see the deploy runbook).

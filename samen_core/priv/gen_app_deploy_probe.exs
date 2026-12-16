@@ -24,9 +24,9 @@
 #          five required secrets.
 #        * config_env() == :dev      → the prod block is skipped (no raise) — the fail-closed
 #          posture is prod-only, so dev/test are unaffected.
-#   4. SABOTAGE the raise (non-vacuity): rewrite runtime.exs so the KMS secret is read via a
+#   4. SABOTAGE the raise (non-vacuity): rewrite runtime.exs so the PHX_HOST secret is read via a
 #      bare `System.get_env(... ) || ""` FALLBACK instead of `fetch_secret!` — now a missing
-#      SAMEN_KMS_KEY_ID must NO LONGER raise (the app would boot half-secure). The red-path
+#      PHX_HOST must NO LONGER raise (the app would boot half-secure). The red-path
 #      assertion MUST flip (detect the missing raise). Revert byte-exact → it raises again.
 #      A fail-closed check whose sabotage cannot flip is a tautology.
 #   5. AC-G16-3 (honest runbook): the emitted docs/runbooks/deploy.md has an explicit
@@ -170,7 +170,7 @@ end
 # `:ok` if it evaluated without raising, or `{:raised, message}` if it raised. Restores the
 # ambient env afterward. This is the load-bearing fail-closed check — NO app boot, NO live
 # infra, just the config evaluation the release runs at boot.
-required_secrets = ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST POSTMARK_SERVER_TOKEN MAIL_FROM SAMEN_KMS_KEY_ID SAMEN_KMS_REGION)
+required_secrets = ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST POSTMARK_SERVER_TOKEN MAIL_FROM)
 # what a probe evaluation saves, clears and restores: the required secrets and the variable that chooses the mail state
 saved_vars = required_secrets ++ ["MAIL_PROVIDER"]
 
@@ -199,9 +199,7 @@ all_secrets = %{
   "SECRET_KEY_BASE" => String.duplicate("z", 64),
   "PHX_HOST" => "example.fly.dev",
   "POSTMARK_SERVER_TOKEN" => "postmark-server-token-for-the-probe",
-  "MAIL_FROM" => "no-reply@example.test",
-  "SAMEN_KMS_KEY_ID" => "arn:aws:kms:us-east-1:0:key/abc",
-  "SAMEN_KMS_REGION" => "us-east-1"
+  "MAIL_FROM" => "no-reply@example.test"
 }
 
 IO.puts("== WS-D D10 DEPLOY probe (AC-G16-1/2/3, ADR-024 fail-honest) ==")
@@ -391,23 +389,23 @@ try do
     end
   end
 
-  # --- SABOTAGE the raise (non-vacuity): make SAMEN_KMS_KEY_ID optional ----------------
-  # Replace the fail-closed fetch_secret! read of SAMEN_KMS_KEY_ID with a bare permissive
+  # --- SABOTAGE the raise (non-vacuity): make PHX_HOST optional ----------------
+  # Replace the fail-closed fetch_secret! read of PHX_HOST with a bare permissive
   # get_env fallback (empty string on absence). A missing key now yields "" instead of a
   # raise — the app would boot half-secure. The red-path check MUST detect the missing raise.
-  # We locate the assignment `kms_key_id =\n ... fetch_secret!.(\n "SAMEN_KMS_KEY_ID", ... )`
+  # We locate the assignment `host =\n ... fetch_secret!.(\n "PHX_HOST", ... )`
   # (multi-line, /s dotall) and swap the whole reader for the permissive one.
-  kms_call_regex =
-    ~r/kms_key_id =\n\s*fetch_secret!\.\(\n\s*"SAMEN_KMS_KEY_ID",.*?\n\s*\)/s
+  host_call_regex =
+    ~r/host =\n\s*fetch_secret!\.\(\n\s*"PHX_HOST",.*?\n\s*\)/s
 
-  unless Regex.match?(kms_call_regex, runtime_pristine) do
-    halt.(1, "FAIL: could not find the SAMEN_KMS_KEY_ID fail-closed read to sabotage in runtime.exs.")
+  unless Regex.match?(host_call_regex, runtime_pristine) do
+    halt.(1, "FAIL: could not find the PHX_HOST fail-closed read to sabotage in runtime.exs.")
   end
 
-  permissive_read = "kms_key_id = System.get_env(\"SAMEN_KMS_KEY_ID\") || \"\""
+  permissive_read = "host = System.get_env(\"PHX_HOST\") || \"\""
 
   sabotaged_runtime =
-    Regex.replace(kms_call_regex, runtime_pristine, permissive_read)
+    Regex.replace(host_call_regex, runtime_pristine, permissive_read)
 
   if sabotaged_runtime == runtime_pristine do
     halt.(1, "FAIL: the runtime.exs sabotage did not change the file.")
@@ -415,21 +413,21 @@ try do
 
   File.write!(runtime_path, sabotaged_runtime)
 
-  # Under sabotage, a missing SAMEN_KMS_KEY_ID must NO LONGER raise (proving the pristine
+  # Under sabotage, a missing PHX_HOST must NO LONGER raise (proving the pristine
   # raise was load-bearing, not incidental).
-  sab_env = Map.delete(all_secrets, "SAMEN_KMS_KEY_ID")
+  sab_env = Map.delete(all_secrets, "PHX_HOST")
 
   case eval_runtime.(runtime_path, :prod, sab_env) do
     :ok ->
-      IO.puts("DEPLOY: sabotage CONFIRMED — with the KMS read made permissive, a missing")
-      IO.puts("        SAMEN_KMS_KEY_ID NO LONGER raises (the fail-closed raise was load-bearing).")
+      IO.puts("DEPLOY: sabotage CONFIRMED — with the PHX_HOST read made permissive, a missing")
+      IO.puts("        PHX_HOST NO LONGER raises (the fail-closed raise was load-bearing).")
 
     {:raised, msg} ->
       File.write!(runtime_path, runtime_pristine)
       halt.(
         1,
         "FAIL: the fail-closed check is a TAUTOLOGY — runtime.exs STILL raised on a missing " <>
-          "SAMEN_KMS_KEY_ID after the raise was sabotaged away:\n#{msg}"
+          "PHX_HOST after the raise was sabotaged away:\n#{msg}"
       )
   end
 
@@ -442,11 +440,11 @@ try do
 
   case eval_runtime.(runtime_path, :prod, sab_env) do
     {:raised, msg} ->
-      unless String.contains?(msg, "SAMEN_KMS_KEY_ID") do
-        halt.(1, "FAIL: post-revert raise did not name SAMEN_KMS_KEY_ID.")
+      unless String.contains?(msg, "PHX_HOST") do
+        halt.(1, "FAIL: post-revert raise did not name PHX_HOST.")
       end
 
-      IO.puts("DEPLOY: revert byte-exact — runtime.exs fails closed again on a missing SAMEN_KMS_KEY_ID.")
+      IO.puts("DEPLOY: revert byte-exact — runtime.exs fails closed again on a missing PHX_HOST.")
 
     :ok ->
       halt.(1, "FAIL: the runtime.exs sabotage revert did not restore the fail-closed raise.")
@@ -464,7 +462,7 @@ try do
   todo_items = [
     {~r/Fly account/i, "Fly account"},
     {~r/Neon project/i, "Neon project"},
-    {~r/KMS key/i, "KMS keys"},
+    {~r/key directory/i, "key directory"},
     {~r/OTLP exporter/i, "OTLP exporter"}
   ]
 
@@ -478,14 +476,13 @@ try do
     halt.(1, "FAIL (AC-G16-3): the runbook is aspirational — it claims a turnkey `fly deploy`.")
   end
 
-  IO.puts("DEPLOY: runbook Operator TODO names all four human prerequisites (Fly / Neon / KMS / OTLP); no turnkey claim.")
+  IO.puts("DEPLOY: runbook Operator TODO names all four human prerequisites (Fly / Neon / key directory / OTLP); no turnkey claim.")
 
-  # --- O5 / X6 (ADR-045 §4.2): the --deploy KMS posture FAILS HONEST AT BOOT, not per-op ---
-  # The generated runtime.exs selects Samen.Kms.AwsKmsDynamo — a raise-only SKELETON. Prove the
-  # generated prod app does NOT boot green and then 500 on every vault op: (1) runtime.exs selects
-  # the skeleton with aws_kms_dynamo_enabled:FALSE (the O5/X6 defect shipped it as `true`),
-  # (2) application.ex WIRES the framework boot guard, and (3) that guard REFUSES to boot in prod
-  # when the skeleton adapter is selected — with a working adapter as the anti-tautology control.
+  # --- O5 (ADR-045 §4.2): the --deploy key store FAILS HONEST AT BOOT, not per-op ---------
+  # The generated runtime.exs selects the file-backed key store (Samen.Kms.FileBacked), whose directory is
+  # SAMEN_KMS_KEY_DIR. Prove: (1) runtime.exs selects it and no raise-only skeleton, (2) application.ex WIRES the
+  # framework boot guard, and (3) that guard REFUSES to boot in prod while no key directory is set, naming
+  # SAMEN_KMS_KEY_DIR, with a prepared directory as the anti-tautology control.
   runtime_prod_cfg =
     (fn ->
        saved = Map.new(saved_vars, fn k -> {k, System.get_env(k)} end)
@@ -503,18 +500,13 @@ try do
 
   core_cfg = Keyword.get(runtime_prod_cfg, :samen_core, [])
   selected_adapter = Keyword.get(core_cfg, :kms_adapter)
-  enabled_flag = Keyword.get(core_cfg, :aws_kms_dynamo_enabled)
 
-  unless selected_adapter == Samen.Kms.AwsKmsDynamo do
-    halt.(1, "FAIL (O5): runtime.exs did not select Samen.Kms.AwsKmsDynamo (got #{inspect(selected_adapter)}).")
+  unless selected_adapter == Samen.Kms.FileBacked do
+    halt.(1, "FAIL (O5): runtime.exs did not select Samen.Kms.FileBacked (got #{inspect(selected_adapter)}).")
   end
 
-  if enabled_flag != false do
-    halt.(
-      1,
-      "FAIL (O5): runtime.exs set aws_kms_dynamo_enabled to #{inspect(enabled_flag)} — it MUST be " <>
-        "false. A raise-only skeleton enabled in prod is the O5/X6 defect (boots green, 500s per op)."
-    )
+  if Keyword.has_key?(core_cfg, :aws_kms_dynamo_enabled) do
+    halt.(1, "FAIL (O5): runtime.exs still configures the raise-only AWS key store.")
   end
 
   app_ex_src = File.read!(Path.join(app_dir, "lib/#{otp_app}/application.ex"))
@@ -523,15 +515,19 @@ try do
     halt.(1, "FAIL (O5): application.ex does not wire the KMS prod boot guard (Samen.Kms.assert_prod_adapter_ready!).")
   end
 
-  IO.puts("DEPLOY: O5 — runtime.exs selects AwsKmsDynamo with aws_kms_dynamo_enabled:false; application.ex wires the boot guard.")
+  IO.puts("DEPLOY: O5 — runtime.exs selects the file-backed key store; application.ex wires the boot guard.")
 
   # Behavioral proof: apply the runtime.exs-selected adapter to :samen_core and assert the boot
-  # guard REFUSES in prod (naming the adapter + the ADR-001 §8.2 obligations), then a positive
-  # control that it ADMITS a working adapter (FileBacked). Restores the ambient adapter after.
+  # guard REFUSES in prod while SAMEN_KMS_KEY_DIR is unset (naming it), then a positive
+  # control that it ADMITS a prepared directory. Restores the ambient adapter after.
   saved_adapter = Application.get_env(:samen_core, :kms_adapter)
+  saved_key_dir = Application.get_env(:samen_core, :kms_key_dir)
+  saved_key_var = System.get_env("SAMEN_KMS_KEY_DIR")
 
   try do
     Application.put_env(:samen_core, :kms_adapter, selected_adapter)
+    Application.delete_env(:samen_core, :kms_key_dir)
+    System.delete_env("SAMEN_KMS_KEY_DIR")
 
     boot =
       try do
@@ -543,18 +539,14 @@ try do
 
     case boot do
       {:refused, msg} ->
-        unless String.contains?(msg, "AwsKmsDynamo") and String.contains?(msg, "ADR-001 §8.2") do
-          halt.(1, "FAIL (O5): the boot guard refused but did NOT name the adapter + the ADR-001 §8.2 obligations:\n#{msg}")
+        unless String.contains?(msg, "SAMEN_KMS_KEY_DIR") do
+          halt.(1, "FAIL (O5): the boot guard refused but did NOT name SAMEN_KMS_KEY_DIR:\n#{msg}")
         end
 
-        IO.puts("DEPLOY: O5 — the prod boot guard REFUSES the raise-only KMS skeleton (names it + the ADR-001 §8.2 obligations). [fail-honest AT BOOT]")
+        IO.puts("DEPLOY: O5 — the prod boot guard REFUSES an unset key directory, naming SAMEN_KMS_KEY_DIR. [fail-honest AT BOOT]")
 
       :booted_green ->
-        halt.(
-          1,
-          "FAIL (O5): the prod boot guard did NOT refuse a raise-only KMS skeleton — the generated " <>
-            "app would boot GREEN and then 500 on every vault op (the O5/X6 defect)."
-        )
+        halt.(1, "FAIL (O5): the prod boot guard did NOT refuse a missing key directory.")
     end
 
     # Positive control: the file-backed adapter with a prepared (non-temporary, mode 0700) key directory.
@@ -571,13 +563,13 @@ try do
     end
 
     :ok = Samen.Kms.KeyDir.create_master_key!(prepared_keys)
-    Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
     Application.put_env(:samen_core, :kms_key_dir, prepared_keys)
     Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end)
-    IO.puts("DEPLOY: O5 positive control — the boot guard ADMITS a working adapter (Samen.Kms.FileBacked) on a prepared key directory.")
+    IO.puts("DEPLOY: O5 positive control — the boot guard ADMITS a prepared key directory.")
   after
     Samen.Kms.FileBacked.clear_verified_dir()
-    Application.delete_env(:samen_core, :kms_key_dir)
+    if saved_key_dir, do: Application.put_env(:samen_core, :kms_key_dir, saved_key_dir), else: Application.delete_env(:samen_core, :kms_key_dir)
+    if saved_key_var, do: System.put_env("SAMEN_KMS_KEY_DIR", saved_key_var)
 
     if saved_adapter,
       do: Application.put_env(:samen_core, :kms_adapter, saved_adapter),
