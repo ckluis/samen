@@ -289,7 +289,7 @@ defmodule Samen.Web.Auth.AccountController do
     mount = conn.private.samen_mount
     base = "#{invite_path(conn)}/#{token}"
 
-    case Invite.accept(invite_mods(mount), token, password: password) do
+    case Invite.accept(invite_mods(mount, conn), token, password: password) do
       {:ok, _joined} ->
         redirect(conn, to: "#{base}?joined=1")
 
@@ -301,7 +301,17 @@ defmodule Samen.Web.Auth.AccountController do
     end
   end
 
-  def accept_invite(conn, %{"token" => token}), do: redirect(conn, to: "#{invite_path(conn)}/#{token}?error=1")
+  # The Join button of an account whose address is confirmed: no password in the body.
+  def accept_invite(conn, %{"token" => token}) do
+    mount = conn.private.samen_mount
+    base = "#{invite_path(conn)}/#{token}"
+
+    case Invite.accept(invite_mods(mount, conn), token) do
+      {:ok, _joined} -> redirect(conn, to: "#{base}?joined=1")
+      {:error, :password_required} -> redirect(conn, to: "#{base}?error=weak_password")
+      {:error, reason} -> redirect(conn, to: "#{base}?error=#{invite_error_code(reason)}")
+    end
+  end
 
   # -- private: mods (mirror the LiveViews' own `mods/1`) ----------------------
 
@@ -340,6 +350,12 @@ defmodule Samen.Web.Auth.AccountController do
   # the LiveView sockets those sessions hold open (ARCH-13).
   defp reset_mods(%Mount{} = mount, conn) do
     Map.put(reset_mods(mount), :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1))
+  end
+
+  # An accept of an account whose address was never confirmed revokes every session of it: `on_sessions_revoked`
+  # closes the LiveView sockets those sessions hold open, as the reset does.
+  defp invite_mods(%Mount{} = mount, conn) do
+    Map.put(invite_mods(mount), :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1))
   end
 
   defp invite_mods(%Mount{} = mount) do

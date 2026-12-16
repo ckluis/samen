@@ -374,6 +374,29 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       assert_audited!(member_invitation.id, "identity.invite_accepted")
     end
 
+    test "only the organisation's owners and admins are notified: a plain member and another organisation's owner are not" do
+      owner = register!()
+      other_org_owner = register!()
+
+      {:ok, _inv, member_raw} = Invite.create(invite_mods(), owner_scope(owner), %{email: unique_email(), role: :member})
+      assert {:ok, %{status: :joined, user: plain_member}} = Invite.accept(invite_mods(), member_raw, password: "correct horse battery staple")
+
+      {:ok, _inv, new_raw} = Invite.create(invite_mods(), owner_scope(owner), %{email: unique_email(), role: :viewer})
+      assert {:ok, %{status: :joined}} = Invite.accept(invite_mods(), new_raw, password: "correct horse battery staple")
+
+      # the organisation's owner is notified (control); the plain member and the other organisation's owner are not
+      assert_notified!(owner.user.id, "auth.invite_accepted")
+
+      for id <- [plain_member.id, other_org_owner.user.id] do
+        rows =
+          Notification
+          |> Ash.Query.filter(recipient_id == ^id and event_type == "auth.invite_accepted")
+          |> Ash.read!(authorize?: false)
+
+        assert rows == []
+      end
+    end
+
     test "RED path (anti-tautology): a REVOKED invite is never accepted, so it neither notifies nor audits an accept" do
       owner = register!()
 

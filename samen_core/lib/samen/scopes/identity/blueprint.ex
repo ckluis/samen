@@ -911,7 +911,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
         resource do
           description(
-            "An invitation for an email address to join the organization with a role. Every create is pending with a 14-day expiry; it becomes accepted, revoked or expired, each only from pending; the generic update is refused. Only a digest of the invite token is stored; the invited email is vault-routed."
+            "An invitation for an email address to join the organization with a role. Every create has a 14-day expiry. The invitation service writes it sending until its mail was sent, then pending (send_failed when the send was refused or failed); pending becomes accepted, revoked or expired, each only from pending; the generic update is refused. Only a digest of the invite token is stored; the invited email is vault-routed."
           )
         end
 
@@ -935,7 +935,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
           attribute(:status, :string,
             public?: true,
             default: "pending",
-            description: "Lifecycle state as text, pending by default and on every create. After that only the accept, revoke and expire actions change it, and no actor can run accept or expire or edit it directly; the column itself does not constrain the values."
+            description: "Lifecycle state as text: pending on the resource's own create; the invitation service writes sending until the mail was sent, then pending, or send_failed. From pending only the accept, revoke and expire actions change it, and no actor can run accept or expire or edit it directly; the column itself does not constrain the values."
           )
 
           # Credential-class columns (ApiKey `token_digest` precedent) —

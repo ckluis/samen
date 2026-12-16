@@ -675,6 +675,73 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   end
 
   # ===========================================================================
+  # A status write is conditional on the status it expects
+  # ===========================================================================
+
+  describe "status writes cannot overwrite each other" do
+    defp flip_status!(bidx, from, to) do
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx and status == ^from) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+
+      row
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:status, to)
+      |> Ash.update!()
+    end
+
+    test "a settle that finds its row revoked writes nothing, and the inviter is told the mail was sent and not recorded" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      email = unique_email()
+      {:ok, bidx} = BlindIndex.compute(email)
+      hook = fn -> flip_status!(bidx, "sending", "revoked") end
+
+      assert {:error, :sent_not_recorded} = Invite.create(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), %{email: email, role: :member})
+      assert_receive {:mail, _message, %{action_link: link}}, 1_000
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      # never `pending`: the row is not acceptable, and no `invite_sent` was audited
+      refute row.status == "pending"
+      raw = link |> String.split("/") |> List.last()
+      assert {:error, :invalid_token} = Invite.accept(mods(), raw, password: @password)
+      refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
+    end
+
+    test "a send that went out and could not be recorded leaves a row that can be sent again" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      email = unique_email()
+      {:ok, bidx} = BlindIndex.compute(email)
+      hook = fn -> flip_status!(bidx, "sending", "send_failed") end
+
+      assert {:error, :sent_not_recorded} = Invite.create(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), %{email: email, role: :member})
+      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      refute row.status == "pending"
+      assert Samen.Web.Settings.Invitations.cause_message(:sent_not_recorded) =~ "mail was sent but could not be recorded"
+
+      assert {:ok, new, _raw} = Invite.resend(mods(), owner_scope(tenant), row.id)
+      assert status_of(new.id) == "pending"
+      assert status_of(row.id) == "revoked"
+    end
+
+    test "a supersede that finds the older row accepted after its read leaves it accepted" do
+      tenant = tenant!()
+      use_adapter(CapturingAdapter)
+      {first, raw_first} = invite!(tenant, unique_email())
+
+      # the first status write of a resend is the new row's settle; the second is the older row's revoke
+      hook = fn ->
+        n = Process.get(:status_writes, 0) + 1
+        Process.put(:status_writes, n)
+        if n == 2, do: {:ok, %{status: :joined}} = Invite.accept(mods(), raw_first, password: @password)
+        :ok
+      end
+
+      assert {:ok, new, _raw} = Invite.resend(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), first.id)
+      assert status_of(first.id) == "accepted"
+      assert status_of(new.id) == "pending"
+    end
+  end
+
+  # ===========================================================================
   # Decision 7: joins are serialized per credential
   # ===========================================================================
 
@@ -751,6 +818,22 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       send(holder, :go)
       assert {:ok, :added} = Task.await(task, 30_000)
       refute lock_error?(person.credential.id)
+    end
+
+    test "a create holds the organisation-and-address lock from before its check to its commit; free before and after" do
+      tenant = tenant!()
+      email = unique_email()
+      {:ok, bidx} = BlindIndex.compute(email)
+      key = "#{tenant.org.id}:#{bidx}"
+      probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 1))", [key]).rows end) end
+      assert {:ok, [[true]]} = probe.()
+
+      {task, holder} = hold_inside(fn hold -> Invite.create(Map.put(mods(), :after_invite_lock, hold), owner_scope(tenant), %{email: email, role: :member}) end)
+      assert {:ok, [[false]]} = probe.()
+      send(holder, :go)
+      assert {:ok, _inv, _raw} = Task.await(task, 30_000)
+      assert {:ok, [[true]]} = probe.()
+      assert {:error, :already_invited} = Invite.create(mods(), owner_scope(tenant), %{email: email, role: :member})
     end
 
     test "an accept holds the address lock while it decides whether the address has an account; free before and after" do

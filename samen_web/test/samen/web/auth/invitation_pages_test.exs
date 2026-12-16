@@ -19,6 +19,17 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
+  defmodule CapturingAdapter do
+    use Samen.Delivery.Provider
+    @impl true
+    def configured?(_config), do: true
+    @impl true
+    def deliver(%Samen.Delivery.Message{} = message, config) do
+      send(Application.fetch_env!(:samen_web, :invitation_pages_test_pid), {:mail, config})
+      {:ok, %{provider_message_id: "captured-#{message.send_id}"}}
+    end
+  end
+
   setup do
     prev = for k <- [:mail_declared_none, :delivery_provider], do: {k, Application.get_env(:samen_core, k)}
     prev_worker = Application.get_env(:samen_core, EmailWorker)
@@ -120,6 +131,44 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       assert resent.assigns.invite_notice =~ "sent again"
       assert Enum.find(resent.assigns.invitations, &(&1.id == first.id)).status == "revoked"
       assert Enum.count(resent.assigns.invitations, &(&1.status == "pending")) == pending_before
+    end
+
+    test "a resend runs as the person's resolved verified account: an unconfirmed address sends nothing", ctx do
+      owner = page(H.log_in(ctx.owner), ctx.org_id)
+      sent = H.event(InvitationsLive, "invite", invite_params(unique_email()), owner)
+      first = Enum.find(sent.assigns.invitations, &(&1.status == "pending"))
+      count = invitation_count()
+
+      # the owner's address stops being confirmed while the page is open (the page's event reads the credential)
+      cred = Op.Credential |> Ash.get!(ctx.owner.credential.id, authorize?: false)
+
+      cred
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:verified_at, nil)
+      |> Ash.update!()
+
+      refused = H.event(InvitationsLive, "resend", %{"id" => first.id}, sent)
+      assert refused.assigns.invite_error =~ "Invite refused"
+      assert invitation_count() == count
+    end
+
+    test "the inviter is never shown the link: the mail carries it, the page and its assigns do not", ctx do
+      Application.put_env(:samen_web, :invitation_pages_test_pid, self())
+      Application.put_env(:samen_core, :delivery_env, :prod)
+      Application.delete_env(:samen_core, :delivery_provider)
+      Application.put_env(:samen_core, EmailWorker, adapter: Samen.Web.Auth.InvitationPagesTest.CapturingAdapter, adapter_config: %{})
+
+      owner = page(H.log_in(ctx.owner), ctx.org_id)
+      sent = H.event(InvitationsLive, "invite", invite_params(unique_email()), owner)
+      assert sent.assigns.invite_notice =~ "Invitation sent"
+      assert_receive {:mail, %{action_link: link}}, 2_000
+      token = link |> String.split("/") |> List.last()
+      assert byte_size(token) == 43
+
+      refute inspect(sent.assigns) =~ token
+      refute html(sent) =~ token
+      Application.put_env(:samen_core, :delivery_env, :test)
+      Application.delete_env(:samen_web, :invitation_pages_test_pid)
     end
 
     test "a member's crafted resend sends nothing", ctx do
@@ -227,10 +276,15 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       {:ok, other, raw} = invite_other_for(ctx, ctx.viewer.email)
       assert other.status == "pending"
 
-      session = mount_session(mount)
-      {:ok, dead} = InviteAcceptLive.mount(%{"token" => raw}, session, %Phoenix.LiveView.Socket{})
-      assert {:redirect, %{to: to}} = dead.redirected
-      assert to =~ "error=suspended"
+      # the page offers Join (a GET joins nobody); the Join POST is refused and nothing is reactivated
+      assert mount_smoke(InviteAcceptLive, mount, %{"token" => raw}) =~ ~s(id="invite-join-form")
+      conn =
+        Plug.Test.conn(:post, "/invite/#{raw}")
+        |> Plug.Conn.put_private(:samen_mount, mount_for_post())
+        |> Plug.Conn.put_private(:samen_invite_path, "/invite")
+        |> Samen.Web.Auth.AccountController.accept_invite(%{"token" => raw})
+
+      assert (conn |> Plug.Conn.get_resp_header("location") |> List.first()) =~ "error=suspended"
       html = mount_smoke(InviteAcceptLive, mount, %{"token" => raw, "error" => "suspended"})
       assert html =~ "suspended"
       assert html =~ "An administrator reactivates it"
@@ -238,6 +292,8 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
 
     # an invitation written for the suspended member's address as it was when they were active: made for another
     # address, then pointed at theirs (a create for a suspended member is refused)
+    defp mount_for_post, do: Samen.Web.Mount.new(:auth, Samen.WebTest.Operator, Repo)
+
     defp invite_other_for(ctx, email) do
       {:ok, inv, raw} = Invite.create(mods(), scope(ctx), %{email: unique_email(), role: :member})
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(email)

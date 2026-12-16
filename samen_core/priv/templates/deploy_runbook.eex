@@ -142,7 +142,7 @@ address with no account gets an account that belongs to that organisation and to
 address whose account is confirmed gets the membership and keeps its password and its other memberships; an account whose
 address is not confirmed is refused until `account.password` has confirmed it; a suspended membership is refused and not
 reactivated. It grants any role below `owner`, and `owner` only when you give it explicitly to an organisation that has no
-active owner. Each of them that makes an account or sets a password prints the email and a generated password once. With `--password-stdin` the password is the first line of
+active owner (the check and the write run under one lock on the organisation). Each of them that makes an account or sets a password prints the email and a generated password once. With `--password-stdin` the password is the first line of
 standard input: pipe it in (there is no prompt; an argument would show in the process list). They exit with 1 and write
 nothing for an address that already has an account, an unknown address, a weak password or a bad address. A new
 password signs every session of the account out; a page that is open stays connected until it next loads.

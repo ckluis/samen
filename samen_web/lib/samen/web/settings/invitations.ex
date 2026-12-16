@@ -83,7 +83,8 @@ defmodule Samen.Web.Settings.Invitations do
     :rate_limited,
     :already_member,
     :suspended_member,
-    :already_invited
+    :already_invited,
+    :sent_not_recorded
   ]
 
   @doc """
@@ -104,6 +105,9 @@ defmodule Samen.Web.Settings.Invitations do
     do: "That person is a suspended member of this organisation; reactivate the membership instead. Nothing was sent."
 
   def cause_message(:already_invited), do: "That address already has a pending invitation; use Resend on it. Nothing was sent."
+  def cause_message(:sent_not_recorded),
+    do: "The mail was sent but could not be recorded, so the invitation cannot be accepted yet; send it again."
+
   def cause_message(_other), do: nil
 
   @doc "The cause of `reason` as the word a redirect carries (`cause_message/1` names it), or `nil`."

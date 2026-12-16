@@ -300,4 +300,80 @@ defmodule Samen.Web.Auth.MemberAddTest do
     [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
     row
   end
+
+  describe "giving owner holds a lock on the organisation (committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      {:ok, agent} = Agent.start(fn -> %{orgs: [], credentials: []} end)
+      Process.put(:made, agent)
+
+      on_exit(fn ->
+        purge_made!(Agent.get(agent, & &1))
+        Agent.stop(agent)
+      end)
+
+      :ok
+    end
+
+    defp made(key, id), do: Agent.update(Process.get(:made), &Map.update!(&1, key, fn l -> [id | l] end))
+
+    defp purge_made!(made) do
+      for {sql, params} <- [
+            {"DELETE FROM #{tbl(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = ANY($1)", :orgs},
+            {"DELETE FROM #{tbl(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)", :orgs},
+            {"DELETE FROM #{tbl(Op.AuthToken)} WHERE #{col(Op.AuthToken, :credential_id)} = ANY($1)", :credentials},
+            {"DELETE FROM #{tbl(Op.Credential)} WHERE #{col(Op.Credential, :id)} = ANY($1)", :credentials},
+            {"DELETE FROM #{tbl(Op.Org)} WHERE #{col(Op.Org, :id)} = ANY($1)", :orgs}
+          ] do
+        orgs = Enum.map(made.orgs, &Ecto.UUID.dump!/1)
+        credentials = Enum.map(made.credentials, &Ecto.UUID.dump!/1)
+        args = if String.contains?(sql, "$2"), do: [orgs, credentials], else: [if(params == :orgs, do: orgs, else: credentials)]
+        Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, sql, args)
+      end
+    end
+
+    defp tbl(r), do: AshPostgres.DataLayer.Info.table(r)
+    defp col(r, n), do: Ash.Resource.Info.attribute(r, n).source |> to_string()
+
+    test "the command holds the organisation's lock from the owner check to its write; free before and after" do
+      owner = register!()
+      made(:orgs, owner.org.id)
+      made(:credentials, owner.credential.id)
+
+      org =
+        Op.Org
+        |> Ash.get!(owner.org.id, authorize?: false)
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:slug, "lock-#{System.unique_integer([:positive])}")
+        |> Ash.update!()
+
+      # an organisation with no active owner, so the command gives it one
+      row = Enum.find(memberships_of(owner.credential.id), &(&1.org_id == org.id))
+      row |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false) |> Ash.update!()
+
+      address = email()
+      key = org.id
+      probe = fn -> Samen.WebTest.Repo.query!("SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [key]).rows end
+      unlock = fn -> Samen.WebTest.Repo.query!("SELECT pg_advisory_unlock(hashtextextended($1, 2))", [key]) end
+      assert [[true]] = probe.()
+      unlock.()
+
+      parent = self()
+      hook = fn -> send(parent, {:held, self()}); receive do: (:go -> :ok) end
+      io = %{stdin: fn -> nil end, out: fn _ -> :ok end, err: fn _ -> :ok end}
+
+      task = Task.async(fn -> AccountCommand.member_add([address, "--org", org.id, "--role", "owner"], mods(), io, after_org_lock: hook) end)
+      assert_receive {:held, holder}, 10_000
+      assert [[false]] = probe.()
+      send(holder, :go)
+      assert 0 = Task.await(task, 30_000)
+      assert [[true]] = probe.()
+      unlock.()
+
+      {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
+      new_cred = Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read_one!(authorize?: false)
+      made(:credentials, new_cred.id)
+      assert [%{role: :owner}] = memberships_of(new_cred.id)
+    end
+  end
 end

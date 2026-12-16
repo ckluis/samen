@@ -223,9 +223,13 @@ defmodule Samen.Identity.AccountCommand do
       {parsed, [email], []} ->
         with :ok <- check_address(email),
              {:ok, role} <- member_role(parsed[:role]),
-             {:ok, org} <- find_org(mods, parsed[:org]),
-             :ok <- owner_rule(role, org, mods) do
-          member_for(email, org, role, parsed, mods, io, opts)
+             {:ok, org} <- find_org(mods, parsed[:org]) do
+          locked_for_owner(mods, org, role, opts, fn ->
+            case owner_rule(role, org, mods) do
+              :ok -> member_for(email, org, role, parsed, mods, io, opts)
+              {:error, reason} -> refuse(io, member_describe(reason))
+            end
+          end)
         else
           {:error, reason} -> refuse(io, member_describe(reason))
         end
@@ -234,6 +238,28 @@ defmodule Samen.Identity.AccountCommand do
         refuse(io, "usage: member.add <email> --org <slug-or-id> --role <role> [--password-stdin]")
     end
   end
+
+  # The "no active owner" check and the write are one step under a lock on the organisation (a session advisory lock on
+  # one connection, held through the whole command), so two commands that give `owner` to one organisation run one
+  # after the other and the second finds the first's owner. `opts[:after_org_lock]` is a TEST-ONLY seam.
+  defp locked_for_owner(mods, org, :owner, opts, fun) do
+    mods.repo.checkout(fn ->
+      Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_lock(hashtextextended($1, 2))", [org.id])
+
+      try do
+        case Keyword.get(opts, :after_org_lock) do
+          hook when is_function(hook, 0) -> hook.()
+          _ -> :ok
+        end
+
+        fun.()
+      after
+        Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
+      end
+    end)
+  end
+
+  defp locked_for_owner(_mods, _org, _role, _opts, fun), do: fun.()
 
   defp member_role(nil), do: {:error, :role_required}
 

@@ -139,7 +139,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
         {:noreply, assign(socket, invite_error: "Resend refused (admin role required).")}
 
       true ->
-        scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id)
+        scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id, socket.assigns.samen_session)
 
         socket =
           case Invitations.resend(mount, scope, invitation_id) do
@@ -152,7 +152,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
   end
 
   defp revoke_invitation(socket, mount, org_id, user_id, invitation_id) do
-    scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id)
+    scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id, socket.assigns.samen_session)
 
     # A revoke must never fail silently: say so, and re-read so the list shows the REAL state.
     error =
@@ -316,10 +316,14 @@ defmodule Samen.Web.Settings.InvitationsLive do
 
   defp membership(_mount, _scope, _org_id, _user_id), do: {:error, :not_found}
 
-  defp member_scope(acting, mount, org_id, user_id) do
+  # The scope a resend or a revoke runs under: the person's own membership role and their resolved `verified?` (the
+  # same value an invite takes), never an assumed one.
+  defp member_scope(acting, mount, org_id, user_id, session) do
+    verified? = verified?(mount, session)
+
     case membership(mount, acting, org_id, user_id) do
-      {:ok, membership} -> invite_scope(user_id, org_id, membership.role, true)
-      {:error, _} -> invite_scope(user_id, org_id, :member, true)
+      {:ok, membership} -> invite_scope(user_id, org_id, membership.role, verified?)
+      {:error, _} -> invite_scope(user_id, org_id, :member, verified?)
     end
   end
 

@@ -188,7 +188,7 @@ defmodule Demo.IdentityCatalogBehaviourTest do
   end
 
   test "Invitation: every create is pending with a 14-day expiry, status is not an input, update is refused, revoke only while pending" do
-    assert resource_text("inv_invitation") =~ "Every create is pending with a 14-day expiry"
+    assert resource_text("inv_invitation") =~ "Every create has a 14-day expiry"
     assert resource_text("inv_invitation") =~ "revoked or expired, each only from pending"
     assert described("inv_invitation", "expires_at") =~ "14 days after creation, set by every create"
     assert described("inv_invitation", "status") =~ "pending by default and on every create"

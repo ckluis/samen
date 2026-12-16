@@ -103,6 +103,7 @@ defmodule Samen.Identity.Invite do
           | :already_member
           | :suspended_member
           | :already_invited
+          | :sent_not_recorded
           | :unavailable
           | term()
 
@@ -174,6 +175,9 @@ defmodule Samen.Identity.Invite do
     org_id = scope_org_id(scope)
 
     mods.repo.transaction(fn ->
+      # Two creates for one address in one organisation run one after the other: the second sees the first's row.
+      lock_invite(mods, org_id, bidx)
+
       created =
         mods.invitation
         |> Ash.Changeset.for_create(:create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
@@ -194,6 +198,19 @@ defmodule Samen.Identity.Invite do
       # Ash rolls its own (nested) transaction back with the changeset it was running: the error it carries
       {:error, %Ash.Changeset{errors: errors}} -> {:error, Ash.Error.to_error_class(errors)}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp lock_invite(mods, org_id, bidx) do
+    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
+    run_hook(mods, :after_invite_lock)
+  end
+
+  # TEST-ONLY seams (like `Confirm.lock_claim/2`'s): `mods[key]`, a zero-arity function, runs at that point.
+  defp run_hook(mods, key) do
+    case Map.get(mods, key) do
+      fun when is_function(fun, 0) -> fun.()
+      _ -> :ok
     end
   end
 
@@ -258,10 +275,8 @@ defmodule Samen.Identity.Invite do
   rescue
     e ->
       # A dispatch failure is a FAILURE, never faked to success (ADR-014's fail-honest invariant, applied caller-side).
-      Logger.error(
-        "[Invite] invite email dispatch RAISED for invitation_id=#{invitation.id}: " <>
-          Exception.message(e)
-      )
+      # The exception's module only: its message could carry the link.
+      Logger.error("[Invite] invite email dispatch RAISED for invitation_id=#{invitation.id}: #{inspect(e.__struct__)}")
 
       {:error, :provider_refused}
   end
@@ -289,8 +304,12 @@ defmodule Samen.Identity.Invite do
       end)
 
     case result do
-      {:ok, :ok} -> {:ok, %{invitation | status: "pending"}, raw_token}
-      {:error, _reason} -> {:error, :unavailable}
+      {:ok, :ok} ->
+        {:ok, %{invitation | status: "pending"}, raw_token}
+
+      # The mail went out and the row could not be settled: it stays `sending` (never acceptable), and says so.
+      {:error, _reason} ->
+        {:error, :sent_not_recorded}
     end
   end
 
@@ -314,10 +333,15 @@ defmodule Samen.Identity.Invite do
     {:error, cause}
   end
 
-  # `from` to `to` for the one row, only while it still has `from` (the read filters on it).
+  # `from` to `to` for the one row, only while it still has `from`: the row is read under `FOR UPDATE` and the write
+  # follows in the same transaction, so an accept or a resend that changed it is either finished before the read (the
+  # row no longer has `from`: nothing is written) or waits for this write. The settle is never an overwrite.
   defp set_status(mods, id, from, to, extra) do
+    run_hook(mods, :before_status_write)
+
     mods.invitation
     |> Ash.Query.filter(id == ^id and status == ^from)
+    |> Ash.Query.lock(:for_update)
     |> Ash.Query.ensure_selected([:id, :status])
     |> Ash.Query.limit(1)
     # authz-scope: a system transition of the row this call just wrote, keyed on its id (<=1 row)
@@ -343,47 +367,56 @@ defmodule Samen.Identity.Invite do
     older =
       mods.invitation
       |> Ash.Query.filter(org_id == ^org_id and email_bidx == ^bidx and status in ^@resendable and id != ^new_id)
-      |> Ash.Query.ensure_selected([:id])
+      |> Ash.Query.ensure_selected([:id, :status])
       # authz-scope: the inviter's own organisation (the create policy has passed), keyed on the address blind index
       |> Ash.read!(authorize?: false)
 
     Enum.reduce_while(older, :ok, fn row, :ok ->
-      with :ok <- set_older_revoked(mods, row.id, now),
-           {:ok, _audit} <-
-             Audit.auth_event(mods.repo,
-               event: "invite_revoked",
-               subject_id: row.id,
-               actor_id: actor_id(scope),
-               detail: "superseded_by=#{new_id}"
-             ) do
-        {:cont, :ok}
-      else
+      case set_older_revoked(mods, row, now) do
+        :revoked ->
+          case Audit.auth_event(mods.repo,
+                 event: "invite_revoked",
+                 subject_id: row.id,
+                 actor_id: actor_id(scope),
+                 detail: "superseded_by=#{new_id}"
+               ) do
+            {:ok, _audit} -> {:cont, :ok}
+            {:error, reason} -> {:halt, {:error, reason}}
+          end
+
+        # a row that stopped being resendable between the read and the write (an accept won) is left as it is
+        :left -> {:cont, :ok}
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
   end
 
-  defp set_older_revoked(mods, id, now) do
+  # The older row is read again under `FOR UPDATE` and revoked only while it is still resendable: a row an accept made
+  # `accepted` in the meantime is left as it is.
+  defp set_older_revoked(mods, row, now) do
+    run_hook(mods, :before_status_write)
+
     mods.invitation
-    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.filter(id == ^row.id and status in ^@resendable)
+    |> Ash.Query.lock(:for_update)
     |> Ash.Query.ensure_selected([:id, :status])
     |> Ash.Query.limit(1)
     # authz-scope: a system transition of a row of the inviter's organisation, keyed on its id (<=1 row)
     |> Ash.read!(authorize?: false)
     |> case do
-      [row] ->
-        row
+      [locked] ->
+        locked
         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:status, "revoked")
         |> Ash.Changeset.force_change_attribute(:revoked_at, now)
         |> Ash.update()
         |> case do
-          {:ok, _} -> :ok
+          {:ok, _} -> :revoked
           {:error, reason} -> {:error, reason}
         end
 
       [] ->
-        :ok
+        :left
     end
   end
 
