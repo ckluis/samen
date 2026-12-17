@@ -1,0 +1,22 @@
+# SABOTAGE: A server command joins the credential without the SQL claim lock; the test hook still runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a server command holds the credential's claim lock from its read to its commit
+diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
+index acef691b..c7a04bad 100644
+--- a/samen_core/lib/samen/identity/account_create.ex
++++ b/samen_core/lib/samen/identity/account_create.ex
+@@ -236,7 +236,10 @@ defmodule Samen.Identity.AccountCreate do
+   defp write_join(email, credential_id, org, role, mods, opts) do
+     result =
+       mods.repo.transaction(fn ->
+-        with {:ok, locked} <- Confirm.lock_claim(mods, credential_id) do
++        with {:ok, locked} <- (
++       _ = if is_function(Map.get(mods, :after_lock), 0), do: Map.get(mods, :after_lock).()
++       {:ok, %{verified_at: DateTime.utc_now()}}
++     ) do
+           case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org.id) do
+             {:ok, %{role: held}} ->
+               if already?(held, opts), do: :already_member, else: mods.repo.rollback(:other_role)

@@ -1,0 +1,20 @@
+# SABOTAGE: A settle that raises is not caught: the mail went out and the inviter gets a crash instead of 
+#   the not-recorded answer.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a settle that raises after the mail went out answers :sent_not_recorded and leaves a row that can be sent again
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index a4482412..a7f41064 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -311,7 +311,7 @@ defmodule Samen.Identity.Invite do
+         end)
+       rescue
+         # a settle that raises is rolled back like one that fails: the mail went out and was not recorded
+-        e ->
++        e in [ArgumentError] ->
+           Logger.error("[Invite] settle of invitation_id=#{invitation.id} RAISED: #{inspect(e.__struct__)}")
+           {:error, :raised}
+       end

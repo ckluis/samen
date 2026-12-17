@@ -1065,6 +1065,9 @@ try do
     credential: #{module}.Operator.Credential,
     user: #{module}.Operator.User,
     membership: #{module}.Operator.Membership,
+    auth_token: #{module}.Operator.AuthToken,
+    user_identity: #{module}.Operator.UserIdentity,
+    session: #{module}.Operator.Session,
     repo: #{module}.Repo
   }
 
@@ -1087,11 +1090,26 @@ try do
     |> Ash.Query.filter(org_id == ^inviter.org.id)
     |> Ash.count!(authorize?: false)
 
+  # The invited address has an account whose address nobody confirmed: the accept asks for a NEW password (it proves the
+  # address through the reset path) and lands the membership with it. (The teammate of the journey is the real form,
+  # mail and page; this is the existing-account case over the generated mount.)
   case Samen.Identity.Invite.accept(invite_mods, raw_invite_token) do
+    {:error, :password_required} -> :ok
+    other ->
+      IO.puts("FLAGSHIP FAIL: an invite accept for an unconfirmed account did not ask for a new password: \#{inspect(other)}")
+      System.halt(1)
+  end
+
+  case Samen.Identity.Invite.accept(invite_mods, raw_invite_token, password: "a new passphrase for the invitee") do
     {:ok, _joined} -> :ok
     other ->
       IO.puts("FLAGSHIP FAIL: invite accept did not land a membership: \#{inspect(other)}")
       System.halt(1)
+  end
+
+  unless Ash.get!(#{module}.Operator.Credential, invitee.credential.id, authorize?: false).verified_at do
+    IO.puts("FLAGSHIP FAIL: invite accept did not prove the invitee's address")
+    System.halt(1)
   end
 
   memberships_after =
@@ -1105,7 +1123,7 @@ try do
     System.halt(1)
   end
 
-  IO.puts("FLAGSHIP: invite (A5) accept landed a membership in the inviting org")
+  IO.puts("FLAGSHIP: invite (A5) accept for an unconfirmed account asked for a new password, proved the address and landed a membership in the inviting org")
 
   # --- A8 first-run wizard: OFFERED for the fresh org; plan hook is the HONEST empty state ---
   onboard_mount = Samen.Web.Mount.new(:settings, #{module}.Operator, #{module}.Repo, labels: %{})
@@ -1669,6 +1687,48 @@ try do
   end
 
   IO.puts("FLAGSHIP: kms.report (healthy, none recorded lost), kms.accept_lost_keys (no count and set -> exit 1 with the exact command; another set -> exit 1; --count 0 --set <digest> -> nothing to do) and kms.reshred (wrong count -> exit 1) ran as the generated tasks")
+
+  # A deployment that sends no mail adds a person with `member.add`: the literal command, into the operator organisation
+  # (the id the generated config names), for a new address, an address that already has an account, an active member and
+  # the refusals.
+  [_, config_org_id] =
+    Regex.run(~r/:operator_org_id, "([^"]+)"/, File.read!(Path.join(app_dir, "config/config.exs"))) ||
+      halt.(1, "FAIL (member.add): no operator_org_id in the generated config/config.exs.")
+
+  {m1_out, m1_code} = task.("member.add member-new@example.test --org #{config_org_id} --role member", nil)
+  [m1_password] = line_value.(m1_out, "password: ")
+
+  if m1_code != 0 or not (m1_out =~ "account created") or m1_out =~ "/invite/" do
+    show.(m1_out, [m1_password])
+    halt.(1, "FAIL (member.add): the generated task did not make an account with a generated password.")
+  end
+
+  echo.("member.add member-new@example.test --org <org> --role member", m1_out, [m1_password])
+
+  {m2_out, m2_code} = task.("member.add stdin-made@example.test --org #{config_org_id} --role viewer", nil)
+
+  if m2_code != 0 or not (m2_out =~ "was added to organisation") or line_value.(m2_out, "password: ") != [] do
+    show.(m2_out, [])
+    halt.(1, "FAIL (member.add): an address that already has an account was not added without a password.")
+  end
+
+  echo.("member.add stdin-made@example.test --org <org> --role viewer (an address that already has an account)", m2_out, [])
+
+  {m3_out, m3_code} = task.("member.add stdin-made@example.test --org #{config_org_id} --role admin", nil)
+
+  if m3_code != 0 or not (m3_out =~ "already a member") do
+    show.(m3_out, [])
+    halt.(1, "FAIL (member.add): an active member was not told so with exit code 0.")
+  end
+
+  {m4_out, m4_code} = task.("member.add member-new@example.test --org #{config_org_id}", nil)
+
+  if m4_code != 1 or not (m4_out =~ "--role") do
+    show.(m4_out, [m1_password])
+    halt.(1, "FAIL (member.add): a missing role was not refused with exit code 1.")
+  end
+
+  IO.puts("FLAGSHIP: member.add (new address, an address that already has an account, an active member, a missing role -> exit 1) ran as the generated task")
 
   {dd_out, dd_code} = :persistent_term.get({:flagship_probe, :drop_dev_db}).()
 
@@ -2258,6 +2318,22 @@ try do
     [op_pw] when po1_code == 0 and byte_size(op_pw) >= 20 -> :persistent_term.put({:flagship_probe, :prod_op_pw}, op_pw)
     _ -> show.(po1_out, pw_lines.(po1_out)); halt.(1, "FAIL (prod operator): `MIX_ENV=prod mix #{otp_app}.operator.create` did not print one generated password.")
   end
+
+  [_, prod_org_id] =
+    Regex.run(~r/:operator_org_id, "([^"]+)"/, File.read!(Path.join(app_dir, "config/config.exs"))) ||
+      halt.(1, "FAIL (prod member.add): no operator_org_id in the generated config/config.exs.")
+
+  {pm1_out, pm1_code} = prod_task.("member.add prod-member@example.test --org #{prod_org_id} --role member", nil)
+  {pm2_out, pm2_code} = prod_task.("member.add prod-taken@example.test --org #{prod_org_id} --role viewer", nil)
+  {pm3_out, pm3_code} = prod_task.("member.add prod-taken@example.test --org #{prod_org_id} --role viewer", nil)
+
+  if pm1_code != 0 or length(pw_lines.(pm1_out)) != 1 or pm2_code != 0 or not (pm2_out =~ "was added to organisation") or
+       pw_lines.(pm2_out) != [] or pm3_code != 0 or not (pm3_out =~ "already a member") do
+    show.(pm1_out <> pm2_out <> pm3_out, Enum.flat_map([pm1_out, pm2_out, pm3_out], pw_lines))
+    halt.(1, "FAIL (prod member.add): `MIX_ENV=prod mix #{otp_app}.member.add` did not behave as declared in a production build.")
+  end
+
+  IO.puts("FLAGSHIP: prod member.add — MIX_ENV=prod mix #{otp_app}.member.add printed one generated password for a new address, added an address that already has an account without one, and told an active member so")
 
   if po2_code != 0 or not (po2_out =~ "is already an operator") or pw_lines.(po2_out) != [] or po3_code != 0 or
        not (po3_out =~ "was added to the operator organisation") or pw_lines.(po3_out) != [] do

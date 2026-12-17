@@ -172,7 +172,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
         user_id: ctx.wiz_user,
         samen_session: %{},
         invite_error: nil,
-        invited_raw_token: nil,
+        invited?: false,
         step: :invite
       )
     end
@@ -187,7 +187,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
     test "invite: a failed MEMBERSHIP lookup says 'couldn't send', not 'No membership in context'", ctx do
       # POSITIVE CONTROL first: the healthy path mints a token and shows no error.
       healthy = wizard_invite(ctx)
-      assert is_binary(healthy.assigns.invited_raw_token)
+      assert healthy.assigns.invited?
       assert healthy.assigns.invite_error == nil
 
       # And a genuinely missing membership keeps the 'no membership' copy.
@@ -200,7 +200,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
       assert socket.assigns.invite_error =~ "Nothing was sent"
       refute socket.assigns.invite_error =~ "No membership in context"
       refute socket.assigns.invite_error =~ "refused"
-      assert socket.assigns.invited_raw_token == nil
+      refute socket.assigns.invited?
     end
 
     test "invite: a failed WRITE (a real outage) says 'nothing was sent', never 'Invite refused (admin role required…)'", ctx do
@@ -209,7 +209,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
       assert socket.assigns.invite_error =~ "Couldn't send that invitation right now. Nothing was sent"
       refute socket.assigns.invite_error =~ "refused"
-      assert socket.assigns.invited_raw_token == nil
+      refute socket.assigns.invited?
       assert log =~ "write failed write=settings_invitation_create"
     end
 

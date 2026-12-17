@@ -155,62 +155,77 @@ defmodule Samen.Identity.Reset do
   # the socket notice), the `password_reset` audit row and the notice. `Samen.Identity.AccountCommand` calls it too
   # (`opts[:detail]`, e.g. `"by=server_command"`, is appended to the audit row; the mail reset passes none), so there
   # is one way to change a password. `{:error, :weak_password}` changes nothing; `{:error, :invalid_token}` when no
-  # credential has that id. No web page, API route, MCP tool or automation calls it (`Samen.AccountCreateReachTest`).
+  # credential has that id. No web page, API route, MCP tool or automation calls it (`Samen.AccountCreateReachTest`;
+  # `Samen.Identity.Invite.accept/3` is the one other caller, with the token of an invitation).
+  #
+  # It is `change_password_in_transaction/4` in a transaction of its own, then `finish_change_password/4`.
   @spec change_password(map(), String.t(), String.t(), keyword()) :: {:ok, term()} | {:error, term()}
   def change_password(mods, credential_id, new_password, opts \\ []) when is_binary(credential_id) do
     with :ok <- Confirm.require_proof_mods(mods),
          :ok <- PasswordPolicy.validate(new_password),
+         {:ok, done} <-
+           mods.repo.transaction(fn ->
+             case change_password_in_transaction(mods, credential_id, new_password) do
+               {:ok, done} -> done
+               {:error, reason} -> mods.repo.rollback(reason)
+             end
+           end) do
+      finish_change_password(mods, credential_id, done, opts)
+    end
+  end
+
+  @doc false
+  # The transactional half of `change_password/4`: call it inside a transaction, after the password was checked
+  # against `PasswordPolicy`. The new password and the proof of the address (when it was not proved yet) are one
+  # transaction: the mail the person holds reached the mailbox, so an unconfirmed address is confirmed through the one
+  # proof (`Confirm.prove/3`), which also retires what was attached before it, the second factor included.
+  @spec change_password_in_transaction(map(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def change_password_in_transaction(mods, credential_id, new_password) do
+    with :ok <- Confirm.require_proof_mods(mods),
          [credential] <-
            mods.credential
            |> Ash.Query.filter(id == ^credential_id)
            |> Ash.Query.ensure_selected([:id])
            |> Ash.read!(authorize?: false) do
       {hash, scheme} = Hasher.hash(new_password)
-      # The new password and the proof of the address (when it was not proved yet) are one transaction: the reset
-      # mail reached the mailbox, so an unconfirmed address is confirmed through the one proof
-      # (`Confirm.prove/3`), which also retires what was attached before it, the second factor included.
-      result =
-        mods.repo.transaction(fn ->
-          with {:ok, updated} <-
-                 credential
-                 |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-                 |> Ash.Changeset.force_change_attribute(:password_hash, hash)
-                 |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
-                 |> Ash.update(),
-               {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
-               # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
-               # the digests are read in this transaction, immediately before the revoke
-               digests = SessionRevoke.live_token_digests(mods.session, credential.id),
-               :ok <- SessionRevoke.revoke_all(mods.session, credential.id) do
-            {updated, proof, digests}
-          else
-            {:error, reason} -> mods.repo.rollback(reason)
-          end
-        end)
 
-      case result do
-        {:ok, {updated, proof, digests}} ->
-          SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
-          Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
-
-          Audit.auth_event(mods.repo,
-            event: "password_reset",
-            subject_id: credential.id,
-            actor_id: credential.id,
-            detail: Keyword.get(opts, :detail)
-          )
-
-          notify_reset(mods, credential.id)
-
-          {:ok, updated}
-
-        {:error, reason} ->
-          {:error, reason}
+      with {:ok, updated} <-
+             credential
+             |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+             |> Ash.Changeset.force_change_attribute(:password_hash, hash)
+             |> Ash.Changeset.force_change_attribute(:hash_scheme, scheme)
+             |> Ash.update(),
+           {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
+           # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
+           # the digests are read in this transaction, immediately before the revoke
+           digests = SessionRevoke.live_token_digests(mods.session, credential.id),
+           :ok <- SessionRevoke.revoke_all(mods.session, credential.id) do
+        {:ok, %{credential: updated, proof: proof, digests: digests}}
       end
     else
       [] -> {:error, :invalid_token}
       {:error, _} = error -> error
     end
+  end
+
+  @doc false
+  # What follows the commit of `change_password_in_transaction/3`: the socket notice, the proof's audit rows, the
+  # `password_reset` audit row and the notice. `{:ok, credential}`.
+  @spec finish_change_password(map(), String.t(), map(), keyword()) :: {:ok, term()}
+  def finish_change_password(mods, credential_id, %{credential: updated, proof: proof, digests: digests}, opts \\ []) do
+    SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
+    Confirm.finish_proof(mods, credential_id, proof, notify_sessions: false)
+
+    Audit.auth_event(mods.repo,
+      event: "password_reset",
+      subject_id: credential_id,
+      actor_id: credential_id,
+      detail: Keyword.get(opts, :detail)
+    )
+
+    notify_reset(mods, credential_id)
+
+    {:ok, updated}
   end
 
   # ADR-035 §5 A10 (T09) — the notify HALF, additive alongside the audit

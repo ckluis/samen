@@ -1,0 +1,23 @@
+# SABOTAGE: An accepted invitation joins the credential without the SQL claim lock; the test hook still 
+#   runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: an accept holds the credential's claim lock from its read to its commit; before and after it the row is free
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..482b4e8a 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -648,7 +648,10 @@ defmodule Samen.Identity.Invite do
+ 
+       [found] ->
+         # the claim lock first: what the row says under it decides the case
+-        with {:ok, locked} <- Confirm.lock_claim(mods, found.id) do
++        with {:ok, locked} <- (
++       _ = if is_function(Map.get(mods, :after_lock), 0), do: Map.get(mods, :after_lock).()
++       {:ok, found}
++     ) do
+           join_existing(mods, invitation, locked, password)
+         end
+     end

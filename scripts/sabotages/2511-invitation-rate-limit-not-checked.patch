@@ -1,0 +1,19 @@
+# SABOTAGE: An invitation is sent without counting it against the rate limit.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: per inviter: the send over the limit is refused with its own message and writes no row; another inviter is not affected
+diff --git a/samen_web/lib/samen/web/settings/invitations.ex b/samen_web/lib/samen/web/settings/invitations.ex
+index 34d7e9e7..52e60a67 100644
+--- a/samen_web/lib/samen/web/settings/invitations.ex
++++ b/samen_web/lib/samen/web/settings/invitations.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Web.Settings.Invitations do
+   @spec create(Mount.t(), Samen.Scope.t() | map(), String.t(), atom() | String.t()) ::
+           {:ok, term(), String.t()} | {:error, term()}
+   def create(%Mount{} = mount, scope, email, role) when is_binary(email) do
+-    with :ok <- rate_limit(scope) do
++    with :ok <- :ok do
+       Guard.write(:settings_invitation_create, scope, fn ->
+         Invite.create(mods(mount), scope, %{email: email, role: normalize_role(role)})
+       end)

@@ -14,6 +14,20 @@ defmodule Samen.Identity.AccountCommand do
       the membership in the operator organisation alone (the password and every other membership stay). An address that
       already holds it is told so and nothing changes.
 
+    * `member_add/4` — `<email> --org <slug-or-id> --role <role> [--password-stdin]`: a person joins an organisation that
+      exists, with no mail and no invitation (the way in for a deployment that sends none,
+      `Samen.Delivery.MailDeclaredNone`). An address with no account gets an account that belongs to that organisation
+      and to no other, with a generated password printed once (or the one on standard input); an address whose account
+      is confirmed gets the membership, and keeps its password, its identities and its other memberships. An account
+      whose address is not confirmed is refused with the line that names `account.password`; a suspended membership is
+      refused and not reactivated; an active membership in any role is told so and nothing changes.
+
+      The role is required and must be in the role list (`Samen.Scope.Role.all/0`). A server command is the operator
+      and stands where the organisation's owner stands in `Samen.Policy.ManageRole`: it may grant a role strictly below
+      owner (`admin`, `member`, `viewer`). No actor can grant `owner` in the app (nobody out-ranks it), so `--role
+      owner` is accepted only when it is given explicitly and the organisation has no active owner (the one organisation
+      nobody in the app can repair); an organisation that has an owner is refused.
+
   The generated app's mix tasks parse nothing themselves: they call these with the app's identity mods and an `io`
   map (`:stdin`, a zero-arity function returning the password read from standard input, and `:out` / `:err`, one-line
   writers) and exit with the returned code. A password is never taken from an argument (arguments show in the process
@@ -199,6 +213,161 @@ defmodule Samen.Identity.AccountCommand do
     io.out.("#{String.trim(email)} is already an operator; nothing was changed")
     0
   end
+
+  @doc """
+  `mix <app>.member.add`. `opts[:signin_path]` (default `/login`) is printed with a new account. Returns the exit code.
+  """
+  @spec member_add([String.t()], map(), io(), keyword()) :: 0 | 1
+  def member_add(argv, mods, io, opts \\ []) do
+    switches = [org: :string, role: :string, password_stdin: :boolean]
+
+    case OptionParser.parse(argv, strict: switches) do
+      {parsed, [email], []} ->
+        with :ok <- check_address(email),
+             {:ok, role} <- member_role(parsed[:role]),
+             {:ok, org} <- find_org(mods, parsed[:org]) do
+          locked_for_owner(mods, org, role, opts, io, fn ->
+            case owner_rule(role, org, mods) do
+              :ok -> member_for(email, org, role, parsed, mods, io, opts)
+              {:error, reason} -> refuse(io, member_describe(reason))
+            end
+          end)
+        else
+          {:error, reason} -> refuse(io, member_describe(reason))
+        end
+
+      _ ->
+        refuse(io, "usage: member.add <email> --org <slug-or-id> --role <role> [--password-stdin]")
+    end
+  end
+
+  # The "no active owner" check and the write are one step under a lock on the organisation (a session advisory lock on
+  # one connection, held through the whole command), so two commands that give `owner` to one organisation run one
+  # after the other and the second finds the first's owner. `opts[:after_org_lock]` is a TEST-ONLY seam.
+  defp locked_for_owner(mods, org, :owner, opts, io, fun) do
+    mods.repo.checkout(fn ->
+      # the try form: another command that holds the organisation's lock is told so, never waited for
+      %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
+
+      if got? do
+        try do
+          case Keyword.get(opts, :after_org_lock) do
+            hook when is_function(hook, 0) -> hook.()
+            _ -> :ok
+          end
+
+          fun.()
+        after
+          Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
+        end
+      else
+        refuse(io, "another member.add is giving a role to this organisation right now; run this one again in a moment; nothing was changed")
+      end
+    end)
+  end
+
+  defp locked_for_owner(_mods, _org, _role, _opts, _io, fun), do: fun.()
+
+  defp member_role(nil), do: {:error, :role_required}
+
+  defp member_role(name) do
+    case Enum.find(Samen.Scope.Role.all(), &(Atom.to_string(&1) == name)) do
+      nil -> {:error, :bad_role}
+      role -> {:ok, role}
+    end
+  end
+
+  # The organisation by id or by slug (the slug rule keeps the two apart: no slug equals another organisation's id).
+  defp find_org(_mods, ref) when ref in [nil, ""], do: {:error, :org_required}
+
+  defp find_org(mods, ref) do
+    require Ash.Query
+    ref = String.trim(ref)
+
+    query =
+      case Ecto.UUID.cast(ref) do
+        {:ok, id} -> Ash.Query.filter(mods.org, id == ^id or slug == ^ref)
+        :error -> Ash.Query.filter(mods.org, slug == ^ref)
+      end
+
+    # authz-scope: server command, keyed on the one organisation the operator names (<=1 row)
+    case query |> Ash.Query.limit(1) |> Ash.read(authorize?: false) do
+      {:ok, [org]} -> {:ok, org}
+      {:ok, []} -> {:error, :org_not_found}
+      {:error, _} -> {:error, :unavailable}
+    end
+  end
+
+  # No actor out-ranks `owner` (`Samen.Policy.ManageRole`): it is granted by a server command only, and only to an
+  # organisation with no active owner.
+  defp owner_rule(:owner, org, mods) do
+    require Ash.Query
+    org_id = org.id
+
+    mods.membership
+    |> Ash.Query.filter(org_id == ^org_id and role == :owner and status == "active")
+    |> Ash.Query.ensure_selected([:id])
+    |> Ash.Query.limit(1)
+    # authz-scope: server command, the organisation the operator named (<=1 row)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [] -> :ok
+      [_owner] -> {:error, :owner_exists}
+    end
+  end
+
+  defp owner_rule(_role, _org, _mods), do: :ok
+
+  defp member_for(email, org, role, parsed, mods, io, opts) do
+    if AccountCreate.credential_id(email, mods),
+      do: member_existing(email, org, role, mods, io),
+      else: member_new(email, org, role, parsed, mods, io, opts)
+  end
+
+  defp member_new(email, org, role, parsed, mods, io, opts) do
+    with {:ok, password, generated?} <- password(parsed, io),
+         attrs = %{email: email, password: password, org_name: org.name},
+         {:ok, _rows} <- AccountCreate.create(attrs, mods, into: %{org: org, role: role}) do
+      io.out.("account created, a member of organisation #{org.id} as #{role} and of no other")
+      io.out.("email: #{String.trim(email)}")
+      if generated?, do: io.out.("password: #{password}"), else: io.out.("password: the one read from standard input")
+      io.out.("sign in at: #{Keyword.get(opts, :signin_path, "/login")}")
+      0
+    else
+      {:error, reason} -> refuse(io, member_describe(reason))
+    end
+  end
+
+  defp member_existing(email, org, role, mods, io) do
+    with :ok <- AccountCreate.check_joinable(email, mods),
+         {:ok, result} <- AccountCreate.join(email, org, role, mods, any_role: true) do
+      case result do
+        :added ->
+          io.out.("#{String.trim(email)} was added to organisation #{org.id} as #{role}; the password and every other membership are unchanged")
+          0
+
+        :already_member ->
+          io.out.("#{String.trim(email)} is already a member of organisation #{org.id}; nothing was changed")
+          0
+      end
+    else
+      {:error, reason} -> refuse(io, member_describe(reason))
+    end
+  end
+
+  defp member_describe(:role_required), do: "give the role with --role (one of: #{Enum.join(Samen.Scope.Role.all(), ", ")}); nothing was changed"
+  defp member_describe(:bad_role), do: "that role is not in the role list (#{Enum.join(Samen.Scope.Role.all(), ", ")}); nothing was changed"
+  defp member_describe(:org_required), do: "give the organisation with --org (its slug or id); nothing was changed"
+  defp member_describe(:org_not_found), do: "no organisation has that slug or id; nothing was changed"
+  defp member_describe(:unavailable), do: "the organisation could not be read; nothing was changed"
+
+  defp member_describe(:owner_exists),
+    do: "that organisation has an owner; the owner role is given by this command only to an organisation with none; nothing was changed"
+
+  defp member_describe(:suspended_member),
+    do: "that account's membership of this organisation is not active (suspended or invited); it was not changed; reactivate it in the app"
+
+  defp member_describe(reason), do: describe(reason)
 
   defp check_address(email) do
     if Regex.match?(~r/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/, String.trim(email)), do: :ok, else: {:error, :bad_email}

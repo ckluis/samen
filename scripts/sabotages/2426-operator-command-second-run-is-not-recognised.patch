@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: the second run changes nothing, says so, exits 0 and prints no password
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index 96592aba..c8ba6f66 100644
+index acef691b..93286417 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -168,7 +168,7 @@ defmodule Samen.Identity.AccountCreate do
-   defp join_credential(email, credential_id, org, org_id, role, mods) do
+@@ -176,7 +176,7 @@ defmodule Samen.Identity.AccountCreate do
+   defp join_credential(email, credential_id, org, org_id, role, mods, opts) do
      case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
        {:ok, %{role: held}} ->
--        if held in Samen.Scope.Role.operator_console_roles(), do: {:ok, :already_member}, else: {:error, :other_role}
-+        if held in Samen.Scope.Role.operator_console_roles() and false, do: {:ok, :already_member}, else: {:error, :other_role}
+-        if already?(held, opts), do: {:ok, :already_member}, else: {:error, :other_role}
++        if already?(held, opts) and false, do: {:ok, :already_member}, else: {:error, :other_role}
  
        :error ->
-         join_new(email, credential_id, org, role, mods)
+         join_new(email, credential_id, org, role, mods, opts)

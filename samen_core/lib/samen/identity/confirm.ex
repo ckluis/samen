@@ -387,22 +387,51 @@ defmodule Samen.Identity.Confirm do
   # on a credential: `Samen.Vault.Change` is on every update action of a resource with vaulted fields and is not
   # atomic.)
   defp claim(mods, credential_id) do
-    mods.credential
-    |> Ash.Query.filter(id == ^credential_id)
-    |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at, :totp_secret])
-    |> Ash.Query.lock("FOR NO KEY UPDATE")
-    |> Ash.read!(authorize?: false)
-    |> case do
-      [%{verified_at: nil} = credential] ->
+    case lock_claim(mods, credential_id) do
+      {:ok, %{verified_at: nil} = credential} ->
         with :ok <- after_claim(mods) do
           write_proof(credential)
         end
 
-      [credential] ->
+      {:ok, credential} ->
         {:ok, :unchanged, credential}
 
-      [] ->
-        {:error, :invalid_token}
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Take the credential's claim lock: read the row under `FOR NO KEY UPDATE` and return it (`{:ok, credential}`, with
+  `:id`, `:verified_at`, `:password_hash`, `:totp_enabled_at`, `:totp_secret`), or `{:error, :invalid_token}` when no
+  credential has that id. It is the lock a proof takes before it writes `verified_at`; every join of the credential into
+  an organisation (`Samen.Identity.Invite.accept/3`, `Samen.Identity.AccountCreate.join/4`) takes it in its own
+  transaction, so two joins of one credential run one after the other. Call it inside a transaction.
+  """
+  @spec lock_claim(map(), String.t()) :: {:ok, map()} | {:error, :invalid_token | :not_in_transaction}
+  def lock_claim(mods, credential_id) when is_binary(credential_id) do
+    with :ok <- require_transaction(mods) do
+      mods.credential
+      |> Ash.Query.filter(id == ^credential_id)
+      |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at, :totp_secret])
+      |> Ash.Query.lock("FOR NO KEY UPDATE")
+      |> Ash.read!(authorize?: false)
+      |> case do
+        [credential] ->
+          after_lock(mods)
+          {:ok, credential}
+
+        [] ->
+          {:error, :invalid_token}
+      end
+    end
+  end
+
+  # TEST-ONLY seam (like `after_claim/1`): `mods[:after_lock]`, a zero-arity function, runs while the claim lock is held.
+  defp after_lock(mods) do
+    case Map.get(mods, :after_lock) do
+      fun when is_function(fun, 0) -> fun.()
+      _ -> :ok
     end
   end
 

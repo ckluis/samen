@@ -152,13 +152,13 @@ defmodule Samen.Web.TenantRoleSettingsTest do
       refute html(InvitationsLive, socket) =~ ~s(id="invite-form")
       socket = H.event(InvitationsLive, "invite", params, socket)
       assert socket.assigns.invite_error =~ "admin role required"
-      assert socket.assigns.invited_raw_token == nil
+      assert socket.assigns.invite_notice == nil
     end
 
     admin = page(H.log_in(ctx.owner), InvitationsLive, path, ctx.org_id)
     assert html(InvitationsLive, admin) =~ ~s(id="invite-form")
     admin = H.event(InvitationsLive, "invite", params, admin)
-    assert is_binary(admin.assigns.invited_raw_token), "the owner's invite was sent (positive control): #{inspect(admin.assigns.invite_error)}"
+    assert admin.assigns.invite_notice =~ "Invitation sent", "the owner's invite was sent (positive control): #{inspect(admin.assigns.invite_error)}"
   end
 
   test "invitations: an invite acts as the person the role was resolved for, not as a stale session user id", ctx do
@@ -169,7 +169,7 @@ defmodule Samen.Web.TenantRoleSettingsTest do
     # the page's separately read user id now names somebody else (a viewer): the invite still runs as the owner
     stale = Phoenix.Component.assign(owner, :user_id, ctx.viewer.user.id)
     stale = H.event(InvitationsLive, "invite", params, stale)
-    assert is_binary(stale.assigns.invited_raw_token), "the owner's invite was sent as the owner: #{inspect(stale.assigns.invite_error)}"
+    assert stale.assigns.invite_notice =~ "Invitation sent", "the owner's invite was sent as the owner: #{inspect(stale.assigns.invite_error)}"
   end
 
   test "reveal approvals: only an admin may decide; a member's crafted decision is refused at the role, an admin's passes the role gate", ctx do

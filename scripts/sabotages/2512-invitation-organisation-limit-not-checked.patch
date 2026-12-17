@@ -1,0 +1,19 @@
+# SABOTAGE: The per-organisation invitation limit is not counted.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: per organisation: two inviters share the budget of their organisation
+diff --git a/samen_web/lib/samen/web/settings/invitations.ex b/samen_web/lib/samen/web/settings/invitations.ex
+index 34d7e9e7..f754981a 100644
+--- a/samen_web/lib/samen/web/settings/invitations.ex
++++ b/samen_web/lib/samen/web/settings/invitations.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Web.Settings.Invitations do
+     actor = actor_of(scope)
+ 
+     with :ok <- Samen.Web.RateLimit.check(:invite_inviter, :user_id, to_string(Map.get(actor, :id))) do
+-      Samen.Web.RateLimit.check(:invite_org, :org_id, to_string(Map.get(actor, :org_id)))
++      :ok
+     end
+   end
+ 

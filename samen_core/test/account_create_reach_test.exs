@@ -36,6 +36,7 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/account_create_task_ex.eex
     samen_core/priv/templates/demo_account_task_ex.eex
     samen_core/priv/templates/account_password_task_ex.eex
+    samen_core/priv/templates/member_add_task_ex.eex
     samen_core/priv/templates/operator_create_task_ex.eex
   )
   @kms_command_files ~w(
@@ -50,6 +51,11 @@ defmodule Samen.AccountCreateReachTest do
     "AccountCreate" => ~w(samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_command.ex),
     "AccountCommand" => ["samen_core/lib/samen/identity/account_command.ex" | @command_files],
     "change_password" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/account_command.ex),
+    # the two halves of the password change an accepted invitation ends in (`Samen.Identity.Invite`, a core module the
+    # pages call with the token of the invitation; no page, route or tool calls the halves)
+    "change_password_halves" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/invite.ex),
+    "member_add" => ~w(samen_core/lib/samen/identity/account_command.ex samen_core/priv/templates/member_add_task_ex.eex),
+    "lock_claim" => ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex),
     "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
@@ -64,6 +70,9 @@ defmodule Samen.AccountCreateReachTest do
     "AccountCreate" => ~r/\bAccountCreate\b/,
     "AccountCommand" => ~r/\bAccountCommand\b/,
     "change_password" => ~r/\bchange_password\b/,
+    "change_password_halves" => ~r/\b(?:change_password_in_transaction|finish_change_password)\b/,
+    "member_add" => ~r/\bmember_add\b/,
+    "lock_claim" => ~r/\block_claim\b/,
     "create_records" => ~r/\bcreate_records\b/,
     "existing_credential_id" => ~r/\bexisting_credential_id\b/,
     "address_taken?" => ~r/\baddress_taken\?/,
@@ -152,6 +161,11 @@ defmodule Samen.AccountCreateReachTest do
     "grouped alias" => "alias Samen.Identity.{AccountCreate, Reset}",
     "capture" => "f = &AccountCreate.create/3",
     "operator command call" => "Samen.Identity.AccountCommand.operator_create(a, m, io, opts)",
+    "member command call" => "Samen.Identity.AccountCommand.member_add(a, m, io, opts)",
+    "member_add capture" => "f = &Cmd.member_add/4",
+    "the halves of the password change" => "Samen.Identity.Reset.change_password_in_transaction(m, id, pw)",
+    "the notice half of the password change" => "Samen.Identity.Reset.finish_change_password(m, id, done)",
+    "the claim lock" => "Samen.Identity.Confirm.lock_claim(m, id)",
     "operator membership call" => "Samen.Identity.AccountCreate.join(email, org, :owner, mods)",
     "create_records with an organisation" => "Samen.Identity.Register.create_records(m, a, b, h, s, nil, %{org: o, role: :owner})",
     "apply/3" => "apply(Samen.Identity.AccountCommand, :demo_account, [[], %{}, %{}])",

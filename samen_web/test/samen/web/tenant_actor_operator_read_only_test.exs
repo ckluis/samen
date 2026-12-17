@@ -283,11 +283,11 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     invite = %{"invitation" => %{"email" => "op-probe@example.test", "role" => "member"}}
     op = H.live_event(InvitationsLive, "invite", invite, operator_socket(ctx, InvitationsLive, "/settings/invitations"))
     assert refused?(op)
-    assert op.assigns.invited_raw_token == nil
+    assert op.assigns.invite_notice == nil
 
     admin = H.live_event(InvitationsLive, "invite", invite, tenant_socket(ctx, InvitationsLive, "/settings/invitations"))
     refute refused?(admin), "the tenant admin's event is not the operator refusal (positive control)"
-    assert is_binary(admin.assigns.invited_raw_token), "the tenant admin's invitation was created (positive control)"
+    assert admin.assigns.invite_notice =~ "Invitation sent", "the tenant admin's invitation was created (positive control)"
 
     decide = %{"request" => Ash.UUID.generate()}
     path = "/settings/reveal-approvals"

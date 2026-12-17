@@ -1,0 +1,20 @@
+# SABOTAGE: A resend revokes an older invitation even when it was accepted after the read.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a supersede that finds the older row accepted after its read leaves it accepted
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..3d41665f 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -397,8 +397,7 @@ defmodule Samen.Identity.Invite do
+     run_hook(mods, :before_status_write)
+ 
+     mods.invitation
+-    |> Ash.Query.filter(id == ^row.id and status in ^@resendable)
+-    |> Ash.Query.lock(:for_update)
++    |> Ash.Query.filter(id == ^row.id)
+     |> Ash.Query.ensure_selected([:id, :status])
+     |> Ash.Query.limit(1)
+     # authz-scope: a system transition of a row of the inviter's organisation, keyed on its id (<=1 row)

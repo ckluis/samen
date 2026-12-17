@@ -56,7 +56,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
 
     {:ok,
      socket
-     |> assign(step: :org, org_error: nil, invite_error: nil, invited_raw_token: nil, samen_session: session)
+     |> assign(step: :org, org_error: nil, invite_error: nil, invited?: false, samen_session: session)
      |> load(org_id, user_id)}
   end
 
@@ -99,6 +99,12 @@ defmodule Samen.Web.Onboarding.WizardLive do
     |> then(fn s -> if params["invited"] == "1", do: assign(s, invited?: true), else: s end)
     |> then(fn s -> if params["invite_error"] == "1", do: assign(s, invite_error: invite_refused_copy()), else: s end)
     |> then(fn s -> if params["invite_error"] == "unavailable", do: assign(s, invite_error: invite_unavailable_copy()), else: s end)
+    |> then(fn s ->
+      case Invitations.code_message(params["invite_error"]) do
+        nil -> s
+        message -> assign(s, invite_error: message)
+      end
+    end)
     |> then(fn s -> if params["finish_error"] == "1", do: assign(s, invite_error: finish_refused_copy()), else: s end)
     |> then(fn s -> if params["error"] == "1", do: assign(s, org_error: "Could not save — try again."), else: s end)
   end
@@ -148,7 +154,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
   def actor_lost(%{assigns: %{org_id: _}} = socket), do: load_refused(socket)
 
   defp load_refused(socket),
-    do: assign(socket, complete?: false, org: nil, org_form: blank_org_form(), plan_choices: :not_configured, load_error: nil, invited_raw_token: nil)
+    do: assign(socket, complete?: false, org: nil, org_form: blank_org_form(), plan_choices: :not_configured, load_error: nil, invited?: false)
 
   defp load_org(socket, mount, org_id, scope) do
     # A FAILED org read is the error state (retry): it must never read as "You're all set".
@@ -239,24 +245,8 @@ defmodule Samen.Web.Onboarding.WizardLive do
   # -- step 3: teammate invite (the A5 surface, embedded) ----------------------
 
   defp admin_event("invite", %{"invitation" => params}, socket) do
-    %{samen_mount: mount, org_id: org_id, user_id: user_id, samen_session: session} = socket.assigns
-
-    with {:ok, membership} <- membership(mount, socket.assigns.acting_scope, org_id, user_id),
-         scope <- invite_scope(user_id, org_id, membership.role, verified?(mount, session)),
-         {:ok, _invitation, raw_token} <-
-           Invitations.create(mount, scope, Map.get(params, "email", ""), Map.get(params, "role", "member")) do
-      {:noreply, assign(socket, invited_raw_token: raw_token, invite_error: nil)}
-    else
-      {:error, :not_found} ->
-        {:noreply, assign(socket, invite_error: "No membership in context — cannot invite.")}
-
-      # The lookup / write itself failed (an outage, not a refusal): nothing was sent.
-      {:error, :unavailable} ->
-        {:noreply, assign(socket, invite_error: invite_unavailable_copy())}
-
-      {:error, _reason} ->
-        {:noreply, assign(socket, invite_error: invite_refused_copy())}
-    end
+    # A deployment that sends no mail shows no invitation form, and the event does nothing.
+    if Samen.Delivery.MailDeclaredNone.declared?(), do: {:noreply, socket}, else: send_invite(params, socket)
   end
 
   defp admin_event("finish", _params, socket) do
@@ -265,6 +255,27 @@ defmodule Samen.Web.Onboarding.WizardLive do
     case Onboarding.complete!(mount, actor_scope(socket), org_id) do
       {:ok, _org} -> {:noreply, load(socket, org_id, user_id)}
       {:error, _reason} -> {:noreply, assign(socket, invite_error: finish_refused_copy())}
+    end
+  end
+
+  defp send_invite(params, socket) do
+    %{samen_mount: mount, org_id: org_id, user_id: user_id, samen_session: session} = socket.assigns
+
+    with {:ok, membership} <- membership(mount, socket.assigns.acting_scope, org_id, user_id),
+         scope <- invite_scope(user_id, org_id, membership.role, verified?(mount, session)),
+         {:ok, _invitation, _raw_token} <-
+           Invitations.create(mount, scope, Map.get(params, "email", ""), Map.get(params, "role", "member")) do
+      {:noreply, assign(socket, invited?: true, invite_error: nil)}
+    else
+      {:error, :not_found} ->
+        {:noreply, assign(socket, invite_error: "No membership in context — cannot invite.")}
+
+      # The lookup / write itself failed (an outage, not a refusal): nothing was sent.
+      {:error, :unavailable} ->
+        {:noreply, assign(socket, invite_error: invite_unavailable_copy())}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, invite_error: Invitations.cause_message(reason) || invite_refused_copy())}
     end
   end
 
@@ -337,7 +348,6 @@ defmodule Samen.Web.Onboarding.WizardLive do
       assigns
       |> assign_new(:org_error, fn -> nil end)
       |> assign_new(:invite_error, fn -> nil end)
-      |> assign_new(:invited_raw_token, fn -> nil end)
       |> assign_new(:invited?, fn -> false end)
       |> assign_new(:onboarding_path, fn -> "/onboarding" end)
       |> assign_new(:samen_acting_as, fn -> false end)
@@ -429,15 +439,16 @@ defmodule Samen.Web.Onboarding.WizardLive do
             </div>
 
             <div :if={@step == :invite} id="onboarding-step-invite">
-              <p :if={@invited_raw_token} id="onboarding-invite-sent" style="color:#15803D">
-                Invite sent — copy this link (shown once): <code>/invite/{@invited_raw_token}</code>
-              </p>
-              <p :if={@invited? and is_nil(@invited_raw_token)} id="onboarding-invite-sent" style="color:#15803D">
+              <p :if={@invited?} id="onboarding-invite-sent" style="color:#15803D">
                 Invite sent — we've emailed them a link to join.
               </p>
               <p :if={@invite_error} id="onboarding-invite-error" style="color:#B91C1C">{@invite_error}</p>
 
+              <p :if={Samen.Delivery.MailDeclaredNone.declared?()} id="onboarding-invite-no-mail" style="color:var(--muted)">
+                {Samen.Delivery.MailDeclaredNone.notice()} The administrator adds a person with the server command <code>member.add</code>.
+              </p>
               <form
+                :if={not Samen.Delivery.MailDeclaredNone.declared?()}
                 id="onboarding-invite-form"
                 action={"#{@onboarding_path}/invite"}
                 method="post"

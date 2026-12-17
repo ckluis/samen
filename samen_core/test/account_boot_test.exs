@@ -18,7 +18,7 @@ defmodule Samen.Identity.AccountBootTest do
   end
 
   @templates Path.expand("../priv/templates", __DIR__)
-  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex operator_create_task_ex.eex
+  @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex member_add_task_ex.eex operator_create_task_ex.eex
             kms_report_task_ex.eex kms_accept_lost_keys_task_ex.eex kms_reshred_task_ex.eex)
 
   # What makes a task start more than the repo and key store (or fail to use AccountBoot), read as code.

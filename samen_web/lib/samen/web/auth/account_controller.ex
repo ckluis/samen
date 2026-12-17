@@ -275,19 +275,23 @@ defmodule Samen.Web.Auth.AccountController do
   # -- A5 invitation accept ---------------------------------------------------
 
   @doc """
-  `POST /invite/:token`. Params: `accept[password]` (the new member's password,
-  in the body) plus the invite `:token` in the URL path. Runs the atomic A5
-  accept (`Invite.accept/3` — mints the pre-verified credential + membership).
+  `POST /invite/:token`. Two forms. With `accept[password]` (the password form of an address with no account, or the
+  NEW password of one whose account was never confirmed; in the body, with the invite `:token` in the URL path) it runs
+  the atomic A5 accept (`Invite.accept/3`: the confirmed account and the membership, or the reset path's change and the
+  membership). With no body (the Join button of an account whose address is confirmed) it runs the same accept with no
+  password: it adds the membership and changes nothing else; a token whose case needs a password is `?error=weak_password`.
   Redirects to `/invite/:token` with a status flag: `?joined=1`,
   `?error=weak_password` (also the `:password_required` case — the form is
-  re-shown), or `?error=<terminal>` for expired/revoked/already-accepted. The
-  password never leaves the body.
+  re-shown), or `?error=<terminal>` for expired/revoked/already-accepted, or
+  `?error=suspended` (a suspended member's token: nothing is reactivated). The token is the only input that decides
+  who joins and what is proved: no parameter, header or `?org=` names an account or an organisation. The password never
+  leaves the body.
   """
   def accept_invite(conn, %{"token" => token, "accept" => %{"password" => password}}) do
     mount = conn.private.samen_mount
     base = "#{invite_path(conn)}/#{token}"
 
-    case Invite.accept(invite_mods(mount), token, password: password) do
+    case Invite.accept(invite_mods(mount, conn), token, password: password) do
       {:ok, _joined} ->
         redirect(conn, to: "#{base}?joined=1")
 
@@ -299,7 +303,17 @@ defmodule Samen.Web.Auth.AccountController do
     end
   end
 
-  def accept_invite(conn, %{"token" => token}), do: redirect(conn, to: "#{invite_path(conn)}/#{token}?error=1")
+  # The Join button of an account whose address is confirmed: no password in the body.
+  def accept_invite(conn, %{"token" => token}) do
+    mount = conn.private.samen_mount
+    base = "#{invite_path(conn)}/#{token}"
+
+    case Invite.accept(invite_mods(mount, conn), token) do
+      {:ok, _joined} -> redirect(conn, to: "#{base}?joined=1")
+      {:error, :password_required} -> redirect(conn, to: "#{base}?error=weak_password")
+      {:error, reason} -> redirect(conn, to: "#{base}?error=#{invite_error_code(reason)}")
+    end
+  end
 
   # -- private: mods (mirror the LiveViews' own `mods/1`) ----------------------
 
@@ -340,12 +354,21 @@ defmodule Samen.Web.Auth.AccountController do
     Map.put(reset_mods(mount), :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1))
   end
 
+  # An accept of an account whose address was never confirmed revokes every session of it: `on_sessions_revoked`
+  # closes the LiveView sockets those sessions hold open, as the reset does.
+  defp invite_mods(%Mount{} = mount, conn) do
+    Map.put(invite_mods(mount), :on_sessions_revoked, &Samen.Web.Auth.SessionSockets.disconnect(conn, &1))
+  end
+
   defp invite_mods(%Mount{} = mount) do
     %{
       invitation: Mount.resource(mount, Invitation),
       credential: Mount.resource(mount, Credential),
       user: Mount.resource(mount, User),
       membership: Mount.resource(mount, Membership),
+      auth_token: Mount.resource(mount, AuthToken),
+      user_identity: Mount.resource(mount, UserIdentity),
+      session: Mount.resource(mount, Session),
       repo: mount.repo
     }
   end
@@ -396,6 +419,8 @@ defmodule Samen.Web.Auth.AccountController do
   defp invite_error_code(:expired), do: "expired"
   defp invite_error_code(:revoked), do: "revoked"
   defp invite_error_code(:already_accepted), do: "already_accepted"
+  defp invite_error_code(:suspended_member), do: "suspended"
+  defp invite_error_code(:address_taken), do: "account_exists"
   defp invite_error_code(_), do: "invalid"
 
   defp signup_path(conn), do: conn.private[:samen_signup_path] || "/signup"

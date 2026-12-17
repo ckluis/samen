@@ -128,14 +128,22 @@ bounded attributes only (no SQL text, reveal spans carry three allow-listed keys
 Sign-up and "forgot password" send mail. A deployment that declares it sends no mail
 (`MAIL_PROVIDER=none`, which sets `config :samen_core, :mail_declared_none, true`) shows the plain sentence "This deployment sends no mail, so accounts
 and passwords are set by the administrator." on both pages, with no form and no "send a new link or code" action, and
-the four requests behind them create and send nothing. The administrator makes accounts and sets passwords with the
+the four requests behind them create and send nothing. The team invitation form (Settings, and the onboarding step) is
+not shown either, and a posted invitation sends nothing and writes nothing: the administrator adds a person with
+`mix acme.member.add`. The administrator makes accounts, adds people and sets passwords with the
 app's mix tasks, run from the app's checkout with the production environment (`MIX_ENV=prod`, the same variables the
 release reads; they start only the repo and the key store, never the endpoint or the job queues):
 
     MIX_ENV=prod mix acme.account.create ada@example.com --org Acme
     MIX_ENV=prod mix acme.account.password ada@example.com
+    MIX_ENV=prod mix acme.member.add grace@example.com --org acme --role member
 
-Each prints the email and a generated password once. With `--password-stdin` the password is the first line of
+`member.add` puts a person into an organisation that exists (`--org` is its slug or its id; `--role` is required): an
+address with no account gets an account that belongs to that organisation and to no other, with a generated password; an
+address whose account is confirmed gets the membership and keeps its password and its other memberships; an account whose
+address is not confirmed is refused until `account.password` has confirmed it; a suspended membership is refused and not
+reactivated. It grants any role below `owner`, and `owner` only when you give it explicitly to an organisation that has no
+active owner (the check and the write run under one lock on the organisation). Each of them that makes an account or sets a password prints the email and a generated password once. With `--password-stdin` the password is the first line of
 standard input: pipe it in (there is no prompt; an argument would show in the process list). They exit with 1 and write
 nothing for an address that already has an account, an unknown address, a weak password or a bad address. A new
 password signs every session of the account out; a page that is open stays connected until it next loads.
