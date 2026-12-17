@@ -1,0 +1,27 @@
+defmodule Mix.Tasks.<%= task_module %>.Kms.Bind do
+  @shortdoc "Bind this database to its key store (acts only on the exact count of live subjects)"
+  @moduledoc """
+  Record which key store this database belongs to. Run it on the server, not from the web, once, on a deployment that
+  was running before the binding existed (a new database binds itself when its first key is made).
+
+      mix <%= otp_app %>.kms.bind --count N
+
+  N is the number of subjects whose vault rows are live; run the command without `--count` to see it. It binds only when
+  the key store is healthy and the key of EVERY live subject is present in it, and refuses (exit 1, nothing changed) otherwise,
+  printing how many keys are missing and pointing at `mix <%= otp_app %>.kms.report`. A database that is bound to another key
+  store is never re-bound. In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo, binding: :report)
+
+    case Samen.Kms.Reconcile.command(:bind, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

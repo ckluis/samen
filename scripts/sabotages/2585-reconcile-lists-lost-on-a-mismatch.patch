@@ -1,0 +1,19 @@
+# SABOTAGE: the report trusts a store that belongs to another database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: Reconcile says NOT USABLE, lists nothing as lost, and its writers refuse
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index dfbd557f..96186321 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Kms.Reconcile do
+     case store_state(opts) do
+       :ok ->
+         case Samen.Kms.Binding.state(repo, Keyword.take(opts, [:adapter, :env_reader])) do
+-          {:mismatch, _ids} = mismatch -> {{:error, :store_mismatch}, mismatch}
++          {:mismatch, _ids} = mismatch -> {:ok, mismatch}
+           binding -> {:ok, binding}
+         end
+ 

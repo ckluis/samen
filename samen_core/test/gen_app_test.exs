@@ -46,6 +46,7 @@ defmodule Samen.Gen.AppTest do
     "priv/repo/migrations/20260705010000_ash_functions.exs",
     "priv/repo/migrations/20260705010100_oban.exs",
     "priv/repo/migrations/20260705010200_vault_tables.exs",
+    "priv/repo/migrations/20260705010250_kms_store_binding.exs",
     "priv/repo/migrations/20260705010300_reveal_grants.exs",
     "priv/repo/migrations/20260705010400_erasure.exs",
     "priv/repo/migrations/20260705015000_catalog_tables.exs",
@@ -93,7 +94,8 @@ defmodule Samen.Gen.AppTest do
     # when the key store and the data disagree: server commands that act on an exact count
     "lib/mix/tasks/<%= otp_app %>.kms.report.ex",
     "lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex",
-    "lib/mix/tasks/<%= otp_app %>.kms.reshred.ex"
+    "lib/mix/tasks/<%= otp_app %>.kms.reshred.ex",
+    "lib/mix/tasks/<%= otp_app %>.kms.bind.ex"
   ]
 
   # WS-D D3 (AC-G4-2): the api-only emissions. The PageLimitClamp is deliberately ABSENT

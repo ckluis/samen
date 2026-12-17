@@ -44,6 +44,8 @@ defmodule Samen.Schema.TableCoverage do
   defp substrate do
     [
       "pii_vault",
+      # the binding of the database to its key store (`m_kms_store_binding`): one row, written by the first key
+      "kms_store_binding",
       "rvq_reveal_request",
       "rvg_reveal_grant",
       "rvl_reveal_audit",

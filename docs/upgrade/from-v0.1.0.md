@@ -37,6 +37,7 @@ steps, in order:
 - **B20** The person who runs the deployment can sign in to the operator console — The agent changes the authority function, the config and the router; the person runs `mix <app>.operator.create <email>` once on the deployment.
 - **B21** When a key is gone for good: record it, finish the erasure — The agent adds the three key store mix tasks to the app; the person runs them on the deployment only when keys are lost for good (`mix <app>.kms.report`, then the `kms.accept_lost_keys --count <n> --set <digest>` line it prints), and the person runs the index migration of sub-step 2 in a quiet window.
 - **B23** The first operator and the first account on a packaged release — The agent changes `config/runtime.exs` and `lib/<app>/release.ex`; the person sets `SAMEN_KMS_KEY_DIR`, creates the key once and runs one `bin/<app> eval` command for the operator and one for each account.
+- **B24** The database and its key store belong together — The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind --count <n>` once.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -839,6 +840,59 @@ Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (a
 Why: a person who deploys the packaged release makes the first operator and the first account with one `bin/<app> eval` command each, without Mix and without mail, on the file-backed key store.
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
 (CHANGELOG: "Added: the first operator and the first account on a packaged release")
+
+### B24. The database and its key store belong together
+
+**Operator part.** The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind --count <n>` once.
+
+The database records the identity of the key store it was bound to, so that a key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name before it can do harm. The identity is an HMAC of a fixed label under `master.key` (hex): it is not computable without the key and reveals nothing of it. It is kept in one row of `kms_store_binding`.
+
+What the agent changes:
+
+1. `priv/repo/migrations/<version>_kms_store_binding.exs`, with a version later than your newest (a freshly generated app has it as `20260705010250_kms_store_binding.exs`):
+
+```elixir
+defmodule <App>.Repo.Migrations.KmsStoreBinding do
+  use Ecto.Migration
+
+  def up do
+    create table(:kms_store_binding, primary_key: false) do
+      add(:id, :integer, null: false, primary_key: true)
+      add(:store_id, :string, null: false)
+      add(:bound_at, :utc_datetime_usec, null: false)
+    end
+
+    create(constraint(:kms_store_binding, :kms_store_binding_one_row, check: "id = 1"))
+  end
+
+  def down, do: drop(table(:kms_store_binding))
+end
+```
+
+2. `lib/mix/tasks/<app>.kms.bind.ex`, and the `binding: :report` option in the `Samen.Identity.AccountBoot.start!/3` call of `kms.report`, `kms.accept_lost_keys` and `kms.reshred`: copy the four from a freshly generated app (step A5; recommended) or from the golden files in `samen_core/test/fixtures/templates_golden/web/lib/mix/tasks/` with `Acme` replaced by the task module name and `acme` by `<app>`.
+3. On a `--deploy` app, `lib/<app>/release.ex` gets `kms_bind/1` (copy it from the golden file of step B23) and `docs/runbooks/deploy.md` its new section (copy it from a freshly generated app).
+
+How it behaves once the migration ran and the app restarted:
+
+- A database with no vault row is bound by its first key (the first sign-up), to the store that made the key. The row is written in the transaction of the write that makes the key when there is one (an action's transaction); the key file itself is not transactional, so a first write that rolls back leaves a key in the store and no row, and the next first write binds to the same store.
+- A key directory whose identity is not the bound one is refused: a production start stops naming the first 8 hex digits of both identifiers and the remedy; the account commands refuse in production; `kms.report` says `NOT USABLE` and lists nothing as lost, and `kms.accept_lost_keys` and `kms.reshred` refuse; a vault write that would make a key refuses and makes none. The remedy is to point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore it from its backup. No command binds a database to another key store.
+- A deployment that was running before this step has vaulted data and no row. It starts and serves as it did; `/readyz` (a body line `kms_store: NOT BOUND ...`; the status does not change; a node that has just started shows no line until its first refresh), `mix samen.doctor --db` (the row `kms_store_binding`) and the start-up log say `key store not bound`, and `kms.accept_lost_keys` and `kms.reshred` refuse until it is bound. Until the migration ran the same places say the table is missing, and nothing is bound or compared.
+- A key store adapter that has no identity (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`) has no binding: every surface says `not supported`.
+
+What the person runs, from the app's checkout (add `MIX_ENV=prod` and the production environment on a deployment) after `mix ecto.migrate`:
+
+    MIX_ENV=prod mix <app>.kms.report
+    MIX_ENV=prod mix <app>.kms.bind
+    MIX_ENV=prod mix <app>.kms.bind --count <n>
+    bin/<app> eval '<App>.Release.kms_bind(["--count", "<n>"])'
+
+`kms.bind` without `--count` prints the number of live subjects and the exact line, and changes nothing. With `--count` equal to that number it binds, and only when the key store is healthy and the key of EVERY live subject is present in it (a subject whose key is absent, destroyed or unreadable is not present: the command exits 1, says how many, changes nothing and points at `kms.report`). It writes one audit event (`key_store_bound`). Run again it says the database is already bound and exits 0; for a database bound to another store it exits 1 and says there is no re-bind.
+
+Find it: `ls lib/mix/tasks | rg 'kms.bind'` and `ls priv/repo/migrations | rg 'kms_store_binding'`
+
+Why: a database started against another valid key directory would otherwise report every subject as lost, or make new keys in a store that does not hold the old ones.
+If skipped: nothing refuses a key directory that belongs to another database, and the surfaces above say nothing about it.
+(CHANGELOG: "Added: the database and its key store belong together")
 
 ## C. Generators and migrations
 
@@ -1846,6 +1900,8 @@ B20 (the operator sign-in) comes from the build, not from the upgrade test: the 
 B21 (record a lost key, finish the erasure) comes from the build, not from the upgrade test: the `samen_core` tests of the report, both consent rules (count and set), the lock, the audit events, the `key_lost` erasure (with and without newer data under a new key) and its oracle answer, a key file that comes back, the reach scan and the boot test, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which runs `mix <app>.kms.report`, `kms.accept_lost_keys` (no arguments, another set, `--count 0 --set <digest>`) and `kms.reshred` (wrong count) in development, and in a production build records a subject whose key file it deleted with the line the report printed, with a wrong count, another set and a missing argument refused. What did not run: `kms.reshred` with a restored key against a generated app (the `samen_core` tests run it), the index migration on an upgraded app (the generated app's vault migration, with the same index, ran in the probe), the tasks on a `--deploy` app (whose key store of Operator TODO 1 is not in place in the probe), and any release. The `Find it:` command of B21 was run in the golden directory of the generated web app.
 
 B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, an existing deployment's key directory copied in (A9), and the sign-in over HTTP on the packaged release.
+
+B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing), every refusal point (the key creation, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, `kms.bind` (the exact count, every live key present, an unhealthy store, an adapter without identity, already bound) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row the report says `key store not bound`, the writers refuse, `kms.bind` prints `--count <n>` and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: the migration on an upgraded app with real data, a hosting platform or a mounted volume, a restored database dump, and two nodes writing a first key at the same moment (the unique row is what serializes them).
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.

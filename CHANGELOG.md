@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the database and its key store belong together
+
+The database records which key store it was bound to, and a key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name before it can do harm.
+
+- `Samen.Kms.store_id/2` and the optional adapter callback `store_id/0`: a non-secret identity of the store, computed from its master key and revealing nothing of it. `Samen.Kms.FileBacked` implements it (the HMAC-SHA256 of a fixed label under `master.key`, hex). An adapter without it (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`) has no binding, and every surface says "not supported".
+- `Samen.Kms.Binding` and one row of the table `kms_store_binding` (the migration of a generated app; upgrade step B24 for an existing one). A database whose vault holds no row is bound by its first key, in the transaction of the write that makes it when there is one. A key is made only in the store the database is bound to: a vault write that would make a key in another store returns `{:error, :key_store_mismatch}` and makes none.
+- A mismatch is refused where it matters: a production start stops naming the first 8 hex digits of both identifiers and the remedy (point `SAMEN_KMS_KEY_DIR` at the directory the database was bound to, or restore it; no command binds a database to another store); the account commands refuse in production; `kms.report` says `NOT USABLE` and lists nothing as lost, and `kms.accept_lost_keys` and `kms.reshred` refuse, in every environment.
+- A deployment that predates the binding (vault rows, no binding row) starts and serves as before. `/readyz` (a body line, never the status), `mix samen.doctor --db` (the row `kms_store_binding`) and the start-up log say "key store not bound", and the two Reconcile writers refuse until `mix <app>.kms.bind --count <n>` (or `<App>.Release.kms_bind(["--count", "<n>"])`) binds it. The command binds only when the key store is healthy and the key of every live subject is present, on the exact count of live subjects, and writes one audit event (`key_store_bound`). The state is read once at start and cached (a supervised refresh with a deadline and a statement timeout); no request path reads the vault.
+- The flagship probe checks that the first account binds, that another valid key directory is refused by `account.create`, the production start, `kms.report`, `kms.accept_lost_keys` and `kms.bind`, that `kms.bind` binds a prepared unbound database, and the same from the release binary of a `--deploy` app.
+
+Upgrading an app: step B24 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: the first operator and the first account on a packaged release
 
 A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has a key store that can encrypt and one command per account action, so a person who deploys it makes the first operator and the first account without Mix and without mail.

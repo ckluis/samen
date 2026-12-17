@@ -193,6 +193,28 @@ defmodule Samen.Kms.FileBacked do
   @impl true
   def store_status, do: store_status(read_only: true)
 
+  @store_id_label "samen:kms:store-id:v1"
+
+  @doc """
+  The identity of this key store (the `Samen.Kms` callback `store_id/0`): the HMAC-SHA256 of a fixed label under
+  `master.key`, in lower-case hex. It cannot be computed without `master.key` and does not reveal it; two directories made by
+  `Samen.Kms.KeyDir.create_master_key!/1` have two identities, and a copy of a directory has the identity of the original.
+  A store that cannot be vouched for (`store_status/1`) answers `{:error, :unavailable}`. The callback form creates nothing.
+  Options: `:create?` (outside production, create the store the way its first use does, so the first key of a development
+  database can be bound to it), `:env_reader` (the `Samen.Kms.prod?/1` seam).
+  """
+  @spec store_id(keyword()) :: {:ok, String.t()} | {:error, :unavailable}
+  def store_id(opts) do
+    guard = if opts[:create?], do: &guarded/2, else: &guarded_read/2
+
+    guard.(Keyword.take(opts, [:env_reader]), fn ->
+      with {:ok, master} <- master(), do: {:ok, :hmac |> :crypto.mac(:sha256, master, @store_id_label) |> Base.encode16(case: :lower)}
+    end)
+  end
+
+  @impl true
+  def store_id, do: store_id([])
+
   @doc """
   Whether the configured key directory exists with a regular `master.key` and a `subjects/` directory. Read-only. Outside
   production a store that is not there yet reads as healthy in `store_status/0` (its first use creates it) and answers

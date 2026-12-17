@@ -6,10 +6,10 @@
 # TEST_FILES: test/vault_key_missing_test.exs
 # MUST_FAIL: the write is refused with :key_missing, no key is created, the earlier rows are untouched
 diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
-index e7dbfae4..12d8a38d 100644
+index e7dbfae4..12d8a38d
 --- a/samen_core/lib/samen/vault.ex
 +++ b/samen_core/lib/samen/vault.ex
-@@ -115,6 +115,11 @@ defmodule Samen.Vault do
+@@ -166,6 +166,11 @@
    end
  
    defp absent_key(subject_id, repo, locate) do
@@ -19,5 +19,5 @@ index e7dbfae4..12d8a38d 100644
 +
 +  defp absent_key_unused(subject_id, repo, locate) do
      case read_vault_state(subject_id, repo) do
-       {:ok, state} when state in [:none, :lost] -> create_key(subject_id, locate)
+       {:ok, state} when state in [:none, :lost] -> create_key_in_bound_store(subject_id, repo, locate)
        {:ok, :erased} -> {:error, :shredded}

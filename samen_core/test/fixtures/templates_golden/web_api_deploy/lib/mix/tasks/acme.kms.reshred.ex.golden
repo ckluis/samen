@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Acme.Kms.Reshred do
   def run(args) do
     # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
     Mix.Task.run("app.config")
-    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo, binding: :report)
 
     case Samen.Kms.Reconcile.command(:reshred, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
       0 -> :ok

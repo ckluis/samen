@@ -1,0 +1,19 @@
+# SABOTAGE: bind goes on for a database bound to another store
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: kms.bind refuses and says there is no re-bind
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index dfbd557f..be288ae1 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -262,7 +262,7 @@ defmodule Samen.Kms.Reconcile do
+     case Samen.Kms.Binding.state(repo, Keyword.take(opts, [:adapter, :env_reader])) do
+       {:bound, id} -> {:ok, :already, id}
+       {:unbound, _why} -> {:ok, :unbound, nil}
+-      {:mismatch, ids} -> {:error, {:mismatch, ids}}
++      {:mismatch, _ids} -> {:ok, :unbound, nil}
+       :unsupported -> {:error, :not_supported}
+       :no_table -> {:error, :no_table}
+       {:unknown, cause} when is_atom(cause) -> {:error, {:store_not_healthy, cause}}

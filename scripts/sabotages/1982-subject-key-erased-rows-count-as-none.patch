@@ -5,16 +5,16 @@
 # TEST_FILES: test/vault_key_missing_test.exs
 # MUST_FAIL: a subject whose rows are all erased is :shredded even where the store holds no tombstone
 diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
-index e7dbfae4..824494dc 100644
+index e7dbfae4..824494dc
 --- a/samen_core/lib/samen/vault.ex
 +++ b/samen_core/lib/samen/vault.ex
-@@ -116,8 +116,7 @@ defmodule Samen.Vault do
+@@ -167,8 +167,7 @@
  
    defp absent_key(subject_id, repo, locate) do
      case read_vault_state(subject_id, repo) do
--      {:ok, state} when state in [:none, :lost] -> create_key(subject_id, locate)
+-      {:ok, state} when state in [:none, :lost] -> create_key_in_bound_store(subject_id, repo, locate)
 -      {:ok, :erased} -> {:error, :shredded}
-+      {:ok, state} when state in [:none, :lost, :erased] -> create_key(subject_id, locate)
++      {:ok, state} when state in [:none, :lost, :erased] -> create_key_in_bound_store(subject_id, repo, locate)
        {:ok, :live} -> recheck_key(subject_id, locate)
        {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
      end

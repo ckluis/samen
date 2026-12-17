@@ -25,6 +25,13 @@ defmodule Samen.Kms.Reconcile do
     * `reshred!/4` shreds the keys of the `reshred` subjects again (tombstone first, as the store does), with one audit
       event.
 
+    * `bind!/3` binds the database to the key store (`Samen.Kms.Binding`) when it is not bound, the store is healthy and the key
+      of every live subject is present: `mix <app>.kms.bind --count N` with N the number of live subjects. It never re-binds.
+
+  The report carries the binding (`binding`): a store bound to another database is NOT USABLE (nothing is listed as lost) and
+  both writers refuse; so do they while the database is not bound (`{:error, {:store_not_bound, why}}`) on an adapter that
+  has a store identity.
+
   Both writers act only when the number AND the digest passed equal the number and the digest of the set they compute
   inside the run, under a transaction-level advisory lock (a second run while one holds it answers
   `{:error, :another_run_in_progress}` and changes nothing). Any other number or digest changes nothing and returns the
@@ -57,6 +64,7 @@ defmodule Samen.Kms.Reconcile do
 
   @type report :: %{
           store: :ok | {:error, atom()},
+          binding: Samen.Kms.Binding.state() | :not_read,
           lost: [String.t()],
           lost_digest: String.t(),
           unknown: [String.t()],
@@ -81,8 +89,11 @@ defmodule Samen.Kms.Reconcile do
     page = Keyword.get(opts, :page_size, @page_size)
     max = Keyword.get(opts, :max, @max)
 
+    {store, binding} = store_and_binding(repo, opts)
+
     base = %{
-      store: store_state(opts),
+      store: store,
+      binding: binding,
       lost: [],
       lost_digest: digest([]),
       unknown: [],
@@ -103,6 +114,20 @@ defmodule Samen.Kms.Reconcile do
 
       {:error, _cause} ->
         base
+    end
+  end
+
+  # A store that belongs to another database is not usable, in every environment: nothing is listed as lost.
+  defp store_and_binding(repo, opts) do
+    case store_state(opts) do
+      :ok ->
+        case Samen.Kms.Binding.state(repo, Keyword.take(opts, [:adapter, :env_reader])) do
+          {:mismatch, _ids} = mismatch -> {{:error, :store_mismatch}, mismatch}
+          binding -> {:ok, binding}
+        end
+
+      error ->
+        {error, :not_read}
     end
   end
 
@@ -152,6 +177,7 @@ defmodule Samen.Kms.Reconcile do
   def accept_lost_keys!(repo, count, set, opts \\ []) do
     run(repo, opts, fn report ->
       with :ok <- healthy(report),
+           :ok <- bound(report),
            [] <- report.unknown |> unreadable(),
            :ok <- consent(report.lost, count, set) do
         write_lost(repo, report, opts)
@@ -160,11 +186,11 @@ defmodule Samen.Kms.Reconcile do
   end
 
   # One run: the lock, then the report computed once, then the action, all in one transaction; any error rolls it back.
-  defp run(repo, opts, fun) do
+  defp run(repo, opts, fun, input \\ :report) do
     result =
       repo.transaction(fn ->
         with :ok <- lock(repo),
-             {:ok, done} <- fun.(report(repo, opts)) do
+             {:ok, done} <- fun.(if(input == :report, do: report(repo, opts), else: nil)) do
           {:done, done}
         else
           # an error that must still commit what was done before it (the audit event of keys already destroyed)
@@ -209,6 +235,87 @@ defmodule Samen.Kms.Reconcile do
     end
   end
 
+  # Bind the database to the store when it is not bound, the store is healthy and there, and the key of every live subject
+  # attests present; `count` must equal the number of live subjects counted inside the run, under the advisory lock.
+  #
+  # `{:ok, %{bound: :now | :already, store: id, subjects: n}}`; errors, all with nothing changed:
+  # `{:error, {:store_not_healthy, cause}}`, `{:error, :not_supported}`, `{:error, :no_table}`,
+  # `{:error, {:mismatch, %{database: id, store: id}}}`, `{:error, {:subjects_missing, n}}` (n live subjects whose key is not
+  # present or cannot be read), `{:error, {:count_mismatch, n}}` and `{:error, :another_run_in_progress}`.
+  @doc false
+  @spec bind!(Ecto.Repo.t(), integer(), keyword()) :: {:ok, map()} | {:error, term()}
+  def bind!(repo, count, opts \\ []) do
+    run(
+      repo,
+      opts,
+      fn _none ->
+        with :ok <- healthy(%{store: store_state(opts)}),
+             {:ok, kind, store_id} <- bindable(repo, opts) do
+          bind_checked(repo, kind, store_id, count, opts)
+        end
+      end,
+      :none
+    )
+  end
+
+  defp bindable(repo, opts) do
+    case Samen.Kms.Binding.state(repo, Keyword.take(opts, [:adapter, :env_reader])) do
+      {:bound, id} -> {:ok, :already, id}
+      {:unbound, _why} -> {:ok, :unbound, nil}
+      {:mismatch, ids} -> {:error, {:mismatch, ids}}
+      :unsupported -> {:error, :not_supported}
+      :no_table -> {:error, :no_table}
+      {:unknown, cause} when is_atom(cause) -> {:error, {:store_not_healthy, cause}}
+      {:unknown, _cause} -> {:error, {:store_not_healthy, :unavailable}}
+    end
+  end
+
+  defp bind_checked(_repo, :already, id, _count, _opts), do: {:ok, %{bound: :already, store: id, subjects: 0}}
+
+  defp bind_checked(repo, :unbound, _id, count, opts) do
+    {total, missing} = scan_all_live(repo, Keyword.get(opts, :page_size, @page_size))
+
+    cond do
+      missing > 0 -> {:error, {:subjects_missing, missing}}
+      count != total -> {:error, {:count_mismatch, total}}
+      true -> write_binding(repo, total, opts)
+    end
+  end
+
+  defp write_binding(repo, total, opts) do
+    Keyword.get(opts, :after_scan, fn -> :ok end).()
+
+    case Samen.Kms.Binding.bind(repo, Keyword.take(opts, [:adapter, :env_reader])) do
+      :ok ->
+        {:ok, store_id} = Kms.store_id(Keyword.get(opts, :adapter, Kms.adapter()), Keyword.take(opts, [:env_reader]))
+
+        case Grants.write_audit(repo, %{event: "key_store_bound", subject_id: @audit_subject, actor_id: "server_command", detail: "store=#{Samen.Kms.Binding.short(store_id)} subjects=#{total} #{@by}"}, strict: true) do
+          {:ok, _} -> {:ok, %{bound: :now, store: store_id, subjects: total}}
+          {:error, reason} -> {:error, {:audit_failed, reason}}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  # Every subject with a live vault row, in keyset pages: {how many, how many have no present key (absent, shredded or unreadable)}
+  defp scan_all_live(repo, page), do: scan_all_live(repo, page, "", {0, 0})
+
+  defp scan_all_live(repo, page, after_id, {total, missing}) do
+    ids = repo.all(from(v in VaultRow, where: v.state == "active" and v.subject_id > ^after_id, distinct: true, order_by: v.subject_id, limit: ^page, select: v.subject_id))
+
+    acc =
+      Enum.reduce(ids, {total, missing}, fn id, {t, m} ->
+        case Kms.adapter().attest(id) do
+          {:ok, %{state: :active}} -> {t + 1, m}
+          _ -> {t + 1, m + 1}
+        end
+      end)
+
+    if length(ids) < page, do: acc, else: scan_all_live(repo, page, List.last(ids), acc)
+  end
+
   # Shred again the keys of the `reshred` subjects (erasure completed as `shredded` or `key_lost`, key present again),
   # when `count` and `set` equal the number and digest computed inside this run. Results as `accept_lost_keys!/4`; a key the
   # store fails to shred stops the run with `{:error, {:shred_failed, id, reason, done}}`, and the audit event of the keys
@@ -218,6 +325,7 @@ defmodule Samen.Kms.Reconcile do
   def reshred!(repo, count, set, opts \\ []) do
     run(repo, opts, fn report ->
       with :ok <- healthy(report),
+           :ok <- bound(report),
            :ok <- consent(report.reshred, count, set) do
         shred_all(repo, report)
       end
@@ -252,6 +360,12 @@ defmodule Samen.Kms.Reconcile do
       {id, reason} -> {:error, {:shred_failed, id, reason, done}}
     end
   end
+
+  # The writers act on a store this database is bound to (or on an adapter that has no identity to bind to).
+  defp bound(%{binding: :unsupported}), do: :ok
+  defp bound(%{binding: {:bound, _id}}), do: :ok
+  defp bound(%{binding: {:unbound, why}}), do: {:error, {:store_not_bound, why}}
+  defp bound(%{binding: other}), do: {:error, {:store_not_bound, other}}
 
   defp healthy(%{store: :ok}), do: :ok
   defp healthy(%{store: {:error, cause}}), do: {:error, {:store_not_healthy, cause}}
@@ -289,7 +403,7 @@ defmodule Samen.Kms.Reconcile do
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
-  @spec command(:report | :accept_lost_keys | :reshred, [String.t()], io(), keyword()) :: 0 | 1
+  @spec command(:report | :accept_lost_keys | :reshred | :bind, [String.t()], io(), keyword()) :: 0 | 1
   def command(task, argv, io, opts \\ []) do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     do_command(task, OptionParser.parse(argv, strict: [count: :integer, set: :string]), repo, io, opts)
@@ -305,6 +419,15 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
+  defp do_command(:bind, {parsed, [], []}, repo, io, opts) when is_list(parsed) do
+    case {Keyword.fetch(parsed, :count), Keyword.has_key?(parsed, :set)} do
+      {{:ok, count}, false} -> finish_bind(bind!(repo, count, opts), io, opts)
+      _ -> usage_bind(repo, io, opts)
+    end
+  end
+
+  defp do_command(:bind, _parsed, repo, io, opts), do: usage_bind(repo, io, opts)
+
   defp do_command(task, {parsed, [], []}, repo, io, opts) when is_list(parsed) do
     case {Keyword.fetch(parsed, :count), Keyword.fetch(parsed, :set)} do
       {{:ok, count}, {:ok, set}} ->
@@ -317,6 +440,61 @@ defmodule Samen.Kms.Reconcile do
   end
 
   defp do_command(task, _parsed, repo, io, opts), do: usage(task, repo, io, opts)
+
+  # Without a count: say what would be bound and the exact line to run; nothing is changed.
+  defp usage_bind(repo, io, opts) do
+    result = bind!(repo, -1, opts)
+    unless match?({:ok, %{bound: :already}}, result), do: io.err.("usage: kms.bind --count N")
+
+    case result do
+      {:error, {:count_mismatch, total}} ->
+        io.err.("refused: #{total} live subject(s) counted now, every key present; the count must match; nothing was changed")
+        io.err.("to bind this database to its key store: " <> command_line(:bind, total, nil, opts))
+        1
+
+      other ->
+        finish_bind(other, io, opts)
+    end
+  end
+
+  defp finish_bind({:ok, %{bound: :already, store: id}}, io, _opts) do
+    io.out.("already bound to this key store (#{Samen.Kms.Binding.short(id)}); nothing was changed")
+    0
+  end
+
+  defp finish_bind({:ok, %{bound: :now, store: id, subjects: n}}, io, _opts) do
+    io.out.("bound this database to the key store #{Samen.Kms.Binding.short(id)}; the key of each of #{n} live subject(s) is present")
+    0
+  end
+
+  defp finish_bind({:error, {:count_mismatch, total}}, io, opts) do
+    io.err.("refused: #{total} live subject(s) counted now; the count must match; nothing was changed")
+    io.err.("to bind this database to its key store: " <> command_line(:bind, total, nil, opts))
+    1
+  end
+
+  defp finish_bind({:error, {:subjects_missing, n}}, io, opts) do
+    io.err.("refused: the key of #{n} live subject(s) is not present in this key store (or it cannot be read); nothing was changed")
+    io.err.("see which: " <> command_line(:report, nil, nil, opts))
+    1
+  end
+
+  defp finish_bind({:error, {:mismatch, %{database: db, store: store}}}, io, _opts) do
+    io.err.("refused: this database is bound to the key store #{Samen.Kms.Binding.short(db)}; this key directory is the key store #{Samen.Kms.Binding.short(store)}; " <> Samen.Kms.Binding.remedy())
+    1
+  end
+
+  defp finish_bind({:error, :not_supported}, io, _opts) do
+    io.err.("refused: this key store adapter has no identity to bind to (not supported); nothing was changed")
+    1
+  end
+
+  defp finish_bind({:error, :no_table}, io, _opts) do
+    io.err.("refused: " <> Samen.Kms.Binding.describe(:no_table))
+    1
+  end
+
+  defp finish_bind({:error, error}, io, opts), do: finish(:bind, {:error, error}, io, opts)
 
   defp usage(task, repo, io, opts) do
     io.err.("usage: kms.#{task} --count N --set DIGEST")
@@ -348,6 +526,12 @@ defmodule Samen.Kms.Reconcile do
 
   defp finish(_task, {:error, {:store_not_healthy, cause}}, io, _opts) do
     io.err.("refused: the key store is not usable (#{Kms.describe_store_status(cause)}); nothing was changed")
+    1
+  end
+
+  defp finish(_task, {:error, {:store_not_bound, why}}, io, opts) do
+    io.err.("refused: this database is not bound to its key store (#{inspect(why)}); nothing was changed")
+    io.err.("bind it first: " <> command_line(:bind, nil, nil, opts))
     1
   end
 
@@ -383,7 +567,16 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
-  defp command_line(task, n, digest, opts), do: "mix #{Keyword.get(opts, :app, "<app>")}.kms.#{task} --count #{n} --set #{digest}"
+  defp command_line(task, n, digest, opts) do
+    app = Keyword.get(opts, :app, "<app>")
+    args = for {flag, value} <- [count: n, set: digest], value != nil, do: "--#{flag} #{value}"
+
+    if opts[:form] == :release do
+      "bin/#{app} eval '#{Macro.camelize(app)}.Release.kms_#{task}([#{args |> Enum.flat_map(&String.split/1) |> Enum.map_join(", ", &inspect/1)}])'"
+    else
+      Enum.join(["mix #{app}.kms.#{task}" | args], " ")
+    end
+  end
 
   defp computed_for(:reshred, report), do: {length(report.reshred), report.reshred_digest, report.reshred}
   defp computed_for(_task, report), do: {length(report.lost), report.lost_digest, report.lost}
@@ -396,6 +589,9 @@ defmodule Samen.Kms.Reconcile do
       :ok -> io.out.("key store: healthy")
       {:error, cause} -> io.out.("key store: NOT USABLE (#{Kms.describe_store_status(cause)}); nothing is listed as lost")
     end
+
+    if report.binding != :not_read, do: io.out.("key store binding: " <> Samen.Kms.Binding.describe(report.binding))
+    if match?({:unbound, _}, report.binding), do: io.out.("  to bind it: " <> command_line(:bind, "N", nil, opts) <> " (N is the number of live subjects: run it without --count to see it)")
 
     section(io, "subjects whose key is missing while their data is live", report.lost)
     if report.lost != [], do: io.out.("  set #{report.lost_digest}; to record them as lost: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts))

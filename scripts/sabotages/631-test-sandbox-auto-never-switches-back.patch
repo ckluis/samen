@@ -6,15 +6,15 @@
 # TEST_FILES: test/test_sandbox_test.exs
 # MUST_FAIL: auto!/2 lets any process reach the database, and its registered callback hands the pool back in :manual
 diff --git a/samen_core/lib/samen/test_sandbox.ex b/samen_core/lib/samen/test_sandbox.ex
-index dce9ca38..6ed9979d 100644
+index dce9ca38..6ed9979d
 --- a/samen_core/lib/samen/test_sandbox.ex
 +++ b/samen_core/lib/samen/test_sandbox.ex
-@@ -62,7 +62,7 @@ defmodule Samen.TestSandbox do
-     # `:on_exit` is a seam for the helper's own test (a recorder instead of ExUnit's registry)
-     register = Keyword.get(opts, :on_exit, &ExUnit.Callbacks.on_exit/1)
-     :ok = Sandbox.mode(repo, :auto)
--    register.(fn -> Sandbox.mode(repo, :manual) end)
-+    register.(fn -> :ok end)
-     :ok
+@@ -73,7 +73,7 @@
+     if match?(%{rows: [[true]]}, repo.query!("SELECT to_regclass('kms_store_binding') IS NOT NULL")),
+       do: repo.query!("DELETE FROM kms_store_binding")
+ 
+-    Sandbox.mode(repo, :manual)
++    :ok
    end
  
+   @doc "Stop a `shared!/1` owner (idempotent): rolls the sandbox back and restores `:manual` mode."

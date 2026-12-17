@@ -190,7 +190,20 @@ app's mix tasks, run from the app's checkout with the production environment (th
 nothing, prints the computed number, digest and ids and the exact line, and exits with 1. When it acts, those subjects' vault rows become `key_lost` (kept, never decrypted) with one audit event, and an erasure of such a subject then completes
 with the outcome `key_lost`, never `shredded` (on every later erasure of that subject too, even after new data was written under a new key): a copy of the key may still exist in a backup. `MIX_ENV=prod mix acme.kms.reshred --count 1 --set 0123456789ab` (again, the line the report prints) shreds again the key of an erased
 subject whose key file a restored backup brought back. A key store that is unhealthy, unknown or not there lists nothing as lost and the commands refuse. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log show how
-many subject keys are recorded lost. The release holds no such command.
+many subject keys are recorded lost. Only `kms.bind` (below) has a release form.
+
+## The database and its key store belong together
+
+The database records which key store it was bound to: one row of `kms_store_binding`, holding the identity of the store (an HMAC of a fixed label under `master.key`; it reveals nothing of the key). A new database is bound by its first key. A key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name:
+the release does not start in production (the message names the first 8 hex digits of both identifiers), the account commands refuse, `kms.report` says `NOT USABLE` and the `kms` writers refuse, and a write that would make a key refuses and makes none. Point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore it from its backup; no command binds a database to another key store.
+
+A deployment that was running before the binding existed has no row: it starts and serves as before, and `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log say `key store not bound`. Bind it once, when `kms.report` lists nothing as lost:
+
+    MIX_ENV=prod mix acme.kms.bind
+    MIX_ENV=prod mix acme.kms.bind --count 12
+    /app/bin/acme eval 'Acme.Release.kms_bind(["--count", "12"])'
+
+The first form prints the number of live subjects (and the exact line) and changes nothing; the others bind only when `--count` equals that number, the key store is healthy and the key of EVERY live subject is present (otherwise it exits 1, says how many keys are missing and points at `kms.report`). It writes one audit event. The `kms` writers refuse until the database is bound.
 
 ## Verify fail-closed (before you trust the deploy)
 

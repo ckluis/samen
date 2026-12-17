@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: accept records nothing on a store that says it is unhealthy even when its attest answers :absent
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index 7391ab4e..2bf3aef3 100644
+index dfbd557..dc34dbc 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -101,7 +101,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -113,7 +113,7 @@ defmodule Samen.Kms.Reconcile do
          %{base | lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
  
        {:error, _cause} ->
@@ -17,8 +17,8 @@ index 7391ab4e..2bf3aef3 100644
      end
    end
  
-@@ -243,7 +243,7 @@ defmodule Samen.Kms.Reconcile do
-   end
+@@ -368,7 +368,7 @@ defmodule Samen.Kms.Reconcile do
+   defp bound(%{binding: other}), do: {:error, {:store_not_bound, other}}
  
    defp healthy(%{store: :ok}), do: :ok
 -  defp healthy(%{store: {:error, cause}}), do: {:error, {:store_not_healthy, cause}}

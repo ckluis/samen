@@ -50,6 +50,22 @@ defmodule <%= module %>.Release do
     server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
   end
 
+  @doc """
+  Release form of `mix <%= otp_app %>.kms.bind`: binds this database to its key store (`--count <live subjects>`).
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.kms_bind(["--count", "12"])'
+  """
+  def kms_bind(args) when is_list(args) do
+    load_app()
+
+    Samen.Identity.AccountBoot.run_command!(
+      @app,
+      <%= module %>.Repo,
+      fn -> Samen.Kms.Reconcile.command(:bind, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>", form: :release) end,
+      @opts ++ [binding: :report]
+    )
+  end
+
   # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM
   # with its exit code when it is not 0. Called on a node that serves (`bin/<%= otp_app %> remote` / `rpc`) it refuses
   # and returns `{:error, :server_running}`: only a one-off `eval` runs it.

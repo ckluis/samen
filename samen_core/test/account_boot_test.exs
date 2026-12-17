@@ -19,14 +19,14 @@ defmodule Samen.Identity.AccountBootTest do
 
   @templates Path.expand("../priv/templates", __DIR__)
   @tasks ~w(account_create_task_ex.eex account_password_task_ex.eex demo_account_task_ex.eex operator_create_task_ex.eex
-            kms_report_task_ex.eex kms_accept_lost_keys_task_ex.eex kms_reshred_task_ex.eex)
+            kms_report_task_ex.eex kms_accept_lost_keys_task_ex.eex kms_reshred_task_ex.eex kms_bind_task_ex.eex)
 
   # What makes a task start more than the repo and key store (or fail to use AccountBoot), read as code.
   defp findings(src) do
     code = code_only(src)
 
     [
-      {not (code =~ "Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)"), "does not use AccountBoot"},
+      {not (code =~ "Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo"), "does not use AccountBoot"},
       {not (code =~ ~s|Mix.Task.run("app.config")|), "does not load the config"},
       {code =~ "app.start", "starts the application"},
       {code =~ "SeedBoot", "boots through the seed boot (the whole tree)"},
@@ -97,6 +97,66 @@ defmodule Samen.Identity.AccountBootTest do
     test "control: outside production the same adapters are not refused" do
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
       assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :test end)
+    end
+  end
+
+  describe "a key directory that belongs to another database (Samen.Kms.Binding)" do
+    alias Samen.Kms.FileBacked
+
+    @base Path.join(Mix.Project.build_path(), "account_boot_binding_test")
+
+    setup do
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
+      id = System.unique_integer([:positive])
+      a = Path.join(@base, "a#{id}")
+      b = Path.join(@base, "b#{id}")
+
+      for d <- [a, b] do
+        File.mkdir_p!(d)
+        File.chmod!(d, 0o700)
+        :ok = Samen.Kms.KeyDir.create_master_key!(d)
+      end
+
+      saved = {Application.get_env(:samen_core, :kms_adapter), Application.get_env(:samen_core, :kms_key_dir)}
+      Application.put_env(:samen_core, :kms_adapter, FileBacked)
+      Application.put_env(:samen_core, :kms_key_dir, a)
+      SamenCore.TestRepo.delete_all(Samen.Vault.VaultRow)
+      SamenCore.TestRepo.query!("DELETE FROM kms_store_binding")
+      {:ok, _} = Samen.Vault.store_field("abb-#{id}", :pii_email, :emails, "a@example.test", SamenCore.TestRepo)
+
+      on_exit(fn ->
+        {adapter, dir} = saved
+        if adapter, do: Application.put_env(:samen_core, :kms_adapter, adapter), else: Application.delete_env(:samen_core, :kms_adapter)
+        Application.put_env(:samen_core, :kms_key_dir, dir)
+        FileBacked.clear_verified_dir()
+        File.rm_rf!(a)
+        File.rm_rf!(b)
+      end)
+
+      {:ok, a: a, b: b}
+    end
+
+    test "control: the directory the database is bound to starts the command in production", %{a: a} do
+      Application.put_env(:samen_core, :kms_key_dir, a)
+      assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :prod end)
+    end
+
+    test "another valid directory refuses the command in production, naming both identifiers; the key store commands say it themselves", %{b: b} do
+      Application.put_env(:samen_core, :kms_key_dir, b)
+
+      error =
+        assert_raise Samen.Kms.Binding.Refused, fn ->
+          ExUnit.CaptureLog.capture_log(fn -> AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :prod end) end)
+        end
+
+      assert error.message =~ "belongs to another database"
+      assert error.message =~ "SAMEN_KMS_KEY_DIR"
+      assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :prod end, binding: :report)
+    end
+
+    test "outside production the command starts", %{b: b} do
+      Application.put_env(:samen_core, :kms_key_dir, b)
+      assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :dev end)
     end
   end
 

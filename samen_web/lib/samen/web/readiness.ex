@@ -59,6 +59,15 @@ defmodule Samen.Web.Readiness do
   never in the probe, so a slow or failing read never blocks or fails a probe. After a failed or late refresh the line says
   `kms_keys: UNKNOWN ...`; a node that has not finished its first refresh shows no line.
 
+  ## The key store and the database
+
+  The body carries one line when the database is not bound to its key store (`Samen.Kms.Binding`): `kms_store: NOT BOUND ...`
+  (a deployment that predates the binding; `mix <app>.kms.bind`), `kms_store: MISMATCH ...` (the first 8 hex digits of both
+  identifiers and the remedy), `kms_store: UNKNOWN ...` after a failed or late read. A bound, a not yet bound (no vault row),
+  an unsupported, a table that is missing (`mix samen.doctor --db` and the start-up log say it) and a not yet read state show
+  no line. The HTTP status does not change. The probe reads only the cached state
+  (`Samen.Kms.Binding.read/1`), never the database.
+
   `report/1` renders `check/1` + `advisories/1` as the `{status, body}` the controllers send.
   """
 
@@ -154,6 +163,7 @@ defmodule Samen.Web.Readiness do
   def reset_advisory_cache(repo) do
     :persistent_term.erase({__MODULE__, :partitions, repo})
     Samen.Kms.RecordedLost.reset(repo)
+    Samen.Kms.Binding.reset(repo)
     :ok
   end
 
@@ -165,6 +175,16 @@ defmodule Samen.Web.Readiness do
       {:ok, count} when count > 0 -> ["kms_keys: #{count} subject keys recorded lost"]
       :failed -> ["kms_keys: UNKNOWN the count of subject keys recorded lost could not be read"]
       _none_or_not_read -> []
+    end
+  end
+
+  # The binding line, from the cached state only (`Samen.Kms.Binding.read/1`).
+  defp binding_lines(repo) do
+    case Samen.Kms.Binding.read(repo) do
+      {:ok, {:unbound, :rows}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
+      {:ok, {:mismatch, _ids} = state} -> ["kms_store: " <> Samen.Kms.Binding.describe(state)]
+      :failed -> ["kms_store: UNKNOWN the binding of the key store could not be read"]
+      _none -> []
     end
   end
 
@@ -237,7 +257,7 @@ defmodule Samen.Web.Readiness do
         "#{component}: #{level |> to_string() |> String.upcase()} #{detail}"
       end
 
-    advisory_lines = advisory_lines ++ recorded_lost_lines(Keyword.fetch!(opts, :repo))
+    advisory_lines = advisory_lines ++ recorded_lost_lines(Keyword.fetch!(opts, :repo)) ++ binding_lines(Keyword.fetch!(opts, :repo))
 
     case check(opts) do
       {:ok, _checks} ->

@@ -31,7 +31,7 @@ defmodule Samen.TestSandbox do
   `Sandbox.mode(repo, :auto)` lasts until something sets `:manual` again — a module that forgets leaves every later
   sync module on an unsandboxed pool. That happened (`jobs_starvation_isolation_test.exs`, issue #103: the next
   `TestSandboxTest` in the run failed all six setups, about 1 run in 40, depending on module order). `auto!/1`
-  registers the switch back to `:manual`, so it cannot be forgotten. The test still deletes what it committed.
+  registers the switch back to `:manual`, so it cannot be forgotten. The test still deletes what it committed, apart from the key store binding row, which the switch back removes.
 
   `Samen.TestSandboxGuardTest` forbids a raw `Sandbox.mode(_, {:shared, _})` or `Sandbox.mode(_, :auto)` in any
   test file outside this module.
@@ -62,8 +62,18 @@ defmodule Samen.TestSandbox do
     # `:on_exit` is a seam for the helper's own test (a recorder instead of ExUnit's registry)
     register = Keyword.get(opts, :on_exit, &ExUnit.Callbacks.on_exit/1)
     :ok = Sandbox.mode(repo, :auto)
-    register.(fn -> Sandbox.mode(repo, :manual) end)
+    # a first key made by the test bound the database to the test's key store (`Samen.Kms.Binding`): that row is committed
+    # too, and the next test uses another key directory; it goes with the mode
+    register.(fn -> forget_binding(repo) end)
     :ok
+  end
+
+  defp forget_binding(repo) do
+    # the table is in the generated apps and the test repo; a host that has none has nothing to forget
+    if match?(%{rows: [[true]]}, repo.query!("SELECT to_regclass('kms_store_binding') IS NOT NULL")),
+      do: repo.query!("DELETE FROM kms_store_binding")
+
+    Sandbox.mode(repo, :manual)
   end
 
   @doc "Stop a `shared!/1` owner (idempotent): rolls the sandbox back and restores `:manual` mode."

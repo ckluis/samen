@@ -101,21 +101,23 @@ defmodule Samen.Schema.Status do
   repo_started?)`. With the repo running (`repo_started?`), the database must be at the needed version (`boot_check!/2`):
   when it is not, the supervisor just started is stopped and the app does not boot, the error naming the fix.
   """
-  @spec checked(term(), module(), boolean()) :: term()
-  def checked(started, repo, repo_started? \\ true)
+  @spec checked(term(), module(), boolean(), keyword()) :: term()
+  def checked(started, repo, repo_started? \\ true, opts \\ [])
 
-  def checked({:ok, supervisor} = started, repo, true) do
+  def checked({:ok, supervisor} = started, repo, true, opts) do
     boot_check!(repo)
+    # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
+    Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
     log_append_only_limitation(repo)
     log_recorded_lost_keys(repo)
     started
   rescue
-    e in Samen.Schema.NotReady ->
+    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused] ->
       Supervisor.stop(supervisor)
       reraise e, __STACKTRACE__
   end
 
-  def checked(started, _repo, _repo_started?), do: started
+  def checked(started, _repo, _repo_started?, _opts), do: started
 
   # once per boot, at warning level, in the log only: the limitation names the database role, which no HTTP body carries
   defp log_append_only_limitation(repo) do

@@ -43,6 +43,8 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/kms_report_task_ex.eex
     samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
     samen_core/priv/templates/kms_reshred_task_ex.eex
+    samen_core/priv/templates/kms_bind_task_ex.eex
+    samen_core/priv/templates/release_ex.eex
   )
   @kms_named_in ~w(samen_core/lib/samen/gen/templates.ex samen_core/priv/templates/deploy_runbook.eex)
   @allowed %{

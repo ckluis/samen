@@ -645,4 +645,81 @@ defmodule Samen.Web.ReadinessTest do
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
     end
   end
+
+  describe "the key store and the database" do
+    alias Samen.Kms.Binding
+
+    defmodule BindingReader do
+      @moduledoc false
+      def state(_repo, _opts), do: Application.fetch_env!(:samen_core, :kms_binding_test_state)
+    end
+
+    @db String.duplicate("ab", 32)
+    @store String.duplicate("cd", 32)
+
+    setup do
+      Binding.await_idle()
+      Binding.reset(Repo)
+      Application.put_env(:samen_core, :kms_binding_reader, BindingReader)
+      Application.put_env(:samen_core, :kms_binding_test_state, :unsupported)
+
+      on_exit(fn ->
+        Binding.reset(Repo)
+        Application.delete_env(:samen_core, :kms_binding_reader)
+        Application.delete_env(:samen_core, :kms_binding_test_state)
+      end)
+
+      :ok
+    end
+
+    defp binding_state(state) do
+      Application.put_env(:samen_core, :kms_binding_test_state, state)
+      Binding.await_idle()
+      Binding.refresh(Repo)
+    end
+
+    test "not yet read, bound, not yet bound and unsupported: no line (positive controls)", %{oban: oban} do
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+
+      for state <- [{:bound, @db}, {:unbound, :empty}, :unsupported, :no_table] do
+        binding_state(state)
+        assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+      end
+    end
+
+    test "a database with vault rows and no binding says so, never in the status", %{oban: oban} do
+      binding_state({:unbound, :rows})
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body == "ready\nkms_store: NOT BOUND key store not bound: run mix <app>.kms.bind (docs/upgrade/from-v0.1.0.md step B24)"
+      assert {:ok, _} = Readiness.check(repo: Repo, oban: oban)
+    end
+
+    test "a key directory of another database names both identifiers (8 hex digits) and the remedy", %{oban: oban} do
+      binding_state({:mismatch, %{database: @db, store: @store}})
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "kms_store: MISMATCH"
+      assert body =~ "abababab"
+      assert body =~ "cdcdcdcd"
+      assert body =~ "SAMEN_KMS_KEY_DIR"
+      refute body =~ @db
+    end
+
+    test "a failed read says unknown and never fails the probe", %{oban: oban} do
+      defmodule Boom do
+        @moduledoc false
+        def state(_repo, _opts), do: raise("x")
+      end
+
+      ExUnit.CaptureLog.capture_log(fn -> assert :failed = Binding.refresh(Repo, reader: Boom) end)
+      assert {200, "ready\nkms_store: UNKNOWN the binding of the key store could not be read"} = Readiness.report(repo: Repo, oban: oban)
+    end
+
+    test "the cache can be reset with the others", %{oban: oban} do
+      binding_state({:unbound, :rows})
+      assert {200, "ready\nkms_store: NOT BOUND" <> _} = Readiness.report(repo: Repo, oban: oban)
+      Readiness.reset_advisory_cache(Repo)
+      Application.put_env(:samen_core, :kms_binding_test_state, :unsupported)
+      assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+    end
+  end
 end

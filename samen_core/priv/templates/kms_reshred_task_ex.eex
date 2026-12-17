@@ -19,7 +19,7 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.Reshred do
   def run(args) do
     # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
     Mix.Task.run("app.config")
-    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo, binding: :report)
 
     case Samen.Kms.Reconcile.command(:reshred, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
       0 -> :ok

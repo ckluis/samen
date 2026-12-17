@@ -5,7 +5,7 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: a development store with no key yet is created by a write and left alone by a read-only status
 diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
-index f01d941..ce31940 100644
+index 5dbc36a..815ca2d 100644
 --- a/samen_core/lib/samen/kms/file_backed.ex
 +++ b/samen_core/lib/samen/kms/file_backed.ex
 @@ -191,7 +191,7 @@ defmodule Samen.Kms.FileBacked do
@@ -15,5 +15,5 @@ index f01d941..ce31940 100644
 -  def store_status, do: store_status(read_only: true)
 +  def store_status, do: store_status([])
  
-   @doc """
-   Whether the configured key directory exists with a regular `master.key` and a `subjects/` directory. Read-only. Outside
+   @store_id_label "samen:kms:store-id:v1"
+ 
