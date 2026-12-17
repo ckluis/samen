@@ -41,6 +41,7 @@ defmodule Samen.AccountCreateReachTest do
   )
   @kms_command_files ~w(
     samen_core/lib/samen/kms/reconcile.ex
+    samen_core/priv/templates/release_ex.eex
     samen_core/priv/templates/kms_report_task_ex.eex
     samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
     samen_core/priv/templates/kms_reshred_task_ex.eex

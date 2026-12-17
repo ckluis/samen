@@ -329,6 +329,100 @@ defmodule Samen.GenDeployBootabilityTest do
       end
     end
 
+    @kms_commands %{kms_report: :report, kms_accept_lost_keys: :accept_lost_keys, kms_reshred: :reshred}
+
+    # What is wrong with the release module's key store functions (an empty list: nothing): each hands its own task to
+    # the shared runner, and the runner boots through `AccountBoot.run_command!` and runs `Reconcile.command` in the release form.
+    defp kms_findings(ast) do
+      per_function =
+        for {name, task} <- @kms_commands, finding <- kms_function_findings(ast, name, task), do: finding
+
+      runner = body_of(ast, :defp, :kms_command)
+
+      runner_findings =
+        cond do
+          is_nil(runner) -> ["kms_command is missing"]
+          calls_of(runner, :AccountBoot) != [:run_command!] -> ["kms_command does not boot through AccountBoot.run_command!"]
+          not uses_kms_opts?(runner) -> ["kms_command does not pass the release form"]
+          true -> []
+        end
+
+      per_function ++ runner_findings
+    end
+
+    defp kms_function_findings(ast, name, task) do
+      case body_of(ast, :def, name) do
+        nil ->
+          ["#{name}/1 is missing"]
+
+        body ->
+          if local_args_of(body, :kms_command) == [task], do: [], else: ["#{name} runs #{inspect(local_args_of(body, :kms_command))}"]
+      end
+    end
+
+    # the atoms a body passes as the first argument of a `name(task, ...)` call
+    defp local_args_of(body, name) do
+      {_, found} =
+        Macro.prewalk(body, [], fn
+          {^name, _, [task | _]} = node, acc when is_atom(task) -> {node, [task | acc]}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    defp uses_kms_opts?(body) do
+      {_, found} =
+        Macro.prewalk(body, false, fn
+          {:@, _, [{:kms_opts, _, _}]} = node, _ -> {node, true}
+          node, acc -> {node, acc}
+        end)
+
+      found
+    end
+
+    test "each release key store function runs ITS OWN Reconcile task through the shared runner, in the release form" do
+      {src, ast} = release_ast()
+      assert kms_findings(ast) == []
+      assert calls_of_kms(body_of(ast, :defp, :kms_command)) == [:command, :stdio]
+      assert src =~ ~s(form: :release, release: )
+      refute src =~ "System.halt"
+    end
+
+    test "control: the same check finds a swapped key store task, a function that skips the runner and a runner that drops the release form" do
+      {src, _ast} = release_ast()
+      parse = fn text -> elem(Code.string_to_quoted(text), 1) end
+
+      swapped = String.replace(src, "def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)", "def kms_reshred(args) when is_list(args), do: kms_command(:accept_lost_keys, args)")
+      refute swapped == src
+      assert Enum.any?(kms_findings(parse.(swapped)), &(&1 =~ "kms_reshred runs [:accept_lost_keys]"))
+
+      skipped = String.replace(src, "def kms_report(args) when is_list(args), do: kms_command(:report, args)", "def kms_report(args) when is_list(args), do: other_runner(:report, args)")
+      refute skipped == src
+      assert "kms_report runs []" in kms_findings(parse.(skipped))
+
+      no_form = String.replace(src, "Samen.Kms.Reconcile.stdio(), @kms_opts)", "Samen.Kms.Reconcile.stdio(), [])")
+      refute no_form == src
+      assert "kms_command does not pass the release form" in kms_findings(parse.(no_form))
+    end
+
+    test "the mix tasks call the same Reconcile.command with the same task (one implementation behind both)" do
+      for {name, task} <- @kms_commands do
+        mix = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{name}_task_ex.eex"]))
+        assert mix =~ "Samen.Kms.Reconcile.command(:#{task}, args"
+      end
+    end
+
+    defp calls_of_kms(body) do
+      {_, names} =
+        Macro.prewalk(body, [], fn
+          {{:., _, [{:__aliases__, _, [:Samen, :Kms, :Reconcile]}, name]}, _, _} = node, acc -> {node, [name | acc]}
+          node, acc -> {node, acc}
+        end)
+
+      names |> Enum.uniq() |> Enum.sort()
+    end
+
     # The rendered runtime config, read the way a release reads it at boot.
     defp runtime_config(source) do
       path = Path.join(System.tmp_dir!(), "runtime_eval_#{System.unique_integer([:positive])}.exs")

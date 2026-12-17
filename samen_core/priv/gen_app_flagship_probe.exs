@@ -2808,6 +2808,81 @@ try do
 
   IO.puts("FLAGSHIP: release — every printed password signs in; the replaced password and a password of another account do not")
 
+  # The key store commands from the same binary. On the healthy store the report lists nothing as lost; a subject whose
+  # key file is removed from this probe's own key directory while its data is live is listed, with the release-form line;
+  # a wrong count, another set or a missing argument exit 1 and change nothing; the exact line records it; the same set
+  # is refused afterwards.
+  {kr0, kc0} = rel_eval.(rel_cmd.("kms_report", []), [])
+
+  if kc0 != 0 or not (kr0 =~ "key store: healthy") or not (kr0 =~ "subjects whose key is missing while their data is live: 0") or kr0 =~ "bin/#{rel_app} eval" do
+    show.(kr0, rel_all)
+    halt.(1, "FAIL (release kms): `Release.kms_report` did not report a healthy key store with no subject lost (exit #{kc0}).")
+  end
+
+  rel_lost = "flagship-rel-lost-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
+
+  rel_lost_script = """
+  Samen.Identity.AccountBoot.start!(:#{rel_app}, #{rel_mod}.Repo)
+  {:ok, _} = Samen.Vault.store_field("#{rel_lost}", :pii_email, :emails, "rel-lost@example.test", #{rel_mod}.Repo)
+  IO.puts("RELLOST-OK")
+  """
+
+  {rl_out, rl_code} = rel_eval.(rel_lost_script, [])
+
+  if rl_code != 0 or not (rl_out =~ "RELLOST-OK") do
+    show.(rl_out, rel_all)
+    halt.(1, "FAIL (release kms): could not store a vaulted field for the lost-key subject.")
+  end
+
+  {kr1, kc1} = rel_eval.(rel_cmd.("kms_report", []), [])
+  rel_lost_dek = Path.join([rel_keys, "subjects", rel_lost <> ".dek"])
+
+  if kc1 != 0 or kr1 =~ rel_lost or not File.regular?(rel_lost_dek) do
+    show.(kr1, rel_all)
+    halt.(1, "FAIL (release kms): the report listed a subject whose key file is present, or the key file was not written.")
+  end
+
+  File.rm!(rel_lost_dek)
+  {kr2, kc2} = rel_eval.(rel_cmd.("kms_report", []), [])
+
+  line_re = ~r/bin\/#{rel_app} eval '#{rel_mod}\.Release\.kms_accept_lost_keys\(\["--count", "(\d+)", "--set", "([0-9a-f]{12})"\]\)'/
+
+  {rel_count, rel_set} =
+    case Regex.run(line_re, kr2, capture: :all_but_first) do
+      [n, d] when kc2 == 0 -> {n, d}
+      _ -> show.(kr2, rel_all); halt.(1, "FAIL (release kms): the report did not print the release-form accept_lost_keys line with its count and set.")
+    end
+
+  if not (kr2 =~ rel_lost) or kr2 =~ "rel-lost@example.test" or kr2 =~ "mix #{rel_app}" do
+    show.(kr2, rel_all)
+    halt.(1, "FAIL (release kms): the report did not list the subject whose key file is gone by id only, in the release form.")
+  end
+
+  rows_k = rel_rows.()
+  {kw, kwc} = rel_eval.(rel_cmd.("kms_accept_lost_keys", ["--count", "0", "--set", rel_set]), [])
+  {ks, ksc} = rel_eval.(rel_cmd.("kms_accept_lost_keys", ["--count", rel_count, "--set", "000000000000"]), [])
+  {kn, knc} = rel_eval.(rel_cmd.("kms_accept_lost_keys", []), [])
+  {kx, kxc} = rel_eval.(rel_cmd.("kms_reshred", ["--count", "5", "--set", rel_set]), [])
+
+  if kwc != 1 or not (kw =~ "nothing was changed") or not (kw =~ rel_lost) or ksc != 1 or not (ks =~ "nothing was changed") or knc != 1 or
+       not (kn =~ rel_lost) or kxc != 1 or not (kx =~ "nothing was changed") or rel_rows.() != rows_k or
+       not (kw =~ ~s|kms_accept_lost_keys(["--count", "#{rel_count}", "--set", "#{rel_set}"])|) do
+    show.(kw <> ks <> kn <> kx, rel_all)
+    halt.(1, "FAIL (release kms): a wrong count, another set, a missing argument or a reshred with nothing to shred was not refused with the exact release-form line and nothing written.")
+  end
+
+  {ka, kac} = rel_eval.(rel_cmd.("kms_accept_lost_keys", ["--count", rel_count, "--set", rel_set]), [])
+  {ka2, ka2c} = rel_eval.(rel_cmd.("kms_accept_lost_keys", ["--count", rel_count, "--set", rel_set]), [])
+  {kr3, kc3} = rel_eval.(rel_cmd.("kms_report", []), [])
+
+  if kac != 0 or not (ka =~ "recorded #{rel_count} subject key") or ka2c != 1 or not (ka2 =~ "nothing was changed") or kc3 != 0 or
+       not (kr3 =~ "subject keys recorded lost: #{rel_count}") or not (kr3 =~ "subjects whose key is missing while their data is live: 0") or File.exists?(rel_lost_dek) do
+    show.(ka <> ka2 <> kr3, rel_all)
+    halt.(1, "FAIL (release kms): the exact line did not record the loss, or the same set was accepted again, or a key was created.")
+  end
+
+  IO.puts("FLAGSHIP: release kms — Release.kms_report listed the subject whose key file was removed (ids only) with the release-form line; a wrong count, another set, a missing argument and a reshred of nothing exit 1 and change nothing; `kms_accept_lost_keys --count #{rel_count} --set #{rel_set}` recorded it; the same line then computes 0 and is refused; no key was created")
+
   {_, 0} = :persistent_term.get({:flagship_probe, :stop_release_pg}).()
   :persistent_term.erase({:flagship_probe, :stop_release_pg})
   File.rm_rf!(rel_pg)

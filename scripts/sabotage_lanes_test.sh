@@ -27,8 +27,14 @@
 #  11. --lanes 1 runs the plain harness in the main tree only; selection flags pass through; the default
 #      lane count scales with the selection (--min-per-lane) while an explicit count is honoured.
 #
-# Usage: scripts/sabotage_lanes_test.sh     Residue: none outside the temp dir.
+# Usage: scripts/sabotage_lanes_test.sh [A|B]     Residue: none outside the temp dir.
+#   A    scenarios 1-6 and 13 (verdicts, isolation, accounting, the lane-count default)
+#   B    scenarios 7-12 (dirty trees, reuse, stale deps, deps.get failure, selection flags, two checkouts)
+#   (no argument: both, in the order of this file)
 set -uo pipefail
+WHICH="${1:-all}"
+case "$WHICH" in all|A|B) ;; *) echo "usage: sabotage_lanes_test.sh [A|B]" >&2; exit 2 ;; esac
+want() { [[ "$WHICH" == all || "$WHICH" == "$1" ]]; }
 # hermetic: a ci_driver_guard patch replays this self-test INSIDE a lane, which exports SAMEN_TEST_DB_SUFFIX=_lane<k>
 unset SAMEN_TEST_DB_SUFFIX
 
@@ -131,6 +137,7 @@ expect_says()   { if grep -qF -- "$1" "$LOG"; then ok "$2"; else cat "$LOG"; bad
 expect_silent() { if grep -qF -- "$1" "$LOG"; then cat "$LOG"; bad "$2 — wrongly said: $1"; else ok "$2"; fi; }
 no_lane_ran()   { [[ -z "$(ls "$MARK"/lane-? 2>/dev/null)" ]]; }
 
+if want A; then
 echo "== 1/2. green, and the lanes are isolated =="
 run green.log
 expect_rc 0 "1a. all lanes passing is a pass"
@@ -180,6 +187,8 @@ run silent3.log STUB_LANE3=silent
 expect_rc 1 "6c. a lane that prints no accounting fails the run"
 expect_says "lane 3 printed no PROCESSED accounting line" "6d. and names it"
 
+fi
+if want B; then
 echo "== 7. a dirty tree =="
 echo dirt >> "$FIX/scripts/sabotages/1-core.patch"
 echo new > "$FIX/scripts/sabotages/9-new.patch"
@@ -264,6 +273,8 @@ read -r c2 _ cs2 <<<"$(lane_trees "$FIX" "_lane2")"
 [[ "$as2" == "suffix=[_scratch_lane_2]" && "$cs2" == "suffix=[_lane2_scratch_lane_2]" && "$as2" != "suffix=[_lane2]" ]] \
   && ok "12e. a bare-suffix checkout's lane 2 is not on the databases of a checkout exporting _lane2" || bad "12e. suffixes: $as2 / $cs2"
 
+fi
+if want A; then
 echo "== 13. a suffixed checkout defaults to ONE lane; an explicit count wins =="
 run sfx.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX=_lane7 -- --min-per-lane 1
 expect_rc 0 "13a. a suffix and no lane count runs"
@@ -279,6 +290,7 @@ run sfxflag.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX=_lane7 -- --lanes 3
 expect_says "in 3 lane(s)" "13h. an explicit --lanes 3 wins over the suffix rule"
 run sfxempty.log SAMEN_LANES= SAMEN_TEST_DB_SUFFIX= -- --min-per-lane 1
 expect_silent "ONE lane (this checkout shares" "13i. an EMPTY suffix is no suffix"
+fi
 
 echo ""
 echo "SABOTAGE LANES SELF-TEST: $pass_count passed, $fail_count failed"

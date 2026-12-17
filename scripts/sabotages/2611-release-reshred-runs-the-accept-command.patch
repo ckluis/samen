@@ -1,0 +1,20 @@
+# SABOTAGE: The generated Release.kms_reshred runs the accept_lost_keys command: a reshred on a release 
+#   would record keys as lost.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs
+# MUST_FAIL: each release key store function runs ITS OWN Reconcile task through the shared runner, in the release form
+diff --git a/samen_core/priv/templates/release_ex.eex b/samen_core/priv/templates/release_ex.eex
+index 17834714..929c4e79 100644
+--- a/samen_core/priv/templates/release_ex.eex
++++ b/samen_core/priv/templates/release_ex.eex
+@@ -68,7 +68,7 @@ defmodule <%= module %>.Release do
+   def kms_accept_lost_keys(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
+ 
+   @doc "Release form of `mix <%= otp_app %>.kms.reshred --count N --set DIGEST`."
+-  def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
++  def kms_reshred(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
+ 
+   # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
+   # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps.

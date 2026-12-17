@@ -1,0 +1,20 @@
+# SABOTAGE: The key store commands print their next step in the mix form on a packaged release: the line 
+#   names a mix task the release does not have.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_reconcile_test.exs
+# MUST_FAIL: next-step lines name the release functions in the release form and the mix tasks in the mix form
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index d8215f3c..dfef9388 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -392,7 +392,7 @@ defmodule Samen.Kms.Reconcile do
+     app = Keyword.get(opts, :app, "<app>")
+ 
+     case Keyword.get(opts, :form, :mix) do
+-      :release ->
++      :never_release ->
+         release = Keyword.get(opts, :release, "<App>.Release")
+         ~s|bin/#{app} eval '#{release}.kms_#{task}(["--count", "#{n}", "--set", "#{digest}"])'|
+ 
