@@ -1,0 +1,21 @@
+# SABOTAGE: a database with blind-index values binds to a store without the blind-index key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: no live subject: the store must hold what the database already depends on
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 00a14fb4..0388a947 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -331,7 +331,9 @@ defmodule Samen.Kms.Reconcile do
+ 
+   # No live subject: the store must still hold what the database already depends on. When a registered blind-index column
+   # holds a value, `sys:bidx` must attest present; when the database cannot say, the bind refuses naming that.
+-  defp depends_on(0, adapter, opts) do
++  defp depends_on(0, _adapter, _opts), do: :ok
++
++  defp depends_on_unused(0, adapter, opts) do
+     blind_index = Keyword.get(opts, :blind_index, Samen.Auth.BlindIndex)
+ 
+     case blind_index.indexed_values(Keyword.take(opts, [:env_reader, :resources, :domains, :otp_app])) do

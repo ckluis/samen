@@ -1,0 +1,19 @@
+# SABOTAGE: a key is made when the binding cannot be read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a vault write whose binding cannot be read returns {:error, :unavailable} and makes no key
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index f7b7e82b..25bfe103 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -204,7 +204,7 @@ defmodule Samen.Kms.Binding do
+     case inspect_binding(repo, Keyword.put_new(opts, :create?, true)) do
+       {{:mismatch, _ids}, _id} -> {:error, :key_store_mismatch}
+       {{:unbound, :empty}, store_id} -> bind_first(repo, store_id, opts)
+-      {{:unknown, _reason}, _id} -> {:error, :unavailable}
++      {{:unknown, _reason}, _id} -> :ok
+       {_bound_or_not_applicable, _id} -> :ok
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: the loser of a bind race reports success
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: bind/2 that loses the race is refused and changes no row
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index f7b7e82b..ce78b257 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -275,7 +275,7 @@ defmodule Samen.Kms.Binding do
+     case write(repo, store_id, opts) do
+       ^store_id -> :ok
+       :error -> {:error, :unavailable}
+-      other -> {:error, {:mismatch, %{database: other, store: store_id}}}
++      _other -> :ok
+     end
+   end
+ 

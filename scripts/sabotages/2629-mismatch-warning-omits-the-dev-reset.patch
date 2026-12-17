@@ -1,0 +1,19 @@
+# SABOTAGE: a developer is not told how to start over
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a mismatch outside production names the dev key directory and the reset
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index f7b7e82b..ef8f7bd0 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -316,7 +316,7 @@ defmodule Samen.Kms.Binding do
+       Logger.error(text)
+       raise Refused, message: text
+     else
+-      Logger.warning("[Samen.Kms] " <> describe(state) <> " " <> dev_remedy())
++      Logger.warning("[Samen.Kms] " <> describe(state))
+       :ok
+     end
+   end

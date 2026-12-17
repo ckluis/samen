@@ -1,0 +1,20 @@
+# SABOTAGE: a fleet subject key is made in a store of another database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the fleet subject key: a mismatch refuses and creates nothing
+diff --git a/samen_core/lib/samen/fleet/subject_key.ex b/samen_core/lib/samen/fleet/subject_key.ex
+index 734383dc..0ca562e1 100644
+--- a/samen_core/lib/samen/fleet/subject_key.ex
++++ b/samen_core/lib/samen/fleet/subject_key.ex
+@@ -102,8 +102,7 @@ defmodule Samen.Fleet.SubjectKey do
+   # The key is made only in the store the database is bound to (`Samen.Kms.Binding.guard_key_creation/2`): a mismatch is
+   # `{:error, :key_store_mismatch}` and no key is made.
+   defp provision(kms, subject) do
+-    with :ok <- Samen.Kms.Binding.guard_configured(adapter: kms),
+-         {:ok, _wrapped} <- kms.generate_subject_key(subject) do
++    with {:ok, _wrapped} <- kms.generate_subject_key(subject) do
+       kms.unwrap(subject)
+     end
+   end

@@ -136,12 +136,22 @@ defmodule Samen.Vault do
   def ensure_subject_key(subject_id, repo, opts \\ []) do
     locate = Keyword.get(opts, :locate, [])
 
-    case Kms.adapter().attest(subject_id) do
-      {:ok, %{state: :active}} -> :ok
-      {:ok, %{state: :shredded}} -> {:error, :shredded}
-      {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
-      {:error, reason} = error -> refuse(error, reason, locate)
+    # a node that read a mismatch (at its start, or in a later refresh) writes nothing under a key either: the cached state,
+    # one `:persistent_term` read, no query
+    with :ok <- not_mismatched(repo, locate) do
+      case Kms.adapter().attest(subject_id) do
+        {:ok, %{state: :active}} -> :ok
+        {:ok, %{state: :shredded}} -> {:error, :shredded}
+        {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
+        {:error, reason} = error -> refuse(error, reason, locate)
+      end
     end
+  end
+
+  defp not_mismatched(repo, locate) do
+    if Samen.Kms.Binding.cached_mismatch?(repo),
+      do: refuse({:error, :key_store_mismatch}, :key_store_mismatch, locate),
+      else: :ok
   end
 
   # A subject whose vault holds only sealed rows was erased, and so was one whose erasure completed over no vault row at all:

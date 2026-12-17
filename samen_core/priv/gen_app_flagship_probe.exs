@@ -2426,9 +2426,12 @@ try do
 
   IO.puts("FLAGSHIP: prod binding — after the first account the report says `bound to this key store (#{bound_short})`; with another valid key directory (#{other_short}) `account.create` and the production start are refused naming both identifiers and SAMEN_KMS_KEY_DIR, `kms.report` says NOT USABLE and MISMATCH, `kms.accept_lost_keys` and `kms.bind` exit 1 (no re-bind)")
 
-  # a database that was running before the binding existed: no row, rows in the vault
+  # a database that was running before the binding existed: no row, rows in the vault, one subject whose key file is gone
+  unbound_subject = "flagship-unbound-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
+
   unbind_script = """
   Samen.Identity.AccountBoot.start!(:#{otp_app}, #{module}.Repo)
+  {:ok, _} = Samen.Vault.store_field("#{unbound_subject}", :pii_email, :emails, "unbound@example.test", #{module}.Repo)
   #{module}.Repo.query!("DELETE FROM kms_store_binding")
   IO.puts("UNBOUND-OK")
   """
@@ -2437,28 +2440,50 @@ try do
 
   if ub_code != 0 or not (ub_out =~ "UNBOUND-OK"), do: (show.(ub_out, []); halt.(1, "FAIL (prod binding): could not prepare the unbound database."))
 
+  File.rm!(Path.join([key_dir, "subjects", unbound_subject <> ".dek"]))
+
+  # the order: report, accept the lost key, bind
   {u1_out, u1_code} = prod_task.("kms.report", nil)
-  {u2_out, u2_code} = prod_task.("kms.accept_lost_keys --count 0 --set 000000000000", nil)
   {u3_out, u3_code} = prod_task.("kms.bind", nil)
-  live = case Regex.run(~r/mix #{otp_app}\.kms\.bind --count (\d+)/, u3_out, capture: :all_but_first), do: ([n] -> String.to_integer(n); _ -> nil)
 
-  if u1_code != 0 or not (u1_out =~ "key store not bound") or not (u1_out =~ "kms.bind") or u2_code != 1 or not (u2_out =~ "not bound to its key store") or u3_code != 1 or live == nil or live < 1 do
-    show.(u1_out <> u2_out <> u3_out, [])
-    halt.(1, "FAIL (prod binding): the unbound database was not reported as not bound, its writers did not refuse, or `kms.bind` did not print the exact count line.")
+  accept_line =
+    case Regex.run(~r/mix #{otp_app}\.kms\.accept_lost_keys --count (\d+) --set ([0-9a-f]{12})/, u1_out, capture: :all_but_first) do
+      [n, set] -> "kms.accept_lost_keys --count #{n} --set #{set}"
+      _ -> nil
+    end
+
+  if u1_code != 0 or not (u1_out =~ "key store not bound") or not (u1_out =~ unbound_subject) or u1_out =~ "holds no key of this database" or accept_line == nil or
+       u3_code != 1 or not (u3_out =~ "kms.accept_lost_keys") or not (u3_out =~ "kms.report") do
+    show.(u1_out <> u3_out, [])
+    halt.(1, "FAIL (prod binding): on an unbound database with one removed key file the report did not list the subject (and say not bound), or `kms.bind` did not refuse and name the order.")
   end
 
-  {u4_out, u4_code} = prod_task.("kms.bind --count #{live + 1}", nil)
-  {u5_out, u5_code} = prod_task.("kms.bind --count #{live}", nil)
-  {u6_out, u6_code} = prod_task.("kms.bind --count #{live}", nil)
-  {u7_out, u7_code} = prod_task.("kms.report", nil)
+  {u2_out, u2_code} = prod_task.(accept_line, nil)
+  {u4_out, u4_code} = prod_task.("kms.bind", nil)
 
-  if u4_code != 1 or not (u4_out =~ "the count must match") or u5_code != 0 or not (u5_out =~ "bound this database to the key store #{bound_short}") or
-       u6_code != 0 or not (u6_out =~ "already bound") or not (u7_out =~ "bound to this key store (#{bound_short})") do
-    show.(u4_out <> u5_out <> u6_out <> u7_out, [])
-    halt.(1, "FAIL (prod binding): `kms.bind` did not refuse a wrong count, bind on the exact count, say it is already bound, or leave the report bound.")
+  {live, as_of} =
+    case Regex.run(~r/mix #{otp_app}\.kms\.bind --count (\d+) --as-of (\S+)/, u4_out, capture: :all_but_first) do
+      [n, t] -> {String.to_integer(n), t}
+      _ -> {nil, nil}
+    end
+
+  if u2_code != 0 or not (u2_out =~ "recorded 1 subject key(s) as lost") or u4_code != 1 or live == nil or live < 1 do
+    show.(u2_out <> u4_out, [])
+    halt.(1, "FAIL (prod binding): the lost key was not recorded on the unbound database, or `kms.bind` did not print the exact count and bound line afterwards.")
   end
 
-  IO.puts("FLAGSHIP: prod binding — on a prepared unbound database the report says `key store not bound`, `kms.accept_lost_keys` refuses, `kms.bind` prints `--count #{live}`; `--count #{live + 1}` exits 1, `--count #{live}` binds to #{bound_short}, a second run says already bound")
+  {u5_out, u5_code} = prod_task.("kms.bind --count #{live + 1} --as-of #{as_of}", nil)
+  {u6_out, u6_code} = prod_task.("kms.bind --count #{live} --as-of #{as_of}", nil)
+  {u7_out, u7_code} = prod_task.("kms.bind --count #{live} --as-of #{as_of}", nil)
+  {u8_out, u8_code} = prod_task.("kms.report", nil)
+
+  if u5_code != 1 or not (u5_out =~ "the count must match") or u6_code != 0 or not (u6_out =~ "bound this database to the key store #{bound_short}") or
+       u7_code != 0 or not (u7_out =~ "already bound") or not (u8_out =~ "bound to this key store (#{bound_short})") do
+    show.(u5_out <> u6_out <> u7_out <> u8_out, [])
+    halt.(1, "FAIL (prod binding): `kms.bind` did not refuse a wrong count, bind on the exact count and bound, say it is already bound, or leave the report bound.")
+  end
+
+  IO.puts("FLAGSHIP: prod binding — on a prepared unbound database with one removed key file the report says `key store not bound` and lists the subject, `kms.bind` refuses and names the order, `#{accept_line}` records the loss, `kms.bind` prints `--count #{live} --as-of #{as_of}`; `--count #{live + 1}` exits 1, the printed line binds to #{bound_short}, a second run says already bound")
 
   {out_dd, code_dd} = prod_db_run.("drop")
 
@@ -2876,17 +2901,18 @@ try do
 
   _ = rel_psql_value.("delete from kms_store_binding")
   {out_u0, code_u0} = rel_eval.(rel_cmd.("kms_bind", []), [])
-  {out_u1, code_u1} = rel_eval.(rel_cmd.("kms_bind", ["--count", "#{String.to_integer(live_rel) + 1}"]), [])
-  {out_u2, code_u2} = rel_eval.(rel_cmd.("kms_bind", ["--count", live_rel]), [])
+  rel_as_of = case Regex.run(~r/"--as-of", "([^"]+)"/, out_u0, capture: :all_but_first), do: ([t] -> t; _ -> nil)
+  {out_u1, code_u1} = rel_eval.(rel_cmd.("kms_bind", ["--count", "#{String.to_integer(live_rel) + 1}", "--as-of", rel_as_of || "x"]), [])
+  {out_u2, code_u2} = rel_eval.(rel_cmd.("kms_bind", ["--count", live_rel, "--as-of", rel_as_of || "x"]), [])
   after_rows = rel_psql_value.("select substr(store_id, 1, 8) from kms_store_binding")
 
-  if code_u0 != 1 or not (out_u0 =~ "kms_bind([\"--count\", \"#{live_rel}\"])") or code_u1 != 1 or not (out_u1 =~ "the count must match") or code_u2 != 0 or
+  if code_u0 != 1 or rel_as_of == nil or not (out_u0 =~ "kms_bind([\"--count\", \"#{live_rel}\", \"--as-of\"") or code_u1 != 1 or not (out_u1 =~ "the count must match") or code_u2 != 0 or
        not (out_u2 =~ "bound this database to the key store #{rel_bound}") or after_rows != rel_bound do
     show.(out_u0 <> out_u1 <> out_u2, [])
     halt.(1, "FAIL (release binding): `Release.kms_bind` on an unbound database did not print the exact line, refuse another count and bind on the exact one.")
   end
 
-  IO.puts("FLAGSHIP: release binding — the first account bound the database (#{rel_bound}); another valid key directory is refused by name (account_create and kms_bind exit non-zero, no row written); on an unbound database `Release.kms_bind([])` prints the exact line, a wrong count exits 1, `--count #{live_rel}` binds")
+  IO.puts("FLAGSHIP: release binding — the first account bound the database (#{rel_bound}); another valid key directory is refused by name (account_create and kms_bind exit non-zero, no row written); on an unbound database `Release.kms_bind([])` prints the exact line with the as-of bound, a wrong count exits 1, `--count #{live_rel}` with the bound binds")
 
   {_, 0} = :persistent_term.get({:flagship_probe, :stop_release_pg}).()
   :persistent_term.erase({:flagship_probe, :stop_release_pg})

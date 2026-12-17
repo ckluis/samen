@@ -99,10 +99,12 @@ defmodule Samen.Fleet.SubjectKey do
     end
   end
 
+  # The key is made only in the store the database is bound to (`Samen.Kms.Binding.guard_key_creation/2`): a mismatch is
+  # `{:error, :key_store_mismatch}` and no key is made.
   defp provision(kms, subject) do
-    case kms.generate_subject_key(subject) do
-      {:ok, _wrapped} -> kms.unwrap(subject)
-      {:error, reason} -> {:error, reason}
+    with :ok <- Samen.Kms.Binding.guard_configured(adapter: kms),
+         {:ok, _wrapped} <- kms.generate_subject_key(subject) do
+      kms.unwrap(subject)
     end
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the blind-index key is made in a store of another database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the blind-index key: a mismatch refuses and creates nothing
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index 54c9d0c9..3072bf5f 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Auth.BlindIndex do
+   # The key is made only in the store the database is bound to (`Samen.Kms.Binding.guard_key_creation/2`): a mismatch is
+   # `{:error, :key_store_mismatch}` and no key is made; a binding that cannot be read is `{:error, :unavailable}`.
+   defp create_key do
+-    with :ok <- guard_binding() do
++    with :ok <- :ok do
+       case Kms.adapter().generate_subject_key(@bidx_subject) do
+         {:ok, _wrapped} -> :ok
+         {:error, :shredded} = error -> error

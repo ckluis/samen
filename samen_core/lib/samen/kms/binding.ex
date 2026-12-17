@@ -12,24 +12,32 @@ defmodule Samen.Kms.Binding do
 
     * `{:bound, id}`: the row exists and equals the identity of the store: normal.
     * `{:mismatch, %{database: id, store: id}}`: the row exists and is another identity. Refused:
-        * a production boot (`boot_check!/2`, called by `Samen.Schema.Status.checked/4`) raises, naming the first 8 hex digits
-          of both identifiers and the remedy;
+        * a production start (`boot_check!/2`, called by `Samen.Schema.Status.checked/4`, the pipe of upgrade step C11, which a
+          generated `application.ex` runs after its supervision tree has started) stops that tree and raises, naming the first
+          8 hex digits of both identifiers and the remedy; outside production it warns, naming what a developer does;
         * the server commands (`Samen.Identity.AccountBoot.start!/3`) refuse in production;
         * `Samen.Kms.Reconcile` reports the store NOT USABLE and its writers refuse, in every environment;
-        * a vault write that would make a key refuses with `{:error, :key_store_mismatch}`, in every environment.
+        * a key creation (`guard_key_creation/2`: the vault's subject keys, the blind-index key, the fleet keys) returns
+          `{:error, :key_store_mismatch}` and makes no key, in every environment; a vault write under a key that is present
+          refuses once this node has read the mismatch (`cached_mismatch?/1`).
     * `{:unbound, :empty}`: no row, and the vault holds no row at all. The first key creation binds
       (`guard_key_creation/2`).
     * `{:unbound, :rows}`: no row, and the vault already holds rows (a deployment that was running before the binding
       existed). The app starts and serves as it did; `/readyz`, `mix samen.doctor --db` and the start-up log say "key store not
-      bound"; the Reconcile writers refuse until `mix <app>.kms.bind` (or `<App>.Release.kms_bind/1`) binds, which it does only
-      when the store is healthy and the key of EVERY live subject is present.
+      bound"; the Reconcile writers work as they did, with the rule that the store holds the key of at least one live subject
+      (and the extra consent for a total loss); `mix <app>.kms.bind` (or `<App>.Release.kms_bind/1`) binds it, only when the store
+      is healthy and the key of EVERY live subject inside the bound the dry run printed is present.
     * `:unsupported`: the adapter has no `store_id` (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`, which keeps no key across
       a restart): no binding, said as "not supported".
-    * `:no_table`: the migration has not been applied: nothing is bound or compared, and the surfaces say so.
-    * `{:unknown, reason}`: the store cannot say what it is (it is not healthy).
+    * `:no_table`: the migration has not been applied: nothing is bound or compared; `/readyz`, the doctor and the start-up log
+      say so, and the Reconcile writers work as in the unbound state.
+    * `{:unknown, :database}`: the database could not answer (a failed read is reported, never raised into a request): the key
+      creation guard returns `{:error, :unavailable}` and the start-up check refuses to start. `{:unknown, reason}`: the store cannot
+      say what it is (it is not healthy).
 
-  A re-bind to another store is not offered: no command changes the row of a bound database. The way back from a
-  mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its backup if it is gone.
+  A re-bind to another store is not offered: no command changes the row of a bound database, and there is no master key
+  rotation. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
+  backup if it is gone. A copy of that directory is the same store.
 
   ## What is atomic
 
@@ -97,13 +105,15 @@ defmodule Samen.Kms.Binding do
   defp inspect_binding(repo, opts) do
     adapter = Keyword.get(opts, :adapter, Kms.adapter())
 
-    case Kms.store_id(adapter, Keyword.take(opts, [:create?])) do
+    case Kms.store_id(adapter, Keyword.take(opts, [:create?, :env_reader])) do
       {:error, :not_supported} -> {:unsupported, nil}
       {:error, reason} -> {{:unknown, reason}, nil}
       {:ok, store_id} -> {compare(repo, store_id, opts), store_id}
     end
   end
 
+  # A database that cannot answer is `{:unknown, :database}`, reported by name: the key creation guard turns it into the
+  # vault's `{:error, :unavailable}` and the start-up check into a refusal; nothing raises into a request.
   defp compare(repo, store_id, opts) do
     with_timeout(repo, opts[:statement_timeout_ms], fn ->
       cond do
@@ -111,6 +121,10 @@ defmodule Samen.Kms.Binding do
         true -> compare_row(repo, store_id, read_row(repo))
       end
     end)
+  rescue
+    e in [Postgrex.Error, DBConnection.ConnectionError] ->
+      Samen.Observability.Failure.report(:kms_binding, nil, e)
+      {:unknown, :database}
   end
 
   defp compare_row(_repo, store_id, store_id), do: {:bound, store_id}
@@ -154,8 +168,17 @@ defmodule Samen.Kms.Binding do
   def describe({:unbound, :rows}), do: "key store not bound: run mix <app>.kms.bind (docs/upgrade/from-v0.1.0.md step B24)"
   def describe({:unbound, :empty}), do: "not bound yet: the first key made binds this database to its key store"
   def describe(:unsupported), do: "not supported: this key store adapter has no identity to bind to"
-  def describe(:no_table), do: "not available: the table #{@table} is missing (docs/upgrade/from-v0.1.0.md step B24)"
+  def describe(:no_table),
+    do: "not available: the migration that makes the table #{@table} is not applied (docs/upgrade/from-v0.1.0.md step B24)"
+  def describe({:unknown, :database}), do: "unknown: the binding could not be read from the database"
   def describe({:unknown, _reason}), do: "unknown: the key store cannot say which store it is"
+
+  @doc "What a developer does about a mismatch: the development key directory lives under the system temporary directory."
+  @spec dev_remedy() :: String.t()
+  def dev_remedy,
+    do:
+      "In development the key directory is under the system temporary directory, which the operating system can clean; " <>
+        "to start over, reset the development database (`mix ecto.drop`, then `mix setup`) so the next first key binds it to the key directory in use."
 
   @doc "What to do about a mismatch."
   @spec remedy() :: String.t()
@@ -180,24 +203,54 @@ defmodule Samen.Kms.Binding do
   def guard_key_creation(repo, opts \\ []) do
     case inspect_binding(repo, Keyword.put_new(opts, :create?, true)) do
       {{:mismatch, _ids}, _id} -> {:error, :key_store_mismatch}
-      {{:unbound, :empty}, store_id} -> bind_first(repo, store_id)
+      {{:unbound, :empty}, store_id} -> bind_first(repo, store_id, opts)
       {{:unknown, _reason}, _id} -> {:error, :unavailable}
       {_bound_or_not_applicable, _id} -> :ok
     end
   end
 
+  @doc """
+  `guard_key_creation/2` for a caller that has no repo of its own (the blind-index key, the fleet keys): the repo is the one
+  `Samen.Vault` reads (`config :samen_core, :vault_repo`). A host with no such repo has no binding to ask: `:ok`.
+  """
+  @spec guard_configured(keyword()) :: :ok | {:error, :key_store_mismatch | :unavailable}
+  def guard_configured(opts \\ []) do
+    case Application.get_env(:samen_core, :vault_repo) do
+      nil -> :ok
+      repo -> guard_key_creation(repo, opts)
+    end
+  end
+
   # The row is written once; a writer whose identity is not the one that is there is refused.
-  defp bind_first(repo, store_id) do
-    case write(repo, store_id) do
+  defp bind_first(repo, store_id, opts) do
+    case write(repo, store_id, opts) do
       ^store_id -> :ok
+      :error -> {:error, :unavailable}
       _other -> {:error, :key_store_mismatch}
     end
   end
 
-  # `ON CONFLICT DO NOTHING`, then the row as it is: the identity that won.
-  defp write(repo, store_id) do
+  # `ON CONFLICT DO NOTHING`, then the row as it is: the identity that won. `:before_write` (an option, or
+  # `config :samen_core, :kms_binding_before_write`) is the test seam between the decision and the write.
+  defp write(repo, store_id, opts) do
+    before_write = opts[:before_write] || Application.get_env(:samen_core, :kms_binding_before_write) || fn _repo -> :ok end
+    before_write.(repo)
     repo.query!("INSERT INTO #{@table} (id, store_id, bound_at) VALUES (1, $1, now() AT TIME ZONE 'utc') ON CONFLICT (id) DO NOTHING", [store_id])
     read_row(repo)
+  rescue
+    e in [Postgrex.Error, DBConnection.ConnectionError] ->
+      Samen.Observability.Failure.report(:write, :kms_binding, nil, e, [])
+      :error
+  end
+
+  @doc """
+  Whether the state this node read at its start (or at its last refresh) is a mismatch: the cached value only, no query. The
+  vault asks it before it writes under a key that is present; a mismatch is final for the life of the node (the pinned key
+  directory does not change), so the cost of the question is one `:persistent_term` read.
+  """
+  @spec cached_mismatch?(module()) :: boolean()
+  def cached_mismatch?(repo) do
+    :atomics.get(cell(repo), 2) == 1 and match?({:mismatch, _}, :persistent_term.get({__MODULE__, :value, repo}, :none))
   end
 
   @doc """
@@ -209,11 +262,20 @@ defmodule Samen.Kms.Binding do
   def bind(repo, opts \\ []) do
     case inspect_binding(repo, opts) do
       {{:bound, _}, _} -> :ok
-      {{:unbound, _}, store_id} -> if write(repo, store_id) == store_id, do: :ok, else: {:error, {:mismatch, %{database: write(repo, store_id), store: store_id}}}
+      {{:unbound, _}, store_id} -> bind_row(repo, store_id, opts)
       {{:mismatch, ids}, _} -> {:error, {:mismatch, ids}}
       {:unsupported, _} -> {:error, :not_supported}
       {:no_table, _} -> {:error, :no_table}
+      {{:unknown, :database}, _} -> {:error, :unavailable}
       {{:unknown, reason}, _} -> {:error, reason}
+    end
+  end
+
+  defp bind_row(repo, store_id, opts) do
+    case write(repo, store_id, opts) do
+      ^store_id -> :ok
+      :error -> {:error, :unavailable}
+      other -> {:error, {:mismatch, %{database: other, store: store_id}}}
     end
   end
 
@@ -233,7 +295,7 @@ defmodule Samen.Kms.Binding do
   @spec boot_check!(module(), keyword()) :: :ok
   def boot_check!(repo, opts \\ []) do
     state = state(repo, Keyword.take(opts, [:adapter, :env_reader]))
-    remember(repo, state)
+    unless match?({:unknown, _}, state), do: remember(repo, state)
     log(state)
     assert_not_refused!(state, opts)
   end
@@ -254,9 +316,16 @@ defmodule Samen.Kms.Binding do
       Logger.error(text)
       raise Refused, message: text
     else
-      Logger.warning("[Samen.Kms] " <> describe(state))
+      Logger.warning("[Samen.Kms] " <> describe(state) <> " " <> dev_remedy())
       :ok
     end
+  end
+
+  # a database that cannot answer is a boot that cannot finish, as every other boot read of the database is
+  defp assert_not_refused!({:unknown, :database}, _opts) do
+    text = "Samen.Kms refuses to boot: the binding of this database to its key store could not be read from the database."
+    Logger.error(text)
+    raise Refused, message: text
   end
 
   defp assert_not_refused!(_state, _opts), do: :ok

@@ -10,6 +10,7 @@ defmodule Samen.KmsBindingTest do
   import ExUnit.CaptureLog
   import Ecto.Query, only: [from: 2]
 
+  alias Samen.Erasure
   alias Samen.Kms
   alias Samen.Kms.Binding
   alias Samen.Kms.FileBacked
@@ -62,6 +63,11 @@ defmodule Samen.KmsBindingTest do
   defp store_id, do: elem(Kms.store_id(), 1)
   defp binding_rows, do: @repo.query!("SELECT store_id FROM kms_store_binding").rows
   defp dek(dir, s), do: Path.join([dir, "subjects", s <> ".dek"])
+
+  # the consent a person gives: the count and the as-of bound the dry run prints
+  defp bind!(count, opts \\ []), do: Reconcile.bind!(@repo, count, Reconcile.bind_plan(@repo, opts).as_of, opts)
+
+  defp bind_args(count), do: ["--count", "#{count}", "--as-of", DateTime.to_iso8601(Reconcile.bind_plan(@repo).as_of)]
 
   defp io do
     {:ok, agent} = Agent.start_link(fn -> [] end)
@@ -290,7 +296,7 @@ defmodule Samen.KmsBindingTest do
 
       assert {:error, {:store_not_healthy, :store_mismatch}} = Reconcile.accept_lost_keys!(@repo, 0, report.lost_digest)
       assert {:error, {:store_not_healthy, :store_mismatch}} = Reconcile.reshred!(@repo, 0, report.reshred_digest)
-      assert {:error, {:mismatch, _}} = Reconcile.bind!(@repo, 1)
+      assert {:error, {:mismatch, _}} = bind!(1)
       assert Enum.all?(binding_rows(), &(&1 != [store_id()]))
     end
 
@@ -304,7 +310,7 @@ defmodule Samen.KmsBindingTest do
 
     test "kms.bind refuses and says there is no re-bind" do
       {out, lines} = io()
-      assert 1 = Reconcile.command(:bind, ["--count", "1"], out, repo: @repo, app: "acme")
+      assert 1 = Reconcile.command(:bind, bind_args(1), out, repo: @repo, app: "acme")
       text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
       assert text =~ "refused"
       assert text =~ "no command binds a database to another key store"
@@ -335,17 +341,6 @@ defmodule Samen.KmsBindingTest do
       assert {:ok, {:unbound, :rows}} = Binding.read(@repo)
     end
 
-    test "Reconcile's writers refuse until it is bound", %{subject: s} do
-      report = Reconcile.report(@repo)
-      assert report.binding == {:unbound, :rows}
-      assert {:error, {:store_not_bound, :rows}} = Reconcile.accept_lost_keys!(@repo, 0, report.lost_digest)
-      assert {:error, {:store_not_bound, :rows}} = Reconcile.reshred!(@repo, 0, report.reshred_digest)
-      {out, lines} = io()
-      assert 1 = Reconcile.command(:accept_lost_keys, ["--count", "0", "--set", report.lost_digest], out, repo: @repo, app: "acme")
-      assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "not bound to its key store"
-      assert s
-    end
-
     test "the report names the command that binds" do
       {out, lines} = io()
       assert 0 = Reconcile.command(:report, [], out, repo: @repo, app: "acme")
@@ -366,11 +361,11 @@ defmodule Samen.KmsBindingTest do
       {:ok, _} = write(s2)
       @repo.query!("DELETE FROM kms_store_binding")
 
-      assert {:error, {:count_mismatch, 2}} = Reconcile.bind!(@repo, 1)
-      assert {:error, {:count_mismatch, 2}} = Reconcile.bind!(@repo, 3)
+      assert {:error, {:count_mismatch, 2}} = bind!(1)
+      assert {:error, {:count_mismatch, 2}} = bind!(3)
       assert binding_rows() == []
 
-      assert {:ok, %{bound: :now, subjects: 2}} = Reconcile.bind!(@repo, 2)
+      assert {:ok, %{bound: :now, subjects: 2}} = bind!(2)
       assert binding_rows() == [[store_id()]]
       assert Binding.state(@repo) == {:bound, store_id()}
       assert s
@@ -390,11 +385,11 @@ defmodule Samen.KmsBindingTest do
       assert live == total
 
       for page <- [1, 2, 3, 5, 500] do
-        assert {:error, {:count_mismatch, ^live}} = Reconcile.bind!(@repo, live + 1, page_size: page)
-        assert {:error, {:count_mismatch, ^live}} = Reconcile.bind!(@repo, live - 1, page_size: page)
+        assert {:error, {:count_mismatch, ^live}} = bind!(live + 1, page_size: page)
+        assert {:error, {:count_mismatch, ^live}} = bind!(live - 1, page_size: page)
       end
 
-      assert {:ok, %{bound: :now, subjects: ^live}} = Reconcile.bind!(@repo, live, page_size: 2)
+      assert {:ok, %{bound: :now, subjects: ^live}} = bind!(live, page_size: 2)
     end
 
     test "a live subject on a later page whose key is gone is found" do
@@ -403,32 +398,32 @@ defmodule Samen.KmsBindingTest do
       @repo.query!("DELETE FROM kms_store_binding")
       File.rm!(dek(Application.get_env(:samen_core, :kms_key_dir), "kbq-5"))
       live = @repo.one(from(v in VaultRow, where: v.state == "active", select: count(v.subject_id, :distinct)))
-      assert {:error, {:subjects_missing, 1}} = Reconcile.bind!(@repo, live, page_size: 2)
+      assert {:error, {:subjects_missing, 1}} = bind!(live, page_size: 2)
     end
 
     test "when the audit event cannot be written the database is not bound" do
       @repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_hidden")
-      result = Reconcile.bind!(@repo, 1)
+      result = bind!(1)
       @repo.query!("ALTER TABLE aud_chain_hidden RENAME TO aud_chain")
       assert {:error, {:audit_failed, _}} = result
       assert binding_rows() == []
 
       # control: with the chain back the same call binds
-      assert {:ok, %{bound: :now}} = Reconcile.bind!(@repo, 1)
+      assert {:ok, %{bound: :now}} = bind!(1)
     end
 
     test "the writers work after it is bound" do
-      assert {:ok, _} = Reconcile.bind!(@repo, 1)
+      assert {:ok, _} = bind!(1)
       report = Reconcile.report(@repo)
       assert {:ok, %{count: 0}} = Reconcile.accept_lost_keys!(@repo, 0, report.lost_digest)
     end
 
     test "refuses while the key of a live subject is not in the store, naming how many, and changes nothing", %{a: a, subject: s} do
       File.rm!(dek(a, s))
-      assert {:error, {:subjects_missing, 1}} = Reconcile.bind!(@repo, 1)
+      assert {:error, {:subjects_missing, 1}} = bind!(1)
       assert binding_rows() == []
       {out, lines} = io()
-      assert 1 = Reconcile.command(:bind, ["--count", "1"], out, repo: @repo, app: "acme")
+      assert 1 = Reconcile.command(:bind, bind_args(1), out, repo: @repo, app: "acme")
       text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
       assert text =~ "1 live subject(s)"
       assert text =~ "mix acme.kms.report"
@@ -436,25 +431,25 @@ defmodule Samen.KmsBindingTest do
 
     test "a live subject whose key was destroyed (a tombstone) is not present either", %{subject: s} do
       {:ok, _} = Kms.shred(s)
-      assert {:error, {:subjects_missing, 1}} = Reconcile.bind!(@repo, 1)
+      assert {:error, {:subjects_missing, 1}} = bind!(1)
       assert binding_rows() == []
     end
 
     test "refuses on a store that is not healthy" do
       FileBacked.simulate_outage(true)
-      assert {:error, {:store_not_healthy, _}} = Reconcile.bind!(@repo, 1)
+      assert {:error, {:store_not_healthy, _}} = bind!(1)
       FileBacked.simulate_outage(false)
       assert binding_rows() == []
     end
 
     test "refuses for an adapter without an identity" do
-      assert {:error, :not_supported} = Reconcile.bind!(@repo, 1, adapter: Samen.Kms.InMemory)
+      assert {:error, :not_supported} = bind!(1, adapter: Samen.Kms.InMemory)
     end
 
     test "bound already: nothing changes, exit 0" do
-      assert {:ok, _} = Reconcile.bind!(@repo, 1)
+      assert {:ok, _} = bind!(1)
       [[id]] = binding_rows()
-      assert {:ok, %{bound: :already}} = Reconcile.bind!(@repo, 99)
+      assert {:ok, %{bound: :already}} = bind!(99)
       assert binding_rows() == [[id]]
     end
 
@@ -465,12 +460,12 @@ defmodule Samen.KmsBindingTest do
       assert text =~ "mix acme.kms.bind --count 1"
       assert binding_rows() == []
       {out, lines} = io()
-      assert 0 = Reconcile.command(:bind, ["--count", "1"], out, repo: @repo, app: "acme")
+      assert 0 = Reconcile.command(:bind, bind_args(1), out, repo: @repo, app: "acme")
       assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "bound this database"
     end
 
     test "a bound database without a count says it is already bound and exits 0" do
-      assert {:ok, _} = Reconcile.bind!(@repo, 1)
+      assert {:ok, _} = bind!(1)
       {out, lines} = io()
       assert 0 = Reconcile.command(:bind, [], out, repo: @repo, app: "acme")
       assert [{:out, "already bound" <> _}] = lines.()
@@ -479,7 +474,7 @@ defmodule Samen.KmsBindingTest do
     test "the release form prints the eval line" do
       {out, lines} = io()
       assert 1 = Reconcile.command(:bind, [], out, repo: @repo, app: "acme", form: :release)
-      assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "bin/acme eval 'Acme.Release.kms_bind([\"--count\", \"1\"])'"
+      assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "bin/acme eval 'Acme.Release.kms_bind([\"--count\", \"1\", \"--as-of\", \""
     end
 
     test "--set is not accepted" do
@@ -577,6 +572,365 @@ defmodule Samen.KmsBindingTest do
       assert Mix.Tasks.Samen.Doctor.report() |> Enum.all?(&(&1.plane != "kms_store_binding"))
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.InMemory)
       assert binding_row().status =~ "not supported"
+    end
+  end
+
+  # ---- round 2 ------------------------------------------------------------------------------------------------------
+
+  defp lost_live_subject(a) do
+    s = subj()
+    {:ok, _} = write(s)
+    File.rm!(dek(a, s))
+    s
+  end
+
+  defp accept!(count, opts \\ []), do: Reconcile.accept_lost_keys!(@repo, count, Reconcile.report(@repo).lost_digest, opts)
+
+  describe "a deployment that is not bound yet records a lost key, then binds" do
+    setup %{a: a} do
+      {_present, _} = unbound_with_rows(a)
+      lost = lost_live_subject(a)
+      @repo.query!("DELETE FROM kms_store_binding")
+      {:ok, lost: lost}
+    end
+
+    test "the report lists the lost subject, and says the store holds a key of this database", %{lost: lost} do
+      report = Reconcile.report(@repo)
+      assert report.binding == {:unbound, :rows}
+      assert report.lost == [lost]
+      assert report.store_proof == :present
+    end
+
+    test "accept works, the erasure completes as key_lost, and the bind then works", %{lost: lost} do
+      assert {:error, {:subjects_missing, 1}} = bind!(2)
+      assert {:ok, %{count: 1, subjects: [^lost]}} = accept!(1)
+      assert {:ok, %{report: %{outcome: "key_lost"}}} = Erasure.shred(lost)
+      # recorded lost is not live: the bind counts the one subject whose key is present
+      assert {:ok, %{bound: :now, subjects: 1}} = bind!(1)
+      assert binding_rows() == [[store_id()]]
+    end
+
+    test "the bind refusal points at the order", %{lost: lost} do
+      {out, lines} = io()
+      assert 1 = Reconcile.command(:bind, bind_args(2), out, repo: @repo, app: "acme")
+      text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+      assert text =~ "kms.report"
+      assert text =~ "kms.accept_lost_keys"
+      assert lost
+    end
+
+    test "the table missing: accept works as it did before the migration", %{lost: lost} do
+      @repo.query!("DROP TABLE kms_store_binding")
+      assert Reconcile.report(@repo).binding == :no_table
+      assert {:ok, %{count: 1, subjects: [^lost]}} = accept!(1)
+    end
+
+    test "a store of another database (no live subject's key present): the writer refuses, naming the extra consent, and writes nothing", %{b: b} do
+      use_store(b)
+      report = Reconcile.report(@repo)
+      assert report.store_proof == :none
+      before = @repo.all(from(v in VaultRow, order_by: v.token, select: {v.token, v.state}))
+
+      assert {:error, :store_holds_no_key} = accept!(length(report.lost))
+      assert @repo.all(from(v in VaultRow, order_by: v.token, select: {v.token, v.state})) == before
+
+      assert {:ok, %{count: n}} = accept!(length(report.lost), store_holds_no_key: true)
+      assert n == length(report.lost)
+    end
+
+    test "reshred has no total-loss form: it refuses on a store that holds no key of this database", %{b: b} do
+      use_store(b)
+      report = Reconcile.report(@repo)
+      assert {:error, :store_holds_no_key} = Reconcile.reshred!(@repo, 0, report.reshred_digest, store_holds_no_key: true)
+    end
+
+    test "the report says so in words before any list, and shows the line with the extra consent", %{b: b} do
+      use_store(b)
+      {out, lines} = io()
+      assert 0 = Reconcile.command(:report, [], out, repo: @repo, app: "acme")
+      [first_lines | _] = [lines.() |> Enum.map_join("\n", &elem(&1, 1))]
+      {words, _} = :binary.match(first_lines, "holds no key of this database")
+      {list, _} = :binary.match(first_lines, "subjects whose key is missing while their data is live")
+      assert words < list
+      assert first_lines =~ "--store-holds-no-key"
+
+      {out2, lines2} = io()
+      assert 1 = Reconcile.command(:accept_lost_keys, ["--count", "1", "--set", "000000000000"], out2, repo: @repo, app: "acme")
+      assert lines2.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "--store-holds-no-key"
+    end
+
+    test "the extra consent is a flag of the command, and the release form prints it too", %{b: b} do
+      use_store(b)
+      report = Reconcile.report(@repo)
+      n = length(report.lost)
+      {out, lines} = io()
+      assert 1 = Reconcile.command(:accept_lost_keys, ["--count", "#{n}", "--set", report.lost_digest], out, repo: @repo, app: "acme", form: :release)
+      assert lines.() |> Enum.map_join("\n", &elem(&1, 1)) =~ "--store-holds-no-key"
+      {out2, _} = io()
+      assert 0 = Reconcile.command(:accept_lost_keys, ["--count", "#{n}", "--set", report.lost_digest, "--store-holds-no-key"], out2, repo: @repo, app: "acme")
+    end
+
+    test "a mismatch still refuses (the database is bound to the other store)", %{b: b} do
+      use_store(b)
+      {:ok, _} = capture_log(fn -> :ok end) && {:ok, :unused}
+      use_store(b)
+      @repo.query!("INSERT INTO kms_store_binding (id, store_id, bound_at) VALUES (1, 'ab' || repeat('0', 62), now() AT TIME ZONE 'utc')")
+      assert {:error, {:store_not_healthy, :store_mismatch}} = accept!(0)
+    end
+  end
+
+  describe "every key creation asks the binding" do
+    setup %{a: a, b: b} do
+      {:ok, _} = write(subj())
+      use_store(b)
+      {:ok, a: a, b: b}
+    end
+
+    test "the blind-index key: a mismatch refuses and creates nothing", %{b: b} do
+      assert {:error, :key_store_mismatch} = capture_log(fn -> send(self(), {:r, Samen.Auth.BlindIndex.ensure_bidx_key(&Mix.env/0, resources: [], domains: [])}) end) && receive(do: ({:r, r} -> r))
+      refute File.exists?(dek(b, "sys:bidx"))
+    end
+
+    test "the fleet subject key: a mismatch refuses and creates nothing", %{b: b} do
+      assert {:error, :key_store_mismatch} = Samen.Fleet.SubjectKey.fetch("flt-app-1")
+      refute File.exists?(dek(b, "flt:subject:flt-app-1"))
+    end
+
+    test "the fleet credential wrap: a mismatch refuses and creates nothing", %{b: b} do
+      assert {:error, :key_store_mismatch} = Samen.Fleet.Registry.register_app(SamenCore.Support.FleetFixture, %{slug: "mm-#{System.unique_integer([:positive])}", display_name: "x"}, Samen.Fleet.AdminActor.new("a"))
+      assert Path.wildcard(Path.join([b, "subjects", "flt:credential:*"])) == []
+    end
+
+    test "control: the store the database is bound to makes each of them", %{a: a} do
+      use_store(a)
+      assert :ok = Samen.Auth.BlindIndex.ensure_bidx_key(&Mix.env/0, resources: [], domains: [])
+      assert {:ok, _} = Samen.Fleet.SubjectKey.fetch("flt-app-2")
+    end
+
+    test "no source outside the guarded modules calls generate_subject_key" do
+      allowed = ~w(vault.ex auth/blind_index.ex fleet/subject_key.ex fleet/registry.ex kms/file_backed.ex kms/in_memory.ex kms/aws_kms_dynamo.ex kms.ex)
+
+      offenders =
+        for path <- Path.wildcard(Path.expand("../lib/**/*.ex", __DIR__)),
+            rel = Path.relative_to(path, Path.expand("../lib/samen", __DIR__)),
+            rel not in allowed,
+            File.read!(path) =~ ~r/\.generate_subject_key\(/,
+            do: rel
+
+      assert offenders == []
+
+      for rel <- ~w(vault.ex auth/blind_index.ex fleet/subject_key.ex fleet/registry.ex) do
+        assert File.read!(Path.expand("../lib/samen/" <> rel, __DIR__)) =~ ~r/Binding\.guard_(key_creation|configured)/, rel
+      end
+    end
+
+    test "a write under an :active key refuses when the boot-time state is a mismatch", %{a: a, b: b} do
+      # the subject's key file is in both stores (the second copy is a stand-in: only its presence is looked at)
+      s = subj()
+      use_store(a)
+      {:ok, _} = write(s)
+      File.cp!(dek(a, s), dek(b, s))
+      use_store(b)
+      Binding.refresh(@repo)
+      assert {:ok, {:mismatch, _}} = Binding.read(@repo)
+      assert {:error, :key_store_mismatch} = capture_log(fn -> send(self(), {:r, write(s)}) end) && receive(do: ({:r, r} -> r))
+    end
+  end
+
+  describe "a first write that loses a race" do
+    test "the loser is refused and makes no key file", %{a: a} do
+      Application.put_env(:samen_core, :kms_binding_before_write, fn repo ->
+        repo.query!("INSERT INTO kms_store_binding (id, store_id, bound_at) VALUES (1, 'cd' || repeat('0', 62), now() AT TIME ZONE 'utc')")
+      end)
+
+      on_exit(fn -> Application.delete_env(:samen_core, :kms_binding_before_write) end)
+      s = subj()
+      capture_log(fn -> assert {:error, :key_store_mismatch} = write(s) end)
+      refute File.exists?(dek(a, s))
+      assert [[id]] = binding_rows()
+      assert String.starts_with?(id, "cd")
+    end
+
+    test "bind/2 that loses the race is refused and changes no row" do
+      seam = fn repo -> repo.query!("INSERT INTO kms_store_binding (id, store_id, bound_at) VALUES (1, 'ef' || repeat('0', 62), now() AT TIME ZONE 'utc')") end
+      assert {:error, {:mismatch, %{database: "ef" <> _, store: store}}} = Binding.bind(@repo, before_write: seam)
+      assert store == store_id()
+      assert [["ef" <> _]] = binding_rows()
+    end
+  end
+
+  describe "kms.bind on a busy or large deployment" do
+    setup %{a: a} do
+      {_s, _} = unbound_with_rows(a)
+      :ok
+    end
+
+    test "the dry run prints the count and the as-of bound, and the command acts on exactly them" do
+      plan = Reconcile.bind_plan(@repo)
+      assert plan.count == 1
+      assert %DateTime{} = plan.as_of
+
+      {out, lines} = io()
+      assert 1 = Reconcile.command(:bind, [], out, repo: @repo, app: "acme")
+      text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+      assert text =~ "--count 1 --as-of #{DateTime.to_iso8601(plan.as_of)}"
+
+      assert {:error, {:count_mismatch, 0}} = Reconcile.bind!(@repo, 1, DateTime.add(plan.as_of, -3600, :second))
+      assert binding_rows() == []
+      assert {:ok, %{bound: :now, subjects: 1}} = Reconcile.bind!(@repo, 1, plan.as_of)
+    end
+
+    test "a subject first written after the bound got its key from the store being bound: it is not checked", %{a: a} do
+      plan = Reconcile.bind_plan(@repo)
+      later = subj()
+      {:ok, _} = write(later)
+      File.rm!(dek(a, later))
+      assert {:ok, %{bound: :now, subjects: 1}} = Reconcile.bind!(@repo, 1, plan.as_of)
+    end
+
+    test "a subject inside the bound whose key is missing refuses" do
+      plan = Reconcile.bind_plan(@repo)
+      {:ok, _} = write(subj())
+      assert {:error, {:count_mismatch, 1}} = Reconcile.bind!(@repo, 2, plan.as_of)
+    end
+
+    defmodule Counting do
+      @moduledoc false
+      @behaviour Samen.Kms
+      defdelegate generate_subject_key(s), to: Samen.Kms.FileBacked
+      defdelegate unwrap(s), to: Samen.Kms.FileBacked
+      defdelegate shred(s), to: Samen.Kms.FileBacked
+      defdelegate key_material_present?(s), to: Samen.Kms.FileBacked
+      defdelegate pseudonym(a, b), to: Samen.Kms.FileBacked
+      defdelegate backups_disabled?(), to: Samen.Kms.FileBacked
+      defdelegate list_active_subjects(), to: Samen.Kms.FileBacked
+      defdelegate store_status(), to: Samen.Kms.FileBacked
+      defdelegate store_id(), to: Samen.Kms.FileBacked
+      def attest(s) do
+        send(Application.fetch_env!(:samen_core, :kms_binding_test_pid), {:attest, s})
+        Samen.Kms.FileBacked.attest(s)
+      end
+    end
+
+    test "the keys are attested outside the transaction and the lock: every attest comes before the lock is taken" do
+      Application.put_env(:samen_core, :kms_binding_test_pid, self())
+      on_exit(fn -> Application.delete_env(:samen_core, :kms_binding_test_pid) end)
+      for _ <- 1..3, do: {:ok, _} = write(subj())
+      plan = Reconcile.bind_plan(@repo, adapter: Counting)
+      test_pid = self()
+
+      assert {:ok, %{bound: :now}} =
+               Reconcile.bind!(@repo, plan.count, plan.as_of, adapter: Counting, page_size: 2, in_lock: fn -> send(test_pid, :lock_taken) end)
+
+      {:messages, messages} = Process.info(self(), :messages)
+      attests = Enum.count(messages, &match?({:attest, _}, &1))
+      lock_at = Enum.find_index(messages, &(&1 == :lock_taken))
+      assert attests >= plan.count
+      assert lock_at == attests
+      assert Enum.at(messages, lock_at - 1) |> elem(0) == :attest
+    end
+
+    test "a subject that leaves the snapshot between the scan and the lock stops the bind, which changes nothing", %{a: a} do
+      plan = Reconcile.bind_plan(@repo)
+      [s] = @repo.all(from(v in VaultRow, where: v.state == "active", distinct: true, select: v.subject_id))
+
+      hook = fn -> @repo.update_all(from(v in VaultRow, where: v.subject_id == ^s), set: [state: "shredded"]) end
+      assert {:error, :snapshot_changed} = Reconcile.bind!(@repo, 1, plan.as_of, after_scan: hook)
+      assert binding_rows() == []
+      assert a
+    end
+
+    defmodule BidxYes do
+      @moduledoc false
+      def indexed_values(_opts), do: :values
+    end
+
+    defmodule BidxNone do
+      @moduledoc false
+      def indexed_values(_opts), do: :none
+    end
+
+    defmodule BidxUnknown do
+      @moduledoc false
+      def indexed_values(_opts), do: :unknown
+    end
+
+    test "no live subject: the store must hold what the database already depends on (sys:bidx)", %{a: a} do
+      @repo.delete_all(VaultRow)
+      plan = Reconcile.bind_plan(@repo)
+      assert plan.count == 0
+
+      assert {:error, {:blind_index_key_missing, "sys:bidx"}} = Reconcile.bind!(@repo, 0, plan.as_of, blind_index: BidxYes)
+      assert {:error, {:blind_index_key_missing, :unknown}} = Reconcile.bind!(@repo, 0, plan.as_of, blind_index: BidxUnknown)
+      assert binding_rows() == []
+
+      # with no value indexed, nothing is depended on; with the key present, it is there
+      assert {:ok, %{bound: :now, subjects: 0}} = Reconcile.bind!(@repo, 0, plan.as_of, blind_index: BidxNone)
+      @repo.query!("DELETE FROM kms_store_binding")
+      {:ok, _} = Samen.Kms.FileBacked.generate_subject_key("sys:bidx")
+      assert {:ok, %{bound: :now}} = Reconcile.bind!(@repo, 0, plan.as_of, blind_index: BidxYes)
+      assert a
+    end
+  end
+
+  defmodule DownRepo do
+    @moduledoc false
+    def query!(_sql, _params \\ []), do: raise(DBConnection.ConnectionError, "the database is down")
+    def exists?(_q), do: raise(DBConnection.ConnectionError, "the database is down")
+    def transaction(_fun), do: raise(DBConnection.ConnectionError, "the database is down")
+  end
+
+  describe "a database error keeps the contracts" do
+    test "state and the key creation guard answer unavailable, they do not raise" do
+      capture_log(fn ->
+        assert {:unknown, :database} = Binding.state(DownRepo)
+        assert {:error, :unavailable} = Binding.guard_key_creation(DownRepo)
+        assert {:error, :unavailable} = Binding.bind(DownRepo)
+      end)
+    end
+
+    test "a vault write whose binding cannot be read returns {:error, :unavailable} and makes no key", %{a: a} do
+      @repo.query!("ALTER TABLE kms_store_binding RENAME COLUMN store_id TO store_id_hidden")
+      s = subj()
+      capture_log(fn -> assert {:error, :unavailable} = write(s) end)
+      refute File.exists?(dek(a, s))
+    end
+
+    test "the start-up check raises Refused for a database it cannot read, as the other boot reads do" do
+      error = assert_raise Binding.Refused, fn -> capture_log(fn -> Binding.boot_check!(DownRepo, env_reader: fn -> :dev end) end) end
+      assert error.message =~ "could not be read"
+    end
+  end
+
+  describe "what a developer is told" do
+    test "a mismatch outside production names the dev key directory and the reset", %{b: b} do
+      {:ok, _} = write(subj())
+      use_store(b)
+      log = capture_log(fn -> Binding.boot_check!(@repo, env_reader: fn -> :dev end) end)
+      assert log =~ "mix ecto.drop"
+      assert log =~ "mix setup"
+      assert log =~ "temporary"
+    end
+
+    test "the table missing says the migration is not applied", %{} do
+      assert Binding.describe(:no_table) =~ "migration"
+    end
+
+    defmodule IdEcho do
+      @moduledoc false
+      def store_id(opts) do
+        send(Application.fetch_env!(:samen_core, :kms_binding_test_pid), {:store_id_opts, opts})
+        {:ok, "echo"}
+      end
+    end
+
+    test "the identity of the store is asked with the environment the caller names", %{} do
+      Application.put_env(:samen_core, :kms_binding_test_pid, self())
+      on_exit(fn -> Application.delete_env(:samen_core, :kms_binding_test_pid) end)
+      reader = fn -> :dev end
+      assert {:unbound, _} = Binding.state(@repo, adapter: IdEcho, env_reader: reader)
+      assert_received {:store_id_opts, opts}
+      assert opts[:env_reader] == reader
     end
   end
 end

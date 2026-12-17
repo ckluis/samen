@@ -665,7 +665,7 @@ defmodule Samen.Web.ReadinessTest do
 
       on_exit(fn ->
         Binding.reset(Repo)
-        Application.delete_env(:samen_core, :kms_binding_reader)
+        Application.put_env(:samen_core, :kms_binding_reader, Samen.Web.TestBindingReader)
         Application.delete_env(:samen_core, :kms_binding_test_state)
       end)
 
@@ -681,10 +681,18 @@ defmodule Samen.Web.ReadinessTest do
     test "not yet read, bound, not yet bound and unsupported: no line (positive controls)", %{oban: oban} do
       assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
 
-      for state <- [{:bound, @db}, {:unbound, :empty}, :unsupported, :no_table] do
+      for state <- [{:bound, @db}, {:unbound, :empty}, :unsupported] do
         binding_state(state)
         assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
       end
+    end
+
+    test "a table that is missing says so in the body, never in the status", %{oban: oban} do
+      binding_state(:no_table)
+      assert {200, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "kms_store: NOT AVAILABLE"
+      assert body =~ "migration"
+      assert {:ok, _} = Readiness.check(repo: Repo, oban: oban)
     end
 
     test "a database with vault rows and no binding says so, never in the status", %{oban: oban} do

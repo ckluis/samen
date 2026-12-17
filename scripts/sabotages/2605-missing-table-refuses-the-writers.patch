@@ -1,0 +1,19 @@
+# SABOTAGE: the writers refuse before the migration is applied
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the table missing: accept works as it did before the migration
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 00a14fb4..b42df809 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -459,7 +459,7 @@ defmodule Samen.Kms.Reconcile do
+   defp bound(%{binding: :unsupported}, _kind, _opts), do: :ok
+   defp bound(%{binding: {:bound, _id}}, _kind, _opts), do: :ok
+ 
+-  defp bound(%{binding: binding, store_proof: proof}, kind, opts) when binding == :no_table or (is_tuple(binding) and elem(binding, 0) == :unbound),
++  defp bound(%{binding: binding, store_proof: proof}, kind, opts) when is_tuple(binding) and elem(binding, 0) == :unbound,
+     do: prove(proof, kind, opts)
+ 
+   defp bound(%{binding: other}, _kind, _opts), do: {:error, {:store_not_bound, other}}

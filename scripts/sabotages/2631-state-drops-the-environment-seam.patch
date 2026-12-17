@@ -1,0 +1,19 @@
+# SABOTAGE: the binding read ignores the environment the caller names
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the identity of the store is asked with the environment the caller names
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index f7b7e82b..12a3a61d 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Kms.Binding do
+   defp inspect_binding(repo, opts) do
+     adapter = Keyword.get(opts, :adapter, Kms.adapter())
+ 
+-    case Kms.store_id(adapter, Keyword.take(opts, [:create?, :env_reader])) do
++    case Kms.store_id(adapter, Keyword.take(opts, [:create?])) do
+       {:error, :not_supported} -> {:unsupported, nil}
+       {:error, reason} -> {{:unknown, reason}, nil}
+       {:ok, store_id} -> {compare(repo, store_id, opts), store_id}

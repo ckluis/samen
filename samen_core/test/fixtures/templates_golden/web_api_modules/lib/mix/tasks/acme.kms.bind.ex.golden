@@ -4,12 +4,16 @@ defmodule Mix.Tasks.Acme.Kms.Bind do
   Record which key store this database belongs to. Run it on the server, not from the web, once, on a deployment that
   was running before the binding existed (a new database binds itself when its first key is made).
 
-      mix acme.kms.bind --count N
+      mix acme.kms.bind
+      mix acme.kms.bind --count N --as-of BOUND
 
-  N is the number of subjects whose vault rows are live; run the command without `--count` to see it. It binds only when
-  the key store is healthy and the key of EVERY live subject is present in it, and refuses (exit 1, nothing changed) otherwise,
-  printing how many keys are missing and pointing at `mix acme.kms.report`. A database that is bound to another key
-  store is never re-bound. In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
+  Without arguments it is the dry run: it prints the number of subjects with live vault rows (N), the as-of bound (the latest
+  time any of them was first written) and the exact line, and changes nothing. With the count and the bound it binds, only
+  when the key store is healthy and the key of EVERY live subject first written at or before the bound is present in it; a
+  subject first written later got its key from the store that is being bound. Otherwise it exits 1, changes nothing, prints
+  how many keys are missing and names the order: `mix acme.kms.report`, `kms.accept_lost_keys` for keys that are lost for
+  good, then this command. A database that is bound to another key store is never re-bound. In production run it from the
+  app's checkout with the production environment (`MIX_ENV=prod`).
   """
   use Mix.Task
 
