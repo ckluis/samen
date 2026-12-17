@@ -49,6 +49,8 @@ defmodule Samen.Fleet.Resolution.ResolveTest do
 
   describe "resolve_via_org_scan/5 — the reference product-side seam" do
     setup do
+      # the fleet subject key is made through the key creation guard, which reads the database's binding to its key store
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
       {:ok, handle} = Handle.compute(@app_id, "org-alpha", version: 1)
       {:ok, other_handle} = Handle.compute(@app_id, "org-beta", version: 1)
       %{handle: handle, other_handle: other_handle}
@@ -118,6 +120,8 @@ defmodule Samen.Fleet.Resolution.ResolveTest do
 
   describe "Phase-6 EDGE-LOW L1 — the seam-trust boundary, on the record" do
     setup do
+      # the fleet subject key is made through the key creation guard, which reads the database's binding to its key store
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
       {:ok, handle} = Handle.compute(@app_id, "org-alpha", version: 1)
       {:ok, other_handle} = Handle.compute(@app_id, "org-beta", version: 1)
       on_exit(fn -> Application.delete_env(@test_host, :fleet_name_resolver) end)
