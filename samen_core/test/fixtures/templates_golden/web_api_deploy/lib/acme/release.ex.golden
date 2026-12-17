@@ -17,6 +17,16 @@ defmodule Acme.Release do
       bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
       bin/acme eval 'Acme.Release.account_create(["ada@example.com", "--org", "Acme"])'
 
+  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`) are the release form of
+  `mix acme.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred` and `.kms.bind`: each takes the arguments of its mix task and
+  runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
+  that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
+  key is missing, with the count, the digest and the exact line to run:
+
+      bin/acme eval 'Acme.Release.kms_report([])'
+      bin/acme eval 'Acme.Release.kms_accept_lost_keys(["--count", "1", "--set", "0123456789ab"])'
+      bin/acme eval 'Acme.Release.kms_reshred(["--count", "1", "--set", "0123456789ab"])'
+
   A generated password is printed once to standard output. With `--password-stdin` the password is the first line of
   standard input. A command that refuses (a bad address, a weak password, an address that has an account) ends the
   process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_KEY_DIR` unset or unusable)
@@ -25,6 +35,7 @@ defmodule Acme.Release do
   @app :acme
   # messages that name a next step name the release form (`bin/acme eval ...`), not a mix task
   @opts [form: :release]
+  @kms_opts [repo: Acme.Repo, app: "acme", form: :release, release: "Acme.Release"]
 
   def migrate do
     load_app()
@@ -50,19 +61,35 @@ defmodule Acme.Release do
     server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
   end
 
-  @doc """
-  Release form of `mix acme.kms.bind`: binds this database to its key store (`--count <live subjects>`).
+  @doc "Release form of `mix acme.kms.report` (read-only)."
+  def kms_report(args) when is_list(args), do: kms_command(:report, args)
 
-      bin/acme eval 'Acme.Release.kms_bind(["--count", "12"])'
+  @doc "Release form of `mix acme.kms.accept_lost_keys --count N --set DIGEST [--store-holds-no-key]`."
+  def kms_accept_lost_keys(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
+
+  @doc "Release form of `mix acme.kms.reshred --count N --set DIGEST`."
+  def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
+
+  @doc """
+  Release form of `mix acme.kms.bind`: without arguments the dry run (the number of live subjects and the as-of bound
+  it prints with the exact line), with `--count N --as-of BOUND` it binds this database to its key store.
+
+      bin/acme eval 'Acme.Release.kms_bind([])'
+      bin/acme eval 'Acme.Release.kms_bind(["--count", "12", "--as-of", "2026-01-15T09:30:00.000000Z"])'
   """
-  def kms_bind(args) when is_list(args) do
+  def kms_bind(args) when is_list(args), do: kms_command(:bind, args)
+
+  # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
+  # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps. A key directory that
+  # belongs to another database is reported by the command itself (`binding: :report`), as the mix tasks do.
+  defp kms_command(task, args) do
     load_app()
 
     Samen.Identity.AccountBoot.run_command!(
       @app,
       Acme.Repo,
-      fn -> Samen.Kms.Reconcile.command(:bind, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme", form: :release) end,
-      @opts ++ [binding: :report]
+      fn -> Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts) end,
+      binding: :report
     )
   end
 

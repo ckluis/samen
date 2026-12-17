@@ -40,7 +40,7 @@ defmodule Samen.Identity.AccountBoot do
   end
 
   @doc """
-  Run one account command from a packaged release: `command` is a zero-arity function returning the command's exit
+  Run one server command (an account command or a key store command) from a packaged release: `command` is a zero-arity function returning the command's exit
   code. Only a one-off `bin/<app> eval` runs it (`RELEASE_COMMAND` is `eval`, `opts[:one_off?]` is the test seam): it
   calls `start!/3`, runs the command, and ends the VM with the exit code (`opts[:halt]`, default `&System.halt/1`) when
   that is not 0.

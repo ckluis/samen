@@ -1,0 +1,20 @@
+# SABOTAGE: The generated mix kms.reshred task runs the accept_lost_keys command: the mix form and the 
+#   release form would differ.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs
+# MUST_FAIL: the mix tasks call the same Reconcile.command with the same task (one implementation behind both)
+diff --git a/samen_core/priv/templates/kms_reshred_task_ex.eex b/samen_core/priv/templates/kms_reshred_task_ex.eex
+index 6b298d3..85c6dd2 100644
+--- a/samen_core/priv/templates/kms_reshred_task_ex.eex
++++ b/samen_core/priv/templates/kms_reshred_task_ex.eex
+@@ -21,7 +21,7 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.Reshred do
+     Mix.Task.run("app.config")
+     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo, binding: :report)
+ 
+-    case Samen.Kms.Reconcile.command(:reshred, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
++    case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
+       0 -> :ok
+       code -> exit({:shutdown, code})
+     end

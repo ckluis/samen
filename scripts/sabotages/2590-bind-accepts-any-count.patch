@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: binds when the store is healthy and every live subject's key is present, on the exact count
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index dfbd557f..9d4e1ee4 100644
+index dfbd557f..9d4e1ee4
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -277,7 +277,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -319,7 +319,7 @@
+       missing > 0 ->
+         {:error, {:subjects_missing, missing}}
  
-     cond do
-       missing > 0 -> {:error, {:subjects_missing, missing}}
--      count != total -> {:error, {:count_mismatch, total}}
-+      false -> {:error, {:count_mismatch, total}}
-       true -> write_binding(repo, total, opts)
-     end
-   end
+-      count != total ->
++      false ->
+         {:error, {:count_mismatch, total}}
+ 
+       true ->

@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: the report command prints NOT USABLE and the binding line
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index dfbd557f..c393a6d6 100644
+index dfbd557f..c393a6d6
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -589,7 +589,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -746,7 +746,7 @@
        {:error, cause} -> io.out.("key store: NOT USABLE (#{Kms.describe_store_status(cause)}); nothing is listed as lost")
      end
  
 -    if report.binding != :not_read, do: io.out.("key store binding: " <> Samen.Kms.Binding.describe(report.binding))
 +    if false, do: io.out.("key store binding: " <> Samen.Kms.Binding.describe(report.binding))
-     if match?({:unbound, _}, report.binding), do: io.out.("  to bind it: " <> command_line(:bind, "N", nil, opts) <> " (N is the number of live subjects: run it without --count to see it)")
  
-     section(io, "subjects whose key is missing while their data is live", report.lost)
+     if report.store_proof == :none do
+       io.out.("this key store holds no key of this database: either the key directory is another database's (check SAMEN_KMS_KEY_DIR first) or every key is lost for good")

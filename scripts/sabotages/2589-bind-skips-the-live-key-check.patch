@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: refuses while the key of a live subject is not in the store, naming how many
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index dfbd557f..c4d5981b 100644
+index dfbd557f..c4d5981b
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -276,7 +276,7 @@ defmodule Samen.Kms.Reconcile do
-     {total, missing} = scan_all_live(repo, Keyword.get(opts, :page_size, @page_size))
+@@ -316,7 +316,7 @@
+     {total, missing} = scan_within(repo, as_of, adapter, Keyword.get(opts, :page_size, @page_size))
  
      cond do
--      missing > 0 -> {:error, {:subjects_missing, missing}}
-+      false -> {:error, {:subjects_missing, missing}}
-       count != total -> {:error, {:count_mismatch, total}}
-       true -> write_binding(repo, total, opts)
-     end
+-      missing > 0 ->
++      false ->
+         {:error, {:subjects_missing, missing}}
+ 
+       count != total ->

@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/readiness_test.exs
 # MUST_FAIL: not yet read, bound, not yet bound and unsupported: no line
 diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
-index 3be9e6a3..7a27ae0d 100644
+index 1b5dd8e..561a1a4 100644
 --- a/samen_web/lib/samen/web/readiness.ex
 +++ b/samen_web/lib/samen/web/readiness.ex
 @@ -181,7 +181,7 @@ defmodule Samen.Web.Readiness do
@@ -15,5 +15,5 @@ index 3be9e6a3..7a27ae0d 100644
 -      {:ok, {:unbound, :rows}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
 +      {:ok, {:unbound, _}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
        {:ok, {:mismatch, _ids} = state} -> ["kms_store: " <> Samen.Kms.Binding.describe(state)]
+       {:ok, :no_table} -> ["kms_store: NOT AVAILABLE " <> Samen.Kms.Binding.describe(:no_table)]
        :failed -> ["kms_store: UNKNOWN the binding of the key store could not be read"]
-       _none -> []

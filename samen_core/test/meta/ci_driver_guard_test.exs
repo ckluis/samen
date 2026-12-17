@@ -61,13 +61,24 @@ end
 defmodule Samen.Meta.CiDriverGuardTest.C1Budget do
   use ExUnit.Case, async: true
 
-  # The two slowest cases: ~30 s (C1) and ~20 s (GENDEPS) standalone, and these modules run
-  # concurrently with the rest of the suite, so a loaded machine (load ~20) pushed GENDEPS past
-  # ExUnit's 60 s default. The case's assertions are unchanged; only the wall-clock allowance is.
-  @moduletag timeout: 180_000
-
   test "C1 budget/resume never reports PASS over a deferred, interrupted or unrun step" do
     Samen.Meta.CiDriverGuard.run_case!("C1")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.C1BudgetOrphan do
+  use ExUnit.Case, async: true
+
+  test "C1 budget/resume never reports PASS over a deferred, interrupted or unrun step (the orphaned step of a SIGKILLed driver and a concurrent driver)" do
+    Samen.Meta.CiDriverGuard.run_case!("C1ORPH")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.C1BudgetInterrupts do
+  use ExUnit.Case, async: true
+
+  test "C1 budget/resume never reports PASS over a deferred, interrupted or unrun step (the interrupted and the SIGTERM-swallowing step)" do
+    Samen.Meta.CiDriverGuard.run_case!("C1INT")
   end
 end
 
@@ -76,6 +87,22 @@ defmodule Samen.Meta.CiDriverGuardTest.C2Cache do
 
   test "C2 the cache invalidates on any input change, an untracked file, a definition change" do
     Samen.Meta.CiDriverGuard.run_case!("C2")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.C2CacheMovingInputs do
+  use ExUnit.Case, async: true
+
+  test "C2 the cache invalidates on any input change, an untracked file, a definition change (inputs that move mid-run and the base-keyed step)" do
+    Samen.Meta.CiDriverGuard.run_case!("C2MISC")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.C2CacheDefinitionKey do
+  use ExUnit.Case, async: true
+
+  test "C2 the cache invalidates on any input change, an untracked file, a definition change (the step definition, toolchain and environment)" do
+    Samen.Meta.CiDriverGuard.run_case!("C2DEF")
   end
 end
 
@@ -185,6 +212,22 @@ defmodule Samen.Meta.CiDriverGuardTest.C7LaneAccounting do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.C7LaneAccountingLaneDatabases do
+  use ExUnit.Case, async: true
+
+  test "C7 the N-lane corpus fails unless the patches processed across its lanes equal the selected count (every test database name appends the lane suffix)" do
+    Samen.Meta.CiDriverGuard.run_case!("C7DB")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.C7LaneAccountingLaneTrees do
+  use ExUnit.Case, async: true
+
+  test "C7 the N-lane corpus fails unless the patches processed across its lanes equal the selected count (the lane trees, deps and checkouts)" do
+    Samen.Meta.CiDriverGuard.run_case!("C7B")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.C8Reanchor do
   use ExUnit.Case, async: true
 
@@ -206,6 +249,30 @@ defmodule Samen.Meta.CiDriverGuardTest.SabotageNew do
 
   test "SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was" do
     Samen.Meta.CiDriverGuard.run_case!("SABNEW")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.SabotageNewWholeTree do
+  use ExUnit.Case, async: true
+
+  test "SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (the whole-tree contract and an interrupt)" do
+    Samen.Meta.CiDriverGuard.run_case!("SABNEWTREE")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.SabotageNewRefusalsKeepEdit do
+  use ExUnit.Case, async: true
+
+  test "SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (refusals N8-N13)" do
+    Samen.Meta.CiDriverGuard.run_case!("SABNEWKEPT")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.SabotageNewRefusalsKeepTree do
+  use ExUnit.Case, async: true
+
+  test "SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (refusals N2-N7)" do
+    Samen.Meta.CiDriverGuard.run_case!("SABNEWREFUSE")
   end
 end
 
@@ -277,6 +344,22 @@ defmodule Samen.Meta.CiDriverGuardTest.RechunkKeepsFinished do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.RechunkKeepsFinishedEmptyClass do
+  use ExUnit.Case, async: true
+
+  test "RECHUNK a resume never discards a finished chunk when the learned per-item rate rises (a class never splits into empty sub-classes)" do
+    Samen.Meta.CiDriverGuard.run_case!("RECHUNKEMPTY")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.RechunkKeepsFinishedModulo do
+  use ExUnit.Case, async: true
+
+  test "RECHUNK a resume never discards a finished chunk when the learned per-item rate rises (modulo classes)" do
+    Samen.Meta.CiDriverGuard.run_case!("RECHUNKMOD")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.CostWeightedChunks do
   use ExUnit.Case, async: true
 
@@ -322,13 +405,48 @@ end
 defmodule Samen.Meta.CiDriverGuardTest.GenDepsCache do
   use ExUnit.Case, async: true
 
-  # The two slowest cases: ~30 s (C1) and ~20 s (GENDEPS) standalone, and these modules run
-  # concurrently with the rest of the suite, so a loaded machine (load ~20) pushed GENDEPS past
-  # ExUnit's 60 s default. The case's assertions are unchanged; only the wall-clock allowance is.
-  @moduletag timeout: 180_000
-
   test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry" do
     Samen.Meta.CiDriverGuard.run_case!("GENDEPS")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.GenDepsCacheRaces do
+  use ExUnit.Case, async: true
+
+  test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry (locks, a moved lock and the wiring)" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDEPSRACE")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.GenDepsCacheCorruptMore do
+  use ExUnit.Case, async: true
+
+  test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry (corrupt entries (no COMPLETE, manifest, foreign))" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDEPSCORRUPT2")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.GenDepsCacheCorrupt do
+  use ExUnit.Case, async: true
+
+  test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry (corrupt entries (flip, delete, extra))" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDEPSCORRUPT")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.GenDepsCacheStoreSeed do
+  use ExUnit.Case, async: true
+
+  test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry (store and seed)" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDEPSSTORE")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.GenDepsCacheKeyInputs do
+  use ExUnit.Case, async: true
+
+  test "GENDEPS the gen probes' compiled-dependency cache is keyed, hex-only, and fails closed on a corrupt entry (the key inputs)" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDEPSKEY")
   end
 end
 
@@ -396,11 +514,27 @@ defmodule Samen.Meta.CiDriverGuardTest.GroupKill do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.GroupKillRerun do
+  use ExUnit.Case, async: true
+
+  test "GROUPKILL an interrupted driver stops the whole process group, not just its leader (the flaky rerun)" do
+    Samen.Meta.CiDriverGuard.run_case!("GROUPKILLRERUN")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.KillWait do
   use ExUnit.Case, async: true
 
   test "KILLWAIT after SIGKILL the driver waits until the whole group is gone, and says so loudly when it is not" do
     Samen.Meta.CiDriverGuard.run_case!("KILLWAIT")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.KillWaitLoud do
+  use ExUnit.Case, async: true
+
+  test "KILLWAIT after SIGKILL the driver waits until the whole group is gone, and says so loudly when it is not (a group or leader that outlives SIGKILL)" do
+    Samen.Meta.CiDriverGuard.run_case!("KILLWAITLOUD")
   end
 end
 

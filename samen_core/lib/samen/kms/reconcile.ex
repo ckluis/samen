@@ -2,7 +2,8 @@ defmodule Samen.Kms.Reconcile do
   @moduledoc """
   What an operator does when the key store and the data disagree. Server commands only: a generated app has
   `mix <app>.kms.report`, `mix <app>.kms.accept_lost_keys --count N --set DIGEST` and
-  `mix <app>.kms.reshred --count N --set DIGEST`, started through `Samen.Identity.AccountBoot.start!/3` (the repo and the
+  `mix <app>.kms.reshred --count N --set DIGEST` (on a packaged release, the `<App>.Release` functions `kms_report/1`,
+  `kms_accept_lost_keys/1` and `kms_reshred/1`, called with `bin/<app> eval`), started through `Samen.Identity.AccountBoot.start!/3` (the repo and the
   key store, nothing else). No web page, API route, MCP tool or automation calls this module
   (`Samen.AccountCreateReachTest` scans for it).
 
@@ -501,7 +502,8 @@ defmodule Samen.Kms.Reconcile do
 
   # The body of `mix <app>.kms.report`, `kms.accept_lost_keys` and `kms.reshred`: `task` is `:report`, `:accept_lost_keys`
   # or `:reshred`, `argv` the command's arguments (`--count N --set DIGEST`), `io` the `:out` / `:err` line writers.
-  # `opts[:app]` names the app in the commands the report prints. The repo is the one `Samen.Vault` reads (`:vault_repo`).
+  # `opts[:app]` names the app in the commands the report prints; `opts[:form]` (`:mix`, the default, or `:release`) and
+  # `opts[:release]` (the release module's name) choose the form of those commands. The repo is the one `Samen.Vault` reads (`:vault_repo`).
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
@@ -713,14 +715,22 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
+  # The exact command to run next, in the caller's form: `opts[:form]` is `:mix` (the default: `mix <app>.kms.<task> ...`) or
+  # `:release` (`bin/<app> eval '<Release module>.kms_<task>(["--count", "N", "--set", "DIGEST"])'`, `opts[:release]` naming
+  # the module). `extra` is further flags, each one word or `--flag value` (the as-of bound of `kms.bind`, the extra consent
+  # `--store-holds-no-key`); they print in both forms.
   defp command_line(task, n, digest, opts, extra \\ []) do
     app = Keyword.get(opts, :app, "<app>")
     args = (for {flag, value} <- [count: n, set: digest], value != nil, do: "--#{flag} #{value}") ++ extra
 
-    if opts[:form] == :release do
-      "bin/#{app} eval '#{Macro.camelize(app)}.Release.kms_#{task}([#{args |> Enum.flat_map(&String.split/1) |> Enum.map_join(", ", &inspect/1)}])'"
-    else
-      Enum.join(["mix #{app}.kms.#{task}" | args], " ")
+    case Keyword.get(opts, :form, :mix) do
+      :release ->
+        release = Keyword.get(opts, :release, Macro.camelize(app) <> ".Release")
+        list = args |> Enum.flat_map(&String.split/1) |> Enum.map_join(", ", &inspect/1)
+        "bin/#{app} eval '#{release}.kms_#{task}([#{list}])'"
+
+      _mix ->
+        Enum.join(["mix #{app}.kms.#{task}" | args], " ")
     end
   end
 

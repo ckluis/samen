@@ -8,10 +8,10 @@ diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/re
 index 7391ab4e..d1b49e20
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -326,7 +326,7 @@
+@@ -417,7 +417,7 @@
      run(repo, opts, fn report ->
        with :ok <- healthy(report),
-            :ok <- bound(report),
+            :ok <- bound(report, :reshred, opts),
 -           :ok <- consent(report.reshred, count, set) do
 +           _ <- consent(report.reshred, count, set) do
          shred_all(repo, report)

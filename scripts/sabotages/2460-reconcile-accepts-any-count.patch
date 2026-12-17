@@ -5,12 +5,12 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: a number that is not the computed one changes nothing
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index dfbd557..af74dea 100644
+index b828e4a..47b7e3e 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -179,7 +179,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -206,7 +206,7 @@ defmodule Samen.Kms.Reconcile do
        with :ok <- healthy(report),
-            :ok <- bound(report),
+            :ok <- bound(report, :accept, opts),
             [] <- report.unknown |> unreadable(),
 -           :ok <- consent(report.lost, count, set) do
 +           _ <- consent(report.lost, count, set) do

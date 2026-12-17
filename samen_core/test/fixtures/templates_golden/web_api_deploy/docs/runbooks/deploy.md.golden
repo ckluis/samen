@@ -190,7 +190,15 @@ app's mix tasks, run from the app's checkout with the production environment (th
 nothing, prints the computed number, digest and ids and the exact line, and exits with 1. When it acts, those subjects' vault rows become `key_lost` (kept, never decrypted) with one audit event, and an erasure of such a subject then completes
 with the outcome `key_lost`, never `shredded` (on every later erasure of that subject too, even after new data was written under a new key): a copy of the key may still exist in a backup. `MIX_ENV=prod mix acme.kms.reshred --count 1 --set 0123456789ab` (again, the line the report prints) shreds again the key of an erased
 subject whose key file a restored backup brought back. A key store that is unhealthy, unknown or not there lists nothing as lost and the commands refuse. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log show how
-many subject keys are recorded lost. Only `kms.bind` (below) has a release form.
+many subject keys are recorded lost.
+
+On the packaged release the same three commands are functions of `Acme.Release`, run as a one-off `bin/acme eval` with the production variables set (the key directory included):
+
+    bin/acme eval 'Acme.Release.kms_report([])'
+    bin/acme eval 'Acme.Release.kms_accept_lost_keys(["--count", "3", "--set", "0123456789ab"])'
+    bin/acme eval 'Acme.Release.kms_reshred(["--count", "1", "--set", "0123456789ab"])'
+
+Each takes the arguments of its mix task as a list of strings and exits with the mix task's code; the report prints the line to run in this form (copy the line it prints: the digest above is an example).
 
 ## The database and its key store belong together
 

@@ -5,14 +5,14 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: a database whose vault holds no row is bound by its first key, to the store that made it
 diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
-index dccf72eb..400ee711 100644
+index dccf72eb..400ee711
 --- a/samen_core/lib/samen/kms/binding.ex
 +++ b/samen_core/lib/samen/kms/binding.ex
-@@ -180,7 +180,7 @@ defmodule Samen.Kms.Binding do
+@@ -203,7 +203,7 @@
    def guard_key_creation(repo, opts \\ []) do
      case inspect_binding(repo, Keyword.put_new(opts, :create?, true)) do
        {{:mismatch, _ids}, _id} -> {:error, :key_store_mismatch}
--      {{:unbound, :empty}, store_id} -> bind_first(repo, store_id)
+-      {{:unbound, :empty}, store_id} -> bind_first(repo, store_id, opts)
 +      {{:unbound, :empty}, _store_id} -> :ok
        {{:unknown, _reason}, _id} -> {:error, :unavailable}
        {_bound_or_not_applicable, _id} -> :ok

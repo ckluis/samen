@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/readiness_test.exs
 # MUST_FAIL: a key directory of another database names both identifiers (8 hex digits) and the remedy
 diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
-index 3be9e6a3..47bad709 100644
+index 3be9e6a3..47bad709
 --- a/samen_web/lib/samen/web/readiness.ex
 +++ b/samen_web/lib/samen/web/readiness.ex
-@@ -182,7 +182,6 @@ defmodule Samen.Web.Readiness do
+@@ -182,7 +182,6 @@
    defp binding_lines(repo) do
      case Samen.Kms.Binding.read(repo) do
        {:ok, {:unbound, :rows}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
 -      {:ok, {:mismatch, _ids} = state} -> ["kms_store: " <> Samen.Kms.Binding.describe(state)]
+       {:ok, :no_table} -> ["kms_store: NOT AVAILABLE " <> Samen.Kms.Binding.describe(:no_table)]
        :failed -> ["kms_store: UNKNOWN the binding of the key store could not be read"]
        _none -> []
-     end

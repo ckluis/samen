@@ -25,7 +25,8 @@
 #              R3 (C8) the named test no longer fails under the re-anchored patch · R4 the named test is gone ·
 #              R5 a red baseline · R6 unknown / ambiguous numbers · R7 (C8) a patch outside the corpus
 #
-# Usage: scripts/sabotage_tooling_test.sh [new|reanchor|ledger]    (default: all)    Residue: none (temp dir).
+# Usage: scripts/sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger]    (default: all)
+#   new = new-counts (N1) + new-refusals (N2-N13) + new-tree (N14); each part builds its own fixtures    Residue: none (temp dir).
 set -uo pipefail
 
 # the fixture must never act on the REAL repo (SAMEN_SABOTAGE_ROOT points sabotage_new.sh at one)
@@ -183,8 +184,10 @@ tree_state() { { git -C "$F" status --porcelain; git -C "$F" diff; git -C "$F" d
 no_patch() { [[ -z "$(ls "$F/scripts/sabotages" | grep -v '^1-existing.patch$' | grep -v '^2-limit-eleven.patch$')" ]]; }
 NEWARGS=(limit-eleven --app app1 --test-file test/a_test.exs --must-fail "limit is ten")
 
-run_new() {
-  echo "== new =="
+run_new() { run_new_counts; run_new_refusals; run_new_refusals_b; run_new_tree; }
+
+run_new_counts() {
+  echo "== new: the happy path and its counts =="
   # N1 ─ happy path
   mkfix; sabotage_limit
   sab "$T/n1" new "${NEWARGS[@]}" --description "the limit guard is dropped" -- app1/lib/a.ex
@@ -210,7 +213,10 @@ run_new() {
   eq "$(grep -c 'count:sabotages-->2<' "$F/README.md")" 1 "N1: ... README.md's sabotage count moved 1 -> 2"
   eq "$(grep -c 'count:sabotages-->2<' "$F/docs/guides/cookbook.md")" 1 "N1: ... and the cookbook's"
   eq "$(grep -c 'count:corpus_targets-->2<' "$F/CLAUDE.md")" 1 "N1: ... and CLAUDE.md's corpus target count (not only the sabotage ones)"
+}
 
+run_new_refusals() {
+  echo "== new: refusals leave the tree as it was =="
   # N2 ─ an interpolated MUST_FAIL
   mkfix; sabotage_limit; before="$(tree_state)"; sum="$(sha_of "$F/app1/lib/a.ex")"
   sab "$T/n2" new limit-eleven --app app1 --test-file test/a_test.exs --must-fail 'limit is #{n}' -- app1/lib/a.ex
@@ -271,7 +277,10 @@ run_new() {
   eq "$(tree_state)" "$before" "N7: ... tree as it was"
   sab "$T/n7b" new ok-false --app app1 --test-file test/a_test.exs --must-fail "ok is true" --base nonexistent-ref -- app1/lib/a.ex
   eq "$RC" 1 "N7: an unknown --base is refused, not skipped"
+}
 
+run_new_refusals_b() {
+  echo "== new: refusals (continued) =="
   # N8 ─ a sabotage that flips nothing
   mkfix; sed -i.bak 's/def name, do: "a"/def name, do: "z"/' "$F/app1/lib/a.ex"; rm -f "$F/app1/lib/a.ex.bak"; before="$(tree_state)"
   sab "$T/n8" new name-z --app app1 --test-file test/a_test.exs --must-fail "limit is ten" -- app1/lib/a.ex
@@ -326,7 +335,10 @@ run_new() {
   silent "$T/n13" "does not anchor" "N13: ... and not as a patch that failed to anchor"
   eq "$(tree_state)" "$before" "N13: ... tree as it was"
   no_patch && [[ ! -f "$F/scripts/sabotages/2-limit-eleven.patch" ]] && ok "N13: ... no patch kept" || bad "N13: a patch was kept"
+}
 
+run_new_tree() {
+  echo "== new: the whole-tree contract =="
   # N14 ─ THE CONTRACT (header of scripts/sabotage_new.sh: "otherwise it is deleted and the working tree is left exactly as
   # it was, your sabotage edit included"): the unstaged edit is the user's, the tool moves it aside (checkout-index) to
   # test the patch and puts it back byte-exact on EVERY refusal path, and every refusal says what state the tree is in and
@@ -569,10 +581,14 @@ run_reanchor() {
 
 case "$WHICH" in
   new) run_new ;;
+  new-counts) run_new_counts ;;
+  new-refusals) run_new_refusals ;;
+  new-refusals-b) run_new_refusals_b ;;
+  new-tree) run_new_tree ;;
   reanchor) run_reanchor ;;
   ledger) run_ledger ;;
   all) run_new; run_reanchor; run_ledger ;;
-  *) echo "usage: sabotage_tooling_test.sh [new|reanchor|ledger]" >&2; exit 2 ;;
+  *) echo "usage: sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger]" >&2; exit 2 ;;
 esac
 
 echo ""
