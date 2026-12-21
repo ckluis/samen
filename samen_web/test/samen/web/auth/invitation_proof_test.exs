@@ -1142,6 +1142,24 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {task, holder}
     end
 
+    test "the send's settle holds the account's lock while it records the invitation and revokes the earlier ones; free after" do
+      use_adapter(CapturingAdapter)
+      operator = tenant!()
+      scope = operator_actor_scope(operator)
+      account = account!(operator)
+      key = "#{account.id}:operator-owner"
+      probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 1))", [key]).rows end) end
+      assert {:ok, first, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
+
+      {task, holder} = hold(fn hold -> Invite.create_for_account(Map.put(owner_mods(), :after_settle_lock, hold), scope, account.id, unique_email()) end)
+      assert {:ok, [[false]]} = probe.()
+      send(holder, :go)
+      assert {:ok, second, _} = Task.await(task, 30_000)
+      assert {:ok, [[true]]} = probe.()
+      assert Enum.map(live_statuses(account.id), & &1.id) == [second.id]
+      refute first.id == second.id
+    end
+
     test "a create holds the account's lock from before its check to its commit; free before and after" do
       use_adapter(CapturingAdapter)
       operator = tenant!()
