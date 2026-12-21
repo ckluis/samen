@@ -1,0 +1,24 @@
+# SABOTAGE: the record routes macro accepts a plane other than the tenant plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: mounting the screen on a plane other than the tenant plane is refused when the router compiles
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 5445d927..4e7c5dc4 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -929,12 +929,8 @@ defmodule Samen.Web.Router do
+     resource = opts |> Keyword.fetch!(:resource) |> Macro.expand(__CALLER__)
+ 
+     case opts |> Keyword.get(:plane, :tenant) |> Macro.expand(__CALLER__) do
+-      :tenant ->
++      _other ->
+         :ok
+-
+-      other ->
+-        raise ArgumentError,
+-              "samen_records_routes/3 mounts the record screen on the tenant plane only; got `plane: #{Macro.to_string(other)}`"
+     end
+ 
+     path = Keyword.get(opts, :path, "/records")
