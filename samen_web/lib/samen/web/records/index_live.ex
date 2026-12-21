@@ -130,12 +130,13 @@ defmodule Samen.Web.Records.IndexLive do
   end
 
   def handle_event(event, %{"id" => id}, %{assigns: %{can_write: true}} = socket) when event in ["archive_record", "restore_record"] do
-    %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
+    %{samen_mount: mount, acting_scope: scope} = socket.assigns
     which = if event == "archive_record", do: :archive, else: :restore
 
     case Records.set_archived(mount, scope, which, id) do
+      # The same list again for the same filter, page and archived toggle (`list_retry` re-reads the current state).
       :ok ->
-        {:noreply, socket |> assign(form_errors: [], notice: nil) |> load(org_id)}
+        Samen.Web.ListLive.handle_list_event("list_retry", %{}, assign(socket, form_errors: [], notice: nil))
 
       {:error, kind} ->
         what = if which == :archive, do: "archive that record", else: "restore that record"
@@ -248,5 +249,9 @@ defmodule Samen.Web.Records.IndexLive do
     """
   end
 
-  defp post_path(%{samen_mount: mount}), do: Samen.Web.Mount.label(mount, :records_path, "/records")
+  # The POST target names the organisation the page shows; the gate re-validates it against the person's own on arrival.
+  defp post_path(%{samen_mount: mount, org_id: org_id}) do
+    path = Samen.Web.Mount.label(mount, :records_path, "/records")
+    if is_binary(org_id), do: "#{path}?org=#{URI.encode_www_form(org_id)}", else: path
+  end
 end

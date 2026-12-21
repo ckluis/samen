@@ -73,6 +73,24 @@ defmodule Samen.WebTest.SecurityRouter do
     plug(:fetch_session)
   end
 
+  # The record screen rides the CSRF-protected pipeline a generated host's `:browser` carries (the others here do not).
+  pipeline :browser_csrf do
+    plug(:accepts, ["html"])
+    plug(:fetch_session)
+    plug(:protect_from_forgery)
+  end
+
+  scope "/" do
+    pipe_through(:browser_csrf)
+
+    # ADR-056 - the generic record screen over the Docs `Note` (a scalar vault field, archivable, member-gated writes).
+    samen_records_routes(:records, Samen.WebTest.Docs,
+      resource: Samen.WebTest.Docs.Note,
+      repo: Samen.WebTest.Repo,
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+  end
+
   scope "/" do
     pipe_through(:browser)
 
