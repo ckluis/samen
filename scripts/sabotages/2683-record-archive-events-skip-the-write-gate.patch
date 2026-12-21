@@ -1,0 +1,19 @@
+# SABOTAGE: the record archive and restore events run for a person the page offers no controls
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a viewer's create, archive and restore events change no row; a member's identical events change them
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index d7743ffe..49a19b08 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Web.Records.IndexLive do
+     end
+   end
+ 
+-  def handle_event(event, %{"id" => id}, %{assigns: %{can_write: true}} = socket) when event in ["archive_record", "restore_record"] do
++  def handle_event(event, %{"id" => id}, socket) when event in ["archive_record", "restore_record"] do
+     %{samen_mount: mount, acting_scope: scope} = socket.assigns
+     which = if event == "archive_record", do: :archive, else: :restore
+ 
