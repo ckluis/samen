@@ -42,7 +42,12 @@ defmodule Samen.Policy.OperatorAccountTarget do
   # `{:ok, true}` only for an account filed under the operator with no active member. A read that fails is the error
   # itself (the write is refused, and the failure is not turned into an answer).
   defp verify(org_mod, membership_mod, operator_org, target) do
-    with {:ok, orgs} <- read(org_mod, Ash.Query.filter(org_mod, id == ^target)) do
+    with {:ok, orgs} <-
+           org_mod
+           |> Ash.Query.filter(id == ^target)
+           |> Ash.Query.ensure_selected([:id, :org_id])
+           |> Ash.Query.limit(1)
+           |> Ash.read(authorize?: false) do
       case orgs do
         [%{org_id: filed}] when not is_nil(filed) ->
           if to_string(filed) == operator_org, do: no_members(membership_mod, target), else: {:ok, false}
@@ -54,13 +59,13 @@ defmodule Samen.Policy.OperatorAccountTarget do
   end
 
   defp no_members(membership_mod, org_id) do
-    with {:ok, active} <- read(membership_mod, Ash.Query.filter(membership_mod, org_id == ^org_id and status == "active")) do
+    with {:ok, active} <-
+           membership_mod
+           |> Ash.Query.filter(org_id == ^org_id and status == "active")
+           |> Ash.Query.ensure_selected([:id])
+           |> Ash.Query.limit(1)
+           |> Ash.read(authorize?: false) do
       {:ok, active == []}
     end
-  end
-
-  # authz-scope: a bare existence probe of the one account the check is about, keyed on its id (<=1 row)
-  defp read(_resource, query) do
-    query |> Ash.Query.ensure_selected([:id, :org_id]) |> Ash.Query.limit(1) |> Ash.read(authorize?: false)
   end
 end
