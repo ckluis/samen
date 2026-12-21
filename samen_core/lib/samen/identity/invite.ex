@@ -94,6 +94,9 @@ defmodule Samen.Identity.Invite do
   # Create — invite-by-email with role selection.
   # ---------------------------------------------------------------------------
 
+  # The one advisory lock of an account's owner invitations (taken before the address lock, in every transaction).
+  @account_lock "operator-owner"
+
   @live ["pending", "sending"]
   @resendable ["pending", "sending", "send_failed"]
 
@@ -130,21 +133,26 @@ defmodule Samen.Identity.Invite do
 
   @doc """
   The operator's owner invitation: invite `email` as the OWNER of the account `org_id`, which the operator's organisation
-  opened and nobody has joined yet. `scope` is the OPERATOR person's scope (its `actor.id` is the inviter of record, the
+  opened and nobody has joined. `scope` is the OPERATOR person's scope (its `actor.id` is the inviter of record, the
   `actor_id` of the audit rows; its `actor.org_id` is the operator's organisation). The role is owner by operator
   authority: the `:create_for_account` action sets it and refuses the write unless the console vouched for the operator
   write role (`context.samen_operator_write`, set here: the caller has checked `Samen.Web.Operator.Authz.write_role?/1`)
-  and `Samen.Policy.OperatorAccountTarget` holds (the account is filed under the operator and has no active member). The
-  rank ceiling of `create/3` is not applied, because no actor out-ranks an owner.
+  and `Samen.Policy.OperatorAccountTarget` holds (the account is filed under the operator and has no membership of any
+  status). The rank ceiling of `create/3` is not applied, because no actor out-ranks an owner.
+
+  An account has ONE live owner invitation. The create takes the account's advisory lock (before the address lock, in
+  the create and in the settle), so two owner invitations of one account run one after the other; when the send is
+  answered, every earlier live invitation of the account (`pending`, `sending` or `send_failed`, whatever its address) is
+  revoked and audited, so an account whose send failed, or whose owner mistyped the address, is invited again with this
+  same function.
 
   Everything after the row is the merged flow: the address proof at accept, `pending` only after an answered send, the
-  `invite_sent` audit row in the transaction that settles it (its detail names the account), the one-lock-per-address
-  check, `{:error, :mail_declared_none}` where no mail is sent. `mods` carries `:org` (the Org resource) next to the
-  invitation mods. Returns as `create/3`.
+  `invite_sent` audit row in the transaction that settles it (its detail names the account),
+  `{:error, :mail_declared_none}` where no mail is sent. Returns as `create/3`.
   """
-  @spec create_for_account(%{required(:org) => module(), optional(atom()) => term()}, Samen.Scope.t() | map(), String.t(), String.t()) ::
+  @spec create_for_account(map(), Samen.Scope.t() | map(), String.t(), String.t()) ::
           {:ok, term(), String.t()} | {:error, create_error()}
-  def create_for_account(%{org: _} = mods, scope, org_id, email) when is_binary(org_id) and is_binary(email) do
+  def create_for_account(%{} = mods, scope, org_id, email) when is_binary(org_id) and is_binary(email) do
     if MailDeclaredNone.declared?() do
       {:error, :mail_declared_none}
     else
@@ -153,11 +161,10 @@ defmodule Samen.Identity.Invite do
       account_scope = account_scope(scope, org_id)
 
       issue(mods, account_scope, email, :owner,
-        supersede?: false,
+        supersede?: true,
         org_id: org_id,
         operator_org_id: scope_org_id(scope),
         action: :create_for_account,
-        account_mods: %{org: mods.org, membership: mods.membership},
         audit_detail: "operator account=#{org_id} role=owner"
       )
     end
@@ -174,11 +181,9 @@ defmodule Samen.Identity.Invite do
         Ash.Changeset.for_create(resource, :create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
 
       :create_for_account ->
-        mods = Keyword.fetch!(opts, :account_mods)
-
         Ash.Changeset.for_create(resource, :create_for_account, %{org_id: org_id, email: [email]},
           scope: scope,
-          context: %{samen_operator_write: true, samen_account_mods: mods, samen_operator_org_id: Keyword.fetch!(opts, :operator_org_id)}
+          context: %{samen_operator_write: true, samen_operator_org_id: Keyword.fetch!(opts, :operator_org_id)}
         )
     end
   end
@@ -232,6 +237,7 @@ defmodule Samen.Identity.Invite do
 
     mods.repo.transaction(fn ->
       # Two creates for one address in one organisation run one after the other: the second sees the first's row.
+      if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
       lock_invite(mods, org_id, bidx)
       run_hook(mods, :after_invite_lock)
 
@@ -353,11 +359,12 @@ defmodule Samen.Identity.Invite do
     result =
       try do
         mods.repo.transaction(fn ->
+          if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
           lock_invite(mods, org_id, bidx)
           run_hook(mods, :after_settle_lock)
 
           with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
-               :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
+               :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, supersede_key(opts, bidx), invitation.id, now), else: :ok),
                {:ok, _audit} <-
                  Audit.auth_event(mods.repo,
                    event: "invite_sent",
@@ -439,10 +446,19 @@ defmodule Samen.Identity.Invite do
     end
   end
 
-  defp supersede(mods, scope, org_id, bidx, new_id, now) do
+  # The invitations a new one replaces: those of the same address, or (the operator's owner invitation) every live
+  # invitation of the account.
+  defp supersede_key(opts, bidx), do: if(Keyword.get(opts, :action) == :create_for_account, do: :account, else: bidx)
+
+  defp supersede(mods, scope, org_id, key, new_id, now) do
     older =
       mods.invitation
-      |> Ash.Query.filter(org_id == ^org_id and email_bidx == ^bidx and status in ^@resendable and id != ^new_id)
+      |> then(fn query ->
+        case key do
+          :account -> Ash.Query.filter(query, org_id == ^org_id and status in ^@resendable and id != ^new_id)
+          bidx -> Ash.Query.filter(query, org_id == ^org_id and email_bidx == ^bidx and status in ^@resendable and id != ^new_id)
+        end
+      end)
       |> Ash.Query.sort(id: :asc)
       |> Ash.Query.ensure_selected([:id, :status])
       # authz-scope: the inviter's own organisation (the create policy has passed), keyed on the address blind index
