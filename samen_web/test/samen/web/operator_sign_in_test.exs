@@ -865,6 +865,21 @@ defmodule Samen.Web.OperatorSignInTest do
       assert {:ok, _} = open.(%{samen_operator_write: true, samen_operator_id: actor.id})
     end
 
+    test "RED: a second owner invitation to an address already invited to the account is refused, and writes no second row; a non-binary organisation or address is no call at all" do
+      operator = operator!()
+      mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
+      {:ok, account, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, credential_id(operator.email), %{"name" => "Twice Co"})
+      scope = %Samen.Scope{actor: %{id: credential_id(operator.email), org_id: @org_id, role: :member, kind: :tenant, plane: :tenant, verified?: true}}
+      address = email()
+
+      assert {:ok, _, _} = Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, address)
+      assert {:error, :already_invited} = Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, address)
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^account.id) |> Ash.count!(authorize?: false) == 1
+
+      assert_raise FunctionClauseError, fn -> Samen.Identity.Invite.create_for_account(invite_mods(), scope, nil, address) end
+      assert_raise FunctionClauseError, fn -> Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, nil) end
+    end
+
     test "the owner invitation counts against the operator's own limit and the account's limit, and a refused send writes no row" do
       operator = operator!()
       mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
