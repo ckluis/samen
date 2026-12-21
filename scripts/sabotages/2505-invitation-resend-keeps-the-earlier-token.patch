@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
 # MUST_FAIL: a resend revokes every earlier live token of the address and mints one new; the old token is refused
 diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
-index a4482412..23aa2c79 100644
+index 5cdc0c4..13dbff9 100644
 --- a/samen_core/lib/samen/identity/invite.ex
 +++ b/samen_core/lib/samen/identity/invite.ex
-@@ -301,7 +301,7 @@ defmodule Samen.Identity.Invite do
+@@ -357,7 +357,7 @@ defmodule Samen.Identity.Invite do
            run_hook(mods, :after_settle_lock)
  
            with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
 -               :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
 +               :ok <- :ok,
                 {:ok, _audit} <-
-                  Audit.auth_event(mods.repo, event: "invite_sent", subject_id: invitation.id, actor_id: actor_id(scope)) do
-             :ok
+                  Audit.auth_event(mods.repo,
+                    event: "invite_sent",

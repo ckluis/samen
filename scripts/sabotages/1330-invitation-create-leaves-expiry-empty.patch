@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/identity_authz_test.exs
 # MUST_FAIL: a direct create (not through Invite.create) always carries the 14-day expiry
 diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
-index c07f7b35..aa68ac60 100644
+index ba787c2..890264e 100644
 --- a/samen_core/lib/samen/scopes/identity/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
-@@ -839,14 +839,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
+@@ -993,14 +993,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
              accept([:org_id, :role, :email])
              change(set_attribute(:status, "pending"))
  
@@ -22,4 +22,4 @@ index c07f7b35..aa68ac60 100644
 -            end)
            end
  
-           # No actor-writable generic update. The default `update: :*` accepted
+           # The operator's owner invitation: the same row as `:create` (status, expiry), filed in the invited account,
