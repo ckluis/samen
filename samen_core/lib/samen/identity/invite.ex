@@ -142,7 +142,7 @@ defmodule Samen.Identity.Invite do
   check, `{:error, :mail_declared_none}` where no mail is sent. `mods` carries `:org` (the Org resource) next to the
   invitation mods. Returns as `create/3`.
   """
-  @spec create_for_account(mods(), Samen.Scope.t() | map(), String.t(), String.t()) ::
+  @spec create_for_account(%{required(:org) => module(), optional(atom()) => term()}, Samen.Scope.t() | map(), String.t(), String.t()) ::
           {:ok, term(), String.t()} | {:error, create_error()}
   def create_for_account(%{org: _} = mods, scope, org_id, email) when is_binary(org_id) and is_binary(email) do
     if MailDeclaredNone.declared?() do
