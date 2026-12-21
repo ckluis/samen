@@ -397,6 +397,19 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert Enum.map(page.items, & &1.name) == ["own-loose"]
   end
 
+  test "the page resolves the vault field on the acting plane for a resource that carries no resolution preparation" do
+    %{org_id: org_id} = context()
+    seed_note!(org_id, %{name: "needs-resolution", secret: @secret}, Loose)
+    scope = Samen.Web.TenantActor.system_scope(mount(Loose), org_id)
+
+    page = Samen.Web.Records.page(mount(Loose), scope, %Samen.Web.ListState{sort: {:inserted_at, :desc}})
+    assert [%{secret: @secret}] = page.items
+
+    op = %{mount(Loose) | plane: Samen.Web.Plane.operator("op-1", org_id, nil)}
+    [masked] = Samen.Web.Records.page(op, Samen.Web.Plane.scope(op.plane, org_id), %Samen.Web.ListState{sort: {:inserted_at, :desc}}).items
+    assert_plane_masked!(masked.secret, @secret)
+  end
+
   test "on that resource the id of another organisation's row is not found for archive and for restore; the row is unchanged" do
     %{org_id: org_id, stranger: stranger} = context()
     other = seed_note!(stranger.org.id, %{name: "other-loose"}, Loose)

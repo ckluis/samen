@@ -63,7 +63,7 @@ defmodule Samen.WebTest.Records.Loose do
   @moduledoc """
   A resource whose policy names the organisation on `:create` only and lets every read, update and destroy through:
   the one resource shape where the record screen's own organisation filter is the only thing between an acting
-  organisation and another organisation's rows. Same columns as `Item`.
+  organisation and another organisation's rows. Same columns as `Item`, and no `PiiResolution` preparation on the resource: the screen's own resolution on the acting plane is what makes its vault field readable.
   """
   use Samen.Resource,
     otp_app: :samen_web,
@@ -86,10 +86,6 @@ defmodule Samen.WebTest.Records.Loose do
   pii do
     vault(:pii_secret)
     pii_attribute(:secret, :string, vault: :pii_secret)
-  end
-
-  preparations do
-    prepare(Samen.Api.PiiResolution)
   end
 
   actions do
