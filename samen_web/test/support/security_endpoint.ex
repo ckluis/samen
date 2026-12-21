@@ -83,19 +83,44 @@ defmodule Samen.WebTest.SecurityRouter do
   scope "/" do
     pipe_through(:browser_csrf)
 
-    # ADR-056 - the generic record screen over the Docs `Note` (a scalar vault field, archivable, member-gated writes).
-    samen_records_routes(:records, Samen.WebTest.Docs,
-      resource: Samen.WebTest.Docs.Note,
+    # ADR-056 - the generic record screen over `Records.Item`: the shape of a generated app's `Vertical.Record` (an
+    # organisation policy on every action, no role rule, archivable, one vault field, `keyset_sort: :inserted_at`).
+    # What refuses a viewer there is the screen's own role gate.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Item,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
-    # The same screen over a resource whose policy checks nothing but the organisation (no role rule in the kernel):
-    # what refuses a viewer there is the page-level role gate alone.
+    # A resource whose policy lets reads through: only the screen's own organisation filter holds the boundary.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Loose,
+      repo: Samen.WebTest.Repo,
+      path: "/loose-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    # Mounts the screen must refuse to serve (each is a resource of its mounted domain): no organisation policy and no
+    # authorizer at all, a framework-internal resource, and an organisation-scoped resource without the
+    # `inserted_at` keyset sort.
     samen_records_routes(:records, Samen.WebTest.RichTypes,
       resource: Samen.WebTest.RichTypes.Item,
       repo: Samen.WebTest.Repo,
-      path: "/org-only-records",
+      path: "/no-policy-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_records_routes(:records, Samen.AI.Domain,
+      resource: Samen.AI.ModelCall,
+      repo: Samen.WebTest.Repo,
+      path: "/internal-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_records_routes(:records, Samen.WebTest.Docs,
+      resource: Samen.WebTest.Docs.Note,
+      repo: Samen.WebTest.Repo,
+      path: "/unsorted-records",
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
   end
