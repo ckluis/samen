@@ -11,7 +11,7 @@
 # this file when every strand is complete.
 %{
   tenant: :complete,
-  operator: {:o2, "the operator's account list must show the org that signed up"},
+  operator: :complete,
   crawl: :complete,
   record: {:r1, "no record screen is mounted: GET /records -> 404"}
 }
