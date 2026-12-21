@@ -11,6 +11,10 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a generic record screen for any governed resource
+
+`samen_records_routes(:records, <Domain>, resource: <Resource>, repo: <Repo>, labels: …)` mounts `GET /records` (`Samen.Web.Records.IndexLive`) and `POST /records` (`Samen.Web.Records.RecordsController`) in one line. The screen is a table of the resource's records (every public and vault-routed attribute, newest first, a keyset page of 25, plane-resolved through `Samen.Api.PiiResolution`: clear for the organisation's own people, `••••` for an operator), a create form with the fields the resource's `:create` action accepts, and archive and restore for an archivable resource. The form is a real `method="post"` form with a CSRF token: the POST runs the same governed `:create` action as the LiveView event, the organisation comes from the sign-in (a posted `org_id` is dropped), and a person below `:member` has no form and is refused (403). A generated app carries the line, and its authored `Vertical.Record` declares `keyset_sort: :inserted_at`. ADR-056. Upgrade guide step B25.
+
 ### Changed: a teammate joins by a mailed invitation, or by a server command when there is no mail
 
 An invitation proves the address it was mailed to: the account goes to the person who holds the mailbox. Accepting one is one transaction with the membership, under the credential's claim lock:

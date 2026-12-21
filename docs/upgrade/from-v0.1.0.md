@@ -872,6 +872,23 @@ Why: a person who deploys the packaged release makes the first operator and the 
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
 (CHANGELOG: "Added: the first operator and the first account on a packaged release")
 
+### B25. The app has a record screen: `/records`
+
+**Not an operator step.** The agent edits the router and the authored resource; nothing is done on the running deployment.
+
+A generated app serves `GET /records`: a table of its authored `Vertical.Record` (every public and vault-routed attribute, newest first, 25 a page), a create form with the same fields (a real `method="post"` form: it works without JavaScript, and posts to `POST /records`), and archive and restore. The organisation and the person acting come from the sign-in, never from a form value; a person below `:member` sees the table without the form. An upgraded app changes:
+
+1. In the router, inside the tenant `scope "/"` that holds the other `samen_*_routes` lines, add one call with the same `@current_org_labels` map the other tenant mounts carry:
+   `samen_records_routes(:records, MyApp.Vertical, resource: MyApp.Vertical.Record, repo: MyApp.Repo, labels: @current_org_labels)`.
+   The router's `:browser` pipeline must hold `plug(:protect_from_forgery)` (a generated one does): the create form carries the token and the POST is refused without it.
+2. In `lib/<app>/vertical.ex`, add `keyset_sort: :inserted_at` to the `use Samen.Resource` call of `MyApp.Vertical.Record`, so the newest-first page is served by the tenant keyset index. Then run `mix samen.gen.indexes` (step C5): it writes one migration that builds the `(org_id, inserted_at, id)` index and drops the old shape. An app that keeps its resource without `keyset_sort` still serves the screen; the page reads in `inserted_at` order without the index.
+
+Find it: `rg -n 'samen_records_routes|keyset_sort' lib test`
+
+Why: a person who signs in to the app can create and read a record in it, and its secret is a vault token at rest, in clear for the person's own organisation.
+If skipped: `GET /records` is a 404 and the app has no screen for its authored resource.
+(CHANGELOG: "Added: a generic record screen for any governed resource")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data
@@ -1881,6 +1898,8 @@ B22 (invitations) comes from the build, not from the upgrade test: `samen_web/te
 
 B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, an existing deployment's key directory copied in (A9), and the sign-in over HTTP on the packaged release.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
+
+B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: tenant isolation on read and write, the vault write, CSRF, the roles, archive and restore, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
