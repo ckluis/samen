@@ -119,7 +119,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
     _ = ctx
   end
 
-  test "anonymous GET is sent to the login page, and a POST without a CSRF token is refused before anything is read" do
+  test "anonymous GET is sent to the login page; a POST without a CSRF token is refused and writes nothing" do
     assert redirected_to(get(build_conn(), "/records")) =~ "/login"
 
     conn = build_conn() |> Plug.Test.init_test_session(%{}) |> enforce_csrf()
@@ -140,7 +140,8 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert notes(stranger.org.id) == []
 
     # a posted org id inside the record map is not a form field either
-    post_record(conn, org_id, %{"name" => "second", "org_id" => stranger.org.id})
+    second = post_record(conn, org_id, %{"name" => "second", "org_id" => stranger.org.id})
+    assert redirected_to(second) =~ "status=saved"
     assert notes(stranger.org.id) == []
     assert length(notes(org_id)) == 2
   end
@@ -387,7 +388,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert {:ok, Item} = Samen.Web.Records.resource(mount())
   end
 
-  test "a resource whose policy lets reads through still shows only the acting organisation's rows" do
+  test "a resource whose policy lets reads through shows only the acting organisation's rows" do
     %{org_id: org_id, stranger: stranger} = context()
     seed_note!(org_id, %{name: "own-loose"}, Loose)
     seed_note!(stranger.org.id, %{name: "other-loose"}, Loose)
@@ -440,6 +441,14 @@ defmodule Samen.Web.RecordsSurfaceTest do
     socket = H.open_socket(H.log_in(owner), IndexLive, "/loose-records", org_id)
     assert rows(socket) == ["mine"]
 
+    # a create that names the other organisation lands in the acting one
+    socket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "made-in-a", "org_id" => stranger.org.id}}, socket)
+    assert Enum.sort(Enum.map(notes(org_id, Loose), & &1.name)) == ["made-in-a", "mine"]
+    assert Enum.map(notes(stranger.org.id, Loose), & &1.name) == ["theirs"]
+    made = Enum.find(notes(org_id, Loose), &(&1.name == "made-in-a"))
+    socket = H.live_event(IndexLive, "archive_record", %{"id" => made.id}, socket)
+    assert rows(socket) == ["mine"]
+
     socket = H.live_event(IndexLive, "archive_record", %{"id" => other.id}, socket)
     assert [%{name: "theirs"}] = notes(stranger.org.id, Loose)
     assert rows(socket) == ["mine"]
@@ -447,11 +456,11 @@ defmodule Samen.Web.RecordsSurfaceTest do
     socket = H.live_event(IndexLive, "archive_record", %{"id" => own.id}, socket)
     assert rows(socket) == []
     socket = H.live_event(IndexLive, "toggle_archived", %{}, socket)
-    assert rows(socket) == ["mine"]
+    assert Enum.sort(rows(socket)) == ["made-in-a", "mine"]
     {:ok, _} = Samen.Archival.archive(other, authorize?: false)
     socket = H.live_event(IndexLive, "restore_record", %{"id" => other.id}, socket)
     assert notes(stranger.org.id, Loose) == []
-    assert rows(socket) == ["mine"]
+    assert Enum.sort(rows(socket)) == ["made-in-a", "mine"]
   end
 
   # -- viewer events: the page's role gate is the refusal ---------------------------------------------------------
@@ -465,13 +474,15 @@ defmodule Samen.Web.RecordsSurfaceTest do
     vsocket = open(viewer, org_id)
     refute vsocket.assigns.can_write
     vsocket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "viewer-made"}}, vsocket)
+    assert Enum.map(notes(org_id), & &1.name) == ["live-row"], "the viewer's create wrote a row"
     assert vsocket.assigns.form_errors != []
     vsocket = H.live_event(IndexLive, "archive_record", %{"id" => live.id}, vsocket)
+    assert Enum.map(notes(org_id), & &1.name) == ["live-row"], "the viewer's archive hid the live row"
     assert vsocket.assigns.form_errors != []
     vsocket = H.live_event(IndexLive, "toggle_archived", %{}, vsocket)
     vsocket = H.live_event(IndexLive, "restore_record", %{"id" => gone.id}, vsocket)
+    assert Enum.map(notes(org_id), & &1.name) == ["live-row"], "the viewer's restore brought the archived row back"
     assert vsocket.assigns.form_errors != []
-    assert Enum.map(notes(org_id), & &1.name) == ["live-row"]
 
     msocket = open(member, org_id)
     msocket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "member-made"}}, msocket)
