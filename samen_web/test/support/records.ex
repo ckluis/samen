@@ -10,6 +10,7 @@ defmodule Samen.WebTest.Records do
   resources do
     resource(Samen.WebTest.Records.Item)
     resource(Samen.WebTest.Records.Loose)
+    resource(Samen.WebTest.Records.Open)
   end
 end
 
@@ -101,6 +102,40 @@ defmodule Samen.WebTest.Records.Loose do
     end
 
     policy action_type([:read, :update, :destroy]) do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule Samen.WebTest.Records.Open do
+  @moduledoc """
+  A resource with an authorizer whose policies never name the organisation (every action is let through): it has the
+  `org_id` column and the `inserted_at` keyset sort, and nothing else that makes it an organisation-scoped resource, so
+  the record screen must serve nothing for it. Same columns as `Item`.
+  """
+  use Samen.Resource,
+    otp_app: :samen_web,
+    domain: Samen.WebTest.Records,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    abbrev: "wro",
+    keyset_sort: :inserted_at
+
+  postgres do
+    table("wro_item")
+    repo(Samen.WebTest.Repo)
+  end
+
+  attributes do
+    attribute(:name, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read, :destroy, create: :*, update: :*])
+  end
+
+  policies do
+    policy action_type([:read, :create, :update, :destroy]) do
       authorize_if(always())
     end
   end

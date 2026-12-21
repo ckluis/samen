@@ -103,6 +103,13 @@ defmodule Samen.WebTest.SecurityRouter do
     # Mounts the screen must refuse to serve (each is a resource of its mounted domain): no organisation policy and no
     # authorizer at all, a framework-internal resource, and an organisation-scoped resource without the
     # `inserted_at` keyset sort.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Open,
+      repo: Samen.WebTest.Repo,
+      path: "/open-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
     samen_records_routes(:records, Samen.WebTest.RichTypes,
       resource: Samen.WebTest.RichTypes.Item,
       repo: Samen.WebTest.Repo,

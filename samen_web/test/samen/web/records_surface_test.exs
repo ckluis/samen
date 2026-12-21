@@ -270,7 +270,8 @@ defmodule Samen.Web.RecordsSurfaceTest do
   # -- the mount names the resource, a request never does ----------------------------------------------------------
 
   test "a mount naming a resource outside its domain serves nothing; one inside it serves the resource" do
-    outside = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Samen.WebTest.Crm.Person})
+    # a resource that meets every other rule, mounted over a domain it does not belong to
+    outside = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Item})
     unnamed = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo)
 
     assert {:error, :unknown_resource} = Samen.Web.Records.resource(outside)
@@ -362,6 +363,13 @@ defmodule Samen.Web.RecordsSurfaceTest do
     conn = log_in(owner)
     assert conn |> skip_csrf() |> post("/no-policy-records?org=#{org_id}", %{"record" => %{"name" => "crafted"}}) |> response(404)
     assert Samen.WebTest.RichTypes.Item |> Ash.read!(authorize?: false) |> Enum.map(& &1.name) == ["no-policy-row"]
+
+    # the same for a resource that has an authorizer, the org_id column and the keyset sort, with a policy that never names the organisation
+    seed_note!(org_id, %{name: "open-row"}, Samen.WebTest.Records.Open)
+    html = refused_mount_page(owner, org_id, "/open-records")
+    refute html =~ "open-row"
+    assert conn |> skip_csrf() |> post("/open-records?org=#{org_id}", %{"record" => %{"name" => "crafted"}}) |> response(404)
+    assert Samen.WebTest.Records.Open |> Ash.read!(authorize?: false) |> Enum.map(& &1.name) == ["open-row"]
 
     assert conn |> page(org_id) |> html_response(200) =~ "scoped-row"
   end

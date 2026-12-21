@@ -465,6 +465,7 @@
       "wos": "Samen.WebTest.Operator.Session",
       "cvb": "Samen.WebTest.Cms.Block.Version",
       "wdn": "Samen.WebTest.Docs.Note",
+      "wro": "Samen.WebTest.Records.Open",
       "wot": "Samen.WebTest.Operator.AuthToken",
       "wcr": "Samen.Web.CRMReportingTest.RealAggregateFixture",
       "woi": "Samen.WebTest.Operator.UserIdentity",
