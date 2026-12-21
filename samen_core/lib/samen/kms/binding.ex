@@ -65,6 +65,15 @@ defmodule Samen.Kms.Binding do
   alias Samen.Vault.VaultRow
 
   @table "kms_store_binding"
+
+  # The test seams (`:kms_binding_reader`, `:kms_binding_before_write`, `:kms_binding_deadline_ms`, `:kms_binding_ttl_ms`) are
+  # read from the application environment only where this module is compiled for tests: no production configuration can
+  # alter the guard.
+  if Mix.env() == :test do
+    defp seam(key, default \\ nil), do: Application.get_env(:samen_core, key, default)
+  else
+    defp seam(_key, default \\ nil), do: default
+  end
   @ttl_ms 60_000
   @deadline_ms 500
   @statement_ms 400
@@ -173,12 +182,23 @@ defmodule Samen.Kms.Binding do
   def describe({:unknown, :database}), do: "unknown: the binding could not be read from the database"
   def describe({:unknown, _reason}), do: "unknown: the key store cannot say which store it is"
 
-  @doc "What a developer does about a mismatch: the development key directory lives under the system temporary directory."
+  @doc "What a developer does about a mismatch: the key directory in use, and how to start over."
   @spec dev_remedy() :: String.t()
-  def dev_remedy,
-    do:
-      "In development the key directory is under the system temporary directory, which the operating system can clean; " <>
-        "to start over, reset the development database (`mix ecto.drop`, then `mix setup`) so the next first key binds it to the key directory in use."
+  def dev_remedy do
+    "In development the key directory is #{dev_key_dir()}; to start over, reset the development database " <>
+      "(`mix ecto.drop`, then `mix setup`) so the next first key binds it to the key directory in use."
+  end
+
+  # the real directory of the file-backed store, and a plain word when the operating system may clean it
+  defp dev_key_dir do
+    if Kms.adapter() == Samen.Kms.FileBacked do
+      dir = Samen.Kms.FileBacked.key_dir()
+      temp = if String.starts_with?(dir, System.tmp_dir!()), do: " (under the system temporary directory, which the operating system can clean)", else: ""
+      "`#{dir}`" <> temp
+    else
+      "the one the key store adapter keeps its keys in"
+    end
+  end
 
   @doc "What to do about a mismatch."
   @spec remedy() :: String.t()
@@ -203,7 +223,7 @@ defmodule Samen.Kms.Binding do
   def guard_key_creation(repo, opts \\ []) do
     case inspect_binding(repo, Keyword.put_new(opts, :create?, true)) do
       {{:mismatch, _ids}, _id} -> {:error, :key_store_mismatch}
-      {{:unbound, :empty}, store_id} -> bind_first(repo, store_id, opts)
+      {{:unbound, :empty}, store_id} -> with :ok <- depends_on(Keyword.get(opts, :adapter, Kms.adapter()), opts), do: bind_first(repo, store_id, opts)
       {{:unknown, _reason}, _id} -> {:error, :unavailable}
       {_bound_or_not_applicable, _id} -> :ok
     end
@@ -211,13 +231,32 @@ defmodule Samen.Kms.Binding do
 
   @doc """
   `guard_key_creation/2` for a caller that has no repo of its own (the blind-index key, the fleet keys): the repo is the one
-  `Samen.Vault` reads (`config :samen_core, :vault_repo`). A host with no such repo has no binding to ask: `:ok`.
+  `Samen.Vault` reads (`config :samen_core, :vault_repo`). A development host with no such repo has no binding to ask (`:ok`); in production it is `{:error, :unavailable}`.
   """
   @spec guard_configured(keyword()) :: :ok | {:error, :key_store_mismatch | :unavailable}
   def guard_configured(opts \\ []) do
     case Application.get_env(:samen_core, :vault_repo) do
-      nil -> :ok
+      # no repo to ask: a development host has no binding; a production build refuses to make a key it cannot check
+      nil -> if Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)), do: {:error, :unavailable}, else: :ok
       repo -> guard_key_creation(repo, opts)
+    end
+  end
+
+  @doc """
+  What the database already depends on, that the key store must hold: when a registered blind-index column holds a value,
+  `sys:bidx` must attest present (`{:error, {:blind_index_key_missing, "sys:bidx"}}` otherwise). A host that registers no
+  blind-index column reads as `:unknown`: the automatic first bind goes on; `opts[:strict_unknown]` (the `kms.bind` command)
+  refuses it. Options: `:blind_index` (a module with `indexed_values/1`) and those of `Samen.Auth.BlindIndex.indexed_values/1`.
+  """
+  @spec depends_on(module(), keyword()) :: :ok | {:error, term()}
+  def depends_on(adapter, opts) do
+    blind_index = Keyword.get(opts, :blind_index, Samen.Auth.BlindIndex)
+
+    case blind_index.indexed_values(Keyword.take(opts, [:env_reader, :resources, :domains, :otp_app])) do
+      :values -> if match?({:ok, %{state: :active}}, adapter.attest("sys:bidx")), do: :ok, else: {:error, {:blind_index_key_missing, "sys:bidx"}}
+      :none -> :ok
+      {:error, _} -> {:error, :unavailable}
+      _unknown -> if opts[:strict_unknown], do: {:error, {:blind_index_key_missing, :unknown}}, else: :ok
     end
   end
 
@@ -233,7 +272,7 @@ defmodule Samen.Kms.Binding do
   # `ON CONFLICT DO NOTHING`, then the row as it is: the identity that won. `:before_write` (an option, or
   # `config :samen_core, :kms_binding_before_write`) is the test seam between the decision and the write.
   defp write(repo, store_id, opts) do
-    before_write = opts[:before_write] || Application.get_env(:samen_core, :kms_binding_before_write) || fn _repo -> :ok end
+    before_write = opts[:before_write] || seam(:kms_binding_before_write) || fn _repo -> :ok end
     before_write.(repo)
     repo.query!("INSERT INTO #{@table} (id, store_id, bound_at) VALUES (1, $1, now() AT TIME ZONE 'utc') ON CONFLICT (id) DO NOTHING", [store_id])
     read_row(repo)
@@ -241,6 +280,18 @@ defmodule Samen.Kms.Binding do
     e in [Postgrex.Error, DBConnection.ConnectionError] ->
       Samen.Observability.Failure.report(:write, :kms_binding, nil, e, [])
       :error
+  end
+
+  @doc """
+  `cached_mismatch?/1` for a caller that has no repo of its own (the audit chain, the erasure, the fleet keys): the repo is the
+  one `Samen.Vault` reads (`config :samen_core, :vault_repo`); with none configured there is nothing cached to ask.
+  """
+  @spec cached_mismatch_configured?() :: boolean()
+  def cached_mismatch_configured? do
+    case Application.get_env(:samen_core, :vault_repo) do
+      nil -> false
+      repo -> cached_mismatch?(repo)
+    end
   end
 
   @doc """
@@ -296,6 +347,7 @@ defmodule Samen.Kms.Binding do
   def boot_check!(repo, opts \\ []) do
     state = state(repo, Keyword.take(opts, [:adapter, :env_reader]))
     unless match?({:unknown, _}, state), do: remember(repo, state)
+    Samen.Kms.Binding.Refresher.watch(repo)
     log(state)
     assert_not_refused!(state, opts)
   end
@@ -376,8 +428,8 @@ defmodule Samen.Kms.Binding do
   @doc "Read the state now, with a deadline and a statement timeout, and cache the answer (`:failed` for a read that fails or misses its deadline)."
   @spec refresh(module(), keyword()) :: cached()
   def refresh(repo, opts \\ []) do
-    deadline = Keyword.get(opts, :deadline_ms) || Application.get_env(:samen_core, :kms_binding_deadline_ms, @deadline_ms)
-    reader = Keyword.get(opts, :reader) || Application.get_env(:samen_core, :kms_binding_reader) || __MODULE__
+    deadline = Keyword.get(opts, :deadline_ms) || seam(:kms_binding_deadline_ms, @deadline_ms)
+    reader = Keyword.get(opts, :reader) || seam(:kms_binding_reader) || __MODULE__
 
     task =
       Task.async(fn ->
@@ -451,9 +503,21 @@ defmodule Samen.Kms.Binding do
   end
 
   # `config :samen_core, :kms_binding_ttl_ms` is the test seam of the age
-  defp stale?(read_at) do
-    ttl = Application.get_env(:samen_core, :kms_binding_ttl_ms, @ttl_ms)
-    System.monotonic_time(:millisecond) - read_at >= ttl
+  defp stale?(read_at), do: System.monotonic_time(:millisecond) - read_at >= ttl_ms()
+
+  @doc "How old a cached state may be before it is read again, in milliseconds (the interval of `Samen.Kms.Binding.Refresher`)."
+  @spec ttl_ms() :: non_neg_integer()
+  def ttl_ms, do: seam(:kms_binding_ttl_ms, @ttl_ms)
+
+  @doc "Whether the cached state of `repo` is missing, failed or can still change (`Samen.Kms.Binding.Refresher` reads those again)."
+  @spec refresh_due?(module()) :: boolean()
+  def refresh_due?(repo) do
+    cell = cell(repo)
+
+    case :atomics.get(cell, 2) do
+      1 -> not final?(:persistent_term.get({__MODULE__, :value, repo}))
+      _not_held_or_failed -> true
+    end
   end
 
   defp cell(repo) do

@@ -27,8 +27,8 @@ defmodule Samen.Kms.Reconcile do
       event.
 
     * `bind_plan/2` and `bind!/4` bind the database to the key store (`Samen.Kms.Binding`) when it is not bound, the store is
-      healthy and the key of every live subject first written at or before an as-of bound is present: `mix <app>.kms.bind` prints
-      the count and the bound, `--count N --as-of BOUND` binds. It never re-binds.
+      healthy, the key of every live subject is present and the store proves it holds this database's keys: `mix <app>.kms.bind`
+      attests every key and prints the count, `--count N` binds. It never re-binds.
 
   The report carries the binding (`binding`) and, while the database is not bound, the proof that the store belongs to it
   (`store_proof`: the key of at least one live subject is present). A store bound to another database is NOT USABLE (nothing is
@@ -70,7 +70,8 @@ defmodule Samen.Kms.Reconcile do
   @type report :: %{
           store: :ok | {:error, atom()},
           binding: Samen.Kms.Binding.state() | :not_read,
-          store_proof: :present | :none | :no_live | :not_needed,
+          store_proof: :present | :foreign | :none | :unknown | :no_live | :not_needed,
+          proof_counts: %{present: non_neg_integer(), checked: non_neg_integer(), truncated?: boolean()} | nil,
           lost: [String.t()],
           lost_digest: String.t(),
           unknown: [String.t()],
@@ -101,6 +102,7 @@ defmodule Samen.Kms.Reconcile do
       store: store,
       binding: binding,
       store_proof: :not_needed,
+      proof_counts: nil,
       lost: [],
       lost_digest: digest([]),
       unknown: [],
@@ -116,9 +118,9 @@ defmodule Samen.Kms.Reconcile do
         {lost, unknown, trunc1} = scan_live(repo, page, max)
         {present, trunc2} = scan_recorded_lost(repo, page, max)
         {reshred, trunc3} = scan_erased(repo, page, max)
-        proof = store_proof(repo, binding, page, Kms.adapter())
+        {proof, counts} = store_proof(repo, binding, page, max, Kms.adapter())
 
-        %{base | store_proof: proof, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
+        %{base | store_proof: proof, proof_counts: counts, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
 
       {:error, _cause} ->
         base
@@ -126,22 +128,52 @@ defmodule Samen.Kms.Reconcile do
   end
 
   # While the database is not bound (no row, or the table is not there yet) the commands cannot compare identities, so the
-  # store must prove it belongs to this database another way: the key of at least one LIVE subject attests present. `:present`;
-  # `:none` (live subjects exist and the store holds none of their keys: a foreign or fresh store, or a total loss);
-  # `:no_live` (nothing is live, so nothing is lost either); `:not_needed` where the database is bound or the adapter has no
-  # identity.
-  defp store_proof(repo, binding, page, adapter) do
-    if binding == :no_table or match?({:unbound, _}, binding), do: proof_scan(repo, page, adapter, "", false), else: :not_needed
+  # store must prove it belongs to this database another way: the key of a LIVE subject is present AND decrypts one of that
+  # subject's vault values (the vault's own decrypt path; nothing of the value is kept or shown). At most `max` live subjects
+  # are looked at, as in the live scan. `:present` (the proof holds); `:foreign` (a key is present and does not decrypt this
+  # database's value: another database's store); `:none` (live subjects exist and the store holds none of their keys: a fresh
+  # store, or a total loss); `:no_live` (nothing is live, so nothing is lost either); `:unknown` (the proof could not be made:
+  # more live subjects than `max` and no key among them, or no value to decrypt); `:not_needed` where the database is bound or
+  # the adapter has no identity. The counts are `%{present: keys present, checked: live subjects looked at, truncated?: ...}`.
+  defp store_proof(repo, binding, page, max, adapter) do
+    if binding == :no_table or match?({:unbound, _}, binding) do
+      {checked, present, first, truncated?} = proof_scan(repo, page, max, adapter, "", {0, 0, nil})
+      {proof_of(repo, checked, present, first, truncated?), %{present: present, checked: checked, truncated?: truncated?}}
+    else
+      {:not_needed, nil}
+    end
   end
 
-  defp proof_scan(repo, page, adapter, after_id, any_live?) do
+  defp proof_of(_repo, 0, _present, _first, _truncated?), do: :no_live
+  defp proof_of(_repo, _checked, 0, _first, true), do: :unknown
+  defp proof_of(_repo, _checked, 0, _first, false), do: :none
+  defp proof_of(repo, _checked, _present, first, _truncated?), do: if(decrypts?(repo, first), do: :present, else: :foreign)
+
+  # `{live subjects looked at, how many keys are present, the first subject whose key is present, truncated?}`
+  defp proof_scan(repo, page, max, adapter, after_id, {checked, present, first}) do
     ids = repo.all(from(v in VaultRow, where: v.state == "active" and v.subject_id > ^after_id, distinct: true, order_by: v.subject_id, limit: ^page, select: v.subject_id))
+    ids = Enum.take(ids, max - checked)
+
+    acc =
+      Enum.reduce(ids, {checked, present, first}, fn id, {c, p, f} ->
+        if match?({:ok, %{state: :active}}, adapter.attest(id)), do: {c + 1, p + 1, f || id}, else: {c + 1, p, f}
+      end)
+
+    {c, p, f} = acc
 
     cond do
-      Enum.any?(ids, &match?({:ok, %{state: :active}}, adapter.attest(&1))) -> :present
-      length(ids) < page -> if(any_live? or ids != [], do: :none, else: :no_live)
-      true -> proof_scan(repo, page, adapter, List.last(ids), true)
+      c >= max and length(ids) > 0 and more_after?(repo, List.last(ids)) -> {c, p, f, true}
+      length(ids) < page -> {c, p, f, false}
+      true -> proof_scan(repo, page, max, adapter, List.last(ids), acc)
     end
+  end
+
+  defp more_after?(repo, id), do: repo.exists?(from(v in VaultRow, where: v.state == "active" and v.subject_id > ^id, select: 1))
+
+  # One live value of the subject decrypted through the vault; only whether it did is kept.
+  defp decrypts?(repo, subject_id) do
+    token = repo.one(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active", order_by: v.token, limit: 1, select: v.token))
+    token != nil and match?({:ok, _plaintext}, Vault.reveal(%Samen.Masked{token: token, label: nil}, repo, subject_id: subject_id))
   end
 
   # A store that belongs to another database is not usable, in every environment: nothing is listed as lost.
@@ -262,38 +294,37 @@ defmodule Samen.Kms.Reconcile do
     end
   end
 
-  # The dry run of `kms.bind`: how many subjects are live and the as-of bound, the latest time any of them was first written
-  # (the least `inserted_at` of its live rows). One aggregate statement, no key store call. `bind!/4` takes both back: it
-  # checks exactly the subjects first written at or before the bound; a subject first written later got its key from the store
-  # that is being bound (the app that wrote it ran against it).
+  # The dry run of `kms.bind`: the key of EVERY live subject is attested. `%{count: live subjects, missing: those whose key is not
+  # present (absent, destroyed or unreadable), set: the digest of the ordered ids}`. `bind!/3` takes the count back.
   @doc false
-  @spec bind_plan(Ecto.Repo.t(), keyword()) :: %{count: non_neg_integer(), as_of: DateTime.t() | nil}
-  def bind_plan(repo, _opts \\ []) do
-    first = from(v in VaultRow, where: v.state == "active", group_by: v.subject_id, select: %{first: min(v.inserted_at)})
-    {count, as_of} = repo.one(from(f in Ecto.Query.subquery(first), select: {count(f.first), type(max(f.first), :utc_datetime_usec)}))
-    %{count: count, as_of: as_of}
+  @spec bind_plan(Ecto.Repo.t(), keyword()) :: %{count: non_neg_integer(), missing: non_neg_integer(), set: String.t()}
+  def bind_plan(repo, opts \\ []) do
+    scan = scan_all(repo, Keyword.get(opts, :adapter, Kms.adapter()), Keyword.get(opts, :page_size, @page_size))
+    %{count: scan.total, missing: scan.missing, set: scan.set}
   end
 
-  # Bind the database to the store when it is not bound, the store is healthy and there, and the key of every live subject
-  # inside the snapshot (`count` subjects first written at or before `as_of`) attests present.
+  # Bind the database to the store when it is not bound, the store is healthy and there, the key of EVERY live subject attests
+  # present, and the store proves it holds this database's keys (one live value decrypts).
   #
   # `{:ok, %{bound: :now | :already, store: id, subjects: n}}`; errors, all with nothing changed:
   # `{:error, {:store_not_healthy, cause}}`, `{:error, :not_supported}`, `{:error, :no_table}`,
   # `{:error, {:mismatch, %{database: id, store: id}}}`, `{:error, {:subjects_missing, n}}` (n live subjects whose key is not
-  # present or cannot be read), `{:error, {:count_mismatch, n}}`, `{:error, {:blind_index_key_missing, "sys:bidx" | :unknown}}`
-  # (no live subject, and the database holds blind-index values or cannot say), `{:error, :snapshot_changed}` and
+  # present or cannot be read), `{:error, {:count_mismatch, n}}` (`count` is not the number of live subjects, so `--count 0` is
+  # refused while any subject is live), `{:error, :store_not_this_database}`, `{:error, :store_proof_unknown}`,
+  # `{:error, {:blind_index_key_missing, "sys:bidx" | :unknown}}` (no live subject, and the database holds blind-index values or
+  # cannot say), `{:error, :snapshot_changed}` (the live subjects are not the ones that were attested) and
   # `{:error, :another_run_in_progress}`.
   #
   # What is atomic: the keys are attested page by page BEFORE any transaction or lock, so a long scan holds neither. Then one
-  # transaction takes the advisory lock, re-counts the subjects inside the bound with one aggregate statement (it must equal
-  # the count that was scanned), and writes the binding row and the audit event together. No key store call is made under the
-  # lock. What it does not cover: a key destroyed between its attest and the lock.
+  # transaction takes the advisory lock, reads the ids of the live subjects again (no key store call) and requires that their
+  # digest and number equal the attested ones, and writes the binding row and the audit event together. What it does not cover:
+  # a key destroyed between its attest and the lock.
   @doc false
-  @spec bind!(Ecto.Repo.t(), integer(), DateTime.t() | nil, keyword()) :: {:ok, map()} | {:error, term()}
-  def bind!(repo, count, as_of, opts \\ []) do
+  @spec bind!(Ecto.Repo.t(), integer(), keyword()) :: {:ok, map()} | {:error, term()}
+  def bind!(repo, count, opts \\ []) do
     with :ok <- healthy(%{store: store_state(opts)}),
          {:ok, kind, store_id} <- bindable(repo, opts) do
-      bind_checked(repo, kind, store_id, count, as_of, opts)
+      bind_checked(repo, kind, store_id, count, opts)
     end
   end
 
@@ -309,48 +340,50 @@ defmodule Samen.Kms.Reconcile do
     end
   end
 
-  defp bind_checked(_repo, :already, id, _count, _as_of, _opts), do: {:ok, %{bound: :already, store: id, subjects: 0}}
+  defp bind_checked(_repo, :already, id, _count, _opts), do: {:ok, %{bound: :already, store: id, subjects: 0}}
 
-  defp bind_checked(repo, :unbound, _id, count, as_of, opts) do
+  defp bind_checked(repo, :unbound, _id, count, opts) do
     adapter = Keyword.get(opts, :adapter, Kms.adapter())
-    {total, missing} = scan_within(repo, as_of, adapter, Keyword.get(opts, :page_size, @page_size))
+    scan = scan_all(repo, adapter, Keyword.get(opts, :page_size, @page_size))
 
     cond do
-      missing > 0 ->
-        {:error, {:subjects_missing, missing}}
+      scan.missing > 0 ->
+        {:error, {:subjects_missing, scan.missing}}
 
-      count != total ->
-        {:error, {:count_mismatch, total}}
+      count != scan.total ->
+        {:error, {:count_mismatch, scan.total}}
 
       true ->
-        with :ok <- depends_on(total, adapter, opts) do
+        with :ok <- owned(repo, scan),
+             :ok <- depends_on_when_empty(scan.total, adapter, opts) do
           Keyword.get(opts, :after_scan, fn -> :ok end).()
-          locked_write(repo, as_of, total, opts)
+          locked_write(repo, scan, opts)
         end
     end
   end
 
-  # No live subject: the store must still hold what the database already depends on. When a registered blind-index column
-  # holds a value, `sys:bidx` must attest present; when the database cannot say, the bind refuses naming that.
-  defp depends_on(0, adapter, opts) do
-    blind_index = Keyword.get(opts, :blind_index, Samen.Auth.BlindIndex)
+  # The store proves it holds this database's keys: the first live subject's key decrypts one of its values. No live subject:
+  # nothing to prove here (the blind-index rule below decides).
+  defp owned(_repo, %{total: 0}), do: :ok
 
-    case blind_index.indexed_values(Keyword.take(opts, [:env_reader, :resources, :domains, :otp_app])) do
-      :none -> :ok
-      :values -> if match?({:ok, %{state: :active}}, adapter.attest("sys:bidx")), do: :ok, else: {:error, {:blind_index_key_missing, "sys:bidx"}}
-      _unknown -> {:error, {:blind_index_key_missing, :unknown}}
-    end
+  defp owned(repo, %{first_present: first}) do
+    if decrypts?(repo, first), do: :ok, else: {:error, :store_not_this_database}
   end
 
-  defp depends_on(_total, _adapter, _opts), do: :ok
+  # No live subject: the store must still hold what the database already depends on (`Samen.Kms.Binding.depends_on/2`); here a
+  # database that cannot say refuses.
+  defp depends_on_when_empty(0, adapter, opts), do: Samen.Kms.Binding.depends_on(adapter, Keyword.put(opts, :strict_unknown, true))
+  defp depends_on_when_empty(_total, _adapter, _opts), do: :ok
 
-  defp locked_write(repo, as_of, total, opts) do
+  defp locked_write(repo, scan, opts) do
     run(
       repo,
       opts,
       fn _none ->
         Keyword.get(opts, :in_lock, fn -> :ok end).()
-        if within_count(repo, as_of) == total, do: write_binding(repo, total, opts), else: {:error, :snapshot_changed}
+        live = fold_live(repo, Keyword.get(opts, :page_size, @page_size), new_acc(), fn _id, acc -> acc end)
+
+        if live.total == scan.total and live.set == scan.set, do: write_binding(repo, scan.total, opts), else: {:error, :snapshot_changed}
       end,
       :none
     )
@@ -371,40 +404,35 @@ defmodule Samen.Kms.Reconcile do
     end
   end
 
-  # The subjects with a live row, first written (the least `inserted_at` of their live rows) at or before the bound.
-  defp within_count(_repo, nil), do: 0
-
-  defp within_count(repo, as_of) do
-    within = from(v in VaultRow, where: v.state == "active", group_by: v.subject_id, having: min(v.inserted_at) <= type(^as_of, :utc_datetime_usec), select: %{id: v.subject_id})
-    repo.one(from(f in Ecto.Query.subquery(within), select: count(f.id)))
+  # Every live subject, in keyset pages: how many, the digest of their ids in that order, how many have no present key
+  # (absent, shredded or unreadable) and the first whose key is present.
+  defp scan_all(repo, adapter, page) do
+    fold_live(repo, page, new_acc(), fn id, acc ->
+      case adapter.attest(id) do
+        {:ok, %{state: :active}} -> %{acc | first_present: acc.first_present || id}
+        _ -> %{acc | missing: acc.missing + 1}
+      end
+    end)
   end
 
-  # `{subjects inside the bound, how many of them have no present key (absent, shredded or unreadable)}`, in keyset pages.
-  defp scan_within(_repo, nil, _adapter, _page), do: {0, 0}
-  defp scan_within(repo, as_of, adapter, page), do: scan_within(repo, as_of, adapter, page, "", {0, 0})
+  defp new_acc, do: %{total: 0, missing: 0, first_present: nil, hash: :crypto.hash_init(:sha256), set: nil}
 
-  defp scan_within(repo, as_of, adapter, page, after_id, {total, missing}) do
-    query =
-      from(v in VaultRow,
-        where: v.state == "active" and v.subject_id > ^after_id,
-        group_by: v.subject_id,
-        having: min(v.inserted_at) <= type(^as_of, :utc_datetime_usec),
-        order_by: v.subject_id,
-        limit: ^page,
-        select: v.subject_id
-      )
+  defp fold_live(repo, page, acc, fun) do
+    acc = fold_live(repo, page, "", acc, fun)
+    set = acc.hash |> :crypto.hash_final() |> Base.encode16(case: :lower) |> binary_part(0, 12)
+    %{acc | set: set}
+  end
 
-    ids = repo.all(query)
+  defp fold_live(repo, page, after_id, acc, fun) do
+    ids = repo.all(from(v in VaultRow, where: v.state == "active" and v.subject_id > ^after_id, distinct: true, order_by: v.subject_id, limit: ^page, select: v.subject_id))
 
     acc =
-      Enum.reduce(ids, {total, missing}, fn id, {t, m} ->
-        case adapter.attest(id) do
-          {:ok, %{state: :active}} -> {t + 1, m}
-          _ -> {t + 1, m + 1}
-        end
+      Enum.reduce(ids, acc, fn id, a ->
+        a = %{a | total: a.total + 1, hash: :crypto.hash_update(a.hash, id <> "\n")}
+        fun.(id, a)
       end)
 
-    if length(ids) < page, do: acc, else: scan_within(repo, as_of, adapter, page, List.last(ids), acc)
+    if length(ids) < page, do: acc, else: fold_live(repo, page, List.last(ids), acc, fun)
   end
 
   # Shred again the keys of the `reshred` subjects (erasure completed as `shredded` or `key_lost`, key present again),
@@ -454,7 +482,7 @@ defmodule Samen.Kms.Reconcile do
 
   # The writers act on a store this database is bound to, or on an adapter that has no identity to bind to. While the
   # database is not bound (no row, or no table yet) they act as they did before the binding, with one added rule: the store
-  # must hold the key of at least one live subject (`store_proof/4`). With none, `accept_lost_keys` names the extra consent
+  # must prove it holds this database's keys (`store_proof/5`). With none, `accept_lost_keys` names the extra consent
   # that allows a total loss (`store_holds_no_key: true`, the flag `--store-holds-no-key`); `reshred` has no such form (a
   # store that holds nothing has nothing to tombstone). A mismatch never gets here: the store is not usable.
   defp bound(%{binding: :unsupported}, _kind, _opts), do: :ok
@@ -467,6 +495,9 @@ defmodule Samen.Kms.Reconcile do
 
   defp prove(:present, _kind, _opts), do: :ok
   defp prove(:no_live, :accept, _opts), do: :ok
+  defp prove(:no_live, :reshred, _opts), do: {:error, :nothing_live_to_prove}
+  defp prove(:foreign, _kind, _opts), do: {:error, :store_not_this_database}
+  defp prove(:unknown, _kind, _opts), do: {:error, :store_proof_unknown}
   defp prove(:none, :accept, opts), do: if(opts[:store_holds_no_key] == true, do: :ok, else: {:error, :store_holds_no_key})
   defp prove(_proof, _kind, _opts), do: {:error, :store_holds_no_key}
 
@@ -511,7 +542,7 @@ defmodule Samen.Kms.Reconcile do
   def command(task, argv, io, opts \\ []) do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     opts = Keyword.put(opts, :repo, repo)
-    do_command(task, OptionParser.parse(argv, strict: [count: :integer, set: :string, as_of: :string, store_holds_no_key: :boolean]), repo, io, opts)
+    do_command(task, OptionParser.parse(argv, strict: [count: :integer, set: :string, store_holds_no_key: :boolean]), repo, io, opts)
   end
 
   defp do_command(:report, {[], [], []}, repo, io, opts) do
@@ -526,9 +557,8 @@ defmodule Samen.Kms.Reconcile do
 
   defp do_command(:bind, {parsed, [], []}, repo, io, opts) when is_list(parsed) do
     with false <- Keyword.has_key?(parsed, :set) or Keyword.has_key?(parsed, :store_holds_no_key),
-         {:ok, count} <- Keyword.fetch(parsed, :count),
-         {:ok, as_of} <- parse_as_of(Keyword.get(parsed, :as_of), count) do
-      finish_bind(bind!(repo, count, as_of, opts), io, opts)
+         {:ok, count} <- Keyword.fetch(parsed, :count) do
+      finish_bind(bind!(repo, count, opts), io, opts)
     else
       _ -> usage_bind(repo, io, opts)
     end
@@ -539,7 +569,7 @@ defmodule Samen.Kms.Reconcile do
   defp do_command(task, {parsed, [], []}, repo, io, opts) when is_list(parsed) do
     opts = if parsed[:store_holds_no_key] == true, do: Keyword.put(opts, :store_holds_no_key, true), else: opts
 
-    case {Keyword.fetch(parsed, :count), Keyword.fetch(parsed, :set), Keyword.has_key?(parsed, :as_of)} do
+    case {Keyword.fetch(parsed, :count), Keyword.fetch(parsed, :set), false} do
       {{:ok, count}, {:ok, set}, false} ->
         result = if task == :accept_lost_keys, do: accept_lost_keys!(repo, count, set, opts), else: reshred!(repo, count, set, opts)
         finish(task, result, io, opts)
@@ -551,38 +581,22 @@ defmodule Samen.Kms.Reconcile do
 
   defp do_command(task, _parsed, repo, io, opts), do: usage(task, repo, io, opts)
 
-  # `--as-of` is the bound the dry run printed (ISO 8601); a database with no live subject has none, and `--count 0` stands alone.
-  defp parse_as_of(nil, 0), do: {:ok, nil}
-  defp parse_as_of(nil, _count), do: :error
-
-  defp parse_as_of(text, _count) do
-    case DateTime.from_iso8601(text) do
-      {:ok, as_of, _offset} -> {:ok, as_of}
-      _ -> :error
-    end
-  end
-
-  # Without the count and the bound: say what would be bound and the exact line to run; nothing is changed.
+  # Without the count: the dry run. It attests every live subject's key; when all are present it prints the line to run, and it
+  # exits 1 either way (nothing is bound); with a key missing it says how many and names the order.
   defp usage_bind(repo, io, opts) do
-    plan = bind_plan(repo, opts)
-    result = bind!(repo, -1, plan.as_of, opts)
-    unless match?({:ok, %{bound: :already}}, result), do: io.err.("usage: kms.bind --count N --as-of BOUND")
+    result = bind!(repo, -1, opts)
+    unless match?({:ok, %{bound: :already}}, result), do: io.err.("usage: kms.bind --count N")
 
     case result do
       {:error, {:count_mismatch, total}} ->
-        io.err.("refused: #{total} live subject(s) first written up to #{iso(plan.as_of)}, every key present; the count and the bound must match what is printed here; nothing was changed")
-        io.err.("to bind this database to its key store: " <> bind_line(total, plan.as_of, opts))
+        io.err.("#{total} live subject(s), the key of every one present: nothing was changed")
+        io.err.("to bind this database to its key store: " <> command_line(:bind, total, nil, opts))
         1
 
       other ->
         finish_bind(other, io, opts)
     end
   end
-
-  defp iso(nil), do: "(no live subject)"
-  defp iso(as_of), do: DateTime.to_iso8601(as_of)
-
-  defp bind_line(total, as_of, opts), do: command_line(:bind, total, nil, opts, if(as_of, do: ["--as-of #{DateTime.to_iso8601(as_of)}"], else: []))
 
   defp finish_bind({:ok, %{bound: :already, store: id}}, io, _opts) do
     io.out.("already bound to this key store (#{Samen.Kms.Binding.short(id)}); nothing was changed")
@@ -595,8 +609,8 @@ defmodule Samen.Kms.Reconcile do
   end
 
   defp finish_bind({:error, {:count_mismatch, total}}, io, opts) do
-    io.err.("refused: #{total} live subject(s) counted now inside the bound; the count must match; nothing was changed")
-    io.err.("to bind this database to its key store: " <> bind_line(total, bind_plan(opts[:repo], opts).as_of, opts))
+    io.err.("refused: #{total} live subject(s) counted now; the count must match; nothing was changed")
+    io.err.("to bind this database to its key store: " <> command_line(:bind, total, nil, opts))
     1
   end
 
@@ -607,7 +621,7 @@ defmodule Samen.Kms.Reconcile do
   end
 
   defp finish_bind({:error, :snapshot_changed}, io, _opts) do
-    io.err.("refused: the live subjects changed while the keys were being checked; nothing was changed; run it again")
+    io.err.("refused: a subject was written or erased while the keys were being checked; nothing was changed; run it again")
     1
   end
 
@@ -672,6 +686,22 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
+  defp finish(_task, {:error, :store_not_this_database}, io, _opts) do
+    io.err.("refused: a key this key store holds for a live subject does not decrypt this database's value: it is another database's key store, not this database's; nothing was changed")
+    io.err.(Samen.Kms.Binding.remedy())
+    1
+  end
+
+  defp finish(_task, {:error, :store_proof_unknown}, io, _opts) do
+    io.err.("refused: this key store could not be shown to hold this database's keys (no key present among the live subjects looked at, or no value to decrypt); nothing was changed")
+    1
+  end
+
+  defp finish(_task, {:error, :nothing_live_to_prove}, io, opts) do
+    io.err.("refused: no subject is live, so nothing shows the key store holds this database's keys; bind the key store first: " <> command_line(:bind, 0, nil, opts))
+    1
+  end
+
   defp finish(task, {:error, :store_holds_no_key}, io, opts) do
     io.err.("refused: this key store holds no key of this database (the key directory is another database's, or every key is lost for good); nothing was changed")
 
@@ -717,7 +747,7 @@ defmodule Samen.Kms.Reconcile do
 
   # The exact command to run next, in the caller's form: `opts[:form]` is `:mix` (the default: `mix <app>.kms.<task> ...`) or
   # `:release` (`bin/<app> eval '<Release module>.kms_<task>(["--count", "N", "--set", "DIGEST"])'`, `opts[:release]` naming
-  # the module). `extra` is further flags, each one word or `--flag value` (the as-of bound of `kms.bind`, the extra consent
+  # the module). `extra` is further flags, each one word or `--flag value` (the extra consent
   # `--store-holds-no-key`); they print in both forms.
   defp command_line(task, n, digest, opts, extra \\ []) do
     app = Keyword.get(opts, :app, "<app>")
@@ -748,6 +778,15 @@ defmodule Samen.Kms.Reconcile do
 
     if report.binding != :not_read, do: io.out.("key store binding: " <> Samen.Kms.Binding.describe(report.binding))
 
+    if report.proof_counts do
+      c = report.proof_counts
+      io.out.("keys present for #{c.present} of #{c.checked} live subjects" <> if(c.truncated?, do: " (the first #{c.checked} were looked at)", else: ""))
+    end
+
+    if report.store_proof == :foreign do
+      io.out.("a key this store holds for a live subject does not decrypt this database's value: this is another database's key store, not this database's (check SAMEN_KMS_KEY_DIR)")
+    end
+
     if report.store_proof == :none do
       io.out.("this key store holds no key of this database: either the key directory is another database's (check SAMEN_KMS_KEY_DIR first) or every key is lost for good")
 
@@ -755,7 +794,7 @@ defmodule Samen.Kms.Reconcile do
         do: io.out.("  if every key is lost for good, record the total loss with: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts, ["--store-holds-no-key"]))
     end
 
-    if match?({:unbound, _}, report.binding), do: io.out.("  to bind it: " <> command_line(:bind, "N", nil, opts, ["--as-of BOUND"]) <> " (N and BOUND are what `kms.bind` without arguments prints)")
+    if match?({:unbound, _}, report.binding), do: io.out.("  to bind it: " <> command_line(:bind, "N", nil, opts) <> " (N is the number `kms.bind` without arguments prints)")
 
     section(io, "subjects whose key is missing while their data is live", report.lost)
     if report.lost != [] and report.store_proof != :none,

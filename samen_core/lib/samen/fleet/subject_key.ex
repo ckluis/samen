@@ -80,6 +80,15 @@ defmodule Samen.Fleet.SubjectKey do
     kms = Keyword.get(opts, :kms, Samen.Kms.adapter())
     subject = subject_id(app_id)
 
+    # a node that read the database bound to another key store derives no handle from a key of this one
+    with :ok <- not_mismatched() do
+      fetch_key(kms, subject)
+    end
+  end
+
+  defp not_mismatched, do: if(Samen.Kms.Binding.cached_mismatch_configured?(), do: {:error, :key_store_mismatch}, else: :ok)
+
+  defp fetch_key(kms, subject) do
     case kms.unwrap(subject) do
       {:ok, dek} ->
         {:ok, dek}

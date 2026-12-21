@@ -472,10 +472,11 @@ defmodule Samen.Kms do
   @spec shred(subject_id) :: {:ok, attestation} | {:error, :reserved_subject | :invalid_subject | term}
   def shred(subject_id) do
     with :ok <- check_subject(subject_id) do
-      if reserved_subject?(subject_id) do
-        {:error, :reserved_subject}
-      else
-        adapter().shred(subject_id)
+      cond do
+        reserved_subject?(subject_id) -> {:error, :reserved_subject}
+        # a node that read the database bound to another key store destroys no key in it
+        Samen.Kms.Binding.cached_mismatch_configured?() -> {:error, :key_store_mismatch}
+        true -> adapter().shred(subject_id)
       end
     end
   end

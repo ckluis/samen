@@ -296,13 +296,19 @@ defmodule Samen.AuditChain do
       payload when is_binary(payload) ->
         subject_id = get(attrs, :subject_id)
 
-        if is_binary(subject_id) do
-          case Kms.adapter().unwrap(subject_id) do
-            {:ok, dek} -> {:ok, Kms.Crypto.encrypt(dek, payload)}
-            {:error, reason} -> {:error, {:subject_key_unavailable, reason}}
-          end
-        else
-          {:error, :subject_payload_requires_subject_id}
+        cond do
+          not is_binary(subject_id) ->
+            {:error, :subject_payload_requires_subject_id}
+
+          # a node that read the database bound to another key store encrypts nothing under this one
+          Samen.Kms.Binding.cached_mismatch_configured?() ->
+            {:error, {:subject_key_unavailable, :key_store_mismatch}}
+
+          true ->
+            case Kms.adapter().unwrap(subject_id) do
+              {:ok, dek} -> {:ok, Kms.Crypto.encrypt(dek, payload)}
+              {:error, reason} -> {:error, {:subject_key_unavailable, reason}}
+            end
         end
     end
   end
