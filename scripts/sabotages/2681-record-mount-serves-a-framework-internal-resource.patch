@@ -1,0 +1,19 @@
+# SABOTAGE: the record mount serves a framework-internal resource
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a framework-internal resource of the mounted domain serves nothing
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index a62a8353..31af4bce 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -65,7 +65,7 @@ defmodule Samen.Web.Records do
+     Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain) and
+       Ash.Resource.Info.attribute(module, :org_id) != nil and
+       Samen.Indexing.classify(module) == :org_scoped and
+-      not Samen.Info.internal?(module) and
++      is_atom(module) and
+       Samen.Info.keyset_sort(module) == :inserted_at
+   end
+ 
