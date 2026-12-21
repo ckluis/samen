@@ -20,8 +20,8 @@ defmodule Samen.Web.Operator.Reads do
   it authorizes only the reader's OWN org row, by design (an org anchor is org-less). The
   operator's per-tenant ACCOUNT rows are OTHER `Org` rows in the operator namespace, so a scoped
   Org read would return only the operator org itself. `Org` carries NO PII (name/slug/plan
-  only — ADR-010 §8.3), so it is read here with an explicit `org_id` filter over the operator
-  namespace (trusted framework read of its own book of business); the identity line is drawn on
+  only — ADR-010 §8.3), so it is read here with an explicit account filter: the operator's book,
+  plus the unfiled organisations for the console list (trusted framework read of its own book of business); the identity line is drawn on
   the PII-bearing joins (Users/Customers/Messages), which DO go through `OrgScope` +
   `PiiResolution` on the tenant plane. Reading a non-PII grouping row leaks nothing.
 
@@ -77,19 +77,21 @@ defmodule Samen.Web.Operator.Reads do
     * `:tenant_org_id`   — the impersonation back-reference (`Org.slug`, ADR-010 Bridge-B).
 
   `operator_org_id` is the operator org whose book this is; account rows are the OTHER Org
-  rows in the operator namespace (`org_id == operator_org_id`, `id != operator_org_id`).
+  rows of the operator's book (`org_id == operator_org_id`, `id != operator_org_id`) and the
+  organisations filed under no organisation (the ones people made by signing up).
   """
   def accounts(mount, scope, operator_org_id),
     do: mount |> accounts_result(scope, operator_org_id) |> Guard.value([])
 
   @doc """
-  `[{tenant_org_id, name}]` for every account org of `operator_org_id` — the Org rows ALONE, none of the
-  billing/desk/activity joins `accounts/3` assembles. For navigation chrome (the org switcher), which needs only
-  names: a failed billing/desk/activity join must not hide it. Raises on a failed Org read (the caller reports).
+  `[{tenant_org_id, name}]` for every account org filed under `operator_org_id` — the Org rows ALONE, none of the
+  billing/desk/activity joins `accounts/3` assembles. For navigation chrome (the org switcher of the tenant plane),
+  which needs only names: a failed billing/desk/activity join must not hide it. It lists the filed book only; the
+  organisations people signed up are the console's list. Raises on a failed Org read (the caller reports).
   """
   @spec account_names(Mount.t(), String.t()) :: [{String.t(), String.t()}]
   def account_names(mount, operator_org_id) do
-    mount |> account_orgs(operator_org_id) |> Enum.map(&{&1.slug, &1.name})
+    mount |> account_orgs(operator_org_id, include_unfiled: false) |> Enum.map(&{&1.slug, &1.name})
   end
 
   @doc """
@@ -102,7 +104,7 @@ defmodule Samen.Web.Operator.Reads do
     Guard.run(:operator_accounts, scope, fn ->
       joins = account_joins(mount, scope, operator_org_id)
 
-      account_orgs(mount, operator_org_id)
+      account_orgs(mount, operator_org_id, include_unfiled: true)
       |> Enum.map(&account_row(&1, joins))
     end)
   end
@@ -111,11 +113,11 @@ defmodule Samen.Web.Operator.Reads do
   Read ONE keyset page of the operator's ACCOUNTS — the A2 `ListLive` reads contract
   (`(mount, scope, %ListState{}) -> %Page{}`, ADR-016 §3), the A3 retrofit of
   `accounts/3`. The account `Org` rows are the same trusted non-PII grouping read as
-  `account_orgs/2` (a DELIBERATE operator-plane cross-tenant read — see the moduledoc;
+  `account_orgs/3` (a DELIBERATE operator-plane cross-tenant read — see the moduledoc;
   `OrgIsSelf` would return only the operator org's own row), routed through
   `Samen.Web.Reads.page_operator!/3` (the T127 sanctioned cross-tenant page path), which
-  PINS the read to the operator namespace BY CONSTRUCTION (`account_scope: operator_org_id`
-  → `filter(org_id == ^operator_org_id)`, so it can never span all orgs) and is BOUNDED BY
+  PINS the read BY CONSTRUCTION (`account_scope: operator_org_id` with `include_unfiled: true`
+  → the operator's book plus the unfiled organisations; one filed under another org is never read) and is BOUNDED BY
   CONSTRUCTION (`limit(page_size + 1)`, hostile page sizes clamped, keyset-stable). A bare
   `page!/3` `authorize?: false` is refused; the cross-tenant intent is named here instead.
 
@@ -611,7 +613,7 @@ defmodule Samen.Web.Operator.Reads do
   its desk tickets, and its invoices — the linked evidence behind each factor.
 
   Every read is the EXISTING governed path: the account `Org` row is the same trusted
-  non-PII grouping read as `account_orgs/2` (explicit operator-namespace filter +
+  non-PII grouping read as `account_orgs/3` (the console's account filter +
   `limit(1)`); the `mov` timeline is an OrgScope'd, explicitly-bounded Ash read of
   token-blind columns; tickets/invoices reuse the bounded `desk/2` / `invoices/2`
   joins (requester PII resolves through `PiiResolution` per plane — CLEAR on the
@@ -673,11 +675,11 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   # The ONE account Org row — the same trusted non-PII grouping read as
-  # `account_orgs/2` (see the moduledoc), narrowed to one id, `limit(1)`.
+  # `account_orgs/3` (see the moduledoc), narrowed to one id, `limit(1)`.
   defp find_account_org(mount, operator_org_id, account_org_id) do
-    Mount.resource(mount, Org)
-    |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
-    |> Ash.Query.filter(org_id == ^operator_org_id and id == ^account_org_id)
+    mount
+    |> account_query(operator_org_id, include_unfiled: true)
+    |> Ash.Query.filter(id == ^account_org_id)
     |> Ash.Query.limit(1)
     |> Ash.read!(authorize?: false)
     |> List.first()
@@ -705,12 +707,27 @@ defmodule Samen.Web.Operator.Reads do
   # org_id filter over the operator namespace (the `OrgIsSelf` policy would return only the
   # operator org's own row, so this trusted non-PII grouping read is authorize?: false — the
   # identity line lives on the PII joins below, all OrgScope + tenant-plane resolved).
-  defp account_orgs(mount, operator_org_id) do
-    Mount.resource(mount, Org)
-    |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
-    |> Ash.Query.filter((org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
+  defp account_orgs(mount, operator_org_id, opts) do
+    mount
+    |> account_query(operator_org_id, opts)
     |> read_all!(authorize?: false)
     |> Enum.sort_by(& &1.name)
+  end
+
+  # The ONE account filter: every Org of the operator's book (`org_id == operator org`) but the operator's own row.
+  # `include_unfiled: true` (the console's list, its drill-down and its metrics) also takes the organisations filed
+  # under NO organisation: the ones people made by signing up. An org filed under another org is in neither. The org
+  # directory of the tenant plane (`account_names/2`) takes the filed book only.
+  defp account_query(mount, operator_org_id, opts) do
+    query =
+      Mount.resource(mount, Org)
+      |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
+
+    if Keyword.fetch!(opts, :include_unfiled) do
+      Ash.Query.filter(query, (org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
+    else
+      Ash.Query.filter(query, org_id == ^operator_org_id and id != ^operator_org_id)
+    end
   end
 
   # All tenant-admin Users (admin Membership), PII-resolved on the tenant plane (CLEAR),
@@ -918,7 +935,7 @@ defmodule Samen.Web.Operator.Reads do
   # `@lookup_limit`. Reads ONLY `[:org_id, :occurred_at]` — a token-blind timestamp, NO
   # PII (`pae` carries no subject identity column by construction; `pae_actor_ref` is
   # never touched). `authorize?: false` reads the operator's OWN book cross-account (the
-  # same trusted non-PII grouping posture as `account_orgs/2` and the cross-tenant
+  # same trusted non-PII grouping posture as `account_orgs/3` and the cross-tenant
   # `AnalyticsReads` rollup); the day count is computed HERE so the score stays
   # clock-free (one `now` per assembly — B9 carry B4-P2-1). A read FAILURE is not "no
   # events yet": it raises into the caller's `Guard.run`, so the account list says it could not load

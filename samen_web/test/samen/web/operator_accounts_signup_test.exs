@@ -12,12 +12,13 @@ defmodule Samen.Web.OperatorAccountsSignupTest do
 
   defp make_org(name, org_id) do
     org = Op.Org |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false) |> Ash.create!()
+    slug = "slug-#{System.unique_integer([:positive])}"
 
-    if org_id do
-      org |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:org_id, org_id) |> Ash.update!()
-    else
-      org
-    end
+    org
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:slug, slug)
+    |> then(&if(org_id, do: Ash.Changeset.force_change_attribute(&1, :org_id, org_id), else: &1))
+    |> Ash.update!()
   end
 
   defp seed do
@@ -65,5 +66,41 @@ defmodule Samen.Web.OperatorAccountsSignupTest do
 
     all = mount |> Reads.accounts(scope, op.id) |> Enum.map(& &1.name)
     refute "Filed Elsewhere Co" in all
+  end
+
+  test "the org directory of the tenant plane lists the operator's filed book only" do
+    {op, _filed, _signed_up} = seed()
+    other = make_org("Another Book Co", nil)
+    _foreign = make_org("Filed Elsewhere Co", other.id)
+    mount = build_operator_mount(op.id)
+
+    # the names the switcher of a tenant-plane page shows: the filed book, no sign-up
+    names = mount |> Reads.account_names(op.id) |> Enum.map(&elem(&1, 1))
+    assert names == ["Filed By Operator Co"]
+
+    tenant_mount = Samen.Web.Mount.new(:settings, Op, Samen.WebTest.Repo, domain: Op, labels: %{operator_org_id: op.id})
+    assert {:ok, directory} = Samen.Web.CurrentOrg.list_orgs_result(tenant_mount)
+    assert Enum.map(directory, &elem(&1, 1)) == ["Filed By Operator Co"]
+  end
+
+  test "the console's list, drill-down and metrics take the same set" do
+    {op, filed, signed_up} = seed()
+    other = make_org("Another Book Co", nil)
+    foreign = make_org("Filed Elsewhere Co", other.id)
+    mount = build_operator_mount(op.id)
+    scope = Samen.Web.Operator.scope(mount)
+
+    # the console: list, drill-down and metrics agree on the same set
+    listed = mount |> Reads.accounts(scope, op.id) |> Enum.map(& &1.id) |> Enum.sort()
+    assert listed == Enum.sort([filed.id, signed_up.id, other.id])
+    assert {:ok, %{accounts: 3}} = Reads.account_metrics_result(mount, scope, op.id)
+
+    for id <- listed do
+      assert %{account: %{id: ^id}} = Reads.account_detail(mount, scope, op.id, id)
+    end
+
+    # CONTROL: an org filed under another org is in none of them
+    assert Reads.account_detail(mount, scope, op.id, foreign.id) == nil
+    refute foreign.id in listed
   end
 end
