@@ -111,8 +111,7 @@ Two apps are the substrate; three are proof; one command spins up new ones.
   capability lands in `samen_core` / `samen_web`; a vertical adopts it with a router/macro
   call at roughly zero authored LOC.
 
-The full design story lives in [index.html](index.html) (open it in
-a browser) and in the <!--count:adrs-->57<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
+The [landing page](index.html) (open it in a browser) shows the product; the design story lives in the <!--count:adrs-->57<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
 [docs/adr/README.md](docs/adr/README.md), with each decision's status; the count is generated). New to the
 vocabulary (plane, scope, mount, vault class, catalog, sabotage, …)? Read the
 [glossary](docs/concepts/glossary.md); the full docs map is [docs/README.md](docs/README.md).
@@ -277,7 +276,7 @@ command in this README and that tutorial is verified against the CI probes' exec
 - [Compliance & GDPR/SOC 2 story](docs/compliance-story.md) — the honest control-posture split (day-one-from-Samen vs operator responsibility); **not** a certification
 - [Outward-claim sweep](docs/claim-sweep.md) — the claim→evidence audit of the landing page, README, and compliance docs
 - [ADRs](docs/adr/) — every load-bearing decision
-- [The full design story](index.html) — open in a browser
+- [The landing page](index.html) — open in a browser
 
 ## Status & caveats
 

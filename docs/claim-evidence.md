@@ -689,6 +689,11 @@ explicitly deferred (convention/product, not defects). Full accounting: `_orch/t
 
 ## P. Landing `#replay` — ADR-052 session replay (on main since PR #83)
 
+> **The landing page was replaced on 2026-12-21.** Its `#replay` section is now a small interactive drawing with
+> fictional data (`site/landing/screens.js`), not the exported recording described here. The evidence rows below
+> still hold for the behaviour; the wording, tabs and sabotage counts quoted in them are the earlier page's, and
+> `replay_demo_section.py` can no longer splice its output into `index.html` (its anchors are gone).
+
 The landing section `index.html#replay` shows ONE real recording played back for four viewers. Its
 data is exported, not drawn: `scripts/landing/replay_demo_export_test.exs` records a session through
 the real P2 recorder over the real `Samen.Web.CRM.ContactsLive` (fictional Blue Ridge contacts,
