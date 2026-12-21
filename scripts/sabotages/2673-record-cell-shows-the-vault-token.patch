@@ -1,0 +1,19 @@
+# SABOTAGE: a masked record cell renders the vault token
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: the screen's cells: a masked value is the mask, never the token
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 09d98cc9..82042c5a 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Web.Records do
+   @doc "The text a cell shows: the value for a clear one, `••••` for a masked one, nothing for an absent one."
+   @spec cell(term()) :: String.t()
+   def cell(nil), do: ""
+-  def cell(%Samen.Masked{}), do: Samen.Masked.mask()
++  def cell(%Samen.Masked{token: token}), do: token
+   def cell(%Ash.ForbiddenField{}), do: Samen.Masked.mask()
+   def cell(%DateTime{} = v), do: Calendar.strftime(v, "%Y-%m-%d %H:%M")
+   def cell(%NaiveDateTime{} = v), do: Calendar.strftime(v, "%Y-%m-%d %H:%M")
