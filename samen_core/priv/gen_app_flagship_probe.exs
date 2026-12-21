@@ -323,6 +323,7 @@ try do
   # The database of the generated app's own suite was bound to the key directory of that suite (the binding of a database
   # to its key store); this script starts a fresh directory for it, so it forgets that binding BEFORE the application starts
   # and reads the binding for the first time (this scratch test database only: a deployment never does).
+  {:ok, _} = Application.ensure_all_started(:ecto_sql)
   {:ok, _} = Application.ensure_all_started(:postgrex)
   {:ok, forget_repo} = #{module}.Repo.start_link(pool_size: 1)
   #{module}.Repo.query!("DELETE FROM kms_store_binding")
