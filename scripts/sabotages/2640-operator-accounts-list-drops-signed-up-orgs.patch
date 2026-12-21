@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's paged account list stops reading organisations filed under no organisation: a 
+#   sign-up's org is missing
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_accounts_signup_test.exs
+# MUST_FAIL: the paged list and the full read show the org that signed up
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index be407743..3e122982 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -143,7 +143,6 @@ defmodule Samen.Web.Operator.Reads do
+             |> Samen.Web.Reads.page_operator!(state,
+               scope: scope,
+               account_scope: operator_org_id,
+-              include_unfiled: true,
+               filter_fields: [:name]
+             )
+ 
