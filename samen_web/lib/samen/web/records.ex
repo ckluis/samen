@@ -46,7 +46,7 @@ defmodule Samen.Web.Records do
   @spec resource(Mount.t() | nil) :: {:ok, module()} | {:error, :unknown_resource}
   def resource(%Mount{domain: domain} = mount) do
     case Mount.label(mount, :records_resource, nil) do
-      module when is_atom(module) and not is_nil(module) ->
+      module when is_atom(module) ->
         if Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain),
           do: {:ok, module},
           else: {:error, :unknown_resource}
@@ -196,7 +196,7 @@ defmodule Samen.Web.Records do
         Map.has_key?(params, Atom.to_string(name)),
         into: %{} do
       value = Map.fetch!(params, Atom.to_string(name))
-      {name, if(kind == :checkbox, do: value in ["true", true, "on"], else: value)}
+      {name, if(kind == :checkbox, do: value in ["true", "on"], else: value)}
     end
   end
 
@@ -235,7 +235,7 @@ defmodule Samen.Web.Records do
   defp messages(errors, resource) do
     errors
     |> Enum.flat_map(fn
-      %{field: field} = error when is_atom(field) and not is_nil(field) ->
+      %{field: field} = error when not is_nil(field) ->
         what = if match?(%Ash.Error.Changes.Required{}, error), do: "is required", else: "is not valid"
         [if(field in Enum.map(columns(resource), & &1.name), do: "#{label(field)} #{what}", else: "A value #{what}")]
 

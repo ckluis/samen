@@ -311,6 +311,44 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert count.() == 1
   end
 
+  test "cells show every plain value the way a person reads it" do
+    cell = &Samen.Web.Records.cell/1
+    assert cell.(true) == "true"
+    assert cell.(false) == "false"
+    assert cell.(42) == "42"
+    assert cell.(1.5) == "1.5"
+    assert cell.(:open) == "open"
+    assert cell.(Decimal.new("2.50")) == "2.50"
+    assert cell.(~D[2026-12-21]) == "2026-12-21"
+    assert cell.(%{a: 1}) == "(structured value)"
+  end
+
+  test "create takes an organisation id and a map only", %{org_id: org_id} do
+    scope = Samen.Web.TenantActor.system_scope(mount(), org_id)
+    none = Process.get(:no_such_key)
+    assert_raise FunctionClauseError, fn -> Samen.Web.Records.create(mount(), none, scope, %{}) end
+    assert_raise FunctionClauseError, fn -> Samen.Web.Records.create(mount(), org_id, scope, none) end
+    assert {:ok, _} = Samen.Web.Records.create(mount(), org_id, scope, %{"body" => "ok"})
+  end
+
+  test "a refused value comes back as a value-free message naming the field", %{org_id: org_id} do
+    scope = Samen.Web.TenantActor.system_scope(mount(), org_id)
+    assert {:error, {:invalid, [message]}} = Samen.Web.Records.create(mount(), org_id, scope, %{"body" => "jane.doe@example.com"})
+    assert message == "Body is not valid"
+    refute message =~ "jane"
+    assert notes(org_id) == []
+  end
+
+  test "the filter box searches the plain text columns and never the vaulted one", %{org_id: org_id} do
+    seed_note!(org_id, %{body: "needle-in-body", secure_body: "plain-secret-1"})
+    seed_note!(org_id, %{body: "other", secure_body: "needle-in-secret"})
+    scope = Samen.Web.TenantActor.system_scope(mount(), org_id)
+
+    page = Samen.Web.Records.page(mount(), scope, %Samen.Web.ListState{filter: "needle", sort: {:inserted_at, :desc}})
+    assert Enum.map(page.items, & &1.body) == ["needle-in-body"]
+    assert page.error == nil
+  end
+
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------
 
   test "masking: tenant clear, operator-without-grant masked, and the mask assertion is refutable" do
