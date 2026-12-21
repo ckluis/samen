@@ -1,8 +1,9 @@
 defmodule Samen.Kms.Binding do
   @moduledoc """
   The database and its key store belong together: the database records the identity of the key store it was bound to
-  (`c:Samen.Kms.store_id/0`, a non-secret HMAC of a fixed label under the store's master key), and a key directory that is a
-  valid store of ANOTHER database is refused by name before it can do harm.
+  (`c:Samen.Kms.store_id/0`, a non-secret HMAC of a fixed label under the store's master key), and on a bound database a key
+  directory that is a valid store of ANOTHER database is refused by name before it can do harm. A database that is not bound
+  yet compares nothing until `kms.bind` binds it (or its first key does, when its vault holds no row).
 
   The record is one row of `kms_store_binding` (`id` = 1, `store_id`, `bound_at`), made by the migration of a generated app
   (`priv/repo/migrations/..._kms_store_binding.exs`; upgrade guide step B24 for an existing app). A restored dump carries the
@@ -23,10 +24,11 @@ defmodule Samen.Kms.Binding do
     * `{:unbound, :empty}`: no row, and the vault holds no row at all. The first key creation binds
       (`guard_key_creation/2`).
     * `{:unbound, :rows}`: no row, and the vault already holds rows (a deployment that was running before the binding
-      existed). The app starts and serves as it did; `/readyz`, `mix samen.doctor --db` and the start-up log say "key store not
-      bound"; the Reconcile writers work as they did, with the rule that the store holds the key of at least one live subject
-      (and the extra consent for a total loss); `mix <app>.kms.bind` (or `<App>.Release.kms_bind/1`) binds it, only when the store
-      is healthy and the key of EVERY live subject inside the bound the dry run printed is present.
+      existed). The app starts and serves as it did and compares nothing; `/readyz`, `mix samen.doctor --db` and the start-up log
+      say "key store not bound"; the Reconcile writers work as they did, with the rule that the store shows it holds this
+      database's keys (a live subject's key is present and decrypts one of its values; the extra consent for a total loss);
+      `mix <app>.kms.bind` (or `<App>.Release.kms_bind/1`) binds it, only when the store is healthy, the key of EVERY live subject
+      is present, one live value decrypts and the live subjects at the lock are the ones that were attested.
     * `:unsupported`: the adapter has no `store_id` (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`, which keeps no key across
       a restart): no binding, said as "not supported".
     * `:no_table`: the migration has not been applied: nothing is bound or compared; `/readyz`, the doctor and the start-up log
@@ -35,8 +37,8 @@ defmodule Samen.Kms.Binding do
       creation guard returns `{:error, :unavailable}` and the start-up check refuses to start. `{:unknown, reason}`: the store cannot
       say what it is (it is not healthy).
 
-  A re-bind to another store is not offered: no command changes the row of a bound database, and there is no master key
-  rotation. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
+  A re-bind to another store is not offered: no command changes the row of a bound database (the database role can), and there
+  is no master key rotation. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
   backup if it is gone. A copy of that directory is the same store.
 
   ## What is atomic
@@ -307,7 +309,8 @@ defmodule Samen.Kms.Binding do
   @doc """
   Bind `repo` to the configured store (the writer of `kms.bind`; its checks are `Samen.Kms.Reconcile.bind!/3`). `:ok` for a
   store that is not bound, or already bound to this one; `{:error, {:mismatch, ids}}` for a bound database of another
-  store; `{:error, :not_supported | :no_table | term}` otherwise. Never changes a row.
+  store; `{:error, :not_supported | :no_table | term}` otherwise. It writes a row only where there is none: no command changes the
+  row of a bound database (the database role can).
   """
   @spec bind(module(), keyword()) :: :ok | {:error, term()}
   def bind(repo, opts \\ []) do
