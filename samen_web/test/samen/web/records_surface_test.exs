@@ -61,7 +61,9 @@ defmodule Samen.Web.RecordsSurfaceTest do
 
   # The create form's CSRF token, read off the served page like a browser would.
   defp csrf_token(html) do
-    [_, token] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, html)
+    # the record form's own token (the page has others, e.g. the sign-out form's)
+    [form] = Regex.run(~r/<form[^>]*id="record-form".*?<\/form>/s, html)
+    [_, token] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, form)
     token
   end
 

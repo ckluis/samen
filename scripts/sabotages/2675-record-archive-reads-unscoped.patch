@@ -1,0 +1,19 @@
+# SABOTAGE: the archive lookup reads without the organisation scope
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: archive refuses another organisation's record id
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 09d98cc9..5a9ec656 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -158,7 +158,7 @@ defmodule Samen.Web.Records do
+   defp do_set_archived(resource, scope, which, uuid) do
+     query = if which == :restore, do: Ash.Query.for_read(resource, :archived), else: Ash.Query.new(resource)
+ 
+-    case query |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(scope: scope) do
++    case query |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(authorize?: false) do
+       {:ok, nil} ->
+         {:error, :not_found}
+ 
