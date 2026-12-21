@@ -51,4 +51,19 @@ defmodule Samen.Web.OperatorAccountsSignupTest do
     assert html =~ "Filed By Operator Co"
     refute html =~ "Samen SaaS, Inc.</span>"
   end
+
+  test "RED: an organisation filed under ANOTHER organisation is never listed; CONTROL: the ones filed under the operator and under none are" do
+    {op, _filed, _signed_up} = seed()
+    other = make_org("Another Book Co", nil)
+    _foreign = make_org("Filed Elsewhere Co", other.id)
+    mount = build_operator_mount(op.id)
+    scope = Samen.Web.Operator.scope(mount)
+
+    names = mount |> Reads.accounts_page(scope, %Samen.Web.ListState{page_size: 50}) |> Map.fetch!(:items) |> Enum.map(& &1.name)
+    refute "Filed Elsewhere Co" in names
+    assert "Filed By Operator Co" in names and "Signed Up Co" in names and "Another Book Co" in names
+
+    all = mount |> Reads.accounts(scope, op.id) |> Enum.map(& &1.name)
+    refute "Filed Elsewhere Co" in all
+  end
 end

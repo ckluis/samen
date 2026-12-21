@@ -817,6 +817,75 @@ defmodule Samen.Web.OperatorSignInTest do
       assert count.(fresh.id) == 1
     end
 
+    test "RED: the controller derives the operator authority itself: with no gate in front of it, anonymous, a tenant owner and a member below the console roles write nothing; CONTROL: the operator writes" do
+      operator = operator!()
+      owner = tenant_owner!()
+      below = operator!()
+      [membership] = memberships(below.email)
+      membership |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:role, :member) |> Ash.update!()
+
+      for {who, conn} <- [anonymous: build_conn(), tenant_owner: signed_in(owner), member_below_console: signed_in(below)] do
+        name = "Ungated #{who}"
+        assert redirected_to(post(conn, "/operator-bare/accounts", %{"form" => %{"name" => name}})) == "/login", "#{who} was not refused"
+        assert account_named(name) == [], "#{who} wrote an account"
+      end
+
+      assert redirected_to(post(signed_in(operator), "/operator-bare/accounts", %{"form" => %{"name" => "Ungated Control"}})) == "/operator-bare/accounts"
+      assert [_] = account_named("Ungated Control")
+    end
+
+    test "RED: the invitation action refuses a write the console did not vouch for, and an account opened with no operator on record; CONTROL: vouched, it passes" do
+      operator = operator!()
+      mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
+      {:ok, account, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, credential_id(operator.email), %{"name" => "Direct Co"})
+      actor = %{id: credential_id(operator.email), org_id: account.id, role: :member, kind: :tenant, plane: :tenant, verified?: true}
+      scope = %Samen.Scope{actor: actor}
+      account_mods = %{org: Op.Org, membership: Op.Membership}
+
+      create = fn context ->
+        Op.Invitation
+        |> Ash.Changeset.for_create(:create_for_account, %{org_id: account.id, email: [email()]}, scope: scope, context: context)
+        |> Ash.create(scope: scope)
+      end
+
+      vouched = %{samen_operator_write: true, samen_account_mods: account_mods, samen_operator_org_id: @org_id}
+      assert {:error, _} = create.(Map.delete(vouched, :samen_operator_write))
+      assert {:error, _} = create.(%{vouched | samen_operator_write: false})
+      assert {:error, _} = create.(Map.delete(vouched, :samen_operator_org_id))
+      assert {:ok, %{role: :owner}} = create.(vouched)
+
+      op_scope = %Samen.Scope{actor: %{actor | org_id: @org_id}}
+      open = fn context ->
+        Op.Org
+        |> Ash.Changeset.for_create(:open_account, %{name: "Audit Co #{System.unique_integer([:positive])}", org_id: @org_id}, scope: op_scope, context: context)
+        |> Ash.create(scope: op_scope)
+      end
+
+      assert {:error, _} = open.(%{samen_operator_write: true})
+      assert {:ok, _} = open.(%{samen_operator_write: true, samen_operator_id: actor.id})
+    end
+
+    test "the owner invitation counts against the operator's own limit and the account's limit, and a refused send writes no row" do
+      operator = operator!()
+      mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
+      prev = Application.get_env(:samen_web, Samen.Web.RateLimit)
+      on_exit(fn -> if prev, do: Application.put_env(:samen_web, Samen.Web.RateLimit, prev), else: Application.delete_env(:samen_web, Samen.Web.RateLimit) end)
+      id = credential_id(operator.email)
+
+      Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{invite_inviter: {1, 3_600_000}})
+      {:ok, a, :sent} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim A", "owner_email" => email()})
+      assert {:ok, _b, {:not_sent, :rate_limited}} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim B", "owner_email" => email()})
+      assert [%{name: "Lim B", id: b_id}] = account_named("Lim B")
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^b_id) |> Ash.count!(authorize?: false) == 0
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^a.id) |> Ash.count!(authorize?: false) == 1
+
+      Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{invite_org: {1, 3_600_000}})
+      other = operator!()
+      other_id = credential_id(other.email)
+      {:ok, c, :sent} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, other_id, %{"name" => "Lim C", "owner_email" => email()})
+      assert {:not_sent, :rate_limited} = Samen.Web.Operator.Accounts.invite_owner(mount, other_id, c, email())
+    end
+
     test "a deployment that sends no mail shows no owner field, names the server command, and a POSTed owner writes nothing; control: a POST without an owner still creates" do
       operator = operator!()
       conn = signed_in(operator)
