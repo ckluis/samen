@@ -108,11 +108,14 @@ defmodule Samen.Web.Operator.Accounts do
     texts = for k <- ["name", "plan", "slug", "owner_email"], do: Map.get(params, k)
 
     if Enum.all?(texts, &(is_nil(&1) or is_binary(&1))),
-      do: {:ok, Map.take(params, ["name", "plan", "slug"]), params |> Map.get("owner_email", "") |> String.trim()},
+      do: {:ok, Map.take(params, ["name", "plan", "slug"]), owner_text(Map.get(params, "owner_email"))},
       else: {:error, :invalid_input}
   end
 
   defp shape(_params), do: {:error, :invalid_input}
+
+  defp owner_text(value) when is_binary(value), do: String.trim(value)
+  defp owner_text(_value), do: ""
 
   @doc "`:ok` for an operator write role, else `{:error, :forbidden}`."
   @spec check_role(term()) :: :ok | {:error, :forbidden}

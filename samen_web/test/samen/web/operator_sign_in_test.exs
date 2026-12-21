@@ -1000,6 +1000,11 @@ defmodule Samen.Web.OperatorSignInTest do
       assert html_response(get(conn, "/operator/accounts/#{bare.id}"), 200) =~ ~s(id="invite-owner-form")
       refute html_response(get(conn, "/operator/accounts/#{joined.id}"), 200) =~ ~s(id="invite-owner-form")
 
+      assert {:error, :forbidden} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_readonly, id, bare.id, email())
+      assert {:error, :no_operator} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_admin, nil, bare.id, email())
+      assert {:error, :invalid_owner} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_admin, id, bare.id, "not-an-address")
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
+
       address = email()
       for path <- ["/operator/accounts/#{bare.id}/owner", "/operator-bare/accounts/#{bare.id}/owner"], who <- [build_conn(), signed_in(tenant_owner!())] do
         assert redirected_to(post(who, path, %{"form" => %{"owner_email" => address}})) == "/login"

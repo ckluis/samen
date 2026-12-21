@@ -94,7 +94,7 @@ defmodule Samen.Identity.Invite do
   # Create — invite-by-email with role selection.
   # ---------------------------------------------------------------------------
 
-  # The one advisory lock of an account's owner invitations (taken before the address lock, in every transaction).
+  # The one advisory lock of an account's owner invitations (taken after the address lock, in every transaction).
   @account_lock "operator-owner"
 
   @live ["pending", "sending"]
@@ -140,7 +140,7 @@ defmodule Samen.Identity.Invite do
   and `Samen.Policy.OperatorAccountTarget` holds (the account is filed under the operator and has no membership of any
   status). The rank ceiling of `create/3` is not applied, because no actor out-ranks an owner.
 
-  An account has ONE live owner invitation. The create takes the account's advisory lock (before the address lock, in
+  An account has ONE live owner invitation. The create takes the account's advisory lock (after the address lock, in
   the create and in the settle), so two owner invitations of one account run one after the other; when the send is
   answered, every earlier live invitation of the account (`pending`, `sending` or `send_failed`, whatever its address) is
   revoked and audited, so an account whose send failed, or whose owner mistyped the address, is invited again with this
@@ -237,8 +237,8 @@ defmodule Samen.Identity.Invite do
 
     mods.repo.transaction(fn ->
       # Two creates for one address in one organisation run one after the other: the second sees the first's row.
-      if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
       lock_invite(mods, org_id, bidx)
+      if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
       run_hook(mods, :after_invite_lock)
 
       created =
@@ -359,8 +359,8 @@ defmodule Samen.Identity.Invite do
     result =
       try do
         mods.repo.transaction(fn ->
-          if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
           lock_invite(mods, org_id, bidx)
+          if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
           run_hook(mods, :after_settle_lock)
 
           with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
