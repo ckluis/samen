@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: GREEN: an operator's POST files the account
 diff --git a/samen_core/lib/samen/identity/audit_account_opened.ex b/samen_core/lib/samen/identity/audit_account_opened.ex
-index 7b5fb1aa..ae216947 100644
+index 083040d4..948387d6 100644
 --- a/samen_core/lib/samen/identity/audit_account_opened.ex
 +++ b/samen_core/lib/samen/identity/audit_account_opened.ex
 @@ -23,7 +23,7 @@ defmodule Samen.Identity.AuditAccountOpened do
@@ -14,6 +14,6 @@ index 7b5fb1aa..ae216947 100644
               event: "account_opened",
 -             subject_id: org.id,
 +             subject_id: nil,
-              actor_id: changeset.context.samen_operator_id,
+              actor_id: Map.get(changeset.context, :samen_operator_id),
               detail: "plan=#{org.plan}"
             ) do

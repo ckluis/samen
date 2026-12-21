@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: RED: the controller derives the operator authority itself
 diff --git a/samen_web/lib/samen/web/operator/account_controller.ex b/samen_web/lib/samen/web/operator/account_controller.ex
-index 9c87efeb..23e890ef 100644
+index cfd4e2d5..d5c2b9c0 100644
 --- a/samen_web/lib/samen/web/operator/account_controller.ex
 +++ b/samen_web/lib/samen/web/operator/account_controller.ex
-@@ -34,7 +34,7 @@ defmodule Samen.Web.Operator.AccountController do
+@@ -54,7 +54,7 @@ defmodule Samen.Web.Operator.AccountController do
      session = get_session(conn)
      role = Authz.resolve_role(mount, session)
  
--    if role in @roles do
-+    if true do
-       result = Accounts.open(mount, role, Accounts.operator_id(mount, session), form_params(params))
-       conn |> put_outcome(result) |> redirect(to: list_path(mount))
-     else
+-    if role in @roles,
++    if true,
+       do: fun.(conn, mount, role, Accounts.operator_id(mount, session)),
+       else: redirect(conn, to: Mount.label(mount, :login_path, "/login"))
+   end

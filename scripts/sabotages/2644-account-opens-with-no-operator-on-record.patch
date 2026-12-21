@@ -1,11 +1,11 @@
-# SABOTAGE: an account can be opened with no operator on record
+# SABOTAGE: an account is opened with no operator person on record
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: RED: the invitation action refuses a write the console did not vouch for
 diff --git a/samen_core/lib/samen/identity/audit_account_opened.ex b/samen_core/lib/samen/identity/audit_account_opened.ex
-index 7b5fb1aa..9e13c51b 100644
+index 083040d4..2d7af583 100644
 --- a/samen_core/lib/samen/identity/audit_account_opened.ex
 +++ b/samen_core/lib/samen/identity/audit_account_opened.ex
 @@ -15,7 +15,7 @@ defmodule Samen.Identity.AuditAccountOpened do

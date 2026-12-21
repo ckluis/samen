@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: the owner invitation counts against the operator
 diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
-index beb56d88..2f0ca26b 100644
+index fef1a3a8..5a59aef1 100644
 --- a/samen_web/lib/samen/web/operator/accounts.ex
 +++ b/samen_web/lib/samen/web/operator/accounts.ex
-@@ -128,7 +128,7 @@ defmodule Samen.Web.Operator.Accounts do
- 
-     mods = Map.put(Invitations.mods(mount), :org, Mount.resource(mount, Org))
+@@ -177,7 +177,7 @@ defmodule Samen.Web.Operator.Accounts do
+     operator_scope = Operator.scope(mount)
+     scope = %{operator_scope | actor: Map.put(operator_scope.actor, :id, operator_id)}
  
 -    with :ok <- rate_limit(operator_id, org.id),
 +    with :ok <- :ok,
           {:ok, _invitation, _raw_token} <-
-            Guard.write(:operator_account_owner_invite, scope, fn -> Samen.Identity.Invite.create_for_account(mods, scope, org.id, owner_email) end) do
-       :sent
+            Guard.write(:operator_account_owner_invite, scope, fn ->
+              Samen.Identity.Invite.create_for_account(Invitations.mods(mount), scope, org.id, owner_email)

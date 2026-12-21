@@ -5,25 +5,25 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/operator_accounts_crud_test.exs
 # MUST_FAIL: a read-only operator pushing save_new creates NOTHING
-diff --git a/samen_web/lib/samen/web/operator/accounts_live.ex b/samen_web/lib/samen/web/operator/accounts_live.ex
-index b235173e..0684a163 100644
---- a/samen_web/lib/samen/web/operator/accounts_live.ex
-+++ b/samen_web/lib/samen/web/operator/accounts_live.ex
-@@ -177,7 +177,7 @@ defmodule Samen.Web.Operator.AccountsLive do
-   end
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..47bbce2f 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -119,7 +119,7 @@ defmodule Samen.Web.Operator.Accounts do
  
-   defp check_write_role(socket) do
--    if Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]), do: :ok, else: {:error, :forbidden}
-+    :ok
-   end
+   @doc "`:ok` for an operator write role, else `{:error, :forbidden}`."
+   @spec check_role(term()) :: :ok | {:error, :forbidden}
+-  def check_role(role), do: if(Authz.write_role?(role), do: :ok, else: {:error, :forbidden})
++  def check_role(_role), do: :ok
  
-   defp check_plan(params, socket), do: Accounts.check_plan(params, socket.assigns.samen_mount)
-@@ -188,7 +188,7 @@ defmodule Samen.Web.Operator.AccountsLive do
-     |> AshPhoenix.Form.for_create(:open_account,
-       scope: scope,
-       context: %{
--        samen_operator_write: Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]),
-+        samen_operator_write: true,
-         samen_operator_id: acting_operator_id(socket, mount)
-       }
-     )
+   defp check_operator(id), do: if(is_binary(id) and id != "", do: :ok, else: {:error, :no_operator})
+ 
+@@ -150,7 +150,7 @@ defmodule Samen.Web.Operator.Accounts do
+         Mount.resource(mount, Org)
+         |> Ash.Changeset.for_create(:open_account, attrs,
+           scope: scope,
+-          context: %{samen_operator_write: Authz.write_role?(role), samen_operator_id: operator_id}
++          context: %{samen_operator_write: true, samen_operator_id: operator_id}
+         )
+         |> Ash.create(scope: scope)
+       end)
