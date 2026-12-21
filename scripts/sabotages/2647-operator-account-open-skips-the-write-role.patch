@@ -1,0 +1,19 @@
+# SABOTAGE: opening an account stops checking the operator write role
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: a read-only operator writes nothing
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index beb56d88..dbbdb61c 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Web.Operator.Accounts do
+   def open(%Mount{} = mount, role, operator_id, params) when is_map(params) do
+     owner = params |> Map.get("owner_email") |> to_string() |> String.trim()
+ 
+-    with :ok <- check_role(role),
++    with :ok <- :ok,
+          {:ok, params} <- check_plan(params, mount),
+          :ok <- check_mail(owner),
+          {:ok, org} <- create(mount, role, operator_id, params) do

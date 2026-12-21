@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's owner invitation stops counting against the inviter and account limits
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: the owner invitation counts against the operator
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index beb56d88..2f0ca26b 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Web.Operator.Accounts do
+ 
+     mods = Map.put(Invitations.mods(mount), :org, Mount.resource(mount, Org))
+ 
+-    with :ok <- rate_limit(operator_id, org.id),
++    with :ok <- :ok,
+          {:ok, _invitation, _raw_token} <-
+            Guard.write(:operator_account_owner_invite, scope, fn -> Samen.Identity.Invite.create_for_account(mods, scope, org.id, owner_email) end) do
+       :sent

@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's owner invitation grants the member role instead of owner
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: the owner accepts the operator's invitation and holds the OWNER role
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index ba787c24..d90dfa81 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -1007,7 +1007,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
+           # with the role fixed to owner. Reachable only through `Samen.Identity.Invite.create_for_account/4`.
+           create :create_for_account do
+             accept([:org_id, :email])
+-            change(set_attribute(:role, :owner))
++            change(set_attribute(:role, :member))
+             change(set_attribute(:status, "pending"))
+ 
+             change(fn changeset, _ctx ->

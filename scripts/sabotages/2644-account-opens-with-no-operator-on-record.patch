@@ -1,0 +1,19 @@
+# SABOTAGE: an account can be opened with no operator on record
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: the invitation action refuses a write the console did not vouch for
+diff --git a/samen_core/lib/samen/identity/audit_account_opened.ex b/samen_core/lib/samen/identity/audit_account_opened.ex
+index 7b5fb1aa..9e13c51b 100644
+--- a/samen_core/lib/samen/identity/audit_account_opened.ex
++++ b/samen_core/lib/samen/identity/audit_account_opened.ex
+@@ -15,7 +15,7 @@ defmodule Samen.Identity.AuditAccountOpened do
+     |> Ash.Changeset.before_action(fn changeset ->
+       case changeset.context do
+         %{samen_operator_id: id} when is_binary(id) and id != "" -> changeset
+-        _ -> Ash.Changeset.add_error(changeset, field: :org_id, message: "an account is opened by an operator who is on record")
++        _ -> changeset
+       end
+     end)
+     |> Ash.Changeset.after_action(fn changeset, org ->

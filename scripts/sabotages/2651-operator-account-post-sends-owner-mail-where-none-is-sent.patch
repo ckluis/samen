@@ -1,0 +1,19 @@
+# SABOTAGE: a posted owner address is accepted where the deployment declares it sends no mail
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a deployment that sends no mail shows no owner field
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index beb56d88..6d0dfb7b 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Web.Operator.Accounts do
+   def check_role(role), do: if(Authz.write_role?(role), do: :ok, else: {:error, :forbidden})
+ 
+   defp check_mail(""), do: :ok
+-  defp check_mail(_owner), do: if(Samen.Delivery.MailDeclaredNone.declared?(), do: {:error, :no_mail}, else: :ok)
++  defp check_mail(_owner), do: :ok
+ 
+   defp create(mount, role, operator_id, params) do
+     scope = Operator.scope(mount)

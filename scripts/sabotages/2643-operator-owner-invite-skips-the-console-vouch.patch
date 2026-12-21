@@ -1,0 +1,18 @@
+# SABOTAGE: the owner invitation action stops requiring the console's operator write vouch
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: the invitation action refuses a write the console did not vouch for
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index ba787c24..0a3c7d97 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -1113,7 +1113,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
+           # (`Samen.Policy.OperatorAccountTarget`). The role is owner, set by the action itself and never an input:
+           # `ManageRole` cannot grant it, because no actor out-ranks an owner.
+           policy action(:create_for_account) do
+-            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+             forbid_unless(Samen.Policy.OperatorAccountTarget)
+             authorize_if(always())
+           end
