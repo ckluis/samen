@@ -1,6 +1,6 @@
 defmodule Samen.Web.Records.IndexLive do
   @moduledoc """
-  The generic record screen of ONE governed resource (ADR-056 D1), mounted by `samen_records_routes/3` at `/records`.
+  The record screen of ONE governed, organisation-scoped resource (ADR-056 D1), mounted on the tenant plane by `samen_records_routes/3` at `/records`.
 
   A table of the resource's records (every public and PII attribute, newest first, a keyset page of 25), a create form with
   the same fields, and archive / restore when the resource is archivable. Built on `Samen.Web.ListLive`,
@@ -14,7 +14,8 @@ defmodule Samen.Web.Records.IndexLive do
   ## Who acts
 
   The signed-in person's resolved membership role (`Samen.Web.TenantActor`); the organisation is the one the gate pinned,
-  never a form value. A person below `:member` and the operator plane see the table without the form and the row controls.
+  never a form value. A person below `:member` sees the table without the form and the row controls. The read behind the page
+  (`Samen.Web.Records.page/3`) resolves the vault field masked on the operator plane; this view is mounted on the tenant plane only.
   """
   use Phoenix.LiveView
 

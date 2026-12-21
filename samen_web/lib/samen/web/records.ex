@@ -6,8 +6,15 @@ defmodule Samen.Web.Records do
 
   ## The resource is named by the mount, never by a request
 
-  `samen_records_routes/3` carries the resource module on the mount (`:records_resource`). `resource/1` accepts it only when
-  it is a registered resource of the mount's domain; a request names nothing.
+  `samen_records_routes/3` carries the resource module on the mount (`:records_resource`); a request names nothing.
+  `resource/1` serves it only when ALL five hold: it is a resource of the mount's domain; it has an `org_id` attribute;
+  `Samen.Indexing.classify/1` says `:org_scoped`; it is not framework-internal (`Samen.Info.internal?/1`); and it declares
+  `keyset_sort: :inserted_at`. Any other resource: the mount serves nothing.
+
+  ## The screen holds the organisation boundary itself
+
+  Every query of the screen (`page/3`, the archive and restore lookup) carries `org_id == <the acting organisation>`, taken
+  from the gate-resolved scope, whatever the resource's policy lets through; `create/4` sets `org_id` from the same scope.
 
   ## Columns and fields
 
@@ -18,7 +25,7 @@ defmodule Samen.Web.Records do
 
   ## One read
 
-  `page/3` is `Samen.Web.Reads.page!/3` (keyset, bounded, org-scoped by the resource policy) followed by
+  `page/3` is `Samen.Web.Reads.page!/3` (keyset, bounded, narrowed to the acting organisation) followed by
   `Samen.Api.PiiResolution` on the acting scope's plane: clear for the tenant over its own organisation, `%Samen.Masked{}`
   (`••••`) on the operator plane.
 

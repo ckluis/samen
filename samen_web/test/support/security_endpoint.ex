@@ -100,9 +100,10 @@ defmodule Samen.WebTest.SecurityRouter do
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
-    # Mounts the screen must refuse to serve (each is a resource of its mounted domain): no organisation policy and no
-    # authorizer at all, a framework-internal resource, and an organisation-scoped resource without the
-    # `inserted_at` keyset sort.
+    # Mounts the screen must refuse to serve (each is a resource of its mounted domain). `Open` has an authorizer, the
+    # `org_id` column and the `inserted_at` keyset sort and nothing else, so it isolates the organisation-policy rule;
+    # `RichTypes.Item` has no authorizer and no keyset sort, so more than one rule refuses it; `ModelCall` is
+    # framework-internal; `Docs.Note` is organisation-scoped without the `inserted_at` keyset sort.
     samen_records_routes(:records, Samen.WebTest.Records,
       resource: Samen.WebTest.Records.Open,
       repo: Samen.WebTest.Repo,

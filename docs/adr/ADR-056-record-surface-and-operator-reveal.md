@@ -33,7 +33,7 @@ is not a form field is dropped. A person below `:member` is refused at the page 
 resource's own policy (a resource whose policy only checks the organisation, like `Vertical.Record`, is held to the page rule,
 the same rule `TenantActor.member?/1` gives every such surface).
 
-**D3. Mount.** One router macro, `samen_records_routes(:records, <Domain>, resource: <Resource>, repo: <Repo>, labels: …)`: the
+**D3. Mount.** One router macro, `samen_records_routes(:records, <Domain>, resource: <Resource>, repo: <Repo>, labels: …)`, mounted on the tenant plane only (naming another plane fails when the router compiles): the
 LiveView at `/records` and the POST fallback at the same path. The resource travels on the mount and is accepted only when it is
 a resource of the mount's domain. The generated `router_ex.eex` carries the one line; the home list reaches it through
 `Samen.UI.Routes`.
@@ -51,7 +51,7 @@ page identifies the subject by its id.
 | The mount serves only a resource that meets the five conditions; the screen's own organisation filter holds with a policy that lets reads through | same file (`Records.Item`, `.Loose`, `.Open` fixtures; the refused mounts) |
 | The secret is a vault token at rest and clear for the tenant; no `vt_*` token in the DOM | same file, with the journey's SQL check on a generated app |
 | A person below `:member` cannot create, archive or restore (page, event and POST) | same file |
-| A read on the operator plane resolves the vault field masked | same file (`Records.page/3` with an operator-plane scope; the page is not rendered on that plane in this PR) |
+| A read on the operator plane resolves the vault field masked | same file (`Records.page/3` with an operator-plane scope; the page is mounted on the tenant plane only) |
 | The POST is CSRF-protected | same file |
 | Tenant clear, operator masked, mask assertion refutable | same file, `Samen.MaskingCase` |
 
