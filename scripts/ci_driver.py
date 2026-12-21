@@ -1997,12 +1997,12 @@ def actions_plan(man, mode, selection=None):
         for x in v:
             if selection and x.id in selection and x.slice_max and not x.actions_slices:
                 k = min(selection[x.id][0], int(math.ceil(selection[x.id][1] / x.slice_max)))
-                if selection.get(x.id + "#slices"):
-                    k = len(selection[x.id + "#slices"])
                 if k >= 2:
                     if len(v) > 1:
                         raise UsageError("actions plan: %s needs %d slices but shares job %s with other steps" % (x.id, k, n))
                     dyn.append((x, k))
+        # a cost-sliced step's slice count is the smallest k whose WORST slice is under the maximum (the runner's own partition)
+        dyn = [(x, len(selection.get(x.id + "#slices") or []) or k) for x, k in dyn]
         plain = [x for x in v if not x.actions_slices and x not in [d[0] for d in dyn]]
         if plain:
             out_jobs.append(job_entry(man, n, plain, None, timeouts=timeouts, selection=selection))
