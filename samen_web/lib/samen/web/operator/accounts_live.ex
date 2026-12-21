@@ -20,10 +20,10 @@ defmodule Samen.Web.Operator.AccountsLive do
   The list rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
   `Reads.accounts_page/3` buys sort/filter/keyset-pagination/empty-state as kit defaults
   (no unbounded `read!`, no list `handle_event/3` of its own). The write side (AC-G1-1/2):
-  "New account" opens a `modal/1` hosting an `AshPhoenix.Form`-backed `simple_form/1` over
-  the Identity `Org` CREATE — the only account write the domain defines for this surface
-  (the anchor's bootstrap create; `name` is required so the inline-error path is real; NO
-  PII fields — `Org` carries name/plan/slug only, ADR-010 §8.3). There is deliberately NO
+  "New account" is the `<details>` form on the page (a native form POST, and the `save_new` event with script)
+  over the Identity `Org` `:open_account` create, run by `Samen.Web.Operator.Accounts.open/4` — the only account write
+  the domain defines for this surface (NO PII fields — `Org` carries name/plan/slug only, ADR-010 §8.3; the optional
+  owner email is an invitation, not a stored column). There is deliberately NO
   account delete: the Org anchor's destroy is `OrgIsSelf`-gated and the domain defines no
   operator offboarding action. Write affordances are offered on the operator workspace's
   tenant plane only (`Samen.Web.Operator.Live.writable?/1`); enforcement stays in the
@@ -34,8 +34,6 @@ defmodule Samen.Web.Operator.AccountsLive do
   import Samen.UI
   import Samen.Web.Operator.Live
 
-  alias Samen.Web.Mount
-  alias Samen.Web.Reads.Guard
   alias Samen.Web.Operator
   alias Samen.Web.Operator.Accounts
   alias Samen.Web.Operator.Reads
@@ -63,7 +61,6 @@ defmodule Samen.Web.Operator.AccountsLive do
         socket
         |> assign(no_org: true, operator_org_id: nil, metrics: nil, metrics_error: false)
         |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
-        |> assign(show_new: false, new_form: nil)
         |> assign(scope_masking?: false, name_scope: :none)
 
       org_id ->
@@ -95,8 +92,6 @@ defmodule Samen.Web.Operator.AccountsLive do
           scope_masking?: Samen.Fleet.Resolution.configured?(otp_app),
           name_scope: Samen.Fleet.Resolution.scope_of(otp_app, operator_id)
         )
-        |> assign_new(:show_new, fn -> false end)
-        |> assign(new_form: new_account_form(socket, mount, scope))
         |> init_list(mount, scope)
     end
   end
@@ -107,95 +102,19 @@ defmodule Samen.Web.Operator.AccountsLive do
   # The tiles' "Try again": re-run the whole load (header read + the list).
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket)}
 
-  def handle_event("new_account", _params, socket) do
+  # "Open an account": the `<details>` form's event. The same `Samen.Web.Operator.Accounts.open/4` call the form POST
+  # makes (`Samen.Web.Operator.AccountController.create/2`), with the same arguments: the authenticated operator role
+  # (`:samen_operator_role`, assigned by `Samen.Web.Operator.Authz`, never a param), the operator person of the session,
+  # and the posted values. The role check, the plan check, the mail check, the create and the owner invitation are
+  # that function's; the message is `Accounts.message/1`'s.
+  def handle_event("save_new", params, socket) do
     mount = socket.assigns.samen_mount
-    {:noreply, assign(socket, show_new: true, new_form: new_account_form(socket, mount, Operator.scope(mount)))}
+    operator_id = Accounts.operator_id(mount, socket.assigns[:samen_operator_session] || %{})
+    result = Accounts.open(mount, socket.assigns[:samen_operator_role], operator_id, Map.get(params, "form"))
+    {kind, text} = Accounts.message(result)
+    socket = put_flash(socket, kind, text)
+    {:noreply, if(match?({:ok, _, _}, result), do: load(socket), else: socket)}
   end
-
-  def handle_event("cancel_new", _params, socket) do
-    {:noreply, assign(socket, show_new: false)}
-  end
-
-  def handle_event("validate_new", %{"form" => params}, socket) do
-    form = AshPhoenix.Form.validate(socket.assigns.new_form, with_org(params, socket))
-    {:noreply, assign(socket, new_form: form)}
-  end
-
-  # The account create. `org_id` (the operator org — the account row lives in the
-  # operator's book) is the server-side fact, never client input. `Org` carries NO PII.
-  #
-  # Three gates run BEFORE the kernel's `:open_account` (finding 2 of the second identity/authz review):
-  #   1. ROLE — the authenticated operator role (`:samen_operator_role`) must be a console WRITE role
-  #      (`Samen.Web.Operator.Authz.write_role?/1`, the same gate as the webhook DLQ). A `:operator_readonly`
-  #      operator may render this page, never create through it. The `writable?` button-hiding is cosmetic;
-  #      this is the gate.
-  #   2. PLAN — only a plan the host offers (`Samen.Web.Onboarding.plan_choices/2`, the source
-  #      `select_plan/4` validates against), or none (the column default). A host that wires no
-  #      `:plan_labels` offers none, so none can be typed.
-  #   3. SLUG — a slug already taken (another org's slug or id) is refused by `Samen.Identity.SlugFree` on
-  #      the resource, so an account cannot sit under an existing tenant's id with a forged name.
-  # The kernel policy cannot see the operator role (the console acts through the synthetic `:member`
-  # scope), so after gate 1 the form is built with `context.samen_operator_write`, which the `:open_account`
-  # policy requires (`Samen.Policy.OperatorConsoleWrite`).
-  def handle_event("save_new", %{"form" => params}, socket) do
-    with :ok <- check_write_role(socket),
-         {:ok, params} <- check_plan(params, socket),
-         owner = params |> Map.get("owner_email") |> to_string() |> String.trim(),
-         :ok <- check_owner_mail(owner) do
-      case Guard.submit_form(:operator_save_account, socket.assigns[:org_id], socket.assigns.new_form, with_org(params, socket)) do
-        {:ok, org} ->
-          invite = Accounts.invite_owner(socket.assigns.samen_mount, acting_operator_id(socket, socket.assigns.samen_mount), org, owner)
-          {:noreply, socket |> assign(show_new: false) |> account_flash(org, invite) |> load()}
-
-        {:error, kind} when is_atom(kind) ->
-          {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that account"))}
-
-        {:error, form} ->
-          {:noreply, assign(socket, new_form: form)}
-      end
-    else
-      {:error, :forbidden} ->
-        {:noreply, put_flash(socket, :error, "You don't have permission to open accounts.")}
-
-      {:error, :invalid_plan} ->
-        {:noreply, put_flash(socket, :error, "That plan is not offered. Pick one of the configured plans, or leave it blank.")}
-
-      {:error, :no_mail} ->
-        {:noreply, put_flash(socket, :error, "No mail is sent here, so the owner cannot be invited. Nothing was written.")}
-    end
-  end
-
-  defp check_owner_mail(""), do: :ok
-  defp check_owner_mail(_owner), do: if(Samen.Delivery.MailDeclaredNone.declared?(), do: {:error, :no_mail}, else: :ok)
-
-  defp account_flash(socket, org, invite) do
-    case Accounts.invite_notice(invite) do
-      nil -> socket
-      notice when invite == :sent -> put_flash(socket, :info, "Account #{org.name} created. " <> notice)
-      notice -> put_flash(socket, :error, notice)
-    end
-  end
-
-  defp check_write_role(socket) do
-    if Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp check_plan(params, socket), do: Accounts.check_plan(params, socket.assigns.samen_mount)
-
-  # The form carries `samen_operator_write` only when the authenticated operator holds a write role (see above).
-  defp new_account_form(socket, mount, scope) do
-    Mount.resource(mount, Org)
-    |> AshPhoenix.Form.for_create(:open_account,
-      scope: scope,
-      context: %{
-        samen_operator_write: Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]),
-        samen_operator_id: acting_operator_id(socket, mount)
-      }
-    )
-    |> to_form()
-  end
-
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.operator_org_id)
 
   # `true` renders the generic outage copy; a denial carries its own (binary) copy.
   defp metric_error(:forbidden), do: Samen.Web.Reads.Guard.message(:forbidden)
@@ -212,14 +131,9 @@ defmodule Samen.Web.Operator.AccountsLive do
 
         <.topbar title="Accounts" crumbs={["Operator plane", "Accounts"]}>
           <:actions>
-            <.button :if={writable?(@samen_mount) and not @no_org} variant="primary" phx-click="new_account" id="new-account">
-              <:icon>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M12 3v18M3 12h18" />
-                </svg>
-              </:icon>
+            <a :if={writable?(@samen_mount) and not @no_org} href="#new-account-panel" class="btn btn-primary" id="new-account">
               New account
-            </.button>
+            </a>
           </:actions>
         </.topbar>
 
@@ -291,7 +205,7 @@ defmodule Samen.Web.Operator.AccountsLive do
                 empty_body="Accounts are the tenant orgs on your platform — create the first to open your book of business."
               >
                 <:empty_actions :if={writable?(@samen_mount)}>
-                  <.button variant="primary" phx-click="new_account" id="empty-new-account">New account</.button>
+                  <a href="#new-account-panel" class="btn btn-primary" id="empty-new-account">New account</a>
                 </:empty_actions>
                 <:head>
                   <.sort_header field={:name} label="Account" sort={@list_state.sort} width="24%" />
@@ -398,21 +312,6 @@ defmodule Samen.Web.Operator.AccountsLive do
               </.list_view>
             </div>
           </div>
-
-          <.modal :if={@show_new and @new_form != nil and writable?(@samen_mount)} id="new-account-modal" title="New account" on_cancel="cancel_new">
-            <.simple_form :let={f} for={@new_form} id="new-account-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Account name" />
-              <.form_field field={f[:plan]} label="Plan" />
-              <div :if={not Samen.Delivery.MailDeclaredNone.declared?()}>
-                <label for="new-account-owner-email">Owner email (optional)</label>
-                <input type="email" id="new-account-owner-email" name="form[owner_email]" autocomplete="off" />
-              </div>
-              <:actions>
-                <.button variant="primary" type="submit">Save account</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
-              </:actions>
-            </.simple_form>
-          </.modal>
         <% end %>
       </.app_shell>
     </div>

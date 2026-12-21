@@ -348,10 +348,7 @@ defmodule Samen.Web.OperatorSignInTest do
 
   defp accounts_in_book, do: Op.Org |> Ash.Query.filter(org_id == ^@org_id) |> Ash.count!(authorize?: false)
 
-  defp new_account_page(person) do
-    {:ran, page} = person |> open_page(AccountsLive, "/operator/accounts") |> send_event("new_account", %{})
-    page
-  end
+  defp new_account_page(person), do: open_page(person, AccountsLive, "/operator/accounts")
 
   defp save_account(page), do: send_event(page, "save_new", %{"form" => %{"name" => "Written #{System.unique_integer([:positive])}"}})
 
@@ -419,10 +416,7 @@ defmodule Samen.Web.OperatorSignInTest do
       on_exit(fn -> Application.delete_env(:samen_web, :operator_stub_role) end)
       person = operator!()
 
-      {:ran, page} =
-        person
-        |> open_page(AccountsLive, "/operator/accounts", %{}, authority: {__MODULE__, :stub_role, []})
-        |> send_event("new_account", %{})
+      page = open_page(person, AccountsLive, "/operator/accounts", %{}, authority: {__MODULE__, :stub_role, []})
 
       before = accounts_in_book()
       assert {:ran, {_, socket, _} = page} = save_account(page)
@@ -881,7 +875,7 @@ defmodule Samen.Web.OperatorSignInTest do
       assert_raise FunctionClauseError, fn -> apply(Samen.Identity.Invite, :create_for_account, [invite_mods(), scope, account.id, nil]) end
     end
 
-    test "the owner invitation counts against the operator's own limit and the account's limit, and a refused send writes no row" do
+    test "the owner invitation counts against the operator's own limit and the account's limit; an operator over the limit opens no account" do
       operator = operator!()
       mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
       prev = Application.get_env(:samen_web, Samen.Web.RateLimit)
@@ -890,9 +884,8 @@ defmodule Samen.Web.OperatorSignInTest do
 
       Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{invite_inviter: {1, 3_600_000}})
       {:ok, a, :sent} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim A", "owner_email" => email()})
-      assert {:ok, _b, {:not_sent, :rate_limited}} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim B", "owner_email" => email()})
-      assert [%{name: "Lim B", id: b_id}] = account_named("Lim B")
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^b_id) |> Ash.count!(authorize?: false) == 0
+      assert {:error, :rate_limited} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim B", "owner_email" => email()})
+      assert account_named("Lim B") == []
       assert Op.Invitation |> Ash.Query.filter(org_id == ^a.id) |> Ash.count!(authorize?: false) == 1
 
       Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{invite_org: {1, 3_600_000}})
@@ -900,6 +893,127 @@ defmodule Samen.Web.OperatorSignInTest do
       other_id = credential_id(other.email)
       {:ok, c, :sent} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, other_id, %{"name" => "Lim C", "owner_email" => email()})
       assert {:not_sent, :rate_limited} = Samen.Web.Operator.Accounts.invite_owner(mount, other_id, c, email())
+    end
+
+    defp book_mount, do: Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
+
+    test "RED: a request that cannot be honoured creates no account: an owner address that is not one, nested values, no operator person, a read-only role" do
+      operator = operator!()
+      id = credential_id(operator.email)
+      open = fn params, role, person -> Samen.Web.Operator.Accounts.open(book_mount(), role, person, params) end
+
+      assert {:error, :invalid_owner} = open.(%{"name" => "Bad Address Co", "owner_email" => "not-an-address"}, :operator_admin, id)
+      assert {:error, :invalid_input} = open.(%{"name" => "Nested Owner Co", "owner_email" => %{"x" => "1"}}, :operator_admin, id)
+      assert {:error, :invalid_input} = open.(%{"name" => "Nested Plan Co", "plan" => %{"x" => "1"}}, :operator_admin, id)
+      assert {:error, :invalid_input} = open.(%{"name" => %{"x" => "1"}}, :operator_admin, id)
+      assert {:error, :invalid_input} = open.("not a map", :operator_admin, id)
+      assert {:error, :no_operator} = open.(%{"name" => "Nobody Co"}, :operator_admin, nil)
+      assert {:error, :forbidden} = open.(%{"name" => "Read Only Co"}, :operator_readonly, id)
+
+      for name <- ["Bad Address Co", "Nested Owner Co", "Nested Plan Co", "Nobody Co", "Read Only Co"], do: assert(account_named(name) == [])
+
+      # CONTROL: the same person with a good request opens
+      assert {:ok, %{name: "Good Co"}, :none} = open.(%{"name" => "Good Co"}, :operator_admin, id)
+    end
+
+    test "nested posted values are answered with the invalid-input message by both doors and write nothing" do
+      operator = operator!()
+      conn = signed_in(operator)
+      answer = post(conn, "/operator/accounts", %{"form" => %{"name" => "Nested Door Co", "owner_email" => %{"x" => "1"}}})
+      assert redirected_to(answer) == "/operator/accounts"
+      assert Phoenix.Flash.get(answer.assigns.flash || %{}, :error) =~ "not understood" or Phoenix.Flash.get(Plug.Conn.get_session(answer, "phoenix_flash") || %{}, :error) =~ "not understood"
+      assert account_named("Nested Door Co") == []
+
+      page = open_page(operator, AccountsLive, "/operator/accounts")
+      assert {:ran, {_, socket, _}} = send_event(page, "save_new", %{"form" => %{"name" => "Nested Door Co", "plan" => %{"x" => "1"}}})
+      assert socket.assigns.flash["error"] =~ "not understood"
+      assert account_named("Nested Door Co") == []
+    end
+
+    test "both doors say the same words for the same outcome" do
+      operator = operator!()
+      conn = signed_in(operator)
+
+      posted = post(conn, "/operator/accounts", %{"form" => %{"name" => "Words Co One"}})
+      assert posted |> recycle() |> get("/operator/accounts") |> html_response(200) =~ "Account Words Co One created."
+
+      page = open_page(operator, AccountsLive, "/operator/accounts")
+      assert {:ran, {_, socket, _}} = send_event(page, "save_new", %{"form" => %{"name" => "Words Co Two"}})
+      assert socket.assigns.flash["info"] == "Account Words Co Two created."
+      assert Samen.Web.Operator.Accounts.message({:ok, %{name: "Words Co Two"}, :none}) == {:info, "Account Words Co Two created."}
+    end
+
+    test "the LiveView door on a deployment that sends no mail writes nothing for a posted owner and names member.add" do
+      operator = operator!()
+      Application.put_env(:samen_core, :mail_declared_none, true)
+      page = open_page(operator, AccountsLive, "/operator/accounts")
+
+      assert {:ran, {_, socket, _}} = send_event(page, "save_new", %{"form" => %{"name" => "No Mail Live Co", "owner_email" => email()}})
+      assert socket.assigns.flash["error"] =~ "member.add"
+      assert account_named("No Mail Live Co") == []
+
+      assert {:ran, {_, socket, _}} = send_event(page, "save_new", %{"form" => %{"name" => "No Mail Live Plain Co"}})
+      assert socket.assigns.flash["info"] =~ "created"
+      assert [_] = account_named("No Mail Live Plain Co")
+    end
+
+    test "the LiveView door with no operator person in the session writes nothing" do
+      operator = operator!()
+      {view, socket, _path} = open_page(operator, AccountsLive, "/operator/accounts")
+      socket = Phoenix.Component.assign(socket, :samen_operator_session, %{})
+      {:noreply, socket} = view.handle_event("save_new", %{"form" => %{"name" => "Nobody Live Co"}}, socket)
+      assert socket.assigns.flash["error"] =~ "No operator person"
+      assert account_named("Nobody Live Co") == []
+    end
+
+    test "a send that fails leaves the account, names Invite an owner, and the account's page re-invites it" do
+      operator = operator!()
+      prev = Application.get_env(:samen_core, :delivery_env)
+      Application.delete_env(:samen_core, :delivery_env)
+      mount = book_mount()
+      id = credential_id(operator.email)
+
+      assert {:ok, account, {:not_sent, _cause}} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Failed Send Co", "owner_email" => email()})
+      {:error, text} = Samen.Web.Operator.Accounts.message({:ok, account, {:not_sent, :no_mail_service}})
+      assert text =~ "Invite an owner"
+      refute text =~ "send it again"
+      assert Samen.Web.Operator.Accounts.without_members?(mount, account.id)
+
+      if prev, do: Application.put_env(:samen_core, :delivery_env, prev)
+      page = open_page(operator, Samen.Web.Operator.AccountDetailLive, "/operator/accounts/:id", %{"id" => account.id})
+      assert {:ran, {_, socket, _}} = send_event(page, "invite_owner", %{"form" => %{"owner_email" => email()}})
+      assert socket.assigns.flash["info"] =~ "invited"
+      assert [%{role: :owner, status: "pending"}] = Op.Invitation |> Ash.Query.filter(org_id == ^account.id and status == "pending") |> Ash.read!(authorize?: false)
+    end
+
+    test "Invite an owner: the account's page offers it for an account with no member only, and its POST has the console's authority" do
+      operator = operator!()
+      conn = signed_in(operator)
+      mount = book_mount()
+      id = credential_id(operator.email)
+      {:ok, bare, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Bare Co"})
+      {:ok, joined, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Joined Co"})
+      owner = tenant_owner!()
+      [m] = memberships(owner.email)
+      m |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:org_id, joined.id) |> Ash.update!()
+
+      assert html_response(get(conn, "/operator/accounts/#{bare.id}"), 200) =~ ~s(id="invite-owner-form")
+      refute html_response(get(conn, "/operator/accounts/#{joined.id}"), 200) =~ ~s(id="invite-owner-form")
+
+      address = email()
+      for path <- ["/operator/accounts/#{bare.id}/owner", "/operator-bare/accounts/#{bare.id}/owner"], who <- [build_conn(), signed_in(tenant_owner!())] do
+        assert redirected_to(post(who, path, %{"form" => %{"owner_email" => address}})) == "/login"
+      end
+
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
+      answer = post(conn, "/operator/accounts/#{bare.id}/owner", %{"form" => %{"owner_email" => address}})
+      assert redirected_to(answer) == "/operator/accounts/#{bare.id}"
+      assert [%{role: :owner}] = Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.read!(authorize?: false)
+
+      # an account that has a member refuses, with no row written
+      refused = post(conn, "/operator/accounts/#{joined.id}/owner", %{"form" => %{"owner_email" => email()}})
+      assert redirected_to(refused) == "/operator/accounts/#{joined.id}"
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^joined.id) |> Ash.count!(authorize?: false) == 0
     end
 
     test "a deployment that sends no mail shows no owner field, names the server command, and a POSTed owner writes nothing; control: a POST without an owner still creates" do

@@ -32,6 +32,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   import Samen.Web.Operator.Live
 
   alias Samen.Web.Operator
+  alias Samen.Web.Operator.Accounts
   alias Samen.Web.Operator.HealthScore
   alias Samen.Web.Operator.Reads
 
@@ -66,11 +67,26 @@ defmodule Samen.Web.Operator.AccountDetailLive do
         {nil, false}
       end
 
-    assign(socket, account_id: account_id, no_org: is_nil(operator_org_id), detail: detail, load_error: load_error)
+    ownerless? = not is_nil(detail) and Accounts.without_members?(mount, detail.account.id)
+
+    assign(socket, account_id: account_id, no_org: is_nil(operator_org_id), detail: detail, load_error: load_error, ownerless: ownerless?)
   end
 
   @impl true
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.account_id)}
+
+  # "Invite an owner": the same `Accounts` function the form POST runs, with the arguments the controller builds.
+  def handle_event("invite_owner", %{"form" => params}, socket) do
+    mount = socket.assigns.samen_mount
+    operator_id = Accounts.operator_id(mount, socket.assigns[:samen_operator_session] || %{})
+    result = Accounts.invite_owner_to(mount, socket.assigns[:samen_operator_role], operator_id, socket.assigns.account_id, Map.get(params, "owner_email"))
+    {kind, text} = Accounts.message(result)
+    {:noreply, socket |> put_flash(kind, text) |> load(socket.assigns.account_id)}
+  end
+
+  def handle_event("invite_owner", _params, socket), do: handle_event("invite_owner", %{"form" => %{}}, socket)
+
+  defp owner_action(mount, account_id), do: Samen.Web.Mount.label(mount, :operator_path, "/operator") <> "/accounts/#{account_id}/owner"
 
   @impl true
   def render(assigns) do
@@ -184,6 +200,21 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                   </svg>
                 </:icon>
               </.metric>
+            </div>
+
+            <div :if={@ownerless and writable?(@samen_mount)} class="wrap" id="invite-owner-panel">
+              <form id="invite-owner-form" method="post" action={"#{owner_action(@samen_mount, @account_id)}"} phx-submit="invite_owner">
+                <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(owner_action(@samen_mount, @account_id))} />
+                <p :if={Samen.Delivery.MailDeclaredNone.declared?()} id="invite-owner-no-mail" style="color:var(--muted)">
+                  {Samen.Delivery.MailDeclaredNone.notice()} The owner is added with the server command <code>{Accounts.server_command()}</code>.
+                </p>
+                <p :if={not Samen.Delivery.MailDeclaredNone.declared?()}>
+                  This account has no members yet.
+                  <label for="invite-owner-email">Invite an owner</label>
+                  <input type="email" id="invite-owner-email" name="form[owner_email]" autocomplete="off" required />
+                  <button type="submit" id="invite-owner-submit">Send invitation</button>
+                </p>
+              </form>
             </div>
 
             <div class="wrap">

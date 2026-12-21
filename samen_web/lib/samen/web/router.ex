@@ -304,6 +304,7 @@ defmodule Samen.Web.Router do
       # The no-JavaScript door of "New account" (a form on the accounts page): the same operator authority, derived
       # from the session by the action itself. See `Samen.Web.Operator.AccountController`.
       post("#{path}/accounts", Samen.Web.Operator.AccountController, :create, private: %{samen_mount: mount})
+      post("#{path}/accounts/:id/owner", Samen.Web.Operator.AccountController, :invite_owner, private: %{samen_mount: mount})
     end
   end
 
