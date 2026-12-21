@@ -164,9 +164,9 @@ defmodule Samen.Identity.Invite do
   end
 
   defp account_scope(%Samen.Scope{actor: actor} = scope, org_id) when is_map(actor),
-    do: %{scope | actor: Map.merge(actor, %{org_id: org_id, role: :member})}
+    do: %{scope | actor: Map.put(actor, :org_id, org_id)}
 
-  defp account_scope(scope, org_id), do: %Samen.Scope{actor: Map.merge(Map.new(List.wrap(scope)), %{org_id: org_id, role: :member})}
+  defp account_scope(%{} = actor, org_id), do: %Samen.Scope{actor: Map.put(actor, :org_id, org_id)}
 
   defp for_create_invitation(resource, org_id, role, email, scope, opts) do
     case Keyword.get(opts, :action, :create) do

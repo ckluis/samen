@@ -122,9 +122,9 @@ defmodule Samen.Web.Operator.Accounts do
   def invite_owner(_mount, _operator_id, _org, ""), do: :none
 
   def invite_owner(%Mount{} = mount, operator_id, org, owner_email) when is_binary(owner_email) do
-    scope = %Samen.Scope{
-      actor: %{id: operator_id, org_id: Operator.org_id(mount), role: :member, kind: :tenant, plane: :tenant, verified?: true}
-    }
+    # The operator organisation's own scope (the console's), naming the signed-in operator as the actor of record.
+    operator_scope = Operator.scope(mount)
+    scope = %{operator_scope | actor: Map.put(operator_scope.actor, :id, operator_id)}
 
     mods = Map.put(Invitations.mods(mount), :org, Mount.resource(mount, Org))
 

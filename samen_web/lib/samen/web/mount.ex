@@ -232,7 +232,7 @@ defmodule Samen.Web.Mount do
     billing_logo_style support_path support_logo_style
     marketing_path files_path
     crumb_root title glyph
-    operator_org_id operator_title operator_workspace operator_glyph
+    operator_org_id operator_path operator_title operator_workspace operator_glyph
     operator_initials operator_logo_style operator_role operator_user
     operator_authority
     fleet_authority fleet_resolution

@@ -28,28 +28,39 @@ defmodule Samen.Policy.OperatorAccountTarget do
   @impl true
   def match?(actor, %{changeset: %Ash.Changeset{context: %{samen_account_mods: %{org: org_mod, membership: membership_mod}}} = changeset}, _opts)
       when is_atom(org_mod) and is_atom(membership_mod) do
-    actor_org = changeset.context[:samen_operator_org_id]
+    operator_org = changeset.context[:samen_operator_org_id]
     target = Ash.Changeset.get_attribute(changeset, :org_id)
     acting_in = if is_map(actor), do: Map.get(actor, :org_id)
 
-    with true <- is_binary(actor_org) and is_binary(target) and to_string(acting_in) == target,
-         {:ok, org} <- Ash.get(org_mod, target, authorize?: false),
-         true <- not is_nil(org.org_id) and to_string(org.org_id) == to_string(actor_org),
-         {:ok, active} <- active_members(membership_mod, target) do
-      {:ok, active == []}
-    else
-      _ -> {:ok, false}
-    end
+    if is_binary(operator_org) and is_binary(target) and to_string(acting_in) == target,
+      do: verify(org_mod, membership_mod, operator_org, target),
+      else: {:ok, false}
   end
 
   def match?(_actor, _context, _opts), do: {:ok, false}
 
-  defp active_members(membership_mod, org_id) do
-    membership_mod
-    |> Ash.Query.filter(org_id == ^org_id and status == "active")
-    |> Ash.Query.ensure_selected([:id])
-    |> Ash.Query.limit(1)
-    # authz-scope: a bare existence probe of the one account the check is about, keyed on its id (<=1 row)
-    |> Ash.read(authorize?: false)
+  # `{:ok, true}` only for an account filed under the operator with no active member. A read that fails is the error
+  # itself (the write is refused, and the failure is not turned into an answer).
+  defp verify(org_mod, membership_mod, operator_org, target) do
+    with {:ok, orgs} <- read(org_mod, Ash.Query.filter(org_mod, id == ^target)) do
+      case orgs do
+        [%{org_id: filed}] when not is_nil(filed) ->
+          if to_string(filed) == operator_org, do: no_members(membership_mod, target), else: {:ok, false}
+
+        _ ->
+          {:ok, false}
+      end
+    end
+  end
+
+  defp no_members(membership_mod, org_id) do
+    with {:ok, active} <- read(membership_mod, Ash.Query.filter(membership_mod, org_id == ^org_id and status == "active")) do
+      {:ok, active == []}
+    end
+  end
+
+  # authz-scope: a bare existence probe of the one account the check is about, keyed on its id (<=1 row)
+  defp read(_resource, query) do
+    query |> Ash.Query.ensure_selected([:id, :org_id]) |> Ash.Query.limit(1) |> Ash.read(authorize?: false)
   end
 end
