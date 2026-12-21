@@ -129,6 +129,61 @@ defmodule Samen.Identity.Invite do
   end
 
   @doc """
+  The operator's owner invitation: invite `email` as the OWNER of the account `org_id`, which the operator's organisation
+  opened and nobody has joined yet. `scope` is the OPERATOR person's scope (its `actor.id` is the inviter of record, the
+  `actor_id` of the audit rows; its `actor.org_id` is the operator's organisation). The role is owner by operator
+  authority: the `:create_for_account` action sets it and refuses the write unless the console vouched for the operator
+  write role (`context.samen_operator_write`, set here: the caller has checked `Samen.Web.Operator.Authz.write_role?/1`)
+  and `Samen.Policy.OperatorAccountTarget` holds (the account is filed under the operator and has no active member). The
+  rank ceiling of `create/3` is not applied, because no actor out-ranks an owner.
+
+  Everything after the row is the merged flow: the address proof at accept, `pending` only after an answered send, the
+  `invite_sent` audit row in the transaction that settles it (its detail names the account), the one-lock-per-address
+  check, `{:error, :mail_declared_none}` where no mail is sent. `mods` carries `:org` (the Org resource) next to the
+  invitation mods. Returns as `create/3`.
+  """
+  @spec create_for_account(mods(), Samen.Scope.t() | map(), String.t(), String.t()) ::
+          {:ok, term(), String.t()} | {:error, create_error()}
+  def create_for_account(%{org: _} = mods, scope, org_id, email) when is_binary(org_id) and is_binary(email) do
+    if MailDeclaredNone.declared?() do
+      {:error, :mail_declared_none}
+    else
+      # The write is made as an actor OF THE ACCOUNT (a row is created only in the acting organisation: `OrgIdPinned`),
+      # carrying the operator person's id (the inviter of record) and the operator's organisation in the context.
+      account_scope = account_scope(scope, org_id)
+
+      issue(mods, account_scope, email, :owner,
+        supersede?: false,
+        org_id: org_id,
+        operator_org_id: scope_org_id(scope),
+        action: :create_for_account,
+        account_mods: %{org: mods.org, membership: mods.membership},
+        audit_detail: "operator account=#{org_id} role=owner"
+      )
+    end
+  end
+
+  defp account_scope(%Samen.Scope{actor: actor} = scope, org_id) when is_map(actor),
+    do: %{scope | actor: Map.merge(actor, %{org_id: org_id, role: :member})}
+
+  defp account_scope(scope, org_id), do: %Samen.Scope{actor: Map.merge(Map.new(List.wrap(scope)), %{org_id: org_id, role: :member})}
+
+  defp for_create_invitation(resource, org_id, role, email, scope, opts) do
+    case Keyword.get(opts, :action, :create) do
+      :create ->
+        Ash.Changeset.for_create(resource, :create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
+
+      :create_for_account ->
+        mods = Keyword.fetch!(opts, :account_mods)
+
+        Ash.Changeset.for_create(resource, :create_for_account, %{org_id: org_id, email: [email]},
+          scope: scope,
+          context: %{samen_operator_write: true, samen_account_mods: mods, samen_operator_org_id: Keyword.fetch!(opts, :operator_org_id)}
+        )
+    end
+  end
+
+  @doc """
   Send the invitation `invitation_id` of `scope`'s organisation again: a new row and token for the same address and
   role, and, when its send is answered, every earlier live token of the address in the organisation is revoked. `{:error,
   :not_found}` for an id that is not an invitation of this organisation that can be sent again (one outcome, no
@@ -155,7 +210,7 @@ defmodule Samen.Identity.Invite do
   end
 
   defp issue(mods, scope, email, role, opts) do
-    org_id = scope_org_id(scope)
+    org_id = Keyword.get(opts, :org_id) || scope_org_id(scope)
 
     with {:ok, bidx} <- BlindIndex.compute(email),
          raw_token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false),
@@ -173,7 +228,7 @@ defmodule Samen.Identity.Invite do
   # The row is written `sending`, with the refusals that read the address, in ONE transaction: the policy of the create
   # answers first, and a refusal leaves no row.
   defp insert_unsent(mods, scope, email, bidx, role, raw_token, opts) do
-    org_id = scope_org_id(scope)
+    org_id = Keyword.get(opts, :org_id) || scope_org_id(scope)
 
     mods.repo.transaction(fn ->
       # Two creates for one address in one organisation run one after the other: the second sees the first's row.
@@ -182,7 +237,7 @@ defmodule Samen.Identity.Invite do
 
       created =
         mods.invitation
-        |> Ash.Changeset.for_create(:create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
+        |> for_create_invitation(org_id, role, email, scope, opts)
         |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
         |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
         |> Ash.Changeset.force_change_attribute(:status, "sending")
@@ -292,7 +347,7 @@ defmodule Samen.Identity.Invite do
   # The send was answered `{:ok, _}`: the row is pending, the older live tokens of the address are revoked and
   # `invite_sent` is audited, all or nothing.
   defp settle_sent(mods, scope, invitation, bidx, raw_token, opts) do
-    org_id = scope_org_id(scope)
+    org_id = Keyword.get(opts, :org_id) || scope_org_id(scope)
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     result =
@@ -304,7 +359,12 @@ defmodule Samen.Identity.Invite do
           with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
                :ok <- if(Keyword.fetch!(opts, :supersede?), do: supersede(mods, scope, org_id, bidx, invitation.id, now), else: :ok),
                {:ok, _audit} <-
-                 Audit.auth_event(mods.repo, event: "invite_sent", subject_id: invitation.id, actor_id: actor_id(scope)) do
+                 Audit.auth_event(mods.repo,
+                   event: "invite_sent",
+                   subject_id: invitation.id,
+                   actor_id: actor_id(scope),
+                   detail: Keyword.get(opts, :audit_detail)
+                 ) do
             :ok
           else
             {:error, reason} -> mods.repo.rollback(reason)

@@ -37,6 +37,7 @@ defmodule Samen.Web.Operator.AccountsLive do
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Operator
+  alias Samen.Web.Operator.Accounts
   alias Samen.Web.Operator.Reads
 
   use Samen.Web.ListLive,
@@ -138,10 +139,13 @@ defmodule Samen.Web.Operator.AccountsLive do
   # policy requires (`Samen.Policy.OperatorConsoleWrite`).
   def handle_event("save_new", %{"form" => params}, socket) do
     with :ok <- check_write_role(socket),
-         {:ok, params} <- check_plan(params, socket) do
+         {:ok, params} <- check_plan(params, socket),
+         owner = params |> Map.get("owner_email") |> to_string() |> String.trim(),
+         :ok <- check_owner_mail(owner) do
       case Guard.submit_form(:operator_save_account, socket.assigns[:org_id], socket.assigns.new_form, with_org(params, socket)) do
-        {:ok, _org} ->
-          {:noreply, socket |> assign(show_new: false) |> load()}
+        {:ok, org} ->
+          invite = Accounts.invite_owner(socket.assigns.samen_mount, acting_operator_id(socket, socket.assigns.samen_mount), org, owner)
+          {:noreply, socket |> assign(show_new: false) |> account_flash(org, invite) |> load()}
 
         {:error, kind} when is_atom(kind) ->
           {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that account"))}
@@ -155,6 +159,20 @@ defmodule Samen.Web.Operator.AccountsLive do
 
       {:error, :invalid_plan} ->
         {:noreply, put_flash(socket, :error, "That plan is not offered. Pick one of the configured plans, or leave it blank.")}
+
+      {:error, :no_mail} ->
+        {:noreply, put_flash(socket, :error, "No mail is sent here, so the owner cannot be invited. Nothing was written.")}
+    end
+  end
+
+  defp check_owner_mail(""), do: :ok
+  defp check_owner_mail(_owner), do: if(Samen.Delivery.MailDeclaredNone.declared?(), do: {:error, :no_mail}, else: :ok)
+
+  defp account_flash(socket, org, invite) do
+    case Accounts.invite_notice(invite) do
+      nil -> socket
+      notice when invite == :sent -> put_flash(socket, :info, "Account #{org.name} created. " <> notice)
+      notice -> put_flash(socket, :error, notice)
     end
   end
 
@@ -162,27 +180,17 @@ defmodule Samen.Web.Operator.AccountsLive do
     if Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]), do: :ok, else: {:error, :forbidden}
   end
 
-  defp check_plan(params, socket) do
-    case params |> Map.get("plan") |> to_string() |> String.trim() do
-      "" ->
-        {:ok, Map.delete(params, "plan")}
-
-      plan ->
-        mount = socket.assigns.samen_mount
-
-        case Samen.Web.Onboarding.plan_choices(mount, Operator.org_id(mount)) do
-          {:ok, choices} -> if Enum.any?(choices, &(&1.key == plan)), do: {:ok, Map.put(params, "plan", plan)}, else: {:error, :invalid_plan}
-          :not_configured -> {:error, :invalid_plan}
-        end
-    end
-  end
+  defp check_plan(params, socket), do: Accounts.check_plan(params, socket.assigns.samen_mount)
 
   # The form carries `samen_operator_write` only when the authenticated operator holds a write role (see above).
   defp new_account_form(socket, mount, scope) do
     Mount.resource(mount, Org)
     |> AshPhoenix.Form.for_create(:open_account,
       scope: scope,
-      context: %{samen_operator_write: Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role])}
+      context: %{
+        samen_operator_write: Samen.Web.Operator.Authz.write_role?(socket.assigns[:samen_operator_role]),
+        samen_operator_id: acting_operator_id(socket, mount)
+      }
     )
     |> to_form()
   end
@@ -259,6 +267,10 @@ defmodule Samen.Web.Operator.AccountsLive do
                 </svg>
               </:icon>
             </.metric>
+          </div>
+
+          <div :if={writable?(@samen_mount)} class="wrap">
+            <.new_account_panel mount={@samen_mount} csrf={Plug.CSRFProtection.get_csrf_token_for(accounts_action(@samen_mount))} action={accounts_action(@samen_mount)} />
           </div>
 
           <div class="wrap">
@@ -391,6 +403,10 @@ defmodule Samen.Web.Operator.AccountsLive do
             <.simple_form :let={f} for={@new_form} id="new-account-form" phx-change="validate_new" phx-submit="save_new">
               <.form_field field={f[:name]} label="Account name" />
               <.form_field field={f[:plan]} label="Plan" />
+              <div :if={not Samen.Delivery.MailDeclaredNone.declared?()}>
+                <label for="new-account-owner-email">Owner email (optional)</label>
+                <input type="email" id="new-account-owner-email" name="form[owner_email]" autocomplete="off" />
+              </div>
               <:actions>
                 <.button variant="primary" type="submit">Save account</.button>
                 <.button type="button" phx-click="cancel_new">Cancel</.button>
@@ -401,6 +417,54 @@ defmodule Samen.Web.Operator.AccountsLive do
       </.app_shell>
     </div>
     """
+  end
+
+  # "New account" with no script: a native form POST to `Samen.Web.Operator.AccountController`. With the page's
+  # script the same fields submit as the `save_new` event instead; the write is the same module's.
+  attr :mount, :any, required: true
+  attr :action, :string, required: true
+  attr :csrf, :string, required: true
+
+  defp new_account_panel(assigns) do
+    assigns =
+      assigns
+      |> assign(plans: plan_options(assigns.mount), no_mail: Samen.Delivery.MailDeclaredNone.declared?(), command: Accounts.server_command())
+
+    ~H"""
+    <details id="new-account-panel" class="card" style="padding:12px 16px;margin-bottom:12px">
+      <summary style="cursor:pointer;font-weight:600">Open an account</summary>
+      <form id="new-account-nojs-form" method="post" action={@action} phx-submit="save_new" style="margin-top:10px">
+        <input type="hidden" name="_csrf_token" value={@csrf} />
+        <p>
+          <label for="new-account-name">Account name</label>
+          <input type="text" id="new-account-name" name="form[name]" required />
+        </p>
+        <p :if={@plans != []}>
+          <label for="new-account-plan">Plan</label>
+          <select id="new-account-plan" name="form[plan]">
+            <option :for={{key, label} <- @plans} value={key} selected={key == elem(hd(@plans), 0)}>{label}</option>
+          </select>
+        </p>
+        <p :if={not @no_mail}>
+          <label for="new-account-nojs-owner">Owner email (optional)</label>
+          <input type="email" id="new-account-nojs-owner" name="form[owner_email]" autocomplete="off" />
+        </p>
+        <p :if={@no_mail} id="new-account-no-mail" style="color:var(--muted)">
+          {Samen.Delivery.MailDeclaredNone.notice()} The owner is added with the server command <code>{@command}</code>.
+        </p>
+        <button type="submit" id="new-account-nojs-submit">Save account</button>
+      </form>
+    </details>
+    """
+  end
+
+  defp accounts_action(mount), do: Samen.Web.Mount.label(mount, :operator_path, "/operator") <> "/accounts"
+
+  defp plan_options(mount) do
+    case Samen.Web.Onboarding.plan_choices(mount, Operator.org_id(mount)) do
+      {:ok, choices} -> Enum.map(choices, &{&1.key, &1.label})
+      :not_configured -> []
+    end
   end
 
   # -- entry helpers (ADR-013 §5.2 — two clean grades of drill-in) --------------

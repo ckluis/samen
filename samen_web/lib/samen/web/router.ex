@@ -181,6 +181,7 @@ defmodule Samen.Web.Router do
         |> Samen.Web.Router.__operator_labels__(Keyword.get(opts, :operator_org_id))
         |> Samen.Web.Router.__fleet_namespace_label__(fleet_namespace)
         |> Samen.Web.Router.__fleet_cockpit_label__(fleet_cockpit)
+        |> Map.put_new(:operator_path, path)
 
       mount =
         Samen.Web.Mount.new(
@@ -199,6 +200,10 @@ defmodule Samen.Web.Router do
       # the host `:operator_authority` seam and FAILS CLOSED (redirect to /login, renders nothing)
       # for any principal that is not an operator. A plain tenant-user session cannot reach ANY
       # `/operator/*` surface. See `Samen.Web.Operator.Authz`.
+      # The no-JavaScript door of "New account" (a form on the accounts page): the same operator authority, derived
+      # from the session by the action itself. See `Samen.Web.Operator.AccountController`.
+      post("#{path}/accounts", Samen.Web.Operator.AccountController, :create, private: %{samen_mount: mount})
+
       live_session session_name,
         layout: {Samen.Web.Layouts, :app},
         on_mount: [{Samen.Web.Operator.Authz, :require_operator}],
