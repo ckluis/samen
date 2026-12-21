@@ -67,10 +67,14 @@ defmodule Samen.Web.Records.IndexLive do
   def load(socket, org_id) do
     case TenantActor.assign_actor(socket, org_id) do
       {:ok, socket} ->
-        socket
-        |> assign(no_org: false, org_id: org_id)
-        |> assign_resource()
-        |> init_list(socket.assigns.samen_mount, socket.assigns.acting_scope)
+        socket = socket |> assign(no_org: false, org_id: org_id) |> assign_resource()
+
+        # a mount that serves no resource reads nothing: no list context, an empty page
+        if socket.assigns.resource_ok? do
+          init_list(socket, socket.assigns.samen_mount, socket.assigns.acting_scope)
+        else
+          socket |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+        end
 
       {:refused, socket} ->
         load_refused(socket, org_id)

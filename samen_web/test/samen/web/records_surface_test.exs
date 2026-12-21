@@ -64,7 +64,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
   defp csrf_token(html) do
     # the record form's own token (the page has others, e.g. the sign-out form's)
     [form] = Regex.run(~r/<form[^>]*id="record-form".*?<\/form>/s, html)
-    [_, token] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, form)
+    [_, token] = Regex.run(~r/name="_csrf_token" value="([^"]*)"/, form)
     token
   end
 
@@ -119,7 +119,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
     _ = ctx
   end
 
-  test "anonymous reaches the login page, on the screen and on the POST" do
+  test "anonymous GET is sent to the login page, and a POST without a CSRF token is refused before anything is read" do
     assert redirected_to(get(build_conn(), "/records")) =~ "/login"
 
     conn = build_conn() |> Plug.Test.init_test_session(%{}) |> enforce_csrf()
@@ -309,11 +309,11 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert cell.(%{a: 1}) == "(structured value)"
   end
 
-  test "create takes an organisation id and a map only", %{org_id: org_id} do
+  test "create takes an organisation id; a value that is not a map is an invalid-input answer", %{org_id: org_id} do
     scope = Samen.Web.TenantActor.system_scope(mount(), org_id)
     none = Process.get(:no_such_key)
     assert_raise FunctionClauseError, fn -> Samen.Web.Records.create(mount(), none, scope, %{}) end
-    assert_raise FunctionClauseError, fn -> Samen.Web.Records.create(mount(), org_id, scope, none) end
+    assert {:error, {:invalid, ["The form is not valid"]}} = Samen.Web.Records.create(mount(), org_id, scope, none)
     assert {:ok, _} = Samen.Web.Records.create(mount(), org_id, scope, %{"name" => "ok"})
   end
 
@@ -333,6 +333,165 @@ defmodule Samen.Web.RecordsSurfaceTest do
     page = Samen.Web.Records.page(mount(), scope, %Samen.Web.ListState{filter: "needle", sort: {:inserted_at, :desc}})
     assert Enum.map(page.items, & &1.name) == ["needle-in-body"]
     assert page.error == nil
+  end
+
+  # -- the screen holds the organisation boundary itself ------------------------------------------------------------
+
+  defp skip_csrf(conn), do: Plug.Conn.put_private(conn, :plug_skip_csrf_protection, true)
+
+  defp refused_mount_page(owner, org_id, path) do
+    html = owner |> log_in() |> get("#{path}?org=#{org_id}") |> html_response(200)
+    assert html =~ "Records unavailable"
+    refute html =~ ~s(id="record-form")
+    html
+  end
+
+  test "a resource of the mounted domain with no organisation policy serves nothing, and a POST to it creates nothing; the organisation-scoped fixture on the same router serves",
+       %{owner: owner, org_id: org_id} do
+    scope = Samen.Web.TenantActor.system_scope(mount(Samen.WebTest.RichTypes.Item), org_id)
+
+    Samen.WebTest.RichTypes.Item
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: "no-policy-row"}, scope: scope)
+    |> Ash.create!()
+
+    seed_note!(org_id, %{name: "scoped-row"})
+
+    html = refused_mount_page(owner, org_id, "/no-policy-records")
+    refute html =~ "no-policy-row"
+
+    conn = log_in(owner)
+    assert conn |> skip_csrf() |> post("/no-policy-records?org=#{org_id}", %{"record" => %{"name" => "crafted"}}) |> response(404)
+    assert Samen.WebTest.RichTypes.Item |> Ash.read!(authorize?: false) |> Enum.map(& &1.name) == ["no-policy-row"]
+
+    assert conn |> page(org_id) |> html_response(200) =~ "scoped-row"
+  end
+
+  test "a framework-internal resource of the mounted domain serves nothing; the fixture serves", %{owner: owner, org_id: org_id} do
+    refused_mount_page(owner, org_id, "/internal-records")
+    assert owner |> log_in() |> skip_csrf() |> post("/internal-records?org=#{org_id}", %{"record" => %{"name" => "x"}}) |> response(404)
+    assert {:ok, Item} = Samen.Web.Records.resource(mount())
+  end
+
+  test "an organisation-scoped resource without the inserted_at keyset sort serves nothing; the fixture serves", %{owner: owner, org_id: org_id} do
+    refused_mount_page(owner, org_id, "/unsorted-records")
+    assert owner |> log_in() |> skip_csrf() |> post("/unsorted-records?org=#{org_id}", %{"record" => %{"body" => "x"}}) |> response(404)
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Samen.WebTest.Docs.Note}))
+    assert {:ok, Item} = Samen.Web.Records.resource(mount())
+  end
+
+  test "a resource whose policy lets reads through still shows only the acting organisation's rows" do
+    %{org_id: org_id, stranger: stranger} = context()
+    seed_note!(org_id, %{name: "own-loose"}, Loose)
+    seed_note!(stranger.org.id, %{name: "other-loose"}, Loose)
+    scope = Samen.Web.TenantActor.system_scope(mount(Loose), org_id)
+
+    page = Samen.Web.Records.page(mount(Loose), scope, %Samen.Web.ListState{sort: {:inserted_at, :desc}})
+    assert Enum.map(page.items, & &1.name) == ["own-loose"]
+  end
+
+  test "on that resource the id of another organisation's row is not found for archive and for restore; the row is unchanged" do
+    %{org_id: org_id, stranger: stranger} = context()
+    other = seed_note!(stranger.org.id, %{name: "other-loose"}, Loose)
+    scope = Samen.Web.TenantActor.system_scope(mount(Loose), org_id)
+
+    assert {:error, :not_found} = Samen.Web.Records.set_archived(mount(Loose), scope, :archive, other.id)
+    assert [%{name: "other-loose"}] = notes(stranger.org.id, Loose)
+
+    {:ok, _} = Samen.Archival.archive(other, authorize?: false)
+    assert notes(stranger.org.id, Loose) == []
+    assert {:error, :not_found} = Samen.Web.Records.set_archived(mount(Loose), scope, :restore, other.id)
+    assert notes(stranger.org.id, Loose) == []
+
+    # control: the same calls for the row of the acting organisation
+    own = seed_note!(org_id, %{name: "own-loose"}, Loose)
+    assert :ok = Samen.Web.Records.set_archived(mount(Loose), scope, :archive, own.id)
+    assert notes(org_id, Loose) == []
+    assert :ok = Samen.Web.Records.set_archived(mount(Loose), scope, :restore, own.id)
+    assert [%{name: "own-loose"}] = notes(org_id, Loose)
+  end
+
+  test "a person who belongs to two organisations, acting in one, sees and changes only that organisation's rows", ctx do
+    %{owner: owner, org_id: org_id, stranger: stranger} = ctx
+    Accounts.also_accept_into!(stranger, owner, :member)
+    own = seed_note!(org_id, %{name: "mine"}, Loose)
+    other = seed_note!(stranger.org.id, %{name: "theirs"}, Loose)
+
+    socket = H.open_socket(H.log_in(owner), IndexLive, "/loose-records", org_id)
+    assert rows(socket) == ["mine"]
+
+    socket = H.live_event(IndexLive, "archive_record", %{"id" => other.id}, socket)
+    assert [%{name: "theirs"}] = notes(stranger.org.id, Loose)
+    assert rows(socket) == ["mine"]
+
+    socket = H.live_event(IndexLive, "archive_record", %{"id" => own.id}, socket)
+    assert rows(socket) == []
+    socket = H.live_event(IndexLive, "toggle_archived", %{}, socket)
+    assert rows(socket) == ["mine"]
+    {:ok, _} = Samen.Archival.archive(other, authorize?: false)
+    socket = H.live_event(IndexLive, "restore_record", %{"id" => other.id}, socket)
+    assert notes(stranger.org.id, Loose) == []
+    assert rows(socket) == ["mine"]
+  end
+
+  # -- viewer events: the page's role gate is the refusal ---------------------------------------------------------
+
+  test "a viewer's create, archive and restore events change no row; a member's identical events change them", ctx do
+    %{member: member, viewer: viewer, org_id: org_id} = ctx
+    live = seed_note!(org_id, %{name: "live-row"})
+    gone = seed_note!(org_id, %{name: "archived-row"})
+    {:ok, _} = Samen.Archival.archive(gone, authorize?: false)
+
+    vsocket = open(viewer, org_id)
+    refute vsocket.assigns.can_write
+    vsocket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "viewer-made"}}, vsocket)
+    assert vsocket.assigns.form_errors != []
+    vsocket = H.live_event(IndexLive, "archive_record", %{"id" => live.id}, vsocket)
+    assert vsocket.assigns.form_errors != []
+    vsocket = H.live_event(IndexLive, "toggle_archived", %{}, vsocket)
+    vsocket = H.live_event(IndexLive, "restore_record", %{"id" => gone.id}, vsocket)
+    assert vsocket.assigns.form_errors != []
+    assert Enum.map(notes(org_id), & &1.name) == ["live-row"]
+
+    msocket = open(member, org_id)
+    msocket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "member-made"}}, msocket)
+    msocket = H.live_event(IndexLive, "archive_record", %{"id" => live.id}, msocket)
+    msocket = H.live_event(IndexLive, "toggle_archived", %{}, msocket)
+    _ = H.live_event(IndexLive, "restore_record", %{"id" => gone.id}, msocket)
+    assert notes(org_id) |> Enum.map(& &1.name) |> Enum.sort() == ["archived-row", "member-made"]
+  end
+
+  # -- a request body that is not a map ---------------------------------------------------------------------------
+
+  test "a record value that is not a map is an invalid-input answer, on the event and on the POST", %{owner: owner, org_id: org_id} do
+    socket = H.live_event(IndexLive, "create", %{"record" => "x"}, open(owner, org_id))
+    assert socket.assigns.form_errors == ["The form is not valid"]
+
+    served = owner |> log_in() |> page(org_id)
+    token = csrf_token(html_response(served, 200))
+    resp = post(enforce_csrf(recycle(served)), form_action(served), %{"_csrf_token" => token, "record" => "x"})
+    assert redirected_to(resp) =~ "status=invalid"
+    assert notes(org_id) == []
+  end
+
+  # -- the operator plane reads the same page masked ---------------------------------------------------------------
+
+  test "on the operator plane the page resolves the vault field masked: no plaintext, no vault token", %{org_id: org_id} do
+    seed_note!(org_id, %{name: "op-row", secret: @secret})
+    plane = Samen.Web.Plane.operator("op-1", org_id, nil)
+    op_mount = %{mount() | plane: plane}
+    scope = Samen.Web.Plane.scope(plane, org_id)
+
+    page = Samen.Web.Records.page(op_mount, scope, %Samen.Web.ListState{sort: {:inserted_at, :desc}})
+    assert [item] = page.items
+    assert item.name == "op-row"
+    assert_plane_masked!(item.secret, @secret)
+
+    cells = Enum.map_join(Samen.Web.Records.columns(Item), " ", &Samen.Web.Records.cell(Map.get(item, &1.name)))
+    assert_masked_dom!(cells, [@secret])
+
+    # control: the same row on the tenant plane is clear
+    tenant = Samen.Web.Records.page(mount(), Samen.Web.TenantActor.system_scope(mount(), org_id), %Samen.Web.ListState{sort: {:inserted_at, :desc}})
+    assert [%{secret: @secret}] = tenant.items
   end
 
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------

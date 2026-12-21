@@ -42,21 +42,32 @@ defmodule Samen.Web.Records do
   @typedoc "A field of the create form."
   @type field :: %{name: atom(), label: String.t(), pii?: boolean(), kind: :text | :number | :checkbox}
 
-  @doc "The governed resource this mount serves: `{:ok, module}` or `{:error, :unknown_resource}`."
+  @doc """
+  The governed resource this mount serves: `{:ok, module}`, or `{:error, :unknown_resource}` (the mount serves nothing).
+
+  A resource is served only when ALL of these hold: it is a resource of the mount's domain; it has an `org_id` attribute;
+  `Samen.Indexing.classify/1` calls it `:org_scoped` (an authorizer whose policy names `Samen.Policy.OrgScope`); it is not
+  framework-internal (`Samen.Info.internal?/1`); and it declares `keyset_sort: :inserted_at`, the sort the page walks (so the
+  tenant keyset index `(org_id, inserted_at, id)` serves it).
+  """
   @spec resource(Mount.t() | nil) :: {:ok, module()} | {:error, :unknown_resource}
   def resource(%Mount{domain: domain} = mount) do
-    case Mount.label(mount, :records_resource, nil) do
-      module when is_atom(module) ->
-        if Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain),
-          do: {:ok, module},
-          else: {:error, :unknown_resource}
+    module = Mount.label(mount, :records_resource, nil)
 
-      _ ->
-        {:error, :unknown_resource}
-    end
+    if is_atom(module) and not is_nil(module) and servable?(module, domain),
+      do: {:ok, module},
+      else: {:error, :unknown_resource}
   end
 
   def resource(_), do: {:error, :unknown_resource}
+
+  defp servable?(module, domain) do
+    Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain) and
+      Ash.Resource.Info.attribute(module, :org_id) != nil and
+      Samen.Indexing.classify(module) == :org_scoped and
+      not Samen.Info.internal?(module) and
+      Samen.Info.keyset_sort(module) == :inserted_at
+  end
 
   @doc "The columns of `resource`, in declaration order."
   @spec columns(module()) :: [column()]
@@ -110,6 +121,7 @@ defmodule Samen.Web.Records do
 
       page =
         base
+        |> in_org(scope)
         |> Ash.Query.ensure_selected(Enum.map(columns(resource), & &1.name))
         |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource))
 
@@ -126,8 +138,8 @@ defmodule Samen.Web.Records do
   """
   @spec create(Mount.t(), String.t(), Samen.Scope.t(), map()) ::
           {:ok, term()} | {:error, :forbidden | :unavailable | :unknown_resource | {:invalid, [String.t()]}}
-  def create(%Mount{} = mount, org_id, %Samen.Scope{} = scope, params) when is_binary(org_id) and is_map(params) do
-    with {:ok, resource} <- resource(mount) do
+  def create(%Mount{} = mount, org_id, %Samen.Scope{} = scope, params) when is_binary(org_id) do
+    with {:ok, resource} <- resource(mount), :ok <- map_params(params) do
       attrs = permitted(resource, params) |> Map.put(:org_id, org_id)
 
       result =
@@ -158,7 +170,7 @@ defmodule Samen.Web.Records do
   defp do_set_archived(resource, scope, which, uuid) do
     query = if which == :restore, do: Ash.Query.for_read(resource, :archived), else: Ash.Query.new(resource)
 
-    case query |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(scope: scope) do
+    case query |> in_org(scope) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(scope: scope) do
       {:ok, nil} ->
         {:error, :not_found}
 
@@ -190,6 +202,19 @@ defmodule Samen.Web.Records do
   def cell(_structured), do: "(structured value)"
 
   # -- internals ---------------------------------------------------------------------------------------------------
+
+  defp map_params(params) when is_map(params), do: :ok
+  defp map_params(_params), do: {:error, {:invalid, ["The form is not valid"]}}
+
+  # The page's own organisation boundary: every query of the screen is narrowed to the organisation the gate resolved
+  # (the acting scope's), whatever the resource's policy lets through. No organisation, no rows (the read raises and the
+  # page is the honest "unavailable").
+  defp in_org(query, scope) do
+    case actor_of(scope) do
+      %{org_id: org_id} when is_binary(org_id) -> Ash.Query.filter(query, org_id == ^org_id)
+      _ -> raise ArgumentError, "the record screen reads only for an acting organisation"
+    end
+  end
 
   defp permitted(resource, params) do
     for %{name: name, kind: kind} <- form_fields(resource),

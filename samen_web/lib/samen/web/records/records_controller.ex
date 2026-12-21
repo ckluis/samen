@@ -50,6 +50,9 @@ defmodule Samen.Web.Records.RecordsController do
         {:error, :forbidden} ->
           conn |> put_status(403) |> text("no access")
 
+        {:error, :unknown_resource} ->
+          conn |> put_status(404) |> text("not found")
+
         {:error, _} ->
           conn |> put_status(503) |> text("unavailable")
       end
