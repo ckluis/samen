@@ -69,9 +69,10 @@ defmodule Samen.Kms.Binding do
   @table "kms_store_binding"
 
   # The test seams (`:kms_binding_reader`, `:kms_binding_before_write`, `:kms_binding_deadline_ms`, `:kms_binding_ttl_ms`) are
-  # read from the application environment only where this module is compiled for tests: no production configuration can
-  # alter the guard.
-  if Mix.env() == :test do
+  # read from the application environment only in a build that was compiled with `config :samen_core, :binding_test_seams,
+  # true` (the test configuration of this app and of the host suites that prove the readiness lines): the runtime
+  # configuration of a production node cannot alter the guard.
+  if Application.compile_env(:samen_core, :binding_test_seams, false) do
     defp seam(key, default \\ nil), do: Application.get_env(:samen_core, key, default)
   else
     defp seam(_key, default \\ nil), do: default

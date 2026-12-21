@@ -1111,7 +1111,7 @@ defmodule Samen.KmsBindingTest do
 
     test "the seams are read only where the code is compiled for tests" do
       source = File.read!(Path.expand("../lib/samen/kms/binding.ex", __DIR__))
-      assert source =~ "Mix.env() == :test"
+      assert source =~ "Application.compile_env(:samen_core, :binding_test_seams, false)"
       assert Regex.scan(~r/Application\.get_env\(:samen_core, :kms_binding_/, source) == [], "a seam is read through the gated reader only"
     end
   end
