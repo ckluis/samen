@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: a store that says it is unhealthy lists nothing as lost even when its attest answers :absent
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index b828e4a..aa8e7a1 100644
+index 5f5d450..370802c 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -121,7 +121,7 @@ defmodule Samen.Kms.Reconcile do
-         %{base | store_proof: proof, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
+@@ -123,7 +123,7 @@ defmodule Samen.Kms.Reconcile do
+         %{base | store_proof: proof, proof_counts: counts, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
  
        {:error, _cause} ->
 -        base

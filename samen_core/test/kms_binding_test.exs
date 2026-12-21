@@ -923,7 +923,7 @@ defmodule Samen.KmsBindingTest do
     end
 
     test "a subject whose key file is missing refuses, however recent the subject is", %{a: a} do
-      recent = subj()
+      recent = "zzz-" <> subj()
       {:ok, _} = write(recent)
       File.rm!(dek(a, recent))
       for page <- [1, 2, 500], do: assert({:error, {:subjects_missing, 1}} = bind!(2, page_size: page), "page_size #{page}")
