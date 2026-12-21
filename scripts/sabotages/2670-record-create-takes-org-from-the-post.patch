@@ -1,0 +1,19 @@
+# SABOTAGE: the record create takes its organisation from a posted value instead of the server-side gate
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a member's POST creates the record in their own organisation; a posted org id is ignored
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 09d98cc9..2e191181 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Web.Records do
+           {:ok, term()} | {:error, :forbidden | :unavailable | :unknown_resource | {:invalid, [String.t()]}}
+   def create(%Mount{} = mount, org_id, %Samen.Scope{} = scope, params) when is_binary(org_id) and is_map(params) do
+     with {:ok, resource} <- resource(mount) do
+-      attrs = permitted(resource, params) |> Map.put(:org_id, org_id)
++      attrs = permitted(resource, params) |> Map.put(:org_id, Map.get(params, "org_id", org_id))
+ 
+       result =
+         Guard.write(:records_create, org_id, fn ->
