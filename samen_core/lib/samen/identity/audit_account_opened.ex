@@ -24,7 +24,7 @@ defmodule Samen.Identity.AuditAccountOpened do
       case Samen.Scopes.Identity.Audit.auth_event(repo,
              event: "account_opened",
              subject_id: org.id,
-             actor_id: changeset.context.samen_operator_id,
+             actor_id: Map.get(changeset.context, :samen_operator_id),
              detail: "plan=#{org.plan}"
            ) do
         {:ok, _} -> {:ok, org}
