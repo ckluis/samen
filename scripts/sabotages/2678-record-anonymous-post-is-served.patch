@@ -1,0 +1,19 @@
+# SABOTAGE: an anonymous POST to the record screen is answered, not sent to the login page
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: an anonymous POST is sent to the login page and writes nothing
+diff --git a/samen_web/lib/samen/web/records/records_controller.ex b/samen_web/lib/samen/web/records/records_controller.ex
+index 25103005..e4ce771c 100644
+--- a/samen_web/lib/samen/web/records/records_controller.ex
++++ b/samen_web/lib/samen/web/records/records_controller.ex
+@@ -26,7 +26,7 @@ defmodule Samen.Web.Records.RecordsController do
+     path = Mount.label(mount, :records_path, "/records")
+ 
+     if is_nil(org_id) do
+-      redirect(conn, to: Mount.label(mount, :login_path, "/login"))
++      conn |> put_status(200) |> text("ok")
+     else
+       ref = TenantActor.conn_ref(mount, params, session)
+       act(conn, mount, org_id, TenantActor.scope(mount, org_id, ref), params, path)
