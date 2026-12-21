@@ -679,6 +679,79 @@ defmodule Samen.KmsBindingTest do
     end
   end
 
+  describe "the proof that a store belongs to a database that is not bound, read in pages" do
+    setup %{a: a} do
+      subs = for i <- 1..5, do: "kbz-#{i}"
+      for s <- subs, do: {:ok, _} = write(s)
+      @repo.query!("DELETE FROM kms_store_binding")
+      {:ok, subs: subs, a: a}
+    end
+
+    test "the key of the last live subject is found on a later page, whatever the page size", %{subs: subs, a: a} do
+      for s <- Enum.take(subs, 4), do: File.rm!(dek(a, s))
+      for page <- [1, 2, 3, 5, 500], do: assert(Reconcile.report(@repo, page_size: page).store_proof == :present, "page_size #{page}")
+    end
+
+    test "no live subject's key present is :none, also when the subjects fill the pages exactly", %{subs: subs, a: a} do
+      for s <- subs, do: File.rm!(dek(a, s))
+      for page <- [1, 2, 3, 5, 500], do: assert(Reconcile.report(@repo, page_size: page).store_proof == :none, "page_size #{page}")
+    end
+
+    test "a subject recorded lost is not live: its key does not prove the store", %{subs: subs, a: a} do
+      for s <- Enum.take(subs, 4), do: File.rm!(dek(a, s))
+      @repo.update_all(from(v in VaultRow, where: v.subject_id == "kbz-5"), set: [state: "key_lost"])
+      assert Reconcile.report(@repo).store_proof == :none
+    end
+
+    test "nothing live: :no_live, which a record of nothing accepts and a reshred refuses" do
+      @repo.delete_all(VaultRow)
+      report = Reconcile.report(@repo)
+      assert report.store_proof == :no_live
+      assert {:ok, %{count: 0}} = Reconcile.accept_lost_keys!(@repo, 0, report.lost_digest)
+      assert {:error, :store_holds_no_key} = Reconcile.reshred!(@repo, 0, report.reshred_digest)
+    end
+
+    test "a binding that cannot be read refuses the writers by name", %{} do
+      report = Reconcile.report(@repo, adapter: Samen.KmsBindingTest.IdError)
+      assert {:unknown, :broken} = report.binding
+      assert {:error, {:store_not_bound, {:unknown, :broken}}} = Reconcile.accept_lost_keys!(@repo, 0, report.lost_digest, adapter: Samen.KmsBindingTest.IdError)
+      assert {:error, {:store_not_bound, {:unknown, :broken}}} = Reconcile.reshred!(@repo, 0, report.reshred_digest, adapter: Samen.KmsBindingTest.IdError)
+    end
+
+    test "the report in the none case prints only the line with the extra consent", %{subs: subs, a: a} do
+      for s <- subs, do: File.rm!(dek(a, s))
+      {out, lines} = io()
+      assert 0 = Reconcile.command(:report, [], out, repo: @repo, app: "acme")
+      text = lines.() |> Enum.map_join("\n", &elem(&1, 1))
+      assert text =~ "--store-holds-no-key"
+      refute text =~ "to record them as lost"
+    end
+
+    test "kms.bind takes its count and bound alone: --set and the extra consent are refused" do
+      args = bind_args(5)
+      {out, _} = io()
+      assert 1 = Reconcile.command(:bind, args ++ ["--set", "000000000000"], out, repo: @repo, app: "acme")
+      assert 1 = Reconcile.command(:bind, args ++ ["--store-holds-no-key"], out, repo: @repo, app: "acme")
+      assert binding_rows() == []
+      assert 0 = Reconcile.command(:bind, args, out, repo: @repo, app: "acme")
+    end
+  end
+
+  describe "the cached mismatch" do
+    test "a bound state in the cache does not stop a write" do
+      {:ok, _} = write(subj())
+      Binding.refresh(@repo)
+      assert {:ok, {:bound, _}} = Binding.read(@repo)
+      refute Binding.cached_mismatch?(@repo)
+      assert {:ok, _} = write(subj())
+    end
+
+    test "no state read yet is not a mismatch" do
+      Binding.reset(@repo)
+      refute Binding.cached_mismatch?(@repo)
+    end
+  end
+
   describe "every key creation asks the binding" do
     setup %{a: a, b: b} do
       {:ok, _} = write(subj())
