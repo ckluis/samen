@@ -1,0 +1,19 @@
+# SABOTAGE: the record create form carries no CSRF token
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a POST without the CSRF token is refused; with it the same POST is served
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index 333ebd9a..a8aad13d 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -188,7 +188,7 @@ defmodule Samen.Web.Records.IndexLive do
+             <div :if={@can_write} id="records-create" class="card" style="padding:14px 16px;margin-bottom:14px">
+               <div class="gtitle"><h3>New record</h3></div>
+               <form id="record-form" method="post" action={@post_path} phx-submit="create">
+-                <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@post_path)} />
++                <input type="hidden" name="_csrf_token" value="" />
+                 <div :for={f <- @fields} style="margin-bottom:8px">
+                   <label for={"record-#{f.name}"} style="display:block;font-size:12px;color:var(--muted)">{f.label}</label>
+                   <%= if f.kind == :checkbox do %>

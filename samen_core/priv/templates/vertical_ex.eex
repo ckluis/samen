@@ -41,7 +41,8 @@ defmodule <%= module %>.Vertical.Record do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "<%= abbrev %>",
-    archivable: true
+    archivable: true,
+    keyset_sort: :inserted_at
 
   resource do
     description(

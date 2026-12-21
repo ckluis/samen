@@ -51,6 +51,7 @@ defmodule Samen.Web.Mount do
             | :flags
             | :files
             | :csv
+            | :records
             | :search
             | :settings
             | :auth
@@ -137,6 +138,8 @@ defmodule Samen.Web.Mount do
   defp scope_kind("flags"), do: :flags
   defp scope_kind("files"), do: :files
   defp scope_kind("csv"), do: :csv
+  # ADR-056 — the generic record screen (`samen_records_routes/3`).
+  defp scope_kind("records"), do: :records
   defp scope_kind("search"), do: :search
   defp scope_kind("settings"), do: :settings
   # ADR-035 — the pre-actor identity-spine surfaces (signup/login/verify/reset/…,
@@ -231,6 +234,7 @@ defmodule Samen.Web.Mount do
     crm_namespace crm_path crm_logo_style
     billing_logo_style support_path support_logo_style
     marketing_path files_path
+    records_resource records_path
     crumb_root title glyph
     operator_org_id operator_title operator_workspace operator_glyph
     operator_initials operator_logo_style operator_role operator_user

@@ -437,6 +437,9 @@ defmodule Samen.AbbrevRegistryTest do
                  "wos" => "Samen.WebTest.Operator.Session",
                  "woi" => "Samen.WebTest.Operator.UserIdentity",
                  "rti" => "Samen.WebTest.RichTypes.Item",
+                 "wrr" => "Samen.WebTest.Records.Item",
+                 "wrl" => "Samen.WebTest.Records.Loose",
+                 "wro" => "Samen.WebTest.Records.Open",
                  "wwp" => "Samen.WebTest.Work.Project",
                  "wwt" => "Samen.WebTest.Work.Task",
                  # T41 E5 escalation primitive (ADR-039 §7): the samen_web test
@@ -606,7 +609,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 plan O1 (ADR-043 §3.2c): samen_core host's `sam` (Samen.AI.ModelCall), allocator-reserved = 454.
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), allocator-reserved = 456.
-      assert map_size(Reg.load()) == 456
+      # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
+      assert map_size(Reg.load()) == 459
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do
