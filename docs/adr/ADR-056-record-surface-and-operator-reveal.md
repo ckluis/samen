@@ -1,6 +1,6 @@
 # ADR-056 — A generic record surface for any governed resource, and the operator's audited reveal of a tenant's records
 
-- **Status:** **ACCEPTED (2026-12-21).** D1-D3 are built (phase 2a); D4 is decided here and built in the next phases.
+- **Status:** **ACCEPTED (2026-12-21).** D1-D3 are built; D4 is recorded and not built.
 - **Date:** 2026-12-21
 - **Governs:** `Samen.Web.Records` (`samen_web/lib/samen/web/records.ex`), `Samen.Web.Records.IndexLive`,
   `Samen.Web.Records.RecordsController`, the `samen_records_routes/3` macro in `Samen.Web.Router`, the `:records` mount kind and
@@ -13,13 +13,14 @@
 
 ## 1. Context
 
-A generated `--web` app signs a person in, shows `/home`, billing, settings and the operator workspace, and holds one authored
-resource, `Vertical.Record`, with a vault-routed secret. Nothing in the app lets a person create or read a record: the journey
-strand `record` fails at its first step (`GET /records` is 404). The same gap holds for any governed resource a vertical authors.
+A governed, organisation-scoped resource that a host mounts has a record screen: one table, one create form, archive and restore, on
+the same kit, the same reads and the same actor rules as the other framework screens. A generated `--web` app mounts it for its
+authored `Vertical.Record`. The operator's audited, masked view of a tenant's records and the reveal of it (D4) are recorded here and
+built in the following phases.
 
 ## 2. Decisions
 
-**D1. A generic record surface for any governed resource.** `Samen.Web.Records.IndexLive` is built on `Samen.Web.ListLive`,
+**D1. A record screen for a governed, organisation-scoped resource.** `Samen.Web.Records.IndexLive` is built on `Samen.Web.ListLive`,
 `Samen.Web.Reads.page!/3` and the `Samen.UI` kit. Columns are every public attribute and every PII attribute of the resource
 (minus `id`, `org_id`, the timestamps and `archived_at`), newest first, 25 a page (keyset, bounded). A create form has the same
 fields the resource's `:create` action accepts. Archive and restore appear when the resource is archivable. Edit is a later round.
@@ -37,7 +38,7 @@ LiveView at `/records` and the POST fallback at the same path. The resource trav
 a resource of the mount's domain. The generated `router_ex.eex` carries the one line; the home list reaches it through
 `Samen.UI.Routes`.
 
-**D4. (built in the next phases)** An operator acting on a tenant's records sees MASKED values through an audited impersonation
+**D4. (recorded, not built)** An operator acting on a tenant's records sees MASKED values through an audited impersonation
 session opened with a reason. A reveal needs a request with a reason and the approval of an owner or admin of that organisation (a
 different person), for the kernel's default window. Request, approve and deny have plain POST fallbacks. The tenant's Security
 page identifies the subject by its id.
@@ -47,12 +48,14 @@ page identifies the subject by its id.
 | Guarantee | Proof |
 |---|---|
 | A member lists and creates only in their own organisation; a posted org id or another organisation's record id is ignored or refused | `samen_web/test/samen/web/records_surface_test.exs` |
+| The mount serves only a resource that meets the five conditions; the screen's own organisation filter holds with a policy that lets reads through | same file (`Records.Item`, `.Loose`, `.Open` fixtures; the refused mounts) |
 | The secret is a vault token at rest and clear for the tenant; no `vt_*` token in the DOM | same file, with the journey's SQL check on a generated app |
-| A person below `:member` cannot create (page and POST) | same file |
+| A person below `:member` cannot create, archive or restore (page, event and POST) | same file |
+| A read on the operator plane resolves the vault field masked | same file (`Records.page/3` with an operator-plane scope; the page is not rendered on that plane in this PR) |
 | The POST is CSRF-protected | same file |
 | Tenant clear, operator masked, mask assertion refutable | same file, `Samen.MaskingCase` |
 
 ## 4. Consequences
 
-A vertical adopts the screen with one line. The operator-plane masked proofs, the operator screen and D4 follow in later phases.
+A vertical adopts the screen with one line. The operator screen and D4 follow in later phases.
 The in-repo hosts (driftwood, pawchart) keep their own screens in this phase.

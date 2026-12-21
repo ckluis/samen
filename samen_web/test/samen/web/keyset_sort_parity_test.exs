@@ -32,8 +32,8 @@ defmodule Samen.Web.KeysetSortParityTest do
     # `OrgIsSelf`, not `OrgScope` (`Samen.Indexing.classify/1` => :not_org_scoped)
     Samen.Web.Operator.AccountsLive => "Org is not OrgScope-read",
     # the resource is named by the MOUNT at runtime (`samen_records_routes(..., resource: R)`), not by the view, so no
-    # namespace resolves it here; the page sorts `inserted_at` DESC, which the generated `Vertical.Record` declares as
-    # its `keyset_sort` (ADR-056 D1; the generator's golden `vertical.ex` files carry it)
+    # namespace resolves it here; the page sorts `inserted_at` DESC, and `Samen.Web.Records.resource/1` serves a mounted
+    # resource only when it declares `keyset_sort: :inserted_at` (`records_surface_test.exs` proves the refusal)
     Samen.Web.Records.IndexLive => "the mounted resource is named at runtime"
   }
 
