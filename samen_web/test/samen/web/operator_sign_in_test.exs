@@ -876,8 +876,8 @@ defmodule Samen.Web.OperatorSignInTest do
       assert {:error, :already_invited} = Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, address)
       assert Op.Invitation |> Ash.Query.filter(org_id == ^account.id) |> Ash.count!(authorize?: false) == 1
 
-      assert_raise FunctionClauseError, fn -> Samen.Identity.Invite.create_for_account(invite_mods(), scope, nil, address) end
-      assert_raise FunctionClauseError, fn -> Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, nil) end
+      assert_raise FunctionClauseError, fn -> apply(Samen.Identity.Invite, :create_for_account, [invite_mods(), scope, nil, address]) end
+      assert_raise FunctionClauseError, fn -> apply(Samen.Identity.Invite, :create_for_account, [invite_mods(), scope, account.id, nil]) end
     end
 
     test "the owner invitation counts against the operator's own limit and the account's limit, and a refused send writes no row" do
