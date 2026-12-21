@@ -1,0 +1,18 @@
+# SABOTAGE: The settle of a send reads its row without FOR UPDATE, so a concurrent writer is not held back.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a settle holds its row under FOR UPDATE from the read to its write: pending, then revoked by a resend, never an overwrite
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index a4482412..13da227e 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -354,7 +354,6 @@ defmodule Samen.Identity.Invite do
+ 
+     mods.invitation
+     |> Ash.Query.filter(id == ^id and status == ^from)
+-    |> Ash.Query.lock(:for_update)
+     |> Ash.Query.ensure_selected([:id, :status])
+     |> Ash.Query.limit(1)
+     # authz-scope: a system transition of the row this call just wrote, keyed on its id (<=1 row)

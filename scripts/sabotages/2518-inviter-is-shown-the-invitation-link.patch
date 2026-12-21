@@ -1,0 +1,24 @@
+# SABOTAGE: The settings page shows the inviter the invitation link.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: the inviter is never shown the link: the mail carries it, the page and its assigns do not
+diff --git a/samen_web/lib/samen/web/settings/invitations_live.ex b/samen_web/lib/samen/web/settings/invitations_live.ex
+index 39fb5096..3ebb1517 100644
+--- a/samen_web/lib/samen/web/settings/invitations_live.ex
++++ b/samen_web/lib/samen/web/settings/invitations_live.ex
+@@ -287,11 +287,11 @@ defmodule Samen.Web.Settings.InvitationsLive do
+   defp do_invite(socket, mount, org_id, user_id, session, params) do
+     with {:ok, membership} <- membership(mount, socket.assigns.acting_scope, org_id, user_id),
+          scope <- invite_scope(user_id, org_id, membership.role, verified?(mount, session)),
+-         {:ok, _invitation, _raw_token} <-
++         {:ok, _invitation, raw_token} <-
+            Invitations.create(mount, scope, Map.get(params, "email", ""), Map.get(params, "role", "member")) do
+       {:noreply,
+        socket
+-       |> assign(invite_notice: "Invitation sent. The invitee gets the link by mail.", invite_error: nil)
++       |> assign(invite_notice: "Invitation sent. /invite/#{raw_token}", invite_error: nil)
+        |> load(org_id, user_id)}
+     else
+       {:error, reason} ->

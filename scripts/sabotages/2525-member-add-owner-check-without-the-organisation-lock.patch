@@ -1,0 +1,20 @@
+# SABOTAGE: The owner check of the server command runs without the lock on the organisation; the test hook 
+#   still runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/member_add_test.exs
+# MUST_FAIL: the command holds the organisation's lock from the owner check to its write; free before and after
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index be9eaa1a..a48e69f9 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -245,7 +245,7 @@ defmodule Samen.Identity.AccountCommand do
+   defp locked_for_owner(mods, org, :owner, opts, io, fun) do
+     mods.repo.checkout(fn ->
+       # the try form: another command that holds the organisation's lock is told so, never waited for
+-      %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
++      got? = (_ = org; true)
+ 
+       if got? do
+         try do

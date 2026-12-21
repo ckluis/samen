@@ -1,0 +1,19 @@
+# SABOTAGE: The preview of the link of a suspended member says the link is good.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a suspended member who opens the link is told so at the preview, and nothing changes
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index a4482412..f0a4670f 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -459,7 +459,7 @@ defmodule Samen.Identity.Invite do
+           credentials = find_credential(mods, invitation.email_bidx)
+ 
+           # a suspended member sees it when the link is opened (nothing changes; the accept refuses the same way)
+-          if suspended_credential?(mods, credentials, invitation.org_id),
++          if false and suspended_credential?(mods, credentials, invitation.org_id),
+             do: {:error, :suspended_member},
+             else: preview_case(invitation, credentials)
+         else

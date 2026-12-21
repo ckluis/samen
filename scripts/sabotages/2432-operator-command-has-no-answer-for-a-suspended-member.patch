@@ -5,15 +5,24 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: a suspended membership of the operator organisation is not changed and the command says so
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index 96592aba..6c6c0b2d 100644
+index acef691b..db5bb2dd 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -181,7 +181,7 @@ defmodule Samen.Identity.AccountCreate do
-   defp join_new(email, credential_id, org, role, mods) do
+@@ -189,7 +189,7 @@ defmodule Samen.Identity.AccountCreate do
+   defp join_new(email, credential_id, org, role, mods, opts) do
      cond do
        unconfirmed?(credential_id, mods) -> {:error, :unconfirmed}
 -      suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
 +      false and suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
-       true -> write_join(email, credential_id, org, role, mods)
+       true -> write_join(email, credential_id, org, role, mods, opts)
      end
    end
+@@ -264,7 +264,7 @@ defmodule Samen.Identity.AccountCreate do
+   defp joinable_under_lock(%{verified_at: nil}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
+ 
+   defp joinable_under_lock(_locked, credential_id, org_id, mods),
+-    do: if(suspended_in?(credential_id, org_id, mods), do: {:error, :suspended_member}, else: :ok)
++    do: if(false and suspended_in?(credential_id, org_id, mods), do: {:error, :suspended_member}, else: :ok)
+ 
+   defp write_rows(email, credential_id, org, role, mods) do
+     with {:ok, user} <- user_in(mods, credential_id, org.id, email),

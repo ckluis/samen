@@ -5,14 +5,15 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: a reset's notice carries the sessions it revoked, once, after commit
 diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+index 6824d171..aee47d1f 100644
 --- a/samen_core/lib/samen/identity/reset.ex
 +++ b/samen_core/lib/samen/identity/reset.ex
-@@ -175,7 +175,7 @@
+@@ -213,7 +213,7 @@ defmodule Samen.Identity.Reset do
+   # `password_reset` audit row and the notice. `{:ok, credential}`.
+   @spec finish_change_password(map(), String.t(), map(), keyword()) :: {:ok, term()}
+   def finish_change_password(mods, credential_id, %{credential: updated, proof: proof, digests: digests}, opts \\ []) do
+-    SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
++    SessionRevoke.notify_revoked(mods, Enum.take(Enum.uniq(digests ++ proof.digests), 0))
+     Confirm.finish_proof(mods, credential_id, proof, notify_sessions: false)
  
-       case result do
-         {:ok, {updated, proof, digests}} ->
--          SessionRevoke.notify_revoked(mods, Enum.uniq(digests ++ proof.digests))
-+          SessionRevoke.notify_revoked(mods, [])
-           Confirm.finish_proof(mods, credential.id, proof, notify_sessions: false)
- 
-           Audit.auth_event(mods.repo,
+     Audit.auth_event(mods.repo,

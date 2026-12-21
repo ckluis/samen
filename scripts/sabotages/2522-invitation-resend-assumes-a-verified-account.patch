@@ -1,0 +1,20 @@
+# SABOTAGE: A resend or revoke from the settings page runs as a verified account whatever the credential 
+#   says.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: a resend runs as the person's resolved verified account: an unconfirmed address sends nothing
+diff --git a/samen_web/lib/samen/web/settings/invitations_live.ex b/samen_web/lib/samen/web/settings/invitations_live.ex
+index 39fb5096..7bea5612 100644
+--- a/samen_web/lib/samen/web/settings/invitations_live.ex
++++ b/samen_web/lib/samen/web/settings/invitations_live.ex
+@@ -319,7 +319,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
+   # The scope a resend or a revoke runs under: the person's own membership role and their resolved `verified?` (the
+   # same value an invite takes), never an assumed one.
+   defp member_scope(acting, mount, org_id, user_id, session) do
+-    verified? = verified?(mount, session)
++    verified? = (_ = {mount, session}; true)
+ 
+     case membership(mount, acting, org_id, user_id) do
+       {:ok, membership} -> invite_scope(user_id, org_id, membership.role, verified?)

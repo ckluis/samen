@@ -1,0 +1,19 @@
+# SABOTAGE: A send whose mail went out and could not be recorded is reported as an outage.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a send that went out and could not be recorded leaves a row that can be sent again
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..0a52ecbd 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -309,7 +309,7 @@ defmodule Samen.Identity.Invite do
+ 
+       # The mail went out and the row could not be settled: it stays `sending` (never acceptable), and says so.
+       {:error, _reason} ->
+-        {:error, :sent_not_recorded}
++        {:error, :unavailable}
+     end
+   end
+ 

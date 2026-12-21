@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/auth/operator_create_test.exs
 # MUST_FAIL: an account whose address is not confirmed is refused: no membership, exit 1, one line saying how to go on
 diff --git a/samen_core/lib/samen/identity/account_create.ex b/samen_core/lib/samen/identity/account_create.ex
-index 96592aba..9ccb5967 100644
+index acef691b..3b0a6cda 100644
 --- a/samen_core/lib/samen/identity/account_create.ex
 +++ b/samen_core/lib/samen/identity/account_create.ex
-@@ -161,7 +161,7 @@ defmodule Samen.Identity.AccountCreate do
+@@ -169,7 +169,7 @@ defmodule Samen.Identity.AccountCreate do
    def check_joinable(email, mods) do
      case credential_id(email, mods) do
        nil -> {:error, :no_account}
@@ -17,12 +17,21 @@ index 96592aba..9ccb5967 100644
      end
    end
  
-@@ -180,7 +180,7 @@ defmodule Samen.Identity.AccountCreate do
+@@ -188,7 +188,7 @@ defmodule Samen.Identity.AccountCreate do
  
-   defp join_new(email, credential_id, org, role, mods) do
+   defp join_new(email, credential_id, org, role, mods, opts) do
      cond do
 -      unconfirmed?(credential_id, mods) -> {:error, :unconfirmed}
 +      false and unconfirmed?(credential_id, mods) -> {:error, :unconfirmed}
        suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
-       true -> write_join(email, credential_id, org, role, mods)
+       true -> write_join(email, credential_id, org, role, mods, opts)
      end
+@@ -261,7 +261,7 @@ defmodule Samen.Identity.AccountCreate do
+     end
+   end
+ 
+-  defp joinable_under_lock(%{verified_at: nil}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
++  defp joinable_under_lock(%{verified_at: :never}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
+ 
+   defp joinable_under_lock(_locked, credential_id, org_id, mods),
+     do: if(suspended_in?(credential_id, org_id, mods), do: {:error, :suspended_member}, else: :ok)

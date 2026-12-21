@@ -51,6 +51,16 @@ defmodule PawChart.ClinicRoleTest do
         repo: PawChart.Repo
       })
 
+    # an invitation adds a membership to an account whose address is confirmed
+    {:ok, _} =
+      Samen.Identity.Confirm.consume(result.raw_verify_token, %{
+        credential: Op.Credential,
+        auth_token: Op.AuthToken,
+        user_identity: Op.UserIdentity,
+        session: Op.Session,
+        repo: PawChart.Repo
+      })
+
     Map.put(result, :email, attrs.email)
   end
 

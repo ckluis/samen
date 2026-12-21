@@ -1,0 +1,19 @@
+# SABOTAGE: The invitation form is shown on a deployment that sends no mail.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: a deployment that sends no mail: no form, the notice, and a posted invite writes nothing
+diff --git a/samen_web/lib/samen/web/settings/invitations_live.ex b/samen_web/lib/samen/web/settings/invitations_live.ex
+index e7696c78..e234ce99 100644
+--- a/samen_web/lib/samen/web/settings/invitations_live.ex
++++ b/samen_web/lib/samen/web/settings/invitations_live.ex
+@@ -202,7 +202,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
+               <p :if={@can_admin and MailDeclaredNone.declared?()} id="invitations-no-mail" style="color:var(--muted)">
+                 {MailDeclaredNone.notice()} The administrator adds a person with the server command <code>member.add</code>.
+               </p>
+-              <%= if @can_admin and not MailDeclaredNone.declared?() do %>
++              <%= if @can_admin do %>
+                 <form id="invite-form" phx-submit="invite" style="margin-bottom:16px">
+                   <fieldset style="border:0;padding:0">
+                     <legend style="font-weight:600;font-size:13px">Invite a teammate</legend>

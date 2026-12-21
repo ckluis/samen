@@ -1,0 +1,18 @@
+# SABOTAGE: Opening the link of a confirmed account joins it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_accept_page_test.exs
+# MUST_FAIL: a confirmed account's page names the organisation and offers Join; any number of GETs leave the invitation pending
+diff --git a/samen_web/lib/samen/web/auth/invite_accept_live.ex b/samen_web/lib/samen/web/auth/invite_accept_live.ex
+index a7e050b1..5b2d9645 100644
+--- a/samen_web/lib/samen/web/auth/invite_accept_live.ex
++++ b/samen_web/lib/samen/web/auth/invite_accept_live.ex
+@@ -86,6 +86,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
+       {:ok, %{needs_registration?: false, invitation: invitation}} ->
+         # An account whose address is confirmed joins on the Join button (a POST), never on the GET of the link: a
+         # mail scanner that fetches the link changes nothing. The page names the organisation the token is for.
++        _ = Invite.accept(mods(mount), token)
+         {:ok, assign(socket, join_org: org_name(mount, invitation.org_id))}
+ 
+       {:ok, %{needs_registration?: true, case: kind}} ->

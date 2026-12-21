@@ -1,0 +1,19 @@
+# SABOTAGE: The profile an accept writes does not list the registered address.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: lists the registered address, so auth mail resolves for the person in the new organisation
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 0c4c5a9d..d66c5581 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -799,7 +799,7 @@ defmodule Samen.Identity.Invite do
+   defp create_user_for_invite(mods, invitation, credential) do
+     emails =
+       case reveal_invitation_email(mods, invitation) do
+-        {:ok, address} -> [%{label: "primary", address: address}]
++        {:ok, _address} -> []
+         :error -> []
+       end
+ 

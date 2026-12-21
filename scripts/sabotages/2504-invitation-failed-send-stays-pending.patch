@@ -1,0 +1,19 @@
+# SABOTAGE: A send that failed leaves the invitation pending.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a provider that refuses: the invitation is not pending, the audit says so, the token is dead
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 0c4c5a9d..cd9879b7 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -291,7 +291,7 @@ defmodule Samen.Identity.Invite do
+   defp settle_failed(mods, scope, invitation, cause) do
+     _ =
+       mods.repo.transaction(fn ->
+-        with :ok <- set_status(mods, invitation.id, "sending", "send_failed", %{}),
++        with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),
+              {:ok, _audit} <-
+                Audit.auth_event(mods.repo,
+                  event: "invite_send_failed",

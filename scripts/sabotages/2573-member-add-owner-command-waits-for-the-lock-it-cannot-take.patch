@@ -1,0 +1,19 @@
+# SABOTAGE: The owner command goes on when the organisation lock is held by another command.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/member_add_test.exs
+# MUST_FAIL: an owner command that finds the organisation's lock held says so in one line and changes nothing
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index be9eaa1a..360f3481 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -247,7 +247,7 @@ defmodule Samen.Identity.AccountCommand do
+       # the try form: another command that holds the organisation's lock is told so, never waited for
+       %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
+ 
+-      if got? do
++      if got? or true do
+         try do
+           case Keyword.get(opts, :after_org_lock) do
+             hook when is_function(hook, 0) -> hook.()

@@ -1,0 +1,20 @@
+# SABOTAGE: An accept of an address with no account does not take the address lock, so two tokens can each 
+#   make the account; the test hook still runs.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: an accept holds the address lock while it decides whether the address has an account; free before and after
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index fcbac2c7..1fa60dc2 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -684,7 +684,7 @@ defmodule Samen.Identity.Invite do
+   end
+ 
+   defp lock_address(mods, bidx) do
+-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
++    _ = bidx
+ 
+     # TEST-ONLY seam (like `Confirm.lock_claim/2`'s): `mods[:after_address_lock]`, a zero-arity function, runs while held.
+     case Map.get(mods, :after_address_lock) do

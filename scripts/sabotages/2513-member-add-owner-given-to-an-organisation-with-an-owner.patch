@@ -1,0 +1,19 @@
+# SABOTAGE: The server command gives owner to an organisation that already has an owner.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/member_add_test.exs
+# MUST_FAIL: owner is refused for an organisation that has an owner, and given for one that has none
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 28564c64..ef2bbc53 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -279,7 +279,7 @@ defmodule Samen.Identity.AccountCommand do
+     |> Ash.read!(authorize?: false)
+     |> case do
+       [] -> :ok
+-      [_owner] -> {:error, :owner_exists}
++      [_owner] -> :ok
+     end
+   end
+ 

@@ -6,14 +6,15 @@
 # MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
 # MUST_FAIL: the retirement runs once and an identity bound after the first proof survives the second
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 56f25711..a0acc99e 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -394,7 +394,7 @@
-     |> Ash.Query.lock("FOR NO KEY UPDATE")
-     |> Ash.read!(authorize?: false)
-     |> case do
--      [%{verified_at: nil} = credential] ->
-+      [%{verified_at: _} = credential] ->
+@@ -388,7 +388,7 @@ defmodule Samen.Identity.Confirm do
+   # atomic.)
+   defp claim(mods, credential_id) do
+     case lock_claim(mods, credential_id) do
+-      {:ok, %{verified_at: nil} = credential} ->
++      {:ok, %{verified_at: _} = credential} ->
          with :ok <- after_claim(mods) do
            write_proof(credential)
          end

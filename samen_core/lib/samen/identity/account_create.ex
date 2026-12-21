@@ -144,12 +144,19 @@ defmodule Samen.Identity.AccountCreate do
   with no `verified_at`, whether it has a password or was made by an identity provider) is refused (`:unconfirmed`):
   authority is never attached to an address nobody proved. A suspended
   membership is refused (`:suspended_member`) and not reactivated.
+
+  The join is one transaction under the credential's claim lock (`Samen.Identity.Confirm.lock_claim/2`, the lock a proof and
+  an accepted invitation take): what was read before the lock is judged again under it, so two joins of one credential into
+  one organisation, from this function and from `Samen.Identity.Invite.accept/3` in any mix, write one membership.
+
+  `opts[:any_role]` (default `false`) makes an active membership in any role `{:ok, :already_member}`; without it only the
+  roles the operator console accepts are (the operator organisation's rule), and another role is `{:error, :other_role}`.
   """
-  @spec join(String.t(), map(), atom(), mods()) :: {:ok, :added | :already_member} | {:error, term()}
-  def join(email, %{id: org_id} = org, role, mods) do
+  @spec join(String.t(), map(), atom(), mods(), keyword()) :: {:ok, :added | :already_member} | {:error, term()}
+  def join(email, %{id: org_id} = org, role, mods, opts \\ []) do
     case credential_id(email, mods) do
       nil -> {:error, :no_account}
-      credential_id -> join_credential(String.trim(email), credential_id, org, org_id, role, mods)
+      credential_id -> join_credential(String.trim(email), credential_id, org, org_id, role, mods, opts)
     end
   end
 
@@ -166,26 +173,28 @@ defmodule Samen.Identity.AccountCreate do
     end
   end
 
-  defp join_credential(email, credential_id, org, org_id, role, mods) do
+  defp join_credential(email, credential_id, org, org_id, role, mods, opts) do
     case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org_id) do
       {:ok, %{role: held}} ->
-        if held in Samen.Scope.Role.operator_console_roles(), do: {:ok, :already_member}, else: {:error, :other_role}
+        if already?(held, opts), do: {:ok, :already_member}, else: {:error, :other_role}
 
       :error ->
-        join_new(email, credential_id, org, role, mods)
+        join_new(email, credential_id, org, role, mods, opts)
 
       {:error, reason} ->
         {:error, reason}
     end
   end
 
-  defp join_new(email, credential_id, org, role, mods) do
+  defp join_new(email, credential_id, org, role, mods, opts) do
     cond do
       unconfirmed?(credential_id, mods) -> {:error, :unconfirmed}
       suspended_in?(credential_id, org.id, mods) -> {:error, :suspended_member}
-      true -> write_join(email, credential_id, org, role, mods)
+      true -> write_join(email, credential_id, org, role, mods, opts)
     end
   end
+
+  defp already?(held, opts), do: Keyword.get(opts, :any_role, false) or held in Samen.Scope.Role.operator_console_roles()
 
   defp unconfirmed?(credential_id, mods) do
     require Ash.Query
@@ -221,28 +230,56 @@ defmodule Samen.Identity.AccountCreate do
     end
   end
 
-  defp write_join(email, credential_id, org, role, mods) do
+  # The join is one transaction under the credential's claim lock (`Confirm.lock_claim/2`, the lock a proof takes), so
+  # it runs after any other join or proof of the credential, and what it found before the lock is judged again under it:
+  # two joins of one credential into one organisation write exactly one membership.
+  defp write_join(email, credential_id, org, role, mods, opts) do
     result =
       mods.repo.transaction(fn ->
-        with {:ok, user} <- user_in(mods, credential_id, org.id, email),
-             {:ok, _membership} <- membership_in(mods, org.id, user.id, role),
-             {:ok, _audit} <-
-               Audit.auth_event(mods.repo,
-                 event: "auth.member_added",
-                 subject_id: credential_id,
-                 actor_id: credential_id,
-                 correlation_id: org.id,
-                 detail: "by=server_command"
-               ) do
-          :added
+        with {:ok, locked} <- Confirm.lock_claim(mods, credential_id) do
+          case Samen.Auth.OrgActor.resolve_result(%{user: mods.user, membership: mods.membership}, credential_id, org.id) do
+            {:ok, %{role: held}} ->
+              if already?(held, opts), do: :already_member, else: mods.repo.rollback(:other_role)
+
+            :error ->
+              case joinable_under_lock(locked, credential_id, org.id, mods) do
+                :ok -> write_rows(email, credential_id, org, role, mods)
+                {:error, reason} -> mods.repo.rollback(reason)
+              end
+
+            {:error, reason} ->
+              mods.repo.rollback(reason)
+          end
         else
           {:error, reason} -> mods.repo.rollback(reason)
         end
       end)
 
     case result do
-      {:ok, :added} -> {:ok, :added}
+      {:ok, answer} -> {:ok, answer}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp joinable_under_lock(%{verified_at: nil}, _credential_id, _org_id, _mods), do: {:error, :unconfirmed}
+
+  defp joinable_under_lock(_locked, credential_id, org_id, mods),
+    do: if(suspended_in?(credential_id, org_id, mods), do: {:error, :suspended_member}, else: :ok)
+
+  defp write_rows(email, credential_id, org, role, mods) do
+    with {:ok, user} <- user_in(mods, credential_id, org.id, email),
+         {:ok, _membership} <- membership_in(mods, org.id, user.id, role),
+         {:ok, _audit} <-
+           Audit.auth_event(mods.repo,
+             event: "auth.member_added",
+             subject_id: credential_id,
+             actor_id: credential_id,
+             correlation_id: org.id,
+             detail: "by=server_command"
+           ) do
+      :added
+    else
+      {:error, reason} -> mods.repo.rollback(reason)
     end
   end
 

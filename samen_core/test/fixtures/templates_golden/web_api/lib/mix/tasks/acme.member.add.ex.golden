@@ -1,0 +1,43 @@
+defmodule Mix.Tasks.Acme.Member.Add do
+  @shortdoc "Add a person to an organisation with no mail and no invitation"
+  @moduledoc """
+  Put a person into an organisation that exists, with a role. This is the way in for a deployment that sends no mail
+  (`config :samen_core, :mail_declared_none, true`), where the invitation form is not shown. Run it on the server, not
+  from the web.
+
+      mix acme.member.add <email> --org <slug-or-id> --role <role> [--password-stdin]
+
+  `--role` is one of `owner`, `admin`, `member`, `viewer`. An address with no account gets an account that belongs to that
+  organisation and to no other, with a generated password printed once, or the first line of standard input with
+  `--password-stdin` (pipe it in: there is no prompt, a terminal would echo it; an argument would show in the process
+  list):
+
+      printf '%s\\n' "$PASSWORD" | mix acme.member.add ada@example.com --org acme --role member --password-stdin
+
+  An address whose account is confirmed gets the membership; its password, identities and other memberships are
+  unchanged. An account whose address is not confirmed is refused until `mix acme.account.password <email>` has
+  confirmed it. A suspended membership is refused and not reactivated; an active membership is told so and nothing
+  changes. The command is the operator: it grants any role below `owner`, and `owner` only when it is given explicitly
+  to an organisation that has no active owner. A bad address, an unknown organisation or role and a weak password are
+  refused (exit code 1, nothing written). No invitation and no mail are involved, and no token is printed. The audit rows
+  say `by=server_command`.
+
+  In production run it from the app's checkout with the production environment (`MIX_ENV=prod`); on a `--deploy` app the
+  key store must be in place first.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
+
+    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+
+    case Samen.Identity.AccountCommand.member_add(args, mods, Samen.Identity.AccountCommand.stdio()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

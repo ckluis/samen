@@ -5,14 +5,15 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: proving the address of an account that is already confirmed removes no identity and revokes no session
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
+index 56f25711..8a384c31 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -403,7 +403,7 @@
+@@ -394,7 +394,7 @@ defmodule Samen.Identity.Confirm do
          end
  
-       [credential] ->
+       {:ok, credential} ->
 -        {:ok, :unchanged, credential}
 +        {:ok, :changed, credential}
  
-       [] ->
-         {:error, :invalid_token}
+       {:error, reason} ->
+         {:error, reason}
