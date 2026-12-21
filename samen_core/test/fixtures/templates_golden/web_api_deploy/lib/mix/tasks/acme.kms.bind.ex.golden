@@ -5,15 +5,15 @@ defmodule Mix.Tasks.Acme.Kms.Bind do
   was running before the binding existed (a new database binds itself when its first key is made).
 
       mix acme.kms.bind
-      mix acme.kms.bind --count N --as-of BOUND
+      mix acme.kms.bind --count N
 
-  Without arguments it is the dry run: it prints the number of subjects with live vault rows (N), the as-of bound (the latest
-  time any of them was first written) and the exact line, and changes nothing. With the count and the bound it binds, only
-  when the key store is healthy and the key of EVERY live subject first written at or before the bound is present in it; a
-  subject first written later got its key from the store that is being bound. Otherwise it exits 1, changes nothing, prints
-  how many keys are missing and names the order: `mix acme.kms.report`, `kms.accept_lost_keys` for keys that are lost for
-  good, then this command. A database that is bound to another key store is never re-bound. In production run it from the
-  app's checkout with the production environment (`MIX_ENV=prod`).
+  Without arguments it is the dry run: it attests the key of EVERY subject with live vault rows and, when all are present,
+  prints the number of them (N) and the exact line; it exits 1 and binds nothing either way. With the count it binds, only when
+  the key store is healthy, the key of every live subject is present, one live value decrypts under the store, N is the number
+  of live subjects (`--count 0` is refused while any is live) and the live subjects when it takes its lock are the ones it
+  checked. Otherwise it exits 1, changes nothing and says why; with keys missing it names the order: `mix acme.kms.report`,
+  `kms.accept_lost_keys` for keys that are lost for good, then this command. A database that is bound to another key store is
+  never re-bound. In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
   """
   use Mix.Task
 

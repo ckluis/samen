@@ -71,11 +71,11 @@ defmodule Acme.Release do
   def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
 
   @doc """
-  Release form of `mix acme.kms.bind`: without arguments the dry run (the number of live subjects and the as-of bound
-  it prints with the exact line), with `--count N --as-of BOUND` it binds this database to its key store.
+  Release form of `mix acme.kms.bind`: without arguments the dry run (the number of live subjects, every key attested,
+  and the exact line), with `--count N` it binds this database to its key store.
 
       bin/acme eval 'Acme.Release.kms_bind([])'
-      bin/acme eval 'Acme.Release.kms_bind(["--count", "12", "--as-of", "2026-01-15T09:30:00.000000Z"])'
+      bin/acme eval 'Acme.Release.kms_bind(["--count", "12"])'
   """
   def kms_bind(args) when is_list(args), do: kms_command(:bind, args)
 
