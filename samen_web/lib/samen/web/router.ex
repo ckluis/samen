@@ -905,7 +905,7 @@ defmodule Samen.Web.Router do
   end
 
   @doc """
-  Mount the generic record screen of ONE governed resource (ADR-056) in ONE line, on the tenant plane.
+  Mount the record screen of ONE governed, organisation-scoped resource (ADR-056) in ONE line, on the tenant plane.
 
       import Samen.Web.Router
 
@@ -921,12 +921,22 @@ defmodule Samen.Web.Router do
       governed `:create` action, the organisation and the actor from the server-side gate)
 
   `namespace` is the host's domain; `:resource` must be a resource of that domain (refused otherwise, at runtime too).
-  Options: as `samen_files_routes/3` (`:repo` and `:resource` required; `:domain`, `:plane`, `:path`, `:labels`,
-  `:session_name`).
+  Options: `:repo` and `:resource` (required); `:domain`, `:path` (default `/records`), `:labels`, `:session_name`. The screen is
+  mounted on the tenant plane only: passing `plane:` with anything but `:tenant` raises `ArgumentError` when the router compiles.
   """
   defmacro samen_records_routes(kind, namespace, opts \\ []) do
     kind = Macro.expand(kind, __CALLER__)
     resource = opts |> Keyword.fetch!(:resource) |> Macro.expand(__CALLER__)
+
+    case opts |> Keyword.get(:plane, :tenant) |> Macro.expand(__CALLER__) do
+      :tenant ->
+        :ok
+
+      other ->
+        raise ArgumentError,
+              "samen_records_routes/3 mounts the record screen on the tenant plane only; got `plane: #{Macro.to_string(other)}`"
+    end
+
     path = Keyword.get(opts, :path, "/records")
     session_name = Keyword.get(opts, :session_name, session_name(:records, path))
 
@@ -946,7 +956,7 @@ defmodule Samen.Web.Router do
           namespace,
           Keyword.fetch!(opts, :repo),
           domain: Keyword.get(opts, :domain, namespace),
-          plane: Samen.Web.Router.__plane__(opts),
+          plane: Samen.Web.Plane.tenant(),
           labels: (Keyword.get(opts, :labels) || %{}) |> Map.put(:records_resource, resource) |> Map.put(:records_path, path)
         )
 

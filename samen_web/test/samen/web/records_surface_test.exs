@@ -526,6 +526,38 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert [%{secret: @secret}] = tenant.items
   end
 
+  # -- the macro mounts the tenant plane only ---------------------------------------------------------------------
+
+  defp records_router_source(module, extra) do
+    """
+    defmodule #{module} do
+      use Phoenix.Router
+      import Phoenix.LiveView.Router
+      import Samen.Web.Router
+
+      scope "/" do
+        samen_records_routes(:records, Samen.WebTest.Records, resource: Samen.WebTest.Records.Item, repo: Samen.WebTest.Repo, #{extra})
+      end
+    end
+    """
+  end
+
+  test "mounting the screen on a plane other than the tenant plane is refused when the router compiles; the tenant mount compiles" do
+    assert_raise ArgumentError, ~r/tenant plane/, fn ->
+      Code.compile_string(records_router_source("Samen.WebTest.RecordsOperatorRouter", "plane: :operator"))
+    end
+
+    assert_raise ArgumentError, ~r/tenant plane/, fn ->
+      Code.compile_string(records_router_source("Samen.WebTest.RecordsOtherPlaneRouter", "plane: :aggregate"))
+    end
+
+    compiled = Code.compile_string(records_router_source("Samen.WebTest.RecordsTenantRouter", "plane: :tenant"))
+    module = Samen.WebTest.RecordsTenantRouter
+    assert Enum.any?(compiled, fn {m, _} -> m == module end)
+    assert Enum.any?(Phoenix.Router.routes(module), &(&1.path == "/records" and &1.verb == :post))
+    for {m, _} <- compiled, do: (:code.purge(m); :code.delete(m))
+  end
+
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------
 
   test "masking: tenant clear, operator-without-grant masked, and the mask assertion is refutable" do
