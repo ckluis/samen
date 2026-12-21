@@ -1,0 +1,19 @@
+# SABOTAGE: the record page skips the PII resolution on the acting plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: the secret is a vault token at rest, clear for the tenant, and no vault token reaches the DOM
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 09d98cc9..b1ae63a4 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -113,7 +113,7 @@ defmodule Samen.Web.Records do
+         |> Ash.Query.ensure_selected(Enum.map(columns(resource), & &1.name))
+         |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource))
+ 
+-      %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, actor_of(scope), repo: mount.repo)}
++      page
+     end)
+   end
+ 
