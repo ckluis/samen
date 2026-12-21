@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: RED: the owner invitation is refused for an account that has a member
 diff --git a/samen_core/lib/samen/policy/operator_account_target.ex b/samen_core/lib/samen/policy/operator_account_target.ex
-index 74d70886..8d67b65e 100644
+index e0998faa..02dad3ce 100644
 --- a/samen_core/lib/samen/policy/operator_account_target.ex
 +++ b/samen_core/lib/samen/policy/operator_account_target.ex
-@@ -55,7 +55,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
- 
-   defp no_members(membership_mod, org_id) do
-     with {:ok, active} <- read(membership_mod, Ash.Query.filter(membership_mod, org_id == ^org_id and status == "active")) do
+@@ -65,7 +65,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
+            |> Ash.Query.ensure_selected([:id])
+            |> Ash.Query.limit(1)
+            |> Ash.read(authorize?: false) do
 -      {:ok, active == []}
 +      {:ok, is_list(active)}
      end
    end
- 
+ end
