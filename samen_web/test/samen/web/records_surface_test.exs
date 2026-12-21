@@ -292,6 +292,23 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert [%{body: "signed-in"}] = notes(org_id)
   end
 
+  test "over a resource whose kernel policy checks only the organisation, a viewer is still refused at the page; a member is served",
+       %{viewer: viewer, member: member, org_id: org_id} do
+    count = fn ->
+      require Ash.Query
+      Samen.WebTest.RichTypes.Item |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false) |> length()
+    end
+
+    skip = &Plug.Conn.put_private(&1, :plug_skip_csrf_protection, true)
+    viewer_conn = viewer |> log_in() |> skip.()
+    assert viewer_conn |> post("/org-only-records?org=#{org_id}", %{"record" => %{"name" => "v"}}) |> response(403)
+    assert count.() == 0
+
+    member_conn = member |> log_in() |> skip.()
+    assert member_conn |> post("/org-only-records?org=#{org_id}", %{"record" => %{"name" => "m"}}) |> redirected_to() =~ "/org-only-records"
+    assert count.() == 1
+  end
+
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------
 
   test "masking: tenant clear, operator-without-grant masked, and the mask assertion is refutable" do

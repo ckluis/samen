@@ -89,6 +89,15 @@ defmodule Samen.WebTest.SecurityRouter do
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
+
+    # The same screen over a resource whose policy checks nothing but the organisation (no role rule in the kernel):
+    # what refuses a viewer there is the page-level role gate alone.
+    samen_records_routes(:records, Samen.WebTest.RichTypes,
+      resource: Samen.WebTest.RichTypes.Item,
+      repo: Samen.WebTest.Repo,
+      path: "/org-only-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
   end
 
   scope "/" do
