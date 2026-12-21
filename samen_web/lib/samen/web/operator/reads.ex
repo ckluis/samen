@@ -143,6 +143,7 @@ defmodule Samen.Web.Operator.Reads do
             |> Samen.Web.Reads.page_operator!(state,
               scope: scope,
               account_scope: operator_org_id,
+              include_unfiled: true,
               filter_fields: [:name]
             )
 
@@ -707,7 +708,7 @@ defmodule Samen.Web.Operator.Reads do
   defp account_orgs(mount, operator_org_id) do
     Mount.resource(mount, Org)
     |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
-    |> Ash.Query.filter(org_id == ^operator_org_id and id != ^operator_org_id)
+    |> Ash.Query.filter((org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
     |> read_all!(authorize?: false)
     |> Enum.sort_by(& &1.name)
   end

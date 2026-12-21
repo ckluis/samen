@@ -395,7 +395,14 @@ defmodule Samen.Web.Reads do
     # DELIBERATE operator-plane cross-tenant read (OrgScope disabled via authorize?: false) —
     # PINNED to the operator namespace by construction (org_id == account_scope), applied BEFORE
     # the bounded build, so the read is confined to one org and can never fan across all orgs.
-    pinned = Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope))
+    # `include_unfiled: true` (the operator's account list) also reads the organisations filed under NO organisation
+    # (`org_id` empty): a person's own sign-up makes one, the operator's "New account" files one under the operator.
+    pinned =
+      if Keyword.get(opts, :include_unfiled, false) do
+        Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope or is_nil(^ref(:org_id))))
+      else
+        Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope))
+      end
 
     page_read!(pinned, state, opts, scope: scope, authorize?: false)
   end
