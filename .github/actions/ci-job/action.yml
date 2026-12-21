@@ -170,6 +170,25 @@ runs:
         if-no-files-found: error
         retention-days: 7
 
+    # A mutation job that PASSES leaves no step log behind, so its measured `seconds per mutant: <path> <rate> (<n> mutants, <s>s)`
+    # lines (the evidence scripts/mutation/rates.tsv is refreshed from) were lost exactly when the slices were healthy. The lines
+    # are a few KB (one per target), so they are uploaded on every outcome as one small file; the logs stay failure-only.
+    - name: Collect the mutation rates (seconds per mutant, per target)
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      shell: bash
+      run: |
+        grep -rh 'seconds per mutant: ' _ci/logs > _ci/mutation-rates.txt 2>/dev/null || true
+        [ -s _ci/mutation-rates.txt ] || rm -f _ci/mutation-rates.txt
+
+    - name: Upload the mutation rates (also on success)
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ci-rates-${{ inputs.name }}
+        path: _ci/mutation-rates.txt
+        if-no-files-found: ignore
+        retention-days: 14
+
     - name: Upload step logs (failure or cancelled at the time limit)
       # cancelled(): a job stopped by its timeout-minutes is "cancelled", not "failure", so its step log (the
       # `seconds per mutant` / `elapsed:` lines the rates are measured from) used to be thrown away exactly when needed

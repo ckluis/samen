@@ -224,7 +224,7 @@ STEP_KEYS = {"cmd", "cwd", "modes", "inputs", "reads", "always", "serial", "lock
              "marker", "marker_if", "skip_marker", "echo_log", "exunit_dir", "superseded_by",
              "shard_list", "shard_kind", "shard_item", "shard_total", "shard_each_s", "shard_target_s",
              "shard_check", "shard_cost", "unsharded_cmd", "desc", "actions_job", "actions_skip", "actions_dirs", "actions_slices",
-             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind"}
+             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind", "shard_slice_cost"}
 
 
 class Step(object):
@@ -282,6 +282,12 @@ class Step(object):
         self.shard_item_kind = d.get("shard_item_kind", "").strip() or None
         if self.shard_item_kind and not self.shard_rates:
             raise UsageError("manifest: step %s: shard_item_kind needs shard_rates" % sid)
+        # (modulo) `shard_slice_cost = 1`: the Actions slices of this step are COST-balanced by the runner itself - the step's command
+        # takes `--slice i/n --rates <shard_rates> --flat-rate <shard_each_s>` (scripts/mutate.sh) instead of the round-robin
+        # `--shard i/n` - so a slice's work is the sum of its mutants' rates and `actions plan --selection` prints every slice's estimate.
+        self.shard_slice_cost = d.get("shard_slice_cost", "").strip() == "1"
+        if self.shard_slice_cost and (not self.shard_rates or self.shard_kind != "modulo"):
+            raise UsageError("manifest: step %s: shard_slice_cost needs shard_rates and shard_kind = modulo" % sid)
         # (P5) how to read a per-item wall-clock out of a sub-step's log: ONE regex, two groups (item name, seconds).
         # With it, `ranges` chunks are cost-weighted by what each item last cost on this machine.
         self.shard_cost = d.get("shard_cost", "").strip() or None
@@ -742,6 +748,21 @@ def save_partition(step_id, sel, body):
     atomic_write_json(partition_file(step_id), d)
 
 
+def slice_args(step, i, n):
+    """The runner arguments of slice i/n of a `shard_slice_cost` step: the cost-balanced partition lives in ONE place (the
+    runner, scripts/mutate.sh --slice) and is priced from the same table and flat rate `actions plan` sizes the job with."""
+    return "--slice %d/%d --rates %s --flat-rate %g" % (i, n, shlex.quote(os.path.join(REPO, step.shard_rates)), step.shard_each)
+
+
+def slice_plan(step, n, env):
+    """[estimated seconds of every slice of n] as the runner itself partitions it (`SLICE PLAN` line of the listing)."""
+    rc, text = run_capture("%s %s" % (step.shard_list, slice_args(step, 1, n)), step.cwd, env)
+    m = re.search(r"^SLICE PLAN n=%d .*: ([0-9 ]+)$" % n, text, re.M)
+    if rc != 0 or not m or len(m.group(1).split()) != n:
+        raise UsageError("actions plan --selection: %s: the runner printed no SLICE PLAN for %d slices (exit %d):\n%s" % (step.id, n, rc, text[-1500:]))
+    return [int(x) for x in m.group(1).split()]
+
+
 def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, done_keys=frozenset(), no_plan_write=False):
     """A long internal loop → budget-sized sub-steps. Unbudgeted (budget 0) a step with an
     unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command."""
@@ -872,7 +893,9 @@ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, do
 
         def size_of(m_, r_):
             return len([x for x in range(count) if x % m_ == r_ - 1])
-        if slice_:
+        if slice_ and step.shard_slice_cost:
+            classes = []  # priced by the runner (below)
+        elif slice_:
             classes = [(slice_[1], i) for i in range(1, slice_[1] + 1)]
         elif stored and stored.get("kind") == "modulo" and stored.get("count") == count and stored.get("classes"):
             # keep every class that is finished OR still fits one tool call at the current rate; split only a class
@@ -902,9 +925,20 @@ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, do
             classes = [(n, i) for i in range(1, n + 1)]
         specs = [("--shard %d/%d" % (r_, m_), ["%d mutants of %d" % (size_of(m_, r_), count)], size_of(m_, r_))
                  for m_, r_ in classes]
-        if not slice_ and any(sp[2] == 0 for sp in specs):
+        if slice_ and step.shard_slice_cost:
+            # the slice's mutants are the runner's own cost-balanced partition: ask it how many this slice holds (the same
+            # listing `shard_total` reads), so the processed-count check and the empty-slice rule stay exact
+            sargs = slice_args(step, slice_[0], slice_[1])
+            rc2, t2 = run_capture("%s %s" % (step.shard_list, sargs), step.cwd, env)
+            tot2 = [m.group(1) for m in re.finditer(step.shard_total, t2, re.M)]
+            if rc2 != 0 or len(tot2) != 1 or not tot2[0].isdigit():
+                return listing_fail("slice listing unparseable (exit %d) for %s:\n%s" % (rc2, sargs, t2[-2000:]))
+            size = int(tot2[0])
+            specs = [("", [], 0)] * slice_[1]
+            specs[slice_[0] - 1] = (sargs, ["%d mutants of %d" % (size, count)], size)
+        elif not slice_ and any(sp[2] == 0 for sp in specs):
             raise UsageError("shard accounting: %s planned a shard that holds no mutant" % step.id)
-        if sum(sp[2] for sp in specs) != count:
+        if not (slice_ and step.shard_slice_cost) and sum(sp[2] for sp in specs) != count:
             raise UsageError("shard accounting: %s shards hold %d of %d mutants" % (step.id, sum(sp[2] for sp in specs), count))
         if persist:
             save_partition(step.id, sel, {"kind": "modulo", "count": count, "classes": [list(c) for c in classes]})
@@ -1859,7 +1893,7 @@ def selection_counts(man, mode, base):
     ctx = Context(base, True)
     counts = {}
     for s in mode_steps(man, mode):
-        if not s.shard_list or s.actions_slices or s.actions_skip is not None:
+        if not s.shard_list or (s.actions_slices and not s.shard_slice_cost) or s.actions_skip is not None:
             continue
         rc, text = run_capture(s.shard_list, s.cwd, ctx.env(mode, s))
         totals = [m.group(1) for m in re.finditer(s.shard_total, text, re.M)]
@@ -1877,6 +1911,20 @@ def selection_counts(man, mode, base):
                                  % (s.id, s.shard_rate_item, sum(c for _p, c in per), n, text[-1500:]))
             est = sum(c * rates.get(p, s.shard_each) for p, c in per)
         counts[s.id] = (n, est)
+        if s.shard_slice_cost:
+            # per-slice estimates from the runner's own partition: the fixed nightly slices, or the smallest k whose WORST slice is
+            # under actions_slice_max_s (a contiguous partition can need one slice more than total / max)
+            env = ctx.env(mode, s)
+            if s.actions_slices:
+                counts[s.id + "#slices"] = slice_plan(s, s.actions_slices, env)
+            elif s.slice_max and est > s.slice_max:
+                k = min(n, int(math.ceil(est / s.slice_max)))
+                while True:
+                    plan = slice_plan(s, k, env)
+                    if max(plan) <= s.slice_max or k >= n:
+                        break
+                    k += 1
+                counts[s.id + "#slices"] = plan
     return counts
 
 
@@ -1899,10 +1947,13 @@ def job_entry(man, name, steps, slice_, cache=None, timeouts=(), selection=None,
         basis += "; selection %s -> %d min" % (", ".join("%d x %gs" % z for z in sized), scaled)
         tmo = scaled
     for x, (n, est) in rated:  # per-item rates: this job's share of the estimate, twice that, like the flat rule
-        share = est / float(slice_[1]) if slice_ else est
+        per_slice = selection.get(x.id + "#slices")
+        share = per_slice[slice_[0] - 1] if (slice_ and per_slice) else (est / float(slice_[1]) if slice_ else est)
         scaled = selection_timeout(tmo, [(share, 1.0)])
         basis += "; selection %d items, est %ds by rate (%s)%s -> %d min" % (
-            n, round(est), x.shard_rates, ", %d slices of ~%ds" % (slice_[1], round(share)) if slice_ else "", scaled)
+            n, round(est), x.shard_rates,
+            (", slice %d/%d est %ds (cost-balanced; every slice: %s)" % (slice_[0], slice_[1], round(share), " ".join(str(v) for v in per_slice))
+             if per_slice else ", %d slices of ~%ds" % (slice_[1], round(share))) if slice_ else "", scaled)
         tmo = scaled
     return {"name": name, "steps": [x.id for x in steps], "only": ",".join(x.id for x in steps),
             "slice": "%d/%d" % slice_ if slice_ else "", "est_s": round(sum(x.est for x in steps)),
@@ -1946,6 +1997,8 @@ def actions_plan(man, mode, selection=None):
         for x in v:
             if selection and x.id in selection and x.slice_max and not x.actions_slices:
                 k = min(selection[x.id][0], int(math.ceil(selection[x.id][1] / x.slice_max)))
+                if selection.get(x.id + "#slices"):
+                    k = len(selection[x.id + "#slices"])
                 if k >= 2:
                     if len(v) > 1:
                         raise UsageError("actions plan: %s needs %d slices but shares job %s with other steps" % (x.id, k, n))
@@ -1960,7 +2013,7 @@ def actions_plan(man, mode, selection=None):
         for x in v:
             if x.actions_slices:  # one job per slice: name_NN, `--slice i/N`
                 for i in range(1, x.actions_slices + 1):
-                    out_jobs.append(job_entry(man, "%s_%02d" % (x.id, i), [x], (i, x.actions_slices), cache=x.id, timeouts=timeouts))
+                    out_jobs.append(job_entry(man, "%s_%02d" % (x.id, i), [x], (i, x.actions_slices), cache=x.id, timeouts=timeouts, selection=selection))
     names = [j["name"] for j in out_jobs]
     if len(set(names)) != len(names):
         raise UsageError("actions plan (%s): duplicate job name(s): %s" % (mode, ", ".join(sorted({x for x in names if names.count(x) > 1}))))
