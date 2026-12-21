@@ -34,6 +34,7 @@ defmodule Samen.UI.Routes do
     {:automation, "Automation", Samen.Web.Automation.BuilderLive, true},
     {:search, "Search", Samen.Web.Search.SearchLive, true},
     {:files, "Files", Samen.Web.Files.UploadLive, false},
+    {:records, "Records", Samen.Web.Records.IndexLive, false},
     {:work, "Work", Samen.Web.Work.TasksLive, false},
     {:flags, "Feature flags", Samen.Web.Flags.SettingsLive, false},
     {:ai, "AI", Samen.Web.AI.VerbsLive, false},

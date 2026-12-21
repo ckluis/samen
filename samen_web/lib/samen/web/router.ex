@@ -905,6 +905,65 @@ defmodule Samen.Web.Router do
   end
 
   @doc """
+  Mount the generic record screen of ONE governed resource (ADR-056) in ONE line, on the tenant plane.
+
+      import Samen.Web.Router
+
+      samen_records_routes :records, MyApp.Vertical,
+        resource: MyApp.Vertical.Record,
+        repo: MyApp.Repo,
+        labels: @current_org_labels
+
+  The macro mounts:
+
+    * `GET <path>` (default `/records`) -> `Samen.Web.Records.IndexLive` (table, create form, archive / restore)
+    * `POST <path>` -> `Samen.Web.Records.RecordsController, :create` (the no-JavaScript fallback of the form; the same
+      governed `:create` action, the organisation and the actor from the server-side gate)
+
+  `namespace` is the host's domain; `:resource` must be a resource of that domain (refused otherwise, at runtime too).
+  Options: as `samen_files_routes/3` (`:repo` and `:resource` required; `:domain`, `:plane`, `:path`, `:labels`,
+  `:session_name`).
+  """
+  defmacro samen_records_routes(kind, namespace, opts \\ []) do
+    kind = Macro.expand(kind, __CALLER__)
+    resource = opts |> Keyword.fetch!(:resource) |> Macro.expand(__CALLER__)
+    path = Keyword.get(opts, :path, "/records")
+    session_name = Keyword.get(opts, :session_name, session_name(:records, path))
+
+    quote bind_quoted: [
+            kind: kind,
+            namespace: namespace,
+            opts: opts,
+            resource: resource,
+            path: path,
+            session_name: session_name
+          ] do
+      _ = kind
+
+      mount =
+        Samen.Web.Mount.new(
+          :records,
+          namespace,
+          Keyword.fetch!(opts, :repo),
+          domain: Keyword.get(opts, :domain, namespace),
+          plane: Samen.Web.Router.__plane__(opts),
+          labels: (Keyword.get(opts, :labels) || %{}) |> Map.put(:records_resource, resource) |> Map.put(:records_path, path)
+        )
+
+      live_session session_name,
+        layout: {Samen.Web.Layouts, :app},
+        on_mount: [{Samen.Web.TenantAuthz, :require_tenant}],
+        session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+        for {sub_path, module} <- Samen.Web.Router.__routes__(:records, path) do
+          live(sub_path, module)
+        end
+      end
+
+      post(path, Samen.Web.Records.RecordsController, :create, assigns: %{samen_mount: mount})
+    end
+  end
+
+  @doc """
   Mount the framework `.ics` (iCalendar) export surface (F2; spec §F2/§F8 c8) —
   ONE line, on either plane. `namespace` is the host's mounted Calendar-scope
   namespace (`use Samen.Scopes.Calendar, namespace: ...` — its materialized
@@ -2138,6 +2197,13 @@ defmodule Samen.Web.Router do
   def __routes__(:csv, path) do
     [
       {"#{path}/import/:resource", Samen.Web.Csv.ImportLive}
+    ]
+  end
+
+  # ADR-056 — the generic record screen route table (the POST fallback is a controller route in `samen_records_routes/3`).
+  def __routes__(:records, path) do
+    [
+      {"#{path}", Samen.Web.Records.IndexLive}
     ]
   end
 
