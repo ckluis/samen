@@ -262,6 +262,36 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert [%{body: "toggle-me"}] = notes(org_id)
   end
 
+  # -- the mount names the resource, a request never does ----------------------------------------------------------
+
+  test "a mount naming a resource outside its domain serves nothing; one inside it serves the resource" do
+    outside = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Samen.WebTest.Crm.Person})
+    unnamed = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo)
+
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(outside)
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(unnamed)
+    assert {:ok, Note} = Samen.Web.Records.resource(mount())
+  end
+
+  test "the columns and form fields come from the resource: PII included, org_id and id never", _ctx do
+    columns = Enum.map(Samen.Web.Records.columns(Note), & &1.name)
+    fields = Enum.map(Samen.Web.Records.form_fields(Note), & &1.name)
+
+    assert :secure_body in columns and :body in columns
+    assert :secure_body in fields and :body in fields
+    refute Enum.any?([:org_id, :id, :inserted_at, :archived_at], &(&1 in columns or &1 in fields))
+    assert Enum.find(Samen.Web.Records.columns(Note), &(&1.name == :secure_body)).pii?
+  end
+
+  test "an anonymous POST is sent to the login page and writes nothing; the signed-in POST is served", %{owner: owner, org_id: org_id} do
+    anon = Plug.Conn.put_private(build_conn(), :plug_skip_csrf_protection, true)
+    assert anon |> post("/records", %{"record" => %{"body" => "anon"}}) |> redirected_to() =~ "/login"
+    assert notes(org_id) == []
+
+    post_record(log_in(owner), org_id, %{"body" => "signed-in"})
+    assert [%{body: "signed-in"}] = notes(org_id)
+  end
+
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------
 
   test "masking: tenant clear, operator-without-grant masked, and the mask assertion is refutable" do
