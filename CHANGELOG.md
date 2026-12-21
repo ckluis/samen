@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the operator's account list shows every organisation, and "New account" works without JavaScript and invites the owner
+
+- `/operator/accounts` lists every organisation but the operator's own: the ones the operator opened (filed under the operator's organisation) and the ones a person made by signing up (filed under none, because the `Org` `:create` action takes a name and a slug only). The page's read and the full account read take the same rows. The pin of `Samen.Web.Reads.page_operator!/3` stays: it reads the operator's namespace and the unfiled organisations (`include_unfiled: true`), never an organisation filed under another one.
+- The accounts page carries a real form, "Open an account" (`<form method="post" action="/operator/accounts">` with the CSRF token), so a browser with no script opens an account. `POST /operator/accounts` (`Samen.Web.Operator.AccountController`, mounted by `samen_operator_routes/2`) derives the operator authority from the session itself: a visitor who is not an operator is sent to the sign-in path and nothing is written, an operator without a write role is refused, and the router's browser pipeline checks the CSRF token. With script, the same fields submit as the page's `save_new` event; both run `Samen.Web.Operator.Accounts`.
+- The form takes an owner email. The owner is invited by operator authority: `Samen.Identity.Invite.create_for_account/4` writes the invitation through the `Invitation` action `:create_for_account`, with the role fixed to owner. The operator person is the inviter of record (the `actor_id` of the audit rows); the write is refused unless the console vouched for the operator write role and the account is filed under the operator's organisation and has no active member (`Samen.Policy.OperatorAccountTarget`). Everything after the row is the invitation flow above: the address is proved by the mailed link, the row is `pending` only after an answered send, a send that fails leaves the account created and says the invitation was not sent, and the operator is shown no link or token. The limits are the merged ones: `invite_inviter` (20 an hour) counts the operator person and `invite_org` (50 an hour) the invited account.
+- Opening an account is audited in the transaction that writes it: `identity.account_opened` with the new organisation as subject and the operator as actor (`Samen.Identity.AuditAccountOpened`; an account opened with no operator on record is refused), and the owner invitation's `invite_sent` row names the account.
+- A deployment that sends no mail shows no owner field and says so, naming the server command `member.add`; a posted owner address writes nothing there.
+- The journey frontier of the operator strand moves to complete.
+
+No step is needed in an upgraded app: the routes come with `samen_operator_routes/2` and the actions with the framework.
+
 ### Changed: a teammate joins by a mailed invitation, or by a server command when there is no mail
 
 An invitation proves the address it was mailed to: the account goes to the person who holds the mailbox. Accepting one is one transaction with the membership, under the credential's claim lock:
