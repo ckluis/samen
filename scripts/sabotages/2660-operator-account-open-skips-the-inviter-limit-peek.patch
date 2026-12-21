@@ -1,0 +1,20 @@
+# SABOTAGE: opening an account with an owner address stops peeking the operator's inviter limit before the 
+#   create
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: an operator over the limit opens no account
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..8e2b0395 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Web.Operator.Accounts do
+     cond do
+       not plausible_address?(address) -> {:error, :invalid_owner}
+       Samen.Delivery.MailDeclaredNone.declared?() -> {:error, :no_mail}
+-      true -> check_inviter_limit(operator_id)
++      true -> :ok
+     end
+   end
+ 

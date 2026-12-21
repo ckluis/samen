@@ -1,0 +1,20 @@
+# SABOTAGE: inviting an owner of an existing account stops checking the operator write role
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: Invite an owner: the account's page offers it for an account with no member only
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..1c00cb57 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -207,8 +207,7 @@ defmodule Samen.Web.Operator.Accounts do
+   def invite_owner_to(%Mount{} = mount, role, operator_id, org_id, owner_email) do
+     owner = if is_binary(owner_email), do: String.trim(owner_email), else: nil
+ 
+-    with :ok <- check_role(role),
+-         :ok <- check_operator(operator_id),
++    with :ok <- check_operator(operator_id),
+          true <- is_binary(org_id) and is_binary(owner) and owner != "" or {:error, :invalid_owner},
+          :ok <- check_owner(owner, operator_id),
+          %{} = org <- find_account(mount, org_id) || {:error, :forbidden} do
