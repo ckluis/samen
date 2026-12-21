@@ -1,0 +1,19 @@
+# SABOTAGE: the record page resolves every read on the tenant plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: on the operator plane the page resolves the vault field masked
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index a62a8353..c3f939ff 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Web.Records do
+         |> Ash.Query.ensure_selected(Enum.map(columns(resource), & &1.name))
+         |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource))
+ 
+-      %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, actor_of(scope), repo: mount.repo)}
++      %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, %{plane: :tenant, org_id: Map.get(actor_of(scope), :org_id)}, repo: mount.repo)}
+     end)
+   end
+ 

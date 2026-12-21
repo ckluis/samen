@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a new landing page
+
+`index.html` is rebuilt around what a customer sees and what the operator's staff see: seven product screens drawn with `samen_ui.css`, a session replay that changes with who is watching, a playable reveal request, the tables that hold personal data, and a list of what Samen doesn't do yet. `site/landing/build.py` assembles it from `page.html`, `screens.css` and `screens.js`, and reads every count from the tree.
+
+### Added: a record screen for a governed, organisation-scoped resource
+
+`samen_records_routes(:records, <Domain>, resource: <Resource>, repo: <Repo>, labels: …)` mounts `GET /records` (`Samen.Web.Records.IndexLive`) and `POST /records` (`Samen.Web.Records.RecordsController`) in one line, on the tenant plane (naming another plane fails when the router compiles). The screen is a table of the resource's records (every public and vault-routed attribute, newest first, a keyset page of 25), a create form with the fields the resource's `:create` action accepts, and archive and restore for an archivable resource. The mount serves a resource only when it is a resource of the mounted domain, has an `org_id` attribute, is organisation-scoped, is not framework-internal and declares `keyset_sort: :inserted_at`; any other resource serves nothing. Every query of the screen carries the acting organisation (`org_id == <the organisation the sign-in resolved>`), whatever the resource's policy lets through. Reads resolve through `Samen.Api.PiiResolution` on the acting plane: clear for the organisation's own people; a read on the operator plane resolves the vault field masked (`••••`). The form is a real `method="post"` form with a CSRF token: the POST runs the same governed `:create` action as the LiveView event, the organisation comes from the sign-in (a posted `org_id` is dropped), a person below `:member` has no form and is refused on the page, the event and the POST, and a body that is not a map is an invalid-input answer. A generated app carries the line, and its authored `Vertical.Record` declares `keyset_sort: :inserted_at`. ADR-056. Upgrade guide step B25.
+
 ### Changed: a teammate joins by a mailed invitation, or by a server command when there is no mail
 
 An invitation proves the address it was mailed to: the account goes to the person who holds the mailbox. Accepting one is one transaction with the membership, under the credential's claim lock:

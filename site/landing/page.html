@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Samen: start your B2B SaaS in year two</title>
+<meta name="description" content="Samen is an open-source Elixir base for B2B products: sign-up, billing, CRM, support and an admin console, with customers' personal data masked from your own staff by default.">
+<meta property="og:title" content="Samen: start your B2B SaaS in year two">
+<meta property="og:description" content="Sign-up, billing, CRM, support and an admin console, built and tested. Your customers see their data. Your own staff see ••••.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='11' fill='%23ffb3cf'/%3E%3Ccircle cx='20' cy='16' r='11' fill='%231433d6'/%3E%3Cpath d='M16 5.8a11 11 0 0 1 0 20.4a11 11 0 0 1 0-20.4' fill='%230c1033'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Martian+Mono:wght@400;600&family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+/* Two colours carry the whole page: pink is what your customer sees, cobalt is what your staff see. */
+:root{color-scheme:light;--pink:#ffb3cf;--pale:#ffe3ed;--cobalt:#1433d6;--ink:#0c1033;--red:#ff4a1c;--white:#fff;--line:#0c103326;
+  --mono:"Martian Mono",ui-monospace,Menlo,monospace;--gut:max(5vw,16px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:62px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--white);color:var(--ink);font:17px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd,pre,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2{font-stretch:112%;font-weight:750;letter-spacing:-.035em;line-height:1;text-wrap:balance}
+h1{font-size:clamp(42px,7.1vw,100px)}
+h2{font-size:clamp(34px,5vw,68px)}
+h3{font-size:21px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+p{text-wrap:pretty}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
+code,pre{font-family:var(--mono);font-size:.8em}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;font-size:13px;line-height:1.75}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.band{padding:clamp(64px,8vw,120px) var(--gut)}
+.in{max-width:1240px;margin-inline:auto}
+.lead{font-size:clamp(18px,1.55vw,21px);max-width:58ch;line-height:1.45}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border:2px solid var(--ink);border-radius:0;background:var(--red);color:var(--ink);font-weight:700;text-decoration:none;transition:transform .12s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:none;box-shadow:none}
+.btn.q{background:transparent}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;z-index:20;background:#fff;padding:12px}
+.note{font-size:14px;line-height:1.45}
+
+/* a personal value: both forms are in the page, the plane decides which one shows */
+.p i{display:none;font-style:normal;letter-spacing:.06em}
+.p b{font-weight:inherit}
+.staff .p i{display:inline}.staff .p b{display:none}
+
+nav{position:sticky;top:0;z-index:10;background:var(--white);border-bottom:2px solid var(--ink);padding:0 var(--gut)}
+nav .in{display:flex;align-items:center;gap:28px;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:115%;font-size:23px;letter-spacing:-.04em;text-decoration:none;margin-right:auto}
+.logo svg{width:38px;height:26px}
+nav a:not(.logo){text-decoration:none;font-weight:600;font-size:15px;padding:12px 0;white-space:nowrap}
+nav a:not(.logo):hover{text-decoration:underline}
+
+/* hero */
+.hero{position:relative;display:grid;grid-template-rows:auto auto;--v:.56;--x:calc(24px + (100% - 48px)*var(--v));overflow:hidden}
+.lay{grid-area:1/1/3/2;display:grid;grid-template-rows:subgrid}
+.lay.cust{background:var(--pink)}
+.lay.staff{background:var(--cobalt);color:#fff;clip-path:inset(0 0 0 var(--x))}
+.say{padding:clamp(36px,5vw,72px) var(--gut) clamp(28px,3vw,44px)}
+.say .in{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:24px clamp(24px,5vw,80px);align-items:end}
+.say p{font-size:clamp(17px,1.45vw,20px);line-height:1.42;margin-bottom:22px}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.lay.staff .btn.q{border-color:#fff;color:#fff}
+.who{display:flex;font-weight:700;font-size:clamp(16px,1.6vw,21px);padding:0 var(--gut) 14px}
+.lay.staff .who{justify-content:flex-end;text-align:right}
+.ids{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.4vw,20px);padding:0 clamp(10px,1.4vw,20px) clamp(28px,3.4vw,48px)}
+.id{background:#fff;color:var(--ink);display:flex;flex-direction:column}
+.face{aspect-ratio:1/1;overflow:hidden;position:relative}
+.face svg{display:block;width:100%;height:100%}
+.face .m,.staff .face svg{display:none}
+.staff .face .m{display:block}
+.id div:last-child{padding:12px 14px 14px;display:grid;gap:1px;font-size:14px}
+.id strong{font-size:clamp(17px,1.55vw,22px);line-height:1.15;letter-spacing:-.02em;margin-bottom:5px;white-space:nowrap}
+.id .ok,.id .no{justify-self:start;margin-top:8px;font-weight:700;font-size:13px;padding:2px 8px;border:1.5px solid var(--ink)}
+.id .no{background:var(--red)}
+.drag{grid-area:2/1;position:relative;z-index:3;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;-webkit-appearance:none;appearance:none}
+.drag::-webkit-slider-thumb{-webkit-appearance:none;width:48px;height:400px;cursor:ew-resize}
+.drag::-moz-range-thumb{width:48px;height:400px;border:0}
+.cut{grid-area:1/1/3/2;position:absolute;left:var(--x);top:0;bottom:0;width:4px;margin-left:-2px;background:var(--red);z-index:2;pointer-events:none}
+.cut span{position:absolute;left:50%;bottom:clamp(180px,17.5vw,280px);translate:-50% 0;width:60px;height:60px;border-radius:50%;background:var(--red);border:3px solid var(--ink);display:grid;place-items:center}
+.cut svg{width:30px}
+.drag:focus-visible~.cut span{outline:4px solid #fff;outline-offset:3px}
+
+/* parts */
+.head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px clamp(24px,5vw,80px);align-items:end;margin-bottom:clamp(36px,4.5vw,64px)}
+.shelf{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:start}
+.shelf h3{border-top:2px solid var(--ink);padding:12px 0 4px}
+.shelf h3+p{font-size:15px;margin-bottom:10px;max-width:44ch}
+.shelf li+li{border-top:1px solid var(--line)}
+.shelf section+section{margin-top:34px}
+.shelf [data-k]{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:46px;padding:6px 10px;background:none;border:0;text-align:left;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.shelf [data-k]:hover{background:var(--pale)}
+.shelf [data-k][aria-expanded=true]{background:var(--ink);color:#fff}
+.shelf [data-k]::after{content:"→";font-weight:400;opacity:.5}
+.shelf [data-k][aria-expanded=true]::after{opacity:1}
+.show{position:sticky;top:86px;background:var(--pink);padding:clamp(16px,2.4vw,32px);transition:background .25s}
+.show.staff{background:var(--cobalt)}
+.show.staff>p,.show.staff .line{color:#fff}
+.sw{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);background:#fff;margin-bottom:18px}
+.sw button{min-height:46px;border:0;background:none;font-weight:700;font-size:15px}
+.sw button[aria-pressed=true]{background:var(--ink);color:#fff}
+.win{background:#fff;color:var(--ink);border:2px solid var(--ink);min-height:270px}
+.win header{padding:12px 16px;border-bottom:2px solid var(--ink);font-weight:700;display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.win header span{font-weight:400}
+.win table{width:100%;border-collapse:collapse;font-size:15px}
+.win th{font-weight:600;text-align:left;font-size:13px}
+.win td,.win th{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}.win .p{overflow-wrap:anywhere}
+.win td:first-child,.win th:first-child{padding-left:16px}.win td:last-child,.win th:last-child{padding-right:16px}
+.win tr:last-child td{border:0}
+.show>p{margin:18px 0 12px;font-size:17px;min-height:4.5em}
+.line{font-family:var(--mono);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}
+.board b{display:block;font-size:14px;margin-bottom:8px}
+.board div div{border:1.5px solid var(--ink);padding:9px;font-size:14px;line-height:1.3;margin-bottom:8px}
+.board em{display:block;font-style:normal;font-weight:700;margin-top:4px}
+.msgs{padding:16px;display:grid;gap:12px}
+.msgs p{background:var(--pale);padding:11px 14px;max-width:85%;font-size:15px}
+.staff .msgs p{background:#dfe5ff}
+.msgs p:nth-child(even){justify-self:end}
+.msgs strong{display:block;font-size:13px}
+
+/* reveal */
+.ask{background:linear-gradient(90deg,var(--cobalt) 50%,var(--pink) 50%);padding-inline:var(--gut);display:grid}
+.ask .in{width:100%;display:grid;grid-template-columns:1fr 1fr}
+.side{padding-block:clamp(56px,7vw,104px)}
+.side:first-child{color:#fff;padding-right:clamp(20px,5vw,72px)}
+.side:last-child{padding-left:clamp(20px,5vw,72px);display:flex;flex-direction:column}
+.side h2{margin-bottom:22px}
+.side>p{max-width:46ch;margin-bottom:28px}
+.pane{background:#fff;color:var(--ink);border:2px solid var(--ink);padding:clamp(16px,2vw,26px);min-height:326px;display:flex;flex-direction:column;gap:14px;margin-top:auto}
+.side{display:flex;flex-direction:column}
+.pane dl{display:grid;grid-template-columns:7em minmax(0,1fr);row-gap:7px}
+.pane dt{font-size:15px}.pane dd{font-weight:700;overflow-wrap:anywhere}
+.pane .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.pane .state{font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
+.pane.live{outline:6px solid var(--red)}
+.log{background:var(--ink);color:#fff;padding:clamp(28px,3.5vw,48px) var(--gut)}
+.log .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px clamp(24px,5vw,80px)}
+.log ol{min-height:176px}
+.log li{display:grid;grid-template-columns:5.2em minmax(0,1fr);padding:9px 0;border-bottom:1px solid #ffffff40}
+.log li:last-child{color:var(--pink);font-weight:700}
+
+/* erase */
+.copies{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid var(--ink);margin:clamp(30px,4vw,52px) 0 24px}
+.copies li{padding:18px 16px 20px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;background:var(--pink);transition:background .3s,color .3s}
+.copies li+li{border-left:2px solid var(--ink)}
+.copies strong{font-size:clamp(18px,1.9vw,25px);line-height:1.1;letter-spacing:-.02em}
+.gone li{background:var(--ink);color:#fff}
+.under{display:flex;gap:20px 32px;align-items:center;flex-wrap:wrap}.under p{flex:1 1 380px;max-width:66ch}
+
+/* ai */
+.ai{background:var(--pale)}
+.two{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(32px,5vw,80px);align-items:start}
+.run{border:2px solid var(--ink);background:#fff}
+.run>*{padding:15px 20px}
+.run>*+*{border-top:2px solid var(--ink)}
+.run small{display:block;font-size:14px}
+.run .hold{background:var(--red)}
+.run .hold strong{font-size:25px;letter-spacing:-.02em;line-height:1.15;display:block;margin-bottom:6px}
+.facts li{padding:18px 0;border-top:2px solid var(--ink)}
+.facts li:last-child{padding-bottom:0}
+.facts p{margin-top:5px}
+
+/* code */
+.code{background:var(--ink);color:#fff}
+.code .btn{border-color:#fff}
+.snips{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,44px)}
+.snips h3{margin-bottom:6px}.snips p{margin-bottom:14px;color:#d5d9f2}
+.snips pre{border-top:2px solid var(--pink);padding:16px 0}
+.snips mark{background:var(--pink);color:var(--ink);padding:2px 0}
+.ratio{margin-top:clamp(40px,5vw,72px)}
+.ratio div{height:88px;background:var(--cobalt);display:flex}
+.ratio div i{width:{{DW_PCT}}%;background:var(--pink)}
+.ratio dl{display:flex;justify-content:space-between;gap:24px;margin-top:14px}
+.ratio dt{font-size:clamp(28px,3.6vw,48px);font-weight:750;letter-spacing:-.03em;line-height:1.05;color:var(--pink)}
+.ratio div+dl>div{all:unset;max-width:36ch}
+.ratio dl>div:last-child{text-align:right}.ratio dl>div:last-child dt{color:#fff}
+
+/* proof */
+.proof{background:var(--red)}
+.big{font-size:clamp(100px,24vw,340px);font-weight:800;font-stretch:118%;letter-spacing:-.065em;line-height:.8;margin:0 0 clamp(26px,3.4vw,48px) -.04em}
+.lab{background:#fff;border:2px solid var(--ink)}
+.lab header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:2px solid var(--ink);font-weight:700}
+.lab pre{padding:18px}
+.lab del,.lab ins{display:block;text-decoration:none;margin-inline:-18px;padding-inline:18px}
+.lab ins{display:none;background:var(--ink);color:#fff}
+.broke del{background:var(--pale);text-decoration:line-through}.broke ins{display:block}
+.lab output{display:block;border-top:2px solid var(--ink);padding:16px 18px;font-weight:700;background:var(--pink)}
+.broke output{background:var(--ink);color:#fff}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:clamp(36px,4.5vw,60px)}
+.nums dt{font-size:clamp(32px,4vw,54px);font-weight:750;letter-spacing:-.04em;line-height:1}
+.nums dd{margin-top:6px;border-top:2px solid var(--ink);padding-top:8px;font-size:16px}
+
+/* limits */
+.lims{columns:2;column-gap:clamp(28px,5vw,80px)}
+.lims div{break-inside:avoid;border-top:2px solid var(--ink);padding:14px 0 24px}
+.lims dt{font-weight:700;font-size:20px;letter-spacing:-.01em}
+.lims dd{margin-top:4px;max-width:58ch}
+
+/* start */
+.start{background:var(--pink)}
+.term{background:var(--ink);color:#fff;padding:clamp(18px,2.4vw,30px);position:relative}
+.term pre{line-height:2.1}
+.term .done{color:var(--pink)}
+.term button{min-height:44px;margin-top:14px;background:none;border:2px solid #fff;padding:0 18px;font-weight:700}
+.go a{display:flex;justify-content:space-between;gap:16px;padding:15px 0;border-top:2px solid var(--ink);font-size:19px;font-weight:650;text-decoration:none}
+.go a:hover{background:var(--white);padding-inline:12px}
+.go li:last-child a{border-bottom:2px solid var(--ink)}
+footer{background:var(--cobalt);color:#fff;padding:clamp(40px,5vw,72px) var(--gut)}
+footer .in{display:grid;grid-template-columns:1fr 1.3fr;gap:28px clamp(24px,5vw,80px)}
+footer .word{font-size:clamp(72px,10vw,140px);font-weight:800;font-stretch:118%;letter-spacing:-.07em;line-height:.8;margin-left:-.04em}
+footer p+p{margin-top:12px}
+
+/* real screens: a stage in the viewer's colour, the product's own stylesheet inside a shadow root */
+.stage{background:var(--pink);padding:clamp(18px,2.6vw,36px) var(--gut) clamp(28px,4vw,56px);transition:background .25s}
+.stage.staff{background:var(--cobalt);color:#fff}
+.tabs{display:grid;grid-template-columns:4fr 3fr;gap:clamp(12px,2vw,28px)}
+.tabs p{font-weight:700;font-size:15px;margin-bottom:8px}
+.tabs [role=tablist]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2px solid var(--ink)}
+.tabs button{min-height:48px;padding:4px 8px;border:0;border-left:2px solid var(--ink);font-weight:650;font-size:16px;line-height:1.15;color:var(--ink);background:var(--pink)}
+.tabs button:first-child{border-left:0}
+.tabs button:hover{background:var(--pale)}
+.tabs>div+div button{background:var(--cobalt);color:#fff}.tabs>div+div button:hover{background:#3450e0}
+.tabs button[aria-selected=true]{background:var(--ink)!important;color:#fff}
+.scr{height:740px;border:2px solid var(--ink);background:#F4F4F6;overflow:hidden;display:block}
+.cap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px clamp(24px,4vw,64px);align-items:center;min-height:84px;margin-bottom:18px}
+.cap p{font-size:clamp(17px,1.45vw,20px);line-height:1.4;max-width:68ch}
+.cap .sw{margin:0;color:var(--ink)}.cap .sw[hidden]{display:none}
+
+/* replay */
+.eyes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:2px solid var(--ink);background:#fff;color:var(--ink)}
+.eyes button{border:0;border-left:2px solid var(--ink);background:none;text-align:left;padding:14px 16px;font-weight:700;font-size:18px;line-height:1.2;letter-spacing:-.01em}
+.eyes button:first-child{border:0}.eyes button:hover{background:var(--pale)}
+.eyes span{display:block;font-weight:400;font-size:14px;letter-spacing:0;margin-top:3px}
+.eyes button[aria-pressed=true]{background:var(--ink);color:#fff}
+#rp{height:auto;min-height:800px;border-top:0}
+.after{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center;margin-top:18px}
+.after p{font-weight:700;margin-right:4px}
+.after .sw{margin:0;color:var(--ink);grid-template-columns:repeat(3,auto)}.after .sw button{padding:0 18px}
+.after .btn{margin-left:auto}
+.stage.staff .btn.q{color:#fff;border-color:#fff}
+.disk{background:var(--ink);color:#fff;padding:clamp(28px,3.5vw,48px) var(--gut)}
+.disk .in{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px clamp(24px,5vw,80px)}
+.disk pre{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d5d9f2}.disk mark{background:var(--pink);color:var(--ink);padding:2px 0}
+.disk p{margin-top:8px;max-width:60ch}
+.disk ol{margin-top:12px;min-height:126px}.disk li{padding:9px 0;border-bottom:1px solid #ffffff40}.disk li:last-child{color:var(--pink);font-weight:700}
+
+/* data map */
+.map{background:var(--cobalt);color:#fff}
+.map .head{margin-bottom:clamp(28px,3.5vw,48px)}
+.cells{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:clamp(4px,.6vw,8px)}
+.cells>*{aspect-ratio:1;border:1.5px solid #ffffff59;padding:0}
+.cells button{background:var(--pink);border-color:var(--pink)}
+.cells button:hover{background:#fff;border-color:#fff}
+.cells [aria-pressed=true]{background:#fff;border-color:#fff;box-shadow:0 0 0 4px var(--red)}
+.tab{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;min-height:52px;margin-top:clamp(22px,2.6vw,36px)}
+.tab h3{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.025em}
+.tab ul{display:flex;flex-wrap:wrap;gap:8px}
+.tab li{background:var(--pink);color:var(--ink);padding:8px 14px;font-weight:650}
+
+@media(max-width:900px){
+  .tabs,.disk .in{grid-template-columns:minmax(0,1fr)}.cap{grid-template-columns:minmax(0,1fr)}
+  .eyes{grid-template-columns:1fr 1fr}.eyes button:nth-child(3){border-left:0}.eyes button:nth-child(n+3){border-top:2px solid var(--ink)}
+}
+@media(max-width:640px){
+  .tabs [role=tablist]{grid-auto-flow:row;grid-template-columns:1fr 1fr}.tabs button{border-left:0;outline:1px solid var(--ink);outline-offset:0;font-size:15px}
+  .tabs>div+div [role=tablist]{grid-template-columns:repeat(3,1fr)}
+  .cells{grid-template-columns:repeat(10,minmax(0,1fr))}.tab{min-height:150px;align-content:start}
+  .scr{height:590px}#rp{min-height:0}.eyes button{padding:11px 12px;font-size:16px}.eyes span{font-size:13px}
+  .after .sw{width:100%;grid-template-columns:repeat(3,1fr)}.after .sw button{padding:0 6px}.after .btn{margin-left:0;width:100%}
+}
+@media(max-width:900px){
+  nav .in{gap:20px}nav a.x{display:none}
+  .say .in,.head,.two,.snips,.log .in,footer .in{grid-template-columns:minmax(0,1fr)}
+  .shelf{grid-template-columns:minmax(0,1fr)}
+  .show{position:static;margin:0 0 12px}.show>p{min-height:0}.win{min-height:0}
+  .ids{grid-template-columns:repeat(4,minmax(0,1fr))}.id:nth-child(5){display:none}.cut span{bottom:calc(140px + 5vw)}
+  .snips{gap:40px}
+}
+@media(max-width:640px){
+  body{font-size:16px}
+  .ids{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-inline:12px}.id:nth-child(n+3){display:none}
+  .id div:last-child{padding:9px 8px 10px;font-size:13px}.id strong{font-size:18px}
+  .cut span{width:52px;height:52px;bottom:calc(150px + 14vw)}
+  .who{font-size:15px;line-height:1.2}.who span{max-width:8.5em}
+  .ask{background:none;padding:0}.ask .in{grid-template-columns:minmax(0,1fr)}
+  .side,.side:first-child,.side:last-child{padding:52px var(--gut)}.side:first-child{background:var(--cobalt)}.side:last-child{background:var(--pink)}
+  .pane{min-height:0}
+  .copies{grid-template-columns:minmax(0,1fr)}.copies li{min-height:0;flex-direction:row;align-items:center;gap:12px;padding:13px 14px}.copies li+li{border-left:0;border-top:2px solid var(--ink)}.copies strong{text-align:right}
+  .nums{grid-template-columns:repeat(2,minmax(0,1fr))}.lims{columns:1}
+  .board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>div:nth-child(3){display:none}
+  .win table{font-size:14px}.win td,.win th{padding-inline:5px}
+  .ratio div{height:60px}.ratio dl{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Sections"><div class="in">
+  <a class="logo" href="#top"><svg viewBox="0 0 38 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#ffb3cf"/><circle cx="25" cy="13" r="13" fill="#1433d6"/><path d="M19 1.5a13 13 0 0 1 0 23a13 13 0 0 1 0-23" fill="#0c1033"/></svg>samen</a>
+  <a class="x" href="#software">Screens</a><a class="x" href="#parts">What’s built</a><a class="x" href="#reveal">Privacy</a><a class="x" href="#replay">Replay</a><a class="x" href="#ai">AI</a><a class="x" href="#proof">Proof</a><a class="x" href="#limits">Limits</a>
+  <a href="#start">Get started</a><a href="https://github.com/ckluis/samen">GitHub</a>
+</div></nav>
+
+<main id="main">
+<header class="hero" id="top">
+  <div class="lay cust" id="lay">
+    <div class="say"><div class="in">
+      <h1>Start your B2B SaaS in year two.</h1>
+      <div><p>Samen is an open-source Elixir base with sign-up, billing, a CRM, a support desk and an admin console already built and tested. Your customers see their data. Your own staff see ••••, until the customer says yes.</p>
+      <div class="acts"><a class="btn" href="#start">Generate an app</a><a class="btn q" href="#software">See the software</a></div></div>
+    </div></div>
+    <div><p class="who"><span class="cl">What your customer sees</span></p><div class="ids" id="ids"></div></div>
+  </div>
+  <input class="drag" id="drag" type="range" min="0" max="100" value="56" step="0.5" aria-label="Drag to compare what your customer sees with what your staff see">
+  <div class="cut" aria-hidden="true"><span><svg viewBox="0 0 30 16" fill="none" stroke="#0c1033" stroke-width="3"><path d="M9 2L3 8l6 6M21 2l6 6-6 6"/></svg></span></div>
+</header>
+
+<section id="software"><div class="band" style="padding-bottom:clamp(28px,3.5vw,48px)"><div class="in"><div class="head" style="margin:0">
+    <h2>This is the software.</h2>
+    <p class="lead">Seven of its screens, drawn here with the product’s own stylesheet and made-up data. The driver roster belongs to the freight app. The other six come with the framework.</p>
+  </div></div></div>
+  <div class="stage" id="stage"><div class="in">
+    <div class="tabs" id="tabs">
+      <div><p id="tl1">Screens your customers use</p><div role="tablist" aria-labelledby="tl1"></div></div>
+      <div><p id="tl2">Screens your staff use</p><div role="tablist" aria-labelledby="tl2"></div></div>
+    </div>
+    <div style="height:18px"></div>
+    <div class="cap"><p id="cap" aria-live="polite"></p><div class="sw" id="ssw" role="group" aria-label="Who is looking at this screen"><button data-v="" aria-pressed="true">Your customer</button><button data-v="1" aria-pressed="false">Your staff</button></div></div>
+    <div class="scr" id="scr" role="tabpanel"></div>
+  </div></div>
+</section>
+
+<section class="band" id="parts"><div class="in">
+  <div class="head">
+    <h2>The first year is already built.</h2>
+    <p class="lead">None of this is why a customer picks you, and all of it has to work before anyone can pay you. Pick a part, then switch who is looking.</p>
+  </div>
+  <div class="shelf"><div id="list"></div>
+    <div class="show" id="show" aria-live="polite">
+      <div class="sw" role="group" aria-label="Who is looking"><button id="as-c" aria-pressed="true">Your customer</button><button id="as-s" aria-pressed="false">Your staff</button></div>
+      <div class="win" id="win"></div><p id="desc"></p><div class="line" id="line"></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="reveal">
+  <div class="ask"><div class="in">
+    <div class="side">
+      <h2>Your support person asks.</h2>
+      <p>Support opens the customer’s own screens, read-only, with personal fields masked. To see a real value they name a ticket and wait.</p>
+      <div class="pane" id="pa"></div>
+    </div>
+    <div class="side">
+      <h2>Your customer decides.</h2>
+      <p>Their admin sees who is asking, about which record and why. The value itself is never shown on the request. Try both roles.</p>
+      <div class="pane" id="pb"></div>
+    </div>
+  </div></div>
+  <div class="log"><div class="in">
+    <div><h3>The customer’s audit log</h3><p class="note" style="margin-top:8px;max-width:44ch">Entries are hash-chained, and the database refuses edits and deletes. It records sessions, requests, decisions and expiries, not each read inside an open window.</p></div>
+    <ol id="log" aria-live="polite"></ol>
+  </div></div>
+</section>
+
+<section id="replay"><div class="band" style="padding-bottom:clamp(28px,3.5vw,48px)"><div class="in"><div class="head" style="margin:0">
+    <h2>Session replay that respects permissions.</h2>
+    <p class="lead">Rosa says her contact list “went weird”. Support plays back what she did, step by step, and every name on it is decided by who is watching right now. Press play, then change who is watching.</p>
+  </div></div></div>
+  <div class="stage staff" id="rstage"><div class="in">
+    <div class="eyes" id="eyes" role="group" aria-label="Who is watching the replay">
+      <button data-w="staff">Your staff<span>Support session open, ticket 7781</span></button>
+      <button data-w="grant">Your staff, with a yes<span>The customer approved Ada only</span></button>
+      <button data-w="admin">The customer’s admin<span>Their own team, in full</span></button>
+      <button data-w="member">Another team member<span>Not an owner or admin</span></button>
+    </div>
+    <div class="scr" id="rp"></div>
+    <div class="after"><p>Since the recording, Ada has</p><div class="sw" id="fate" role="group" aria-label="What happened to Ada since the recording"><button data-f="same">not changed</button><button data-f="new">changed name</button><button data-f="gone">been erased</button></div><button class="btn" id="cutoff">End the support session</button></div>
+  </div></div>
+  <div class="disk"><div class="in">
+    <div><h3>What the recording holds for Ada’s name</h3>
+<pre>{"$ref": {"resource": "Driftwood.Crm.Person",
+          "pk": "5e1c7a…", "attribute": <mark>"full_name"</mark>}}</pre>
+      <p>That is a pointer, not a name, and it is the same for all four viewers. The value is looked up as each frame is drawn, with that viewer’s permissions. What Rosa typed is kept only as a type and a length.</p>
+      <p>Recording is off until you turn it on for a customer, and replays are deleted after 14 days by default.</p></div>
+    <div><h3>The customer’s audit log</h3><p class="note">Opening a replay writes one entry. If the entry can’t be written, the replay doesn’t open.</p><ol id="rlog"></ol></div>
+  </div></div>
+</section>
+
+<section class="band" id="erase"><div class="in">
+  <div class="head">
+    <h2>“Delete my data” destroys one key.</h2>
+    <p class="lead">Every person’s declared fields are encrypted under a key of their own, kept outside the database. Every copy holds only the encrypted value, so without the key none of them can be read, including the ones nobody remembered.</p>
+  </div>
+  <ul class="copies" id="copies"></ul>
+  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>One exception: backups of the key folder still hold the key until the retention period you set has passed. A separate check then looks for anything readable that was left behind.</p></div>
+</div></section>
+
+<section class="band map" id="map"><div class="in">
+  <div class="head">
+    <h2>It knows where the personal data is.</h2>
+    <p class="lead">Each square is a table in the freight app. The {{DM_PII_TABLES}} pink ones hold personal or secret fields, and Samen keeps that list itself, from the code. Pick a pink one.</p>
+  </div>
+  <div class="cells" id="cells"></div><div class="tab" id="tab" aria-live="polite"></div>
+</div></section>
+
+<section class="band ai" id="ai"><div class="in">
+  <div class="head">
+    <h2>Your AI gets the same rules as your staff.</h2>
+    <p class="lead">An agent built on Samen reads masked records and holds no permission to write. When it wants a change, it asks a person.</p>
+  </div>
+  <div class="two">
+    <div class="run" aria-label="Example agent run">
+      <p><small>Rosa, dispatcher</small>Why is load BR-4471 late, and who should own it?</p>
+      <p><small>The agent looks up the load</small><code>search_records "BR-4471"</code></p>
+      <p><small>It reads the support contact</small>Name •••• and email ••••</p>
+      <div class="hold"><strong>Waiting for a person</strong>The agent proposes <code>assign_record_owner</code>. Nothing has changed yet. If someone approves, it runs once, with that person’s permissions.</div>
+    </div>
+    <ul class="facts">
+      <li><h3>Every run has a budget</h3><p>Eight turns and twelve tool calls by default, and a proposal nobody answers expires.</p></li>
+      <li><h3>Your coding agent gets instructions</h3><p>Each generated app ships an <code>AGENTS.md</code>: the check to run after every change, what each failure means, and what never to weaken.</p></li>
+      <li><h3>Every table says what it means</h3><p>Descriptions live in the code, and a check fails a table or field without one. Agents read them instead of guessing at column names.</p></li>
+      <li><h3>An API key can ask what it may do</h3><p><code>/api/help</code> lists the actions and fields that key can use, answered from the policies that will judge the request.</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band code" id="code"><div class="in">
+  <div class="head">
+    <h2>You write the part that’s yours.</h2>
+    <p class="lead">This is real code from Driftwood, a freight brokerage app built on Samen to test it. What it adds on top is mostly freight: loads, carriers, drivers and dispatch.</p>
+  </div>
+  <div class="snips">
+    <div><h3>Three product areas, three lines</h3><p>Each line mounts a full set of screens. The tables come from a short module of your own, plus its migrations.</p>
+<pre><mark>samen_module_routes(:crm, Driftwood.Crm,</mark>
+  repo: Driftwood.Repo, labels: @current_org_labels)
+<mark>samen_module_routes(:billing, Driftwood.Billing,</mark>
+  repo: Driftwood.Repo, labels: @current_org_labels)
+<mark>samen_module_routes(:support, Driftwood.Support,</mark>
+  repo: Driftwood.Repo, labels: @current_org_labels)</pre></div>
+    <div><h3>Privacy is a declaration</h3><p>A driver’s licence number: encrypted, masked for staff, revealable only with approval, and erased with the driver.</p>
+<pre>defmodule Driftwood.Freight.Driver do
+  # …
+  pii do
+    vault(:pii_cdl)
+    <mark>pii_attribute(:cdl_number, :string, vault: :pii_cdl)</mark>
+    reveal(:reveal_driver)
+  end
+end</pre></div>
+  </div>
+  <div class="ratio">
+    <div role="img" aria-label="Driftwood is about {{DW_PCT_ROUND}} percent of the combined code"><i></i></div>
+    <dl><div><dt>{{DW_LOC}}</dt><dd>lines of code in the freight app</dd></div><div><dt>{{FW_LOC}}</dt><dd>lines of framework it didn’t have to write</dd></div></dl>
+  </div>
+</div></section>
+
+<section class="band proof" id="proof"><div class="in">
+  <p class="big" aria-label="{{SABOTAGES}}">{{SABOTAGES}}</p>
+  <div class="two">
+    <div><h2>ways we break it on purpose.</h2>
+      <p class="lead" style="margin-top:22px">Each one is a small patch that removes a guarantee. The named test has to fail, then the code is restored byte for byte. Pull requests replay the ones a change touches, and the full set runs nightly. A test that can’t fail doesn’t count.</p></div>
+    <div class="lab" id="lab">
+      <header><span>Rule: you can’t approve your own request</span><button class="btn" id="brk" aria-pressed="false">Break it</button></header>
+<pre><del>if granted_by == req.requestor_id do</del><ins>if granted_by == req.requestor_id and false do</ins>  write_audit(r, %{
+    event: "denied",
+    …</pre>
+      <output id="out"></output>
+      <p class="note" style="padding:14px 18px;border-top:2px solid">Patch 187, shown in part. The database would still block the write; the test proves the app’s own check matters too.</p>
+    </div>
+  </div>
+  <dl class="nums">
+    <div><dt>{{TEST_FILES}}</dt><dd>test files</dd></div>
+    <div><dt>{{VERIFIERS}}</dt><dd>verifiers, for rules a test can’t express</dd></div>
+    <div><dt>{{MUT_CORPUS_MUTANTS}}</dt><dd>small automatic code changes for the tests to catch, across {{MUT_CORPUS_TARGETS}} targets</dd></div>
+    <div><dt>{{ADRS}}</dt><dd>decision records, with the options that were rejected</dd></div>
+  </dl>
+</div></section>
+
+<section class="band" id="limits"><div class="in">
+  <div class="head"><h2>What it doesn’t do yet.</h2><p class="lead">Read this before you commit to it.</p></div>
+  <dl class="lims">
+    <div><dt>No production customers</dt><dd>Driftwood (freight) and Pawchart (vet clinics) exist to test the base. Neither is a product. There are no certifications.</dd></div>
+    <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
+    <div><dt>Keys live in a protected folder</dt><dd>That is the working production store. The AWS KMS version is only a skeleton.</dd></div>
+    <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
+    <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. The approval page is in the framework; the request button exists only in the freight app so far.</dd></div>
+    <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
+    <div><dt>Payments aren’t connected</dt><dd>Stripe ships as a separate package, tested against fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
+    <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
+    <div><dt>Erasure has no screen</dt><dd>Exporting and erasing a person are function calls.</dd></div>
+    <div><dt>It’s a repository, not a package</dt><dd>Your app is generated inside a fork and depends on the framework by path. It isn’t on Hex. Upgrades are a written guide, with a prompt for your coding agent.</dd></div>
+  </dl>
+</div></section>
+
+<section class="band start" id="start"><div class="in">
+  <div class="head"><h2>Generate an app and check it yourself.</h2><p class="lead">You need Elixir 1.20.4, OTP 29.1.1 and a local PostgreSQL with pgvector. No API keys and no accounts.</p></div>
+  <div class="two">
+    <div class="term"><pre id="cmd">git clone https://github.com/ckluis/samen
+cd samen/samen_core
+mix deps.get
+mix samen.gen.app --module Harbor \
+  --prefix hb --abbrev hrb
+cd ../harbor
+MIX_ENV=test bash ci.sh</pre><p class="done">Then all {{GEN_GATE_STEPS}} checks pass, before you change a line.</p><button id="copy">Copy commands</button></div>
+    <ul class="go">
+      <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/getting-started.md"><span>From zero to a first feature</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/tree/main/docs/adr"><span>The decisions and what they rejected</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/tree/main/scripts/sabotages"><span>All {{SABOTAGES}} sabotage patches</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/generators.md"><span>What the generators write</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/blob/main/SECURITY.md"><span>Report a security problem</span><span aria-hidden="true">↗</span></a></li>
+    </ul>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <div class="word" aria-hidden="true">samen</div>
+  <div><p><em>Samen</em> is Dutch for “together”. MIT licensed, built with Elixir, Ash, Phoenix LiveView and Postgres.</p>
+  <p class="note">All people and companies shown are fictional, and the screens are drawn for this page. Counts are read from the repository when the page is built. Session replay is inspired by <a href="https://github.com/elixir-vibe/phoenix_replay">phoenix_replay</a> by Danila Poyarkov (MIT).</p></div>
+</div></footer>
+
+<template id="kit">{{SCREENS_CSS}}</template>
+<script>
+{
+const $=i=>document.getElementById(i), P=v=>`<span class="p"><b>${v}</b><i>••••</i></span>`;
+
+/* hero: draw the cards once, then clone the whole layer as the staff view */
+const hair={
+  cap:c=>`<path d="M60 74C58 26 142 26 140 74L170 80C168 88 100 82 60 84Z" fill="${c}"/>`,
+  short:c=>`<path d="M61 86C50 24 150 20 139 86C134 64 120 58 98 60S68 66 61 86Z" fill="${c}"/>`,
+  bun:c=>`<circle cx="100" cy="24" r="19" fill="${c}"/><path d="M61 86C52 28 148 28 139 86C130 62 112 54 100 54S70 62 61 86Z" fill="${c}"/>`,
+  long:c=>`<path d="M61 92C50 24 150 24 139 92C136 66 118 62 92 52C86 68 70 72 61 92Z" fill="${c}"/>`,
+  beard:c=>`<path d="M64 88C64 148 136 148 136 88C130 106 116 102 100 102S70 106 64 88Z" fill="${c}"/><path d="M62 78C58 30 142 30 138 78C130 56 116 52 100 52S70 56 62 78Z" fill="${c}"/>`};
+const back={long:c=>`<path d="M48 160C44 20 156 20 152 160Z" fill="${c}"/>`};
+const ppl=[
+ ["Marcus Vale","D4471-8820","555-0142","OK","#ff4a1c","#8a4b2c","#5f301b","cap","#0c1033","#fff"],
+ ["Dana Whitfield","D5120-3364","555-0177","OK","#ffd9e6","#f0b692","#d18f69","long","#7a2a12","#1433d6"],
+ ["Theo Brannigan","D3388-1907","555-0108","Blocked","#1433d6","#f3c3a2","#d79a77","beard","#b8431d","#ffb3cf"],
+ ["Noor Castellane","D7702-4415","555-0163","OK","#ff8fb6","#c98458","#a1623c","bun","#0c1033","#ff4a1c"],
+ ["Emil Okafor","D2096-7751","555-0119","OK","#b9c6ff","#5d3521","#3f2214","short","#14100f","#ff4a1c"]];
+$("ids").innerHTML=ppl.map(([n,c,t,s,bg,sk,sh,h,hc,sr],i)=>`<div class="id"><div class="face"><svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="${bg}"/>${back[h]?back[h](hc):""}
+<path d="M4 200C4 156 56 144 100 144S196 156 196 200Z" fill="${sr}"/><path d="M100 144C144 144 196 156 196 200H128C140 176 130 158 118 146Z" fill="#0c1033" opacity=".18"/>
+<path d="M80 108H120V146C112 162 88 162 80 146Z" fill="${sh}"/><ellipse cx="100" cy="86" rx="39" ry="46" fill="${sk}"/><path d="M106 41C148 46 150 124 104 132C122 110 122 66 106 41Z" fill="${sh}" opacity=".6"/>${hair[h](hc)}
+<g fill="#0c1033"><circle cx="85" cy="88" r="4"/><circle cx="114" cy="88" r="4"/></g><path d="M88 ${h=="beard"?116:112}q11 8 22 0" stroke="${h=="beard"?"#fff":"#0c1033"}" stroke-width="4" fill="none" stroke-linecap="round"/></svg><svg class="m" viewBox="0 0 200 200"><rect width="200" height="200" fill="#b9c6ff"/><g fill="#1433d6"><circle cx="37" cy="100" r="17"/><circle cx="79" cy="100" r="17"/><circle cx="121" cy="100" r="17"/><circle cx="163" cy="100" r="17"/></g></svg></div>
+<div><strong>${P(n)}</strong><span>CDL ${P(c)}</span><span class="ph">Phone ${P(t)}</span><span class="${s=="OK"?"ok":"no"}">${s=="OK"?"FMCSA OK":"FMCSA blocked"}</span></div></div>`).join("");
+const lay=$("lay"), st=lay.cloneNode(true);
+st.className="lay staff"; st.removeAttribute("id"); st.querySelectorAll("[id]").forEach(e=>e.removeAttribute("id"));
+st.setAttribute("aria-hidden","true"); st.inert=true; st.querySelector(".cl").textContent="What your own staff see"; lay.after(st);
+const hero=$("top"), drag=$("drag"); let auto=0;
+const cut=v=>hero.style.setProperty("--v",v/100);
+drag.addEventListener("input",()=>{cancelAnimationFrame(auto);cut(drag.value)});
+if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!document.hidden){
+  const t0=performance.now(), go=t=>{const k=Math.min(1,Math.max(0,(t-t0-250)/1300)), e=1-(1-k)**4; const v=94-38*e; cut(v); drag.value=v; if(k<1)auto=requestAnimationFrame(go)};
+  auto=requestAnimationFrame(go);
+}
+
+/* parts */
+const T=(h,r)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+const mail=n=>P(n+"@brl.example");
+const groups=[
+["In the app from the start","There when the generator finishes.",[
+ ["Sign-up and two-factor","Sessions",T(["Person","Device","Last seen"],[[P("Rosa Medina"),"Mac, Roanoke","Now"],[P("Priya Raman"),"iPhone","12 min ago"],[P("Dana Whitfield"),"Windows","Yesterday"]]),"Passwords, email confirmation, reset, two-factor codes and single sign-on that still asks for the second factor.","samen_auth_routes(…)"],
+ ["Roles and invitations","Members",T(["Person","Email","Role"],[[P("Rosa Medina"),mail("rosa"),"Owner"],[P("Priya Raman"),mail("priya"),"Admin"],["Invited",mail("sam"),"Member"]]),"Owner, admin, member and viewer. You can only invite someone to a role you could hold, and a demotion takes effect on the next click.","samen_onboarding_routes(…)"],
+ ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. You connect the provider.","mix samen.gen.app"],
+ ["Notifications","Preferences",T(["Event","In the app","Email"],[["Support deadline missed","On","On"],["Invoice paid","On","Off"],["Marketing send blocked","Off","Off"]]),"An inbox and per-event settings. An event someone switches off is never stored.","samen_notifications_routes(…)"],
+ ["Feature flags","Flags",T(["Flag","Rollout","State"],[["ai_reply_drafts","25%","On"],["new_dispatch_board","100%","On"],["bulk_import","0%","Stopped"]]),"Roll out to a share of customers. Raising the percentage only adds customers, and never moves one who already has it.","samen_operator_routes(…)"],
+ ["Audit trail","Security",T(["Event","By","Reason"],[["Session opened","op_5c1e","Ticket 7781"],["Reveal approved","Customer admin","Ticket 7781"],["Reveal expired","System","15 minutes"]]),"Customers read their own log on their Security page, without asking you for it.","samen_settings_routes(…)"],
+ ["Admin console for your staff","Accounts",T(["Account","Health","Monthly"],[["Blue Ridge Logistics","Watch","$190"],["Laurel Fork Freight","Healthy","$640"],["Cedar Hollow Vets","Healthy","$49"]]),"Accounts with a health score that explains itself, revenue, your own help desk, email problems and failed webhooks.","samen_operator_routes(…)"],
+ ["Public JSON API","GET /api/v1/drivers",T(["Field","Value"],[["full_name",P("Marcus Vale")],["cdl_number",P("D4471-8820")],["cdl_state","IL"]]),"Fields are hidden unless you list them, and a committed contract fails the build when one disappears. Staff keys get personal fields masked or left out.","/api/v1"]]],
+["One flag on the generator","Add <code>--modules files,search,csv,settings</code>.",[
+ ["Files","Files",T(["File","Size","State"],[[P("rate-con-BR-4471.pdf"),"212 KB","Quarantined"],[P("yard-photo.jpg"),"1.4 MB","Ready"],[P("reefer-log.csv"),"38 KB","Ready"]]),"Uploads wait in quarantine until the scanner you connect clears them. Staff can’t see the file name or open the file.","samen_files_routes(:files, …)"],
+ ["Search","Results for “reefer”",T(["Type","Result"],[["Ticket","Reefer alarm on load BR-4471"],["Deal","Shenandoah Cold, reefer capacity"],["Article","Reefer alarms: the first 15 minutes"]]),"One search box across every record, limited to the customer’s own organization. Personal fields are never put in the index.","samen_search_routes(:search, …)"],
+ ["CSV import and export","contacts.csv",T(["full_name","email","job_title"],[[P("Lena Hartmann"),P("lena@shenandoah.example"),"Head of transport"],[P("Priya Raman"),mail("priya"),"Dispatcher"]]),"The file holds what the person exporting it is allowed to see. Each export is logged before it is sent.","samen_csv_routes(:csv, …)"],
+ ["Settings and API keys","API keys",T(["Key","May","Made by"],[["9f3c2a71…","Read, write all","Admin"],["4be0d18c…","Read CRM","Member"]]),"A key is shown once and stored only as a digest. It can never do more than the person who made it.","samen_settings_routes(:settings, …)"]]],
+["A short module each","You add a module, its migrations and one router line.",[
+ ["CRM","Pipeline",`<div class="board">${[["Qualified",["Shenandoah Cold","$64,000"],["Tidewater Paper","$27,900"]],["Proposal",["Blue Ash Foods","$96,000"],["Piedmont Glass","$31,000"]],["Won",["Harlan Ridge","$22,000"],["Overmountain Co-op","$17,000"]]].map(([s,...d],i)=>`<div><b>${s}</b>${d.map(([a,b],j)=>`<div>${a}<br>${P([["Lena Hartmann","Owen Reyes"],["Ada Whitfield","Kofi Mensah"],["Ida Holt","June Park"]][i][j])}<em>${b}</em></div>`).join("")}</div>`).join("")}</div>`,"Companies, contacts, deals, email sequences and a dashboard. A contact’s name, email and phone are encrypted from the first row.","samen_module_routes(:crm, …)"],
+ ["Support desk","Tickets",T(["Subject","From","Left"],[["Reefer alarm on BR-4471",P("Ada Whitfield"),"38 min"],["Wrong rate on invoice",P("Lena Hartmann"),"3 h"],["Add a second yard",P("Owen Reyes"),"1 day"]]),"Tickets with response deadlines, a knowledge base, a public help center and a survey when a ticket closes.","samen_module_routes(:support, …)"],
+ ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Suppressed, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe outlives even the person’s erasure.","samen_module_routes(:marketing, …)"],
+ ["Tasks and timeline","This week",T(["Task","Kind","Due"],[["Q1 reefer contracts","Project","In 3 days"],["Call about Tidewater","Call","Today"],["Yard audit, Roanoke","Task","Overdue"]]),"Tasks, calls, meetings and milestones are one kind of record, in a list or on a timeline.","samen_module_routes(:work, …)"],
+ ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …)"],
+ ["Automations","Escalate urgent tickets",T(["Step","Setting"],[["When","A ticket is updated"],["If","Priority is urgent and the deadline has passed"],["Then","Notify the owner, open an escalation"]]),"Your customers build their own workflows. A condition can’t test a personal field, so a workflow can’t be used to look one up.","samen_automation_routes(:automation, …)"]]]];
+const flat=groups.flatMap(g=>g[2]); let k=0;
+$("list").innerHTML=groups.map(([h,s,a])=>`<section><h3>${h}</h3><p>${s}</p><ul>${a.map(x=>`<li><button id="part-${k}" data-k="${k++}" aria-expanded="false" aria-controls="show">${x[0]}</button></li>`).join("")}</ul></section>`).join("");
+const show=$("show"), shelf=document.querySelector(".shelf"), slim=matchMedia("(max-width:900px)"); let cur=8+4;
+const place=()=>slim.matches?$("part-"+cur).after(show):shelf.append(show);
+const pick=n=>{cur=n;const x=flat[n];document.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-expanded",b.dataset.k==n));
+  $("win").innerHTML=`<header>${x[1]}<span>Blue Ridge Logistics</span></header>${x[2]}`;$("desc").textContent=x[3];$("line").textContent=x[4];place()};
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;const y=b.getBoundingClientRect().top;pick(+b.dataset.k);if(slim.matches)scrollBy({top:b.getBoundingClientRect().top-y,behavior:"instant"})});
+slim.addEventListener("change",place);
+const as=s=>{show.classList.toggle("staff",s);$("as-s").setAttribute("aria-pressed",s);$("as-c").setAttribute("aria-pressed",!s)};
+$("as-s").onclick=()=>as(true);$("as-c").onclick=()=>as(false);pick(cur);
+
+/* reveal: a small state machine the visitor plays from both sides */
+let s="asked", left=900, tick, clock=868, log=[["14:26","Support session opened, ticket 7781"],["14:28","Reveal requested for driver 0f00…cc"]];
+const hm=()=>`${clock/60|0}:${String(clock%60).padStart(2,"0")}`, add=(m,t)=>{clock+=m;log.push([hm(),t]);log=log.slice(-4)};
+const btn=(a,t,q)=>`<button class="btn ${q||""}" data-a="${a}">${t}</button>`, mmss=()=>`${left/60|0}:${String(left%60).padStart(2,"0")}`;
+const draw=()=>{const o=s=="open", say={idle:"Masked",asked:"Waiting for the customer",open:"Open",over:"The window closed itself",no:"The customer said no"}[s];
+  $("pa").className="pane"+(o?" live":"");$("pb").className="pane"+(s=="asked"?" live":"");
+  $("pa").innerHTML=`<p class="state">${say}${o?`, <span id="left">${mmss()}</span> left`:""}</p><dl><dt>Driver</dt><dd>${o?"Theo Brannigan":"••••"}</dd><dt>CDL number</dt><dd>${o?"D3388-1907":"••••"}</dd><dt>Phone</dt><dd>${o?"555-0108":"••••"}</dd><dt>State</dt><dd>OH</dd><dt>FMCSA</dt><dd>Blocked, medical card expired</dd></dl><div class="btns">${o?btn("end","Skip the 15 minutes"):s=="asked"?`<button class="btn" disabled>Request sent</button>`:btn("ask",s=="idle"?"Request reveal":"Ask again")}</div>`;
+  $("pb").innerHTML=s=="asked"?`<p class="state">Someone is asking to see a person’s details</p><dl><dt>Who</dt><dd>op_5c1e, support</dd><dt>Record</dt><dd>Driver 0f00…cc</dd><dt>Why</dt><dd>Ticket 7781, dispatch dispute</dd><dt>For</dt><dd>15 minutes</dd></dl><div class="btns">${btn("yes","Approve")}${btn("deny","Deny","q")}</div>`
+   :`<p class="state">${o?"You approved this one person":s=="over"?"Access has ended":"No requests waiting"}</p><p>${o?"Every protected field on this driver’s record is open to support. Everyone else on the list is still masked.":s=="over"?"There is no renew button. Another look needs a new request and a new yes.":"Support still sees the masked record. They can ask again with a reason."}</p><p class="note" style="margin-top:auto">The person who asks can never approve. The app refuses it, and so does the database.</p>`;
+  $("log").innerHTML=log.map(([t,x])=>`<li><span>${t}</span><span>${x}</span></li>`).join("")};
+const act={ask(){s="asked";add(2,"Reveal requested for driver 0f00…cc")},
+  yes(){s="open";left=900;add(4,"Reveal approved by the customer’s admin");clearInterval(tick);tick=setInterval(()=>{if(--left<=0){act.end();draw()}else if($("left"))$("left").textContent=mmss()},1000)},
+  deny(){s="no";add(3,"Reveal denied by the customer’s admin")},
+  end(){clearInterval(tick);s="over";add(15,"Reveal window expired")}};
+$("reveal").addEventListener("click",e=>{const a=e.target.dataset?.a;if(a){act[a]();draw()}});draw();
+
+/* erase */
+let gone=false; const copies=()=>{$("copies").className="copies"+(gone?" gone":"");$("copies").innerHTML=["Live database","Read replica","Database backup","Audit log","Session replay"].map(x=>`<li><span>${x}</span><strong>${gone?"[erased]":"Ada Whitfield"}</strong></li>`).join("");$("kill").textContent=gone?"Start over":"Destroy Ada’s key"};
+$("kill").onclick=()=>{gone=!gone;copies()};copies();
+
+/* sabotage */
+const lab=on=>{$("lab").classList.toggle("broke",on);$("brk").setAttribute("aria-pressed",on);$("brk").textContent=on?"Restore it":"Break it";$("out").textContent=on?"✗ Test failed, as it must: “a self-approval is refused with :self_approval”":"✓ Test passes: “a self-approval is refused with :self_approval”"};
+$("brk").onclick=()=>lab(!$("lab").classList.contains("broke"));lab(false);
+
+$("copy").onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($("cmd").textContent)}catch{ok=false;getSelection().selectAllChildren($("cmd"))}$("copy").textContent=ok?"Copied":"Selected, press copy";setTimeout(()=>$("copy").textContent="Copy commands",2000)};
+{{SCREENS_JS}}}
+</script>
+</body>
+</html>

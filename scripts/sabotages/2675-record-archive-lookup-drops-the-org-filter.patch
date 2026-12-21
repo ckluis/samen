@@ -1,0 +1,19 @@
+# SABOTAGE: the archive and restore lookup drops the acting organisation filter
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: on that resource the id of another organisation's row is not found for archive and for restore
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index a62a8353..46a26b01 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Web.Records do
+   defp do_set_archived(resource, scope, which, uuid) do
+     query = if which == :restore, do: Ash.Query.for_read(resource, :archived), else: Ash.Query.new(resource)
+ 
+-    case query |> in_org(scope) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(scope: scope) do
++    case query |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.read_one(scope: scope) do
+       {:ok, nil} ->
+         {:error, :not_found}
+ 
