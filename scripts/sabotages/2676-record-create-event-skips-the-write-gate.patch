@@ -1,0 +1,19 @@
+# SABOTAGE: the record create event runs for a person the page offers no form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: the create event saves in the organisation the gate pinned; a viewer's crafted event is refused
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index 333ebd9a..b6acb2b2 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Web.Records.IndexLive do
+   @impl true
+   TenantActor.refuse_events()
+ 
+-  def handle_event("create", %{"record" => params}, %{assigns: %{can_write: true}} = socket) do
++  def handle_event("create", %{"record" => params}, socket) do
+     %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
+ 
+     case Records.create(mount, org_id, scope, params) do
