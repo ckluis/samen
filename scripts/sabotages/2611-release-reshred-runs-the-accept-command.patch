@@ -6,7 +6,7 @@
 # TEST_FILES: test/gen_deploy_bootability_test.exs
 # MUST_FAIL: each release key store function runs ITS OWN Reconcile task through the shared runner, in the release form
 diff --git a/samen_core/priv/templates/release_ex.eex b/samen_core/priv/templates/release_ex.eex
-index 27e216e..1fdfbc6 100644
+index 006533e..38eebfe 100644
 --- a/samen_core/priv/templates/release_ex.eex
 +++ b/samen_core/priv/templates/release_ex.eex
 @@ -68,7 +68,7 @@ defmodule <%= module %>.Release do
@@ -17,4 +17,4 @@ index 27e216e..1fdfbc6 100644
 +  def kms_reshred(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
  
    @doc """
-   Release form of `mix <%= otp_app %>.kms.bind`: without arguments the dry run (the number of live subjects and the as-of bound
+   Release form of `mix <%= otp_app %>.kms.bind`: without arguments the dry run (the number of live subjects, every key attested,
