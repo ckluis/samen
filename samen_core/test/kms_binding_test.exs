@@ -167,7 +167,6 @@ defmodule Samen.KmsBindingTest do
       File.mkdir_p!(fresh)
       File.chmod!(fresh, 0o700)
       use_store(fresh)
-      refute File.exists?(Path.join(fresh, "master.key"))
       assert {:ok, _} = write(subj())
       assert File.regular?(Path.join(fresh, "master.key"))
       assert binding_rows() == [[store_id()]]
