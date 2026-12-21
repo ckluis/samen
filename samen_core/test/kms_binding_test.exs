@@ -909,7 +909,7 @@ defmodule Samen.KmsBindingTest do
       assert binding_rows() == []
     end
 
-    test "--count 0 on a database with live subjects refuses and writes nothing" do
+    test "a count of 0 on a database with live subjects refuses and writes nothing" do
       assert {:error, {:count_mismatch, 1}} = bind!(0)
       {out, _} = io()
       assert 1 = Reconcile.command(:bind, ["--count", "0"], out, repo: @repo, app: "acme")

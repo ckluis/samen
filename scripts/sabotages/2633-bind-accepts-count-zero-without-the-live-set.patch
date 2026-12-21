@@ -1,0 +1,19 @@
+# SABOTAGE: bind accepts a count of zero while subjects are live
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a count of 0 on a database with live subjects refuses and writes nothing
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..a57faa2d 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -350,7 +350,7 @@ defmodule Samen.Kms.Reconcile do
+       scan.missing > 0 ->
+         {:error, {:subjects_missing, scan.missing}}
+ 
+-      count != scan.total ->
++      count != scan.total and count != 0 ->
+         {:error, {:count_mismatch, scan.total}}
+ 
+       true ->

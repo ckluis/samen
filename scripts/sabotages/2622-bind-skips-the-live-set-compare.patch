@@ -1,0 +1,19 @@
+# SABOTAGE: bind writes over a live set that is not the one that was attested
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: one subject erased and another written between the scan and the lock (the same count) stops the bind
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..c503c7e8 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -383,7 +383,7 @@ defmodule Samen.Kms.Reconcile do
+         Keyword.get(opts, :in_lock, fn -> :ok end).()
+         live = fold_live(repo, Keyword.get(opts, :page_size, @page_size), new_acc(), fn _id, acc -> acc end)
+ 
+-        if live.total == scan.total and live.set == scan.set, do: write_binding(repo, scan.total, opts), else: {:error, :snapshot_changed}
++        if true, do: write_binding(repo, scan.total, opts), else: {:error, :snapshot_changed}
+       end,
+       :none
+     )

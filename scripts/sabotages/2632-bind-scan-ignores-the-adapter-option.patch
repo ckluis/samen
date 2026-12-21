@@ -1,0 +1,19 @@
+# SABOTAGE: the bind scan asks the configured adapter, not the one it was given
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the keys are attested outside the transaction and the lock
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..85a01eb1 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -408,7 +408,7 @@ defmodule Samen.Kms.Reconcile do
+   # (absent, shredded or unreadable) and the first whose key is present.
+   defp scan_all(repo, adapter, page) do
+     fold_live(repo, page, new_acc(), fn id, acc ->
+-      case adapter.attest(id) do
++      case Kms.adapter().attest(id) do
+         {:ok, %{state: :active}} -> %{acc | first_present: acc.first_present || id}
+         _ -> %{acc | missing: acc.missing + 1}
+       end

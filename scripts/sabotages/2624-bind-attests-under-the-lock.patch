@@ -1,0 +1,18 @@
+# SABOTAGE: bind attests keys while it holds the lock
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the keys are attested outside the transaction and the lock
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..1e1d7c43 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -381,6 +381,7 @@ defmodule Samen.Kms.Reconcile do
+       opts,
+       fn _none ->
+         Keyword.get(opts, :in_lock, fn -> :ok end).()
++        _ = scan_all(repo, Keyword.get(opts, :adapter, Kms.adapter()), 500)
+         live = fold_live(repo, Keyword.get(opts, :page_size, @page_size), new_acc(), fn _id, acc -> acc end)
+ 
+         if live.total == scan.total and live.set == scan.set, do: write_binding(repo, scan.total, opts), else: {:error, :snapshot_changed}

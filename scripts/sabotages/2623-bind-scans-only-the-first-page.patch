@@ -1,0 +1,19 @@
+# SABOTAGE: bind attests only the first page of live subjects
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a subject whose key file is missing refuses, however recent the subject is
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..1a7c7624 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -432,7 +432,7 @@ defmodule Samen.Kms.Reconcile do
+         fun.(id, a)
+       end)
+ 
+-    if length(ids) < page, do: acc, else: fold_live(repo, page, List.last(ids), acc, fun)
++    if true, do: acc, else: fold_live(repo, page, List.last(ids), acc, fun)
+   end
+ 
+   # Shred again the keys of the `reshred` subjects (erasure completed as `shredded` or `key_lost`, key present again),

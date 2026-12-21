@@ -1,0 +1,19 @@
+# SABOTAGE: a destroyed key counts as present
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a live subject whose key was destroyed (a tombstone) is not present either
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..ca8a0572 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -409,7 +409,7 @@ defmodule Samen.Kms.Reconcile do
+   defp scan_all(repo, adapter, page) do
+     fold_live(repo, page, new_acc(), fn id, acc ->
+       case adapter.attest(id) do
+-        {:ok, %{state: :active}} -> %{acc | first_present: acc.first_present || id}
++        {:ok, _} -> %{acc | first_present: acc.first_present || id}
+         _ -> %{acc | missing: acc.missing + 1}
+       end
+     end)
