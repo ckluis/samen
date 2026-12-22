@@ -743,6 +743,17 @@ defmodule Samen.KmsBindingTest do
       {:ok, subs: subs, a: a}
     end
 
+    test "a subject with several live rows is one subject in the counts", %{subs: subs} do
+      {:ok, _} = Vault.store_field("kbz-2", :pii_name, :full_name, "Alice Anders", @repo)
+      {:ok, _} = Vault.store_field("kbz-2", :pii_phone, :phones, "+15550000000", @repo)
+
+      for page <- [1, 2, 3, 500] do
+        assert %{present: 5, checked: 5, truncated?: false} == Reconcile.report(@repo, page_size: page).proof_counts, "page_size #{page}"
+      end
+
+      assert length(subs) == 5
+    end
+
     test "the key of the last live subject is found on a later page, whatever the page size", %{subs: subs, a: a} do
       for s <- Enum.take(subs, 4), do: File.rm!(dek(a, s))
       for page <- [1, 2, 3, 5, 500], do: assert(Reconcile.report(@repo, page_size: page).store_proof == :present, "page_size #{page}")
