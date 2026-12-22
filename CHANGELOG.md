@@ -11,6 +11,12 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Security: plug 1.21.0
+
+Every lockfile that locks `plug` moves it from 1.20.6 to 1.21.0, the release the registry's advisory names as fixed
+(EEF-CVE-2026-155471, the temporary directory of `Plug.Upload`). `samen_core` requires `plug >= 1.21.0`, so an app's lock
+moves with it. Upgrading an app: the dependency step of `docs/upgrade/from-v0.1.0.md` names the floor.
+
 ### Added: the database and its key store belong together
 
 The database records which key store it was bound to. On a bound database, a key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name before it can do harm. A database that is not bound yet compares nothing: it starts and serves as before until `kms.bind` binds it (or its first key does, when its vault holds no row). A copy of the bound directory is the same store: a stale copy refuses nothing, and the keys made after the copy was taken show in `kms.report` as missing, so compare with the current directory before you record a loss.
