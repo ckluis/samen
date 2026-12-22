@@ -753,6 +753,25 @@ defmodule Samen.KmsBindingTest do
       for page <- [1, 2, 3, 5, 500], do: assert(Reconcile.report(@repo, page_size: page).store_proof == :none, "page_size #{page}")
     end
 
+    test "at most max live subjects are looked at: none present among them is :unknown, not :none; a key among them proves", %{subs: subs, a: a} do
+      for s <- subs, do: File.rm!(dek(a, s))
+      report = Reconcile.report(@repo, max: 2)
+      assert report.store_proof == :unknown
+      assert report.proof_counts == %{present: 0, checked: 2, truncated?: true}
+      assert report.proof_counts == Reconcile.report(@repo, max: 2, page_size: 1).proof_counts
+
+      # as many live subjects as max: all of them were looked at, nothing is cut off
+      assert %{store_proof: :none, proof_counts: %{checked: 5, truncated?: false}} = Reconcile.report(@repo, max: 5)
+
+      # a subject recorded lost after the last live one is not more live subjects
+      {:ok, _} = Vault.store_field("zzz-lost", :pii_email, :emails, "l@example.test", @repo)
+      @repo.update_all(from(v in VaultRow, where: v.subject_id == "zzz-lost"), set: [state: "key_lost"])
+      assert %{store_proof: :none, proof_counts: %{checked: 5, truncated?: false}} = Reconcile.report(@repo, max: 5)
+
+      {:ok, _} = FileBacked.generate_subject_key("kbz-1")
+      assert %{store_proof: :foreign, proof_counts: %{present: 1, truncated?: true}} = Reconcile.report(@repo, max: 2)
+    end
+
     test "a subject recorded lost is not live: its key does not prove the store", %{subs: subs, a: a} do
       for s <- Enum.take(subs, 4), do: File.rm!(dek(a, s))
       @repo.update_all(from(v in VaultRow, where: v.subject_id == "kbz-5"), set: [state: "key_lost"])
@@ -800,6 +819,32 @@ defmodule Samen.KmsBindingTest do
       assert {:ok, {:bound, _}} = Binding.read(@repo)
       refute Binding.cached_mismatch?(@repo)
       assert {:ok, _} = write(subj())
+    end
+
+    test "with no vault repo configured nothing is cached to ask" do
+      Binding.refresh(@repo)
+      saved = Application.get_env(:samen_core, :vault_repo)
+      Application.delete_env(:samen_core, :vault_repo)
+      on_exit(fn -> Application.put_env(:samen_core, :vault_repo, saved) end)
+      refute Binding.cached_mismatch_configured?()
+    end
+
+    test "a state that is missing or failed is due to be read again; a final one is not" do
+      Binding.reset(@repo)
+      assert Binding.refresh_due?(@repo)
+      {:ok, _} = write(subj())
+      Binding.refresh(@repo)
+      assert {:ok, {:bound, _}} = Binding.read(@repo)
+      refute Binding.refresh_due?(@repo)
+
+      defmodule Boom2 do
+        @moduledoc false
+        def state(_repo, _opts), do: raise("x")
+      end
+
+      Binding.reset(@repo)
+      capture_log(fn -> assert :failed = Binding.refresh(@repo, reader: Boom2) end)
+      assert Binding.refresh_due?(@repo)
     end
 
     test "no state read yet is not a mismatch" do
