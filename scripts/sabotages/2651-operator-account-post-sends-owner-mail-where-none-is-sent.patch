@@ -1,0 +1,19 @@
+# SABOTAGE: a posted owner address is accepted where the deployment declares it sends no mail
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: a deployment that sends no mail shows no owner field
+# MUST_FAIL: the LiveView door on a deployment that sends no mail writes nothing for a posted owner
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..948e17cd 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -131,7 +131,6 @@ defmodule Samen.Web.Operator.Accounts do
+   defp check_owner(address, operator_id) do
+     cond do
+       not plausible_address?(address) -> {:error, :invalid_owner}
+-      Samen.Delivery.MailDeclaredNone.declared?() -> {:error, :no_mail}
+       true -> check_inviter_limit(operator_id)
+     end
+   end

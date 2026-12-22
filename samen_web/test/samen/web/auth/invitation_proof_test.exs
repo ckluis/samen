@@ -1033,4 +1033,147 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       assert [_one] = memberships(person.credential.id, tenant.org.id)
     end
   end
+
+  # ---------------------------------------------------------------------------------------------------------
+  # The operator's owner invitation (`Invite.create_for_account/4`): one live invitation per account, an account with
+  # no membership of any status, one lock per account.
+  # ---------------------------------------------------------------------------------------------------------
+  describe "the operator's owner invitation" do
+    defp operator_actor_scope(tenant),
+      do: %Samen.Scope{actor: %{id: tenant.user.id, org_id: tenant.org.id, role: :member, kind: :tenant, plane: :tenant, verified?: true}}
+
+    defp owner_mods, do: Map.put(mods(), :org, Op.Org)
+
+    # An account the operator opened: an org filed under the operator's org.
+    defp account!(operator) do
+      org = Op.Org |> Ash.Changeset.for_create(:create, %{name: "Acct #{System.unique_integer([:positive])}"}, authorize?: false) |> Ash.create!()
+
+      org =
+        org
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:org_id, operator.org.id)
+        |> Ash.update!()
+
+      with agent when is_pid(agent) <- Process.get(:made), do: Agent.update(agent, fn m -> %{m | orgs: [org.id | m.orgs]} end)
+      org
+    end
+
+    defp live_statuses(account_id) do
+      Op.Invitation
+      |> Ash.Query.filter(org_id == ^account_id)
+      |> Ash.Query.ensure_selected([:id, :status])
+      |> Ash.read!(authorize?: false)
+      |> Enum.filter(&(&1.status in ["pending", "sending", "send_failed"]))
+    end
+
+    test "RED: an account with a membership of ANY status is refused; CONTROL: one with none is invited" do
+      use_adapter(CapturingAdapter)
+      operator = tenant!()
+      scope = operator_actor_scope(operator)
+
+      for status <- ["active", "suspended", "removed"] do
+        account = account!(operator)
+        person = tenant!()
+        [membership] = Op.Membership |> Ash.Query.filter(user_id == ^person.user.id) |> Ash.read!(authorize?: false)
+
+        membership
+        |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+        |> Ash.Changeset.force_change_attribute(:org_id, account.id)
+        |> Ash.Changeset.force_change_attribute(:status, status)
+        |> Ash.update!()
+
+        assert {:error, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email()), "#{status} membership must refuse"
+        assert live_statuses(account.id) == []
+      end
+
+      assert {:ok, %{role: :owner}, _raw} = Invite.create_for_account(owner_mods(), scope, account!(operator).id, unique_email())
+    end
+
+    test "a re-invite after a failed send works, and each re-invite leaves exactly one live invitation" do
+      operator = tenant!()
+      scope = operator_actor_scope(operator)
+      account = account!(operator)
+
+      use_adapter(RefusingAdapter)
+      assert {:error, :provider_refused} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
+      assert [%{status: "send_failed"}] = live_statuses(account.id)
+
+      use_adapter(CapturingAdapter)
+      assert {:ok, second, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
+      assert [%{id: id}] = live_statuses(account.id)
+      assert id == second.id
+
+      assert {:ok, third, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
+      assert [%{id: id}] = live_statuses(account.id)
+      assert id == third.id
+      assert Op.Invitation |> Ash.Query.filter(org_id == ^account.id) |> Ash.count!(authorize?: false) == 3
+    end
+  end
+
+  describe "the operator's owner invitation: one lock per account (committed rows)" do
+    setup do
+      Samen.TestSandbox.auto!(Repo)
+      {:ok, agent} = Agent.start(fn -> %{orgs: [], credentials: []} end)
+      Process.put(:made, agent)
+
+      on_exit(fn ->
+        purge!(Agent.get(agent, & &1))
+        Agent.stop(agent)
+      end)
+
+      :ok
+    end
+
+    defp hold(fun) do
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          fun.(fn ->
+            send(parent, {:held, self()})
+
+            receive do
+              :go -> :ok
+            end
+          end)
+        end)
+
+      assert_receive {:held, holder}, 10_000
+      {task, holder}
+    end
+
+    test "the send's settle holds the account's lock while it records the invitation and revokes the earlier ones; free after" do
+      use_adapter(CapturingAdapter)
+      operator = tenant!()
+      scope = operator_actor_scope(operator)
+      account = account!(operator)
+      key = "#{account.id}:operator-owner"
+      probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 1))", [key]).rows end) end
+      assert {:ok, first, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
+
+      {task, holder} = hold(fn hold -> Invite.create_for_account(Map.put(owner_mods(), :after_settle_lock, hold), scope, account.id, unique_email()) end)
+      assert {:ok, [[false]]} = probe.()
+      send(holder, :go)
+      assert {:ok, second, _} = Task.await(task, 30_000)
+      assert {:ok, [[true]]} = probe.()
+      assert Enum.map(live_statuses(account.id), & &1.id) == [second.id]
+      refute first.id == second.id
+    end
+
+    test "a create holds the account's lock from before its check to its commit; free before and after" do
+      use_adapter(CapturingAdapter)
+      operator = tenant!()
+      scope = operator_actor_scope(operator)
+      account = account!(operator)
+      key = "#{account.id}:operator-owner"
+      probe = fn -> Repo.transaction(fn -> Repo.query!("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 1))", [key]).rows end) end
+      assert {:ok, [[true]]} = probe.()
+
+      {task, holder} = hold(fn hold -> Invite.create_for_account(Map.put(owner_mods(), :after_invite_lock, hold), scope, account.id, unique_email()) end)
+      assert {:ok, [[false]]} = probe.()
+      send(holder, :go)
+      assert {:ok, _inv, _raw} = Task.await(task, 30_000)
+      assert {:ok, [[true]]} = probe.()
+    end
+  end
 end

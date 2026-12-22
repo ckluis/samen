@@ -161,6 +161,14 @@ defmodule AcmeWeb.Router do
       labels: Map.put(@current_org_labels, :pubsub, Acme.PubSub)
     )
 
+    # The record screen (`GET /records`, `POST /records`): the authored `Acme.Vertical.Record` as a table with a
+    #    create form, archive and restore, mounted in ONE line (ADR-056).
+    samen_records_routes(:records, Acme.Vertical,
+      resource: Acme.Vertical.Record,
+      repo: Acme.Repo,
+      labels: @current_org_labels
+    )
+
     # 3. Metrics egress (WS-F5 F5.1) — the framework `GET /metrics` Prometheus
     #    scrape endpoint over `Samen.Metrics.definitions/0`. OFF by default: the
     #    route self-gates to 404 until `metrics_egress?` is set (see

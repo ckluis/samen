@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
 # MUST_FAIL: a settle takes the address lock before any row; two resends of one address leave exactly one token live
 diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
-index a4482412..806cb360 100644
+index c41c36f3..052cefbb 100644
 --- a/samen_core/lib/samen/identity/invite.ex
 +++ b/samen_core/lib/samen/identity/invite.ex
-@@ -297,7 +297,6 @@ defmodule Samen.Identity.Invite do
+@@ -359,7 +359,6 @@ defmodule Samen.Identity.Invite do
      result =
        try do
          mods.repo.transaction(fn ->
 -          lock_invite(mods, org_id, bidx)
+           if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
            run_hook(mods, :after_settle_lock)
  
-           with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),

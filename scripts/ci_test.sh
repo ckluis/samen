@@ -124,6 +124,8 @@
 #          runs scripts/mutate.sh (the Actions job would never fetch its deps: the owning suite reads RED before any mutation);
 #          the list is READ from the manifest, a row inside it is not refused, and a step without actions_dirs refuses every row.
 #
+#   WLCOST   the nightly watch-list slices (`mutate.sh --slice`, scripts/mutation/slice.awk) are balanced by measured cost (rates.tsv), not by
+#          mutant count: red path (count-based exceeds the bound) + positive control, partition, determinism, the real tree's slices
 #   MUTLOCK  scripts/mutate.sh refuses to start while another mutate.sh runs in the same checkout (two hand-started `--shard`
 #          runs share the mutated files and one test database): exit 3 before anything is touched, naming the holder; a free
 #          lock, a lock held by ANOTHER checkout and a read-only --list are not refused; a dead holder leaves nothing to clear.
@@ -3566,7 +3568,109 @@ case_JAUTO() {
   has "$T/o5" "· -j $want_default\$" "JAUTO: an EMPTY suffix is no suffix"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO)
+# WLCOST: the nightly watch-list slices (`mutate.sh --slice i/n`, scripts/mutation/slice.awk) are balanced by MEASURED COST - each
+# mutant priced at its target's row of scripts/mutation/rates.tsv - not by mutant count. The same function slices the `--changed` jobs
+# of a pull request (mutation_changed). Balanced by count, the nightly's invite.ex mutants (132 s each) and its 20 s ones can land in
+# one slice and outgrow its limit (`mutation_watchlist_07` was cancelled at its 60 min limit).
+case_WLCOST() {
+  local SA="$ROOT/scripts/mutation/slice.awk" W="$T/wl" i n
+  rm -rf "$W"; mkdir -p "$W"
+  # wl_slice <n> <i> <rates> <mutants> -> the lines of slice i of n; the per-slice estimates land in $W/plan
+  wl_slice() { awk -F'\t' -v i="$2" -v n="$1" -v flat=10 -v plan="$W/plan" -v rates="$3" -f "$SA" "$4"; }
+  # the count-based rule of `--shard` (index mod n), for the red path
+  wl_count() { awk -F'\t' -v i="$2" -v n="$1" '(NR - 1) % n == i - 1' "$4"; }
+  # wl_est <rates>: seconds of the mutants on stdin
+  wl_est() { awk -F'\t' -v rates="$1" 'BEGIN { while ((getline l < rates) > 0) { if (l ~ /^#/) continue; split(l, c, "\t"); r[c[1]] = c[2] } } { t += ($1 in r) ? r[$1] : 10 } END { print t + 0 }'; }
+  # 32 single-mutant targets, every 4th one heavy (100 s; the rest cost the 10 s flat rate): the heavy ones sit at index 0 mod 4,
+  # exactly where a count-based `index mod 4` puts them all in ONE slice
+  : > "$W/m.tsv"; printf '# synthetic\n' > "$W/rates.tsv"
+  for i in $(seq 0 31); do
+    printf 't%02d.ex\t%d:1\tEQ\ta\tb\n' "$i" "$i" >> "$W/m.tsv"
+    [[ $((i % 4)) -eq 0 ]] && printf 't%02d.ex\t100\tsynthetic heavy target (10x the others)\n' "$i" >> "$W/rates.tsv"
+  done
+  # (a) RED PATH + POSITIVE CONTROL: bound 400 s (1,040 s in all over 4 slices = 260 s each)
+  local max_count=0 max_cost=0 e
+  for i in 1 2 3 4; do
+    e="$(wl_count 4 "$i" "$W/rates.tsv" "$W/m.tsv" | wl_est "$W/rates.tsv")"; (( e > max_count )) && max_count=$e
+    e="$(wl_slice 4 "$i" "$W/rates.tsv" "$W/m.tsv" | wl_est "$W/rates.tsv")"; (( e > max_cost )) && max_cost=$e
+  done
+  eq "$([[ $max_count -gt 400 ]] && echo over || echo fits)" over "WLCOST: RED PATH - count-based assignment puts every heavy mutant in one slice ($max_count s > the 400 s bound)"
+  eq "$([[ $max_cost -le 400 ]] && echo fits || echo over)" fits "WLCOST: POSITIVE CONTROL - cost-based assignment keeps the heaviest slice at $max_cost s (<= 400 s)"
+  wl_slice 4 1 "$W/rates.tsv" "$W/m.tsv" > /dev/null
+  eq "$(cat "$W/plan")" "$(for i in 1 2 3 4; do wl_slice 4 "$i" "$W/rates.tsv" "$W/m.tsv" | wl_est "$W/rates.tsv"; done | tr '\n' ' ' | sed 's/ $//')" "WLCOST: the printed per-slice plan is the sum of the rates of each slice's own mutants"
+  # (b) PARTITION: every mutant in exactly one slice, for several n (n over the list length leaves empty slices, never a gap)
+  for n in 1 2 3 4 7 13 32 40; do
+    for i in $(seq 1 "$n"); do wl_slice "$n" "$i" "$W/rates.tsv" "$W/m.tsv"; done | sort > "$W/all.$n"
+    sort "$W/m.tsv" > "$W/m.sorted"
+    eq "$(cmp -s "$W/all.$n" "$W/m.sorted" && echo same || echo differs)" same "WLCOST: n=$n - the union of the slices is the whole list, none twice, none missing"
+  done
+  # (c) DETERMINISTIC: the same tree gives the same slices, whatever order the rates file lists its rows in
+  wl_slice 5 3 "$W/rates.tsv" "$W/m.tsv" > "$W/d1"
+  { head -1 "$W/rates.tsv"; tail -n +2 "$W/rates.tsv" | sort -r; } > "$W/rates.rev"
+  wl_slice 5 3 "$W/rates.rev" "$W/m.tsv" > "$W/d2"
+  eq "$(cmp -s "$W/d1" "$W/d2" && echo same || echo differs)" same "WLCOST: the slice does not depend on the order of the rates file's rows (a pure function of list, rates, n)"
+  eq "$([[ -s "$W/d1" ]] && echo yes || echo no)" yes "WLCOST: ... and the compared slice is not empty (anti-tautology)"
+  # the real tree: ONE listing, every slice of the manifest's own count
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json > "$W/plan.full" 2>&1
+  ( cd "$ROOT" && bash scripts/mutate.sh --list ) > "$W/real.list" 2>&1
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$W/plan.full" "$W/real.list" "$SA" "$ROOT" "$W" > "$W/real.out" 2>&1 <<'PYEOF'
+import importlib.util, json, os, re, subprocess, sys
+spec = importlib.util.spec_from_file_location("ci_driver", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+jobs = {j["name"]: j for j in json.load(open(sys.argv[2]))["jobs"]}
+lines = [re.sub(r"^  (\S+)\s+", r"\1\t", l) for l in open(sys.argv[3]).read().splitlines() if re.match(r"^  \S+\s+\d+:\d+ ", l)]
+man = m.Manifest(m.MANIFEST)
+step = [s for s in man.steps if s.id == "mutation_watchlist"][0]
+bad = 0
+n = step.actions_slices
+rates = m.load_rates(step.shard_rates)
+price = lambda l: rates.get(l.split("\t")[0], step.shard_each)
+total = sum(price(l) for l in lines)
+print("mutants=%d estimate=%d s over %d slices (flat %g s, max %d s per slice)" % (len(lines), total, n, step.shard_each, step.slice_max))
+src = os.path.join(sys.argv[6], "real.mutants")
+open(src, "w").write("\n".join(lines) + "\n")
+seen = []
+for i in range(1, n + 1):
+    out = subprocess.run(["awk", "-F\t", "-v", "i=%d" % i, "-v", "n=%d" % n, "-v", "flat=%g" % step.shard_each, "-v", "plan=/dev/null",
+                          "-v", "rates=" + os.path.join(sys.argv[5], step.shard_rates), "-f", sys.argv[4], src], capture_output=True, text=True).stdout.splitlines()
+    seen += out
+    est = sum(price(l) for l in out)
+    limit = jobs["mutation_watchlist_%02d" % i]["timeout_min"]
+    ok = est <= step.slice_max and est <= limit * 60 / 2.0
+    bad += 0 if ok else 1
+    print("%s mutation_watchlist_%02d: %d mutants, estimate %d s, limit %d min (half = %d min; max %d s)" % ("OK  " if ok else "FAIL", i, len(out), est, limit, limit // 2, step.slice_max))
+if sorted(seen) != sorted(lines):
+    print("FAIL partition: the %d slices hold %d mutants, the listing %d" % (n, len(seen), len(lines))); bad += 1
+else:
+    print("OK   partition: the %d slices hold exactly the %d listed mutants, none twice" % (n, len(lines)))
+for s in man.steps:
+    if s.id in ("mutation_watchlist", "mutation_changed") and not s.shard_slice_cost:
+        print("FAIL %s does not slice by cost" % s.id); bad += 1
+print("watchlist bad=%d" % bad)
+PYEOF
+  has "$W/real.out" '^watchlist bad=0$' "WLCOST: EVERY real nightly watch-list slice's estimate is under actions_slice_max_s and at most half its limit, the slices partition the listing, both mutation steps slice by cost"
+  grep -q '^watchlist bad=0$' "$W/real.out" || sed 's/^/      | /' "$W/real.out" | head -30
+  # the DRIVER hands the runner the cost-balanced slice (not the round-robin `--shard`) and checks the slice's own size
+  mkrepo wlc
+  mkdir -p "$SAMEN_CI_REPO/ci"; printf '# measured\ncore/vault.ex\t49\tPR #177 run: 679.4 s for 14 mutants on Actions = 48.5 s each\n' > "$SAMEN_CI_REPO/ci/rates.tsv"
+  cat > "$T/wlc.list.sh" <<'SH'
+#!/bin/bash
+n=6; case "$*" in *"--slice 2/3"*) n=4;; *"--slice 3/3"*) n=0;; esac
+printf '  core/vault.ex   2 mutants\n  core/other.ex   4 mutants\nMUTATION SELECTION: %d of 6 mutants selected\n' "$n"
+SH
+  { echo "$APPS"
+    printf '[step wl]\ncmd = echo "$CI_SHARD_ARGS" > %s; echo "  mutants run   : 4"\n' "$T/wlc.args"
+    printf 'shard_list = bash %s\nshard_kind = modulo\nshard_total = ^MUTATION SELECTION: ([0-9]+) of [0-9]+ mutants selected\nshard_each_s = 20\n' "$T/wlc.list.sh"
+    printf 'shard_rates = ci/rates.tsv\nshard_rate_item = ^  (\\S+)\\s+(\\d+) mutants\\s*$\nshard_slice_cost = 1\nactions_slice_max_s = 1800\nactions_slices = 3\n'
+    printf 'shard_check = ^  mutants run +: ([0-9]+)\nmodes = full\ninputs = core/\nest_s = 3\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  drive "$T/wlc.o" full --only-steps wl --slice 2/3 --budget 0 --no-cache --require-base
+  eq "$RC" 0 "WLCOST: a cost-sliced step runs its slice (the runner reported the 4 mutants the slice listing promised)"
+  has "$T/wlc.args" "^--slice 2/3 --rates $SAMEN_CI_REPO/ci/rates.tsv --flat-rate 20\$" "WLCOST: the runner gets --slice i/n with the step's rates table and flat rate (not --shard)"
+  drive "$T/wlc.o3" full --only-steps wl --slice 3/3 --budget 0 --no-cache --require-base
+  eq "$RC" 0 "WLCOST: a slice the runner prices at 0 mutants is an empty PASS, not a run of nothing"
+  has "$T/wlc.o3" 'empty slice 3/3' "WLCOST: ... and says so"
+}
+
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

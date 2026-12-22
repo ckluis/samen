@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's owner invitation stops refusing an account that already has a member
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: the owner invitation is refused for an account that has a member
+diff --git a/samen_core/lib/samen/policy/operator_account_target.ex b/samen_core/lib/samen/policy/operator_account_target.ex
+index ed08be50..48622b27 100644
+--- a/samen_core/lib/samen/policy/operator_account_target.ex
++++ b/samen_core/lib/samen/policy/operator_account_target.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
+            |> Ash.Query.ensure_selected([:id])
+            |> Ash.Query.limit(1)
+            |> Ash.read(authorize?: false) do
+-      {:ok, members == []}
++      {:ok, is_list(members)}
+     end
+   end
+ end

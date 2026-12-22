@@ -1,0 +1,18 @@
+# SABOTAGE: opening an account accepts any text as the owner address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: a request that cannot be honoured creates no account
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..36a76bbb 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -130,7 +130,6 @@ defmodule Samen.Web.Operator.Accounts do
+ 
+   defp check_owner(address, operator_id) do
+     cond do
+-      not plausible_address?(address) -> {:error, :invalid_owner}
+       Samen.Delivery.MailDeclaredNone.declared?() -> {:error, :no_mail}
+       true -> check_inviter_limit(operator_id)
+     end

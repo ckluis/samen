@@ -366,19 +366,19 @@ defmodule Samen.Web.Reads do
   `page!/3` authorize?:false (which is refused), this function NAMES its cross-tenant intent at
   the call site, so it can never be reached by accident.
 
-  ## Safe by construction — the read is PINNED, never all-orgs
+  ## Safe by construction — the read is PINNED to the operator's book
 
-  `:account_scope` (the operator org id) is REQUIRED, and the read is PINNED to it
-  (`filter(org_id == ^account_scope)`) HERE, inside the primitive, BEFORE the bounded keyset
-  build. So even with OrgScope disabled the read can NEVER span all orgs — it is confined to the
-  one named operator namespace. There is NO code path that disables OrgScope without also
-  applying this pin (a nil `:account_scope` is refused), so an accidental all-orgs read is
-  impossible. PII is unaffected: `Org` carries no vault-routed field (name/slug/plan only,
-  ADR-010 §8.3); the PII-bearing joins the operator layer assembles still resolve through
+  `:account_scope` (the operator org id) is REQUIRED, and the read is PINNED to it HERE, inside the primitive,
+  BEFORE the bounded keyset build: `filter(org_id == ^account_scope)`, or, with `include_unfiled: true` (the
+  operator console's account list only), that book plus the organisations filed under NO organisation
+  (`filter(org_id == ^account_scope or is_nil(org_id))`: the ones people made by signing up). An organisation filed
+  under another organisation is in neither. There is NO code path that disables OrgScope without also applying one
+  of these two pins (a nil `:account_scope` is refused). PII is unaffected: `Org` carries no vault-routed field
+  (name/slug/plan only, ADR-010 §8.3); the PII-bearing joins the operator layer assembles still resolve through
   `OrgScope` + `PiiResolution` on the tenant plane.
 
   `opts` — `:scope` (required), `:account_scope` (REQUIRED — the operator org id the read is
-  pinned to; a nil pin is refused) plus `build/3` options.
+  pinned to; a nil pin is refused), `:include_unfiled` (default `false`) plus `build/3` options.
   """
   def page_operator!(query, %ListState{} = state, opts) do
     scope = Keyword.fetch!(opts, :scope)
@@ -395,7 +395,14 @@ defmodule Samen.Web.Reads do
     # DELIBERATE operator-plane cross-tenant read (OrgScope disabled via authorize?: false) —
     # PINNED to the operator namespace by construction (org_id == account_scope), applied BEFORE
     # the bounded build, so the read is confined to one org and can never fan across all orgs.
-    pinned = Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope))
+    # `include_unfiled: true` (the operator's account list) also reads the organisations filed under NO organisation
+    # (`org_id` empty): a person's own sign-up makes one, the operator's "New account" files one under the operator.
+    pinned =
+      if Keyword.get(opts, :include_unfiled, false) do
+        Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope or is_nil(^ref(:org_id))))
+      else
+        Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope))
+      end
 
     page_read!(pinned, state, opts, scope: scope, authorize?: false)
   end

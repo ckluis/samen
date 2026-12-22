@@ -39,6 +39,7 @@ steps, in order:
 - **B22** A teammate joins by a mailed invitation, or by a server command when there is no mail — The agent adds the task file and the three identity resources to the app's own invitation calls; the person runs `mix <app>.member.add` on a deployment that sends no mail, and on no other.
 - **B23** The first operator and the first account on a packaged release — The agent changes `config/runtime.exs` and `lib/<app>/release.ex`; the person sets `SAMEN_KMS_KEY_DIR`, creates the key once and runs one `bin/<app> eval` command for the operator and one for each account.
 - **B24** The database and its key store belong together — The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind` (the dry run) and then the line it prints, once, after recording any lost key (`kms.report`, `kms.accept_lost_keys`).
+- **B25** The app has a record screen: `/records` — The agent edits the router and the authored resource and writes the index migration in development; the person runs that migration against production data, planned with part F, as in step C5.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -929,6 +930,38 @@ Find it: `ls lib/mix/tasks | rg 'kms.bind'` and `ls priv/repo/migrations | rg 'k
 Why: a database started against another valid key directory would otherwise report every subject as lost, or make new keys in a store that does not hold the old ones.
 If skipped: nothing refuses a key directory that belongs to another database, and the surfaces above say nothing about it.
 (CHANGELOG: "Added: the database and its key store belong together")
+
+### B25. The app has a record screen: `/records`
+
+**Operator part.** The agent edits the router and the authored resource and writes the index migration in development; the person runs that migration against production data, planned with part F, as in step C5.
+
+A generated app serves `GET /records`: a table of its authored `Vertical.Record` (every public and vault-routed attribute, newest first, 25 a page), a create form with the same fields (a real `method="post"` form: it works without JavaScript, and posts to `POST /records`), and archive and restore. The organisation and the person acting come from the sign-in, never from a form value; a person below `:member` sees the table without the form. The screen serves a resource only when it is a resource of the mounted domain, has an `org_id` attribute, is organisation-scoped (an authorizer whose policy names `Samen.Policy.OrgScope`), is not framework-internal, and declares `keyset_sort: :inserted_at`; any other resource mounted there serves nothing. An upgraded app changes:
+
+1. In the router, inside the tenant `scope "/"` that holds the other `samen_*_routes` lines, add one call with the same `@current_org_labels` map the other tenant mounts carry:
+   `samen_records_routes(:records, MyApp.Vertical, resource: MyApp.Vertical.Record, repo: MyApp.Repo, labels: @current_org_labels)`.
+   The router's `:browser` pipeline must hold `plug(:protect_from_forgery)` (a generated one does): the create form carries the token and the POST is refused without it.
+2. In `lib/<app>/vertical.ex`, add `keyset_sort: :inserted_at` to the `use Samen.Resource` call of `MyApp.Vertical.Record`. Then run `mix samen.gen.indexes` (step C5) in development: it writes one migration that builds the `(org_id, inserted_at, id)` index. The old index stays until a follow-up migration drops it once `mix samen.verify.indexes` is green. The person runs the migration on the deployment as C5 describes.
+
+Find it: `rg -n 'samen_records_routes|keyset_sort' lib test`
+
+Why: a person who signs in to the app can create and read a record in it, and its secret is a vault token at rest, in clear for the person's own organisation.
+If skipped: `GET /records` is a 404 and the app has no screen for its authored resource.
+(CHANGELOG: "Added: a record screen for a governed, organisation-scoped resource")
+
+### B26. Code that opens an account passes the operator person
+
+The agent edits the app's own code and tests; nothing is done on the running deployment.
+
+The operator console lists the organisations that signed up, next to the ones the operator opened. Opening an account is audited in the transaction that writes it, and the audit row names the operator person who did it. An upgraded app changes:
+
+1. Code of your own that calls `Identity.Org` `:open_account` (a custom operator page, an import, a test helper): its changeset context must carry `samen_operator_id`, the signed-in operator person's id, as well as `samen_operator_write: true`. A changeset with no operator id is refused. The operator console's own form needs nothing: it runs `Samen.Web.Operator.Accounts.open/4`, which passes both.
+2. Code of your own that reads the operator's accounts through `Samen.Web.Operator.Reads` takes the signed-up organisations too; `Samen.Web.Operator.Reads.account_names/2` (the tenant plane's org directory) keeps the organisations the operator opened.
+
+Find it: `rg -n 'open_account|samen_operator_write' lib test`
+
+Why: an account opened with nobody on record is not opened, and the operator sees every organisation on the platform in one list.
+If skipped: a call to `:open_account` that carries no operator id is refused with an error on `org_id`.
+(CHANGELOG: "Changed: the operator's account list shows every organisation, and \"New account\" works without JavaScript and invites the owner")
 
 ## C. Generators and migrations
 
@@ -1941,6 +1974,8 @@ B23 (the first operator and the first account on a packaged release) comes from 
 
 B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing, database unreadable), every refusal point (the vault's key creation and its write under a present key, the blind-index and fleet keys, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, the race of two first writes, the writers on a database that is not bound (one lost key recorded, the erasure finished as `key_lost`, then the bind; a foreign store refused without `--store-holds-no-key`; the table missing), `kms.bind` (the count, every live subject checked, the keys attested outside the lock, a changed live set including an equal-count swap, a foreign store with colliding subject ids, no live subject and `sys:bidx`, an unhealthy store, an adapter without identity, already bound), the refresh timer and the writes that consult the cached mismatch (audit chain, erasure, fleet handles) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row and one removed key file the report says `key store not bound` and lists the lost subject, `kms.bind` refuses and names the order, `kms.accept_lost_keys` records the loss, `kms.bind` prints the exact line and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: the migration on an upgraded app with real data, a hosting platform or a mounted volume, a restored database dump, and two nodes writing a first key at the same moment against a real second node (the race is proven with a seam, and the unique row is what serializes real nodes).
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
+
+B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.

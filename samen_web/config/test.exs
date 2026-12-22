@@ -72,6 +72,7 @@ config :samen_web,
     Samen.WebTest.Fleet,
     Samen.WebTest.Tags,
     Samen.WebTest.Docs,
+    Samen.WebTest.Records,
     Samen.WebTest.Outreach,
     Samen.WebTest.Cms,
     # The framework-owned domains whose tables the host migrates (AI agent loop + replay).

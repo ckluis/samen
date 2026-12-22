@@ -49,6 +49,9 @@ overclaim, but the outward face should be accurate, so it was corrected.*
 
 ## 3. Landing page (`index.html`) — load-bearing claims → evidence
 
+> The landing page was replaced on 2026-12-21, after this sweep. This table audits the earlier page. The new page's
+> counts are computed by `site/landing/build.py`, and its limits are listed in its own section, "What it doesn't do yet".
+
 | Claim | Evidence | Status |
 |---|---|---|
 | 285 sabotages; each proves its named test fails when broken | `ls scripts/sabotages/*.patch` == 285; sabotage harness header contract (APP/TEST_FILES/MUST_FAIL) | SUPPORTED (corrected count) |

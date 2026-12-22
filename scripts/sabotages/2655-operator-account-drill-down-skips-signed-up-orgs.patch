@@ -1,0 +1,20 @@
+# SABOTAGE: the account's page reads the filed book only, so a signed-up organisation listed in the console 
+#   is not found
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_accounts_signup_test.exs
+# MUST_FAIL: the console's list, drill-down and metrics take the same set
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 87eba170..e2b6a22a 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -678,7 +678,7 @@ defmodule Samen.Web.Operator.Reads do
+   # `account_orgs/3` (see the moduledoc), narrowed to one id, `limit(1)`.
+   defp find_account_org(mount, operator_org_id, account_org_id) do
+     mount
+-    |> account_query(operator_org_id, include_unfiled: true)
++    |> account_query(operator_org_id, include_unfiled: false)
+     |> Ash.Query.filter(id == ^account_org_id)
+     |> Ash.Query.limit(1)
+     |> Ash.read!(authorize?: false)

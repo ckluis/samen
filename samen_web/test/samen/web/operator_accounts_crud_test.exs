@@ -27,6 +27,8 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
   alias Samen.Web.Reads, as: WebReads
   alias Samen.WebTest.Operator, as: Op
 
+  @operator_person "11111111-2222-4333-8444-555555555555"
+
   # -- harness -------------------------------------------------------------------
 
   # A LIGHT operator book: just the operator Org anchor (well-known id), no heavy
@@ -64,6 +66,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
     |> Phoenix.Component.assign(:samen_mount, mount)
     |> Phoenix.Component.assign(:samen_operator_role, role)
     |> Phoenix.Component.assign(:samen_acting_as, false)
+    |> Phoenix.Component.assign(:samen_operator_session, %{"samen_current_user" => @operator_person})
     |> AccountsLive.load()
   end
 
@@ -90,26 +93,22 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
   # Create — green + red (AC-G1-1/2)
   # ---------------------------------------------------------------------------
 
-  test "New account opens the modal; a VALID submit persists and refreshes the bounded list" do
+  test "the page carries the New account form; a VALID submit persists, says so, and refreshes the bounded list" do
     op = seed_operator_org()
     socket = mount_socket(build_operator_mount(op.id, labels: %{plan_labels: {__MODULE__, :offered_plans, []}}))
 
     rendered = html(socket)
     assert rendered =~ ~s(id="new-account")
-    assert rendered =~ ~s(phx-click="new_account")
-
-    socket = event(socket, "new_account", %{})
-    rendered = html(socket)
-    assert rendered =~ ~s(role="dialog")
-    assert rendered =~ ~s(id="new-account-form")
+    assert rendered =~ ~s(id="new-account-nojs-form" method="post" action="/operator/accounts")
+    assert rendered =~ ~s(phx-submit="save_new")
     assert rendered =~ ~s(name="form[name]")
+    refute rendered =~ ~s(role="dialog")
 
     socket = event(socket, "save_new", %{"form" => %{"name" => "Cascade Freight Co", "plan" => "growth"}})
 
-    refute socket.assigns.show_new
+    assert socket.assigns.flash["info"] == "Account Cascade Freight Co created."
     assert account_count(op.id) == 1
-    rendered = html(socket)
-    assert rendered =~ "Cascade Freight Co"
+    assert html(socket) =~ "Cascade Freight Co"
   end
 
   # ---------------------------------------------------------------------------
@@ -118,7 +117,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
 
   def offered_plans(_org_id), do: [%{key: "starter", label: "Starter"}, %{key: "growth", label: "Growth"}]
 
-  defp save(socket, form), do: socket |> event("new_account", %{}) |> event("save_new", %{"form" => form})
+  defp save(socket, form), do: event(socket, "save_new", %{"form" => form})
 
   test "RED: a read-only operator pushing save_new creates NOTHING; CONTROL: admin and support operators create" do
     op = seed_operator_org()
@@ -131,7 +130,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
 
     for {role, name} <- [operator_admin: "Admin Co", operator_support: "Support Co"] do
       socket = save(mount_socket(build_operator_mount(op.id), role), %{"name" => name})
-      refute socket.assigns.show_new
+      assert socket.assigns.flash["info"] == "Account #{name} created."
     end
 
     assert account_count(op.id) == 2
@@ -144,18 +143,18 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
     bare = mount_socket(build_operator_mount(op.id))
     assert account_count(op.id) == 0
     socket = save(bare, %{"name" => "Free Text Co", "plan" => "enterprise-free-forever"})
-    assert socket.assigns.show_new
+    assert socket.assigns.flash["error"] =~ "not offered"
     assert account_count(op.id) == 0
     socket = save(bare, %{"name" => "Default Co", "plan" => ""})
-    refute socket.assigns.show_new
+    assert socket.assigns.flash["info"] =~ "Default Co created"
     assert account_count(op.id) == 1
 
     mount = build_operator_mount(op.id, labels: %{plan_labels: {__MODULE__, :offered_plans, []}})
     socket = save(mount_socket(mount), %{"name" => "Forged Plan Co", "plan" => "enterprise-free-forever"})
-    assert socket.assigns.show_new
+    assert socket.assigns.flash["error"] =~ "not offered"
     assert account_count(op.id) == 1
     socket = save(mount_socket(mount), %{"name" => "Growth Co", "plan" => "growth"})
-    refute socket.assigns.show_new
+    assert socket.assigns.flash["info"] =~ "Growth Co created"
     assert account_count(op.id) == 2
   end
 
@@ -172,27 +171,22 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
 
     for slug <- [op.id, existing.id, "taken-slug"] do
       socket = save(mount_socket(mount), %{"name" => "Forged Name", "slug" => slug})
-      assert socket.assigns.show_new, "slug #{slug} must be refused"
+      assert socket.assigns.flash["error"] =~ "could not be saved", "slug #{slug} must be refused"
     end
 
     assert account_count(op.id) == 1
     socket = save(mount_socket(mount), %{"name" => "Honest Co", "slug" => "fresh-slug"})
-    refute socket.assigns.show_new
+    assert socket.assigns.flash["info"] =~ "Honest Co created"
     assert account_count(op.id) == 2
   end
 
-  test "RED PATH (AC-G1-2): an INVALID submit (missing required name) shows inline errors and persists NOTHING" do
+  test "RED PATH (AC-G1-2): an INVALID submit (missing required name) is refused with a message and persists NOTHING" do
     op = seed_operator_org()
-    socket =
-      mount_socket(build_operator_mount(op.id, labels: %{plan_labels: {__MODULE__, :offered_plans, []}}))
-      |> event("new_account", %{})
+    socket = mount_socket(build_operator_mount(op.id, labels: %{plan_labels: {__MODULE__, :offered_plans, []}}))
 
     socket = event(socket, "save_new", %{"form" => %{"name" => "", "plan" => "growth"}})
 
-    assert socket.assigns.show_new
-    rendered = html(socket)
-    assert rendered =~ "field-invalid"
-    assert rendered =~ "field-error"
+    assert socket.assigns.flash["error"] =~ "could not be saved"
     assert account_count(op.id) == 0
     assert socket.assigns.page.items == []
   end
@@ -272,7 +266,8 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
     # Non-vacuous: the account row renders (Org name is non-PII).
     assert rendered =~ "account-row"
     assert rendered =~ "Account 01"
-    refute rendered =~ ~s(phx-click="new_account")
+    refute rendered =~ "new-account-panel"
+    refute rendered =~ ~s(id="new-account")
     refute rendered =~ ~s(phx-click="delete")
     refute_vault_token(rendered)
   end

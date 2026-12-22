@@ -1,0 +1,26 @@
+# SABOTAGE: the operator's owner invitation is created with no expiry, so it cannot be accepted
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: the owner accepts the operator's invitation and holds the OWNER role
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index ba787c24..7cb7b1c0 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -1009,15 +1009,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
+             accept([:org_id, :email])
+             change(set_attribute(:role, :owner))
+             change(set_attribute(:status, "pending"))
+-
+-            change(fn changeset, _ctx ->
+-              expires_at =
+-                DateTime.utc_now()
+-                |> DateTime.add(Samen.Identity.Invite.ttl_seconds(), :second)
+-                |> DateTime.truncate(:second)
+-
+-              Ash.Changeset.force_change_attribute(changeset, :expires_at, expires_at)
+-            end)
+           end
+ 
+           # No actor-writable generic update. The default `update: :*` accepted

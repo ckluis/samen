@@ -409,10 +409,24 @@ tests = DECLARED (`targets.tsv`, sabotage `TEST_FILES`) ∪ DERIVED (test files 
 one of the target's modules — aliases expanded, exact names, never a submodule — or carrying `# MUTATION_OWNS:
 <repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
 (repeating one is an error, different ones intersect):
-`--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--list`, `--list-targets`, `--corpus`
+`--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--slice i/n` (with `--flat-rate`, `--rates`), `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
 `--ledger`. Ends `MUTATION GATE: ALL PASSED`. Full watch-list ≈ 47 min serial (401 mutants / 23 modules, measured after ARCH-26; was ≈ 15 min at 166): use the driver (`mutation_changed`
-in `pr`, twelve slices nightly) or `--shard`/`--file` chunks.
+in `pr`, nineteen cost-balanced slices nightly) or `--shard`/`--file` chunks.
+
+**How the watch-list slices are sized.** The Actions slices of `mutation_watchlist` (nightly) and `mutation_changed` (pull
+request) run `mutate.sh --slice i/n`, a partition balanced by estimated seconds, not mutant count. Each mutant costs its
+target's row in `scripts/mutation/rates.tsv` (measured seconds per mutant on Actions) or, for a target with no row, the
+step's `shard_each_s` (20 s). `scripts/mutation/slice.awk` cuts the mutant order into `n` contiguous runs at the smallest
+per-run bound a greedy fill can meet, so every mutant is in exactly one slice and the result is the same for the same tree.
+`--list --slice i/n` prints a `SLICE PLAN` line with every slice's estimate, and `scripts/ci actions plan full --selection
+--base <sha>` shows each slice's estimate beside its limit. A slice's estimate stays at or under `actions_slice_max_s`
+(1,800 s), and its limit is twice its estimate (60 min). The nightly count is derived in `ci/steps.conf`: the watch-list
+costs 36,759 s in all, so 20.4 slices of 1,800 s, and 21 contiguous slices (worst slice 1,780 s) is the smallest count
+under the maximum. `mutation_changed` picks the smallest `k` whose worst slice is under the maximum for the diff's selection.
+Mutants that pass leave no log in the Actions run, so both mutation jobs upload their `seconds per mutant` lines as the small
+artifact `ci-rates-<job>` on every outcome; refresh `rates.tsv` rows from it. `WLCOST` in `scripts/ci_test.sh` checks the
+partition (union, no duplicate, deterministic), the real tree's slice estimates against their limits, and the red path of count-based assignment.
 
 Never weaken it: (1) baseline green before scoring; (2) a kill is a NAMED test failure — a non-zero exit
 without an `N) test` header is `BUILD-REFUSED`, never a kill, and owning suites deliberately run without

@@ -48,7 +48,8 @@ defmodule Acme.Vertical.Record do
     authorizers: [Ash.Policy.Authorizer],
     extensions: [AshJsonApi.Resource],
     abbrev: "acm",
-    archivable: true
+    archivable: true,
+    keyset_sort: :inserted_at
 
   resource do
     description(

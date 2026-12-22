@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's owner invitation accepts an account filed under any organisation, not only the operator's own
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: the owner invitation is refused for an account that has a member
+diff --git a/samen_core/lib/samen/policy/operator_account_target.ex b/samen_core/lib/samen/policy/operator_account_target.ex
+index ed08be50..302a793d 100644
+--- a/samen_core/lib/samen/policy/operator_account_target.ex
++++ b/samen_core/lib/samen/policy/operator_account_target.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
+            |> Ash.read(authorize?: false) do
+       case orgs do
+         [%{org_id: filed}] when not is_nil(filed) ->
+-          if to_string(filed) == operator_org, do: no_members(membership_mod, target), else: {:ok, false}
++          if is_binary(filed), do: no_members(membership_mod, target), else: {:ok, false}
+ 
+         _ ->
+           {:ok, false}

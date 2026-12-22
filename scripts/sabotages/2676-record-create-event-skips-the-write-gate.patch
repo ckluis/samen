@@ -1,0 +1,19 @@
+# SABOTAGE: the record create event runs for a person the page offers no form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a viewer's create, archive and restore events change no row; a member's identical events change them
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index d7743ffe..99825f67 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Web.Records.IndexLive do
+   @impl true
+   TenantActor.refuse_events()
+ 
+-  def handle_event("create", %{"record" => params}, %{assigns: %{can_write: true}} = socket) do
++  def handle_event("create", %{"record" => params}, socket) do
+     %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
+ 
+     case Records.create(mount, org_id, scope, params) do

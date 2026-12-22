@@ -1,0 +1,19 @@
+# SABOTAGE: the invite_sent audit row of an operator's owner invitation stops naming the account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: GREEN: an owner address makes a pending OWNER invitation
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 5cdc0c47..912aa197 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -363,7 +363,7 @@ defmodule Samen.Identity.Invite do
+                    event: "invite_sent",
+                    subject_id: invitation.id,
+                    actor_id: actor_id(scope),
+-                   detail: Keyword.get(opts, :audit_detail)
++                   detail: nil
+                  ) do
+             :ok
+           else

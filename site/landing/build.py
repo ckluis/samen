@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Assemble the landing page (repo-root index.html) from the parts in this directory.
+"""Assemble the landing page (repo-root index.html) from page.html, screens.css and screens.js.
 
 Every number on the page that describes the tree is computed here, from the tree, at build
-time — the page cannot drift from the repo the way a hand-typed count does.
+time, so a rebuild corrects it. The product screens use the rules of samen_web's own
+stylesheet, and the data map is driftwood's committed catalog.
 
 Usage (from the repo root):  python3 site/landing/build.py [out]   (default out: index.html)
        python3 site/landing/build.py --check                      (exit 1 if index.html is stale)
 """
-import glob, os, re, subprocess, sys
+import glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-PARTS = ["00-head.html", "01-top.html", "02-act-start-trust.html", "03-act-rest-proof.html",
-         "04-bottom.html", "05-script.html"]
 
 
 def rel(*p):
@@ -30,6 +29,14 @@ def claude_md_count(name):
     return m.group(1)
 
 
+def read(name):
+    return open(os.path.join(HERE, name)).read()
+
+
+def fmt(n):
+    return "{:,}".format(n)
+
+
 def gen_gate_steps():
     src = open(rel("samen_core", "priv", "gen_app_flagship_probe.exs")).read()
     m = re.search(r"verifier gate \((\d+) steps", src)
@@ -38,85 +45,104 @@ def gen_gate_steps():
     return m.group(1)
 
 
-def scopes():
-    return sorted(os.path.basename(p)[:-3] for p in glob.glob(rel("samen_core", "lib", "samen", "scopes", "*.ex")))
+def test_files():
+    """ExUnit files in the tree: <app>/test/**/*_test.exs for every app and adapter at the root
+    (a dependency's own tests, under <app>/deps/, are not matched)."""
+    n = len(glob.glob(rel("*", "test", "**", "*_test.exs"), recursive=True))
+    if not n:
+        sys.exit("build: found no *_test.exs files — refusing to print a zero")
+    return n
 
 
-def route_macros():
-    src = open(rel("samen_web", "lib", "samen", "web", "router.ex")).read()
-    return sorted(set(re.findall(r"defmacro (samen_[a-z_]+_routes)", src)))
+def code_lines(path):
+    """Lines of Elixir that are code: not blank, not a comment, not inside a @moduledoc/@doc
+    heredoc. The same rule for every number the page states, so they compare."""
+    n, indoc = 0, False
+    for line in open(path):
+        s = line.strip()
+        if indoc:
+            if s.startswith('"""'):
+                indoc = False
+            continue
+        if re.match(r'@(moduledoc|doc|typedoc)\s+(~[sS])?"""', s):
+            indoc = True
+            continue
+        if s and not s.startswith("#"):
+            n += 1
+    return n
 
 
-def scope_tiles(names):
-    label = {"crm": "CRM", "cms": "CMS", "sales_ops": "Sales ops"}
-    out, cols, w, h, gx, gy = [], 4, 132, 62, 10, 10
-    for i, n in enumerate(names):
-        r, c = divmod(i, cols)
-        x, y = c * (w + gx), r * (h + gy)
-        txt = label.get(n, n.replace("_", " ").capitalize())
-        out.append('<g transform="translate(%d,%d)"><rect width="%d" height="%d" rx="12" class="f-raised" stroke="#2A2E42"/>'
-                   '<circle cx="18" cy="31" r="4" fill="#4CC294"/><text x="30" y="35" class="t-ink" font-size="13">%s</text></g>'
-                   % (x, y, w, h, txt))
-    return "\n    ".join(out)
+def loc(globs):
+    files = sorted({f for g in globs for f in glob.glob(rel(g), recursive=True)})
+    if not files:
+        sys.exit("build: no files for %s — refusing to print a zero" % globs)
+    return sum(code_lines(f) for f in files), len(files)
+
+
+def screens_css(js):
+    """The rules of the product's stylesheet that the drawn screens use, then screens.css."""
+    css = re.sub(r"/\*.*?\*/", "", open(rel("samen_web/priv/static/assets/samen_ui.css")).read(), flags=re.S)
+    used, out, i = set(re.findall(r"[\w-]+", js)), [], 0
+    while (b := css.find("{", i)) >= 0:
+        depth, j = 1, b + 1
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[j], 0)
+            j += 1
+        sel, body, i = css[i:b].strip(), re.sub(r"\s+", " ", css[b + 1:j - 1]).strip(), j
+        if sel.startswith("@"):
+            continue
+        keep = [s.strip() for s in sel.split(",") if all(c in used for c in re.findall(r"\.([\w-]+)", s))]
+        if keep:  # the screens live in shadow roots, where :root and body are :host
+            out.append(",".join(":host" if s in (":root", "body") else s for s in keep) + "{" + body + "}")
+    return "\n".join(out) + "\n" + read("screens.css")
+
+
+# the catalog's domains in the page's order, with the name a reader knows them by
+DOMAINS = {"Freight": "Freight", "Crm": "CRM", "Support": "Support", "Billing": "Billing", "Marketing": "Marketing",
+           "Chat": "Chat", "Automation": "Automation", "Work": "Tasks", "SalesOps": "Sales leads", "Docs": "Documents",
+           "Calendar": "Calendar", "Locations": "Locations", "Tags": "Tags", "Primitives": "Shared parts",
+           "Operator": "Your company", "AI": "AI agent", "Replay": "Session replay", "Analytics": "Analytics",
+           "Aggregate": "Totals only"}
 
 
 def data_map():
-    """The data-map numbers, from driftwood's committed catalog (the same dict the map is
-    built from): tables, PII fields, and edges counted the way Samen.DataMap draws them
-    (declared belongs_to + many_to_many, plus a has_one/has_many no belongs_to declares)."""
-    import json
-    d = json.load(open(rel("driftwood", "schema.dict.json")))
-    tables = d["tables"]
-    pii = sum(1 for t in tables for f in t["fields"] if f["pii"])
-    belongs = {(t["resource"], r["destination"], r["source_attribute"])
-               for t in tables for r in t.get("relationships", []) if r["type"] == "belongs_to"}
-    edges = set(belongs)
+    """Every table of driftwood's committed catalog as [domain, label, [vault field labels]]."""
+    tables = json.load(open(rel("driftwood", "schema.dict.json")))["tables"]
+    if not tables:
+        sys.exit("build: driftwood/schema.dict.json has no tables, refusing to print a zero")
+    order, rows = list(DOMAINS), []
     for t in tables:
-        for r in t.get("relationships", []):
-            if r["type"] in ("has_many", "has_one"):
-                edges.add((r["destination"], t["resource"], r["destination_attribute"]))
-            elif r["type"] == "many_to_many":
-                edges.add((t["resource"], r["destination"], "m2m:" + str(r["through"])))
-    if not tables or not edges:
-        sys.exit("build: driftwood/schema.dict.json has no tables or no relationships — refusing to print a zero")
-    erd = open(os.path.join(HERE, "data-map-crm.frag.html")).read().strip()
-    return {"DM_TABLES": str(len(tables)), "DM_EDGES": str(len(edges)), "DM_PII": str(pii), "DATA_MAP_ERD": erd}
-
-
-def build_sha():
-    try:
-        return subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], text=True).strip()
-    except Exception:
-        return "unknown"
+        domain = t["resource"].split(".")[1]
+        if domain not in DOMAINS:
+            sys.exit("build: no name for the catalog domain %r, add it to DOMAINS" % domain)
+        fields = [f["label"].replace("Cdl", "CDL").replace("Totp", "TOTP") for f in t["fields"] if f["pii"]]
+        rows.append((order.index(domain), -len(fields), t["resource"], [DOMAINS[domain], t["label"], fields]))
+    return [r[3] for r in sorted(rows, key=lambda r: r[:3])]
 
 
 def values():
-    sc = scopes()
-    macros = route_macros()
-    if not sc or not macros:
-        sys.exit("build: found no scopes or no route macros — refusing to print a zero")
+    app, framework = loc(["driftwood/lib/**/*.ex"])[0], loc(["samen_core/lib/**/*.ex", "samen_web/lib/**/*.ex"])[0]
+    pct, tables, js = 100 * app / (app + framework), data_map(), read("screens.js")
     return {
-        "SABOTAGES": str(count("scripts/sabotages/*.patch")),
+        "SCREENS_JS": js.replace("/*MAP*/[]", json.dumps(tables, separators=(",", ":"))),
+        "SCREENS_CSS": screens_css(js),
+        "SABOTAGES": fmt(count("scripts/sabotages/*.patch")),
         "ADRS": str(count("docs/adr/ADR-*.md")),
+        "TEST_FILES": fmt(test_files()),
         "VERIFIERS": str(count("samen_core/lib/mix/tasks/samen.verify.*.ex")),
-        "SCOPES": str(len(sc)),
-        "ROUTE_MACROS": str(len(macros)),
-        "SCOPE_TILES": scope_tiles(sc),
         "GEN_GATE_STEPS": gen_gate_steps(),
-        "PII_TIERS": str(count("samen_core/lib/samen/no_plaintext_pii/tiers/**/*.ex") + count("samen_core/lib/samen/no_plaintext_pii/tiers/*.ex")),
-        "SHRED_TIERS": str(count("samen_core/lib/samen/no_plaintext_pii/tiers/post_shred/*.ex")),
-        "MUT_WATCH_MODULES": claude_md_count("watchlist_modules"),
-        "MUT_WATCH_MUTANTS": claude_md_count("watchlist_mutants"),
         "MUT_CORPUS_TARGETS": claude_md_count("corpus_targets"),
         "MUT_CORPUS_MUTANTS": claude_md_count("corpus_mutants"),
-        **data_map(),
-        # the commit the counts were read from; --check ignores it so a rebuild is not "stale" per commit
-        "BUILD_SHA": build_sha(),
+        "DW_LOC": fmt(app),
+        "FW_LOC": fmt(framework),
+        "DW_PCT": "%.1f" % pct,
+        "DW_PCT_ROUND": "%.0f" % pct,
+        "DM_PII_TABLES": str(sum(1 for t in tables if t[2])),
     }
 
 
 def render(vals):
-    html = "".join(open(os.path.join(HERE, p)).read() for p in PARTS)
+    html = read("page.html")
     for k, v in vals.items():
         html = html.replace("{{%s}}" % k, v)
     left = sorted(set(re.findall(r"\{\{([A-Z_]+)\}\}", html)))
@@ -127,20 +153,18 @@ def render(vals):
 
 def main(argv):
     vals = values()
+    html = render(vals)
     if argv[:1] == ["--check"]:
-        cur = open(rel("index.html")).read()
-        vals["BUILD_SHA"] = (re.search(r"generated from the tree at build time \(([^)]*)\)", cur) or [None, ""])[1]
-        if render(vals) != cur:
+        if html != open(rel("index.html")).read():
             print("LANDING: index.html is stale — run: python3 site/landing/build.py")
             return 1
         print("LANDING: OK (index.html matches site/landing/ and the tree's counts)")
         return 0
     out = argv[0] if argv else rel("index.html")
-    html = render(vals)
     with open(out, "w") as f:
         f.write(html)
     print("LANDING: wrote %s (%d KB) · %s" % (out, len(html) // 1024,
-          " · ".join("%s=%s" % (k, v) for k, v in vals.items() if k not in ("SCOPE_TILES", "DATA_MAP_ERD"))))
+          " · ".join("%s=%s" % kv for kv in vals.items() if not kv[0].startswith("SCREENS_"))))
     return 0
 
 

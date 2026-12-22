@@ -4,13 +4,13 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/operator_accounts_crud_test.exs
 # MUST_FAIL: a plan the host does not offer is refused
-diff --git a/samen_web/lib/samen/web/operator/accounts_live.ex b/samen_web/lib/samen/web/operator/accounts_live.ex
-index bb0ddf08..dfcb30a4 100644
---- a/samen_web/lib/samen/web/operator/accounts_live.ex
-+++ b/samen_web/lib/samen/web/operator/accounts_live.ex
-@@ -164,6 +164,9 @@ defmodule Samen.Web.Operator.AccountsLive do
- 
-   defp check_plan(params, socket) do
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index beb56d88..0a14f78a 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -44,6 +44,9 @@ defmodule Samen.Web.Operator.Accounts do
+   @spec check_plan(map(), Mount.t()) :: {:ok, map()} | {:error, :invalid_plan}
+   def check_plan(params, %Mount{} = mount) do
      case params |> Map.get("plan") |> to_string() |> String.trim() do
 +      plan when plan != "" ->
 +        {:ok, Map.put(params, "plan", plan)}

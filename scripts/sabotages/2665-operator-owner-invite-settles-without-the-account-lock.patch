@@ -1,0 +1,18 @@
+# SABOTAGE: the settle of an owner invitation takes no account lock
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: the send's settle holds the account's lock
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index c41c36f3..8edf97e3 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -360,7 +360,6 @@ defmodule Samen.Identity.Invite do
+       try do
+         mods.repo.transaction(fn ->
+           lock_invite(mods, org_id, bidx)
+-          if Keyword.get(opts, :action) == :create_for_account, do: lock_invite(mods, org_id, @account_lock)
+           run_hook(mods, :after_settle_lock)
+ 
+           with :ok <- set_status(mods, invitation.id, "sending", "pending", %{}),

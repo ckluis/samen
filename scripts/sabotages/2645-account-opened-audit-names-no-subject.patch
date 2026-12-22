@@ -1,0 +1,19 @@
+# SABOTAGE: the account_opened audit row stops naming the new organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: GREEN: an operator's POST files the account
+diff --git a/samen_core/lib/samen/identity/audit_account_opened.ex b/samen_core/lib/samen/identity/audit_account_opened.ex
+index 083040d4..948387d6 100644
+--- a/samen_core/lib/samen/identity/audit_account_opened.ex
++++ b/samen_core/lib/samen/identity/audit_account_opened.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Identity.AuditAccountOpened do
+ 
+       case Samen.Scopes.Identity.Audit.auth_event(repo,
+              event: "account_opened",
+-             subject_id: org.id,
++             subject_id: nil,
+              actor_id: Map.get(changeset.context, :samen_operator_id),
+              detail: "plan=#{org.plan}"
+            ) do

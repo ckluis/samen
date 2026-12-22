@@ -190,6 +190,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
           create :open_account do
             accept([:name, :slug, :plan, :org_id])
             change(Samen.Identity.SlugFree)
+            change(Samen.Identity.AuditAccountOpened)
           end
 
           # Settings update (admin+, policy below): name/slug/session cap only. `plan` and
@@ -1002,6 +1003,23 @@ defmodule Samen.Scopes.Identity.Blueprint do
             end)
           end
 
+          # The operator's owner invitation: the same row as `:create` (status, expiry), filed in the invited account,
+          # with the role fixed to owner. Reachable only through `Samen.Identity.Invite.create_for_account/4`.
+          create :create_for_account do
+            accept([:org_id, :email])
+            change(set_attribute(:role, :owner))
+            change(set_attribute(:status, "pending"))
+
+            change(fn changeset, _ctx ->
+              expires_at =
+                DateTime.utc_now()
+                |> DateTime.add(Samen.Identity.Invite.ttl_seconds(), :second)
+                |> DateTime.truncate(:second)
+
+              Ash.Changeset.force_change_attribute(changeset, :expires_at, expires_at)
+            end)
+          end
+
           # No actor-writable generic update. The default `update: :*` accepted
           # `role`/`status`/`email` under the org-scope policy alone, so ANY in-org
           # actor could raise a pending invite to `:owner` (accept then lands
@@ -1080,8 +1098,24 @@ defmodule Samen.Scopes.Identity.Blueprint do
         end
 
         policies do
-          policy action_type([:read, :create, :update, :destroy]) do
+          policy action_type([:read, :update, :destroy]) do
             authorize_if(Samen.Policy.OrgScope)
+          end
+
+          policy action(:create) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+
+          # The operator's owner invitation (`Samen.Identity.Invite.create_for_account/4`): the write is made as an actor of
+          # the invited ACCOUNT carrying the operator person's id, so org scope cannot vouch for the operator. Two checks
+          # instead, both must hold: the console vouched for the operator write role (`context.samen_operator_write`),
+          # and the invited organisation is an account filed under the operator's organisation that has no member yet
+          # (`Samen.Policy.OperatorAccountTarget`). The role is owner, set by the action itself and never an input:
+          # `ManageRole` cannot grant it, because no actor out-ranks an owner.
+          policy action(:create_for_account) do
+            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+            forbid_unless(Samen.Policy.OperatorAccountTarget)
+            authorize_if(always())
           end
 
           # ADR-035 §5 A2 — the ADR's named exemplar of a capability an

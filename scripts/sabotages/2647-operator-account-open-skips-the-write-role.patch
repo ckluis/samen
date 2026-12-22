@@ -1,0 +1,28 @@
+# SABOTAGE: opening an account stops checking the operator write role, in the function and in the context it hands the kernel
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: a read-only operator writes nothing
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..78d8524b 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Web.Operator.Accounts do
+   @spec open(Mount.t(), term(), String.t() | nil, term()) :: {:ok, term(), invite()} | {:error, error()}
+   def open(%Mount{} = mount, role, operator_id, params) do
+     with {:ok, params, owner} <- shape(params),
+-         :ok <- check_role(role),
++         :ok <- :ok,
+          :ok <- check_operator(operator_id),
+          {:ok, params} <- check_plan(params, mount),
+          :ok <- check_owner(owner, operator_id),
+@@ -150,7 +150,7 @@ defmodule Samen.Web.Operator.Accounts do
+         Mount.resource(mount, Org)
+         |> Ash.Changeset.for_create(:open_account, attrs,
+           scope: scope,
+-          context: %{samen_operator_write: Authz.write_role?(role), samen_operator_id: operator_id}
++          context: %{samen_operator_write: true, samen_operator_id: operator_id}
+         )
+         |> Ash.create(scope: scope)
+       end)
