@@ -1,0 +1,19 @@
+# SABOTAGE: the agent decision accepts an approval of any kind
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/agent_decide_kind_test.exs
+# MUST_FAIL: a pii_reveal approval id is refused by the agent decide path
+diff --git a/samen_web/lib/samen/web/ai/agent_reads.ex b/samen_web/lib/samen/web/ai/agent_reads.ex
+index 9387d6cc..9f353731 100644
+--- a/samen_web/lib/samen/web/ai/agent_reads.ex
++++ b/samen_web/lib/samen/web/ai/agent_reads.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Web.AI.AgentReads do
+ 
+   defp agent_proposal(approval_id) do
+     case Samen.Approvals.get(approval_id) do
+-      {:ok, %{kind: kind}} -> if kind == WriteProposal.kind(), do: :ok, else: {:error, :not_an_agent_proposal}
++      {:ok, %{kind: kind}} -> if is_binary(kind), do: :ok, else: {:error, :not_an_agent_proposal}
+       {:error, reason} -> {:error, reason}
+     end
+   end
