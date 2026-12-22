@@ -394,6 +394,16 @@ defmodule Samen.Meta.CiDriverGuardTest.MutationRates do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.WatchlistCost do
+  use ExUnit.Case, async: true
+
+  @moduletag timeout: 300_000
+
+  test "WLCOST the nightly watch-list slices are balanced by measured cost, not mutant count" do
+    Samen.Meta.CiDriverGuard.run_case!("WLCOST")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.MutationOverhead do
   use ExUnit.Case, async: true
 

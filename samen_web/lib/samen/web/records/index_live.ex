@@ -1,0 +1,262 @@
+defmodule Samen.Web.Records.IndexLive do
+  @moduledoc """
+  The record screen of ONE governed, organisation-scoped resource (ADR-056 D1), mounted on the tenant plane by `samen_records_routes/3` at `/records`.
+
+  A table of the resource's records (every public and PII attribute, newest first, a keyset page of 25), a create form with
+  the same fields, and archive / restore when the resource is archivable. Built on `Samen.Web.ListLive`,
+  `Samen.Web.Records.page/3` (`Samen.Web.Reads.page!/3` + `Samen.Api.PiiResolution`) and the `Samen.UI` kit.
+
+  ## No client JavaScript is required
+
+  The create form is a real `method="post"` form to `Samen.Web.Records.RecordsController` carrying the CSRF token; with
+  JavaScript the same form is handled by the `create` event. Both run `Samen.Web.Records.create/4`.
+
+  ## Who acts
+
+  The signed-in person's resolved membership role (`Samen.Web.TenantActor`); the organisation is the one the gate pinned,
+  never a form value. A person below `:member` sees the table without the form and the row controls. The read behind the page
+  (`Samen.Web.Records.page/3`) resolves the vault field masked on the operator plane; this view is mounted on the tenant plane only.
+  """
+  use Phoenix.LiveView
+
+  import Samen.UI
+  import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
+  import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
+
+  alias Samen.Web.CurrentOrg
+  alias Samen.Web.Records
+  alias Samen.Web.TenantActor
+  require TenantActor
+
+  use Samen.Web.ListLive,
+    reads: &Samen.Web.Records.page/3,
+    sortable: [:inserted_at],
+    default_sort: {:inserted_at, :desc},
+    page_size: 25
+
+  @impl true
+  def mount(params, session, socket) do
+    socket = Samen.Web.Live.assign_mount(socket, session)
+    org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
+    {:ok, load(assign(socket, org_id: org_id, return_to: nil, form_errors: [], notice: nil), org_id)}
+  end
+
+  @impl true
+  def handle_params(params, uri, socket) do
+    org_id = CurrentOrg.reresolve(socket, params)
+    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri)) |> status_notice(params), org_id)}
+  end
+
+  # The outcome code the POST fallback redirects with (`RecordsController`).
+  defp status_notice(socket, %{"status" => "saved"}), do: assign(socket, notice: "Record saved.", form_errors: [])
+
+  defp status_notice(socket, %{"status" => "invalid"}),
+    do: assign(socket, notice: nil, form_errors: ["Some values were not accepted. Check the form and try again."])
+
+  defp status_notice(socket, _params), do: socket
+
+  @doc false
+  def load(socket, nil) do
+    socket
+    |> Samen.Web.ListLive.refuse()
+    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil)
+    |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
+    |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+    |> assign_resource()
+  end
+
+  def load(socket, org_id) do
+    case TenantActor.assign_actor(socket, org_id) do
+      {:ok, socket} ->
+        socket = socket |> assign(no_org: false, org_id: org_id) |> assign_resource()
+
+        # a mount that serves no resource reads nothing: no list context, an empty page
+        if socket.assigns.resource_ok? do
+          init_list(socket, socket.assigns.samen_mount, socket.assigns.acting_scope)
+        else
+          socket |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+        end
+
+      {:refused, socket} ->
+        load_refused(socket, org_id)
+    end
+  end
+
+  @doc false
+  def actor_regained(%{assigns: %{org_id: _}} = socket), do: load(socket, socket.assigns.org_id)
+
+  @doc false
+  def actor_lost(%{assigns: %{org_id: _}} = socket), do: load_refused(socket, socket.assigns.org_id)
+
+  @doc false
+  def actor_changed(socket), do: socket
+
+  defp load_refused(socket, org_id) do
+    socket
+    |> Samen.Web.ListLive.refuse()
+    |> assign(no_org: false, org_id: org_id)
+    |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+    |> assign_resource()
+  end
+
+  defp assign_resource(socket) do
+    case Records.resource(socket.assigns[:samen_mount]) do
+      {:ok, resource} ->
+        assign(socket,
+          columns: Records.columns(resource),
+          fields: Records.form_fields(resource),
+          archivable?: Records.archivable?(resource),
+          resource_ok?: true
+        )
+
+      {:error, _} ->
+        assign(socket, columns: [], fields: [], archivable?: false, resource_ok?: false)
+    end
+  end
+
+  # -- events ------------------------------------------------------------------------------------------------------
+
+  @impl true
+  TenantActor.refuse_events()
+
+  def handle_event("create", %{"record" => params}, %{assigns: %{can_write: true}} = socket) do
+    %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
+
+    case Records.create(mount, org_id, scope, params) do
+      {:ok, _record} ->
+        {:noreply, socket |> assign(form_errors: [], notice: "Record saved.") |> load(org_id)}
+
+      {:error, {:invalid, messages}} ->
+        {:noreply, assign(socket, form_errors: messages, notice: nil)}
+
+      {:error, kind} ->
+        {:noreply, assign(socket, form_errors: [Samen.Web.Reads.Guard.write_copy(kind, "save that record")], notice: nil)}
+    end
+  end
+
+  def handle_event(event, %{"id" => id}, %{assigns: %{can_write: true}} = socket) when event in ["archive_record", "restore_record"] do
+    %{samen_mount: mount, acting_scope: scope} = socket.assigns
+    which = if event == "archive_record", do: :archive, else: :restore
+
+    case Records.set_archived(mount, scope, which, id) do
+      # The same list again for the same filter, page and archived toggle (`list_retry` re-reads the current state).
+      :ok ->
+        Samen.Web.ListLive.handle_list_event("list_retry", %{}, assign(socket, form_errors: [], notice: nil))
+
+      {:error, kind} ->
+        what = if which == :archive, do: "archive that record", else: "restore that record"
+        {:noreply, assign(socket, form_errors: [Samen.Web.Reads.Guard.write_copy(kind, what)], notice: nil)}
+    end
+  end
+
+  def handle_event(event, _params, socket) when event in ["create", "archive_record", "restore_record"] do
+    {:noreply, assign(socket, form_errors: ["You don't have permission to change records."], notice: nil)}
+  end
+
+  # -- render ------------------------------------------------------------------------------------------------------
+
+  @impl true
+  def render(assigns) do
+    assigns = assign(assigns, :post_path, post_path(assigns))
+
+    ~H"""
+    <div id="records">
+      <.app_shell>
+        <:sidebar>
+          <div class="side-min">
+            <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
+            <span>Records</span>
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
+          </div>
+        </:sidebar>
+
+        <.topbar title="Records" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Records"]}>
+          <:actions></:actions>
+        </.topbar>
+
+        <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
+
+        <%= cond do %>
+        <% @no_org -> %>
+          <.no_org_card mount={@samen_mount} />
+        <% @actor_state in [:denied, :unavailable] -> %>
+          <.actor_refused state={@actor_state} title="Records" nothing="there are no records to show" />
+        <% not @resource_ok? -> %>
+          <div class="wrap"><div class="gtitle"><h3>Records unavailable</h3><span class="lane">This screen has no record type mounted.</span></div></div>
+        <% true -> %>
+          <div class="wrap">
+            <div :if={@notice} id="records-notice" class="card" style="padding:10px 14px;font-size:12px">{@notice}</div>
+            <div :if={@form_errors != []} id="records-errors" class="card form-error" role="alert" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
+              <p :for={message <- @form_errors}>{message}</p>
+            </div>
+
+            <div :if={@can_write} id="records-create" class="card" style="padding:14px 16px;margin-bottom:14px">
+              <div class="gtitle"><h3>New record</h3></div>
+              <form id="record-form" method="post" action={@post_path} phx-submit="create">
+                <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@post_path)} />
+                <div :for={f <- @fields} style="margin-bottom:8px">
+                  <label for={"record-#{f.name}"} style="display:block;font-size:12px;color:var(--muted)">{f.label}</label>
+                  <%= if f.kind == :checkbox do %>
+                    <input type="hidden" name={"record[#{f.name}]"} value="false" />
+                    <input type="checkbox" id={"record-#{f.name}"} name={"record[#{f.name}]"} value="true" />
+                  <% else %>
+                    <input
+                      type={if f.kind == :number, do: "number", else: "text"}
+                      id={"record-#{f.name}"}
+                      name={"record[#{f.name}]"}
+                      autocomplete="off"
+                      step={if f.kind == :number, do: "any"}
+                    />
+                  <% end %>
+                </div>
+                <.button type="submit" variant="primary" id="record-submit">Save record</.button>
+              </form>
+            </div>
+
+            <div class="gtitle">
+              <h3>Records</h3>
+              <span class="n">{length(@page.items)}</span>
+              <.button :if={@archivable?} type="button" phx-click="toggle_archived" id="toggle-archived">
+                {if @list_state.show_archived, do: "Show current", else: "Show archived"}
+              </.button>
+            </div>
+            <.list_view
+              id="records-list"
+              page={@page}
+              state={@list_state}
+              error={@list_error}
+              retry_event="list_retry"
+              row_class="record-row"
+              filter_placeholder="Filter records…"
+              empty_text="No records yet."
+              empty_icon="□"
+              empty_body="Records you save appear here, newest first."
+            >
+              <:head>
+                <th :for={c <- @columns} scope="col">{c.label}</th>
+                <th :if={@can_write and @archivable?} scope="col"><span class="sr-only">Actions</span></th>
+              </:head>
+              <:row :let={record}>
+                <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(Map.get(record, c.name))}</td>
+                <td :if={@can_write and @archivable?}>
+                  <%= if @list_state.show_archived do %>
+                    <.button type="button" phx-click="restore_record" phx-value-id={record.id}>Restore</.button>
+                  <% else %>
+                    <.button type="button" phx-click="archive_record" phx-value-id={record.id}>Archive</.button>
+                  <% end %>
+                </td>
+              </:row>
+            </.list_view>
+          </div>
+        <% end %>
+      </.app_shell>
+    </div>
+    """
+  end
+
+  # The POST target names the organisation the page shows; the gate re-validates it against the person's own on arrival.
+  defp post_path(%{samen_mount: mount, org_id: org_id}) do
+    path = Samen.Web.Mount.label(mount, :records_path, "/records")
+    if is_binary(org_id), do: "#{path}?org=#{URI.encode_www_form(org_id)}", else: path
+  end
+end

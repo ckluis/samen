@@ -73,6 +73,66 @@ defmodule Samen.WebTest.SecurityRouter do
     plug(:fetch_session)
   end
 
+  # The record screen rides the CSRF-protected pipeline a generated host's `:browser` carries (the others here do not).
+  pipeline :browser_csrf do
+    plug(:accepts, ["html"])
+    plug(:fetch_session)
+    plug(:protect_from_forgery)
+  end
+
+  scope "/" do
+    pipe_through(:browser_csrf)
+
+    # ADR-056 - the generic record screen over `Records.Item`: the shape of a generated app's `Vertical.Record` (an
+    # organisation policy on every action, no role rule, archivable, one vault field, `keyset_sort: :inserted_at`).
+    # What refuses a viewer there is the screen's own role gate.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Item,
+      repo: Samen.WebTest.Repo,
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    # A resource whose policy lets reads through: only the screen's own organisation filter holds the boundary.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Loose,
+      repo: Samen.WebTest.Repo,
+      path: "/loose-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    # Mounts the screen must refuse to serve (each is a resource of its mounted domain). `Open` has an authorizer, the
+    # `org_id` column and the `inserted_at` keyset sort and nothing else, so it isolates the organisation-policy rule;
+    # `RichTypes.Item` has no authorizer and no keyset sort, so more than one rule refuses it; `ModelCall` is
+    # framework-internal; `Docs.Note` is organisation-scoped without the `inserted_at` keyset sort.
+    samen_records_routes(:records, Samen.WebTest.Records,
+      resource: Samen.WebTest.Records.Open,
+      repo: Samen.WebTest.Repo,
+      path: "/open-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_records_routes(:records, Samen.WebTest.RichTypes,
+      resource: Samen.WebTest.RichTypes.Item,
+      repo: Samen.WebTest.Repo,
+      path: "/no-policy-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_records_routes(:records, Samen.AI.Domain,
+      resource: Samen.AI.ModelCall,
+      repo: Samen.WebTest.Repo,
+      path: "/internal-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_records_routes(:records, Samen.WebTest.Docs,
+      resource: Samen.WebTest.Docs.Note,
+      repo: Samen.WebTest.Repo,
+      path: "/unsorted-records",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+  end
+
   scope "/" do
     pipe_through(:browser)
 

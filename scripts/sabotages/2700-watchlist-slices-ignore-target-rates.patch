@@ -1,0 +1,20 @@
+# SABOTAGE: the watch-list slice partition prices every mutant at the flat rate and ignores the per-target 
+#   rates, so a slice that holds the slow targets outgrows its limit again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: WLCOST the nightly watch-list slices are balanced by measured cost, not mutant count
+diff --git a/scripts/mutation/slice.awk b/scripts/mutation/slice.awk
+index ee022926..233c3405 100644
+--- a/scripts/mutation/slice.awk
++++ b/scripts/mutation/slice.awk
+@@ -10,7 +10,7 @@
+ BEGIN {
+   while ((getline l < rates) > 0) { if (l ~ /^[ \t]*(#|$)/) continue; split(l, c, "\t"); r[c[1]] = c[2] + 0 }
+ }
+-{ line[NR] = $0; w[NR] = ($1 in r) ? r[$1] : flat + 0; tot += w[NR]; if (w[NR] > mx) mx = w[NR] }
++{ line[NR] = $0; w[NR] = flat + 0; tot += w[NR]; if (w[NR] > mx) mx = w[NR] }
+ function runs(b,   k, cur, cnt) {
+   cnt = 0; cur = 0
+   for (k = 1; k <= NR; k++) { if (cur > 0 && cur + w[k] > b) { cnt++; cur = 0 } cur += w[k] }

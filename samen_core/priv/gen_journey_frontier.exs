@@ -13,5 +13,5 @@
   tenant: :complete,
   operator: :complete,
   crawl: :complete,
-  record: {:r1, "no record screen is mounted: GET /records -> 404"}
+  record: {:r3, "no \"Open account\" link to act in the owner's account"}
 }
