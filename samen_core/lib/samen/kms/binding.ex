@@ -485,12 +485,13 @@ defmodule Samen.Kms.Binding do
 
   @doc """
   Forget the cached state of `repo` (tests). A refresh that is running is joined first (the refresh children, then the pass
-  of `Samen.Kms.Binding.Refresher`), so a state read before the reset is not remembered after it.
+  of `Samen.Kms.Binding.Refresher`, which stops watching the repo), so a state read before the reset is not remembered after
+  it and no later pass reads it again.
   """
   @spec reset(module()) :: :ok
   def reset(repo) do
     if Process.whereis(@sup), do: await_idle()
-    if Process.whereis(Samen.Kms.Binding.Refresher), do: :sys.get_state(Samen.Kms.Binding.Refresher)
+    Samen.Kms.Binding.Refresher.unwatch(repo)
     cell = cell(repo)
     for slot <- 1..@slots, do: :atomics.put(cell, slot, 0)
     :persistent_term.erase({__MODULE__, :value, repo})

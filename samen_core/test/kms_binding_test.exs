@@ -49,6 +49,14 @@ defmodule Samen.KmsBindingTest do
     {:ok, a: a, b: b}
   end
 
+  defp flush_refreshed do
+    receive do
+      {:binding_refreshed, _} -> flush_refreshed()
+    after
+      0 -> :ok
+    end
+  end
+
   defp store!(dir) do
     # a directory of an earlier run that was stopped before it cleaned up must not be taken for this test's own
     File.rm_rf!(dir)
@@ -1252,6 +1260,24 @@ defmodule Samen.KmsBindingTest do
       Samen.Kms.Binding.Refresher.watch(@repo)
       assert_receive {:binding_refreshed, @repo}, 5_000
       assert Binding.cached_mismatch?(@repo)
+    end
+
+    test "a reset ends the watch: no later pass reads the state of the repo again", %{a: a} do
+      {_s, _} = unbound_with_rows(a)
+      Application.put_env(:samen_core, :kms_binding_ttl_ms, 20)
+      on_exit(fn -> Application.delete_env(:samen_core, :kms_binding_ttl_ms) end)
+      :ok = Samen.Kms.Binding.Refresher.notify(self())
+      Samen.Kms.Binding.Refresher.watch(@repo)
+      # positive control: the watched repo is passed over, again and again
+      assert_receive {:binding_refreshed, @repo}, 5_000
+      assert_receive {:binding_refreshed, @repo}, 5_000
+      assert {:ok, {:unbound, :rows}} = Binding.read(@repo)
+
+      Binding.reset(@repo)
+      flush_refreshed()
+      refute_receive {:binding_refreshed, @repo}, 200
+      assert Binding.refresh_due?(@repo)
+      assert :atomics.get(:persistent_term.get({Binding, :cell, @repo}), 2) == 0
     end
   end
 end

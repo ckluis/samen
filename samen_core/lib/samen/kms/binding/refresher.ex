@@ -21,6 +21,12 @@ defmodule Samen.Kms.Binding.Refresher do
     :ok
   end
 
+  @doc "Stop watching `repo` and return when no pass over it is running (`Samen.Kms.Binding.reset/1`, tests)."
+  @spec unwatch(module()) :: :ok
+  def unwatch(repo) do
+    if Process.whereis(__MODULE__), do: GenServer.call(__MODULE__, {:unwatch, repo}), else: :ok
+  end
+
   @doc "Send `{:binding_refreshed, repo}` to `pid` after every pass over a repo (tests)."
   @spec notify(pid()) :: :ok
   def notify(pid), do: GenServer.call(__MODULE__, {:notify, pid})
@@ -33,6 +39,8 @@ defmodule Samen.Kms.Binding.Refresher do
 
   @impl true
   def handle_call({:notify, pid}, _from, state), do: {:reply, :ok, %{state | notify: [pid | state.notify]}}
+
+  def handle_call({:unwatch, repo}, _from, state), do: {:reply, :ok, %{state | repos: MapSet.delete(state.repos, repo)}}
 
   @impl true
   def handle_info(:pass, state) do
