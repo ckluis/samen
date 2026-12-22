@@ -1,0 +1,19 @@
+# SABOTAGE: the console joins an account by its slug
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_account_reference_test.exs
+# MUST_FAIL: an account whose slug is the text a customer names shows no billing of that customer
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 745421da..17c36cde 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -180,7 +180,7 @@ defmodule Samen.Web.Operator.Reads do
+   # `:unknown` activity factor, AC-G17-7) when the account has no `pae` events yet OR
+   # no ProductEvent resource is wired — graceful degradation, never a faked number.
+   defp account_row(org, joins) do
+-    tenant_org_id = AccountRef.of(org)
++    tenant_org_id = org.slug || AccountRef.of(org)
+     admins = Map.get(joins.admins_by_account, tenant_org_id, [])
+     customer = Map.get(joins.customers_by_account, tenant_org_id)
+     subscription = customer && Map.get(joins.subs_by_customer, customer.id)

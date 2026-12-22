@@ -1,0 +1,19 @@
+# SABOTAGE: an organisation filed under none is named by its slug
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_account_reference_test.exs
+# MUST_FAIL: the act-as and impersonation links of an account carry the tenant's id, not its slug
+diff --git a/samen_core/lib/samen/identity/account_ref.ex b/samen_core/lib/samen/identity/account_ref.ex
+index 54786a52..72bdfc7d 100644
+--- a/samen_core/lib/samen/identity/account_ref.ex
++++ b/samen_core/lib/samen/identity/account_ref.ex
+@@ -15,7 +15,7 @@ defmodule Samen.Identity.AccountRef do
+ 
+   @doc "The tenant id `org` stands for. `org_id` and `slug` must be loaded: a row without them raises."
+   @spec of(map()) :: String.t()
+-  def of(%{id: id, org_id: nil}), do: id
++  def of(%{id: id, org_id: nil} = org), do: Map.get(org, :slug) || id
+ 
+   def of(%{id: id, org_id: org_id, slug: slug}) when is_binary(org_id) and (is_binary(slug) or is_nil(slug)),
+     do: uuid(slug) || id
