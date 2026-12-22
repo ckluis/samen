@@ -112,6 +112,8 @@ defmodule Samen.Identity.AccountBootTest do
       b = Path.join(@base, "b#{id}")
 
       for d <- [a, b] do
+        # a directory of an earlier run that was stopped before it cleaned up must not be taken for this test's own
+        File.rm_rf!(d)
         File.mkdir_p!(d)
         File.chmod!(d, 0o700)
         :ok = Samen.Kms.KeyDir.create_master_key!(d)

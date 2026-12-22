@@ -50,6 +50,8 @@ defmodule Samen.KmsBindingTest do
   end
 
   defp store!(dir) do
+    # a directory of an earlier run that was stopped before it cleaned up must not be taken for this test's own
+    File.rm_rf!(dir)
     File.mkdir_p!(dir)
     File.chmod!(dir, 0o700)
     :ok = Samen.Kms.KeyDir.create_master_key!(dir)
@@ -164,6 +166,7 @@ defmodule Samen.KmsBindingTest do
 
     test "a development store that does not exist yet is made by the first key, and the database is bound to it", %{b: b} do
       fresh = Path.join(@base, "fresh#{System.unique_integer([:positive])}")
+      File.rm_rf!(fresh)
       File.mkdir_p!(fresh)
       File.chmod!(fresh, 0o700)
       use_store(fresh)
