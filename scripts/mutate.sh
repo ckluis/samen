@@ -87,6 +87,15 @@
 #                       list (index mod n == i-1). The n shards are disjoint and
 #                       their union is the whole selection, so a 2,852-mutant soak
 #                       can be swept across runs without overlap or gaps.
+#   --slice <i>/<n>     a DETERMINISTIC 1-based COST-BALANCED partition of the selected mutant list: n contiguous runs
+#                       (in the stable mutant order) whose estimated seconds are near-equal, each mutant priced at its target's
+#                       row of the rates table (`--rates <file>`, default scripts/mutation/rates.tsv: measured seconds per
+#                       mutant) or at `--flat-rate <s>` (REQUIRED with --slice) for a target with no row. The n slices are
+#                       disjoint and their union is the selection (an empty slice past the last run is refused like an empty
+#                       --shard). This is what the Actions slices of `mutation_watchlist` and `mutation_changed` run; `--list`
+#                       adds the `SLICE PLAN` line (every slice's estimate). `--shard` stays the plain round-robin for local use.
+#   --rates <file>      the rates table `--slice` prices from (self-tests).
+#   --flat-rate <s>     seconds per mutant for a target with no row in the rates table.
 #   --list, --dry-run   print the selected mutants (and per-file counts) and EXIT.
 #                       Applies nothing, runs nothing, needs no DB.
 #   --list-targets      print only the selected MODE's target rows (relpath, app) and EXIT
@@ -209,6 +218,7 @@ TOUCH_MODE=0
 TOUCH_DESC=""
 TOUCH_SET="$WORK/touch_set"; : > "$TOUCH_SET"
 SHARD_I=""; SHARD_N=""
+SLICE_MODE=0; RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"; FLAT_RATE=""
 LIST_ONLY=0
 TARGETS_ONLY=0
 EMIT_DIR=""
@@ -277,6 +287,23 @@ while [[ $# -gt 0 ]]; do
         arg_err "--shard wants <i>/<n> (1-based, e.g. --shard 3/16), got: $1"
       fi
       SHARD_FIRST="$1"; SEEN_SHARD=1; shift ;;
+    --slice)
+      shift; [[ $# -gt 0 ]] || arg_err "--slice requires <i>/<n>"
+      [[ $SEEN_SHARD -eq 0 ]] || arg_err "--slice and --shard (or --slice twice) are one partition each - run separate invocations"
+      if [[ "$1" =~ ^([0-9]+)/([0-9]+)$ ]]; then
+        SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"
+        (( SHARD_N >= 1 )) || arg_err "--slice: n must be >= 1, got: $1"
+        (( SHARD_I >= 1 && SHARD_I <= SHARD_N )) || arg_err "--slice: i must be in 1..n, got: $1"
+      else
+        arg_err "--slice wants <i>/<n> (1-based, e.g. --slice 3/16), got: $1"
+      fi
+      SHARD_FIRST="$1"; SEEN_SHARD=1; SLICE_MODE=1; shift ;;
+    --rates)
+      shift; [[ $# -gt 0 && -f "$1" ]] || arg_err "--rates wants an existing rates file"
+      RATES_FILE="$1"; shift ;;
+    --flat-rate)
+      shift; [[ $# -gt 0 && "$1" =~ ^[0-9]+(\.[0-9]+)?$ && "$1" != 0 ]] || arg_err "--flat-rate wants positive seconds per mutant"
+      FLAT_RATE="$1"; shift ;;
     --emit-patches)
       shift; [[ $# -gt 0 ]] || arg_err "--emit-patches requires a directory"
       [[ $SEEN_EMIT -eq 0 ]] || arg_err "--emit-patches given twice: '$EMIT_FIRST' and '$1' — run separate invocations"
@@ -302,6 +329,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+[[ $SLICE_MODE -eq 0 || -n "$FLAT_RATE" ]] || arg_err "--slice needs --flat-rate <seconds per mutant for a target with no row>"
 FILTER_ACTIVE=0
 [[ "$MODE" != "tier1" || -n "$FILTER_APP" || -n "$FILTER_FILE" || -n "$FILTER_FAMILY" \
    || $TOUCH_MODE -eq 1 || -n "$SHARD_I" ]] && FILTER_ACTIVE=1
@@ -320,7 +348,8 @@ filter_label() {
   [[ -n "$FILTER_FILE" ]] && parts+=("file=$FILTER_FILE")
   [[ -n "$FILTER_FAMILY" ]] && parts+=("family=$FILTER_FAMILY")
   [[ $TOUCH_MODE -eq 1 ]] && parts+=("$TOUCH_DESC")
-  [[ -n "$SHARD_I" ]] && parts+=("shard=${SHARD_I}/${SHARD_N}")
+  [[ -n "$SHARD_I" && $SLICE_MODE -eq 0 ]] && parts+=("shard=${SHARD_I}/${SHARD_N}")
+  [[ $SLICE_MODE -eq 1 ]] && parts+=("slice=${SHARD_I}/${SHARD_N}")
   local IFS=', '
   echo "${parts[*]}"
 }
@@ -475,7 +504,16 @@ done < "$FILTERED_ROWS"
 total_mutants=$(grep -c '' "$MUTANTS" || true)
 
 # Deterministic shard partition over the stable mutant order.
-if [[ -n "$SHARD_I" ]]; then
+SLICE_PLAN=""
+if [[ -n "$SHARD_I" && $SLICE_MODE -eq 1 ]]; then
+  # Cost-balanced slices: n contiguous runs of the mutant order, the smallest per-run bound (seconds) at which a greedy fill
+  # needs at most n runs. A mutant costs its target's rate in the rates table, `--flat-rate` without a row. Pure function of
+  # (mutant list, rates, n): deterministic; every mutant lands in exactly one run. $WORK/slice.plan = each slice's estimate.
+  awk -F'\t' -v i="$SHARD_I" -v n="$SHARD_N" -v flat="$FLAT_RATE" -v plan="$WORK/slice.plan" -v rates="$RATES_FILE" \
+    -f "$REPO_ROOT/scripts/mutation/slice.awk" "$MUTANTS" > "$WORK/mutants.shard"
+  mv "$WORK/mutants.shard" "$MUTANTS"
+  SLICE_PLAN="$(cat "$WORK/slice.plan")"
+elif [[ -n "$SHARD_I" ]]; then
   awk -F'\t' -v i="$SHARD_I" -v n="$SHARD_N" \
     '{ if ((NR - 1) % n == i - 1) print }' "$MUTANTS" > "$WORK/mutants.shard"
   mv "$WORK/mutants.shard" "$MUTANTS"
@@ -500,6 +538,10 @@ if [[ $LIST_ONLY -eq 1 ]]; then
     [[ -n "$extra" ]] && printf '  %s (%s)\n     + %s\n' "$relpath" "$app" "$extra"
   done < "$FILTERED_ROWS"
   echo ""
+  if [[ $SLICE_MODE -eq 1 ]]; then
+    echo "SLICE PLAN n=$SHARD_N (estimated seconds per slice, rates $(basename "$RATES_FILE"), flat $FLAT_RATE s for a target with no row): $SLICE_PLAN"
+    echo ""
+  fi
   echo "MUTATION SELECTION: $sel_mutants of $total_mutants mutants selected (dry-run — nothing applied)"
   exit 0
 fi

@@ -39,6 +39,7 @@
 #  14b lint refuses a row whose app is outside a mutation step's actions_dirs (Actions would run it without deps)
 #  15  --shard partitions the mutant list EXACTLY: shards are disjoint and their
 #      union is the whole selection (no mutant run twice, none skipped)
+#  15b --slice partitions EXACTLY too (unfiltered and --changed) and needs --flat-rate
 #  16  --changed sees an UNTRACKED probe (the sabotage --changed miss, not repeated)
 #  17  owning-test derivation (issue #20), over throwaway probe TEST files:
 #      a) POSITIVE: a test naming the probe through `alias Samen, as: S` +
@@ -452,6 +453,26 @@ if [[ "$(sort -u <<<"$shard_sorted" | grep -c '')" -eq "$shard_n" ]]; then
   ok "--shard shards are DISJOINT (no mutant is run twice across a sharded sweep)"
 else
   bad "--shard shards overlap — a sharded sweep would double-run some mutants and could still miss others"
+fi
+
+# 15b. --slice (the cost-balanced partition the Actions slices run; scripts/mutation/slice.awk) partitions EXACTLY too - unfiltered and
+#      under --changed (the mutation_changed job slices a diff's selection with the same function), and refuses a missing flat rate
+for mode in "" "--changed HEAD"; do
+  slice_all=""
+  for i in 1 2 3; do
+    slice_all+="$(bash "$MUTATE" --targets "$TARGETS" --ledger "$EMPTY_LEDGER" $mode --slice "$i/3" --flat-rate 10 --list 2>&1 | mutant_ids)"$'\n'
+  done
+  slice_sorted="$(grep -v '^$' <<<"$slice_all" | sort)"
+  if [[ "$slice_sorted" == "$full" ]] && [[ "$(sort -u <<<"$slice_sorted" | grep -c '')" -eq "$full_n" ]]; then
+    ok "--slice ${mode:+with $mode }partitions EXACTLY: the 3 slices' union is the full $full_n-mutant selection, none twice"
+  else
+    bad "--slice ${mode:+with $mode }is not a partition: union $(grep -c '' <<<"$slice_sorted") vs $full_n"
+  fi
+done
+if bash "$MUTATE" --targets "$TARGETS" --ledger "$EMPTY_LEDGER" --slice 1/3 --list >"$SCRATCH/slice.noflat" 2>&1; then
+  bad "--slice without --flat-rate was ACCEPTED (an unpriced target would cost nothing)"
+else
+  grep -q -- "--slice needs --flat-rate" "$SCRATCH/slice.noflat" && ok "NEGATIVE CONTROL: --slice without --flat-rate is refused" || { cat "$SCRATCH/slice.noflat"; bad "--slice without --flat-rate failed, but not for that"; }
 fi
 
 # 16. The probe file is UNTRACKED (never git add-ed), exactly like a brand-new
