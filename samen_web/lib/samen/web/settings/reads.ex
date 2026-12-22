@@ -122,6 +122,23 @@ defmodule Samen.Web.Settings.Reads do
     end
   end
 
+  @typedoc """
+  WHO a session acts as when an action needs a second person (`Samen.Web.Settings.RevealDecision`): `ref` is the session's
+  principal and `session_ids` every sign-in id the session carries (the framework session's credential, the host's own
+  `samen_current_user` key). One session is one person, whichever of its ids another surface acted with.
+  """
+  @type party :: %{ref: principal_ref(), session_ids: [String.t()]}
+
+  @doc """
+  The party `session` acts as: `principal_ref/3` (one principal per person, never a per-organisation user id) and the
+  sign-in ids the session carries. The one place the "who decides" of a two-person action is derived.
+  """
+  @spec party(Mount.t() | nil, map(), map()) :: party()
+  def party(mount, params, session) do
+    ids = [Samen.Web.CurrentOrg.spine_principal_id(mount, session), present(session_user(session))]
+    %{ref: principal_ref(mount, params, session), session_ids: ids |> Enum.reject(&is_nil/1) |> Enum.uniq()}
+  end
+
   defp dev_ref(mount, params) do
     case present(dev_label_user(mount)) || present(dev_param_user(mount, params)) do
       nil -> :none
