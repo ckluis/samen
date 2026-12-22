@@ -1,0 +1,19 @@
+# SABOTAGE: every store has the same identity
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: is 64 hex digits, the same for the same store
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5dbc36ac..470e34f8 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -208,7 +208,7 @@ defmodule Samen.Kms.FileBacked do
+     guard = if opts[:create?], do: &guarded/2, else: &guarded_read/2
+ 
+     guard.(Keyword.take(opts, [:env_reader]), fn ->
+-      with {:ok, master} <- master(), do: {:ok, :hmac |> :crypto.mac(:sha256, master, @store_id_label) |> Base.encode16(case: :lower)}
++      with {:ok, master} <- master(), do: {:ok, (fn _ -> :crypto.hash(:sha256, @store_id_label) end).(master) |> Base.encode16(case: :lower)}
+     end)
+   end
+ 

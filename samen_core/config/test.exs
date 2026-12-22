@@ -191,3 +191,6 @@ config :ash, keyset_signing_secret: "samen_core_local_dogfood_keyset_signing_sec
 # A test reads the mail a request sent right after the request: the auth mail is sent inline here (production sends it
 # after the answer, off the request: `Samen.Delivery.AuthMailer.dispatch_later/3`).
 config :samen_core, Samen.Delivery.AuthMailer, async: false
+
+# The binding's test seams (`Samen.Kms.Binding`) are compiled in only where this is set: a test build, never a production one.
+config :samen_core, :binding_test_seams, true

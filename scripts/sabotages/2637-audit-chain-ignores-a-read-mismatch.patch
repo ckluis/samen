@@ -1,0 +1,19 @@
+# SABOTAGE: the audit chain encrypts under a key store the node knows belongs to another database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the audit chain encrypts no subject payload under it
+diff --git a/samen_core/lib/samen/audit_chain.ex b/samen_core/lib/samen/audit_chain.ex
+index ad1917d1..0aa7199b 100644
+--- a/samen_core/lib/samen/audit_chain.ex
++++ b/samen_core/lib/samen/audit_chain.ex
+@@ -301,7 +301,7 @@ defmodule Samen.AuditChain do
+             {:error, :subject_payload_requires_subject_id}
+ 
+           # a node that read the database bound to another key store encrypts nothing under this one
+-          Samen.Kms.Binding.cached_mismatch_configured?() ->
++          Samen.Kms.Binding.cached_mismatch_configured?() and false ->
+             {:error, {:subject_key_unavailable, :key_store_mismatch}}
+ 
+           true ->

@@ -115,6 +115,8 @@ defmodule Samen.Gen.Templates do
   @m_tnt_object_record File.read!(Path.join(@templates_dir, "m_tnt_object_record.eex"))
   @external_resource Path.join(@templates_dir, "m_vault.eex")
   @m_vault File.read!(Path.join(@templates_dir, "m_vault.eex"))
+  @external_resource Path.join(@templates_dir, "m_kms_store_binding.eex")
+  @m_kms_store_binding File.read!(Path.join(@templates_dir, "m_kms_store_binding.eex"))
   @external_resource Path.join(@templates_dir, "mix_exs.eex")
   @mix_exs File.read!(Path.join(@templates_dir, "mix_exs.eex"))
   @external_resource Path.join(@templates_dir, "mix_exs_api.eex")
@@ -161,6 +163,8 @@ defmodule Samen.Gen.Templates do
   @kms_report_task_ex File.read!(Path.join(@templates_dir, "kms_report_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex")
   @kms_accept_lost_keys_task_ex File.read!(Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_bind_task_ex.eex")
+  @kms_bind_task_ex File.read!(Path.join(@templates_dir, "kms_bind_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_reshred_task_ex.eex")
   @kms_reshred_task_ex File.read!(Path.join(@templates_dir, "kms_reshred_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
@@ -247,6 +251,7 @@ defmodule Samen.Gen.Templates do
       {"priv/repo/migrations/20260705010000_ash_functions.exs", m_ash_functions()},
       {"priv/repo/migrations/20260705010100_oban.exs", m_oban()},
       {"priv/repo/migrations/20260705010200_vault_tables.exs", m_vault()},
+      {"priv/repo/migrations/20260705010250_kms_store_binding.exs", m_kms_store_binding()},
       {"priv/repo/migrations/20260705010300_reveal_grants.exs", m_reveal()},
       {"priv/repo/migrations/20260705010400_erasure.exs", m_erasure()},
       {"priv/repo/migrations/20260705015000_catalog_tables.exs", m_catalog()},
@@ -321,7 +326,9 @@ defmodule Samen.Gen.Templates do
       # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
       {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()}
+      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()},
+      # Which key store this database belongs to (a deployment that predates the binding binds once).
+      {"lib/mix/tasks/<%= otp_app %>.kms.bind.ex", kms_bind_task_ex()}
     ]
 
     base ++ web_new ++ domain_files(@mounted_domains)
@@ -528,6 +535,7 @@ defmodule Samen.Gen.Templates do
   end
 
   defp m_vault, do: @m_vault
+  defp m_kms_store_binding, do: @m_kms_store_binding
 
   defp m_reveal, do: @m_reveal
 
@@ -765,6 +773,8 @@ defmodule Samen.Gen.Templates do
   defp kms_accept_lost_keys_task_ex, do: @kms_accept_lost_keys_task_ex
 
   defp kms_reshred_task_ex, do: @kms_reshred_task_ex
+
+  defp kms_bind_task_ex, do: @kms_bind_task_ex
 
   defp seeds_vault_test, do: @seeds_vault_test
 

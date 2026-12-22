@@ -1,0 +1,20 @@
+# SABOTAGE: the vault does not ask the binding before it makes a key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a vault write that would make a key refuses, in every environment, and makes no key
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index ab419712..6c21e529 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -193,7 +193,8 @@ defmodule Samen.Vault do
+   # A key is made only in the store this database is bound to (`Samen.Kms.Binding.guard_key_creation/2`, which also binds
+   # the first key of a database that holds no vault row).
+   defp create_key_in_bound_store(subject_id, repo, locate) do
+-    with :ok <- bound_store(repo, locate), do: create_key(subject_id, locate)
++    _ = {repo, &bound_store/2}
++    create_key(subject_id, locate)
+   end
+ 
+   defp create_key(subject_id, locate) do

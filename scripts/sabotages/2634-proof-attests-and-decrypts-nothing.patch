@@ -1,0 +1,21 @@
+# SABOTAGE: a key store passes the ownership proof on a present key alone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: recording lost keys is refused, also with the total-loss consent, and writes nothing
+# MUST_FAIL: kms.bind is refused and writes nothing
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 5f5d4504..6a52933a 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -173,7 +173,8 @@ defmodule Samen.Kms.Reconcile do
+   # One live value of the subject decrypted through the vault; only whether it did is kept.
+   defp decrypts?(repo, subject_id) do
+     token = repo.one(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active", order_by: v.token, limit: 1, select: v.token))
+-    token != nil and match?({:ok, _plaintext}, Vault.reveal(%Samen.Masked{token: token, label: nil}, repo, subject_id: subject_id))
++    _ = {token, repo, subject_id}
++    true
+   end
+ 
+   # A store that belongs to another database is not usable, in every environment: nothing is listed as lost.

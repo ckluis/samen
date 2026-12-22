@@ -38,7 +38,7 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   ## `--db`: the one row that reads the database (ADR-055)
 
-  `mix samen.doctor --db` additionally starts the app's repo and adds two rows (and a third, `kms_recorded_lost`, when an
+  `mix samen.doctor --db` additionally starts the app's repo and adds rows (`kms_store_binding`: whether the database is bound to its key store, `Samen.Kms.Binding.describe/1`; and `kms_recorded_lost`, when an
   operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
@@ -139,7 +139,19 @@ defmodule Mix.Tasks.Samen.Doctor do
         limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
       end
 
-    [schema | role] ++ recorded_lost_rows(repo)
+    [schema | role] ++ binding_rows(repo) ++ recorded_lost_rows(repo)
+  end
+
+  # The key store binding (`Samen.Kms.Binding`): always a row, read now (the doctor is not a request path).
+  defp binding_rows(repo) do
+    status =
+      try do
+        Samen.Kms.Binding.describe(Samen.Kms.Binding.state(repo))
+      rescue
+        e -> "NOT READ: #{inspect(e.__struct__)}"
+      end
+
+    [%{plane: "kms_store_binding", adapter: inspect(repo), status: status}]
   end
 
   # Only when an operator has recorded keys lost: the number, as a row (not a failure: a recorded loss is not an outage).

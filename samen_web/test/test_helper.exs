@@ -14,6 +14,16 @@ File.rm_rf!(kms_key_dir)
 Application.put_env(:samen_core, :kms_key_dir, kms_key_dir)
 System.at_exit(fn _ -> File.rm_rf!(kms_key_dir) end)
 
+# The readiness probe reads the key store binding of the database in a background refresh (`Samen.Kms.Binding`); the suite's
+# tests insert vault rows into this scratch database, so the state a probe reads would depend on when the refresh lands. The
+# suite reads "not supported" (no line in the body); `readiness_test.exs` sets its own reader for the lines it proves.
+defmodule Samen.Web.TestBindingReader do
+  @moduledoc false
+  def state(_repo, _opts), do: :unsupported
+end
+
+Application.put_env(:samen_core, :kms_binding_reader, Samen.Web.TestBindingReader)
+
 ExUnit.start()
 
 # Start the scratch repo for the render tests. `mix samen_web.test_setup` (run by the test

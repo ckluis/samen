@@ -39,11 +39,13 @@ defmodule Samen.Schema.TableCoverage do
   end
 
   # Laid by the app's own migrations today (generator templates `m_catalog`, `m_vault`, `m_reveal`, `m_erasure`,
-  # `m_aud_event`, `m_tnt_field`, `m_tnt_object_record`, `m_samen_replay`, and the Oban migration the generator emits). They join the component in a later step; until then a
-  # generated app gets them from those templates, and the three in-repo hosts from copied migrations.
+  # `m_aud_event`, `m_kms_store_binding`, `m_tnt_field`, `m_tnt_object_record`, `m_samen_replay`, and the Oban migration the generator emits). They join the component in a later step; until then a
+  # generated app gets them from those templates, and the in-repo hosts (demo, driftwood, pawchart, samen_web) from copied migrations.
   defp substrate do
     [
       "pii_vault",
+      # the binding of the database to its key store (`m_kms_store_binding`): one row, written by the first key
+      "kms_store_binding",
       "rvq_reveal_request",
       "rvg_reveal_grant",
       "rvl_reveal_audit",

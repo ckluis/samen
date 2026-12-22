@@ -1565,6 +1565,27 @@ defmodule Samen.KmsReconcileTest do
       refute log =~ s
     end
 
+    @tag timeout: 5_000
+    test "a reset joins a refresh that is running: the count that refresh read is not remembered after the reset" do
+      use_reader(0)
+      Application.put_env(:samen_core, :recorded_lost_reader, BlockedCountReader)
+      assert Samen.Kms.RecordedLost.read(@repo) == :not_read
+      assert_receive {:read_by, reader, _}
+
+      reset = Task.async(fn -> Samen.Kms.RecordedLost.reset(@repo) end)
+      send(reader, :release)
+      assert Task.await(reset) == :ok
+      refute Process.alive?(reader)
+      assert :atomics.get(:persistent_term.get({Samen.Kms.RecordedLost, @repo}), 3) == 0
+
+      # control: the same refresh with no reset after it is remembered
+      Samen.Kms.RecordedLost.refresh_async(@repo)
+      assert_receive {:read_by, reader, _}
+      send(reader, :release)
+      Samen.Kms.RecordedLost.await_idle()
+      assert Samen.Kms.RecordedLost.read(@repo) == {:ok, 5}
+    end
+
     test "the refresh deadline works: a blocked read is cut off at the deadline and reads as unknown (no sleeping)" do
       use_reader(0)
       Application.put_env(:samen_core, :recorded_lost_reader, BlockedCountReader)

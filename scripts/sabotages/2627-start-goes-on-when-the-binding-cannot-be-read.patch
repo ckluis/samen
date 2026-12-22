@@ -1,0 +1,21 @@
+# SABOTAGE: the start goes on when the binding cannot be read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the start-up check raises Refused for a database it cannot read
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index f7b7e82b..5fa96df0 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -322,7 +322,9 @@ defmodule Samen.Kms.Binding do
+   end
+ 
+   # a database that cannot answer is a boot that cannot finish, as every other boot read of the database is
+-  defp assert_not_refused!({:unknown, :database}, _opts) do
++  defp assert_not_refused!({:unknown, :database}, _opts), do: :ok
++
++  defp assert_not_refused_unused!({:unknown, :database}, _opts) do
+     text = "Samen.Kms refuses to boot: the binding of this database to its key store could not be read from the database."
+     Logger.error(text)
+     raise Refused, message: text

@@ -46,8 +46,10 @@ defmodule Samen.Kms.RecordedLost do
     cell = cell(repo)
 
     if :atomics.get(cell, 3) == 1 do
+      # the held value is read first: the refresh it may start runs beside this call and must not change what is served
+      value = held(cell)
       if stale?(:atomics.get(cell, 1)), do: refresh_async(repo)
-      held(cell)
+      value
     else
       refresh_async(repo)
       :not_read
@@ -108,9 +110,13 @@ defmodule Samen.Kms.RecordedLost do
     end
   end
 
-  @doc "Forget the cached value of `repo` and the start-up line (tests)."
+  @doc """
+  Forget the cached value of `repo` and the start-up line (tests). A refresh that is running is joined first, so its read
+  ends before the caller goes on and the value it read is not remembered after the reset.
+  """
   @spec reset(module()) :: :ok
   def reset(repo) do
+    if Process.whereis(@sup), do: await_idle()
     cell = cell(repo)
     for slot <- 1..@slots, do: :atomics.put(cell, slot, 0)
     :ok

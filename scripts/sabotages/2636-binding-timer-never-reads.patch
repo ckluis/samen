@@ -1,0 +1,19 @@
+# SABOTAGE: a node nobody probes never reads the binding again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a binding made after the start is learned within one TTL
+diff --git a/samen_core/lib/samen/kms/binding/refresher.ex b/samen_core/lib/samen/kms/binding/refresher.ex
+index 9467effd..5b4ad59e 100644
+--- a/samen_core/lib/samen/kms/binding/refresher.ex
++++ b/samen_core/lib/samen/kms/binding/refresher.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Kms.Binding.Refresher do
+   @impl true
+   def handle_info(:pass, state) do
+     for repo <- state.repos do
+-      if Binding.refresh_due?(repo), do: Binding.refresh(repo)
++      if false, do: Binding.refresh(repo)
+       for pid <- state.notify, do: send(pid, {:binding_refreshed, repo})
+     end
+ 

@@ -100,13 +100,33 @@ defmodule Samen.Auth.BlindIndex do
     end
   end
 
+  # The key is made only in the store the database is bound to (`Samen.Kms.Binding.guard_key_creation/2`): a mismatch is
+  # `{:error, :key_store_mismatch}` and no key is made; a binding that cannot be read is `{:error, :unavailable}`.
   defp create_key do
-    case Kms.adapter().generate_subject_key(@bidx_subject) do
-      {:ok, _wrapped} -> :ok
-      {:error, :shredded} = error -> error
+    with :ok <- guard_binding() do
+      case Kms.adapter().generate_subject_key(@bidx_subject) do
+        {:ok, _wrapped} -> :ok
+        {:error, :shredded} = error -> error
+        {:error, reason} = error -> refuse(error, reason)
+      end
+    end
+  end
+
+  defp guard_binding do
+    case Samen.Kms.Binding.guard_configured() do
+      :ok -> :ok
       {:error, reason} = error -> refuse(error, reason)
     end
   end
+
+  @doc """
+  Whether a registered blind-index column holds a value: `:values`, `:none`, `:unknown` (a host that registers none, or a
+  column whose resource has no repo, in production) or `{:error, :unavailable}`. `Samen.Kms.Reconcile.bind!/4` asks it of a
+  database with no live subject: the key store it binds must then hold `sys:bidx`. Options as `ensure_bidx_key/2`, and
+  `:env_reader`.
+  """
+  @spec indexed_values(keyword()) :: :values | :none | :unknown | {:error, :unavailable}
+  def indexed_values(opts \\ []), do: indexed_values(Keyword.get(opts, :env_reader, &Mix.env/0), opts)
 
   # A concurrent first use may have created the key between the store check and the column check: the store is asked
   # once more before the refusal.

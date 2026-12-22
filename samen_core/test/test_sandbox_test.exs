@@ -167,6 +167,19 @@ defmodule Samen.TestSandboxTest do
     end
   end
 
+  test "auto!/1's callback also removes the key store binding a committed first key made, so the next test's key directory is not a mismatch" do
+    with_auto(fn ->
+      TestRepo.query!("DELETE FROM kms_store_binding")
+      TestRepo.query!("INSERT INTO kms_store_binding (id, store_id, bound_at) VALUES (1, 'x', now() AT TIME ZONE 'utc')")
+      assert TestRepo.query!("SELECT count(*) FROM kms_store_binding").rows == [[1]]
+    end)
+
+    owner = Samen.TestSandbox.shared!(TestRepo)
+    rows = TestRepo.query!("SELECT count(*) FROM kms_store_binding").rows
+    Samen.TestSandbox.release(owner)
+    assert rows == [[0]]
+  end
+
   test "a released owner's data is rolled back" do
     owner = Samen.TestSandbox.shared!(TestRepo)
     TestRepo.query!("create temp table p5_gone (n int)")

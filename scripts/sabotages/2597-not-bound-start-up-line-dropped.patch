@@ -1,0 +1,19 @@
+# SABOTAGE: the start-up log does not say the key store is not bound
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: the start-up log, the doctor row and the line say not bound
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index 29df4c1e..54192bf3 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -263,7 +263,7 @@ defmodule Samen.Kms.Binding do
+ 
+   defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+ 
+-  defp log({:unbound, :rows} = state), do: Logger.warning("[Samen.Kms] " <> describe(state))
++  defp log({:unbound, :rows}), do: :ok
+   defp log(:no_table), do: Logger.warning("[Samen.Kms] " <> describe(:no_table))
+   defp log(_state), do: :ok
+ 

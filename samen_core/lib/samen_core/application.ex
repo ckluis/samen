@@ -47,7 +47,7 @@ defmodule SamenCore.Application do
 
     # The refresh of the recorded-lost count (`Samen.Kms.RecordedLost`): one child at a time, never on a probe's or the
     # boot's own process.
-    kms_task_children = [Samen.Kms.RecordedLost]
+    kms_task_children = [Samen.Kms.RecordedLost, Samen.Kms.Binding, Samen.Kms.Binding.Refresher]
 
     children =
       kms_children ++

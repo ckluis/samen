@@ -3,6 +3,12 @@ defmodule Samen.Fleet.SubjectKeyTest do
 
   alias Samen.Fleet.{Handle, SubjectKey}
 
+  # a subject key is made through the key creation guard, which reads the database's binding to its key store
+  setup do
+    Samen.TestSandbox.shared!(SamenCore.TestRepo)
+    :ok
+  end
+
   describe "custody + stability (ADR-044 §16.2, carried-LOW 2)" do
     test "fetch/1 provisions on first use and is stable across calls" do
       app_id = "app-#{System.unique_integer([:positive])}"

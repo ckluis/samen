@@ -208,6 +208,21 @@ On the packaged release the same three commands are functions of `<%= module %>.
 
 Each takes the arguments of its mix task as a list of strings and exits with the mix task's code; the report prints the line to run in this form (copy the line it prints: the digest above is an example).
 
+## The database and its key store belong together
+
+The database records which key store it was bound to: one row of `kms_store_binding`, holding the identity of the store (an HMAC of a fixed label under `master.key`; it reveals nothing of the key). A new database is bound by its first key. On a bound database a key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name, and a copy of the bound directory is the same store:
+the production start stops (the check runs in `Samen.Schema.Status.checked`, after the supervision tree starts, and stops that tree; the message names the first 8 hex digits of both identifiers), the account commands refuse, `kms.report` says `NOT USABLE` and the `kms` writers refuse, and a write that would make a key (a subject key, the blind-index key, a fleet key) refuses and makes none, in every environment. A node that has read the mismatch also writes nothing under a key it holds (vault writes, audit payloads, fleet handles, erasures); it reads the binding at its start and every 60 seconds while it can still change. Point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore it from its backup; no command binds a database to another key store, no command changes the row of a bound database, and there is no master key rotation. A stale copy of the bound directory refuses nothing: the keys made after the copy show in `kms.report` as missing, so compare with the current directory before you record a loss.
+
+A deployment that was running before the binding existed has no row and compares nothing until it is bound: it starts and serves as before, and `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log say `key store not bound`. Until it is bound, `kms.accept_lost_keys` and `kms.reshred` work as in the section above with one added rule: the key store must show it holds this database's keys, by a live subject's key that is present and decrypts one of that subject's values. `kms.report` prints `keys present for X of N live subjects` first. When no key is present, it says `this key store holds no key of this database` and `kms.accept_lost_keys` refuses unless the line carries the extra consent for a total loss (`--store-holds-no-key`, with `--count` and `--set` as always); a present key that does not decrypt is another database's store and nothing overrides that; `kms.reshred` has no total-loss form. The order on a deployment that has lost keys is `kms.report`, `kms.accept_lost_keys`, then `kms.bind`:
+
+    MIX_ENV=prod mix <%= otp_app %>.kms.report
+    MIX_ENV=prod mix <%= otp_app %>.kms.accept_lost_keys --count 3 --set 0123456789ab
+    MIX_ENV=prod mix <%= otp_app %>.kms.bind
+    MIX_ENV=prod mix <%= otp_app %>.kms.bind --count 12
+    /app/bin/<%= otp_app %> eval '<%= module %>.Release.kms_bind(["--count", "12"])'
+
+`kms.bind` without arguments is the dry run: it attests the key of every live subject and, when all are present, prints the exact line with the number of live subjects (copy the line it prints: the numbers above are examples); it exits 1 and binds nothing either way. The line binds only when the key store is healthy, the key of EVERY live subject is present, one live value decrypts under the store and the live subjects at the lock are the ones that were attested (otherwise it exits 1, changes nothing and says what to do; with keys missing it names the order above). The keys are checked before the command takes its lock, the live subjects are read again under it, and the row and its audit event (`key_store_bound`) are written together. `--count 0` is refused while any subject is live. With no live subject the key store must also hold `sys:bidx` when a blind-index value exists. The `kms` writers also refuse while the database is bound to another store.
+
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a

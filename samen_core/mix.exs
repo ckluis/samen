@@ -103,7 +103,7 @@ defmodule SamenCore.MixProject do
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # plug: `Samen.Api.Help.Endpoint` and `Samen.Api.Help.ErrorHints` are plugs (`/api/help`, hints on API errors).
       # Every host already locks it through Phoenix; the floor is the one the hosts lock (ADR-033).
-      {:plug, "~> 1.18 and >= 1.20.4"},
+      {:plug, "~> 1.18 and >= 1.21.0"},
       # ash_json_api (optional): `Samen.Api.QueryErrors` gives a list's refusals their JSON:API answers, as ordinary source guarded
       # by `Code.ensure_loaded?/1`. Mix compiles an optional dependency a host has before samen_core, so the answers are compiled
       # and consolidated with the host's protocols; a host without it has no JSON:API surface. The requirement is the range the

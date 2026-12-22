@@ -6,12 +6,12 @@
 # TEST_FILES: test/gen_deploy_bootability_test.exs
 # MUST_FAIL: the mix tasks call the same Reconcile.command with the same task (one implementation behind both)
 diff --git a/samen_core/priv/templates/kms_reshred_task_ex.eex b/samen_core/priv/templates/kms_reshred_task_ex.eex
-index f2ae195a..93acce42 100644
+index 6b298d3..85c6dd2 100644
 --- a/samen_core/priv/templates/kms_reshred_task_ex.eex
 +++ b/samen_core/priv/templates/kms_reshred_task_ex.eex
 @@ -21,7 +21,7 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.Reshred do
      Mix.Task.run("app.config")
-     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo, binding: :report)
  
 -    case Samen.Kms.Reconcile.command(:reshred, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do
 +    case Samen.Kms.Reconcile.command(:accept_lost_keys, args, Samen.Kms.Reconcile.stdio(), repo: <%= module %>.Repo, app: "<%= otp_app %>") do

@@ -1,0 +1,19 @@
+# SABOTAGE: a database bound to another store is read as bound
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: is a mismatch that names both identifiers
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index dccf72eb..b8d4f609 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Kms.Binding do
+   end
+ 
+   defp compare_row(_repo, store_id, store_id), do: {:bound, store_id}
+-  defp compare_row(_repo, store_id, database) when is_binary(database), do: {:mismatch, %{database: database, store: store_id}}
++  defp compare_row(_repo, store_id, database) when is_binary(database), do: {:bound, store_id}
+   defp compare_row(repo, _store_id, :none), do: {:unbound, if(repo.exists?(from(v in VaultRow, select: 1)), do: :rows, else: :empty)}
+ 
+   # `to_regclass` answers instead of failing: a failed statement would abort the transaction a vault write runs in

@@ -7,15 +7,15 @@
 # MUST_FAIL: control: the same check finds a swapped key store task, a function that skips the runner and a runner that drops the release form
 # MUST_FAIL: each release key store function runs ITS OWN Reconcile task through the shared runner, in the release form
 diff --git a/samen_core/priv/templates/release_ex.eex b/samen_core/priv/templates/release_ex.eex
-index 17834714..884dce77 100644
+index 17834714..884dce77
 --- a/samen_core/priv/templates/release_ex.eex
 +++ b/samen_core/priv/templates/release_ex.eex
-@@ -76,7 +76,7 @@ defmodule <%= module %>.Release do
-     load_app()
- 
-     Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
--      Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts)
-+      Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), [])
-     end)
+@@ -88,7 +88,7 @@
+     Samen.Identity.AccountBoot.run_command!(
+       @app,
+       <%= module %>.Repo,
+-      fn -> Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts) end,
++      fn -> Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), []) end,
+       binding: :report
+     )
    end
- 

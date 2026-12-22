@@ -239,10 +239,11 @@ defmodule Samen.Erasure do
     # destroyed, and the retry would find neither key nor marker. So refuse BEFORE anything is read or shredded.
     r = Keyword.get(opts, :repo) || default_repo()
 
-    if r.in_transaction?() do
-      {:error, :erasure_in_transaction}
-    else
-      do_shred(subject_id, opts)
+    cond do
+      r.in_transaction?() -> {:error, :erasure_in_transaction}
+      # a node that read the database bound to another key store completes no erasure against it: nothing is recorded
+      Samen.Kms.Binding.cached_mismatch?(r) -> {:error, :key_store_mismatch}
+      true -> do_shred(subject_id, opts)
     end
   end
 

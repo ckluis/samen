@@ -1,0 +1,19 @@
+# SABOTAGE: the first key binds a database whose vault already holds rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a database whose vault already holds rows is NOT bound by a new key
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index dccf72eb..ea1aa860 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Kms.Binding do
+ 
+   defp compare_row(_repo, store_id, store_id), do: {:bound, store_id}
+   defp compare_row(_repo, store_id, database) when is_binary(database), do: {:mismatch, %{database: database, store: store_id}}
+-  defp compare_row(repo, _store_id, :none), do: {:unbound, if(repo.exists?(from(v in VaultRow, select: 1)), do: :rows, else: :empty)}
++  defp compare_row(_repo, _store_id, :none), do: {:unbound, :empty}
+ 
+   # `to_regclass` answers instead of failing: a failed statement would abort the transaction a vault write runs in
+   defp table?(repo), do: match?(%{rows: [[true]]}, repo.query!("SELECT to_regclass($1) IS NOT NULL", [@table]))

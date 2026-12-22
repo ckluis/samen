@@ -1,0 +1,19 @@
+# SABOTAGE: the identity of a store is its master key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: and does not contain the master key
+diff --git a/samen_core/lib/samen/kms/file_backed.ex b/samen_core/lib/samen/kms/file_backed.ex
+index 5dbc36ac..7045708f 100644
+--- a/samen_core/lib/samen/kms/file_backed.ex
++++ b/samen_core/lib/samen/kms/file_backed.ex
+@@ -208,7 +208,7 @@ defmodule Samen.Kms.FileBacked do
+     guard = if opts[:create?], do: &guarded/2, else: &guarded_read/2
+ 
+     guard.(Keyword.take(opts, [:env_reader]), fn ->
+-      with {:ok, master} <- master(), do: {:ok, :hmac |> :crypto.mac(:sha256, master, @store_id_label) |> Base.encode16(case: :lower)}
++      with {:ok, master} <- master(), do: {:ok, Base.encode16(master, case: :lower)}
+     end)
+   end
+ 

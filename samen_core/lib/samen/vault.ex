@@ -120,7 +120,9 @@ defmodule Samen.Vault do
 
     * the key store holds an active key: `:ok`
     * the subject is erased (a tombstone in the store, or only shredded rows in the vault): `{:error, :shredded}`
-    * the store holds no key and the vault holds no live row (none, or only `key_lost` rows): the key is created
+    * the store holds no key and the vault holds no live row (none, or only `key_lost` rows): the key is created, in the
+      store this database is bound to (`Samen.Kms.Binding`: a store bound to another database is `{:error, :key_store_mismatch}`
+      and no key is made; the first key of a database that holds no vault row binds it)
     * the store holds no key and the vault holds live rows: the store is asked once more; still no key is
       `{:error, :key_missing}` (reported, never replaced by a new key)
     * the store answers with an error, or the vault cannot be read: `{:error, :unavailable}` (or the store's own
@@ -134,12 +136,22 @@ defmodule Samen.Vault do
   def ensure_subject_key(subject_id, repo, opts \\ []) do
     locate = Keyword.get(opts, :locate, [])
 
-    case Kms.adapter().attest(subject_id) do
-      {:ok, %{state: :active}} -> :ok
-      {:ok, %{state: :shredded}} -> {:error, :shredded}
-      {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
-      {:error, reason} = error -> refuse(error, reason, locate)
+    # a node that read a mismatch (at its start, or in a later refresh) writes nothing under a key either: the cached state,
+    # one `:persistent_term` read, no query
+    with :ok <- not_mismatched(repo, locate) do
+      case Kms.adapter().attest(subject_id) do
+        {:ok, %{state: :active}} -> :ok
+        {:ok, %{state: :shredded}} -> {:error, :shredded}
+        {:ok, %{state: :absent}} -> absent_key(subject_id, repo, locate)
+        {:error, reason} = error -> refuse(error, reason, locate)
+      end
     end
+  end
+
+  defp not_mismatched(repo, locate) do
+    if Samen.Kms.Binding.cached_mismatch?(repo),
+      do: refuse({:error, :key_store_mismatch}, :key_store_mismatch, locate),
+      else: :ok
   end
 
   # A subject whose vault holds only sealed rows was erased, and so was one whose erasure completed over no vault row at all:
@@ -165,7 +177,7 @@ defmodule Samen.Vault do
 
   defp absent_key(subject_id, repo, locate) do
     case read_vault_state(subject_id, repo) do
-      {:ok, state} when state in [:none, :lost] -> create_key(subject_id, locate)
+      {:ok, state} when state in [:none, :lost] -> create_key_in_bound_store(subject_id, repo, locate)
       {:ok, :erased} -> {:error, :shredded}
       {:ok, :live} -> recheck_key(subject_id, locate)
       {:error, :unavailable} = error -> refuse(error, :unavailable, locate)
@@ -188,10 +200,23 @@ defmodule Samen.Vault do
     end
   end
 
+  # A key is made only in the store this database is bound to (`Samen.Kms.Binding.guard_key_creation/2`, which also binds
+  # the first key of a database that holds no vault row).
+  defp create_key_in_bound_store(subject_id, repo, locate) do
+    with :ok <- bound_store(repo, locate), do: create_key(subject_id, locate)
+  end
+
   defp create_key(subject_id, locate) do
     case Kms.adapter().generate_subject_key(subject_id) do
       {:ok, _wrapped} -> :ok
       {:error, :shredded} = error -> error
+      {:error, reason} = error -> refuse(error, reason, locate)
+    end
+  end
+
+  defp bound_store(repo, locate) do
+    case Samen.Kms.Binding.guard_key_creation(repo) do
+      :ok -> :ok
       {:error, reason} = error -> refuse(error, reason, locate)
     end
   end

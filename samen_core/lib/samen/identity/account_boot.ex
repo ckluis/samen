@@ -11,7 +11,9 @@ defmodule Samen.Identity.AccountBoot do
   (`Samen.Kms.assert_prod_adapter_ready!/2`: an unimplemented key-store adapter, or a key directory the check
   rejects, in a production environment; a no-op elsewhere), starts the kernel's own application and the database
   drivers it depends on, and starts `repo` with a small pool. The host application itself is not started.
-  `opts[:env_reader]` (default `&Mix.env/0`) is the test seam of that check.
+  `opts[:env_reader]` (default `&Mix.env/0`) is the test seam of that check. After the repo starts, in a production environment
+  it also refuses a key directory that is the store of another database (`Samen.Kms.Binding.assert_matches!/2`), except for the
+  key store commands, which pass `binding: :report` and say it in their report.
   """
 
   @apps [:samen_core, :ecto_sql, :postgrex, :ash_postgres]
@@ -30,6 +32,11 @@ defmodule Samen.Identity.AccountBoot do
       {:error, {:already_started, _pid}} -> :ok
       {:error, reason} -> raise "#{inspect(repo)} could not start for the server command: #{inspect(reason)}"
     end
+
+    # a key directory that is the store of another database is refused in production, as the server's boot refuses it; the
+    # key store commands (`binding: :report`) say it themselves, in their report
+    if Keyword.get(opts, :binding, :enforce) == :enforce, do: Samen.Kms.Binding.assert_matches!(repo, Keyword.take(opts, [:env_reader]))
+    :ok
   end
 
   @doc """

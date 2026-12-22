@@ -422,8 +422,8 @@ per-run bound a greedy fill can meet, so every mutant is in exactly one slice an
 `--list --slice i/n` prints a `SLICE PLAN` line with every slice's estimate, and `scripts/ci actions plan full --selection
 --base <sha>` shows each slice's estimate beside its limit. A slice's estimate stays at or under `actions_slice_max_s`
 (1,800 s), and its limit is twice its estimate (60 min). The nightly count is derived in `ci/steps.conf`: the watch-list
-costs 34,939 s in all, so 19.4 slices of 1,800 s; 20 contiguous slices is the smallest count under the maximum, and the
-nightly runs 21 (worst slice 1,716 s). `mutation_changed` picks the smallest `k` whose worst slice is under the maximum for the diff's selection.
+costs 42,669 s in all, so 23.7 slices of 1,800 s, and 25 contiguous slices (worst slice 1,721 s) is the smallest count
+under the maximum. `mutation_changed` picks the smallest `k` whose worst slice is under the maximum for the diff's selection.
 Mutants that pass leave no log in the Actions run, so both mutation jobs upload their `seconds per mutant` lines as the small
 artifact `ci-rates-<job>` on every outcome; refresh `rates.tsv` rows from it. `WLCOST` in `scripts/ci_test.sh` checks the
 partition (union, no duplicate, deterministic), the real tree's slice estimates against their limits, and the red path of count-based assignment.

@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: report prints the state, ids only, the digest of the set and the exact command to run
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index 7391ab4e..19e80ca7 100644
+index b828e4a..23c425c 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -390,7 +390,7 @@ defmodule Samen.Kms.Reconcile do
-     if report.lost != [], do: io.out.("  set #{report.lost_digest}; to record them as lost: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts))
+@@ -762,7 +762,7 @@ defmodule Samen.Kms.Reconcile do
+       do: io.out.("  set #{report.lost_digest}; to record them as lost: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts))
      section(io, "subjects whose key the store could not answer for (not counted as lost)", report.unknown)
      io.out.("subject keys recorded lost: #{report.recorded_lost}")
 -    section(io, "recorded lost, a key is present now (it may be the original or one made for new data; nothing acts on these)", report.recorded_lost_key_present)

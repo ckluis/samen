@@ -33,6 +33,8 @@ defmodule Samen.Web.FleetResolveLiveTest do
   @app_id "33333333-3333-4333-8333-333333333333"
 
   setup do
+    # the fleet subject key is made through the key creation guard, which reads the database's binding to its key store
+    Samen.TestSandbox.shared!(Samen.WebTest.Repo)
     on_exit(fn -> Application.delete_env(@otp_app, :fleet_handle_resolver) end)
     :ok
   end

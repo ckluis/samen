@@ -753,7 +753,9 @@ defmodule Samen.Fleet.Registry do
   defp wrap_secret(subject, plaintext) do
     kms = Samen.Kms.adapter()
 
-    with {:ok, _wrapped_dek} <- kms.generate_subject_key(subject),
+    # a key is made only in the store the database is bound to: a mismatch is `{:error, :key_store_mismatch}`
+    with :ok <- Samen.Kms.Binding.guard_configured(adapter: kms),
+         {:ok, _wrapped_dek} <- kms.generate_subject_key(subject),
          {:ok, dek} <- kms.unwrap(subject) do
       {:ok, Crypto.wrap_credential(dek, plaintext) |> Base.encode64()}
     end

@@ -11,6 +11,8 @@ defmodule Samen.Auth.BlindIndexTest do
   alias Samen.Kms
 
   setup do
+    # the blind-index key is made through the key creation guard, which reads the database's binding to its key store
+    Samen.TestSandbox.shared!(SamenCore.TestRepo)
     Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
     on_exit(fn -> Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked) end)
     :ok

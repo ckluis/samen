@@ -169,7 +169,35 @@ defmodule Samen.Kms do
   states its own checks).
   """
   @callback store_status() :: :ok | {:error, atom()}
-  @optional_callbacks [list_active_subjects: 0, store_status: 0]
+
+  # --- identity of the store (the binding of a database to its key store) ---
+  @doc """
+  A non-secret identifier of this key store: the same for every process that reads the same store, different for another
+  store, and not computable without the store's master key (for `Samen.Kms.FileBacked`, the HMAC-SHA256 of a fixed label
+  under `master.key`, in lower-case hex; it reveals nothing of the key). `Samen.Kms.Binding` records it in the database
+  the first time a key is made, and compares it afterwards. OPTIONAL; an adapter without it has no binding, and every
+  surface says so ("not supported"): there is no made-up identifier. A store that cannot be read answers `{:error, reason}`.
+  """
+  @callback store_id() :: {:ok, binary()} | {:error, term()}
+  @optional_callbacks [list_active_subjects: 0, store_status: 0, store_id: 0]
+
+  @doc """
+  The identity of the configured adapter's store (`c:store_id/0`). `{:error, :not_supported}` for an adapter that does not
+  export it. An adapter that exports `store_id/1` (options as `Samen.Kms.FileBacked.store_id/1`) is asked with `opts`.
+  """
+  @spec store_id(term(), keyword()) :: {:ok, String.t()} | {:error, :not_supported | term()}
+  def store_id(adapter \\ adapter(), opts \\ []) do
+    cond do
+      not (is_atom(adapter) and Code.ensure_loaded?(adapter)) -> {:error, :not_supported}
+      function_exported?(adapter, :store_id, 1) -> check_store_id(adapter.store_id(opts))
+      function_exported?(adapter, :store_id, 0) -> check_store_id(adapter.store_id())
+      true -> {:error, :not_supported}
+    end
+  end
+
+  defp check_store_id({:ok, id}) when is_binary(id) and byte_size(id) > 0, do: {:ok, id}
+  defp check_store_id({:error, reason}), do: {:error, reason}
+  defp check_store_id(_other), do: {:error, :unavailable}
 
   @doc """
   The health of the configured adapter's store (`c:store_status/0`); `:ok` for an adapter that does not export it. An
@@ -200,6 +228,8 @@ defmodule Samen.Kms do
   def describe_store_status(:not_configured), do: "no key directory is configured"
   def describe_store_status(:store_missing), do: "the key directory has no master.key and subjects/ yet (nothing to read keys from)"
   def describe_store_status(:unreadable), do: "the key directory cannot be read"
+  def describe_store_status(:store_mismatch),
+    do: "the key store belongs to another database than this one (the binding line of the report names both identifiers)"
   def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
   def describe_store_status(_other), do: "the key store is not healthy (unavailable)"
 
@@ -442,10 +472,11 @@ defmodule Samen.Kms do
   @spec shred(subject_id) :: {:ok, attestation} | {:error, :reserved_subject | :invalid_subject | term}
   def shred(subject_id) do
     with :ok <- check_subject(subject_id) do
-      if reserved_subject?(subject_id) do
-        {:error, :reserved_subject}
-      else
-        adapter().shred(subject_id)
+      cond do
+        reserved_subject?(subject_id) -> {:error, :reserved_subject}
+        # a node that read the database bound to another key store destroys no key in it
+        Samen.Kms.Binding.cached_mismatch_configured?() -> {:error, :key_store_mismatch}
+        true -> adapter().shred(subject_id)
       end
     end
   end

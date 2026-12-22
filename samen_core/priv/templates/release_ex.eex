@@ -17,8 +17,8 @@ defmodule <%= module %>.Release do
       bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'
       bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["ada@example.com", "--org", "Acme"])'
 
-  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`) are the release form of
-  `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys` and `.kms.reshred`: each takes the arguments of its mix task and
+  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`) are the release form of
+  `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred` and `.kms.bind`: each takes the arguments of its mix task and
   runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
   that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
   key is missing, with the count, the digest and the exact line to run:
@@ -64,20 +64,33 @@ defmodule <%= module %>.Release do
   @doc "Release form of `mix <%= otp_app %>.kms.report` (read-only)."
   def kms_report(args) when is_list(args), do: kms_command(:report, args)
 
-  @doc "Release form of `mix <%= otp_app %>.kms.accept_lost_keys --count N --set DIGEST`."
+  @doc "Release form of `mix <%= otp_app %>.kms.accept_lost_keys --count N --set DIGEST [--store-holds-no-key]`."
   def kms_accept_lost_keys(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
 
   @doc "Release form of `mix <%= otp_app %>.kms.reshred --count N --set DIGEST`."
   def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
 
+  @doc """
+  Release form of `mix <%= otp_app %>.kms.bind`: without arguments the dry run (the number of live subjects, every key attested,
+  and the exact line), with `--count N` it binds this database to its key store.
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.kms_bind([])'
+      bin/<%= otp_app %> eval '<%= module %>.Release.kms_bind(["--count", "12"])'
+  """
+  def kms_bind(args) when is_list(args), do: kms_command(:bind, args)
+
   # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
-  # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps.
+  # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps. A key directory that
+  # belongs to another database is reported by the command itself (`binding: :report`), as the mix tasks do.
   defp kms_command(task, args) do
     load_app()
 
-    Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
-      Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts)
-    end)
+    Samen.Identity.AccountBoot.run_command!(
+      @app,
+      <%= module %>.Repo,
+      fn -> Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts) end,
+      binding: :report
+    )
   end
 
   # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM

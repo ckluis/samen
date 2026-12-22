@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: accept_lost_keys without --count and --set
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index d8215f3..8fa7603 100644
+index 0000000..0000000 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -382,7 +382,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -712,7 +712,7 @@
      io.err.("refused: #{n} subjects #{task_noun(task)} computed now (set #{digest}); the count and the set must both match; nothing was changed")
      Enum.each(ids, &io.err.("  " <> &1))
      io.err.("to act on exactly this set: " <> command_line(task, n, digest, opts))

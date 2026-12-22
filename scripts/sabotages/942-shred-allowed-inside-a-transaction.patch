@@ -6,15 +6,15 @@
 # TEST_FILES: test/erasure_resumable_test.exs
 # MUST_FAIL: inside Repo.transaction/1 it refuses, tagged
 diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
-index edf52760..82b7d497 100644
+index edf52760..82b7d497
 --- a/samen_core/lib/samen/erasure.ex
 +++ b/samen_core/lib/samen/erasure.ex
-@@ -229,7 +229,7 @@ defmodule Samen.Erasure do
-     # destroyed, and the retry would find neither key nor marker. So refuse BEFORE anything is read or shredded.
+@@ -240,7 +240,7 @@
      r = Keyword.get(opts, :repo) || default_repo()
  
--    if r.in_transaction?() do
-+    if r.in_transaction?() and Keyword.has_key?(opts, :__never) do
-       {:error, :erasure_in_transaction}
-     else
-       do_shred(subject_id, opts)
+     cond do
+-      r.in_transaction?() -> {:error, :erasure_in_transaction}
++      r.in_transaction?() and Keyword.has_key?(opts, :__never) -> {:error, :erasure_in_transaction}
+       # a node that read the database bound to another key store completes no erasure against it: nothing is recorded
+       Samen.Kms.Binding.cached_mismatch?(r) -> {:error, :key_store_mismatch}
+       true -> do_shred(subject_id, opts)

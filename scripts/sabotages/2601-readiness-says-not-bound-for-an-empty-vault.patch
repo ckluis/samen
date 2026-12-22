@@ -1,0 +1,19 @@
+# SABOTAGE: /readyz says not bound for a database that binds itself
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/readiness_test.exs
+# MUST_FAIL: not yet read, bound, not yet bound and unsupported: no line
+diff --git a/samen_web/lib/samen/web/readiness.ex b/samen_web/lib/samen/web/readiness.ex
+index 1b5dd8e..561a1a4 100644
+--- a/samen_web/lib/samen/web/readiness.ex
++++ b/samen_web/lib/samen/web/readiness.ex
+@@ -181,7 +181,7 @@ defmodule Samen.Web.Readiness do
+   # The binding line, from the cached state only (`Samen.Kms.Binding.read/1`).
+   defp binding_lines(repo) do
+     case Samen.Kms.Binding.read(repo) do
+-      {:ok, {:unbound, :rows}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
++      {:ok, {:unbound, _}} -> ["kms_store: NOT BOUND " <> Samen.Kms.Binding.describe({:unbound, :rows})]
+       {:ok, {:mismatch, _ids} = state} -> ["kms_store: " <> Samen.Kms.Binding.describe(state)]
+       {:ok, :no_table} -> ["kms_store: NOT AVAILABLE " <> Samen.Kms.Binding.describe(:no_table)]
+       :failed -> ["kms_store: UNKNOWN the binding of the key store could not be read"]

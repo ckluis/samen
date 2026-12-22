@@ -1,0 +1,19 @@
+# SABOTAGE: a production build makes a key it cannot check against the binding
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a vault repo that is not configured is not a binding that can be skipped in production
+diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
+index 962ba030..ecb102c5 100644
+--- a/samen_core/lib/samen/kms/binding.ex
++++ b/samen_core/lib/samen/kms/binding.ex
+@@ -237,7 +237,7 @@ defmodule Samen.Kms.Binding do
+   def guard_configured(opts \\ []) do
+     case Application.get_env(:samen_core, :vault_repo) do
+       # no repo to ask: a development host has no binding; a production build refuses to make a key it cannot check
+-      nil -> if Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)), do: {:error, :unavailable}, else: :ok
++      nil -> :ok
+       repo -> guard_key_creation(repo, opts)
+     end
+   end

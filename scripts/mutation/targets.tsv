@@ -108,4 +108,5 @@ samen_core/lib/samen/identity/account_command.ex	samen_web	test/samen/web/auth/a
 samen_core/lib/samen/identity/invite.ex	samen_web	test/samen/web/auth/invitation_proof_test.exs test/samen/web/auth/invitation_test.exs
 samen_core/lib/samen/kms/reconcile.ex	samen_core	test/kms_reconcile_test.exs
 samen_core/lib/samen/kms/recorded_lost.ex	samen_core	test/kms_reconcile_test.exs
+samen_core/lib/samen/kms/binding.ex	samen_core	test/kms_binding_test.exs
 samen_web/lib/samen/web/records.ex	samen_web	test/samen/web/records_surface_test.exs
