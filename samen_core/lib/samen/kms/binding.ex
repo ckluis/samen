@@ -483,9 +483,14 @@ defmodule Samen.Kms.Binding do
   defp final?(:unsupported), do: true
   defp final?(_), do: false
 
-  @doc "Forget the cached state of `repo` (tests)."
+  @doc """
+  Forget the cached state of `repo` (tests). A refresh that is running is joined first (the refresh children, then the pass
+  of `Samen.Kms.Binding.Refresher`), so a state read before the reset is not remembered after it.
+  """
   @spec reset(module()) :: :ok
   def reset(repo) do
+    if Process.whereis(@sup), do: await_idle()
+    if Process.whereis(Samen.Kms.Binding.Refresher), do: :sys.get_state(Samen.Kms.Binding.Refresher)
     cell = cell(repo)
     for slot <- 1..@slots, do: :atomics.put(cell, slot, 0)
     :persistent_term.erase({__MODULE__, :value, repo})

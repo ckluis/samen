@@ -538,6 +538,37 @@ defmodule Samen.KmsBindingTest do
       end
     end
 
+    defmodule HeldReader do
+      @moduledoc false
+      def state(_repo, _opts) do
+        send(:kms_binding_held_reader_test, {:reading, self()})
+
+        receive do
+          :release -> {:mismatch, %{database: "ab12cd34" <> String.duplicate("0", 56), store: "ef56ab12" <> String.duplicate("0", 56)}}
+        end
+      end
+    end
+
+    test "a reset joins a refresh that is running: the state that refresh read is not remembered after the reset" do
+      Process.register(self(), :kms_binding_held_reader_test)
+      Binding.reset(@repo)
+      :ok = Binding.refresh_async(@repo, reader: HeldReader)
+      assert_receive {:reading, reader}
+
+      reset = Task.async(fn -> Binding.reset(@repo) end)
+      send(reader, :release)
+      assert Task.await(reset) == :ok
+      Binding.await_idle()
+
+      refute Binding.cached_mismatch?(@repo)
+      # control: the same refresh with no reset after it is remembered
+      :ok = Binding.refresh_async(@repo, reader: HeldReader)
+      assert_receive {:reading, reader}
+      send(reader, :release)
+      Binding.await_idle()
+      assert Binding.cached_mismatch?(@repo)
+    end
+
     test "a read that fails or misses its deadline is :failed, never a stale value" do
       Application.put_env(:samen_core, :kms_binding_test_state, :unsupported)
       assert {:ok, :unsupported} = Binding.refresh(@repo, reader: Reader)
