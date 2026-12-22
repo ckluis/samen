@@ -20,7 +20,7 @@ defmodule Samen.Web.Operator.Accounts do
     * The owner role is granted by operator authority, through the `Invitation` action `:create_for_account`
       (`Samen.Identity.Invite.create_for_account/4`). `ManageRole` is not applied: no actor out-ranks an owner. The write
       is refused unless the console vouched for the operator write role and the account is filed under the operator and
-      has no active member (`Samen.Policy.OperatorAccountTarget`).
+      has no membership of any status (`Samen.Policy.OperatorAccountTarget`).
     * Everything after the row is the merged invitation flow: the address is proved by whoever holds the mailed link
       (nothing is shown to the operator), the row is `pending` only after an answered send. A send that fails leaves the
       account created, says the invitation was not sent, and names "Invite an owner" on the account's page
