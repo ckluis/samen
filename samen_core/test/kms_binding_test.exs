@@ -762,6 +762,7 @@ defmodule Samen.KmsBindingTest do
 
       # as many live subjects as max: all of them were looked at, nothing is cut off
       assert %{store_proof: :none, proof_counts: %{checked: 5, truncated?: false}} = Reconcile.report(@repo, max: 5)
+      assert %{store_proof: :none, proof_counts: %{checked: 5, truncated?: false}} = Reconcile.report(@repo, max: 5, page_size: 5)
 
       # a subject recorded lost after the last live one is not more live subjects
       {:ok, _} = Vault.store_field("zzz-lost", :pii_email, :emails, "l@example.test", @repo)
