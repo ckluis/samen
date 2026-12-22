@@ -675,7 +675,7 @@ defmodule Samen.Web.ReadinessTest do
     defp binding_state(state) do
       Application.put_env(:samen_core, :kms_binding_test_state, state)
       Binding.await_idle()
-      Binding.refresh(Repo)
+      assert {:ok, _} = Binding.refresh(Repo, deadline_ms: :infinity)
     end
 
     test "not yet read, bound, not yet bound and unsupported: no line (positive controls)", %{oban: oban} do

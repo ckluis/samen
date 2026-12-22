@@ -25,6 +25,8 @@ defmodule Samen.KmsBindingTest do
     Samen.TestSandbox.shared!(@repo)
     FileBacked.simulate_outage(false)
     Binding.reset(@repo)
+    # a refresh of this file waits for its read: the deadline is the subject of one test, which passes its own (`deadline_ms: 10`)
+    Application.put_env(:samen_core, :kms_binding_deadline_ms, :infinity)
 
     id = System.unique_integer([:positive])
     a = store!(Path.join(@base, "a#{id}"))
@@ -38,6 +40,7 @@ defmodule Samen.KmsBindingTest do
     @repo.query!("DELETE FROM kms_store_binding")
 
     on_exit(fn ->
+      Application.delete_env(:samen_core, :kms_binding_deadline_ms)
       Application.put_env(:samen_core, :kms_key_dir, saved_dir)
       if saved_adapter, do: Application.put_env(:samen_core, :kms_adapter, saved_adapter), else: Application.delete_env(:samen_core, :kms_adapter)
       FileBacked.simulate_outage(false)
@@ -866,14 +869,14 @@ defmodule Samen.KmsBindingTest do
   describe "the cached mismatch" do
     test "a bound state in the cache does not stop a write" do
       {:ok, _} = write(subj())
-      Binding.refresh(@repo)
+      assert {:ok, _} = Binding.refresh(@repo)
       assert {:ok, {:bound, _}} = Binding.read(@repo)
       refute Binding.cached_mismatch?(@repo)
       assert {:ok, _} = write(subj())
     end
 
     test "with no vault repo configured nothing is cached to ask" do
-      Binding.refresh(@repo)
+      assert {:ok, _} = Binding.refresh(@repo)
       saved = Application.get_env(:samen_core, :vault_repo)
       Application.delete_env(:samen_core, :vault_repo)
       on_exit(fn -> Application.put_env(:samen_core, :vault_repo, saved) end)
@@ -884,7 +887,7 @@ defmodule Samen.KmsBindingTest do
       Binding.reset(@repo)
       assert Binding.refresh_due?(@repo)
       {:ok, _} = write(subj())
-      Binding.refresh(@repo)
+      assert {:ok, _} = Binding.refresh(@repo)
       assert {:ok, {:bound, _}} = Binding.read(@repo)
       refute Binding.refresh_due?(@repo)
 
@@ -957,7 +960,7 @@ defmodule Samen.KmsBindingTest do
       {:ok, _} = write(s)
       use_store(b)
       {:ok, _} = FileBacked.generate_subject_key(s)
-      Binding.refresh(@repo)
+      assert {:ok, _} = Binding.refresh(@repo)
       assert {:ok, {:mismatch, _}} = Binding.read(@repo)
       assert {:error, :key_store_mismatch} = capture_log(fn -> send(self(), {:r, write(s)}) end) && receive(do: ({:r, r} -> r))
 
@@ -1220,7 +1223,7 @@ defmodule Samen.KmsBindingTest do
       {:ok, _} = write(s)
       File.cp!(dek(a, s), dek(b, s))
       use_store(b)
-      Binding.refresh(@repo)
+      assert {:ok, _} = Binding.refresh(@repo)
       assert Binding.cached_mismatch?(@repo)
       {:ok, subject: s}
     end
