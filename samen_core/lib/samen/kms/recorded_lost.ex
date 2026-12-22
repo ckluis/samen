@@ -46,8 +46,10 @@ defmodule Samen.Kms.RecordedLost do
     cell = cell(repo)
 
     if :atomics.get(cell, 3) == 1 do
+      # the held value is read first: the refresh it may start runs beside this call and must not change what is served
+      value = held(cell)
       if stale?(:atomics.get(cell, 1)), do: refresh_async(repo)
-      held(cell)
+      value
     else
       refresh_async(repo)
       :not_read
