@@ -181,6 +181,7 @@ defmodule Samen.Web.Router do
         |> Samen.Web.Router.__operator_labels__(Keyword.get(opts, :operator_org_id))
         |> Samen.Web.Router.__fleet_namespace_label__(fleet_namespace)
         |> Samen.Web.Router.__fleet_cockpit_label__(fleet_cockpit)
+        |> Map.put_new(:operator_path, path)
 
       mount =
         Samen.Web.Mount.new(
@@ -299,6 +300,11 @@ defmodule Samen.Web.Router do
           live("#{path}/fleet/:app_id", Samen.Web.Operator.FleetDetailLive)
         end
       end
+
+      # The no-JavaScript door of "New account" (a form on the accounts page): the same operator authority, derived
+      # from the session by the action itself. See `Samen.Web.Operator.AccountController`.
+      post("#{path}/accounts", Samen.Web.Operator.AccountController, :create, private: %{samen_mount: mount})
+      post("#{path}/accounts/:id/owner", Samen.Web.Operator.AccountController, :invite_owner, private: %{samen_mount: mount})
     end
   end
 

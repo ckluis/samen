@@ -1,0 +1,19 @@
+# SABOTAGE: a new owner invitation of an account leaves the account's earlier live invitations live
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: a re-invite after a failed send works, and each re-invite leaves exactly one live invitation
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index c41c36f3..88d6dd48 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Identity.Invite do
+       account_scope = account_scope(scope, org_id)
+ 
+       issue(mods, account_scope, email, :owner,
+-        supersede?: true,
++        supersede?: false,
+         org_id: org_id,
+         operator_org_id: scope_org_id(scope),
+         action: :create_for_account,

@@ -1,0 +1,19 @@
+# SABOTAGE: the tenant plane's org directory reads the unfiled organisations too
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_accounts_signup_test.exs
+# MUST_FAIL: the org directory of the tenant plane lists the operator's filed book only
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 87eba170..1332edb1 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Web.Operator.Reads do
+   """
+   @spec account_names(Mount.t(), String.t()) :: [{String.t(), String.t()}]
+   def account_names(mount, operator_org_id) do
+-    mount |> account_orgs(operator_org_id, include_unfiled: false) |> Enum.map(&{&1.slug, &1.name})
++    mount |> account_orgs(operator_org_id, include_unfiled: true) |> Enum.map(&{&1.slug, &1.name})
+   end
+ 
+   @doc """

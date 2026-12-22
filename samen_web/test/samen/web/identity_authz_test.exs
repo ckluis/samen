@@ -675,7 +675,8 @@ defmodule Samen.Web.IdentityAuthzTest do
         Org |> Ash.Changeset.for_create(:open_account, attrs, scope: scope, context: context) |> Ash.create(scope: scope)
       end
 
-      vouched = %{samen_operator_write: true}
+      vouched = %{samen_operator_write: true, samen_operator_id: op.id}
+      on_record = %{samen_operator_id: op.id}
 
       # another org's actor, no actor: refused even with the flag
       assert {:error, _} = create.(org_scope(other, :member), vouched)
@@ -683,8 +684,8 @@ defmodule Samen.Web.IdentityAuthzTest do
 
       # a TENANT actor of the very org (viewer/member/admin/owner) calling the action directly, no console flag: refused
       for role <- [:viewer, :member, :admin, :owner] do
-        assert {:error, _} = create.(org_scope(op, role), %{}), "#{role} must not open an account directly"
-        assert {:error, _} = create.(org_scope(op, role), %{samen_operator_write: false})
+        assert {:error, _} = create.(org_scope(op, role), on_record), "#{role} must not open an account directly"
+        assert {:error, _} = create.(org_scope(op, role), %{samen_operator_write: false, samen_operator_id: op.id})
       end
 
       assert Ash.count!(Org, authorize?: false) == 2
@@ -699,7 +700,7 @@ defmodule Samen.Web.IdentityAuthzTest do
       s = org_scope(op, :member)
       open = fn slug ->
         Org
-        |> Ash.Changeset.for_create(:open_account, %{name: "A #{System.unique_integer([:positive])}", slug: slug, org_id: op.id}, scope: s, context: %{samen_operator_write: true})
+        |> Ash.Changeset.for_create(:open_account, %{name: "A #{System.unique_integer([:positive])}", slug: slug, org_id: op.id}, scope: s, context: %{samen_operator_write: true, samen_operator_id: op.id})
         |> Ash.create(scope: s)
       end
 

@@ -1,0 +1,20 @@
+# SABOTAGE: the operator's owner invitation refuses an account with an active member only, so a suspended 
+#   or removed member does not count
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
+# MUST_FAIL: RED: an account with a membership of ANY status is refused
+diff --git a/samen_core/lib/samen/policy/operator_account_target.ex b/samen_core/lib/samen/policy/operator_account_target.ex
+index ed08be50..8b138569 100644
+--- a/samen_core/lib/samen/policy/operator_account_target.ex
++++ b/samen_core/lib/samen/policy/operator_account_target.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
+   defp no_members(membership_mod, org_id) do
+     with {:ok, members} <-
+            membership_mod
+-           |> Ash.Query.filter(org_id == ^org_id)
++           |> Ash.Query.filter(org_id == ^org_id and status == "active")
+            |> Ash.Query.ensure_selected([:id])
+            |> Ash.Query.limit(1)
+            |> Ash.read(authorize?: false) do

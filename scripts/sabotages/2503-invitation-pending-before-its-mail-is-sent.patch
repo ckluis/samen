@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/auth/invitation_proof_test.exs
 # MUST_FAIL: a send that never answers (the process dies in it): the row is not acceptable and a resend works
 diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
-index 0c4c5a9d..01ee707b 100644
+index 5cdc0c4..59d9903 100644
 --- a/samen_core/lib/samen/identity/invite.ex
 +++ b/samen_core/lib/samen/identity/invite.ex
-@@ -181,7 +181,7 @@ defmodule Samen.Identity.Invite do
-         |> Ash.Changeset.for_create(:create, %{org_id: org_id, role: role, email: [email]}, scope: scope)
+@@ -240,7 +240,7 @@ defmodule Samen.Identity.Invite do
+         |> for_create_invitation(org_id, role, email, scope, opts)
          |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
          |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
 -        |> Ash.Changeset.force_change_attribute(:status, "sending")

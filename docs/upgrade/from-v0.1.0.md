@@ -890,6 +890,21 @@ Why: a person who signs in to the app can create and read a record in it, and it
 If skipped: `GET /records` is a 404 and the app has no screen for its authored resource.
 (CHANGELOG: "Added: a record screen for a governed, organisation-scoped resource")
 
+### B26. Code that opens an account passes the operator person
+
+The agent edits the app's own code and tests; nothing is done on the running deployment.
+
+The operator console lists the organisations that signed up, next to the ones the operator opened. Opening an account is audited in the transaction that writes it, and the audit row names the operator person who did it. An upgraded app changes:
+
+1. Code of your own that calls `Identity.Org` `:open_account` (a custom operator page, an import, a test helper): its changeset context must carry `samen_operator_id`, the signed-in operator person's id, as well as `samen_operator_write: true`. A changeset with no operator id is refused. The operator console's own form needs nothing: it runs `Samen.Web.Operator.Accounts.open/4`, which passes both.
+2. Code of your own that reads the operator's accounts through `Samen.Web.Operator.Reads` takes the signed-up organisations too; `Samen.Web.Operator.Reads.account_names/2` (the tenant plane's org directory) keeps the organisations the operator opened.
+
+Find it: `rg -n 'open_account|samen_operator_write' lib test`
+
+Why: an account opened with nobody on record is not opened, and the operator sees every organisation on the platform in one list.
+If skipped: a call to `:open_account` that carries no operator id is refused with an error on `org_id`.
+(CHANGELOG: "Changed: the operator's account list shows every organisation, and \"New account\" works without JavaScript and invites the owner")
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data

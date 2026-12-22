@@ -1,0 +1,19 @@
+# SABOTAGE: opening an account stops requiring its posted values to be text
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: RED: a request that cannot be honoured creates no account
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index fef1a3a8..46d8c7da 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Web.Operator.Accounts do
+   defp shape(%{} = params) do
+     texts = for k <- ["name", "plan", "slug", "owner_email"], do: Map.get(params, k)
+ 
+-    if Enum.all?(texts, &(is_nil(&1) or is_binary(&1))),
++    if true,
+       do: {:ok, Map.take(params, ["name", "plan", "slug"]), owner_text(Map.get(params, "owner_email"))},
+       else: {:error, :invalid_input}
+   end

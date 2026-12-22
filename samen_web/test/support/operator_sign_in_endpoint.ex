@@ -53,6 +53,24 @@ defmodule Samen.WebTest.OperatorSignInRouter do
       }
     )
   end
+
+  # The same console, mounted WITHOUT the conn-level `AuthGate`: a request reaches the controller actions on the strength
+  # of the authority they derive themselves (`Samen.Web.Operator.AccountController`), not of the gate in front of them.
+  scope "/" do
+    pipe_through([:browser])
+
+    samen_operator_routes(Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      path: "/operator-bare",
+      session_name: :samen_operator_bare,
+      labels: %{
+        otp_app: @otp_app,
+        operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [@otp_app, Samen.WebTest.Operator]},
+        identity_namespace: Samen.WebTest.Operator,
+        tenant_landing: "/home"
+      }
+    )
+  end
 end
 
 defmodule Samen.WebTest.OperatorOtherPathRouter do
