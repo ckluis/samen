@@ -65,8 +65,10 @@ defmodule Samen.OperatorFields.DeclarationTest do
       declare(credit_limit: [type: :money, not_personal: "  "])
       assert compile() =~ "`not_personal:` takes the reason as text"
 
-      declare(credit_limit: [type: :money, vault: "pii_credit"])
-      assert compile() =~ "`vault:` takes the name of a vault"
+      for vault <- ["pii_credit", true, false, nil] do
+        declare(credit_limit: [type: :money, vault: vault])
+        assert compile() =~ "`vault:` takes the name of a vault"
+      end
 
       declare(credit_limit: [type: :money, not_personal: "a commercial term"])
       assert {:compiled, _} = compile()
@@ -202,7 +204,9 @@ defmodule Samen.OperatorFields.DeclarationTest do
       plain = "attributes do\n attribute :x_limit, :string\n end"
       vaulted = "pii do\n vault :pii_limit\n pii_attribute :x_limit, :string, vault: :pii_limit\n end"
 
-      for body <- [plain, vaulted] do
+      related = "relationships do\n belongs_to :x_limit, SamenCore.Support.Clinical.Patient\n end"
+
+      for body <- [plain, vaulted, related] do
         message = compile(body)
         assert message =~ "x_limit"
         assert message =~ "names that start with `x_` belong to the operator's fields"
@@ -210,6 +214,7 @@ defmodule Samen.OperatorFields.DeclarationTest do
 
       assert {:compiled, _} = compile(String.replace(plain, "x_limit", "limit"))
       assert {:compiled, _} = compile(String.replace(vaulted, "x_limit", "limit"))
+      assert {:compiled, _} = compile(String.replace(related, "x_limit", "limit"))
     end
 
     test "a field on a sign-in record is refused; the same resource without it compiles" do

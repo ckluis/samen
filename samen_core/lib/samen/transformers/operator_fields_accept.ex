@@ -10,9 +10,8 @@ defmodule Samen.Transformers.OperatorFieldsAccept do
   alias Spark.Dsl.Transformer
 
   @impl true
-  def after?(Ash.Resource.Transformers.SetPrimaryActions), do: true
-  def after?(Ash.Resource.Transformers.DefaultAccept), do: true
-  def after?(_), do: false
+  # which itself runs after the primary actions are set
+  def after?(other), do: other == Ash.Resource.Transformers.DefaultAccept
 
   @impl true
   def transform(dsl_state) do

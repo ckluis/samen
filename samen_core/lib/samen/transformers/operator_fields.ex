@@ -13,13 +13,11 @@ defmodule Samen.Transformers.OperatorFields do
   alias Spark.Dsl.Transformer
 
   @impl true
-  def after?(Ash.Resource.Transformers.BelongsToAttribute), do: true
-  def after?(_), do: false
+  # so that the attribute of a `belongs_to` is checked too
+  def after?(other), do: other == Ash.Resource.Transformers.BelongsToAttribute
 
   @impl true
-  def before?(Samen.Transformers.MaterializePii), do: true
-  def before?(Samen.Transformers.AbbrevStorage), do: true
-  def before?(_), do: false
+  def before?(other), do: other in [Samen.Transformers.MaterializePii, Samen.Transformers.AbbrevStorage]
 
   @impl true
   def transform(dsl_state) do
