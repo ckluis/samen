@@ -1,0 +1,19 @@
+# SABOTAGE: a value the key store cannot open now is shown as shredded
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: RED: an outage of the key store is shown as unreadable, never as shredded
+diff --git a/samen_core/lib/samen/dsar.ex b/samen_core/lib/samen/dsar.ex
+index 718305ba..37e047b2 100644
+--- a/samen_core/lib/samen/dsar.ex
++++ b/samen_core/lib/samen/dsar.ex
+@@ -265,7 +265,7 @@ defmodule Samen.Dsar do
+ 
+       {:error, reason} ->
+         Samen.Observability.Failure.report(:dsar_value_unreadable, org_id, reason)
+-        @unreadable_sentinel
++        @shredded_sentinel
+     end
+   end
+ 
