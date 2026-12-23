@@ -1,0 +1,19 @@
+# SABOTAGE: A map that leaves a resource out compiles
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: a map that leaves a resource out is refused, and the error prints the block from the registry
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f4481e83..7f0daa0a 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Suite.Names do
+       from == nil or not is_atom(from) ->
+         raise ArgumentError, "#{inspect(suite)}: `prefixes:` needs `adopted_from:`, the app's own module these tables came from"
+ 
+-      missing != [] ->
++      missing != [] and prefixes == [] ->
+         raise ArgumentError, """
+         #{inspect(suite)} is adopted from #{inspect(from)}, and `prefixes:` does not name #{list(missing)}. It names every resource \
+         of the suite. The abbrev registry holds these for #{inspect(from)}; write in config/config.exs:
