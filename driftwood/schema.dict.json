@@ -1,11 +1,11 @@
 {
   "tables": [
     {
-      "description": null,
+      "description": "Which data subject a summarized part of an agent run drew on, as a pseudonym, so an erasure can withdraw that summary.",
       "fields": [
         {
           "column_name": "afs_fold_n",
-          "description": null,
+          "description": "The number of the summary within its run.",
           "label": "Fold n",
           "logical_name": "fold_n",
           "pii": false,
@@ -37,7 +37,7 @@
         },
         {
           "column_name": "afs_run_id",
-          "description": null,
+          "description": "The agent run this row belongs to.",
           "label": "Run id",
           "logical_name": "run_id",
           "pii": false,
@@ -45,7 +45,7 @@
         },
         {
           "column_name": "afs_subject_ref",
-          "description": null,
+          "description": "A pseudonym made with the data subject's own key, never the subject's id; erasing the key makes it meaningless.",
           "label": "Subject ref",
           "logical_name": "subject_ref",
           "pii": false,
@@ -61,7 +61,7 @@
         },
         {
           "column_name": "afs_withdrawn_at",
-          "description": null,
+          "description": "When the summary was withdrawn because the subject was erased; empty while it stands.",
           "label": "Withdrawn at",
           "logical_name": "withdrawn_at",
           "pii": false,
@@ -74,11 +74,11 @@
       "table_name": "ai_agent_fold_source"
     },
     {
-      "description": null,
+      "description": "The stop switch for one agent definition in one organization, with who threw it and who released it.",
       "fields": [
         {
           "column_name": "akl_agent",
-          "description": null,
+          "description": "The name of the agent definition that is stopped.",
           "label": "Agent",
           "logical_name": "agent",
           "pii": false,
@@ -102,7 +102,7 @@
         },
         {
           "column_name": "akl_killed_at",
-          "description": null,
+          "description": "When the agent was last stopped.",
           "label": "Killed at",
           "logical_name": "killed_at",
           "pii": false,
@@ -110,7 +110,7 @@
         },
         {
           "column_name": "akl_killed_by",
-          "description": null,
+          "description": "The id of the operator who stopped the agent; empty when a limit did.",
           "label": "Killed by",
           "logical_name": "killed_by",
           "pii": false,
@@ -126,7 +126,7 @@
         },
         {
           "column_name": "akl_rearmed_at",
-          "description": null,
+          "description": "When an operator allowed the agent again; empty while it is stopped.",
           "label": "Rearmed at",
           "logical_name": "rearmed_at",
           "pii": false,
@@ -134,7 +134,7 @@
         },
         {
           "column_name": "akl_rearmed_by",
-          "description": null,
+          "description": "The id of the operator who allowed the agent again.",
           "label": "Rearmed by",
           "logical_name": "rearmed_by",
           "pii": false,
@@ -142,7 +142,7 @@
         },
         {
           "column_name": "akl_reason",
-          "description": null,
+          "description": "Why the agent was stopped: an operator, the run rate limit or repeated provider errors.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -163,11 +163,11 @@
       "table_name": "ai_agent_kill"
     },
     {
-      "description": null,
+      "description": "One run of an agent: its state, its limits, what it has used and where the next turn starts. The conversation itself is in the vault.",
       "fields": [
         {
           "column_name": "arn_agent",
-          "description": null,
+          "description": "The name of the agent definition, as its author wrote it.",
           "label": "Agent",
           "logical_name": "agent",
           "pii": false,
@@ -175,7 +175,7 @@
         },
         {
           "column_name": "arn_agent_module",
-          "description": null,
+          "description": "The module of the agent definition, so that a worker can load it after a restart.",
           "label": "Agent module",
           "logical_name": "agent_module",
           "pii": false,
@@ -183,7 +183,7 @@
         },
         {
           "column_name": "arn_cached_input_tokens_used",
-          "description": null,
+          "description": "Input tokens the run has read from the provider's prompt cache.",
           "label": "Cached input tokens used",
           "logical_name": "cached_input_tokens_used",
           "pii": false,
@@ -191,7 +191,7 @@
         },
         {
           "column_name": "arn_cancel_requested_at",
-          "description": null,
+          "description": "When someone asked to cancel; the run stops at its next turn boundary.",
           "label": "Cancel requested at",
           "logical_name": "cancel_requested_at",
           "pii": false,
@@ -199,7 +199,7 @@
         },
         {
           "column_name": "arn_chain",
-          "description": null,
+          "description": "References to the runs above this one, outermost first.",
           "label": "Chain",
           "logical_name": "chain",
           "pii": false,
@@ -207,7 +207,7 @@
         },
         {
           "column_name": "arn_context_cutoff_tokens",
-          "description": null,
+          "description": "The size of the assembled context, in tokens, above which older turns are summarized.",
           "label": "Context cutoff tokens",
           "logical_name": "context_cutoff_tokens",
           "pii": false,
@@ -215,7 +215,7 @@
         },
         {
           "column_name": "arn_current_turn",
-          "description": null,
+          "description": "How many turns have completed; a worker resumes from here.",
           "label": "Current turn",
           "logical_name": "current_turn",
           "pii": false,
@@ -223,7 +223,7 @@
         },
         {
           "column_name": "arn_deadline_seconds",
-          "description": null,
+          "description": "How many seconds after its start the run is ended.",
           "label": "Deadline seconds",
           "logical_name": "deadline_seconds",
           "pii": false,
@@ -231,7 +231,7 @@
         },
         {
           "column_name": "arn_depth",
-          "description": null,
+          "description": "How deep the run is nested under other runs; zero for a run a person or workflow started.",
           "label": "Depth",
           "logical_name": "depth",
           "pii": false,
@@ -239,7 +239,7 @@
         },
         {
           "column_name": "arn_error_kind",
-          "description": null,
+          "description": "The bounded reason a run ended without an answer, never a message text.",
           "label": "Error kind",
           "logical_name": "error_kind",
           "pii": false,
@@ -247,7 +247,7 @@
         },
         {
           "column_name": "arn_hooks",
-          "description": null,
+          "description": "The names of the policy hook modules this run was started with.",
           "label": "Hooks",
           "logical_name": "hooks",
           "pii": false,
@@ -263,7 +263,7 @@
         },
         {
           "column_name": "arn_input_tokens_used",
-          "description": null,
+          "description": "Uncached input tokens the run has used, including those written to the cache.",
           "label": "Input tokens used",
           "logical_name": "input_tokens_used",
           "pii": false,
@@ -279,7 +279,7 @@
         },
         {
           "column_name": "arn_max_cached_input_tokens",
-          "description": null,
+          "description": "The most input tokens this run may read from the provider's prompt cache.",
           "label": "Max cached input tokens",
           "logical_name": "max_cached_input_tokens",
           "pii": false,
@@ -287,7 +287,7 @@
         },
         {
           "column_name": "arn_max_input_tokens",
-          "description": null,
+          "description": "The most uncached input tokens this run may use.",
           "label": "Max input tokens",
           "logical_name": "max_input_tokens",
           "pii": false,
@@ -295,7 +295,7 @@
         },
         {
           "column_name": "arn_max_output_tokens",
-          "description": null,
+          "description": "The most output tokens this run may use.",
           "label": "Max output tokens",
           "logical_name": "max_output_tokens",
           "pii": false,
@@ -303,7 +303,7 @@
         },
         {
           "column_name": "arn_max_tool_calls",
-          "description": null,
+          "description": "The most tool calls this run may make.",
           "label": "Max tool calls",
           "logical_name": "max_tool_calls",
           "pii": false,
@@ -311,7 +311,7 @@
         },
         {
           "column_name": "arn_max_turns",
-          "description": null,
+          "description": "The most turns this run may take.",
           "label": "Max turns",
           "logical_name": "max_turns",
           "pii": false,
@@ -319,7 +319,7 @@
         },
         {
           "column_name": "arn_next_turn_at",
-          "description": null,
+          "description": "When the watchdog may pick the run up again; empty only after the run has ended.",
           "label": "Next turn at",
           "logical_name": "next_turn_at",
           "pii": false,
@@ -335,7 +335,7 @@
         },
         {
           "column_name": "arn_origin",
-          "description": null,
+          "description": "What started the run, as a reference to a user, a workflow or another run.",
           "label": "Origin",
           "logical_name": "origin",
           "pii": false,
@@ -343,7 +343,7 @@
         },
         {
           "column_name": "arn_output_tokens_used",
-          "description": null,
+          "description": "Output tokens the run has used.",
           "label": "Output tokens used",
           "logical_name": "output_tokens_used",
           "pii": false,
@@ -351,7 +351,7 @@
         },
         {
           "column_name": "arn_owner_id",
-          "description": null,
+          "description": "The id of the member who started the run; its tools act with that member's rights.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -359,7 +359,7 @@
         },
         {
           "column_name": "arn_started_at",
-          "description": null,
+          "description": "When the first turn began; empty while the run is queued.",
           "label": "Started at",
           "logical_name": "started_at",
           "pii": false,
@@ -379,7 +379,7 @@
             "context_exhausted"
           ],
           "column_name": "arn_state",
-          "description": null,
+          "description": "Where the run stands: queued, running, awaiting approval, or one of the final states.",
           "label": "State",
           "logical_name": "state",
           "pii": false,
@@ -387,7 +387,7 @@
         },
         {
           "column_name": "arn_tool_calls_used",
-          "description": null,
+          "description": "How many tool calls the run has made.",
           "label": "Tool calls used",
           "logical_name": "tool_calls_used",
           "pii": false,
@@ -403,7 +403,7 @@
         },
         {
           "column_name": "pii_arn_transcript",
-          "description": null,
+          "description": "The goal and the conversation so far, kept only in the vault and destroyed when its retention ends.",
           "label": "Transcript",
           "logical_name": "transcript",
           "pii": true,
@@ -416,11 +416,11 @@
       "table_name": "ai_agent_run"
     },
     {
-      "description": null,
+      "description": "One turn of an agent run: the tool it chose, how it ended and what it used. No prompt, argument value or result text.",
       "fields": [
         {
           "column_name": "atn_arg_keys",
-          "description": null,
+          "description": "The names of the arguments the model passed to the tool, never their values.",
           "label": "Arg keys",
           "logical_name": "arg_keys",
           "pii": false,
@@ -428,7 +428,7 @@
         },
         {
           "column_name": "atn_cached_input_tokens",
-          "description": null,
+          "description": "Input tokens the provider read from its prompt cache for the turn.",
           "label": "Cached input tokens",
           "logical_name": "cached_input_tokens",
           "pii": false,
@@ -436,7 +436,7 @@
         },
         {
           "column_name": "atn_duration_ms",
-          "description": null,
+          "description": "How many milliseconds the turn took.",
           "label": "Duration ms",
           "logical_name": "duration_ms",
           "pii": false,
@@ -444,7 +444,7 @@
         },
         {
           "column_name": "atn_error_kind",
-          "description": null,
+          "description": "The bounded reason a turn failed, never a message text.",
           "label": "Error kind",
           "logical_name": "error_kind",
           "pii": false,
@@ -460,7 +460,7 @@
         },
         {
           "column_name": "atn_input_tokens",
-          "description": null,
+          "description": "Uncached input tokens the provider reported for the turn.",
           "label": "Input tokens",
           "logical_name": "input_tokens",
           "pii": false,
@@ -476,7 +476,7 @@
         },
         {
           "column_name": "atn_meta",
-          "description": null,
+          "description": "Bounded replay and outcome facts, as plain keys and scalar values without any text from the model.",
           "label": "Meta",
           "logical_name": "meta",
           "pii": false,
@@ -492,7 +492,7 @@
         },
         {
           "column_name": "atn_output_tokens",
-          "description": null,
+          "description": "Output tokens the provider reported for the turn.",
           "label": "Output tokens",
           "logical_name": "output_tokens",
           "pii": false,
@@ -500,7 +500,7 @@
         },
         {
           "column_name": "atn_provider",
-          "description": null,
+          "description": "The short name of the provider that answered the turn.",
           "label": "Provider",
           "logical_name": "provider",
           "pii": false,
@@ -508,7 +508,7 @@
         },
         {
           "column_name": "atn_run_id",
-          "description": null,
+          "description": "The agent run this row belongs to.",
           "label": "Run id",
           "logical_name": "run_id",
           "pii": false,
@@ -516,7 +516,7 @@
         },
         {
           "column_name": "atn_simulated",
-          "description": null,
+          "description": "True when a simulated provider answered the turn and not a real model.",
           "label": "Simulated",
           "logical_name": "simulated",
           "pii": false,
@@ -529,7 +529,7 @@
             "failed"
           ],
           "column_name": "atn_status",
-          "description": null,
+          "description": "Whether the turn is proposed, done or failed.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -537,7 +537,7 @@
         },
         {
           "column_name": "atn_tool_kind",
-          "description": null,
+          "description": "The registry name of the tool the model chose; empty for a turn without a tool.",
           "label": "Tool kind",
           "logical_name": "tool_kind",
           "pii": false,
@@ -545,7 +545,7 @@
         },
         {
           "column_name": "atn_turn_index",
-          "description": null,
+          "description": "The position of the turn in its run; one row per run and position.",
           "label": "Turn index",
           "logical_name": "turn_index",
           "pii": false,
@@ -703,11 +703,11 @@
       "table_name": "ai_model_call"
     },
     {
-      "description": null,
+      "description": "One immutable version of a named prompt template an organization wrote. A change is a new version, never an edit.",
       "fields": [
         {
           "column_name": "aip_body",
-          "description": null,
+          "description": "The template text, refused at write when it looks like personal data or holds a vault token.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -731,7 +731,7 @@
         },
         {
           "column_name": "aip_name",
-          "description": null,
+          "description": "The template's name; every version of one template shares it.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -755,7 +755,7 @@
         },
         {
           "column_name": "aip_version",
-          "description": null,
+          "description": "The version number, counted from 1 for each organization and template name.",
           "label": "Version",
           "logical_name": "version",
           "pii": false,
@@ -768,11 +768,11 @@
       "table_name": "ai_prompt"
     },
     {
-      "description": null,
+      "description": "A support reply the AI operator drafted and a person decides on. It is sent only after an approval.",
       "fields": [
         {
           "column_name": "sas_body",
-          "description": null,
+          "description": "The reply text the AI operator drafted, or a person's edit of it.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -788,7 +788,7 @@
         },
         {
           "column_name": "sas_inbound_ref",
-          "description": null,
+          "description": "A reference to the support item this reply answers, never its content.",
           "label": "Inbound ref",
           "logical_name": "inbound_ref",
           "pii": false,
@@ -812,7 +812,7 @@
         },
         {
           "column_name": "sas_requested_by",
-          "description": null,
+          "description": "The id of the AI service principal that drafted the reply; it can never approve it.",
           "label": "Requested by",
           "logical_name": "requested_by",
           "pii": false,
@@ -820,7 +820,7 @@
         },
         {
           "column_name": "sas_simulated",
-          "description": null,
+          "description": "True when the draft came from a simulated provider and not from a real model.",
           "label": "Simulated",
           "logical_name": "simulated",
           "pii": false,
@@ -833,7 +833,7 @@
             "discarded"
           ],
           "column_name": "sas_status",
-          "description": null,
+          "description": "Where the draft stands: draft, sent after an approval, or discarded.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -841,7 +841,7 @@
         },
         {
           "column_name": "sas_subject",
-          "description": null,
+          "description": "The subject line the AI operator drafted, or a person's edit of it.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -849,7 +849,7 @@
         },
         {
           "column_name": "sas_to_subscriber_id",
-          "description": null,
+          "description": "The id of the subscriber the reply is for; the address is read from the vault at delivery.",
           "label": "To subscriber id",
           "logical_name": "to_subscriber_id",
           "pii": false,

@@ -45,7 +45,9 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - Add a field: there is no generator. Edit the resource, write a migration (`use Samen.Migration`, end `up/0`
   with `catalog_sync(@resources)`), run it, then re-dump `schema.dict.json`. A PII field goes in the resource's
   `pii do` block and must have a masking test (plane-clear, plane-masked, and a leak-detected twin).
-- Add an agent: `mix samen.gen.agent --scope <Scope> --name <Name> [--tools a,b]`.
+- Add an agent: `mix samen.gen.agent --scope <Scope> --name <Name> [--tools a,b]`. The first one also edits `config/config.exs` and adds
+  the migration for the agent tables, then prints the steps that remain (recompile `samen_core`, migrate, re-dump `schema.dict.json`,
+  choose a model provider). `mix samen.verify.agent_install` names anything missing; without it a run answers `:not_installed`.
 - Every generator refuses unknown flags and refuses to overwrite; there is no dry-run, so read the task's
   `mix help samen.gen.<kind>` before running it.
 

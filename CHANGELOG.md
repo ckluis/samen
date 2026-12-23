@@ -21,6 +21,28 @@ All notable changes to Samen are recorded here. The format follows
 
 Upgrading an app: step D50 of `docs/upgrade/from-v0.1.0.md`. There is no migration.
 
+### Added: the key store commands for Docker, run on Linux in CI
+
+- `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key
+  directory: prepare a volume, create the key, copy existing keys in, check, start, take a copy, bind.
+- The CI step `kms_container_drill` builds the image of a freshly generated `--deploy` app and runs those commands as they are
+  written (`docs/ci.md` 5d). It needs a container runtime and fails without one.
+- The generated `Dockerfile` uses base images pinned by digest, with the toolchain of `.tool-versions` (Elixir 1.20.4, OTP 29.1.1),
+  and compiles the hex dependencies in a stage of their own, which a rebuild reuses. An app generated earlier takes the new file
+  by comparing with a freshly generated app (step A5).
+
+### Added: the first generated agent sets up what it runs on
+
+`mix samen.gen.agent` now leaves an app whose agent can run.
+
+- An app's first agent registers `Samen.AI.Domain`, sets the seven repo keys, the `ai_agent_write` approval kind and `approver_membership`, and adds a two-line migration that delegates to the new `Samen.AI.Migration`. A second agent changes none of it. A config the command cannot edit is refused by the line to add, and nothing is written. The command prints the steps that remain.
+- `mix samen.verify.agent_install` checks the domain, the repos, and every table and column behind an app's agents, and names each missing item with its fix. An app without an agent passes and the output says so. It is a step of both generated `ci.sh` files and of driftwood's.
+- `Samen.AI.Agent.run/4` and `start/4` answer `{:error, :not_installed}` when the agent repo is not running or the kill table does not exist. A kill table that exists and cannot be read still answers `:killed`, and no run starts in either case.
+
+- The tables and fields of `Samen.AI.Domain` have catalog descriptions, so an app that adds its first agent passes `mix samen.verify.catalog_meaning` without new baseline entries.
+
+Upgrade guide: step D27.
+
 ### Added: a generated app serves its API over MCP
 
 `mix samen.gen.app` (with the API, the default) mounts `POST /mcp` beside `/api/v1` and `/api/help`: the app's read routes are MCP tools (`record_index`, `record_get`) for the same API keys. A resource you route later is a tool without another change.

@@ -1,0 +1,19 @@
+# SABOTAGE: The generated deploy runbook creates the container's master key as root
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the upgrade guide and the generated deploy runbook give the same key store commands
+diff --git a/samen_core/priv/templates/deploy_runbook.eex b/samen_core/priv/templates/deploy_runbook.eex
+index ebf6991c..8e6affd1 100644
+--- a/samen_core/priv/templates/deploy_runbook.eex
++++ b/samen_core/priv/templates/deploy_runbook.eex
+@@ -269,7 +269,7 @@ A NEW deployment with no vaulted data creates its key once, as the app's user. A
+ 
+ <!-- drill:kms-container:create begin -->
+ 
+-    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<%= otp_app %> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
++    docker run --rm --user root --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<%= otp_app %> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
+ 
+ <!-- drill:kms-container:create end -->
+ 
