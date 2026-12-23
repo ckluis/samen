@@ -1,3 +1,4 @@
+# authz-scope-file: rebuilds the cross-tenant aggregate tables from tenant rollups; it writes counts and sums, never a person's data
 defmodule Driftwood.Aggregate.Rebuild do
   @moduledoc """
   Materialize the token-blind aggregate-plane projections (T5.3 clause (b); T4.2

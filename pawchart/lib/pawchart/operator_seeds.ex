@@ -1,3 +1,4 @@
+# authz-scope-file: seeds create the operator org's sample rows before any user exists
 defmodule PawChart.OperatorSeeds do
   @moduledoc """
   Stand up the OPERATOR org's book of business (ADR-010) for PawChart — the SaaS company

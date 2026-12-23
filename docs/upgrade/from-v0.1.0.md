@@ -1894,6 +1894,57 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 **Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
 `organization.checked: true` and the moved field in `personal_data`.
 
+### D28. The gate refuses five more wrong moves
+
+This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
+
+1. Two checks you already run see more, so they can fail as soon as you update:
+   - `mix samen.verify.read_scope` judges a read whose `authorize?: false` sits on the query it is built from
+     (`Ash.Query.for_read(…, authorize?: false) |> Ash.read!()`). Pin it with an `org_id` or `id` filter, or write
+     `# authz-scope: <why>` above it and raise `--max-sanctioned` by one. A marker now covers the first call at or below it, a
+     write included: a read under a marked write needs its own.
+   - `mix samen.verify.pii_classify` refuses a clear-text or date column with an identifier's name (`email`, `phone`,
+     `address`, `ssn`, …) even when `schema.dict.json` holds it. Vault the column (cookbook Recipe 5) or have two people
+     clear it. An app that mounts the Marketing scope needs one row, for the sender address of its templates:
+
+     ```elixir
+     # priv/ci_bootstrap.exs, after the migrations ran; use your own table and column (rg '_from_address' schema.dict.json)
+     {:ok, _} =
+       Samen.NonPii.register(%{
+         table_name: "mtp_template",
+         column_name: "mtp_from_address",
+         subject_column: "mtp_org_id",
+         cleared_by: "<who asks>",
+         reviewed_by: "<a second person>",
+         reason: "The sender address of a template: the organisation's own mailbox, not a person's."
+       })
+     ```
+2. Add two steps to `ci.sh`, after `samen.verify.erasure_completeness`:
+
+   ```bash
+   echo "--- mix samen.verify.read_scope (writes and raw repo calls)"
+   mix samen.verify.read_scope --max-sanctioned-writes 0 --max-sanctioned-raw 0
+
+   echo "--- mix samen.verify.resources (no ungoverned resource)"
+   mix samen.verify.resources
+   ```
+3. Run both. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
+   Use an Ash action with the actor, or write the reason: `# authz-scope: <why>` above the call, or `# authz-scope-file: <why>`
+   once at the top of a file made of such calls, like the seeds. Then set the two ceilings to the counts it reports. An app
+   generated with the API has one such write, in `lib/<app>/seeds.ex`.
+4. The second names each Ash resource that is not in `:ash_domains`, does not `use Samen.Resource`, has no policies, has an
+   action no tenant policy narrows, or is served without the API-key scope check. Fix it; write why one
+   action is open on purpose in its policy, `description "open: <why>"`; or write the reason for a whole resource in
+   `config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`.
+
+Find it: `rg -n 'authorize\?: false|Repo\.(all|one|get|query|insert|update|delete)|use Ash.Resource' lib`
+
+**Check.** `./ci.sh` passes, and every exception it prints has a reason you would defend in a review.
+
+Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the two older checks
+still see more, as in sub-step 1; the new steps do not run.
+(CHANGELOG: "Added: the gate refuses five more wrong moves")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2158,6 +2209,8 @@ D24 (the generated MCP tools) comes from the build, not from the upgrade test: `
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
+
+D28 (the checks of five more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

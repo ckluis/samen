@@ -96,6 +96,7 @@ defmodule Demo.Crm.Org do
     otp_app: :demo,
     domain: Demo.Crm,
     data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
     abbrev: "org"
 
   postgres do
@@ -129,6 +130,12 @@ defmodule Demo.Crm.Org do
   actions do
     defaults([:read, :destroy, create: :*, update: :*])
   end
+
+  policies do
+    policy always() do
+      authorize_if(Samen.Policy.OrgScope)
+    end
+  end
 end
 
 # ---------------------------------------------------------------------------
@@ -140,6 +147,7 @@ defmodule Demo.Crm.Membership do
     otp_app: :demo,
     domain: Demo.Crm,
     data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
     abbrev: "mbr"
 
   postgres do
@@ -176,6 +184,12 @@ defmodule Demo.Crm.Membership do
 
   actions do
     defaults([:read, :destroy, create: :*, update: :*])
+  end
+
+  policies do
+    policy always() do
+      authorize_if(Samen.Policy.OrgScope)
+    end
   end
 end
 
@@ -382,6 +396,7 @@ defmodule Demo.Crm.Contact do
     # `Ash.create` with no scoped actor, and write-side org-scope is proven on the
     # policy-gated Identity scope (T3.1). The reveal action carries its own grant gate.
     policy action_type([:create, :update, :destroy]) do
+      description("open: no surface of the demo serves a contact write; the vault dogfood creates contacts without an actor")
       authorize_if(always())
     end
 

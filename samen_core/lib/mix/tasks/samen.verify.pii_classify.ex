@@ -39,7 +39,10 @@ defmodule Mix.Tasks.Samen.Verify.PiiClassify do
   plain-typed columns are treated as new (none are grandfathered).
 
   Pre-existing reviewed columns in the baseline do not re-flag — they were
-  evaluated at the time the baseline was committed.
+  evaluated at the time the baseline was committed. A clear text or date column with an
+  identifier's name (`email`, `phone`, `dob`, …) is the exception: it flags whatever the
+  baseline says, because the baseline is regenerated with every schema change
+  (`Samen.PiiClassify.identifier_name?/1`).
 
   ## Flag-on-hit, NOT assume-all-strings-are-PII
 
@@ -183,6 +186,13 @@ defmodule Mix.Tasks.Samen.Verify.PiiClassify do
 
   defp load_registry do
     try do
+      # Under MIX_ENV=test a host does not start its repo (`start_repo?: false`), and an unread registry would refuse every
+      # reviewed clearance.
+      case NonPii.repo().start_link([]) do
+        {:ok, _} -> :ok
+        {:error, {:already_started, _}} -> :ok
+      end
+
       NonPii.entries()
     rescue
       e ->

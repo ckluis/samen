@@ -442,6 +442,114 @@ try do
   IO.puts("D7a/W4-H2: authn-coverage guard CONFIRMED failing-until-wired — a bare unlabeled tenant")
   IO.puts("           mount flipped it; the seam restored it. Guided AND guarded, non-vacuously.")
 
+  # --- 4a-moves. The wrong moves of a new developer, made at once in the real app -----------------
+  # ci.sh above ran every check named here GREEN on the untouched app (the positive control). The moves: an Ecto query on a
+  # tenant table, a write and a read with `authorize?: false` (the read's option on its query), a clear-text email column that
+  # is already in the dumped baseline, and a plain Ash resource, unregistered, without an organisation scope, served over
+  # JSON:API. Each named check must fail on its own move; then the files are restored and all pass again.
+  moves_file = Path.join(app_dir, "lib/#{spec.otp_app}/zz_wrong_moves.ex")
+  moves_baseline = Path.join(app_dir, "tmp_moves_baseline.json")
+  widget_pristine = File.read!(resource_file)
+  widget_plain_email = String.replace(widget_pristine, "attributes do\n", "attributes do\n    attribute(:contact_email, :string, public?: true, description: \"Where to write to the contact.\")\n", global: false)
+
+  if widget_plain_email == widget_pristine do
+    halt.(1, "FAIL: could not add a clear-text column to #{resource_file}.")
+  end
+
+  moves_checks = [
+    {["samen.verify.read_scope", "--max-sanctioned", "1", "--max-sanctioned-writes", "1", "--max-sanctioned-raw", "0"],
+     ["zz_wrong_moves.ex:2 — raw/0: the repo call", "zz_wrong_moves.ex:3 — write/1: `create!`", "zz_wrong_moves.ex:4 — read/0"]},
+    {["samen.verify.resources"],
+     [
+       "ZzNote: is not declared with `use Samen.Resource`",
+       "ZzNote: is not listed by a domain in `:ash_domains`",
+       "ZzNote: has an `org_id`, but no tenant policy always narrows",
+       "ZzNote: is served over JSON:API"
+     ]},
+    {["samen.verify.pii_classify", "--baseline", moves_baseline], ["contact_email", "which does not clear a column with an identifier's name"]}
+  ]
+
+  try do
+    File.write!(resource_file, widget_plain_email)
+
+    File.write!(moves_file, """
+    defmodule #{module}.ZzWrongMoves do
+      def raw, do: #{module}.Repo.all(#{module}.Crm.Widget)
+      def write(attrs), do: Ash.create!(#{module}.Crm.Widget, attrs, authorize?: false)
+      def read, do: #{module}.Crm.Widget |> Ash.Query.for_read(:read, %{}, authorize?: false) |> Ash.read!()
+    end
+
+    defmodule #{module}.ZzDomain do
+      use Ash.Domain, validate_config_inclusion?: false
+
+      resources do
+        resource(#{module}.ZzNote)
+      end
+    end
+
+    defmodule #{module}.ZzNote do
+      use Ash.Resource,
+        domain: #{module}.ZzDomain,
+        data_layer: Ash.DataLayer.Ets,
+        authorizers: [Ash.Policy.Authorizer],
+        extensions: [AshJsonApi.Resource]
+
+      json_api do
+        type("zz_note")
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:org_id, :uuid, public?: true)
+      end
+
+      actions do
+        defaults([:read])
+      end
+
+      policies do
+        policy always() do
+          authorize_if(always())
+        end
+      end
+    end
+    """)
+
+    {dump_out, dump_code} = mix.(app_dir, ["samen.catalog.dump", "--output", moves_baseline])
+
+    if dump_code != 0 or not (File.read!(moves_baseline) =~ "contact_email") do
+      IO.puts(dump_out)
+      halt.(1, "FAIL: the app with the wrong moves did not compile, or its dumped baseline lacks the new column.")
+    end
+
+    for {args, expected} <- moves_checks do
+      {out, code} = mix.(app_dir, args)
+      missing = Enum.reject(expected, &String.contains?(out, &1))
+
+      if code == 0 or missing != [] do
+        IO.puts(out)
+        halt.(1, "FAIL: mix #{hd(args)} did not refuse the wrong moves (exit #{code}; not named: #{inspect(missing)}).")
+      end
+    end
+  after
+    File.rm(moves_file)
+    File.write!(resource_file, widget_pristine)
+  end
+
+  for {args, _} <- moves_checks do
+    {out, code} = mix.(app_dir, args)
+
+    if code != 0 do
+      IO.puts(out)
+      halt.(1, "FAIL: mix #{hd(args)} stayed red after the wrong moves were removed.")
+    end
+  end
+
+  File.rm(moves_baseline)
+
+  IO.puts("wrong moves: an Ecto query, an unauthorized write and read, a clear-text email in the baseline and a plain served")
+  IO.puts("           resource were each refused by name in the real app; with the files restored every check passes.")
+
   # --- 4a-scope. D3 phase 1: the generated app RUNS the read-scope lint, and it is NON-VACUOUS --
   # ci.sh above already ran `mix samen.verify.read_scope --max-sanctioned 1` GREEN on the fresh api app (its one sanction: the API-key auth-step lookup)
   # (the positive control). Plant an UNSCOPED `authorize?: false` read of the generated Widget in the

@@ -1,3 +1,4 @@
+# authz-scope-file: the game-day creates its own throwaway subject in the org it is given, before any user exists
 defmodule Driftwood.CryptoShredGameday do
   @moduledoc """
   T5.4 — THE CRYPTO-SHRED GAME-DAY against the LIVE Driftwood app.
