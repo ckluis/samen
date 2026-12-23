@@ -21,7 +21,7 @@ jobs:
   plan:
     name: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -29,13 +29,28 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # the selection listers (mutate.sh --list runs the mutation engine in elixir) need the pinned toolchain
+      - name: Toolchain (.tool-versions)
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
       - name: Plan from the manifest (fails on a step in no job, in two, or excluded without a reason)
         id: plan
         run: |
           set -euo pipefail
-          scripts/ci actions plan full --json > plan.json
-          scripts/ci actions plan full | tee -a "$GITHUB_STEP_SUMMARY"
+          # --selection: the watch-list is cut into as many slices as its mutants cost now (nobody keeps the number by hand)
+          scripts/ci actions plan full --json --selection --base "$GITHUB_SHA" > plan.json
+          scripts/ci actions plan full --selection --base "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p plan-out && cp plan.json plan-out/plan.json
           echo "matrix=$(python3 -c 'import json; d=json.load(open("plan.json")); print(json.dumps({"include": d["jobs"]}))')" >> "$GITHUB_OUTPUT"
+      # the verifier checks the results against the plan that was actually run (it has no toolchain to list the watch-list)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: actions-plan
+          path: plan-out/plan.json
+          if-no-files-found: error
+          retention-days: 7
 
   ci:
     name: ci (${{ matrix.name }})
@@ -95,12 +110,17 @@ jobs:
         with:
           pattern: ci-result-*
           path: results
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.result == 'success'
+        with:
+          name: actions-plan
+          path: plan
       - name: Coverage - jobs' union == `scripts/ci list full`; slices sum to the selected totals
         if: needs.plan.result == 'success'
         run: |
           set -o pipefail
           patches="$(ls scripts/sabotages/*.patch | wc -l | tr -d ' ')"
-          scripts/ci actions verify full --results results --expect-head "$GITHUB_SHA" --expect-total "sabotage_corpus=$patches" | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/ci actions verify full --results results --expect-head "$GITHUB_SHA" --from-plan plan/plan.json --expect-total "sabotage_corpus=$patches" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Aggregate - every job must have SUCCEEDED
         env:
           PLAN: ${{ needs.plan.result }}

@@ -77,6 +77,18 @@ defmodule PawChart.ApiExternalSurfaceTest do
     refute conn.resp_body =~ "private-note-zx"
   end
 
+  test "RED: a filter the list does not take answers 400; CONTROL: the same address without it answers 200" do
+    org = mk_org()
+    mk_company(org)
+    {raw, _} = mk_api_key(org)
+
+    refused = api_get("/companies?filter[name]=Nobody", raw)
+    assert refused.status == 400
+    assert [%{"code" => "invalid_filter"}] = json(refused)["errors"]
+    refute refused.resp_body =~ "Aurora Referral Vets"
+    assert names(api_get("/companies", raw)) == ["Aurora Referral Vets"]
+  end
+
   test "RED: no write is routed; CONTROL: the same path answers a read" do
     org = mk_org()
     {raw, _} = mk_api_key(org, scopes: %{"all" => ["read", "write"]}, minter_role: :owner)

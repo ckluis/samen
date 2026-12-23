@@ -13,8 +13,8 @@ defmodule <%= module %>.RecordApiTest do
 
     * SORT AND FILTER KEYS — lists sort and filter by fields stored in clear; the vault
       field `secret` is never a sort or filter key (`sortable?: false`, `filterable?: false`),
-      Ash refuses it as a sort key and as a filter key, and `?filter[...]` is not applied (the
-      list answers unfiltered); a field stored in clear sorts. The 400 `invalid_sort` is Samen's own
+      Ash refuses it as a sort key and as a filter key, and `?filter[...]` is refused (the
+      answer is a 400 `invalid_filter`); a field stored in clear sorts. The 400 `invalid_sort` is Samen's own
       shape (`Samen.Api.QueryErrors`), shown on a resource of the test's that passes the allowlist
       (the generated resource's own `secret` is kept off `show_fields`, which refuses it first).
 
@@ -212,7 +212,7 @@ defmodule <%= module %>.RecordApiTest do
       org = mk_org()
       for {name, secret} <- [{"Charlie", "S-3"}, {"Alpha", "S-1"}, {"Bravo", "S-2"}], do: mk_record(org, %{name: name, secret: secret})
       {raw, _key} = mk_api_key(org, plane: :tenant)
-      {:ok, key: raw}
+      {:ok, org: org, key: raw}
     end
 
     test "the vault field is neither sortable nor filterable, and a field stored in clear is both" do
@@ -268,13 +268,27 @@ defmodule <%= module %>.RecordApiTest do
       assert Enum.map(json(conn)["data"], & &1["attributes"]["name"]) == ["Charlie", "Bravo", "Alpha"]
     end
 
-    test "?filter[...] is not applied: a filter that would narrow the rows leaves the list as it is", %{key: key} do
+    test "?filter[...] is refused: a list that takes no filter answers 400, never the whole list", %{key: key} do
       assert length(json(api_get("/records", key))["data"]) == 3
 
       for filter <- ["filter[name]=Alpha", "filter[segment]=nothing", "filter[secret]=S-1", "filter[secret][is_nil]=true"] do
         conn = api_get("/records?" <> filter, key)
-        assert conn.status == 200, "#{filter} answered #{conn.status}"
-        assert length(json(conn)["data"]) == 3, "#{filter} narrowed the list"
+        assert conn.status == 400, "#{filter} answered #{conn.status}"
+        assert %{"errors" => [%{"code" => "invalid_filter", "source" => %{"parameter" => "filter"}}]} = json(conn)
+      end
+    end
+
+    test "a key whose scopes do not name this app's records reads none; a key that names them reads them", %{org: org} do
+      for scopes <- [%{"identity" => ["read"]}, %{"vertical" => ["write"]}] do
+        {raw, _key} = mk_api_key(org, scopes: scopes)
+        conn = api_get("/records", raw)
+        assert conn.status == 403, "#{inspect(scopes)} answered #{conn.status}"
+        refute conn.resp_body =~ "Alpha"
+      end
+
+      for scopes <- [%{"all" => ["read"]}, %{"vertical" => ["read"]}, %{"vertical.record" => ["read"]}] do
+        {raw, _key} = mk_api_key(org, scopes: scopes)
+        assert api_get("/records", raw).status == 200, "#{inspect(scopes)} should read the records"
       end
     end
   end

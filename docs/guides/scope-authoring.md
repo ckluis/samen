@@ -302,7 +302,7 @@ action_types, which is redundant since Ash ANDs all matching policies).
 
 ## 8 · Catalog registration (the migration)
 
-Copy the migration template (`demo/priv/repo/migrations/*_add_identity_scope.exs`). Rules:
+Copy the migration template (`demo/priv/repo/migrations/20260705130000_add_identity_scope.exs`). Rules:
 
 - `use Samen.Migration` (NOT plain `Ecto.Migration`) so `catalog_sync/1` is available.
 - Create every table with **abbrev-prefixed columns** matching what the resource produces

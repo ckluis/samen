@@ -230,7 +230,8 @@ and vault ciphertext.
 The API is **deny-by-default serialized**: a field NOT named in `show_fields` is absent from
 every payload — even via `?fields=` (AshJsonApi's `show_field?` requires membership), and
 `derive_filter?` is off so the filter surface matches the serialization surface (no hit/miss
-side channel). To expose `segment` → `status`:
+side channel): a list is filtered by an argument of a read action, and a `?filter[...]` the route does not take
+answers 400 `invalid_filter` (`Samen.Api.UnsupportedFilter`, in the API endpoint). To expose `segment` → `status`:
 
 ```elixir
 json_api do
@@ -418,7 +419,7 @@ patch IS the change now; the tree should go back to green). Prove it flips befor
 it — `scripts/sabotage.sh` does all five steps for every committed patch: SHA-256 the touched
 files, apply, run `TEST_FILES` and assert the `MUST_FAIL` names are among the failures, revert,
 and re-SHA to confirm a byte-exact restore. Run it locally against your new patch, then run the
-whole committed suite (<!--count:sabotages-->2487<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
+whole committed suite (<!--count:sabotages-->2,500+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
 break the tree and re-run DB-backed suites), so they're run explicitly, not by the default
 `bash ci.sh`:
 

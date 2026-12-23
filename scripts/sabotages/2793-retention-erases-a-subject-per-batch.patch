@@ -1,0 +1,19 @@
+# SABOTAGE: retention erases a subject per batch
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/retention_sweep_test.exs
+# MUST_FAIL: a subject with rows in two batches is erased once
+diff --git a/samen_core/lib/samen/retention.ex b/samen_core/lib/samen/retention.ex
+index 8915524b..fe6d45e4 100644
+--- a/samen_core/lib/samen/retention.ex
++++ b/samen_core/lib/samen/retention.ex
+@@ -251,7 +251,7 @@ defmodule Samen.Retention do
+     # a subject with rows in two batches is shredded once: the ids already handled go along
+     {swept, _seen} =
+       reduce_batches(query, spec.resource, {0, MapSet.new()}, fn rows, {swept, seen} ->
+-        subjects = Enum.reject(subjects_of(rows, spec), fn {subject, _org} -> MapSet.member?(seen, subject) end)
++        subjects = Enum.reject(subjects_of(rows, spec), fn {subject, _org} -> MapSet.member?(MapSet.new(), subject) end)
+         {swept + shred_subjects(spec, subjects, opts), Enum.into(subjects, seen, &elem(&1, 0))}
+       end)
+ 

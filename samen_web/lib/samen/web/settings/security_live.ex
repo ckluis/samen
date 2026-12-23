@@ -12,6 +12,9 @@ defmodule Samen.Web.Settings.SecurityLive do
     * **Impersonation sessions** — who acted as this org, when, why, expiry — read from
       the REAL `Samen.Impersonation.Sessions.list_for_org/2` (the tenant-visible
       accountability view). Read-only.
+    * **Reveal access** — every reveal request, grant, denial, revoke and end of a window of this org, from the org's own
+      audit chain: the operator, the record (its id, linked to the org's record screen, never a field value) and what a
+      grant covers (`Samen.Web.Settings.RevealTrail`). Read-only.
     * **Host-managed auth** (password, 2FA, active login sessions) renders as an honest
       "managed by your identity provider" affordance — a static, disabled note, NOT a
       toggle or a button that claims to revoke/reset something the framework can't.
@@ -41,7 +44,7 @@ defmodule Samen.Web.Settings.SecurityLive do
   use Phoenix.LiveView
 
   import Samen.UI
-  import Samen.Web.Settings.Live, only: [settings_sidebar: 1]
+  import Samen.Web.Settings.Live, only: [record_ref: 1, settings_sidebar: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
@@ -49,6 +52,7 @@ defmodule Samen.Web.Settings.SecurityLive do
   alias Samen.Web.Reads.Adoption
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Reads
+  alias Samen.Web.Settings.RevealTrail
   alias Samen.Web.TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
@@ -145,7 +149,7 @@ defmodule Samen.Web.Settings.SecurityLive do
     # honesty red-path stays literally true (the enrollment page owns the write).
     totp? = Mount.label(mount, :spine_totp, false)
 
-    {reveal_events, reveal_unavailable?} = reveal_events_for(mount, org_id)
+    {reveal_events, reveal_unavailable?} = reveal_events_for(mount, org_id, scope)
 
     # S6 — the acting person's scope (the org-resolved scope every credential read on this page is governed by,
     # `credential_id_for/3` below). No resolved org → no scope → the seam fails closed.
@@ -220,43 +224,18 @@ defmodule Samen.Web.Settings.SecurityLive do
   # (the read itself failed); we thread that into `{events, unavailable?}` so the render can
   # say "ledger temporarily unavailable" instead of "no reveal access recorded". The reserved
   # `__global__` partition is a legitimate empty-OK. READ-ONLY — no mutation.
-  defp reveal_events_for(_mount, nil), do: {[], false}
+  defp reveal_events_for(_mount, nil, _scope), do: {[], false}
 
-  defp reveal_events_for(mount, org_id) do
+  defp reveal_events_for(mount, org_id, scope) do
     case Samen.AuditChain.reveal_events_result(org_id, repo: mount.repo) do
-      {:ok, events} ->
-        decorated =
-          Enum.map(events, fn e ->
-            {label, reason} = reveal_row(e.detail)
-            Map.merge(e, %{label: label, reason: reason})
-          end)
-
-        {decorated, false}
-
-      {:error, _} ->
-        {[], true}
+      {:ok, events} -> {RevealTrail.rows(mount, scope, org_id, events), false}
+      {:error, _} -> {[], true}
     end
   rescue
     e ->
       # Honest "unavailable" (the render says so), and no longer silent: logged by name and cause.
       Guard.report(:settings_reveal_events, org_id, e)
       {[], true}
-  end
-
-  # Turn the token-only `detail` ("event=requested <reason>") into a tenant-legible
-  # {label, reason} pair for the ledger row.
-  defp reveal_row(detail) do
-    case detail || "" do
-      "event=requested " <> reason -> {"Reveal requested", reason}
-      "event=requested" -> {"Reveal requested", ""}
-      # PP-13: the approve-moment (a distinct approver GRANTED the reveal) now rides the
-      # tenant chain too; label it explicitly rather than falling to the generic bucket.
-      "event=granted" <> rest -> {"Reveal granted", String.trim(rest)}
-      "event=revoked" <> rest -> {"Reveal revoked", String.trim(rest)}
-      "event=expired" <> rest -> {"Reveal window expired", String.trim(rest)}
-      "event=denied" <> rest -> {"Reveal denied", String.trim(rest)}
-      other -> {"Reveal event", String.trim(other)}
-    end
   end
 
   # ADR-035 §4.3 — the REAL `Identity.Session` list for the current user's
@@ -393,7 +372,7 @@ defmodule Samen.Web.Settings.SecurityLive do
 
               <div class="gtitle" style="margin-top:24px">
                 <h3>Reveal access</h3>
-                <span class="lane">when an operator unmasked customer PII in your org — who, which subject, when, and the reason — read-only accountability</span>
+                <span class="lane">who asked to see a record's protected fields, which record, and who decided — a grant covers all protected fields of one record, for one operator, until its window ends — read-only accountability</span>
               </div>
 
               <table id="security-reveal-table" class="tbl">
@@ -401,26 +380,28 @@ defmodule Samen.Web.Settings.SecurityLive do
                   <tr>
                     <th scope="col">Event</th>
                     <th scope="col">Operator</th>
-                    <th scope="col">Subject</th>
-                    <th scope="col">Reason</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">By</th>
                     <th scope="col">When</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr :for={e <- @reveal_events} class="security-reveal-row">
                     <td>{e.label}</td>
-                    <td>{e.actor_id}</td>
-                    <td class="mono" style="font-size:12px">{e.subject_id}</td>
-                    <td style="font-size:12px">{e.reason}</td>
-                    <td>{fmt(e.occurred_at)}</td>
+                    <td class="reveal-operator">{e.operator}</td>
+                    <td class="reveal-record mono" style="font-size:12px"><.record_ref id={e.record} path={e.path} /></td>
+                    <td class="reveal-detail" style="font-size:12px">{e.detail}</td>
+                    <td class="reveal-by">{e.by}</td>
+                    <td>{fmt(e.at)}</td>
                   </tr>
                   <tr :if={@reveal_ledger_unavailable?} id="security-reveal-unavailable">
-                    <td colspan="5" style="color:var(--muted)">
+                    <td colspan="6" style="color:var(--muted)">
                       Reveal ledger temporarily unavailable — this is a read error, not a clean record. Retry shortly.
                     </td>
                   </tr>
                   <tr :if={@reveal_events == [] and not @reveal_ledger_unavailable?}>
-                    <td colspan="5" style="color:var(--muted)">No reveal access recorded for this org.</td>
+                    <td colspan="6" style="color:var(--muted)">No reveal access recorded for this org.</td>
                   </tr>
                 </tbody>
               </table>

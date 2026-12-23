@@ -35,6 +35,30 @@ PawChart mounts `/api/v1` and `/api/help` over it (`PawChartWeb.Api.Endpoint`), 
 
 No upgrade step: without the option nothing changes. A host that adds `ash_json_api` for it recompiles `samen_core` once (`mix deps.compile samen_core --force`), because the kernel compiles its JSON:API parts only where that dependency is present.
 
+### Changed: the Security page names the operator and the record of every reveal, and links the record
+
+Settings, Security lists the latest 50 of the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).
+
+- Each row names the operator who asked and, in a column of its own ("By"), who made the event: the approver of a grant, the person who denied, the system at the end of a window.
+- The record is named by its id, never by a field value. Where the app mounts `samen_records_routes/3` the id links to the record on that screen; the approval queue has the same link. The pages find the screen in the router, so there is nothing to configure.
+- A grant reads "all protected fields of this record, for 15 minutes, until ...", and the approval queue says so before the decision.
+- `/records?focus=<id>` shows one record of the organisation above the table, archived or not. Another organisation's id, an unknown one and a malformed one get the same answer.
+- The page stays read-only: no control on it changes anything.
+- The generated app's signed-in journey passes every step, so its frontier file is gone and every step must pass from now on.
+
+No upgrade step.
+
+### Added: an operator asks for a record's protected fields from the console, with or without JavaScript
+
+The operator's record screen (`/operator/records/:org_id`, ADR-056 D4) has a "Request reveal" form on every masked row. An owner or admin of that organisation decides it under Settings, Reveal approvals; the value is then shown to that operator for the approved window.
+
+- `Samen.Web.Operator.RecordReveal.request/4` is the one function behind the page's event and `POST <operator>/records/:org_id/reveal`. It needs a role that may write through the console, a reason, an active impersonation session for the organisation and a record of that organisation. The requester and the organisation come from the session, never from the form. The request and its event on the organisation's audit chain are one transaction, and it grants nothing.
+- One operator has at most one pending request per record.
+- `POST <operator>/impersonation/:org_id` opens the audited session with a reason, so the whole path works without JavaScript. Both POSTs are CSRF-protected, resolve the operator from the signed-in session, and exist only where `samen_operator_routes/2` names `records:`.
+- Limits (`Samen.Web.RateLimit`, tunable): `operator_session_open` and `operator_reveal_request`, 20 an hour per operator; `operator_session_open_org` and `operator_reveal_request_org`, 50 an hour per organisation. They apply to this screen's forms and events.
+
+No upgrade step: the forms come with the `records:` option.
+
 ### Changed: activity counts for the person's own organisation, and a customer's contact is not a console operator
 
 - The product event `session.signed_in` is recorded at a sign-in (password, second factor, OIDC) of a person with one organisation, and at a switch to an organisation the person belongs to (`Samen.Web.SignedInEvent`). An operator who acts in a customer's account does not count as that customer's activity.
@@ -43,17 +67,37 @@ No upgrade step: without the option nothing changes. A host that adds `ash_json_
 
 Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: an API list refuses a filter it does not take
+
+`Samen.Api.UnsupportedFilter`, mounted in the API endpoint ahead of the router, answers `?filter[...]` with a 400 `invalid_filter` when the route takes no filter. Such a parameter was dropped before and the whole list answered. A route whose action has an argument named `filter` still receives it. Upgrade guide: D23.
+
+### Changed: checks and counts
+
+- A count of 100 or more in the documents and on the landing page is stated rounded down (`2,400+`); `scripts/counts --list` prints the exact values. Two pull requests that each add a sabotage no longer rewrite the same lines.
+- `scripts/ci resume` reaches a step longer than the budget even when a never-cached step runs first.
+
+### Changed: the public portal and survey page have no operator plane
+
+`samen_module_routes :kb` and `:csat` are pages for people with no session. A router that mounts one with `plane: :operator` does not compile; the message says to leave the option out.
+
 ### Added: an account's records in the operator console, masked and read-only
 
 `/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.
 
 - A protected field is `••••` unless a live reveal grant, approved by a different person, covers the record. A banner then names the record, the approver and when the window ends.
 - Every read asks the session again: the first render, a patch, a filter, a page turn. An open page asks by itself when the session or a window ends, and every ten seconds while a value is shown in clear. A read that is refused or fails leaves no row on the page.
-- Nothing can be changed from the page: it has no form and no row control, and a crafted write event is refused.
+- No record can be changed from the page: it has no create, archive or restore control, and a crafted write event is refused.
 - `samen_operator_routes/2` takes `records: [domain: MyApp.Vertical, resource: MyApp.Vertical.Record]`. Without it the route does not exist. A generated `--web` app names its `Vertical.Record`, and the account page links to the screen.
 - `Samen.Web.Operator.Impersonation.open_checked/5` is the one function behind the drill-ins' "Start session": the operator's account scope, the role, the reason, the audit event in the same transaction.
 
 No upgrade step: an existing app adds the option when it wants the screen.
+
+### Fixed: a partial index builds as asked, the retention sweep reads in batches
+
+- `concurrent_index/3` builds the condition of `:where`, and refuses an option it does not build by name.
+- `Samen.Retention.sweep/2` reads expired rows 500 at a time (`config :samen_core, :retention_batch`), so a large backlog is not held in memory at once. A subject with rows in several batches is erased once.
+- A generated `--api` app's tests check that a key reads records only when its scopes name them.
+- `scripts/dep_audit` asks again, twice at most, when the network or the registry itself failed; an answer is judged once.
 
 ### Changed: a reveal request is decided by a different person, with or without JavaScript
 
@@ -65,6 +109,10 @@ A pending reveal request (`/settings/reveal-approvals`) is approved or denied on
 - `Samen.Web.AI.AgentReads.decide/3` decides agent write proposals only; an approval of another kind answers `{:error, :not_an_agent_proposal}`.
 
 No upgrade step: the routes come with the macro.
+
+### Added: `member.add` on a packaged release
+
+`<App>.Release.member_add/1` is the release form of `mix <app>.member.add`: `bin/<app> eval '<App>.Release.member_add(["linus@example.com", "--org", "<id or slug>", "--role", "member"])'`. An existing `--deploy` app copies the function from a freshly generated `lib/<app>/release.ex` (step B23 of `docs/upgrade/from-v0.1.0.md`).
 
 ### Changed: a module on the operator plane carries its own gate
 

@@ -6,15 +6,15 @@
 # TEST_FILES: test/indexing_test.exs
 # MUST_FAIL: a failed CONCURRENTLY build leaves an invalid index; the migration drops it and builds the real one
 diff --git a/samen_core/lib/samen/migration/expand_contract.ex b/samen_core/lib/samen/migration/expand_contract.ex
-index c9d46a90..89f9402d 100644
+index 09ff254..1df2ba2 100644
 --- a/samen_core/lib/samen/migration/expand_contract.ex
 +++ b/samen_core/lib/samen/migration/expand_contract.ex
-@@ -244,8 +244,6 @@ defmodule Samen.Migration.ExpandContract do
-     unique = if Keyword.get(opts, :unique, false), do: "UNIQUE ", else: ""
+@@ -256,8 +256,6 @@ defmodule Samen.Migration.ExpandContract do
      cols_sql = cols |> Enum.map(&q_ident/1) |> Enum.join(", ")
+     where = where_sql(opts[:where])
  
 -    drop_invalid_index(tname, name)
 -
      Ecto.Migration.execute(
        "CREATE #{unique}INDEX CONCURRENTLY IF NOT EXISTS #{q_ident(name)} " <>
-         "ON #{q_ident(tname)} (#{cols_sql})",
+         "ON #{q_ident(tname)} (#{cols_sql})#{where}",

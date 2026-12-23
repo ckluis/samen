@@ -218,7 +218,7 @@ defmodule Samen.GenDeployBootabilityTest do
   end
 
   describe "the release carries the account commands (first account on a packaged release)" do
-    @commands [:account_create, :account_password, :demo_account, :operator_create]
+    @commands [:account_create, :account_password, :demo_account, :operator_create, :member_add]
 
     defp release_ast do
       src = render_file(Templates.files(true, true, true), "lib/<%= otp_app %>/release.ex", spec())

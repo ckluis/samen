@@ -1,0 +1,19 @@
+# SABOTAGE: the record a link names is resolved on the tenant plane whoever reads it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: on the operator plane the linked record resolves masked: no plaintext, no vault token
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index c3ee8e6b..c6586c2c 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -166,7 +166,7 @@ defmodule Samen.Web.Records do
+   def one(%Mount{} = mount, scope, id) do
+     with {:ok, resource} <- resource(mount),
+          {:ok, found} <- locate(:records_one, resource, scope, id, [:id | Enum.map(columns(resource), & &1.name)]) do
+-      [record] = Samen.Api.PiiResolution.resolve([found.record], resource, actor_of(scope), repo: mount.repo)
++      [record] = Samen.Api.PiiResolution.resolve([found.record], resource, %{plane: :tenant, org_id: Map.get(actor_of(scope), :org_id)}, repo: mount.repo)
+       {:ok, %{found | record: record}}
+     end
+   end

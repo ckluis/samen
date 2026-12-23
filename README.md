@@ -9,8 +9,8 @@ LLMs and tooling, and generators that emit a *running* product.
 It is a kernel (`samen_core`), a web framework layer (`samen_web`), a set of generators, and
 several vertical apps that exist to prove the substrate rather than to be shipped.
 
-> **Authorship.** Samen is an AI-authored codebase: every commit was written by Claude
-> (Anthropic's AI) under human direction and is marked `Co-Authored-By: Claude`. It is
+> **Authorship.** Samen is an AI-authored codebase: it was written by Claude
+> (Anthropic's AI) under human direction, and commits carry a `Co-Authored-By: Claude` line. It is
 > reviewed and adversarially gated by a human operator, but the code is Claude's.
 
 ## The honest hero claim
@@ -29,8 +29,8 @@ Unpacked:
   approve it — enforced both in policy and by a DB `CHECK (granted_by <> requestor_id)`.
   Self-approval is refused. Grants carry `expires_at` and cannot be renewed in place; an
   Oban auto-revoke job is enqueued in the same transaction as the approval.
-- **Every reveal is logged where the tenant can see it.** The audit record lands in a
-  hash-chained, append-only, tenant-readable log the operator cannot edit (a DB trigger
+- **Every step of a reveal is logged where the tenant can see it.** The request, the approval or
+  denial, a revocation and the expiry each land in a hash-chained, append-only, tenant-readable log the operator cannot edit (a DB trigger
   refuses `UPDATE`/`DELETE` on the chain).
 - **Cross-tenant views never touch PII.** Aggregates (MRR, queues, cohorts) run on a
   separate token-blind actor over resources that have no `pii_*` columns at all. The reveal
@@ -57,28 +57,28 @@ destroyed by crypto-shred. Put personal data in declared fields.
 | **PII vaulted + masked by default** on every plane | `samen_core/test/{vault,masked_render,reveal_grants,impersonation_masking}_test.exs`; the `no_plaintext_pii` / `pii_reads` verifier tiers in every app's `ci.sh` |
 | **Crypto-shred erasure** — deleting a subject's key material makes their vaulted PII unrecoverable across every tier (erasure = key destruction, not row scrubbing) | `samen_core/test/{erasure,shred_key_material,post_shred_oracle}_test.exs`; driftwood's crypto-shred game-day + the destruction oracle in its `ci.sh` |
 | **Two planes** — every app runs a tenant plane and an operator plane, both masked by default, mounted from the framework | `samen_web`'s two-plane render/masking suite; the `/operator/*` routes HTTP-probed on every generated app |
-| **The proof is generative** — `mix samen.gen.app` emits a running product that passes its full <!--count:gate_steps_app_api-->19<!--/count-->-step verifier gate, seeds vault-aware, boots, and serves every mounted route, with zero hand-edits | `samen_core/priv/gen_app_flagship_probe.exs` + `priv/gen_post_probe.exs`, permanent steps of the root `ci.sh` (need local Postgres) |
+| **The proof is generative** — `mix samen.gen.app` emits a running product that passes its full <!--count:gate_steps_app_api-->19<!--/count-->-step verifier gate, seeds vault-aware, boots, and serves every mounted route, with zero hand-edits | `samen_core/priv/gen_app_flagship_probe.exs` + `samen_core/priv/gen_post_probe.exs`, permanent steps of the root `ci.sh` (need local Postgres) |
 | **Self-serve identity spine** — registration (Org+User+Membership atomic, credential PII vaulted), email verification, password reset, sessions (remember-me / listing / revocation / deterministic org-cap eviction), team invites, OIDC that **honors TOTP step-up**, TOTP 2FA + vaulted recovery codes, an onboarding wizard, and login-family auth events → notifications/audit — **emitted by the generator with zero hand-edits** | `samen_web/test/samen/web/auth/*_test.exs` (`confirm`/`session`/`invitation`/`oidc`/`oidc_totp_stepup`/`totp`/`onboarding`/`auth_events`/`login_events`); `samen_core/test/auth/*`; the flagship probe's HTTP-probed `/signup /login /onboarding /settings/security/2fa` |
 | **Rich declared types** — Money, Percent, Score, Duration, Priority, URL, Email, Phone, Address (+ `pii_address`/`pii_dob` vault classes); the vault write path re-runs each type's `cast_input` so vaulted values are validated + normalized on input | `samen_core/test/type/*_test.exs`; `samen_core/test/vault/vault_cast_validation_test.exs` |
 | **Stripe billing as a fail-honest, vendor-free adapter** — hosted checkout, subscription lifecycle sync (fetch-on-event, idempotent, out-of-order-safe), invoice + tax mirroring, hosted-only payment methods (no PAN column can even compile), dunning, metered usage, a signature-fail-closed webhook ingress with DLQ, and a billing settings page with an honest `:not_configured` empty state. The `samen_core` kernel names **zero** Stripe strings; the adapter lives in a sibling `samen_stripe/` package | `samen_core/test/billing_*_test.exs`; `samen_stripe/test/*` (standalone); `scripts/sabotages/{25-b9,29-b3}-*.patch`; **kernel stays vendor-free** — with the four adapter packages deleted, `samen_core` + `samen_web` still pass |
 | **ESP email delivery behind one behaviour, three vendors** — a shared, non-vacuous conformance harness satisfied by **Postmark, SES, and Resend** (Basic-Auth / SNS-RSA / Svix-HMAC); a single send chokepoint; PII-safe rendering that resolves through the vault plane with a fail-closed, non-skippable no-leak gate; deliverability (bounce/complaint → suppression) and masked notification digests | `samen_core/lib/samen/delivery/provider_conformance_case.ex`; `samen_core/test/delivery_*` + `test/delivery/*`; `samen_{postmark,ses,resend}/test/conformance_test.exs`; `scripts/sabotages/30-c3-*.patch` |
 | **Auth-surface rate-limiting + bounded `login_failed`** — sign-in / 2FA / registration / reset limited via one shared seam; keys are HMAC-bidx / credential / IP, **never plaintext email**; the brute-force audit signal is a bounded edge row, not O(N) | `samen_web/test/samen/web/auth/rate_limit_test.exs` |
-| **Automation engine** — event/schedule-triggered workflows with conditions keyed **only on non-PII attributes**, an 8-action library (email-via-C1, webhook, reminder, escalate, …), reminder/escalation primitives, and a token-blind operator health view + kill-switch. Authorable end-to-end in a tenant-plane builder LiveView | `samen_core/test/automation/*`; `samen_web/test/samen/web/automation/*` (ADR-039) |
-| **Lifecycle substrate** — a generalized approve/reject engine (requester≠approver DB CHECK; reveal grants are a client), blueprint-wide **soft-delete/archival** on `ash_archival` with composition-cascade + microsecond `archived_at`, and **audit-on-write** where impersonation-context writes are the mandatory first client (an impersonated write with no audit row is impossible) plus a `versioned` opt-in on `ash_paper_trail` with token-only vaulted diffs | `samen_core/test/{approvals,lifecycle,audit}/*`; sabotages 32–34 (ADR-040) |
-| **Canonical work objects** — a canonical Work Task/Project/Subtask (the CRM `Activity` table was **destructively migrated** into it and removed), Calendar (recurrence + masked ICS), Docs, polymorphic Tags, Location, Vendor, and Sales Lead — all archival + vault-aware from birth | `samen_core/lib/samen/scopes/work/*`; `samen_core/test/scopes/*` (ADR-041) |
+| **Automation engine** — event/schedule-triggered workflows with conditions keyed **only on non-PII attributes**, an 8-action library (email-via-C1, webhook, reminder, escalate, …), reminder/escalation primitives, and a token-blind operator health view + kill-switch. Authorable end-to-end in a tenant-plane builder LiveView | `samen_core/test/automation/*`; `samen_web/test/samen/web/{automation_builder_live,operator_automation_health}_test.exs` (ADR-039) |
+| **Lifecycle substrate** — a generalized approve/reject engine (requester≠approver DB CHECK; reveal grants are a client), blueprint-wide **soft-delete/archival** on `ash_archival` with composition-cascade + microsecond `archived_at`, and **audit-on-write** where impersonation-context writes are the mandatory first client (an impersonated write with no audit row is impossible) plus a `versioned` opt-in on `ash_paper_trail` with token-only vaulted diffs | `samen_core/test/approvals/*`, `samen_core/test/{soft_delete,versioned_change_log,impersonation_write_audit}_test.exs`; sabotages 32–34 (ADR-040) |
+| **Canonical work objects** — a canonical Work Task/Project/Subtask (the CRM `Activity` table was **destructively migrated** into it and removed), Calendar (recurrence + masked ICS), Docs, polymorphic Tags, Location, Vendor, and Sales Lead — all archival + vault-aware from birth | `samen_core/lib/samen/scopes/work/*`; `samen_core/test/{work,calendar,docs,tags,locations,sales_ops}_scope_test.exs` (ADR-041) |
 | **Session replay that never stores plaintext** — tenant LiveView sessions recorded by reference (vault fields as `$ref`, typed input as shape), replayed on the viewer's plane (`••••` / clear with a grant / `[erased]` after shred), watching = impersonating; covered by the `:replay` + post-shred oracle tiers | `samen_core/test/replay/*`; `samen_web/test/samen/web/replay_player_test.exs`; sabotages 421–489 (ADR-052) |
-| **LiveView client with progressive enhancement** — a real LiveSocket bundle in the shared root layout (inherited by every host + gen.app) makes `phx-click` writes browser-real, proven in headless Chromium; the auth arc still completes **JS-off** (Class-A floor), and the socket carries no `vt_`/plaintext to a no-grant operator | `T113` headless-browser regression; sabotage 32 (ADR-042) |
+| **LiveView client with progressive enhancement** — a real LiveSocket bundle in the shared root layout (inherited by every host + gen.app) connects `phx-click` writes; the auth arc still completes **JS-off** (Class-A floor), and the socket carries no `vt_`/plaintext to a no-grant operator | the render, form and masking tests of `samen_web/test/`, and one client script run under `node`; no real-browser test runs in CI (ADR-042) |
 
 Full mapping: [docs/claim-evidence.md](docs/claim-evidence.md) (Phase-1 identity spine + rich
 types are section J; Phase-2 billing + ESP + rate-limiting are section K; Phase-3 automation +
 lifecycle substrate + work objects + the LiveView client are **section L**). **Honest scope:**
 the identity spine, its auth-surface rate-limiting, and the Stripe/ESP adapters are complete and
 verified — **but everything runs on the keyless lane.** Billing/ESP dispatch is proven against
-hermetic fakes + injected-transport cassettes; **no host wires a live provider** (every generated
-app boots with billing/ESP unconfigured and honestly says so), production persistence is
+hermetic fakes + injected-transport cassettes; **no host in this repository wires a live provider**. A generated app ships Postmark wired to the `POSTMARK_SERVER_TOKEN` setting:
+production does not start until mail is set up or declared off. Billing starts unconfigured and says so. Production persistence is
 fake-backed with the Ash-backed mirrors' host-wiring **deferred to T108**, and the live lanes
-(`STRIPE_TEST_KEY`, `SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) are documented-but-not-CI. AI is a
-later phase.
+(`STRIPE_TEST_KEY`, `SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) are documented-but-not-CI. The AI layer and the
+agent loop are built (ADR-043, ADR-047); no shipped screen or trigger starts a run yet.
 
 ## Architecture
 
@@ -123,7 +123,7 @@ red-path proof, and a sabotage that proves the test can actually fail.** A test 
 fail is treated as a bug.
 
 - **Committed sabotage harness.** `scripts/sabotage.sh` replays **every committed sabotage
-  patch** (`scripts/sabotages/*.patch` — <!--count:sabotages-->2487<!--/count--> today, and growing every phase; the number is generated by `scripts/counts`). For each: SHA-256 the touched files → apply the
+  patch** (`scripts/sabotages/*.patch` — <!--count:sabotages-->2,500+<!--/count--> today, and growing every phase; the number is generated by `scripts/counts`). For each: SHA-256 the touched files → apply the
   patch → the *named* tests **must** fail (not "something broke") → revert → verify a
   byte-exact restore. Run it with:
 
@@ -148,7 +148,7 @@ fail is treated as a bug.
   ship, so an edit that stops an already-shipped sabotage from biting is caught by name.
   Both halves re-derive their own numbers (the new-patch set by set difference, each
   failing set by its own sweep — never inherited from a table). It is `git apply --check`
-  only: ~6s over <!--count:sabotages-->2487<!--/count--> patches, no compile and no DB, which is why it is affordable as an
+  only: ~6s over <!--count:sabotages-->2,500+<!--/count--> patches, no compile and no DB, which is why it is affordable as an
   always-on gate. Nine commits disarmed a shipped sabotage before this existed; each was
   caught by a person deciding to look. `scripts/double_sweep_test.sh` (also in `ci.sh`)
   proves the sweep still goes red once per failure class, including a mutation that
@@ -187,22 +187,21 @@ re-run this pass), `--warnings-as-errors` clean; treat exact counts as direction
   hashes the source line it excuses, so editing that line expires the exemption, and an exemption
   whose mutant is now killed fails the gate as obsolete. `--emit-patches` writes each survivor as
   a sabotage-format patch, so a mechanically-found hole gets **promoted** into a permanent
-  hand-named guarantee. The gate's own 30-assertion self-test pins the three ways a mutation gate
+  hand-named guarantee. The gate's own self-test pins the three ways a mutation gate
   lies (scoring everything as killed, scoring a compile breakage as a kill, scoring mutants
   against an already-red baseline) and runs unconditionally. Its first run over the eight guard
   modules killed 42 of 61 mutants and closed six real holes with tests — among them a
   `Pii.Classification.pii?/1` that could be fully **inverted** with nothing noticing.
 
-| Suite | Passing |
+What runs, and where to see it pass (test totals are not copied here: they change with every merge, and the checks of
+the [latest pull requests](https://github.com/ckluis/samen/pulls?q=is%3Apr+is%3Amerged) are the current result):
+
+| Check | Runs |
 |---|---|
-| `samen_core` | 2606 |
-| `samen_web` | 1711 |
-| `demo` | 465 |
-| `driftwood` | 123 |
-| `pawchart` | 49 |
-| sabotage harness | <!--count:sabotages-->2487<!--/count-->/<!--count:sabotages-->2487<!--/count--> sabotages flipped their named tests; byte-exact restores |
-| mutation gate (tier 1) | 61 mutants over 8 chokepoint/guard modules: 42 killed by their owning tests, 17 ledgered (16 referenced gaps + 1 proven equivalent), 2 build-refused |
-| mutation-gate self-test | 30/30 assertions, including the negative controls that prove the gate can report a survivor |
+| test suites of `samen_core`, `samen_web`, `demo`, `driftwood`, `pawchart` and the adapter packages | every pull request |
+| sabotage harness | the patches a change touches on every pull request; all <!--count:sabotages-->2,500+<!--/count--> nightly |
+| mutation gate (tier 1) | the watch-listed files a change touches on every pull request; the whole watch-list nightly (`scripts/mutate.sh --list` prints it) |
+| mutation gate self-test | every change to the gate, including the negative controls that prove it can report a survivor |
 
 ## Getting started
 
@@ -260,7 +259,7 @@ command in this README and that tutorial is verified against the CI probes' exec
 | `pawchart/` | Reference vertical: veterinary — thin scope mounts (~188 lines) plus a real, hand-authored clinic UI on top |
 | `spikes/` | The mechanism spikes (s00–s07) that de-risked the kernel; still run by root `ci.sh` |
 | `docs/` | ADRs (`docs/adr/`), guides (`docs/guides/`), the gate reports (`docs/gate-*.md`), the roadmap (`docs/saas-gap-roadmap.md`), and an archived long-form design variant (`docs/archive/samen-foundry.html`) |
-| `scripts/` | `sabotage.sh` + every committed sabotage patch (<!--count:sabotages-->2487<!--/count--> today, growing every phase), and the ADR-049 mutation gate (`mutate.sh`, `mutation_lint.sh`, `mutation_selection_test.sh`, `mutation/`) |
+| `scripts/` | `sabotage.sh` + every committed sabotage patch (<!--count:sabotages-->2,500+<!--/count--> today, growing every phase), and the ADR-049 mutation gate (`mutate.sh`, `mutation_lint.sh`, `mutation_selection_test.sh`, `mutation/`) |
 | `ci.sh` | The root gate: everything above, in sequence, fail-fast |
 
 ## Docs

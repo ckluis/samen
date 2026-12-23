@@ -252,6 +252,19 @@ case_C1() {
   has "$T/o4" 'exceeds the whole budget — running it anyway' "C1: first step runs over budget"
   has "$T/o4" '^CI\(pr\): INCOMPLETE 1/3' "C1: and only that one"
 
+  # a never-cached step runs again on every resume: it does not take the place of a step longer than the budget
+  mkrepo c1u
+  { echo "$APPS"
+    printf '[step feed]\ncmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"\nmodes = pr\nest_s = 1\n'
+    for s in small big; do
+      printf '[step %s]\ncmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = %s\n' $s "$([[ $s == big ]] && echo 50 || echo 3)"
+    done; } > "$SAMEN_CI_MANIFEST"
+  drive "$T/o5" pr --budget 10 -j 1
+  has "$T/o5" '^CI\(pr\): INCOMPLETE 2/3' "C1: the long step waits while shorter work was done"
+  drive "$T/o6" resume
+  has "$T/o6" '^CI\(pr\): PASS 3/3' "C1: a resume reaches the step longer than the budget although a never-cached step ran first"
+  eq "$(runs_of feed),$(runs_of small),$(runs_of big)" "2,1,1" "C1: ... and only the never-cached step ran twice"
+
   # shard accounting: sub-steps must each process exactly their chunk
   mkrepo c1s
   { echo "$APPS"
@@ -1115,7 +1128,8 @@ DOC
   $C --check > "$T/c10a" 2>&1; eq "$?" 1 "C10: a stale CLAUDE.md fails --check"
   has "$T/c10a" 'count sabotages says 99, the sources say 3' "C10: ... naming the count, what it says and what the sources say"
   has "$T/c10a" 'count driver_sabotages says 1.2, the sources say 496.500' "C10: ... the driver range is derived from the guard-test patches only"
-  has "$T/c10a" 'count corpus_mutants says 7, the sources say 1,005' "C10: ... mutants are summed over the target rows, thousands separated"
+  has "$T/c10a" 'count corpus_mutants says 7, the sources say 1,000[+]' "C10: ... mutants are summed over the target rows (1,005, stated rounded down)"
+  has <($C --list --only corpus_mutants 2>&1) '^corpus_mutants +1,005$' "C10: ... and --list prints the exact sum"
   cp "$F/CLAUDE.md" "$T/c10.before"
   $C --check --only sabotages > "$T/c10b" 2>&1; eq "$?" 1 "C10: --only restricts the check to that count (still drifted)"
   hasnt "$T/c10b" 'corpus_mutants' "C10: ... and says nothing about the others"
@@ -1155,6 +1169,9 @@ STUB
   eq "$?" 0 "C10: a file named on several target rows is counted on a cold cache without the writers racing"
   hasnt "$T/c10dup.out" 'FileNotFoundError' "C10: ... no cache writer loses its temp file"
   eq "$(ls "$T/c10dupcache" | wc -l | tr -d ' ')" 1 "C10: ... and the cache holds the one entry, no stray temp files"
+  # a growing count is stated rounded DOWN to two digits; a small one and a range are exact
+  eq "$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import counts; print(" ".join(counts.shown(v) for v in ("7", "99", "100", "558", "1999", "2,467", "121360", "496–2700")))' "$ROOT/scripts")" \
+    "7 99 100+ 550+ 1,900+ 2,400+ 120,000+ 496–2700" "C10: how a count is stated: exact below 100, else rounded down, never up"
   # the real document: the two counts that need no Elixir are current
   bash "$ROOT/scripts/counts" --check --only sabotages,driver_sabotages > "$T/c10k" 2>&1
   eq "$?" 0 "C10: the real CLAUDE.md's sabotage counts are current"
@@ -1820,6 +1837,20 @@ case_DEPAUDITFLOORS() {
   eq "$?" 1 "DEPAUDIT: plug 1.20.4 behind a redirect to another server fails the step (the redirect is not followed)"
   has "$T/ds3" 'plug 1.20.4 - could not be audited: registry unreachable .redirect to http://127.0.0.1:[0-9]* refused.' "DEPAUDIT: ... on the redirect"
   kill "$srv2" "$srv3" 2>/dev/null; wait "$srv2" "$srv3" 2>/dev/null
+  # a registry that fails for a moment: asked again twice at most (2 failures pass, 3 fail), and an answer it gives is judged once
+  local tries want srv4 port4
+  for tries in 2:0 3:1; do
+    want="${tries#*:}"; tries="${tries%:*}"
+    : > "$T/da_port4"
+    python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --flaky-plug "$tries" > "$T/da_port4" 2>/dev/null &
+    srv4=$!; n=0
+    while [[ ! -s "$T/da_port4" && $n -lt 600 ]] && kill -0 "$srv4" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
+    port4="$(head -1 "$T/da_port4")"
+    env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port4" bash "$ROOT/scripts/dep_audit" > "$T/ds4_$tries" 2>&1
+    eq "$?" "$want" "DEPAUDIT: a registry that answers 503 $tries times, then the genuine record"
+    kill "$srv4" 2>/dev/null; wait "$srv4" 2>/dev/null
+  done
+  has "$T/ds4_3" 'plug 1.20.4 - could not be audited: HTTP 503 from the registry' "DEPAUDIT: ... and three failures are named, never a pass"
   da_end
 }
 
@@ -1834,7 +1865,10 @@ case_GENPROBE() {
   printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
   cat > "$B/mix" <<'STUB'
 #!/usr/bin/env bash
-# stub for `mix run <probe>`: reserve into the registry the probe was GIVEN, then behave per GP_MODE
+# stub for `mix compile` (samen_core, before the probe) and `mix run <probe>`: reserve into the registry the probe was
+# GIVEN, then behave per GP_MODE
+echo "$1 tmp ${TMPDIR:-<unset>}" >> "$GP_LOG"
+if [[ "$1" == compile ]]; then echo "compile output"; exit "${GP_COMPILE_RC:-0}"; fi
 probe="$2"
 reg="${SAMEN_ABBREV_REGISTRY:-$REPO_ROOT/samen_core/priv/abbrev_registry.json}"
 echo "reserved-by-$probe" >> "$reg"
@@ -1864,6 +1898,14 @@ STUB
   has "$T/gp.log" 'gen_post_probe.exs saw /.*samen_ci_registry_private\.' "GENPROBE: the probe was pointed at a private registry copy"
   eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: the committed registry is byte-identical afterwards (the reservation went to the copy)"
   eq "$(ls "$T/gp.tmp"/samen_ci_registry_private.* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and the private copy is removed"
+  # 1b. samen_core is compiled under the SHARED temporary directory (Mix's build lock lives there), then the probe gets its own
+  eq "$(grep -E '^(compile|run) tmp ' "$T/gp.log" | head -1)" "compile tmp $T/gp.tmp" "GENPROBE: samen_core is compiled first, under the temporary directory all probes share"
+  has "$T/gp.log" '^run tmp /.*samen_ci_probe_tmp\.' "GENPROBE: ... and the probe then runs under its own"
+  : > "$T/gp.log"
+  gp priv/gen_post_probe.exs GP_COMPILE_RC=1 > "$T/gp1b" 2>&1; eq "$?" 1 "GENPROBE: a samen_core that does not compile fails the probe"
+  has "$T/gp1b" 'compile output' "GENPROBE: ... and shows what the compiler said"
+  hasnt "$T/gp.log" '^run ' "GENPROBE: ... without running it"
+  eq "$(ls "$T/gp.tmp" | wc -l | tr -d ' ')" "0" "GENPROBE: ... and leaves nothing behind"
   # 2. a probe that writes the committed file anyway is caught, the file repaired, the run fails
   gp priv/gen_post_probe.exs GP_MODE=committed > "$T/gp2" 2>&1; eq "$?" 2 "GENPROBE: a probe that writes the committed registry FAILS (exit 2)"
   has "$T/gp2" 'FATAL: .* left .*abbrev_registry.json changed' "GENPROBE: ... saying what it left changed"
@@ -1940,6 +1982,7 @@ case_GENHEX() {
   : > "$hx/packages/hexpm/seed.tar"; : > "$hx/hex.config"; echo stale-registry-cache > "$hx/cache.ets"
   cat > "$B/mix" <<'STUB'
 #!/usr/bin/env bash
+if [[ "$1" == compile ]]; then exit 0; fi
 probe="$2"
 # the Hex home the probe was given: where it is, what it was seeded with (packages yes, the raced cache.ets no)
 echo "$probe hex ${HEX_HOME:-<unset>} packages=$([[ -f "${HEX_HOME:-/nonexistent}/packages/hexpm/seed.tar" ]] && echo seeded || echo missing) cache_ets=$([[ -e "${HEX_HOME:-/nonexistent}/cache.ets" ]] && echo copied || echo absent) config=$([[ -f "${HEX_HOME:-/nonexistent}/hex.config" ]] && echo seeded || echo missing)" >> "$GH_LOG"
@@ -2395,7 +2438,7 @@ print(all(d <= m * (a + b * w) + 1e-9 for w, d in obs), m > 1.0, c.cost_model([[
 case_TIMEOUT() {
   local W="$ROOT/.github/workflows" tsv="$ROOT/ci/actions_timeouts.tsv" mode
   for mode in pr full; do
-    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json > "$T/to.$mode" 2>&1
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json $([[ $mode == full ]] && echo "--selection --base HEAD") > "$T/to.$mode" 2>&1
     eq "$?" 0 "TIMEOUT: the real $mode plan builds"
     eq "$(jsonget "$T/to.$mode" 'all(isinstance(j["timeout_min"], int) and 15 <= j["timeout_min"] <= 360 for j in d["jobs"])')" True "TIMEOUT: every $mode job has a timeout_min in [15, 360]"
   done
@@ -2419,10 +2462,11 @@ PY
   # and the corpus/watch-list then grew past both). The measurement is the slowest successful nightly slice of the old layout
   # (items per slice, minutes: committed in ci/steps.conf comments and ci/actions_timeouts.tsv); the planned slice is
   # ceil(items / slices) at that gross rate and must take at most HALF of the job's timeout_min. Items = the generated counts.
-  python3 - "$ROOT/CLAUDE.md" "$T/to.full" <<'PY' > "$T/to.fit" 2>&1
+  bash "$ROOT/scripts/counts" --list --only sabotages,watchlist_mutants > "$T/to.counts" 2>&1 # exact: the documents state them rounded
+  python3 - "$T/to.counts" "$T/to.full" <<'PY' > "$T/to.fit" 2>&1
 import json, math, re, sys
-md = open(sys.argv[1]).read()
-count = lambda k: int(re.search(r"<!--count:%s-->([\d,]+)<!--/count-->" % k, md).group(1).replace(",", ""))
+listed = open(sys.argv[1]).read()
+count = lambda k: int(re.search(r"^%s +([\d,]+)$" % k, listed, re.M).group(1).replace(",", ""))
 jobs = json.load(open(sys.argv[2]))["jobs"]
 bad = 0
 # (step, items now, items per slice when measured, slowest successful slice then in minutes)
@@ -2601,7 +2645,7 @@ case_MUTRATE() {
   [[ "$RC" -eq 1 ]] || sed 's/^/      | /' "$T/mr9b" | tail -25
   has "$T/mr9b" 'rates: samen_core/lib/samen/vault_renamed.ex is not a row of the targets file' "MUTRATE: ... naming the row"
   # the committed table itself is lint-clean and its slow row is the measured one
-  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	49	PR #177' "MUTRATE: the committed table carries the vault.ex measurement"
+  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	76	PR #246' "MUTRATE: the committed table carries the vault.ex measurement"
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
 }
 
@@ -3611,7 +3655,8 @@ case_WLCOST() {
   eq "$(cmp -s "$W/d1" "$W/d2" && echo same || echo differs)" same "WLCOST: the slice does not depend on the order of the rates file's rows (a pure function of list, rates, n)"
   eq "$([[ -s "$W/d1" ]] && echo yes || echo no)" yes "WLCOST: ... and the compared slice is not empty (anti-tautology)"
   # the real tree: ONE listing, every slice of the manifest's own count
-  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json > "$W/plan.full" 2>&1
+  if [[ -s "$T/to.full" ]]; then cp "$T/to.full" "$W/plan.full" # TIMEOUT built the same plan in this run (~1 min: it lists every mutant)
+  else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$W/plan.full" 2>&1; fi
   ( cd "$ROOT" && bash scripts/mutate.sh --list ) > "$W/real.list" 2>&1
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$W/plan.full" "$W/real.list" "$SA" "$ROOT" "$W" > "$W/real.out" 2>&1 <<'PYEOF'
 import importlib.util, json, os, re, subprocess, sys
@@ -3621,7 +3666,7 @@ lines = [re.sub(r"^  (\S+)\s+", r"\1\t", l) for l in open(sys.argv[3]).read().sp
 man = m.Manifest(m.MANIFEST)
 step = [s for s in man.steps if s.id == "mutation_watchlist"][0]
 bad = 0
-n = step.actions_slices
+n = len([j for j in jobs if j.startswith("mutation_watchlist_")])
 rates = m.load_rates(step.shard_rates)
 price = lambda l: rates.get(l.split("\t")[0], step.shard_each)
 total = sum(price(l) for l in lines)

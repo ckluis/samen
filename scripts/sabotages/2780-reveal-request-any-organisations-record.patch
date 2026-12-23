@@ -1,0 +1,19 @@
+# SABOTAGE: the record is looked up without the acting organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: a record of another organisation, an unknown id and a malformed id file nothing
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index c3ee8e6b..bccd52cc 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Web.Records do
+       found =
+         Guard.run(name, scope, fn ->
+           Enum.find_value(live_and_archived(resource), fn {query, archived?} ->
+-            record = query |> in_org(scope) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.select(fields) |> Ash.Query.limit(1) |> Ash.read_one!(scope: scope)
++            record = query |> Ash.Query.filter(id == ^uuid) |> Ash.Query.select(fields) |> Ash.Query.limit(1) |> Ash.read_one!(scope: scope)
+             record && %{record: record, archived?: archived?}
+           end)
+         end)

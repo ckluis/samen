@@ -12,6 +12,9 @@ import glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.dont_write_bytecode = True
+import counts
 
 
 def rel(*p):
@@ -34,7 +37,8 @@ def read(name):
 
 
 def fmt(n):
-    return "{:,}".format(n)
+    """A number that grows is stated as scripts/counts states it: rounded down, "2,400+"."""
+    return counts.shown(n)
 
 
 def gen_gate_steps():

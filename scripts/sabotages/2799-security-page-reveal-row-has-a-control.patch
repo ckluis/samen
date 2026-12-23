@@ -1,0 +1,19 @@
+# SABOTAGE: a reveal row gets an event control
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: the page has no phx-click and no phx-submit when it lists reveals
+diff --git a/samen_web/lib/samen/web/settings/security_live.ex b/samen_web/lib/samen/web/settings/security_live.ex
+index 3ac9d722..7bafe909 100644
+--- a/samen_web/lib/samen/web/settings/security_live.ex
++++ b/samen_web/lib/samen/web/settings/security_live.ex
+@@ -392,7 +392,7 @@ defmodule Samen.Web.Settings.SecurityLive do
+                     <td class="reveal-operator">{e.operator}</td>
+                     <td class="reveal-record mono" style="font-size:12px"><.record_ref id={e.record} path={e.path} /></td>
+                     <td class="reveal-detail" style="font-size:12px">{e.detail}</td>
+-                    <td class="reveal-by">{e.by}</td>
++                    <td class="reveal-by" phx-click="end_reveal">{e.by}</td>
+                     <td>{fmt(e.at)}</td>
+                   </tr>
+                   <tr :if={@reveal_ledger_unavailable?} id="security-reveal-unavailable">

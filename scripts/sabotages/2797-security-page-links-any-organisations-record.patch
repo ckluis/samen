@@ -1,0 +1,19 @@
+# SABOTAGE: the ids that are linked are looked up without the acting organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: only the organisation's own records are present, live or archived, whatever the resource's policy lets through
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index c3ee8e6b..bcfad93b 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Web.Records do
+     with [_ | _] <- wanted, {:ok, resource} <- resource(mount) do
+       Guard.run(:records_present, scope, fn ->
+         for {query, _archived?} <- live_and_archived(resource),
+-            record <- query |> in_org(scope) |> Ash.Query.filter(id in ^wanted) |> Ash.Query.select([:id]) |> Ash.Query.limit(length(wanted)) |> Ash.read!(scope: scope),
++            record <- query |> Ash.Query.filter(id in ^wanted) |> Ash.Query.select([:id]) |> Ash.Query.limit(length(wanted)) |> Ash.read!(scope: scope),
+             do: Map.fetch!(uuids, record.id)
+       end)
+       |> Guard.value([])

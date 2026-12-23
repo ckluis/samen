@@ -104,6 +104,14 @@ MUT_STEP_DIRS="$(awk '
 targets_total=0
 SITES_CACHE="$WORK/sites_all"
 : > "$SITES_CACHE"
+# ONE engine call lists every target (a VM start per target is ~15 s in all). It fails when any file cannot be listed: then each
+# target is listed alone, so the refusal names the right one.
+LISTED_AT_ONCE=""
+LISTABLE=()
+while IFS= read -r f; do [[ -f "$REPO_ROOT/$f" ]] && LISTABLE+=("$f"); done < <(data_rows "$TARGETS_FILE" | cut -f1 | sort -u)
+if [[ -z "$RATES_ONLY" && ${#LISTABLE[@]} -gt 0 ]] && (cd "$REPO_ROOT" && elixir "$ENGINE" list "${LISTABLE[@]}") > "$WORK/sites.batch" 2>/dev/null; then
+  LISTED_AT_ONCE=1
+fi
 SEEN_TARGETS="$WORK/seen_targets"
 : > "$SEEN_TARGETS"
 
@@ -149,7 +157,9 @@ while IFS= read -r row; do
       || refuse "$relpath: owning test file does not exist: $app/$tf (a missing owning suite is the gate's quietest failure mode)"
   done
 
-  if ! (cd "$REPO_ROOT" && elixir "$ENGINE" list "$relpath") > "$WORK/sites.one" 2>"$WORK/sites.err"; then
+  if [[ -n "$LISTED_AT_ONCE" ]]; then
+    awk -F'\t' -v f="$relpath" '$1 == f' "$WORK/sites.batch" > "$WORK/sites.one"
+  elif ! (cd "$REPO_ROOT" && elixir "$ENGINE" list "$relpath") > "$WORK/sites.one" 2>"$WORK/sites.err"; then
     refuse "$relpath: the engine cannot enumerate it — $(head -1 "$WORK/sites.err")"
     continue
   fi

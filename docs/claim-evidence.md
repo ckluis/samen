@@ -15,6 +15,8 @@ public API and webhooks"), and **honest edges** sections is mapped to ONE of:
 Source doc: https://github.com/ckluis/samen/blob/eb79c4c669020b59ea99caa45ac8093bc8dd4e55/docs/samen-foundry.txt (line refs in
 parens). Driftwood app: https://github.com/ckluis/samen/tree/986cfd2949875371d97731b8d6051463cca3ee85/driftwood.
 
+`_orch/` was the working folder of that phase and is not part of the repository; a reference to it names a record a reader cannot open, and the test or verifier named beside it is the evidence.
+
 Legend for verdicts: a claim is **MET** if a ✅/🎯 lands it on the *running Driftwood
 app*; **MET (substrate)** if only ♻️; **CAVEAT** if 🟡; **GAP** if 🔴.
 

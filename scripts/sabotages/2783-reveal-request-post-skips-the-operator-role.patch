@@ -1,0 +1,20 @@
+# SABOTAGE: the request POST trusts the route instead of resolving the operator role
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: an operator role that may not write files nothing and is offered no form
+diff --git a/samen_web/lib/samen/web/operator/records_controller.ex b/samen_web/lib/samen/web/operator/records_controller.ex
+index b0cf18ee..a670f87c 100644
+--- a/samen_web/lib/samen/web/operator/records_controller.ex
++++ b/samen_web/lib/samen/web/operator/records_controller.ex
+@@ -38,7 +38,8 @@ defmodule Samen.Web.Operator.RecordsController do
+ 
+   def request_reveal(conn, %{"org_id" => org_id} = params) do
+     with_operator(conn, fn conn, mount, role, operator_id ->
+-      asks = %{mount: mount, operator_id: operator_id, operator_role: role}
++      _ = role
++      asks = %{mount: mount, operator_id: operator_id, operator_role: :operator_support}
+ 
+       outcome =
+         case RecordReveal.request(asks, org_id, params["record_id"], params["reason"]) do

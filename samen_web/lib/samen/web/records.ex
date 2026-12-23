@@ -76,6 +76,15 @@ defmodule Samen.Web.Records do
       Samen.Info.keyset_sort(module) == :inserted_at
   end
 
+  @doc """
+  The records mount an operator mount names (`records:` of `Samen.Web.Router.samen_operator_routes/2`); a request names nothing.
+  """
+  @spec operator_mount(Mount.t()) :: Mount.t()
+  def operator_mount(%Mount{} = mount) do
+    domain = Mount.label(mount, :records_domain, mount.domain)
+    Mount.new(:records, domain, mount.repo, labels: %{records_resource: Mount.label(mount, :records_resource, nil)})
+  end
+
   @doc "The columns of `resource`, in declaration order."
   @spec columns(module()) :: [column()]
   def columns(resource) do
@@ -134,6 +143,78 @@ defmodule Samen.Web.Records do
 
       %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, actor_of(scope), repo: mount.repo)}
     end)
+  end
+
+  @doc """
+  The record `id` of the acting organisation, archived or not: `{:ok, record}` (its id only, no field is read),
+  `{:error, :not_found}` (the same for another organisation's record, an unknown id and a malformed one) or
+  `{:error, :unavailable}`.
+  """
+  @spec find(Mount.t(), Samen.Scope.t(), term()) :: {:ok, term()} | {:error, :not_found | :unavailable | :unknown_resource}
+  def find(%Mount{} = mount, scope, id) do
+    with {:ok, resource} <- resource(mount),
+         {:ok, %{record: record}} <- locate(:records_find, resource, scope, id, [:id]),
+         do: {:ok, record}
+  end
+
+  @doc """
+  The record `id` of the acting organisation as the screen shows it: `{:ok, %{record: record, archived?: boolean}}`, every column
+  read and resolved on the acting scope's plane like `page/3`. The refusals are those of `find/3`.
+  """
+  @spec one(Mount.t(), Samen.Scope.t(), term()) ::
+          {:ok, %{record: term(), archived?: boolean()}} | {:error, :not_found | :unavailable | :unknown_resource}
+  def one(%Mount{} = mount, scope, id) do
+    with {:ok, resource} <- resource(mount),
+         {:ok, found} <- locate(:records_one, resource, scope, id, [:id | Enum.map(columns(resource), & &1.name)]) do
+      [record] = Samen.Api.PiiResolution.resolve([found.record], resource, actor_of(scope), repo: mount.repo)
+      {:ok, %{found | record: record}}
+    end
+  end
+
+  @doc """
+  Those of `ids` that are records of the acting organisation, archived or not, as given. Ids only: no field is read. A mount that
+  serves nothing and a failed read answer `[]`.
+  """
+  @spec present(Mount.t(), Samen.Scope.t(), [term()]) :: [String.t()]
+  def present(%Mount{} = mount, scope, ids) do
+    uuids = for id <- Enum.uniq(ids), {:ok, uuid} <- [Guard.cast_id(id)], into: %{}, do: {uuid, id}
+    wanted = Map.keys(uuids)
+
+    with [_ | _] <- wanted, {:ok, resource} <- resource(mount) do
+      Guard.run(:records_present, scope, fn ->
+        for {query, _archived?} <- live_and_archived(resource),
+            record <- query |> in_org(scope) |> Ash.Query.filter(id in ^wanted) |> Ash.Query.select([:id]) |> Ash.Query.limit(length(wanted)) |> Ash.read!(scope: scope),
+            do: Map.fetch!(uuids, record.id)
+      end)
+      |> Guard.value([])
+    else
+      _ -> []
+    end
+  end
+
+  defp locate(name, resource, scope, id, fields) do
+    with {:ok, uuid} <- Guard.cast_id(id) do
+      found =
+        Guard.run(name, scope, fn ->
+          Enum.find_value(live_and_archived(resource), fn {query, archived?} ->
+            record = query |> in_org(scope) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.select(fields) |> Ash.Query.limit(1) |> Ash.read_one!(scope: scope)
+            record && %{record: record, archived?: archived?}
+          end)
+        end)
+
+      case found do
+        {:ok, nil} -> {:error, :not_found}
+        {:ok, found} -> {:ok, found}
+        {:error, :forbidden} -> {:error, :not_found}
+        {:error, _} -> {:error, :unavailable}
+      end
+    end
+  end
+
+  # The live rows, then the archived ones where the resource has them: a record is one or the other.
+  defp live_and_archived(resource) do
+    archived = if archivable?(resource), do: [{Ash.Query.for_read(resource, :archived), true}], else: []
+    [{Ash.Query.new(resource), false} | archived]
   end
 
   @doc """

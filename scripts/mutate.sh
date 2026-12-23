@@ -485,21 +485,22 @@ grand_targets=$(grep -c '' "$TARGET_ROWS" || true)
 # ── enumerate mutants for the selected targets ───────────────────────────────
 # Mutant rows: relpath \t line \t col \t family \t from \t to \t line_sha12 \t app \t tests
 MUTANTS="$WORK/mutants"
-: > "$MUTANTS"
 
-while IFS=$'\t' read -r relpath app tests; do
-  [[ -n "$relpath" ]] || continue
-  [[ -f "$REPO_ROOT/$relpath" ]] || fail "target file does not exist: $relpath"
-  sites="$WORK/sites.tmp"
-  (cd "$REPO_ROOT" && elixir "$ENGINE" list "$relpath") > "$sites" 2>"$WORK/sites.err" \
-    || { cat "$WORK/sites.err"; fail "engine could not enumerate $relpath"; }
-  while IFS=$'\t' read -r f line col family from to lsha; do
-    [[ -n "$f" ]] || continue
-    [[ -z "$FILTER_FAMILY" || "$family" == "$FILTER_FAMILY" ]] || continue
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$f" "$line" "$col" "$family" "$from" "$to" "$lsha" "$app" "$tests" >> "$MUTANTS"
-  done < "$sites"
+while IFS=$'\t' read -r relpath _app _tests; do
+  [[ -z "$relpath" || -f "$REPO_ROOT/$relpath" ]] || fail "target file does not exist: $relpath"
 done < "$FILTERED_ROWS"
+# ONE engine call lists every file: a VM start per target made the listing (and each plan that asks for it) take a minute.
+SITES="$WORK/sites"
+: > "$SITES"
+if [[ "$target_count" -gt 0 ]]; then
+  # shellcheck disable=SC2046  # relpaths never contain whitespace (lint-enforced rows)
+  (cd "$REPO_ROOT" && elixir "$ENGINE" list $(cut -f1 "$FILTERED_ROWS" | sort -u)) > "$SITES" 2>"$WORK/sites.err" \
+    || { cat "$WORK/sites.err"; fail "engine could not enumerate the selected targets (the message above names the file)"; }
+fi
+# In the order of the target rows, a target's own sites in the engine's order; a file listed for two apps gives its sites to both.
+awk -F'\t' -v fam="$FILTER_FAMILY" '
+  FILENAME == ARGV[1] { if ($1 != "" && (fam == "" || $4 == fam)) site[$1, ++n[$1]] = $0; next }
+  $1 != "" { for (i = 1; i <= n[$1]; i++) print site[$1, i] "\t" $2 "\t" $3 }' "$SITES" "$FILTERED_ROWS" > "$MUTANTS"
 
 total_mutants=$(grep -c '' "$MUTANTS" || true)
 
@@ -656,6 +657,9 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
     base_out="$WORK/baseline.$(echo "$relpath" | tr '/' '_').out"
     if ! run_tests "$app" "$tests" baseline "$relpath" "$base_out"; then
       print_red_baseline "$base_out"
+      # the whole output is kept: the excerpt above leaves out the log lines that say WHY a test failed
+      local_red="$REPO_ROOT/_ci/logs/mutation_red_baseline_$(basename "$relpath").log"
+      if mkdir -p "$REPO_ROOT/_ci/logs" && cp "$base_out" "$local_red"; then echo "    full output of the red baseline: $local_red"; fi
       fail "$relpath: the owning suite is RED before any mutation — every mutant would score as KILLED against it (contract 1). Fix the suite; do not run the gate over a red baseline."
     fi
     echo "    baseline: GREEN (contract 1 — mutants are scored against a passing suite)"
