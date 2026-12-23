@@ -20,18 +20,19 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   this one. The reveal-access LEDGER (who unmasked what, after the fact) stays on
   SecurityLive, read-only; the approve/deny DECISION lives here.
 
-  ## Enforcement (three conjuncts, defence in depth)
+  ## Enforcement
 
-    * **Org scope** — the pending read is `Samen.Reveal.Grants.pending_for_org/2`, which is
-      `org_id`-filtered at `Samen.Approvals.list_pending/3`; a cross-org request never
-      appears, and a decide on a `request_id` not in THIS org's pending queue is refused.
-    * **Approver role** — decides are gated on a tenant `:admin`+ membership (`can_approve?`),
-      resolved from the authenticated principal's real `Membership.role` (the `InvitationsLive`
-      precedent). A `member`/`viewer`, or the operator plane, sees a read-only view.
-    * **Distinct party** — the approver (a tenant member) is never the requesting operator;
-      the kernel `Samen.Approvals` engine additionally refuses `decided_by == requested_by`
-      (`{:error, :self_approval}`) at the policy layer AND the DB CHECK, so a self-approval is
-      structurally impossible even if this surface were bypassed.
+  Every decision goes through `Samen.Web.Settings.RevealDecision.decide/5`, for the page events and for the plain POSTs the
+  row's forms submit without JavaScript (`Samen.Web.Settings.RevealApprovalsController`): the tenant plane, an active owner
+  or admin membership, a request in THIS org's pending queue, and a different PERSON than the one who asked. The page only
+  decides what to show; a missing button is never the boundary.
+
+    * **Org scope** — the pending read is org-filtered at `Samen.Approvals.list_pending/3`; a cross-org request never
+      appears and cannot be decided.
+    * **Approver role** — the buttons show for a tenant `:admin`+ membership (`can_approve?`), resolved from the
+      authenticated principal's real `Membership.role`. A `member`/`viewer`, or the operator plane, sees a read-only view.
+    * **Distinct party** — a party is the signed-in person, not their per-org user id, so a person who is both the operator
+      who asked and an admin of this org is one party. The kernel engine and the DB CHECK compare the same person ids.
 
   ## MASKING — metadata only, the value is NEVER rendered (the whole point)
 
@@ -47,16 +48,14 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
-  alias Samen.Reveal.Grants
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Reads
+  alias Samen.Web.Settings.RevealDecision
   alias Samen.Web.TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
   require TenantActor
-
-  # `Grants.approve/2` / `deny/2` answers these when the request was decided before this decision got the lock
-  @already_decided [:not_pending, :already_granted]
 
   @impl true
   def mount(params, session, socket) do
@@ -68,7 +67,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
 
     {:ok,
      socket
-     |> assign(return_to: nil, decision_notice: nil)
+     |> assign(return_to: nil, decision_notice: nil, party: Reads.party(mount, params, session))
      |> load(org_id, user_id)}
   end
 
@@ -80,8 +79,13 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     {:noreply,
      socket
      |> assign(return_to: return_path(uri))
+     |> status_notice(params)
      |> load(org_id, user_id)}
   end
+
+  # The outcome of a plain POST rides back as a fixed code; the page words it, and an unknown code says nothing.
+  defp status_notice(socket, %{"status" => code}), do: assign(socket, decision_notice: RevealDecision.message(code))
+  defp status_notice(socket, _params), do: socket
 
   @doc false
   def load(socket, org_id, user_id) do
@@ -125,14 +129,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
 
     # A FAILED pending read is the error state (retry), never "No pending reveal requests".
     {pending, unrecovered, pending_failed} =
-      case Guard.run(:settings_reveal_pending, org_id, fn ->
-             case Grants.pending_for_org_result(org_id, repo: mount.repo) do
-               {:ok, rows} -> {rows, 0}
-               # a list that is real but incomplete: shown, with the count of the requests it could not surface
-               {:partial, rows, n} -> {rows, n}
-               {:error, :unavailable} -> raise "pending reveal read unavailable"
-             end
-           end) do
+      case RevealDecision.pending(mount, org_id) do
         {:ok, {rows, n}} -> {rows, n, false}
         {:error, _} -> {[], 0, true}
       end
@@ -161,79 +158,32 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     decide(socket, request_id, :deny)
   end
 
-  # The decide chokepoint: every conjunct is re-checked SERVER-SIDE (the absence of a button
-  # is never the security boundary). Org scope: the request MUST be in this org's pending
-  # queue (a cross-org / stale id is refused). Role: tenant `:admin`+ only. Plane: tenant only.
+  # The decision itself is `RevealDecision.decide/5`, which resolves plane, role, queue and person again. The page words the
+  # outcome, and reloads the queue when the record moved on (decided now, or decided already by somebody else).
   defp decide(socket, request_id, action) do
-    %{samen_mount: mount, org_id: org_id, user_id: user_id, can_approve?: can_approve?} =
-      socket.assigns
+    %{samen_mount: mount, org_id: org_id, user_id: user_id} = socket.assigns
 
-    row = Enum.find(socket.assigns.pending, &(&1.request_id == to_string(request_id)))
+    case RevealDecision.decide(mount, org_id, party(socket), request_id, action) do
+      {:ok, _decided} ->
+        outcome = if action == :approve, do: :approved, else: :denied
+        {:noreply, socket |> notice(outcome) |> load(org_id, user_id)}
 
-    cond do
-      operator_plane?(mount) ->
-        {:noreply, notice(socket, "Approving and denying are tenant-plane actions.")}
+      {:error, :already_decided} ->
+        {:noreply, socket |> notice(:already_decided) |> load(org_id, user_id)}
 
-      # `can_approve?` is what the page loaded; `admin?/1` is the role the guard resolved again for THIS event.
-      not (can_approve? and TenantActor.admin?(socket)) ->
-        {:noreply, notice(socket, "An admin role is required to decide reveal requests.")}
-
-      is_nil(row) ->
-        # Org-scope refusal: not a pending request for THIS org (cross-org or already decided).
-        {:noreply, notice(socket, "That reveal request is not in this org's pending queue.")}
-
-      user_id == row.requestor_id ->
-        # Distinct-party (belt over the engine's own refusal): the approver cannot be the
-        # requesting party. A tenant member is never the operator, so this only ever guards a
-        # degenerate mis-wire — but it is asserted here, not left solely to the engine.
-        {:noreply, notice(socket, "The approver must be a different party than the requester.")}
-
-      true ->
-        run_decision(socket, mount, org_id, user_id, row, action)
+      {:error, refusal} ->
+        {:noreply, notice(socket, refusal)}
     end
   end
 
-  defp run_decision(socket, mount, org_id, user_id, row, :approve) do
-    case Grants.approve(row.request_id, %{granted_by: user_id, org_id: org_id, repo: mount.repo}) do
-      {:ok, _grant} ->
-        {:noreply,
-         socket
-         |> notice("Reveal approved — a time-boxed grant was issued to #{row.requestor_id}.")
-         |> load(org_id, user_id)}
+  # Who decides: the session's person, derived at `mount/3`. A disarmed dev page that nobody signed in to acts as the user
+  # it was opened for (`RevealDecision` refuses that leg on an armed host).
+  defp party(%{assigns: %{party: %{ref: ref} = party}}) when ref != :none, do: party
 
-      {:error, :self_approval} ->
-        {:noreply, notice(socket, "Self-approval is refused — a distinct party must approve.")}
+  defp party(%{assigns: %{user_id: user_id}}) when is_binary(user_id), do: %{ref: {:dev, user_id}, session_ids: []}
+  defp party(_socket), do: %{ref: :none, session_ids: []}
 
-      {:error, reason} when reason in @already_decided ->
-        {:noreply, already_decided(socket, org_id, user_id)}
-
-      {:error, _reason} ->
-        {:noreply, notice(socket, "Could not approve the reveal request.")}
-    end
-  end
-
-  defp run_decision(socket, mount, org_id, user_id, row, :deny) do
-    case Grants.deny(row.request_id, %{denied_by: user_id, org_id: org_id, repo: mount.repo}) do
-      {:ok, _req} ->
-        {:noreply,
-         socket
-         |> notice("Reveal request denied — no grant was issued.")
-         |> load(org_id, user_id)}
-
-      {:error, reason} when reason in @already_decided ->
-        {:noreply, already_decided(socket, org_id, user_id)}
-
-      {:error, _reason} ->
-        {:noreply, notice(socket, "Could not deny the reveal request.")}
-    end
-  end
-
-  # The request is decided already (another approver, another tab, a stale row): say so and reload, so the queue shows
-  # what the record says instead of keeping a row nobody can decide.
-  defp already_decided(socket, org_id, user_id),
-    do: socket |> notice("This reveal request was already decided.") |> load(org_id, user_id)
-
-  defp notice(socket, msg), do: assign(socket, decision_notice: msg)
+  defp notice(socket, outcome), do: assign(socket, decision_notice: RevealDecision.message(outcome))
 
   # The approver's REAL tenant role, resolved from the authenticated principal's Membership
   # (the InvitationsLive precedent). Fail-closed: no membership → nil → not an approver. Returns
@@ -328,24 +278,8 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                     <td class="ra-requested">{fmt(p.requested_at)}</td>
                     <td>
                       <%= if @can_approve? do %>
-                        <button
-                          type="button"
-                          phx-click="approve"
-                          phx-value-request={p.request_id}
-                          class="btn"
-                          id={"approve-btn-#{p.request_id}"}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          phx-click="deny"
-                          phx-value-request={p.request_id}
-                          class="btn"
-                          id={"deny-btn-#{p.request_id}"}
-                        >
-                          Deny
-                        </button>
+                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="approve" label="Approve" />
+                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="deny" label="Deny" />
                       <% end %>
                     </td>
                   </tr>
@@ -371,6 +305,27 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
         <% end %>
       </.app_shell>
     </div>
+    """
+  end
+
+  # A real `method="post"` form (it works with no script); with script the same submit is the page event.
+  attr(:mount, :any, required: true)
+  attr(:org_id, :string, required: true)
+  attr(:request_id, :string, required: true)
+  attr(:action, :string, required: true)
+  attr(:label, :string, required: true)
+
+  defp decision_form(assigns) do
+    assigns =
+      assign(assigns, :to, "#{Mount.label(assigns.mount, :settings_path, "/settings")}/reveal-approvals/#{assigns.request_id}/#{assigns.action}")
+
+    ~H"""
+    <form id={"#{@action}-form-#{@request_id}"} method="post" action={@to} phx-submit={@action} style="display:inline">
+      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@to)} />
+      <input type="hidden" name="org" value={@org_id} />
+      <input type="hidden" name="request" value={@request_id} />
+      <button type="submit" class="btn" id={"#{@action}-btn-#{@request_id}"}>{@label}</button>
+    </form>
     """
   end
 

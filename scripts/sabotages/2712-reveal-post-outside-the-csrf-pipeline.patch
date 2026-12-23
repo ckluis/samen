@@ -1,0 +1,19 @@
+# SABOTAGE: the settings surface is mounted behind a pipeline without CSRF protection
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: an approve POST without the CSRF token is refused and decides nothing
+diff --git a/samen_web/test/support/security_endpoint.ex b/samen_web/test/support/security_endpoint.ex
+index 2283b743..2bd89285 100644
+--- a/samen_web/test/support/security_endpoint.ex
++++ b/samen_web/test/support/security_endpoint.ex
+@@ -134,7 +134,7 @@ defmodule Samen.WebTest.SecurityRouter do
+   end
+ 
+   scope "/" do
+-    pipe_through(:browser_csrf)
++    pipe_through(:browser)
+ 
+     # The settings surface behind the CSRF-protected pipeline a generated host's `:browser` carries, and the same surface
+     # on the operator plane (`reveal_decision_test.exs` posts reveal decisions to both).

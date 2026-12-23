@@ -1294,6 +1294,9 @@ defmodule Samen.Web.Router do
     * `GET /<path>/api-keys`    → `Samen.Web.Settings.ApiKeysLive`
     * `GET /<path>/security`    → `Samen.Web.Settings.SecurityLive`
     * `GET /<path>/invitations` → `Samen.Web.Settings.InvitationsLive` (ADR-035 §5 A5)
+    * `GET /<path>/reveal-approvals` → `Samen.Web.Settings.RevealApprovalsLive`, and
+      `POST /<path>/reveal-approvals/:request_id/approve` / `.../deny` → `Samen.Web.Settings.RevealApprovalsController`
+      (ADR-056 D4; mount this macro behind a pipeline with `protect_from_forgery`, as a generated app does)
 
   The current user comes from the session: the legacy `session["samen_current_user"]`, else the
   spine session's per-org `Identity.User` (`samen_session_token`). The `?user=` param and the
@@ -1413,6 +1416,15 @@ defmodule Samen.Web.Router do
 
       post("#{path}/security/sessions/revoke_others", Samen.Web.Auth.SessionController, :revoke_others,
         private: %{samen_mount: mount}
+      )
+
+      # ADR-056 D4 — the no-JS POST form of a reveal decision: the same `RevealDecision.decide/5` as the page's events.
+      post("#{path}/reveal-approvals/:request_id/approve", Samen.Web.Settings.RevealApprovalsController, :approve,
+        assigns: %{samen_mount: mount}
+      )
+
+      post("#{path}/reveal-approvals/:request_id/deny", Samen.Web.Settings.RevealApprovalsController, :deny,
+        assigns: %{samen_mount: mount}
       )
 
       # ADR-035 §5 A7 + T110 — the no-JS POST fallbacks for TOTP enrollment,

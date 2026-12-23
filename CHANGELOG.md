@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a reveal request is decided by a different person, with or without JavaScript
+
+A pending reveal request (`/settings/reveal-approvals`) is approved or denied only by an owner or admin of the request's own organisation who is not the same signed-in person as the requester (ADR-056 D4).
+
+- `Samen.Web.Settings.RevealDecision.decide/5` is the one decision of the framework web layer. It resolves the plane, the role, the organisation's queue and the person again when the decision is made. A test reads every source file of `samen_web` and fails when another module calls the engine's reveal decision.
+- A party is the signed-in person: the session's principal (the credential on the identity spine, or the host's own user id where the host brings its sign-in). `granted_by` on the grant, `decided_by` on the approval and the actor of the `granted` and `denied` audit events are that principal, so the engine's distinct-party check and the database constraints compare persons. A report of your own that joins one of these columns to a person accepts a credential id (`User.credential_id`) as well as a user id.
+- Approve and Deny are real forms: `POST <settings>/reveal-approvals/:request_id/approve` and `.../deny` (`Samen.Web.Settings.RevealApprovalsController`, mounted by `samen_settings_routes/3`, CSRF from the host's `:browser` pipeline). With script the same submit is the page's event. The answer is a redirect with a fixed status code the page words, never a value.
+- `Samen.Web.AI.AgentReads.decide/3` decides agent write proposals only; an approval of another kind answers `{:error, :not_an_agent_proposal}`.
+
+No upgrade step: the routes come with the macro.
+
 ### Changed: a module on the operator plane carries its own gate
 
 On an armed host, a framework module mounted with `plane: :operator` asks for the operator role of the signed-in person and

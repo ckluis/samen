@@ -1,0 +1,20 @@
+# SABOTAGE: a second module of samen_web calls the engine's reveal approval
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_approve_call_site_scan_test.exs
+# MUST_FAIL: only RevealDecision approves a pii_reveal in samen_web
+diff --git a/samen_web/lib/samen/web/settings/security_live.ex b/samen_web/lib/samen/web/settings/security_live.ex
+index abd722c5..15e173b8 100644
+--- a/samen_web/lib/samen/web/settings/security_live.ex
++++ b/samen_web/lib/samen/web/settings/security_live.ex
+@@ -40,6 +40,9 @@ defmodule Samen.Web.Settings.SecurityLive do
+   """
+   use Phoenix.LiveView
+ 
++  @doc false
++  def approve_reveal(id, by), do: Samen.Reveal.Grants.approve(id, %{granted_by: by})
++
+   import Samen.UI
+   import Samen.Web.Settings.Live, only: [settings_sidebar: 1]
+   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]

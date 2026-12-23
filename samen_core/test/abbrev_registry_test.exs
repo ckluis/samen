@@ -440,6 +440,7 @@ defmodule Samen.AbbrevRegistryTest do
                  "wrr" => "Samen.WebTest.Records.Item",
                  "wrl" => "Samen.WebTest.Records.Loose",
                  "wro" => "Samen.WebTest.Records.Open",
+                 "wav" => "Samen.WebTest.Approvals.Approval",
                  "wwp" => "Samen.WebTest.Work.Project",
                  "wwt" => "Samen.WebTest.Work.Task",
                  # T41 E5 escalation primitive (ADR-039 §7): the samen_web test
@@ -610,7 +611,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), allocator-reserved = 456.
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
-      assert map_size(Reg.load()) == 459
+      # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
+      assert map_size(Reg.load()) == 460
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

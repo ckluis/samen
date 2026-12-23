@@ -32,9 +32,9 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
   The full click-to-EXECUTE path (a real `apv_approval` row, requester ≠ approver at the
   DB CHECK, the args-digest binding, approver-membership resolution, execution inside the
   decision transaction) is proven against the REAL engine in
-  `samen_core/test/ai/agent_write_test.exs`; samen_web's scratch host mounts no approvals
-  resource. This surface adds no second decision path — `AgentReads.decide/3` is a
-  pass-through — so what is proven here is the surface's own contract: what it renders,
+  `samen_core/test/ai/agent_write_test.exs`; samen_web's scratch host wires no approvals
+  engine by default (`agent_decide_kind_test.exs` wires one). This surface adds no second decision path —
+  `AgentReads.decide/3` checks the approval's kind and passes through — so what is proven here is the surface's own contract: what it renders,
   and what it refuses to send to the engine.
   """
   use Samen.WebTest.DataCase, async: false

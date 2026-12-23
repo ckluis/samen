@@ -1,0 +1,19 @@
+# SABOTAGE: the party carries only the principal, so a second sign-in of the same session is somebody else
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: a session that carries two sign-ins is one person
+diff --git a/samen_web/lib/samen/web/settings/reads.ex b/samen_web/lib/samen/web/settings/reads.ex
+index b5eafaf6..58b04f2d 100644
+--- a/samen_web/lib/samen/web/settings/reads.ex
++++ b/samen_web/lib/samen/web/settings/reads.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Web.Settings.Reads do
+   """
+   @spec party(Mount.t() | nil, map(), map()) :: party()
+   def party(mount, params, session) do
+-    ids = [Samen.Web.CurrentOrg.spine_principal_id(mount, session), present(session_user(session))]
++    ids = [Samen.Web.CurrentOrg.spine_principal_id(mount, session)]
+     %{ref: principal_ref(mount, params, session), session_ids: ids |> Enum.reject(&is_nil/1) |> Enum.uniq()}
+   end
+ 
