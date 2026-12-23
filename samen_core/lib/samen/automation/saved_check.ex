@@ -50,15 +50,19 @@ defmodule Samen.Automation.SavedCheck do
         {:error, :no_automation_module}
 
       workflow_module ->
-        workflows =
-          workflow_module
-          |> Ash.Query.select([:id, :org_id, :actions, :resource_key])
-          |> Ash.Query.sort(:id)
-          # authz-scope: an operator check over every organisation; it returns ids and reasons and writes nothing
-          |> Ash.read!(authorize?: false)
-
+        workflows = stored(workflow_module)
         {:ok, %{checked: length(workflows), refused: Enum.flat_map(workflows, &report/1)}}
     end
+  end
+
+  @doc "Every stored workflow of every organisation, with the fields that say what it does: for the operator's read-only checks."
+  @spec stored(module()) :: [struct()]
+  def stored(workflow_module) do
+    workflow_module
+    |> Ash.Query.select([:id, :org_id, :actions, :conditions, :resource_key])
+    |> Ash.Query.sort(:id)
+    # authz-scope: an operator check over every organisation; its callers return ids and reasons and write nothing
+    |> Ash.read!(authorize?: false)
   end
 
   defp report(workflow) do

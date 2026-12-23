@@ -4,7 +4,7 @@ defmodule Samen.Automation.Convert do
   (`mix samen.automation.convert`).
   """
 
-  alias Samen.Automation.Steps
+  alias Samen.Automation.{SavedCheck, Steps}
 
   @type row :: %{id: String.t(), org_id: String.t(), reason: String.t()}
   @type report :: %{checked: non_neg_integer(), converts: non_neg_integer(), unknown: [row()], refused: [row()]}
@@ -24,20 +24,12 @@ defmodule Samen.Automation.Convert do
   def dry_run(opts \\ []) do
     case Samen.Automation.workflow_module(opts) do
       nil -> {:error, :no_automation_module}
-      workflow_module -> {:ok, workflow_module |> workflows() |> Enum.reduce(empty(), &count/2) |> ordered()}
+      workflow_module -> {:ok, workflow_module |> SavedCheck.stored() |> Enum.reduce(empty(), &count/2) |> ordered()}
     end
   end
 
   defp empty, do: %{checked: 0, converts: 0, unknown: [], refused: []}
   defp ordered(report), do: %{report | unknown: Enum.reverse(report.unknown), refused: Enum.reverse(report.refused)}
-
-  defp workflows(workflow_module) do
-    workflow_module
-    |> Ash.Query.select([:id, :org_id, :actions, :conditions, :resource_key])
-    |> Ash.Query.sort(:id)
-    # authz-scope: an operator check over every organisation; it returns ids and reasons and writes nothing
-    |> Ash.read!(authorize?: false)
-  end
 
   defp count(workflow, report) do
     report = %{report | checked: report.checked + 1}
