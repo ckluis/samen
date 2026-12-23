@@ -13,7 +13,7 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Changed: the Security page names the operator and the record of every reveal, and links the record
 
-Settings, Security lists the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).
+Settings, Security lists the latest 50 of the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).
 
 - Each row names the operator who asked and, in a column of its own ("By"), who made the event: the approver of a grant, the person who denied, the system at the end of a window.
 - The record is named by its id, never by a field value. Where the app mounts `samen_records_routes/3` the id links to the record on that screen; the approval queue has the same link. The pages find the screen in the router, so there is nothing to configure.

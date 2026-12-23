@@ -93,7 +93,7 @@ row and its `requested` event are written in one transaction on the organisation
   "Requested"; a row shown in clear carries neither.
 
 *Built: the tenant's account.* `/settings/security` lists every impersonation session and, from the organisation's own audit chain,
-every reveal request, grant, denial, revoke and end of a window. It stays read-only.
+every reveal request, grant, denial, revoke and end of a window, the latest 50 events. It stays read-only.
 
 - *Who.* Each row names the operator who asked (looked up from the request or the grant, for the organisation's own requests only)
   and, apart from that, who made the event: the approver of a grant, the person who denied, the system at the end of a window.
