@@ -1,0 +1,26 @@
+# SABOTAGE: A removal writes no audit row.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: access, keys and open invitations end here; the person, the session and the other organisation stay
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..74c6d7bc 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -259,14 +259,7 @@ defmodule Samen.Identity.Members do
+ 
+     with :ok <- each(rows, &update(&1, %{status: @removed}, ctx.acting)),
+          {:ok, keys} <- revoke_keys(ctx, Enum.map(rows, & &1.id)),
+-         {:ok, _audit} <-
+-           Audit.auth_event(ctx.mods.repo,
+-             event: "auth.member_removed",
+-             subject_id: ctx.target.user_id,
+-             actor_id: ctx.actor.id,
+-             correlation_id: ctx.org_id,
+-             detail: "role=#{ctx.target.role} keys=#{keys} invitations=#{ctx.withdrawn}"
+-           ) do
++         _ = &Audit.auth_event/2 do
+       {:ok, %{keys: keys, invitations: ctx.withdrawn}}
+     end
+   end

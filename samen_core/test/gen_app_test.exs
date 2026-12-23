@@ -727,7 +727,7 @@ defmodule Samen.Gen.AppTest do
 
       refute show_fields_line =~ "secret"
       refute show_fields_line =~ "org_id"
-      assert vertical =~ ~r/pii_attribute\(:secret, :string,\s+vault: :pii_secret,/
+      assert vertical =~ ~r/pii_attribute\(:secret, :string,\s+vault: :pii_sensitive,/
 
       # F3.7 — the filter surface matches the serialization surface.
       assert vertical =~ "derive_filter?(false)"

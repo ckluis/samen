@@ -23,7 +23,7 @@ defmodule <%= module %>.Vertical.Record do
   The authored vertical record (abbrev `<%= abbrev %>`), with:
 
     * `pii_<%= abbrev %>_secret` — a SCALAR pii_ vault field
-      (`pii_attribute :secret, :string, vault: :pii_secret`). Masked `••••` by default;
+      (`pii_attribute :secret, :string, vault: :pii_sensitive`). Masked `••••` by default;
       plaintext only via `:reveal_<%= abbrev %>` under a distinct-party grant;
       crypto-shreddable with the record. The column name is what the storage
       transformer produces from the abbrev + the pii_ scalar rule.
@@ -69,9 +69,9 @@ defmodule <%= module %>.Vertical.Record do
   end
 
   pii do
-    vault(:pii_secret)
+    vault(:pii_sensitive)
     pii_attribute(:secret, :string,
-      vault: :pii_secret,
+      vault: :pii_sensitive,
       description:
         "Sensitive text kept only in the vault; read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it."
     )

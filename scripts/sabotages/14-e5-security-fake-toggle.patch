@@ -8,12 +8,13 @@
 # TEST_FILES: test/samen/web/settings_surface_test.exs
 # MUST_FAIL: the surface has NO write control
 diff --git a/samen_web/lib/samen/web/settings/security_live.ex b/samen_web/lib/samen/web/settings/security_live.ex
+index 874ad67c..f8b31571 100644
 --- a/samen_web/lib/samen/web/settings/security_live.ex
 +++ b/samen_web/lib/samen/web/settings/security_live.ex
-@@ -290,7 +290,8 @@
-                       </.link>
+@@ -500,7 +500,8 @@ defmodule Samen.Web.Settings.SecurityLive do
                      </dd>
-                   <% else %>
+                   <% end %>
+                   <%= if not linked?(item, @totp_enroll_path, @spine_sessions?) do %>
 -                    <dd style="color:var(--muted);margin:0">{note} <em>Managed by your identity provider.</em></dd>
 +                    <dd style="color:var(--muted);margin:0">{note} <em>Managed by your identity provider.</em>
 +                      <button type="button" phx-click="revoke_all_sessions">Revoke all sessions</button></dd>

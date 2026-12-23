@@ -27,7 +27,9 @@ defmodule Mix.Tasks.SamenWeb.TestSetup do
     # Drop + create the scratch DB (Samen.TestDb: waits for the server, raises naming any attached session, never kills one).
     :ok = Samen.TestDb.reset!(repo.config())
 
-    {:ok, _} = repo.start_link(pool_size: 2)
+    # this repo stays up for the whole suite: a test with committed rows runs two tasks and its own process at once, each
+    # on a connection of its own
+    {:ok, _} = repo.start_link(pool_size: 6)
 
     # Quiet the per-column catalog_sync INSERT logging during the one-time migration.
     prev_level = Logger.level()

@@ -1314,6 +1314,8 @@ defmodule Samen.Web.Router do
     * `GET /<path>/profile`     → `Samen.Web.Settings.ProfileLive`
     * `GET /<path>/api-keys`    → `Samen.Web.Settings.ApiKeysLive`
     * `GET /<path>/security`    → `Samen.Web.Settings.SecurityLive`
+    * `GET /<path>/members`     → `Samen.Web.Settings.MembersLive`, and `POST /<path>/members/:id/role` /
+      `.../remove` → `Samen.Web.Settings.MembersController`
     * `GET /<path>/invitations` → `Samen.Web.Settings.InvitationsLive` (ADR-035 §5 A5)
     * `GET /<path>/reveal-approvals` → `Samen.Web.Settings.RevealApprovalsLive`, and
       `POST /<path>/reveal-approvals/:request_id/approve` / `.../deny` → `Samen.Web.Settings.RevealApprovalsController`
@@ -1330,7 +1332,8 @@ defmodule Samen.Web.Router do
   your identity provider" placeholders to the real session list + revoke
   controls once the host's `namespace` actually mounts the framework spine's
   `Identity.Session` (never inferred from compilation alone — see
-  `Samen.Web.Settings.SecurityLive`), plus `:spine_totp` (ADR-035 §5 A7, default
+  `Samen.Web.Settings.SecurityLive`) and mounts the change-password page at
+  `/settings/security/password` (`Samen.Web.Settings.PasswordLive`), plus `:spine_totp` (ADR-035 §5 A7, default
   `false`) — the EXPLICIT opt-in that mounts `/settings/security/2fa` →
   `Samen.Web.Auth.TotpEnrollLive` and flips SecurityLive's 2FA placeholder to a
   real enrollment link (wire it only when `namespace` mounts the spine's
@@ -1366,11 +1369,12 @@ defmodule Samen.Web.Router do
       # honesty posture as `spine_sessions`). Absent it, this surface is
       # byte-for-byte unchanged (the `settings_surface_test.exs` RP-ST-4 default).
       spine_totp = Keyword.get(opts, :spine_totp, false)
+      spine_sessions = Keyword.get(opts, :spine_sessions, false)
 
       labels =
         (Keyword.get(opts, :labels) || %{})
         |> Map.put(:settings_path, path)
-        |> Map.put(:spine_sessions, Keyword.get(opts, :spine_sessions, false))
+        |> Map.put(:spine_sessions, spine_sessions)
         |> Map.put(:spine_totp, spine_totp)
 
       mount =
@@ -1424,6 +1428,19 @@ defmodule Samen.Web.Router do
         end
       end
 
+      # Changing one's own password: the framework keeps the passwords only on a host whose sessions it keeps, so the page and
+      # its POST exist only under `spine_sessions`. Like two-factor it acts on a CREDENTIAL, so it requires a signed-in person.
+      if spine_sessions do
+        live_session :"#{session_name}_password",
+          layout: {Samen.Web.Layouts, :app},
+          on_mount: [{Samen.Web.Auth, :ensure_authenticated}],
+          session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+          live("#{path}/security/password", Samen.Web.Settings.PasswordLive)
+        end
+
+        post("#{path}/security/password", Samen.Web.Settings.PasswordController, :update, private: %{samen_mount: mount})
+      end
+
       # ADR-035 §4.3/§5 A4 — Settings/Security's session revoke controls. A
       # LiveView cannot set a cookie mid-mount, so these two POSTs go through
       # `Samen.Web.Auth.SessionController` (the SessionController precedent).
@@ -1447,6 +1464,10 @@ defmodule Samen.Web.Router do
       post("#{path}/reveal-approvals/:request_id/deny", Samen.Web.Settings.RevealApprovalsController, :deny,
         assigns: %{samen_mount: mount}
       )
+
+      # The members page's two writes, plain POSTs with and without JavaScript.
+      post("#{path}/members/:id/role", Samen.Web.Settings.MembersController, :role, assigns: %{samen_mount: mount})
+      post("#{path}/members/:id/remove", Samen.Web.Settings.MembersController, :remove, assigns: %{samen_mount: mount})
 
       # ADR-035 §5 A7 + T110 — the no-JS POST fallbacks for TOTP enrollment,
       # emitted ONLY under `spine_totp` (paired with the GET enroll LiveView
@@ -2285,6 +2306,8 @@ defmodule Samen.Web.Router do
       {"#{path}/profile", Samen.Web.Settings.ProfileLive},
       {"#{path}/api-keys", Samen.Web.Settings.ApiKeysLive},
       {"#{path}/security", Samen.Web.Settings.SecurityLive},
+      # The people of the organisation, their roles, and removing one (writes are plain POSTs: `MembersController`).
+      {"#{path}/members", Samen.Web.Settings.MembersLive},
       {"#{path}/invitations", Samen.Web.Settings.InvitationsLive},
       # PP-13 — the tenant reveal-APPROVER surface (its OWN LiveView, NOT SecurityLive —
       # SecurityLive is pinned read-only by RP-ST-4). An org admin approves/denies the

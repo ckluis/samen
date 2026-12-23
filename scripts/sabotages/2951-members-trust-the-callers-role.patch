@@ -1,0 +1,19 @@
+# SABOTAGE: A member change acts with the role of the caller's scope.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: the role in the caller's scope is not believed: the stored one decides
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..7955b37e 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -177,7 +177,7 @@ defmodule Samen.Identity.Members do
+ 
+   defp actor_role(ctx) do
+     case OrgActor.active_membership(ctx.mods.membership, ctx.actor.id, ctx.org_id) do
+-      {:ok, %{role: role}} -> if Role.at_least?(role, :admin), do: {:ok, role}, else: {:error, :forbidden}
++      {:ok, _row} -> {:ok, ctx.actor.role}
+       :none -> {:error, :forbidden}
+       {:error, _reason} -> {:error, :unavailable}
+     end

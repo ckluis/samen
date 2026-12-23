@@ -39,6 +39,20 @@ defmodule Samen.WebTest.RoleHarness do
     %{owner: owner, admin: admin, member: member, viewer: viewer, org_id: owner.org.id}
   end
 
+  @doc "Store in-app notices in the test host's notification table for the duration of a test."
+  def wire_notices do
+    prev = Application.get_env(:samen_core, Samen.Notifications.Engine)
+
+    Application.put_env(:samen_core, Samen.Notifications.Engine,
+      notification_module: Samen.WebTest.Primitives.Notification,
+      preference_module: Samen.WebTest.Primitives.NotificationPreference,
+      repo: Samen.WebTest.Repo,
+      broadcaster: Samen.Notifications.LogBroadcaster
+    )
+
+    ExUnit.Callbacks.on_exit(fn -> restore(:samen_core, Samen.Notifications.Engine, prev) end)
+  end
+
   defp restore(app, key, nil), do: Application.delete_env(app, key)
   defp restore(app, key, v), do: Application.put_env(app, key, v)
 

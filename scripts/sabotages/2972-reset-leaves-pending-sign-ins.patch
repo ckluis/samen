@@ -1,0 +1,19 @@
+# SABOTAGE: A completed reset leaves pending two-factor sign-ins.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/reset_test.exs
+# MUST_FAIL: the account's other unused reset links and pending two-factor sign-ins end with the reset
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+index 2dec5432..7f64ff72 100644
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -202,7 +202,7 @@ defmodule Samen.Identity.Reset do
+            digests = SessionRevoke.live_token_digests(mods.session, credential.id),
+            :ok <- SessionRevoke.revoke_all(mods.session, credential.id),
+            # what was issued before the new password ends with the old one: other reset links, half-done sign-ins
+-           {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending]) do
++           {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset]) do
+         {:ok, %{credential: updated, proof: proof, digests: digests}}
+       end
+     else

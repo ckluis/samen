@@ -63,16 +63,16 @@ defmodule Samen.KmsReconcileTest do
   defp tomb(dir, s), do: Path.join([dir, "subjects", s <> ".tombstone"])
 
   # a subject with two live rows, whose key then goes missing
-  defp lost_subject(dir) do
-    s = subj()
+  defp lost_subject(dir, s \\ nil) do
+    s = s || subj()
     {:ok, _} = Vault.store_field(s, :pii_email, :emails, "a@example.test", @repo)
     {:ok, _} = Vault.store_field(s, :pii_name, :full_name, "Alice Anders", @repo)
     File.rm!(dek(dir, s))
     s
   end
 
-  defp live_subject do
-    s = subj()
+  defp live_subject(s \\ nil) do
+    s = s || subj()
     {:ok, _} = Vault.store_field(s, :pii_email, :emails, "b@example.test", @repo)
     s
   end
@@ -1322,22 +1322,23 @@ defmodule Samen.KmsReconcileTest do
     test "a data-subject export shows a key_lost value with its own sentinel, not [shredded]", %{
       dir: dir
     } do
-      s = lost_subject(dir)
+      org = Ecto.UUID.generate()
+      s = lost_subject(dir, SamenCore.Support.DsarSubject.insert!(org))
       {:ok, _} = accept!(length(Reconcile.report(@repo).lost))
 
       assert {:ok, bundle} =
-               Samen.Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+               Samen.Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: org)
 
       values = Enum.map(bundle.personal_data, & &1.value)
       assert values == ["[key lost]", "[key lost]"]
       refute "[shredded]" in values
 
       # control: a shredded subject keeps its own sentinel
-      shredded = live_subject()
+      shredded = live_subject(SamenCore.Support.DsarSubject.insert!(org))
       {:ok, _} = Erasure.shred(shredded)
 
       assert {:ok, other} =
-               Samen.Dsar.export_subject(shredded, repo: @repo, plane: :tenant, org_id: "org-1")
+               Samen.Dsar.export_subject(shredded, repo: @repo, plane: :tenant, org_id: org)
 
       assert Enum.map(other.personal_data, & &1.value) == ["[shredded]"]
     end
