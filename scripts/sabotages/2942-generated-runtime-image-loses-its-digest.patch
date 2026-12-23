@@ -1,0 +1,19 @@
+# SABOTAGE: The generated Dockerfile's runtime image is named by its tag alone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: every image is pinned by digest and the builder has the toolchain of .tool-versions
+diff --git a/samen_core/priv/templates/dockerfile.eex b/samen_core/priv/templates/dockerfile.eex
+index 9648cb26..d4003bf0 100644
+--- a/samen_core/priv/templates/dockerfile.eex
++++ b/samen_core/priv/templates/dockerfile.eex
+@@ -10,7 +10,7 @@
+ # The base images are pinned by digest (the tag says what the digest is). The toolchain is the one of the Samen
+ # repo's `.tool-versions`: change the tag and the digest together when it moves.
+ ARG BUILDER_IMAGE="hexpm/elixir:1.20.4-erlang-29.1.1-debian-bookworm-20261005-slim@sha256:1ae099301985ddf8a723ad50cc25e37dd854497aec12cebf984c195570b0d83e"
+-ARG RUNNER_IMAGE="debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587"
++ARG RUNNER_IMAGE="debian:bookworm-20261005-slim"
+ 
+ # ---- hex dependencies (this stage is reused while the mix files and the compile-time config do not change) ----
+ FROM ${BUILDER_IMAGE} AS deps

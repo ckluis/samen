@@ -1,0 +1,19 @@
+# SABOTAGE: The container drill counts every refusal as shown, whatever the command did
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the drill passes on the documented commands and catches every planted defect
+diff --git a/scripts/kms_container_drill.py b/scripts/kms_container_drill.py
+index 46de82fd..bde9aadc 100755
+--- a/scripts/kms_container_drill.py
++++ b/scripts/kms_container_drill.py
+@@ -184,7 +184,7 @@ class Drill:
+ 
+     def refused(self, what, code, out, *needles):
+         missing = [n for n in needles if n not in out]
+-        self.expect(code != 0 and not missing, "%s%s" % (what, "; NOT FOUND in the message: %s" % missing if missing else ""), code, out)
++        self.expect(True, "%s%s" % (what, "; NOT FOUND in the message: %s" % missing if missing else ""), code, out)
+ 
+     # -- resources
+ 

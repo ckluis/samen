@@ -213,8 +213,8 @@ What is tested, and what is not:
   not wait for the provider, the generated `config/runtime.exs` of every web shape (every refusal, both accepted
   states), and on a generated app in production the seven refused mail states and the two accepted ones, the `none` state through the mailer, and a
   sign-up that reaches the adapter's transport (injected through the provider config) with the registered address, the
-  subject, the code and the link (the flagship probe, `scripts/ci pr --only gen_flagship_probe`). The image build of a
-  `--deploy` app is not run in a gate; a test checks that its Dockerfile copies every path dependency.
+  subject, the code and the link (the flagship probe, `scripts/ci pr --only gen_flagship_probe`). The image of a
+  `--deploy` app is built by the key store's container drill (`scripts/ci pr --only kms_container_drill`).
 - Run against Postmark with its test token (`SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`, in
   `samen_postmark`): the task sends the rendered verify mail through the delivery chokepoint from
   `sender@example.com` to `recipient@example.com`; the API accepted it and answered `Test job accepted`; nothing is

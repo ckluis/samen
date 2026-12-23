@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the key store commands for Docker, run on Linux in CI
+
+- `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key
+  directory: prepare a volume, create the key, copy existing keys in, check, start, take a copy, bind.
+- The CI step `kms_container_drill` builds the image of a freshly generated `--deploy` app and runs those commands as they are
+  written (`docs/ci.md` 5d). It needs a container runtime and fails without one.
+- The generated `Dockerfile` uses base images pinned by digest, with the toolchain of `.tool-versions` (Elixir 1.20.4, OTP 29.1.1),
+  and compiles the hex dependencies in a stage of their own, which a rebuild reuses. An app generated earlier takes the new file
+  by comparing with a freshly generated app (step A5).
+
 ### Changed: a subject export names everything it leaves out and belongs to one organisation
 
 `Samen.Dsar.export_subject/2` returns one record's vaulted fields with a statement of its own limits.
