@@ -2,7 +2,9 @@ defmodule PawChart.RepoKeyTest do
   @moduledoc """
   PawChart sets `config :samen_core, :repo` and none of the keys it replaces: the framework works from the one key.
   """
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
+
+  import ExUnit.CaptureLog
 
   test "every framework resource is compiled for the repo of this app" do
     resources =
@@ -33,5 +35,13 @@ defmodule PawChart.RepoKeyTest do
           &Samen.Aggregate.QueryBudget.repo/0
         ],
         do: assert(reader.() == PawChart.Repo)
+  end
+
+  test "the support drafts this app never adopted read as empty, not as a failure" do
+    Samen.TestSandbox.shared!(PawChart.Repo)
+    mount = Samen.Web.Mount.new(:ai, PawChart.Crm, PawChart.Repo, labels: %{})
+
+    log = capture_log(fn -> assert {:ok, []} = Samen.Web.AI.Server.list_drafts_result(mount, Ash.UUID.generate()) end)
+    refute log =~ "read failed"
   end
 end

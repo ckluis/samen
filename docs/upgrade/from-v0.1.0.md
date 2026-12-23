@@ -1907,10 +1907,10 @@ part, so an app that changes nothing compiles and runs as before.
 2. You may then delete the keys that name the same repo: `:reveal_grant_repo`, `:non_pii_repo`, `:verify_repo`, `:tnt_record_repo`,
    `:impersonation_repo`, `:audit_chain_repo`, `:operator_suspension_repo`, `:query_budget_ledger_repo`, `:aud_event_repo`,
    `:webhook_repo`, `:marketing_repo`, `:support_sla_breach_repo`, `:break_glass_anchor_repo`, `:samen_ai_prompt_repo`,
-   `:samen_ai_support_reply_draft_repo`, `:samen_ai_agent_turn_repo`, `:samen_ai_agent_kill_repo` and
+   `:samen_ai_agent_turn_repo`, `:samen_ai_agent_kill_repo` and
    `:samen_ai_agent_fold_source_repo`. Look in every file under `config/`. Keep a key that names another repo.
-3. Keep `:vault_repo`: the key store's binding check reads it. Keep `:samen_replay_repo`, `:samen_ai_model_call_repo` and
-   `:samen_ai_agent_run_repo` if you set them: they also say that the app has installed that part, and `:repo` does not.
+3. Keep `:vault_repo`: the key store's binding check reads it. Keep `:samen_replay_repo`, `:samen_ai_model_call_repo`,
+   `:samen_ai_support_reply_draft_repo` and `:samen_ai_agent_run_repo` if you set them: they also say that the app has installed that part, and `:repo` does not.
 4. Run `mix deps.compile samen_core --force`, once per environment you build.
 
 A build that knows no repo at all stops and prints the line of sub-step 1. That is the case for a package or a new app that

@@ -26,8 +26,8 @@ defmodule Samen.Repo do
 
   ## Keys that are also a switch
 
-  `:samen_ai_model_call_repo` (the model-call store), `:samen_replay_repo` (the retention of recorded sessions) and
-  `:samen_ai_agent_run_repo` (the operator's agent page) also say that the app has installed that part. `:repo` does not switch
+  `:samen_ai_model_call_repo` (the model-call store), `:samen_replay_repo` (the retention of recorded sessions),
+  `:samen_ai_support_reply_draft_repo` (the support drafts) and `:samen_ai_agent_run_repo` (the operator's agent page) also say that the app has installed that part. `:repo` does not switch
   these on. The key store's binding reads `:vault_repo` itself, so an app keeps that key beside `:repo`.
   """
 

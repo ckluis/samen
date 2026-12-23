@@ -22,9 +22,8 @@ defmodule Samen.Web.Reads.Adoption do
 
   Callers decide what each state means for THEIR feature:
 
-    * a feature a host must opt into by pointing a repo at it (the AI draft domain): only
-      `:not_adopted` is the honest empty; `:repo_down`, `:table_missing`, `:ready` and `:unknown`
-      are failures;
+    * a feature a host must opt into by pointing a repo at it (the AI draft domain): asked with `probe_opt_in/2`, and
+      only `:not_adopted` is the honest empty; `:repo_down`, `:table_missing`, `:ready` and `:unknown` are failures;
     * a table that a minimal host legitimately lacks while its repo is fine (impersonation
       sessions): `:not_adopted` and `:table_missing` are the honest empty.
 
@@ -49,6 +48,19 @@ defmodule Samen.Web.Reads.Adoption do
     e ->
       Guard.report(:adoption_probe, nil, e)
       :unknown
+  end
+
+  @doc """
+  Probe a framework resource a host opts into with its own repo key (`key`, for example `:samen_ai_support_reply_draft_repo`).
+  Without that key the resource is compiled for the app's repo (`Samen.Repo`), whose database has no such table: that is
+  `:not_adopted`. With the key set, the missing table is a migration that was never run: `:table_missing`.
+  """
+  @spec probe_opt_in(module(), atom()) :: state()
+  def probe_opt_in(resource, key) when is_atom(resource) and is_atom(key) do
+    case probe_resource(resource) do
+      :table_missing -> if Application.get_env(:samen_core, key), do: :table_missing, else: :not_adopted
+      state -> state
+    end
   end
 
   @doc "Probe `table` (optionally in `schema`) on `repo`."
