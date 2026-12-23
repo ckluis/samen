@@ -1,0 +1,19 @@
+# SABOTAGE: retention sweep stops after one batch
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/retention_sweep_test.exs
+# MUST_FAIL: every expired row goes, however many batches they fill, and a fresh one stays
+diff --git a/samen_core/lib/samen/retention.ex b/samen_core/lib/samen/retention.ex
+index 8915524b..1e16f92a 100644
+--- a/samen_core/lib/samen/retention.ex
++++ b/samen_core/lib/samen/retention.ex
+@@ -278,7 +278,7 @@ defmodule Samen.Retention do
+     from_here = if is_nil(last), do: query, else: Ash.Query.filter(query, ^Ash.Expr.ref(pk) > ^last)
+     rows = read_expired(from_here)
+     acc = if rows == [], do: acc, else: fun.(rows, acc)
+-    if length(rows) < batch_size(), do: acc, else: next_batch(query, pk, rows |> List.last() |> Map.get(pk), acc, fun)
++    if true, do: acc, else: next_batch(query, pk, rows |> List.last() |> Map.get(pk), acc, fun)
+   end
+ 
+   defp batch_size do

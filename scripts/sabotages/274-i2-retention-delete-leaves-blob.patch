@@ -12,9 +12,9 @@
 diff --git a/samen_core/lib/samen/retention.ex b/samen_core/lib/samen/retention.ex
 --- a/samen_core/lib/samen/retention.ex
 +++ b/samen_core/lib/samen/retention.ex
-@@ -234,6 +234,8 @@ defmodule Samen.Retention do
-       |> Ash.read!(authorize?: false)
+@@ -297,6 +297,8 @@ defmodule Samen.Retention do
  
+   defp delete_rows(spec, expired, opts) do
 -    if blob_backed?(spec.resource) do
 +    # SABOTAGE: the :delete sweep no longer routes a blob-backed resource through the governed
 +    # delete_file chokepoint — it falls to a raw destroy that ORPHANS the file bytes.

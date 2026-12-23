@@ -36,6 +36,8 @@ import sys
 FIX = sys.argv[1]
 OPTS = sys.argv[2:]
 FORGE = "--forge-plug" in OPTS
+# the first N requests for plug answer HTTP 503
+FLAKY_PLUG = iter(range(int(OPTS[OPTS.index("--flaky-plug") + 1]))) if "--flaky-plug" in OPTS else iter(())
 REDIRECT_PLUG = OPTS[OPTS.index("--redirect-plug") + 1] if "--redirect-plug" in OPTS else None
 
 
@@ -154,6 +156,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if name == "plug" and REDIRECT_PLUG:
             self.send_response(302)
             self.send_header("Location", "http://127.0.0.1:%s/packages/plug" % REDIRECT_PLUG)
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
+        if name == "plug" and next(FLAKY_PLUG, None) is not None:
+            self.send_response(503)
             self.send_header("content-length", "0")
             self.end_headers()
             return

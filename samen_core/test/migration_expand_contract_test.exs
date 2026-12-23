@@ -224,6 +224,16 @@ defmodule Samen.MigrationExpandContractTest do
       end
     end
 
+    test "concurrent_index refuses an option it does not build, by name" do
+      assert_raise ArgumentError, ~r/does not build \[:using\]/, fn ->
+        ExpandContract.concurrent_index(:t, [:c], caller: TxDisabledMig, using: "gin")
+      end
+
+      assert_raise ArgumentError, ~r/`where:` is empty/, fn ->
+        ExpandContract.concurrent_index(:t, [:c], caller: TxDisabledMig, where: " ")
+      end
+    end
+
     test "chunked_backfill refuses when the DDL transaction is NOT disabled" do
       assert_raise RuntimeError, ~r/REQUIRE `@disable_ddl_transaction true`/, fn ->
         ExpandContract.chunked_backfill(Repo, :t, "c = 1", column: :c, caller: TxEnabledMig)
@@ -641,6 +651,14 @@ defmodule Samen.MigrationExpandContractTest do
         after
           Code.put_compiler_option(:ignore_module_conflict, prev || false)
         end
+
+        # `where:` builds the partial index it asks for; the other one is whole.
+        predicate = fn name ->
+          repo.query!("SELECT pg_get_expr(i.indpred, i.indrelid) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1", [name]).rows
+        end
+
+        assert predicate.("cov_widget_part_cidx") == [["(cov_name IS NOT NULL)"]]
+        assert predicate.("cov_widget_name_cidx") == [[nil]]
 
         # The CONCURRENTLY index survived the build (it exists).
         %{rows: idx_rows} =

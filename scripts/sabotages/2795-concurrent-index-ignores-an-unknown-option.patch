@@ -1,0 +1,19 @@
+# SABOTAGE: concurrent index ignores an unknown option
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/migration_expand_contract_test.exs
+# MUST_FAIL: concurrent_index refuses an option it does not build, by name
+diff --git a/samen_core/lib/samen/migration/expand_contract.ex b/samen_core/lib/samen/migration/expand_contract.ex
+index 09ff254c..156487bf 100644
+--- a/samen_core/lib/samen/migration/expand_contract.ex
++++ b/samen_core/lib/samen/migration/expand_contract.ex
+@@ -241,7 +241,7 @@ defmodule Samen.Migration.ExpandContract do
+   """
+   @index_opts [:caller, :name, :unique, :where]
+   def concurrent_index(table, columns, opts \\ []) do
+-    case Keyword.keys(opts) -- @index_opts do
++    case Keyword.keys(opts) -- Keyword.keys(opts) do
+       [] -> :ok
+       unknown -> raise ArgumentError, "concurrent_index does not build #{inspect(unknown)}; it takes :name, :unique and :where"
+     end
