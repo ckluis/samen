@@ -224,7 +224,8 @@ STEP_KEYS = {"cmd", "cwd", "modes", "inputs", "reads", "always", "serial", "lock
              "marker", "marker_if", "skip_marker", "echo_log", "exunit_dir", "superseded_by",
              "shard_list", "shard_kind", "shard_item", "shard_total", "shard_each_s", "shard_target_s",
              "shard_check", "shard_cost", "unsharded_cmd", "desc", "actions_job", "actions_skip", "actions_dirs", "actions_slices",
-             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind", "shard_slice_cost"}
+             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind", "shard_slice_cost",
+             "shards_on_actions_only", "actions_slice_target_s", "actions_slice_target_jobs"}
 
 
 class Step(object):
@@ -277,6 +278,13 @@ class Step(object):
         self.slice_max = float(d["actions_slice_max_s"]) if d.get("actions_slice_max_s", "").strip() else None
         if bool(self.shard_rates) != bool(self.shard_rate_item) or (self.slice_max and not self.shard_rates):
             raise UsageError("manifest: step %s: shard_rates and shard_rate_item go together, and actions_slice_max_s needs them" % sid)
+        # `actions_slice_target_s` (with `actions_slice_target_jobs`): the wall-clock a PR job should take. A selection that fits one job
+        # under actions_slice_max_s is still cut into slices of about this much work, into at most that many jobs; past
+        # them only actions_slice_max_s adds slices (runners are shared by every open pull request).
+        self.slice_target = float(d["actions_slice_target_s"]) if d.get("actions_slice_target_s", "").strip() else None
+        self.slice_target_jobs = int(d["actions_slice_target_jobs"]) if d.get("actions_slice_target_jobs", "").strip() else None
+        if bool(self.slice_target) != bool(self.slice_target_jobs) or (self.slice_target and not self.slice_max):
+            raise UsageError("manifest: step %s: actions_slice_target_s and actions_slice_target_jobs go together, with actions_slice_max_s" % sid)
         # (ranges) `shard_item_kind`: a regex over the lister's output with two groups (item, kind) - the kind whose rate in
         # `shard_rates` prices that item. A SLICED step then balances its slices by that cost, not by item count
         self.shard_item_kind = d.get("shard_item_kind", "").strip() or None
@@ -310,6 +318,11 @@ class Step(object):
         self.actions_slices = int(d["actions_slices"]) if d.get("actions_slices", "").strip() else None
         if self.actions_slices is not None and (not d.get("shard_list") or self.actions_slices < 2):
             raise UsageError("manifest: step %s: actions_slices needs a sharded step (shard_list) and N >= 2" % sid)
+        # a step that only GitHub Actions divides (a test suite over several jobs): without --slice it runs `unsharded_cmd` whole,
+        # budget or not, under its own id
+        self.actions_only = d.get("shards_on_actions_only", "").strip() == "1"
+        if self.actions_only and not (self.actions_slices and self.unsharded_cmd):
+            raise UsageError("manifest: step %s: shards_on_actions_only needs actions_slices and unsharded_cmd" % sid)
         if self.shard_list and self.shard_kind not in ("ranges", "modulo"):
             raise UsageError("manifest: step %s: shard_kind must be ranges|modulo" % sid)
         # the lister's OWN count is required: an item regex that stops matching (the lister's
@@ -765,8 +778,8 @@ def slice_plan(step, n, env):
 
 def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, done_keys=frozenset(), no_plan_write=False):
     """A long internal loop → budget-sized sub-steps. Unbudgeted (budget 0) a step with an
-    unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command."""
-    if budget == 0 and step.unsharded_cmd and not slice_:
+    unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command; so does a `shards_on_actions_only` step."""
+    if (budget == 0 or step.actions_only) and step.unsharded_cmd and not slice_:
         s = clone_step(step, step.id)
         s.parent = None
         s.cmd = step.unsharded_cmd
@@ -1918,8 +1931,8 @@ def selection_counts(man, mode, base):
             env = ctx.env(mode, s)
             if s.actions_slices:
                 counts[s.id + "#slices"] = slice_plan(s, s.actions_slices, env)
-            elif s.slice_max and est > s.slice_max:
-                k = min(n, int(math.ceil(est / s.slice_max)))
+            elif s.slice_max and wanted_slices(s, n, est) >= 2:
+                k = wanted_slices(s, n, est)
                 while True:
                     plan = slice_plan(s, k, env)
                     if max(plan) <= s.slice_max or k >= n:
@@ -1927,6 +1940,15 @@ def selection_counts(man, mode, base):
                     k += 1
                 counts[s.id + "#slices"] = plan
     return counts
+
+
+def wanted_slices(step, n, est):
+    """How many Actions jobs a selection of `n` items and `est` seconds of work asks for: enough that none passes
+    actions_slice_max_s, and, up to actions_slice_target_jobs, enough that each takes about actions_slice_target_s."""
+    k = int(math.ceil(est / step.slice_max))
+    if step.slice_target:
+        k = max(k, min(step.slice_target_jobs, int(math.ceil(est / step.slice_target))))
+    return min(n, k)
 
 
 def job_entry(man, name, steps, slice_, cache=None, timeouts=(), selection=None, history_name=None):
@@ -1997,7 +2019,7 @@ def actions_plan(man, mode, selection=None):
         dyn = []  # a rated step whose selection outgrows one job: the selection's own slices (never a fixed N)
         for x in v:
             if selection and x.id in selection and x.slice_max and not x.actions_slices:
-                k = min(selection[x.id][0], int(math.ceil(selection[x.id][1] / x.slice_max)))
+                k = wanted_slices(x, *selection[x.id])
                 if k >= 2:
                     if len(v) > 1:
                         raise UsageError("actions plan: %s needs %d slices but shares job %s with other steps" % (x.id, k, n))

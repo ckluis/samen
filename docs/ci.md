@@ -266,7 +266,7 @@ only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step'
 
 ## 5c. The journey check — the generated app's signed-in journey
 
-The generated app's signed-in journey is walked over HTTP with sign-in enforced, and every step must pass. It is part of the `gen_flagship_probe` step (no step of its own): after the probe's first boot, the generated
+The generated app's signed-in journey is walked over HTTP with sign-in enforced, and every step must pass. It is part of the `gen_flagship_app` step (no step of its own): after the probe's first boot, the generated
 web + API app is booted a second time on a scratch port with a real database pool and the tenant-auth gate ARMED, as
 production runs it, and `samen_core/priv/gen_app_journey.exs` drives it with `:httpc` (no redirect following, one cookie jar
 per person: anonymous, owner, teammate, operator; CSRF tokens read from the pages). It never calls a kernel auth function to
@@ -564,13 +564,43 @@ when no fixed release exists, the finding is reported, not suppressed.
   `scripts/ci actions verify pr --results … --expect-head $GITHUB_SHA --expect-base <PR base>`: the union of
   steps that actually ran must equal `scripts/ci list pr` minus the exclusions, each exactly once, all
   PASS/CACHED, every job on the PR's base SHA, the merge commit and its exact tree.
+- **Which steps share a job.** A pull request waits for its longest job, and all open pull requests share about 20 runners, so a long
+  step gets a job of its own or is divided over several, and short steps share one. An ordinary pull request uses at most 18 matrix
+  jobs (`SLICETGT` in `scripts/ci_test.sh`):
+
+  | job | steps |
+  |---|---|
+  | `samen_core_01`, `samen_core_02` | the `samen_core` suite, half of its test files each |
+  | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
+  | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
+  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe` |
+  | `gen_probes` | `gen_post_probe`, `gen_agent_probe` |
+  | `dialyzer_web` | `dialyzer_samen_web` |
+  | `dialyzer_core_adapters` | dialyzer of `samen_core` and the five adapters |
+  | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
+  | `app_driftwood` | `driftwood` and its verifiers |
+  | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
+  | `preflight`, `kms_container_drill`, `sabotage_changed`, `mutation_changed` | as named |
+
+  **A divided suite.** `scripts/suite_shard.sh --shard i/n` runs every n-th test file of a project under `mix test
+  --warnings-as-errors` and prints how many it ran; `ci-pr` adds the counts up and compares them with the lister's total, as it does for
+  the corpus slices. The compile and every other check of the step run in each share. `shards_on_actions_only = 1` in the manifest keeps
+  the division to Actions: `scripts/ci quick`, `pr` and `full` on a machine run the suite whole, under the same step id. `SUITESPLIT` in
+  `scripts/ci_test.sh` proves that the shares hold every test file once.
+
+  **The flagship probe's parts.** `samen_core/priv/gen_app_flagship_probe.exs` declares its phases and the part each belongs to;
+  `GEN_FLAGSHIP_PART` picks one, and four steps run one each: `gen_flagship_app` (generate, the app's `ci.sh`, seed, boot, the journey and
+  its flip, the empty key directory, `mix setup`), `gen_flagship_prod` (the production build), `gen_flagship_release` (a packaged release)
+  and `gen_flagship_sabotage` (the two flips of the app's gate). A part fails unless exactly its phases ran, and prints
+  `FLAGSHIP PHASE: <name> took <s>s` for each. `FLAGPARTS` proves that the parts divide the phases and that each has one step in `pr` and in `full`.
+  `scripts/ci pr --only gen_flagship_probe` runs all four (it is their group), and the probe without the variable runs everything in one go.
 - Job timeouts: `timeout-minutes: ${{ matrix.timeout_min }}` in both workflows; `scripts/ci actions plan` puts
   `timeout_min` on every job from `ci/actions_timeouts.tsv` — twice the slowest successful run seen in
   `gh run list` / `gh run view --json jobs`, floor 15 min, 60 for a job with no row (it was a flat 350 / 120). A row
   that is not that formula of its own observation is refused: change the observation, not the timeout alone.
-  Today: preflight/spikes/app_*/mutation* 15, adapters/samen_core/gen_flagship/app_driftwood 20, gen_probes and
-  mutation_watchlist_* 60, sabotage_corpus_* 70, dialyzer_core 35, dialyzer_adapters_a 40, dialyzer_verticals 50,
-  sabotage_changed 60 (the 29.8 min PR that touched the driver). **The table is refreshed from the nightly's own successful
+  Today: preflight, multinode, kms_container_drill and mutation_changed 15, app_driftwood 20, gen_probes 30,
+  mutation_watchlist_* 60, sabotage_corpus_* 70, sabotage_changed 60 (the 29.8 min PR that touched the driver). The jobs named since
+  2026-12-23 (below) have no row yet and take the 60 min default; add their rows from the first runs. **The table is refreshed from the nightly's own successful
   jobs** (it was left at its 2026-10 numbers while the nightly doubled, and from 2026-11-25 the watch-list slices, 29.8 min
   under a 30 min limit, and the corpus slices, 34.9 min under 35, were cancelled one after the other); the slice counts are
   sized so a slice takes about half its limit at the measured gross cost per item (`ci/steps.conf` comments; `TIMEOUT` in
@@ -620,12 +650,14 @@ when no fixed release exists, the finding is reported, not suppressed.
   mutation slices; `ci-full` sums the slices against the lister's total and `ls scripts/sabotages/*.patch`.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale
-  against sources (checked, not assumed). A nightly on `main` seeds the cache every PR can read.
+  against sources (checked, not assumed). `dialyzer_web`'s key also carries `samen_core/lib`, because samen_web's PLT holds samen_core's
+  modules: with a matching PLT that step takes about half a minute, otherwise 5 to 9. Only the nightly saves that cache. A nightly on `main` seeds the cache every PR can read.
 - Postgres runs as role `samen_ci` (`USER`/`PGUSER`); nothing may assume the maintainer's role.
 - Third-party actions are pinned to full SHAs; no `${{ }}` inside `run:`; no secrets.
 - Limits: a PR runs its OWN workflow files, `ci/steps.conf` and driver, so requiring `ci-pr` is only as
   strong as review of `.github/`, `ci/` and `scripts/ci*` (CODEOWNERS or a required workflow from `main`).
-  `sabotage_changed` and `mutation_changed` are each one job until their estimate passes the slice ceiling, then k slices (above).
+  `sabotage_changed` and `mutation_changed` are each cut into jobs of about 480 s of planned work, at most four
+  (`actions_slice_target_s`, `actions_slice_target_jobs`); a selection that would still give a job more than 1,800 s gets more slices (above).
 - Reading a failure: the job summary has the digest; artifact `ci-result-<job>` holds `last.json`.
   A FLAKY job turning green on a re-run shows as attempt 2 — a human action GitHub records.
 
@@ -720,7 +752,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 - The three concurrent gen probes are CPU-bound. Their hex dependencies are cached (§4, P6); what stays cold on
   every run, by design, is `samen_core` + `samen_web` + the generated app (≈ 12 s alone, more under load), the
   probe's own `ci.sh`, its sabotages and boot checks.
-- `sabotage_changed` is one job on Actions per slice (one job until its estimate passes the slice ceiling) and there it uses the
+- `sabotage_changed` is one job on Actions per slice (one job up to 480 s of planned work) and there it uses the
   plain harness, so its chunks are cost-weighted only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
   rate). Per-item costs live in `_ci/timings.json` on the machine that ran the replay.
 - Mutation shards are sized by count (`modulo`), not by cost.

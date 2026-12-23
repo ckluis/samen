@@ -66,6 +66,13 @@
 # wrapper in root `ci.sh` (`run_gen_probe`), which restores the registry byte-exact regardless
 # of whether this process gets a chance to run its own cleanup at all.
 #
+# PARTS. The whole probe is too long for one CI job, so its phases are divided into PARTS (`parts` below), and
+# `GEN_FLAGSHIP_PART=<part>` runs one of them; unset runs every phase in one go. Each part that needs the generated app
+# generates and compiles its own (own name, database, ports and scratch directory: `scripts/gen_probe_guard.sh`), so the parts
+# are independent and may run at the same time. Every phase body below is one `if phase?.(:name) do … end` block (its body is
+# not re-indented, so its heredocs and history stay readable). A part fails unless exactly the phases it declares ran, and
+# `scripts/ci_test.sh FLAGPARTS` proves that the parts divide the phases (each in one part) and that ci/steps.conf runs every part.
+#
 # Run:  cd samen_core && mix run priv/gen_app_flagship_probe.exs
 # (Phase 2c builds a second, --deploy app as a packaged release and makes its first operator and account with its binary.)
 # Exit: 0 only if the FULL running product generated with zero hand-edits, its ci.sh passed,
@@ -73,6 +80,39 @@
 #       reverted byte-exact with zero residue.
 
 t0 = System.monotonic_time(:millisecond)
+
+# The parts, in order, and the phases of each. One line per part: `scripts/ci_test.sh FLAGPARTS` reads this list.
+parts = [
+  {"app", [:gate, :boot, :journey, :dev]},
+  {"prod", [:prod]},
+  {"release", [:release]},
+  {"sabotage", [:sabotage_a, :sabotage_b]}
+]
+
+part = System.get_env("GEN_FLAGSHIP_PART") || "all"
+
+{part_index, part_tag, wanted_phases} =
+  case Enum.find_index(parts, fn {name, _} -> name == part end) do
+    nil when part == "all" ->
+      {nil, "", Enum.flat_map(parts, &elem(&1, 1))}
+
+    nil ->
+      IO.puts("FAIL: GEN_FLAGSHIP_PART=#{inspect(part)} is not a part (#{Enum.map_join(parts, ", ", &elem(&1, 0))}; unset = all).")
+      System.halt(1)
+
+    # the tag makes the app name (and so its databases) of concurrent parts distinct
+    i ->
+      {i, <<?a + i>>, parts |> Enum.at(i) |> elem(1)}
+  end
+
+# `phase?.(:name)`: does this run execute the phase? When it does, its start is recorded (the check at the end reads the record).
+Process.put(:flagship_phases, [])
+
+phase? = fn name ->
+  runs? = name in wanted_phases
+  if runs?, do: Process.put(:flagship_phases, [{name, System.monotonic_time(:millisecond)} | Process.get(:flagship_phases)])
+  runs?
+end
 
 Mix.Task.run("compile")
 
@@ -89,7 +129,7 @@ alias Samen.Gen.App, as: Gen
 # See Samen.Gen.ProbeAbbrev.
 identity =
   Samen.Gen.ProbeAbbrev.app_identity(
-    Samen.Gen.ProbeAbbrev.probe_base("Genflag"),
+    Samen.Gen.ProbeAbbrev.probe_base("Genflag" <> part_tag),
     [web: true, api: true, target: "."],
     Samen.AbbrevRegistry.load(),
     System.unique_integer([:positive])
@@ -101,7 +141,9 @@ resource_abbrev = identity.abbrev
 
 http_port_start = 4990 + rem(System.unique_integer([:positive]), 90)
 # `unique_integer` is nearly the same in every fresh VM, so another checkout may pick the same port: take the first free one.
-http_port = Samen.Gen.ProbeAbbrev.free_port(http_port_start, 4990, 90, [0, 1000, 1001, 2000])
+# Two parts at once may not draw from the same ports either, so each part has its own share of the range.
+{port_base, port_span} = if part_index, do: {4990 + 18 * part_index, 18}, else: {4990, 90}
+http_port = Samen.Gen.ProbeAbbrev.free_port(port_base + rem(http_port_start, port_span), port_base, port_span, [0, 1000, 1001, 2000])
 
 samen_core_root = Gen.default_target() |> Path.join("samen_core")
 scratch_root = Path.expand(Path.join(samen_core_root, ".."))
@@ -109,7 +151,7 @@ scratch_root = Path.expand(Path.join(samen_core_root, ".."))
 # T107: real `mktemp -d` — atomic, collision-immune, unique per run (was a fixed
 # `_gen_flagship_scratch` name; two concurrent/orphaned runs of this probe could clash).
 {scratch_parent_out, 0} =
-  System.cmd("mktemp", ["-d", Path.join(scratch_root, "_gen_flagship_scratch.XXXXXX")])
+  System.cmd("mktemp", ["-d", Path.join(scratch_root, if(part_index, do: "_gen_flagship_#{part}_scratch.XXXXXX", else: "_gen_flagship_scratch.XXXXXX"))])
 
 scratch_parent = String.trim(scratch_parent_out)
 
@@ -189,6 +231,7 @@ if System.get_env("SAMEN_T107_DISABLE_INNER_TRAP") != "1" do
 end
 
 IO.puts("== WS-D D6 FLAGSHIP probe (AC-X-1): --web --api --seeds --observability ==")
+IO.puts("part=#{part} phases=#{Enum.join(wanted_phases, ",")}")
 IO.puts("app module=#{module} prefix=#{prefix} abbrev=#{resource_abbrev} port=#{http_port}")
 
 # WS-E `--modules`: mount the four ≈0-LOC framework end-user surfaces (files/search/csv over
@@ -220,10 +263,15 @@ end
 try do
   # Reserve into the PHYSICAL registry (unavoidable — see the REGISTRY SAFETY note). The
   # pristine bytes are safe in registry_scratch; cleanup restores byte-exact from it.
+  # (The release phase generates its own `--deploy` app, so a run of that phase alone does not build this one.)
+  if wanted_phases != [:release] do
   Gen.reserve_abbrevs!(spec)
   Gen.write_app!(spec)
   # deps.get + compile --warnings-as-errors + dump schema.dict + dump api_contract.v1.json.
   Gen.compile_and_dump!(spec)
+  end
+
+  IO.puts("FLAGSHIP PHASE: generate took #{Float.round((System.monotonic_time(:millisecond) - t0) / 1000, 1)}s")
 
   app_dir = spec.app_dir
   otp_app = spec.otp_app
@@ -232,6 +280,29 @@ try do
     System.cmd("bash", ["ci.sh"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
   end
 
+  # Every failure-path print of a command's output goes through here, so a generated or piped password never reaches a
+  # kept log: `password: ...` lines are redacted, and so is each secret the caller names.
+  show = fn out, secrets ->
+    out
+    |> String.replace(~r/password: \S+/, "password: <printed>")
+    |> then(fn o -> Enum.reduce(secrets, o, fn secret, acc -> String.replace(acc, secret, "<printed>") end) end)
+    |> IO.puts()
+  end
+
+  # Wrong-flip guard (D4-6 gate OBS-1): step banners are echoed on EVERY run, so a bare
+  # substring match is satisfied regardless of where the gate died. ci.sh is
+  # `set -euo pipefail`, so the LAST echoed "--- step N/M:" line IS the failing step.
+  last_step = fn out ->
+    case Regex.scan(~r/--- step \d+\/\d+:[^\n]*/, out) |> List.last() do
+      nil -> ""
+      [line] -> line
+    end
+  end
+
+  # The key directory of the generated app's test database: the boot+seed script and the journey share it.
+  app_keys = Path.join(scratch_parent, "app_keys")
+
+  if phase?.(:gate) do
   # --- 1. FULL ci.sh: the whole verifier gate + generated test suite + red-paths -------
   {gate_out, gate_code} = run_gate.()
   IO.puts("\nflagship gate exit: #{gate_code}  (MUST be 0 — correct-by-construction, ZERO hand-edits)")
@@ -284,14 +355,14 @@ try do
   IO.puts("FLAGSHIP: full ci.sh green — verifier gate (19 steps incl. api_contract + ai_prompt_masking) + gen'd")
   IO.puts("          test suite (record_vault, API bounded/clamp/allowlist, seeds vault) + probe.")
 
+  end
+
+  if phase?.(:boot) do
   # --- 2. SEED via the emitted `mix <app>.seed`, then BOOT + HTTP-probe ----------------
   # A single boot script: run the seed task's Seeds.run/0 inside the booted app (the mix
   # task wraps exactly this), assert the seeded rows are vault-routed at rest, then probe
   # every mounted route + the JSON:API bounds over real HTTP.
   org = "00000000-0000-4000-8000-0000000000d6"
-
-  # The key directory of the generated app's test database: the boot+seed script and the journey share it.
-  app_keys = Path.join(scratch_parent, "app_keys")
 
   boot_script = """
   # D6 flagship boot+seed driver (scratch — written by the probe, NOT an emitted file).
@@ -1267,6 +1338,9 @@ try do
 
   File.rm(boot_path)
 
+  end
+
+  if phase?.(:journey) do
   # --- 1b. THE SIGNED-IN JOURNEY: a second boot, the tenant-auth gate ARMED, real HTTP, one cookie jar per person.
   # The script and its frontier file are copied into the generated app and run there (`mix run --no-start`). The
   # journey's own overrides (endpoint server/port, repo pool, key directory, the gate) are printed by the script itself;
@@ -1435,6 +1509,9 @@ try do
 
   IO.puts("FLAGSHIP: empty key directory — a sign-up is refused with key_missing, nothing is created, no key is written")
 
+  end
+
+  if phase?.(:dev) do
   # --- 1d. AN ACCOUNT WITHOUT MAIL, in development: the literal `mix setup` -------------------------------------------
   # The generated `mix setup` creates and migrates the development database and creates the demo account. Here the
   # literal command runs (`System.cmd`) in the development environment against the app's OWN scratch development
@@ -1445,15 +1522,6 @@ try do
   # `account.create` (generated password; a password on standard input; a taken address refused with exit code 1) and
   # `account.password` (generated; unknown address refused). The journey ran before this block, so its sign-up and row
   # counts never see these accounts.
-  # Every failure-path print of a command's output goes through here, so a generated or piped password never reaches a
-  # kept log: `password: ...` lines are redacted, and so is each secret the caller names.
-  show = fn out, secrets ->
-    out
-    |> String.replace(~r/password: \S+/, "password: <printed>")
-    |> then(fn o -> Enum.reduce(secrets, o, fn secret, acc -> String.replace(acc, secret, "<printed>") end) end)
-    |> IO.puts()
-  end
-
   dev_db = "#{otp_app}_test_scratch_flagdev_#{System.unique_integer([:positive])}"
   dev_exs = Path.join(app_dir, "config/dev.exs")
   dev_exs_pristine = File.read!(dev_exs)
@@ -1794,6 +1862,9 @@ try do
   File.rm(dev_db_path)
   File.write!(dev_exs, dev_exs_pristine)
 
+  end
+
+  if phase?.(:prod) do
   # --- 2b. PRODUCTION build (MIX_ENV=prod) of the same generated web app, no --deploy ---------------
   # A production build takes its endpoint secret from the environment (`SECRET_KEY_BASE`) and refuses
   # to start without one. Exercised on the real generated app, compiled and run in :prod:
@@ -2611,6 +2682,9 @@ try do
   File.rm(prod_db_path)
   :persistent_term.erase({:flagship_probe, :drop_prod_db})
 
+  end
+
+  if phase?.(:release) do
   # --- 2c. A PACKAGED RELEASE of a `--deploy` app: the first operator and the first account, without Mix -----------------
   # A second app is generated with `--deploy` (the flagship app above is not a deploy app) and built as a real
   # `MIX_ENV=prod mix release` (no container). Its binary then runs, against its own throwaway Postgres cluster
@@ -3129,6 +3203,9 @@ try do
   File.rm_rf!(rel_dir)
   IO.puts("FLAGSHIP: release — the throwaway cluster is stopped; phase took #{Float.round((System.monotonic_time(:millisecond) - rel_t0) / 1000, 1)}s")
 
+  end
+
+  if phase?.(:sabotage_a) do
   # --- 3. SABOTAGE (a): delete a `show_fields` entry → api_contract MUST flip ----------
   vertical = Path.join(app_dir, "lib/#{otp_app}/vertical.ex")
   vertical_pristine = File.read!(vertical)
@@ -3143,16 +3220,6 @@ try do
     String.replace(vertical_pristine, show_anchor, "show_fields([:id, :name])")
 
   File.write!(vertical, sabotaged_vertical)
-
-  # Wrong-flip guard (D4-6 gate OBS-1): step banners are echoed on EVERY run, so a bare
-  # substring match is satisfied regardless of where the gate died. ci.sh is
-  # `set -euo pipefail`, so the LAST echoed "--- step N/M:" line IS the failing step.
-  last_step = fn out ->
-    case Regex.scan(~r/--- step \d+\/\d+:[^\n]*/, out) |> List.last() do
-      nil -> ""
-      [line] -> line
-    end
-  end
 
   # Re-run ci.sh WITHOUT re-dumping the api_contract snapshot: the committed snapshot still
   # lists `segment`, the recompiled resource no longer serves it → structural break → fail.
@@ -3192,6 +3259,9 @@ try do
 
   IO.puts("FLAGSHIP: sabotage (a) CONFIRMED — api_contract flipped on a de-allowlisted field, recovered.")
 
+  end
+
+  if phase?.(:sabotage_b) do
   # --- 4. SABOTAGE (b): drop `db_statement: :disabled` → no_plaintext_pii MUST flip ----
   config = Path.join(app_dir, "config/config.exs")
   config_pristine = File.read!(config)
@@ -3244,15 +3314,32 @@ try do
 
   IO.puts("FLAGSHIP: sabotage (b) CONFIRMED — no_plaintext_pii flipped on a dropped db_statement, recovered.")
 
-  elapsed = System.monotonic_time(:millisecond) - t0
+  end
 
+  # Exactly the declared phases ran, in order: a phase that was skipped, or guarded by a name no part declares, fails here.
+  t_end = System.monotonic_time(:millisecond)
+  ran = Process.get(:flagship_phases) |> Enum.reverse()
+
+  if Enum.map(ran, &elem(&1, 0)) != wanted_phases do
+    halt.(1, "FAIL: part #{part} declares the phases #{inspect(wanted_phases)} but ran #{inspect(Enum.map(ran, &elem(&1, 0)))}.")
+  end
+
+  for {{name, from}, to} <- Enum.zip(ran, (ran |> Enum.drop(1) |> Enum.map(&elem(&1, 1))) ++ [t_end]) do
+    IO.puts("FLAGSHIP PHASE: #{name} took #{Float.round((to - from) / 1000, 1)}s")
+  end
+
+  if part == "all" do
   IO.puts("\nRESULT: FLAGSHIP PROBE CONFIRMED (AC-X-1) — `mix samen.gen.app` emitted a RUNNING")
   IO.puts("product (web + api + seeds + observability) that, with ZERO hand-edits: passed its")
   IO.puts("full ci.sh (verifier gate + generated tests + all red-paths), seeded vault-aware via")
   IO.puts("`mix #{otp_app}.seed`, booted + served /healthz + the framework LiveViews + the")
   IO.puts("bounded deny-by-default JSON:API over real HTTP; and BOTH new sabotages (API")
   IO.puts("allowlist, observability db_statement) flipped the gate and reverted byte-exact.")
-  IO.puts("Total probe runtime: #{Float.round(elapsed / 1000, 1)}s. Zero scratch residue.")
+  else
+    IO.puts("\nRESULT: FLAGSHIP PROBE part #{part} CONFIRMED — phases #{Enum.join(wanted_phases, ", ")} passed; the other parts are steps of their own (AC-X-1 holds when every part passes).")
+  end
+
+  IO.puts("Total probe runtime: #{Float.round((t_end - t0) / 1000, 1)}s. Zero scratch residue.")
 
   cleanup.()
 rescue

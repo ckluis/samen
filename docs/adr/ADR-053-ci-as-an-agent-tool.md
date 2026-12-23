@@ -262,7 +262,7 @@ exercised by the fake-manifest tests and `--plan`, not end to end (hours; nightl
 `permissions: contents: read`; concurrency per PR, cancel-in-progress) is `plan` → `ci` (matrix) →
 `ci-pr`. `plan` runs `scripts/ci actions plan pr --json` — **the matrix is derived from the manifest**:
 a step's job is its `group`, or `actions_job` when a group is too coarse (the four dialyzer jobs, one
-job per app gate, `sabotage_changed`, `mutation_changed`, `gen_flagship`). Each `ci` job is the
+job per app gate, `sabotage_changed`, `mutation_changed`, `gen_flagship`; the grouping since 2026-12-23 is in §8). Each `ci` job is the
 composite action `.github/actions/ci-job`: pinned toolchain (`erlef/setup-beam` with
 `version-file: .tool-versions`, strict, on `ubuntu-24.04` — OTP 29.1.1 / Elixir 1.20.4-otp-29 install
 from builds.hex.pm there; first try), a `pgvector/pgvector:0.8.0-pg16` service container (the local
@@ -1020,3 +1020,25 @@ corpus to 2,151 patches, so slices 06 and 07 of the corpus (and 15, 17 on 2026-1
 cancelled at their limit. Slice counts are now 36 corpus slices (<= 60 patches) and 12 watch-list slices (<= 58 mutants), the
 table rows were refreshed from the successful nightly jobs (watch-list 29.8 -> 60 min, corpus 34.9 -> 70 min), and the
 ci-job action keeps `_ci/logs` of a job cancelled at its limit so per-target / per-patch costs can be measured next time.
+
+## 8. Amendment 2026-12-23 — a pull request waits about ten minutes
+
+A pull request waits for its longest job. Over 14 green pull request runs the wait was 18 to 65 min, and the longest job was usually
+`gen_flagship` (16.0-23.4 min), then `sabotage_changed` (up to 16.9), `app_samen_web` (10.9-16.4) and `samen_core` (7.6-11.1). The same
+checks now run in jobs of similar length:
+
+- **The flagship probe has four parts**, each a step with a job (`GEN_FLAGSHIP_PART`). Its phases were already independent once the app is
+  generated, and the release phase generates its own app. A part that needs the app generates it again (about 160 s on Actions); sharing one
+  build between jobs would need an upload, a download and a proof that the tree is the same. Each part has its own app name, databases, port
+  range and scratch directory. The probe declares the parts, a part fails unless exactly its phases ran, and `FLAGPARTS` ties the
+  declaration to the manifest.
+- **`samen_core` and `samen_web` are divided by test file over two jobs each** with the slice machinery the corpus uses, so `ci-pr` proves the
+  union by count and `SUITESPLIT` proves it by name. Division by file, not by `mix test --partitions`: the count of files is known
+  before the run, so a share that ran fewer fails. Off Actions the suites run whole (`shards_on_actions_only`).
+- **`sabotage_changed` and `mutation_changed` are cut at about 480 s of planned work**, up to four jobs; the 1,800 s ceiling still adds more.
+- **Short steps share jobs** (`small`, `verticals`, `dialyzer_core_adapters`, `gen_release`), so an ordinary pull request uses at most 18 matrix jobs
+  of the about 20 runners that all pull requests share.
+- **samen_web's PLT is cached by samen_core's source as well as by lock**, saved by the nightly only.
+
+No step was removed and none runs less often: `scripts/ci list pr` names the same checks, with the flagship probe as four steps. More jobs
+compile the same code, so the total runner time of a pull request rises by an estimated 8 min while its wait falls.
