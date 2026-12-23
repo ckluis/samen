@@ -1820,6 +1820,20 @@ case_DEPAUDITFLOORS() {
   eq "$?" 1 "DEPAUDIT: plug 1.20.4 behind a redirect to another server fails the step (the redirect is not followed)"
   has "$T/ds3" 'plug 1.20.4 - could not be audited: registry unreachable .redirect to http://127.0.0.1:[0-9]* refused.' "DEPAUDIT: ... on the redirect"
   kill "$srv2" "$srv3" 2>/dev/null; wait "$srv2" "$srv3" 2>/dev/null
+  # a registry that fails for a moment: asked again twice at most (2 failures pass, 3 fail), and an answer it gives is judged once
+  local tries want srv4 port4
+  for tries in 2:0 3:1; do
+    want="${tries#*:}"; tries="${tries%:*}"
+    : > "$T/da_port4"
+    python3 -I "$ROOT/scripts/dep_audit_replay.py" "$X" --flaky-plug "$tries" > "$T/da_port4" 2>/dev/null &
+    srv4=$!; n=0
+    while [[ ! -s "$T/da_port4" && $n -lt 600 ]] && kill -0 "$srv4" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
+    port4="$(head -1 "$T/da_port4")"
+    env PATH="$B:$PATH" SAMEN_CI_SELFTEST=ci_test.sh SAMEN_DEP_AUDIT_REPO="$G" SAMEN_DEP_AUDIT_REGISTRY="http://127.0.0.1:$port4" bash "$ROOT/scripts/dep_audit" > "$T/ds4_$tries" 2>&1
+    eq "$?" "$want" "DEPAUDIT: a registry that answers 503 $tries times, then the genuine record"
+    kill "$srv4" 2>/dev/null; wait "$srv4" 2>/dev/null
+  done
+  has "$T/ds4_3" 'plug 1.20.4 - could not be audited: HTTP 503 from the registry' "DEPAUDIT: ... and three failures are named, never a pass"
   da_end
 }
 

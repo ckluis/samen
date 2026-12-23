@@ -11,6 +11,13 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Fixed: a partial index builds as asked, the retention sweep reads in batches
+
+- `concurrent_index/3` builds the condition of `:where`, and refuses an option it does not build by name.
+- `Samen.Retention.sweep/2` reads expired rows 500 at a time (`config :samen_core, :retention_batch`), so a large backlog is not held in memory at once. A subject with rows in several batches is erased once.
+- A generated `--api` app's tests check that a key reads records only when its scopes name them.
+- `scripts/dep_audit` asks again, twice at most, when the network or the registry itself failed; an answer is judged once.
+
 ### Changed: a reveal request is decided by a different person, with or without JavaScript
 
 A pending reveal request (`/settings/reveal-approvals`) is approved or denied only by an owner or admin of the request's own organisation who is not the same signed-in person as the requester (ADR-056 D4).

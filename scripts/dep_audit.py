@@ -20,7 +20,8 @@ FAIL HONEST. Any package whose registry data could not be fetched, decoded and v
 redirect to another host or to http, gunzip or protobuf error, a bad or missing signature, a payload for another package or
 repository, a locked release the registry does not list, an advisory index out of range, a missing required field), a lock that
 is not in the exact shape Mix writes, a non-hexpm package, a project with neither a lock nor an empty `deps` list, or no tracked
-mix.exs at all, FAILS the step. Only a public package name and a generic client name are sent. No retry.
+mix.exs at all, FAILS the step. Only a public package name and a generic client name are sent.
+A request the network or the registry's own failure (5xx) stopped is made again, twice at most; an answer is judged once, whatever it says.
 
   SAMEN_DEP_AUDIT_REPO      audit this repository instead of the one the script lives in
   SAMEN_DEP_AUDIT_REGISTRY  registry base URL instead of https://repo.hex.pm
@@ -34,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -41,6 +43,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 DEFAULT_REGISTRY = "https://repo.hex.pm"
 UA = "dependency-audit-script"
+RETRY_WAITS_S = (1, 4)
+TRANSIENT = ("registry unreachable", "HTTP 5")
 WORKERS = 8
 TIMEOUT_S = 30
 MAX_BODY = 32 * 1024 * 1024
@@ -218,6 +222,11 @@ def identity_problem(pname, prepo, name):
 def fetch_package(name):
     """-> (releases, advisories, None) or (None, None, reason). Anything unforeseen is a reason, never a traceback."""
     try:
+        for wait in RETRY_WAITS_S:
+            got = fetch_package_unchecked(name)
+            if not (got[2] or "").startswith(TRANSIENT) or "redirect to" in got[2]:
+                return got
+            time.sleep(wait)
         return fetch_package_unchecked(name)
     except Exception as e:  # the worker boundary: one package must never take the whole step down with a traceback
         return None, None, "could not be processed (%s: %s)" % (type(e).__name__, e)

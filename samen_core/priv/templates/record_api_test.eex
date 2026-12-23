@@ -212,7 +212,7 @@ defmodule <%= module %>.RecordApiTest do
       org = mk_org()
       for {name, secret} <- [{"Charlie", "S-3"}, {"Alpha", "S-1"}, {"Bravo", "S-2"}], do: mk_record(org, %{name: name, secret: secret})
       {raw, _key} = mk_api_key(org, plane: :tenant)
-      {:ok, key: raw}
+      {:ok, org: org, key: raw}
     end
 
     test "the vault field is neither sortable nor filterable, and a field stored in clear is both" do
@@ -275,6 +275,20 @@ defmodule <%= module %>.RecordApiTest do
         conn = api_get("/records?" <> filter, key)
         assert conn.status == 200, "#{filter} answered #{conn.status}"
         assert length(json(conn)["data"]) == 3, "#{filter} narrowed the list"
+      end
+    end
+
+    test "a key whose scopes do not name this app's records reads none; a key that names them reads them", %{org: org} do
+      for scopes <- [%{}, %{"identity" => ["read"]}, %{"vertical" => ["write"]}] do
+        {raw, _key} = mk_api_key(org, scopes: scopes)
+        conn = api_get("/records", raw)
+        assert conn.status == 403, "#{inspect(scopes)} answered #{conn.status}"
+        refute conn.resp_body =~ "Alpha"
+      end
+
+      for scopes <- [%{"all" => ["read"]}, %{"vertical" => ["read"]}, %{"vertical.record" => ["read"]}] do
+        {raw, _key} = mk_api_key(org, scopes: scopes)
+        assert api_get("/records", raw).status == 200, "#{inspect(scopes)} should read the records"
       end
     end
   end

@@ -13,6 +13,7 @@ defmodule Samen.Carveouts.ConcurrentIndexAndBackfill do
     # outside a transaction. The carve-outs deliberately have no statement_timeout so
     # the 15s ceiling can't abort a large index build or backfill.
     concurrent_index(:cov_widget, [:cov_name], name: "cov_widget_name_cidx")
+    concurrent_index(:cov_widget, [:cov_name], name: "cov_widget_part_cidx", where: "cov_name IS NOT NULL")
 
     chunked_backfill(repo(), :cov_widget, "cov_backfilled = cov_name",
       column: :cov_backfilled,
@@ -21,6 +22,7 @@ defmodule Samen.Carveouts.ConcurrentIndexAndBackfill do
   end
 
   def down do
+    execute("DROP INDEX CONCURRENTLY IF EXISTS cov_widget_part_cidx")
     execute("DROP INDEX CONCURRENTLY IF EXISTS cov_widget_name_cidx")
   end
 end

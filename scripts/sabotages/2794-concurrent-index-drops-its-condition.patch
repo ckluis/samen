@@ -1,0 +1,19 @@
+# SABOTAGE: concurrent index drops its condition
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/migration_expand_contract_test.exs
+# MUST_FAIL: concurrent_index builds and chunked_backfill fills every row
+diff --git a/samen_core/lib/samen/migration/expand_contract.ex b/samen_core/lib/samen/migration/expand_contract.ex
+index 09ff254c..1a499485 100644
+--- a/samen_core/lib/samen/migration/expand_contract.ex
++++ b/samen_core/lib/samen/migration/expand_contract.ex
+@@ -260,7 +260,7 @@ defmodule Samen.Migration.ExpandContract do
+ 
+     Ecto.Migration.execute(
+       "CREATE #{unique}INDEX CONCURRENTLY IF NOT EXISTS #{q_ident(name)} " <>
+-        "ON #{q_ident(tname)} (#{cols_sql})#{where}",
++        "ON #{q_ident(tname)} (#{cols_sql})",
+       # DROP INDEX CONCURRENTLY is also non-transactional — matches the disabled tx.
+       "DROP INDEX CONCURRENTLY IF EXISTS #{q_ident(name)}"
+     )
