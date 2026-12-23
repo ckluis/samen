@@ -411,6 +411,16 @@ defmodule PawChartWeb.Router do
     end
   end
 
+  # The versioned public API: `/api/v1/*` goes to the JSON:API pipeline (key auth, the two key classes, the generated
+  # router over `PawChart.Crm`). The declared route `/companies` is `/api/v1/companies` externally.
+  forward("/api/v1", PawChartWeb.Api.Endpoint)
+
+  # `GET /api/help`: what THIS key can do over the API (`Samen.Api.Help`); the API pipeline's error hints link to it.
+  forward("/api/help", Samen.Api.Help.Endpoint,
+    router: PawChartWeb.Api.Router,
+    key_auth: PawChartWeb.Api.KeyAuthPlug
+  )
+
   # T142 (folded into T157, per operator ruling) — the AI-plane MCP server endpoint (ADR-043 §9),
   # mounted in ONE line with a REAL constant-time `:actor_resolver`. `PawChartWeb.Api.McpKeyResolver`
   # digests the bearer token (SHA-256) and confirms it against the stored per-operator token digest

@@ -1,0 +1,270 @@
+{
+  "resources": [
+    {
+      "fields": [
+        {
+          "name": "company_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "content_type",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "file_name",
+          "required": true,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "opportunity_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "person_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "size_bytes",
+          "required": false,
+          "type": "Ash.Type.Integer"
+        }
+      ],
+      "module": "PawChart.Crm.Attachment",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/attachments",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/attachments/:id",
+          "required_args": []
+        }
+      ],
+      "type": "attachment"
+    },
+    {
+      "fields": [
+        {
+          "name": "domain",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "industry",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "size",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "website",
+          "required": false,
+          "type": "Ash.Type.String"
+        }
+      ],
+      "module": "PawChart.Crm.Company",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/companies",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/companies/:id",
+          "required_args": []
+        }
+      ],
+      "type": "company"
+    },
+    {
+      "fields": [
+        {
+          "name": "close_date",
+          "required": false,
+          "type": "Ash.Type.Date"
+        },
+        {
+          "name": "company_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "pipeline_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "probability",
+          "required": false,
+          "type": "Ash.Type.Integer"
+        },
+        {
+          "name": "status",
+          "required": false,
+          "type": "Ash.Type.Atom"
+        }
+      ],
+      "module": "PawChart.Crm.Opportunity",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/opportunities",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/opportunities/:id",
+          "required_args": []
+        }
+      ],
+      "type": "opportunity"
+    },
+    {
+      "fields": [
+        {
+          "name": "company_id",
+          "required": false,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "display_name",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "emails",
+          "required": false,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "name": "full_name",
+          "required": false,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "job_title",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "phones",
+          "required": false,
+          "type": "Samen.Type.VaultField"
+        }
+      ],
+      "module": "PawChart.Crm.Person",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/people",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/people/:id",
+          "required_args": []
+        }
+      ],
+      "type": "person"
+    },
+    {
+      "fields": [
+        {
+          "name": "enabled",
+          "required": false,
+          "type": "Ash.Type.Boolean"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "Ash.Type.String"
+        },
+        {
+          "name": "stage_order",
+          "required": false,
+          "type": "Ash.Type.Integer"
+        },
+        {
+          "name": "stage_type",
+          "required": false,
+          "type": "Ash.Type.Atom"
+        }
+      ],
+      "module": "PawChart.Crm.Pipeline",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/pipelines",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/pipelines/:id",
+          "required_args": []
+        }
+      ],
+      "type": "pipeline"
+    }
+  ],
+  "version": "v1"
+}

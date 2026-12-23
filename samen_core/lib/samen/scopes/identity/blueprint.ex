@@ -44,16 +44,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
   # NEVER storage names (`ido_name`, `pii_usr_dob`): AshJsonApi serializes by Ash
   # attribute name, and the abbrev storage column exists only in the postgres layer.
   @doc false
-  def api_enabled!(false), do: false
+  def api_enabled!(flag, scope \\ "Samen.Scopes.Identity")
 
-  def api_enabled!(true) do
+  def api_enabled!(false, _scope), do: false
+
+  def api_enabled!(true, scope) do
     if Code.ensure_loaded?(AshJsonApi.Resource) do
       true
     else
       raise """
-      Samen.Scopes.Identity was mounted with `json_api: true` but AshJsonApi is not \
+      #{scope} was mounted with `json_api: true` but AshJsonApi is not \
       compiled. The public /api/v1 surface is opt-in; add `{:ash_json_api, "~> 1.7"}` \
-      to the host's deps (plan OD-6). Refusing to mount an Identity scope whose public \
+      to the host's deps (plan OD-6). Refusing to mount a scope whose public \
       API silently disappears.
       """
     end

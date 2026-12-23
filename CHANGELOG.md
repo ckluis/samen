@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the CRM scope can publish a read-only JSON:API, and PawChart does
+
+`Samen.Scopes.Crm` takes `json_api: true`, as the Identity, Billing, Support and Marketing scopes do. Company, person, pipeline, opportunity and attachment then get a `get` and an `index` route over a bounded, keyset-paginated read with a field allowlist. No write is routed. `notes`, the `custom` bag, an attachment's `storage_key` and a deal's `value` are not on the allowlist. A person's name, emails and phones follow the reading key's plane.
+
+PawChart mounts `/api/v1` and `/api/help` over it (`PawChartWeb.Api.Endpoint`), with a key plug of the same shape as the demo's, a contract snapshot (`pawchart/api_contract.v1.json`) and the parity test between help, requests and generated MCP tools.
+
+No upgrade step: without the option nothing changes. A host that adds `ash_json_api` for it recompiles `samen_core` once (`mix deps.compile samen_core --force`), because the kernel compiles its JSON:API parts only where that dependency is present.
+
 ### Changed: activity counts for the person's own organisation, and a customer's contact is not a console operator
 
 - The product event `session.signed_in` is recorded at a sign-in (password, second factor, OIDC) of a person with one organisation, and at a switch to an organisation the person belongs to (`Samen.Web.SignedInEvent`). An operator who acts in a customer's account does not count as that customer's activity.

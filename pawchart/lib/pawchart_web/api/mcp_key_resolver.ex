@@ -71,25 +71,9 @@ defmodule PawChartWeb.Api.McpKeyResolver do
 
   def resolve_scope(_), do: :error
 
-  # This IS the auth step — the key row lookup cannot itself require an actor. A forged/unknown
-  # token digests to a value that matches NO row → :error. A revoked key (revoked_at set) is
-  # rejected. The `token_digest == ^digest` equality is the enforcing filter for forged-rejection.
-  defp lookup(digest) do
-    Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, digest)
-    |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :token_digest, :expires_at])
-    # authz-scope: MCP API-key AUTH-STEP lookup keyed on the unique token digest — no actor/org
-    # exists until this row resolves (revoked/expired filtered out; unmatched digest => :error, fail closed)
-    |> Ash.read_one(authorize?: false)
-    |> case do
-      {:ok, nil} -> :error
-      {:ok, row} -> {:ok, row}
-      # A lookup that FAILED is an outage, not "an invalid key": report it once by name and exception module and hand
-      # the plug `{:error, :unavailable}` (503, fail closed).
-      {:error, error} ->
-        Samen.Web.Reads.Guard.report(:pawchart_mcp_key_lookup, nil, error)
-        {:error, :unavailable}
-    end
-  end
+  # The one key lookup of this app: a live key by its digest, `:error` when there is none, `{:error, :unavailable}`
+  # when the read failed.
+  defp lookup(digest), do: PawChartWeb.Api.KeyAuthPlug.find_key(digest, :pawchart_mcp_key_lookup)
 
   # The key's minting membership as it is NOW (role + status): the acting role is capped by it and a
   # removed/suspended minter refuses the key (`Samen.Scope.ApiKey.effective_role/2`).

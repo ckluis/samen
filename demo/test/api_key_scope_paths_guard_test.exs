@@ -62,7 +62,7 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
     for path <- [
           "demo/lib/demo_web/api/key_auth_plug.ex",
           "driftwood/lib/driftwood_web/api/key_auth_plug.ex",
-          "pawchart/lib/pawchart_web/api/mcp_key_resolver.ex",
+          "pawchart/lib/pawchart_web/api/key_auth_plug.ex",
           "samen_core/priv/templates/api_key_auth_plug_ex.eex"
         ] do
       assert path in sites, "the key-path scan no longer reaches #{path}"
