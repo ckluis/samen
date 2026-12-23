@@ -54,6 +54,7 @@ defmodule Samen.Automation.SavedCheck do
           workflow_module
           |> Ash.Query.select([:id, :org_id, :actions, :resource_key])
           |> Ash.Query.sort(:id)
+          # authz-scope: an operator check over every organisation; it returns ids and reasons and writes nothing
           |> Ash.read!(authorize?: false)
 
         {:ok, %{checked: length(workflows), refused: Enum.flat_map(workflows, &report/1)}}

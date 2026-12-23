@@ -126,7 +126,7 @@ defmodule Samen.Automation.RunWorker do
   defp start_or_leave(wf, definition, args, %{state: :queued} = run_row, _job), do: execute(wf, definition, args, run_row)
 
   defp start_or_leave(wf, _definition, _args, %{state: :running} = run_row, %Oban.Job{attempt: attempt}) when attempt > 1 do
-    Samen.Observability.Failure.report(:run_worker_interrupted, wf.org_id, :stopped_part_way)
+    Samen.Observability.Failure.report_write(:run_worker_interrupted, wf.org_id, :stopped_part_way)
     RunRecord.fail!(run_row, [], :internal_error)
     :left
   end
