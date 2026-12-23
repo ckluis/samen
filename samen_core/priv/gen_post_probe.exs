@@ -372,6 +372,92 @@ try do
 
   IO.puts("gen.agent: #{module}.Crm.HelperAgent + the AI plane (domain, repo keys, approval kind, migration) installed.")
 
+  # --- 3e. stated fields: a resource with one field of every type, then fields added later --------
+  # Everything written here goes through the app's own ci.sh below: the verifiers, and the generated tests that create, read,
+  # list, show and edit an entry with every field.
+  run! = fn args, what ->
+    {out, code} = mix.(app_dir, args)
+
+    if code != 0 do
+      IO.puts(out)
+      halt.(1, "FAIL: #{what}")
+    end
+
+    out
+  end
+
+  refused! = fn args, expected, what ->
+    {out, code} = mix.(app_dir, args)
+
+    if code == 0 or not String.contains?(out, expected) do
+      IO.puts(out)
+      halt.(1, "FAIL: #{what} (exit #{code}; expected #{inspect(expected)})")
+    end
+  end
+
+  app_sql! = fn sql ->
+    script = "{:ok, r, _} = Ecto.Migrator.with_repo(#{module}.Repo, & &1.query!(#{inspect(sql)})); IO.puts(\"ROWS \" <> inspect(r.rows))"
+    run!.(["run", "-e", script], "could not run #{inspect(sql)} on the app's database.")
+  end
+
+  app_files = fn -> for f <- Path.wildcard(Path.join(app_dir, "{lib,priv,test}/**/*.{ex,exs}")), into: %{}, do: {f, File.read!(f)} end
+
+  client_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("qca", Map.keys(Samen.AbbrevRegistry.load()))
+  bill_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("qcb", [client_abbrev | Map.keys(Samen.AbbrevRegistry.load())])
+
+  run!.(
+    ~w(samen.gen.resource Client name:string:required --scope Crm --live --abbrev) ++ [client_abbrev, "--description", "A company that is sent bills."],
+    "`mix samen.gen.resource Client name:string:required` did not succeed."
+  )
+
+  run!.(
+    ~w(samen.gen.resource Bill number:string:required note:text site:url contact_email:email:vault contact_phone:phone:vault
+       birth_date:date:vault tax_number:integer:vault pieces:integer:default=3 rate:decimal discount:percent grade:score
+       effort:duration amount:money:required settled:boolean:default=false status:enum:draft,sent,paid:default=draft
+       urgency:priority due_on:date sent_at:datetime client:ref:Client:required --scope Crm --live --abbrev) ++
+      [bill_abbrev, "--description", "A bill that is sent to a client.", "--describe", "due_on=Day the client must have paid."],
+    "`mix samen.gen.resource Bill` with a field of every type did not succeed."
+  )
+
+  # A required field without a default. The table is empty, so the command writes it; an entry that arrives before the
+  # migration runs stops the migration, with the reason.
+  run!.(["ecto.create", "--quiet"], "could not create the app's database.")
+  run!.(["ecto.migrate", "--quiet"], "the app did not migrate with the two resources.")
+  run!.(~w(samen.gen.field Client since:date:required), "a required field on an empty table was refused.")
+
+  add_client = "INSERT INTO #{client_abbrev}_client (#{client_abbrev}_org_id, #{client_abbrev}_name, #{client_abbrev}_inserted_at, #{client_abbrev}_updated_at) VALUES (gen_random_uuid(), 'First', now(), now())"
+  app_sql!.(add_client)
+  refused!.(["ecto.migrate"], "has entries, and they would have no since", "the migration of a required field ran on a table with entries.")
+  app_sql!.("DELETE FROM #{client_abbrev}_client")
+  run!.(["ecto.migrate", "--quiet"], "the migration of a required field did not run on an empty table.")
+
+  # The table has an entry: a required field needs a default, and the refusal writes nothing.
+  app_sql!.(String.replace(add_client, ["_name,", "'First',"], &if(&1 == "_name,", do: "_name, #{client_abbrev}_since,", else: "'First', now(),")))
+  files_before = app_files.()
+  refused!.(~w(samen.gen.field Client region:string:required), "has entries, and they would have no region", "a required field was added to a table with entries.")
+  if app_files.() != files_before, do: halt.(1, "FAIL: a refused gen.field changed files.")
+  run!.(~w(samen.gen.field Client region:string:required:default=north), "a required field with a default was refused.")
+  run!.(["ecto.migrate", "--quiet"], "the migration of a required field with a default did not run.")
+
+  unless app_sql!.("SELECT #{client_abbrev}_region FROM #{client_abbrev}_client") =~ ~s(ROWS [["north"]]) do
+    halt.(1, "FAIL: an entry that was there did not get the default of the new field.")
+  end
+
+  # Personal data in clear is refused by name; then fields for a resource with stated fields and for the plain scaffold.
+  refused!.(~w(samen.gen.field Bill reviewer_email:string), "reviewer_email:string:vault", "a clear e-mail field was accepted.")
+
+  for args <- [~w(Bill paid_on:date), ~w(Bill reviewer_email:email:vault), ~w(Bill payer:ref:Client), ~w(Widget renewed_on:date), ~w(Widget owner_email:email:vault), ~w(Widget client:ref:Client)] do
+    run!.(["samen.gen.field" | args], "`mix samen.gen.field #{Enum.join(args, " ")}` did not succeed.")
+  end
+
+  field_tests =
+    for name <- ~w(client_fields client_since_field client_region_field bill_fields bill_paid_on_field bill_reviewer_email_field
+                   bill_payer_field widget_renewed_on_field widget_owner_email_field widget_client_field),
+        do: "test/crm_#{name}_test.exs"
+
+  IO.puts("fields: gen.resource wrote Crm.Client and Crm.Bill (a field of every type); gen.field added eight fields, two of them")
+  IO.puts("        required, and refused a required one on a table with entries and an e-mail address in clear.")
+
   # --- 4. re-dump the drift baseline (includes the new table), then run FULL ci.sh -----
   # compile first so catalog.dump sees the new resource; then re-baseline schema.dict.json
   # (the human's "commit the baseline" step), then the app's own ci.sh migrates + gates.
@@ -405,7 +491,7 @@ try do
   # skipped). ci.sh runs `mix test`; confirm the modules were loaded by re-running JUST
   # them and asserting 0 failures.
   {t_out, t_code} =
-    mix.(app_dir, ["test" | four_files ++ [live_smoke_file]])
+    mix.(app_dir, ["test" | four_files ++ [live_smoke_file] ++ field_tests])
 
   if t_code != 0 do
     IO.puts(t_out)
@@ -415,6 +501,24 @@ try do
   IO.puts("D7a: full ci.sh GREEN + the four G26 files pass (policy matrix, RBAC admin-gate,")
   IO.puts("     vault routing, catalog-parity) + the --live index/show/form mount-smoke —")
   IO.puts("     correct-by-construction, ZERO hand-edits.")
+
+  # An entry that a bill points at stays, and the refusal is an answer, not a crash.
+  referenced = """
+  {:ok, _} = #{module}.Repo.start_link()
+  org_id = Ash.UUID.generate()
+  bill = Samen.Factory.create!(#{module}.Crm.Bill, Samen.Factory.attrs(#{module}.Crm.Bill, org_id), authorize?: false)
+  client = Ash.get!(#{module}.Crm.Client, bill.client_id, authorize?: false)
+  {:error, %Ash.Error.Invalid{}} = Ash.destroy(client, authorize?: false)
+  :ok = Ash.destroy(bill, authorize?: false)
+  :ok = Ash.destroy(client, authorize?: false)
+  IO.puts("REFERENCED: kept while a bill pointed at it, deleted after")
+  """
+
+  unless run!.(["run", "-e", referenced], "deleting an entry that another points at did not answer with an error.") =~ "REFERENCED: kept" do
+    halt.(1, "FAIL: the reference check did not finish.")
+  end
+
+  IO.puts("fields: the generated field tests pass on a focused run; an entry that a bill points at cannot be deleted.")
 
   # --- 4a-authn. W4-H2: the emitted authn-coverage guard is FAILING-UNTIL-WIRED ----------
   # ci.sh above already ran the guard GREEN (billing + notifications tenant mounts carry the

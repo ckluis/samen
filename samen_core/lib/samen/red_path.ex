@@ -609,6 +609,108 @@ defmodule Samen.RedPath do
   end
 
   # ===========================================================================
+  # 5. The fields a person stated — stored, read back, required, masked.
+  # ===========================================================================
+
+  @doc """
+  The proofs for fields made with `mix samen.gen.resource` or `mix samen.gen.field`. Options: `:resource`, `:org`,
+  `:values` (a map of field to the text a form would send), `:refs` (a list of `{attribute, resource pointed at}`),
+  `:required` (the fields a new record must have), `:vault` (those of `:values` that the vault holds).
+
+    * every value given to the create action comes back from a read of the owning organisation, as its type;
+    * a record without a required field is refused by the name of that field (the first test is the positive control);
+    * a vault field is a token at rest, masked for an operator without a grant and clear for the tenant.
+  """
+  defmacro field_round_trip(opts) do
+    resource = Keyword.fetch!(opts, :resource)
+    org = Keyword.fetch!(opts, :org)
+    values = Keyword.fetch!(opts, :values)
+    refs = Keyword.get(opts, :refs, [])
+    required = Keyword.get(opts, :required, [])
+    vault = Keyword.get(opts, :vault, [])
+    label = label(resource, __CALLER__)
+
+    [
+      quote do
+        test "#{unquote(label)}: each field is stored and read back as its type" do
+          org = Samen.RedPath.create_org!(unquote(org), "fields", nil)
+          attrs = Samen.RedPath.field_attrs(unquote(resource), org.id, unquote(values), unquote(refs))
+          record = Samen.Factory.create!(unquote(resource), attrs, authorize?: false)
+          Samen.RedPath.assert_fields_read_back!(unquote(resource), record.id, org.id, Map.delete(attrs, :org_id))
+        end
+      end,
+      if required != [] do
+        quote do
+          test "#{unquote(label)}: a record without a required field is refused by its name" do
+            org = Samen.RedPath.create_org!(unquote(org), "required", nil)
+            attrs = Samen.RedPath.field_attrs(unquote(resource), org.id, unquote(values), unquote(refs))
+
+            for field <- unquote(required) do
+              result = unquote(resource) |> Ash.Changeset.for_create(:create, Map.put(attrs, field, nil)) |> Ash.create(authorize?: false)
+              assert {:error, %Ash.Error.Invalid{} = error} = result, "a record without #{field} was accepted"
+              assert Exception.message(error) =~ to_string(field)
+            end
+          end
+        end
+      end,
+      if vault != [] do
+        quote do
+          test "#{unquote(label)}: a vault field is a token at rest, masked for an operator and clear for the tenant" do
+            org = Samen.RedPath.create_org!(unquote(org), "vault-fields", nil)
+            attrs = Samen.RedPath.field_attrs(unquote(resource), org.id, unquote(values), unquote(refs))
+            record = Samen.Factory.create!(unquote(resource), attrs, authorize?: false)
+            plaintexts = Enum.map(unquote(vault), &Map.fetch!(attrs, &1))
+
+            Samen.RedPath.assert_vault_routed!(@samen_red_path_repo, unquote(resource), record.id, unquote(vault), plaintexts)
+            Samen.RedPath.assert_fields_per_plane!(@samen_red_path_repo, unquote(resource), record.id, Map.take(attrs, unquote(vault)))
+          end
+        end
+      end
+    ]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  @doc "Attrs of a new record that hold every value of `values`, and a record of the same organisation for each of `refs`."
+  def field_attrs(resource, org_id, values, refs) do
+    targets = Map.new(refs, fn {name, target} -> {name, Samen.Factory.create!(target, Samen.Factory.attrs(target, org_id), authorize?: false).id} end)
+    Samen.Factory.attrs(resource, org_id, Map.merge(values, targets))
+  end
+
+  @doc "Read the record as its organisation's admin and compare every field of `given` with what the type makes of it."
+  def assert_fields_read_back!(resource, id, org_id, given) do
+    actor = %{id: Ash.UUID.generate(), org_id: org_id, role: :admin, plane: :tenant}
+    [read] = resource |> Ash.Query.ensure_selected(Map.keys(given)) |> Ash.read!(actor: actor) |> Enum.filter(&(&1.id == id))
+    vaulted = resource |> Samen.Pii.Info.fields() |> Enum.map(& &1.name)
+
+    for {name, text} <- given do
+      attribute = Ash.Resource.Info.attribute(resource, name)
+      value = Map.fetch!(read, name)
+
+      # The vault returns text.
+      {:ok, expected} = if name in vaulted, do: {:ok, text}, else: Ash.Type.cast_input(attribute.type, text, attribute.constraints)
+      assert same?(value, expected), "#{inspect(name)} was given #{inspect(text)} and reads #{inspect(value)}"
+    end
+  end
+
+  defp same?(%Decimal{} = a, %Decimal{} = b), do: Decimal.equal?(a, b)
+  defp same?(%Money{} = a, %Money{} = b), do: Money.equal?(a, b)
+  defp same?(a, b), do: a == b
+
+  @doc "Resolve one stored record on both planes: `••••` for an operator without a grant, the plaintext for the tenant."
+  def assert_fields_per_plane!(repo, resource, id, plaintexts) do
+    names = Map.keys(plaintexts)
+    # No plane at all: the values are masked, still to be resolved.
+    [record] = resource |> Ash.Query.ensure_selected(names) |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == id))
+    operator = Samen.MaskingCase.resolve_on_plane(record, resource, :operator, repo: repo)
+    tenant = Samen.MaskingCase.resolve_on_plane(record, resource, :tenant, repo: repo)
+
+    for {name, plaintext} <- plaintexts do
+      Samen.MaskingCase.assert_plane_masked!(Map.fetch!(operator, name), plaintext)
+      Samen.MaskingCase.assert_plane_clear!(Map.fetch!(tenant, name), plaintext)
+    end
+  end
+
+  # ===========================================================================
   # Runtime helpers (called from the generated test bodies).
   # ===========================================================================
 
