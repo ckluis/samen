@@ -19,6 +19,7 @@ defmodule Samen.Web.SecurityPageRecordsTest do
   alias Samen.Web.Settings.{RevealTrail, SecurityLive}
   alias Samen.WebTest.OperatorRecordsHarness, as: O
   alias Samen.WebTest.{Repo, SpineAccounts}
+  alias Samen.WebTest.Records.{Item, Loose}
   alias Samen.WebTest.RoleHarness, as: H
 
   @endpoint Samen.WebTest.SecurityEndpoint
@@ -62,6 +63,9 @@ defmodule Samen.Web.SecurityPageRecordsTest do
   defp security(ctx, login \\ nil), do: served(login || ctx.login, "/protected-settings/security?org=#{ctx.org_id}")
   defp queue(ctx), do: served(ctx.login, "/protected-settings/reveal-approvals?org=#{ctx.org_id}")
   defp focus(ctx, id), do: served(ctx.login, "/records?" <> URI.encode_query(%{"org" => ctx.org_id, "focus" => id}))
+
+  defp mount(resource), do: Samen.Web.Mount.new(:records, Samen.WebTest.Records, Repo, labels: %{records_resource: resource})
+  defp scope(ctx, resource), do: Samen.Web.TenantActor.system_scope(mount(resource), ctx.org_id)
 
   # The cells of the ledger row with that label, as text.
   defp row!(html, label) do
@@ -231,17 +235,49 @@ defmodule Samen.Web.SecurityPageRecordsTest do
   end
 
   test "on the operator plane the linked record resolves masked: no plaintext, no vault token", ctx do
-    mount = Samen.Web.Mount.new(:records, Samen.WebTest.Records, Repo, labels: %{records_resource: Samen.WebTest.Records.Item})
-    plane = Samen.Web.Plane.operator("op-1", ctx.org_id, nil)
-    assert {:ok, %{record: masked}} = Records.one(%{mount | plane: plane}, Samen.Web.Plane.scope(plane, ctx.org_id), ctx.record.id)
-    assert_plane_masked!(masked.secret, @secret)
     cells = fn record -> Enum.map_join(Records.columns(record.__struct__), " ", &Records.cell(Map.get(record, &1.name))) end
-    assert_masked_dom!(cells.(masked), [@secret])
 
-    # control: the same read on the tenant plane is clear, and the mask assertion notices it
-    assert {:ok, %{record: clear}} = Records.one(mount, Samen.Web.TenantActor.system_scope(mount, ctx.org_id), ctx.record.id)
-    assert_plane_clear!(clear.secret, @secret)
-    assert_leak_detected!(cells.(clear), @secret)
+    # `Loose` carries no resolution preparation: only the read itself resolves its vault field
+    for {resource, record} <- [{Item, ctx.record}, {Loose, O.seed!(ctx.org_id, %{name: "loose-own", secret: @secret}, Loose)}] do
+      plane = Samen.Web.Plane.operator("op-1", ctx.org_id, nil)
+      assert {:ok, %{record: masked, archived?: false}} = Records.one(%{mount(resource) | plane: plane}, Samen.Web.Plane.scope(plane, ctx.org_id), record.id)
+      assert_plane_masked!(masked.secret, @secret)
+      assert_masked_dom!(cells.(masked), [@secret])
+
+      # control: the same read on the tenant plane is clear, and the mask assertion notices it
+      assert {:ok, %{record: clear}} = Records.one(mount(resource), scope(ctx, resource), record.id)
+      assert_plane_clear!(clear.secret, @secret)
+      assert_leak_detected!(cells.(clear), @secret)
+    end
+  end
+
+  test "only the organisation's own records are present, live or archived, whatever the resource's policy lets through", ctx do
+    own = O.seed!(ctx.org_id, %{name: "loose-own"}, Loose)
+    archived = O.seed!(ctx.org_id, %{name: "loose-archived"}, Loose)
+    {:ok, _} = Samen.Archival.archive(archived, authorize?: false)
+    foreign = O.seed!(ctx.stranger.org.id, %{name: "loose-foreign"}, Loose)
+
+    ids = [own.id, archived.id, foreign.id, Ash.UUID.generate(), "nonsense", nil]
+    assert Enum.sort(Records.present(mount(Loose), scope(ctx, Loose), ids)) == Enum.sort([own.id, archived.id])
+    assert Records.present(mount(Loose), scope(ctx, Loose), [String.upcase(own.id)]) == [String.upcase(own.id)], "an id comes back as it was given"
+    assert Records.present(mount(Loose), scope(ctx, Loose), []) == []
+    assert Records.present(mount(nil), scope(ctx, Loose), [own.id]) == []
+    assert {:error, :not_found} = Records.one(mount(Loose), scope(ctx, Loose), foreign.id)
+    assert {:ok, %{archived?: true}} = Records.one(mount(Loose), scope(ctx, Loose), archived.id)
+
+    inject_read_faults([:records_present, :records_one])
+
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert Records.present(mount(Loose), scope(ctx, Loose), [own.id]) == []
+      assert {:error, :unavailable} = Records.one(mount(Loose), scope(ctx, Loose), own.id)
+      assert ctx |> focus(ctx.record.id) |> focused() =~ "try again"
+    end)
+  end
+
+  test "an event about another organisation's request does not name that organisation's operator", ctx do
+    theirs = request!(ctx.stranger.org.id, ctx.foreign.id)
+    {:ok, _} = Grants.write_audit(Repo, %{event: "denied", subject_id: ctx.foreign.id, actor_id: "someone", request_id: theirs.id, org_id: ctx.org_id, detail: "x"})
+    assert row!(security(ctx), "Reveal denied")["reveal-operator"] == "not recorded"
   end
 
   test "an open page follows the record: archived from the list it reads as archived, and a lost actor leaves nothing", ctx do
