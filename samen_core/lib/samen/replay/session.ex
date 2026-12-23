@@ -15,9 +15,11 @@ defmodule Samen.Replay.Session do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "rps"
 
+  require Samen.Repo
+
   postgres do
     table("replay_session")
-    repo(Application.compile_env(:samen_core, :samen_replay_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_replay_repo))
   end
 
   attributes do

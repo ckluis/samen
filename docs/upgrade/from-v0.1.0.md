@@ -2032,6 +2032,34 @@ Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib confi
 Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
 (CHANGELOG: "Added: the first generated agent sets up what it runs on")
 
+### D30. One key for the app's repo
+
+**When this applies.** Every app may do this; none has to. The repo keys an app already sets stay valid, and each wins for its own
+part, so an app that changes nothing compiles and runs as before.
+
+1. Add one line to `config/config.exs`, never to `config/runtime.exs` (the framework's resources name their repo while `samen_core`
+   compiles):
+
+   ```elixir
+   config :samen_core, :repo, <App>.Repo
+   ```
+
+2. You may then delete the keys that name the same repo: `:reveal_grant_repo`, `:non_pii_repo`, `:verify_repo`, `:tnt_record_repo`,
+   `:impersonation_repo`, `:audit_chain_repo`, `:operator_suspension_repo`, `:query_budget_ledger_repo`, `:aud_event_repo`,
+   `:webhook_repo`, `:marketing_repo`, `:support_sla_breach_repo`, `:break_glass_anchor_repo`, `:samen_ai_prompt_repo`,
+   `:samen_ai_agent_turn_repo`, `:samen_ai_agent_kill_repo` and
+   `:samen_ai_agent_fold_source_repo`. Look in every file under `config/`. Keep a key that names another repo.
+3. Keep `:vault_repo`: the key store's binding check reads it. Keep `:samen_replay_repo`, `:samen_ai_model_call_repo`,
+   `:samen_ai_support_reply_draft_repo` and `:samen_ai_agent_run_repo` if you set them: they also say that the app has installed that part, and `:repo` does not.
+4. Run `mix deps.compile samen_core --force`, once per environment you build.
+
+A build that knows no repo at all stops and prints the line of sub-step 1. That is the case for a package or a new app that
+depends on `samen_core` and sets none of these keys.
+
+Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
+
+**Check.** `mix samen.doctor` shows the plane `repo` as `ready` with your repo. A key that names another repo is listed in that row.
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2330,6 +2358,8 @@ D24 (the generated MCP tools) comes from the build, not from the upgrade test: `
 D27 (what an agent runs on) comes from the build, not from the upgrade test: the `samen_core` tests of the verifier and the generator, the `driftwood` test that compares `Samen.AI.Migration` with a host's separate migrations, and the post-app generator probe, which adds an agent to a freshly generated app and runs it. The step was not run against an upgraded app.
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
+
+D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

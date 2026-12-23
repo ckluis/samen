@@ -71,12 +71,7 @@ defmodule Samen.Reveal.Grants do
   @doc "The Ecto repo backing the grant model. Configure via `:reveal_grant_repo`."
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :reveal_grant_repo) ||
-      raise """
-      Samen.Reveal.Grants needs a repo. Configure it:
-
-          config :samen_core, :reveal_grant_repo, MyApp.Repo
-      """
+    Samen.Repo.configured!([:reveal_grant_repo], "Samen.Reveal.Grants")
   end
 
   @doc """

@@ -1,0 +1,19 @@
+# SABOTAGE: The preflight says ready although a part uses another repo
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: names a key that points at another repo than the one repo key
+diff --git a/samen_core/lib/samen/repo.ex b/samen_core/lib/samen/repo.ex
+index 34534bbb..351263a8 100644
+--- a/samen_core/lib/samen/repo.ex
++++ b/samen_core/lib/samen/repo.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Repo do
+   def differing do
+     case Application.get_env(:samen_core, :repo) do
+       nil -> []
+-      repo -> for key <- @part_keys, other = Application.get_env(:samen_core, key), other != repo, do: {key, other}
++      repo -> for key <- @part_keys, other = Application.get_env(:samen_core, key), other == nil, do: {key, other}
+     end
+   end
+ 

@@ -28,6 +28,7 @@ config :ash, disable_async?: true
 config :<%= otp_app %>, <%= module %>.Repo, migration_primary_key: [name: :id, type: :binary_id]
 
 # Reveal-grant + non_pii + verify + vault + tnt_record repos: wire this app's repo.
+config :samen_core, :repo, <%= module %>.Repo
 config :samen_core, :reveal_grant, Samen.Reveal.Grants
 config :samen_core, :reveal_grant_repo, <%= module %>.Repo
 config :samen_core, :non_pii_repo, <%= module %>.Repo
