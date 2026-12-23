@@ -274,7 +274,9 @@ defmodule Samen.Kms.AfterRestore do
   end
 
   defp erase_all(repo, source, plan, opts) do
-    erase = Keyword.merge([repo: repo, actor_id: "server_command", acknowledge_lost_reference: true], Keyword.get(opts, :erasure, []))
+    erase =
+      [repo: repo, actor_id: "server_command", acknowledge_lost_reference: true, file_specs: file_specs(Keyword.get(opts, :derive, []))]
+      |> Keyword.merge(Keyword.get(opts, :erasure, []))
 
     results =
       for id <- plan.subjects do
@@ -306,6 +308,15 @@ defmodule Samen.Kms.AfterRestore do
        files_left: for({id, report} <- reports, files_left?(report), do: id),
        summaries_unreachable?: Enum.any?(reports, fn {_id, r} -> r.tiers["derived_summaries"]["invalidation"] == "unavailable" end) and summaries?(repo)
      }}
+  end
+
+  # Which stored files belong to a subject: what the app configures, and what an application's start derives from its resources
+  # (`Samen.Erasure.install_default_specs/1`), because a server command does not start the application. The app's own entry
+  # wins: it can carry a retention hold and the storage. The other erasure arms derive theirs themselves or read the config.
+  @doc false
+  def file_specs(derive) do
+    configured = Application.get_env(:samen_core, :file_erasure_specs, [])
+    Enum.uniq_by(configured ++ Erasure.default_specs(derive).file_erasure_specs, &{&1.file_module, &1.subject_field})
   end
 
   # An erasure that raises (its transaction is rolled back) is one more refusal: the people before it are erased and must be in
@@ -354,10 +365,6 @@ defmodule Samen.Kms.AfterRestore do
   def command(:after_restore, argv, io, opts) do
     with {parsed, [], []} <- OptionParser.parse(argv, strict: @switches),
          {:ok, source} <- source_of(parsed) do
-      # the arms an application's start derives from its resources (`Samen.Erasure.install_default_specs/1`); a server command
-      # does not start the application
-      if Keyword.get(opts, :install_specs, true), do: Erasure.install_default_specs()
-
       opts = Keyword.merge(opts, extra_args: source_args(source), on_plan: &print_plan(&1, source, io))
       consent? = Keyword.has_key?(parsed, :count) and Keyword.has_key?(parsed, :set)
       unless consent?, do: io.err.("usage: kms.after_restore #{usage_source(source)} --count N --set DIGEST")

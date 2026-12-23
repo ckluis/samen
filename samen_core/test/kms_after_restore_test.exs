@@ -64,7 +64,7 @@ defmodule Samen.KmsAfterRestoreTest do
     dir = Path.join(@base_dir, "keys#{n}")
     File.mkdir_p!(dir)
 
-    saved = Map.new([:kms_key_dir, :kms_adapter, :blind_index_erasure_specs], &{&1, Application.get_env(:samen_core, &1)})
+    saved = Map.new([:kms_key_dir, :kms_adapter, :blind_index_erasure_specs, :file_erasure_specs], &{&1, Application.get_env(:samen_core, &1)})
     Application.put_env(:samen_core, :kms_key_dir, dir)
     Application.put_env(:samen_core, :kms_adapter, FileBacked)
     # the scratch databases have one table with a blind index, `crd_test`
@@ -176,7 +176,7 @@ defmodule Samen.KmsAfterRestoreTest do
 
   defp run(task, argv, opts \\ []) do
     {io, text} = io()
-    code = Reconcile.command(task, argv, io, Keyword.merge([repo: RestoredRepo, app: "acme", install_specs: false], opts))
+    code = Reconcile.command(task, argv, io, Keyword.merge([repo: RestoredRepo, app: "acme", derive: [resources: []]], opts))
     {code, text.()}
   end
 
@@ -284,6 +284,8 @@ defmodule Samen.KmsAfterRestoreTest do
       for argv <- [["--count", "1", "--set", Reconcile.digest(set)], ["--count", "2", "--set", Reconcile.digest([alice])], ["--count", "2"], ["--set", Reconcile.digest(set)]] do
         assert {1, text} = run(:after_restore, ["--from-database" | argv])
         assert text =~ "nothing was changed"
+        # an argument that is missing is said, a wrong one is not a question of usage
+        assert text =~ "usage: " == length(argv) < 4
         assert holds(RestoredRepo, alice).report == nil
       end
 
@@ -333,6 +335,10 @@ defmodule Samen.KmsAfterRestoreTest do
       end)
 
       assert holds(RestoredRepo, alice).report == nil
+
+      # the line it prints carries the reason, quoted for the shell
+      assert {1, text} = run(:after_restore, ["--no-other-source", "--reason", "it is gone"])
+      assert text =~ "--count 1 --set #{Reconcile.digest([alice])} --no-other-source --reason 'it is gone'"
 
       assert {0, text} = run(:after_restore, ["--no-other-source", "--reason", "the provider  deleted it"] ++ consent([alice]))
       assert text =~ "the erasure of a person with no vaulted data is not in the key store and is not found"
@@ -419,6 +425,44 @@ defmodule Samen.KmsAfterRestoreTest do
       capture_log(fn -> send(self(), run(:after_restore, ["--from-database" | consent(Enum.sort([alice, paul]))], erasure: arm)) end)
       assert_received {1, text}
       assert text =~ "the stored files of 1 subject(s) could not be removed; see their erasure report and the log, and remove them by hand:\n  #{alice}"
+      assert holds(RestoredRepo, alice).report == "shredded"
+    end
+
+    test "the stored files the app configures and those its resources declare are both cleared, the app's own entry first", ctx do
+      %{alice: alice} = world(ctx)
+      alias SamenCore.Support.CrmScopeFixture.Attachment
+      test = self()
+      # an entry of the app's own: its hold must be asked
+      held = %{file_module: StoredFile, subject_field: :person_id, hold?: fn row -> is_tuple(send(test, {:hold_asked, row.person_id})) end}
+      [derived] = Erasure.default_specs(resources: [Attachment]).file_erasure_specs
+      also_derived = Map.put(derived, :hold?, fn _row -> true end)
+      StoredFile |> Ash.Changeset.for_create(:create, %{person_id: alice}) |> Ash.create!(authorize?: false)
+      Application.put_env(:samen_core, :file_erasure_specs, [held])
+
+      # control: what the resource declares is added to what the app configures
+      assert Enum.map(AfterRestore.file_specs(resources: [Attachment]), & &1.file_module) == [StoredFile, Attachment]
+      Application.put_env(:samen_core, :file_erasure_specs, [held, also_derived])
+      assert AfterRestore.file_specs(resources: [Attachment]) == [held, also_derived]
+
+      capture_log(fn ->
+        argv = ["--no-other-source", "--reason", "gone" | consent([alice])]
+        send(test, run(:after_restore, argv, derive: [resources: [Attachment]]))
+      end)
+
+      assert_received {0, _text}
+      assert_received {:hold_asked, ^alice}
+      report = Erasure.latest_report(alice, repo: RestoredRepo).tiers["file_blobs"]
+      assert [%{"file_resource" => own, "holds_skipped" => 1} | derived] = report
+      assert own == inspect(StoredFile)
+      assert Enum.map(derived, & &1["file_resource"]) == [inspect(Attachment)]
+      # the configuration of the app is as it was
+      assert Application.get_env(:samen_core, :file_erasure_specs) == [held, also_derived]
+    end
+
+    test "an erasure this database started and did not finish is applied", ctx do
+      %{alice: alice} = world(ctx)
+      RestoredRepo.insert!(%Samen.Erasure.Report{subject_id: alice, outcome: "pending", tiers: %{}, recorded_at: DateTime.utc_now()})
+      assert {0, _} = run(:after_restore, ["--no-other-source", "--reason", "gone" | consent([alice])])
       assert holds(RestoredRepo, alice).report == "shredded"
     end
 
