@@ -140,8 +140,8 @@ defmodule Samen.AI.SupportOperator do
     end
   end
 
-  # Org-scoped read of the inbound item (the MCP `read_record` mechanism): the hard `org_id`
-  # filter makes org A's item structurally non-existent for org B. Vault-routed fields are
+  # Org-scoped read of the inbound item through the hard `org_id`
+  # filter, which makes org A's item structurally non-existent for org B. Vault-routed fields are
   # select-default-false, so they are explicitly selected to read back as `%Samen.Masked{}`
   # (which the chokepoint then masks to `••••`) rather than `%Ash.NotLoaded{}` (which would
   # refuse fail-closed at the egress scrub).

@@ -5,7 +5,7 @@
 # TEST_FILES: test/api_help_endpoint_test.exs
 # MUST_FAIL: RED: no key is answered 401 with WWW-Authenticate
 diff --git a/demo/lib/demo_web/router.ex b/demo/lib/demo_web/router.ex
-index 93e3c3e5..b38c1902 100644
+index c07aabe..c6c2edc 100644
 --- a/demo/lib/demo_web/router.ex
 +++ b/demo/lib/demo_web/router.ex
 @@ -17,7 +17,7 @@ defmodule DemoWeb.Router do
@@ -15,5 +15,5 @@ index 93e3c3e5..b38c1902 100644
 -  forward("/api/help", to: Samen.Api.Help.Endpoint, router: DemoWeb.Api.Router, key_auth: DemoWeb.Api.KeyAuthPlug)
 +
  
-   match _ do
-     send_resp(conn, 404, "not found")
+   # The MCP server: the same routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+   forward("/mcp", to: Samen.AI.Mcp.Endpoint, router: DemoWeb.Api.Router, key_auth: DemoWeb.Api.KeyAuthPlug)

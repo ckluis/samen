@@ -11,6 +11,30 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the MCP server serves the read routes of the JSON:API as tools
+
+`Samen.AI.Mcp` generates its tools from the host's JSON:API (ADR-043 §9.1): `<type>_index`, `<type>_get` and one tool per related route. A host mounts it with the router and the key plug its API already has:
+
+    samen_mcp_route(router: MyAppWeb.Api.Router, key_auth: MyAppWeb.Api.KeyAuthPlug)
+
+- A key lists and calls a tool when its scopes and role allow the route over `/api/v1`; the list is what `GET /api/help` gives the same key. An API key's scopes apply to MCP as they do to the API.
+- The server is read-only. `browse`, `search`, `drafts` and `action_proposals` are no longer MCP tools. `samen://help` and `samen://help/<type>` describe what the key may do.
+- Every vault-routed field in an answer is `••••`, on the tenant plane too, and a reveal grant does not change that.
+- `Samen.AI.Mcp.Endpoint` (in samen_core; it replaces `Samen.Web.AI.McpPlug`) answers `403` to an `Origin` that `allowed_origins` does not list, `401` without a key, `429` with `Retry-After` over `calls_per_minute` (default 60 for each key), `413` over 64 KB, and one fixed refusal for a tool the key may not call and for a name that is no tool. Answers are `private, no-store`. A batch is refused.
+- A framework-internal resource (`internal: true`) is never a tool.
+- `mix samen.verify.tool_actor_identity` and `mix samen.verify.tool_surface` check the generated tools and run in each reference host. A list that cannot be made is a violation.
+- The demo and driftwood now serve `/mcp`; pawchart's `/mcp` takes the keys of its `/api/v1`.
+
+Upgrading an app: step D24 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: the CRM scope can publish a read-only JSON:API, and PawChart does
+
+`Samen.Scopes.Crm` takes `json_api: true`, as the Identity, Billing, Support and Marketing scopes do. Company, person, pipeline, opportunity and attachment then get a `get` and an `index` route over a bounded, keyset-paginated read with a field allowlist. No write is routed. `notes`, the `custom` bag, an attachment's `storage_key` and a deal's `value` are not on the allowlist. A person's name, emails and phones follow the reading key's plane.
+
+PawChart mounts `/api/v1` and `/api/help` over it (`PawChartWeb.Api.Endpoint`), with a key plug of the same shape as the demo's, a contract snapshot (`pawchart/api_contract.v1.json`) and the parity test between help, requests and generated MCP tools.
+
+No upgrade step: without the option nothing changes. A host that adds `ash_json_api` for it recompiles `samen_core` once (`mix deps.compile samen_core --force`), because the kernel compiles its JSON:API parts only where that dependency is present.
+
 ### Changed: the Security page names the operator and the record of every reveal, and links the record
 
 Settings, Security lists the latest 50 of the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).

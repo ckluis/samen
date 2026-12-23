@@ -109,6 +109,20 @@ defmodule Samen.AI.CatalogRuntimeTest do
   # --------------------------------------------------------------------------------------
   # Plane-aware serving: pii metadata present, NO sample values ever (§8, INV-1 probe)
 
+  describe "exclude_internal" do
+    test "RED: a catalogue built with exclude_internal: true leaves out framework-internal resources, by resource and by domain; CONTROL: without it they are listed" do
+      names = fn opts -> Samen.AI.Catalog.schema(opts)["tables"] |> Enum.map(& &1["table_name"]) end
+      assert Samen.Info.internal?(Samen.AI.ModelCall)
+
+      for source <- [[resources: [Samen.AI.Prompt, Samen.AI.ModelCall]], [domains: [Samen.AI.Domain]]] do
+        assert "ai_model_call" in names.(source)
+        kept = names.(source ++ [exclude_internal: true])
+        refute "ai_model_call" in kept
+        assert "ai_prompt" in kept
+      end
+    end
+  end
+
   describe "plane-aware serving — pii flag as metadata, never a sample value" do
     test "every field carries a boolean pii flag, keyed on the vault DECLARATION" do
       dict = Catalog.dict([SamenCore.Support.Clinical.Patient])

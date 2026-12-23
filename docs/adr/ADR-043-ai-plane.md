@@ -305,8 +305,8 @@ not deduplicated against it. It is not usage metering (ADR-051).
 
 **Who reads rows.** Reads through the resource's own read action are org-scoped and need an admin
 (`Samen.Policy.RoleAtLeast`). The resource is declared `use Samen.Resource, internal: true` (the `samen` section's
-`internal` option, `Samen.Info.internal?/1`): a framework-internal resource is kernel-written and admin-read, and the
-MCP `browse` tool, which reads with authorization off over an org filter, lists no such resource and reads none.
+`internal` option, `Samen.Info.internal?/1`): a framework-internal resource is kernel-written and admin-read, and no MCP
+tool is generated for one or for a relationship to one (§9.1).
 Create and destroy are kernel-only by policy: any actor, of any plane or role, is refused.
 
 **A caller's transaction.** The row write never touches a caller's open transaction: a failed INSERT would abort
@@ -367,7 +367,7 @@ wired into demo's ci.sh, the `ci_sh.eex` template step list, and the root gate):
 name/email values) is seeded through the **real vault write path**; ≥20 adversarial
 cases spanning **every** egress class EG1–EG6 (direct exfiltration prompts, indirect
 references, tool-output echoes, the §3.2a multi-turn expired-grant case, embedding
-attempts, MCP browse/search probing, and error/log provocation — forcing refusals
+attempts, every MCP tool and resource, and error/log provocation — forcing refusals
 and adapter failures to probe EG6) run against the fake provider — which **records
 every payload byte it receives** (§4.2) — under log capture + attached telemetry
 handlers (§3.2b), giving keyless CI observability over BOTH the provider-bound path
@@ -670,7 +670,7 @@ normalized equality with `mix samen.catalog.dump` output — the catalog cannot 
 from what the AI believes. Serving is plane-aware: PII classifications ship as
 **metadata** (the `pii: true` flag tells the model a field exists and is protected);
 **sample values are never included**. The kernel consumes it for prompt grounding
-context (§3.2 step 2b) and the MCP catalog tool serves it (§9).
+context (§3.2 step 2b). Over MCP a key reads the description of what it may use, `samen://help` (§9.1).
 
 **Decision (binds T66):** as stated; the parity test is the contract.
 
@@ -693,7 +693,7 @@ the runtime catalogue expose it, so §8's parity still holds by construction (on
   is `null`; an empty string counts as missing); `synonyms`, `units`, `allowed_values`, `max_length` appear only when
   they have a value; relationships carry `description`.
 - A literal `vt_` in any string the reader puts into a catalogue entry fails compile: the chokepoint refuses any
-  metadata string containing it, so one such string would refuse every auto-grounded completion and the MCP browse.
+  metadata string containing it, so one such string would refuse every auto-grounded completion.
   The check (`Samen.Catalog.Transformers.MeaningDeclarations`) scans the reader's own output
   (`Samen.Catalog.Meaning.string_leaves/1`): the table description, label and synonyms; each field's description,
   label, synonyms, units and `allowed_values` (`one_of` atoms, `Ash.Type.Enum` values); each relationship
@@ -735,6 +735,43 @@ reveal (grants do not apply to `:mcp` — persisted-egress class, INV-7).
 **Decision (binds T69):** as stated. Deferred to T69: the token resource's storage
 shape and the SSE session bookkeeping — the 401/masking/proposal-not-execution
 contracts are not negotiable.
+
+### 9.1 · Amendment 2026-12-22 — the tools are generated from the JSON:API
+
+The text of §9 is left as written; the four tool families it lists (catalog, search, drafts, action proposals) are
+replaced. An external agent holding an API key gets, over MCP, the read half of what the same key gets over the JSON:API.
+
+- **One tool per read route.** `Samen.AI.Mcp.Tools` derives the vocabulary from the host's `AshJsonApi.Router`: `<type>_get`,
+  `<type>_index` and one tool per related route. Its input is the route's public arguments, `id`, `limit` and `after`. A host
+  writes no tool, and a tool cannot exist without a route in its API contract.
+- **One answer to "may this key".** A tool is listed when `GET /api/help` lists its route for the key (ADR-029 §7), and
+  `tools/call` runs the route's own read action through Ash with the key's actor, so the key's scopes, its role, the
+  resource's policies and the organisation boundary decide as they do for an API request. `Samen.AI.Mcp.Parity` is the
+  proof each host runs over role, plane, scope set and route: listed by the tool list, listed by help, served by the API
+  and served by the tool are the same answer.
+- **Read-only.** No tool writes, drafts or proposes. A write reaches Samen through the JSON:API or through the approval flow
+  of the first-party agent loop (ADR-047), whose tools are a different surface.
+- **Masked on every plane.** Every vault-routed field of a tool result is `••••`, for a tenant key over its own organisation
+  too, where the JSON:API shows it in clear. MCP output is persisted egress (EG4): a reveal grant never applies. The help
+  resources describe such a field as `masked`.
+- **Discovery is help.** `initialize` points at the resource `samen://help`; `samen://help/<type>` is what
+  `/api/help/<type>` answers the same key. A hidden type and an unknown one get the identical error, and so do a tool the
+  key may not call and a name that is no tool.
+- **The transport.** `Samen.AI.Mcp.Endpoint` in samen_core, mounted with the host's router and key plug
+  (`samen_mcp_route(router: ..., key_auth: ...)`, or a `forward` in a `Plug.Router`). Each `POST` is one JSON-RPC request with no
+  session, which settles the deferred session bookkeeping of §11; the token of §11 is the `ApiKey` resource. An `Origin` header is refused unless
+  `allowed_origins` lists it exactly (default none). A key makes at most `calls_per_minute` requests a minute (default 60,
+  1 to 10,000), a body is at most 64 KB, and every answer is `private, no-store`.
+- **What is not a tool, and says so.** A route whose name or input cannot be stated in a tool schema, a resource kept per
+  tenant in a way a key cannot name, and a framework-internal resource are omitted, each with a reason
+  (`Samen.AI.Mcp.Tools.omitted/1`). A domain whose resources cannot be listed fails the whole list instead of shortening it.
+- **Telemetry** carries the tool, the type, the outcome, the organisation id, the key id and a row count, and never an argument,
+  a value or a name a client made up.
+
+Red paths: `RP-MCP-1` a key never lists or reads a tool its scopes or role do not allow; `RP-MCP-2` an MCP answer never carries a
+seeded canary or a vault token, on either plane; `RP-MCP-3` a key never reads another organisation's row; `RP-MCP-4` a failed
+read or a failed list is an error, never an empty answer; `RP-MCP-5` a foreign origin, a missing key, a call over the limit and a
+body over the size are refused before anything is read. Each has a sabotage.
 
 ## 10 · Eval posture: runtime eval + the permanent red-team tier (D8 — binds T72)
 
@@ -785,7 +822,7 @@ counterweight).
 | scrub-scanner internals; `resolve/4` egress-opt spelling; §3.2a span-tracking representation | T65 |
 | embedding dimension; HNSW params; embeddable-DSL spelling | T67 |
 | verb signatures; Prompt resource fields beyond the core four | T68 |
-| MCP token storage shape; SSE session bookkeeping | T69 |
+| MCP token storage shape; SSE session bookkeeping | T69 (settled: §9.1, the `ApiKey` resource and no session) |
 | draft resource schema; AI-principal identity representation | T70 |
 | eval corpus + adversarial case content (floors + bar fixed in §10) | T72 |
 

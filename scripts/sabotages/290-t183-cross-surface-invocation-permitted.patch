@@ -5,13 +5,12 @@
 # registry, so a write tool is admitted in the deterministic CI eval lane (where an
 # admitted call opens a REAL E3 approval) and an MCP tool name is admitted in a tenant
 # agent definition. Hunk 2 skips the surface gate in `Samen.AI.Mcp.call_tool/4`: a tenant
-# tool arriving over MCP stops being REFUSED BY NAME and simply falls off the end of the
-# dispatch list as `{:unknown_tool, …}` — merely ABSENT, which is exactly the posture
-# §5.1a exists to close. Both hunks still CALL `Samen.AI.ToolSurface.resolve/2` and then
-# discard the answer, so the defect is the missing enforcement and not a missing module.
+# tool arriving over MCP stops being REFUSED BY NAME and gets the answer of a name that is
+# registered nowhere — merely ABSENT, which is exactly the posture §5.1a exists to close.
+# The defect is the missing enforcement and not a missing module.
 # Three named reds MUST flip. The positive controls in the same file stay green — the
 # tools that DO belong to each surface still resolve, an unregistered name is still
-# `{:unknown_tool, …}`, and `search` still reaches its own `:no_org` — proving the failure
+# unknown, and a generated MCP tool still answers — proving the failure
 # is the surface arm and not the resolver or the MCP dispatcher breaking.
 # APP: samen_core
 # TEST_FILES: test/ai/tool_surface_test.exs
@@ -19,6 +18,7 @@
 # MUST_FAIL: an agent declaring an MCP tool is refused
 # MUST_FAIL: the WRITE tool is off-surface in the eval lane
 diff --git a/samen_core/lib/samen/ai/agent/tools.ex b/samen_core/lib/samen/ai/agent/tools.ex
+index 26edef8f..7e1d2284 100644
 --- a/samen_core/lib/samen/ai/agent/tools.ex
 +++ b/samen_core/lib/samen/ai/agent/tools.ex
 @@ -101,12 +101,13 @@ defmodule Samen.AI.Agent.Tools do
@@ -42,22 +42,21 @@ diff --git a/samen_core/lib/samen/ai/agent/tools.ex b/samen_core/lib/samen/ai/ag
    end
  
 diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 67a1f10e..551b0ce5 100644
 --- a/samen_core/lib/samen/ai/mcp.ex
 +++ b/samen_core/lib/samen/ai/mcp.ex
-@@ -262,11 +262,11 @@ defmodule Samen.AI.Mcp do
-     # the tenant plane (or the CI eval lane) is REFUSED here by name — `{:tool_off_surface,
-     # name, :mcp}` — instead of being reported as `{:unknown_tool, …}`, i.e. merely absent. A
-     # name registered nowhere is still `{:unknown_tool, name}`, unchanged.
--    case Samen.AI.ToolSurface.resolve(:mcp, name) do
--      {:ok, :mcp} -> dispatch_tool(scope, name, args, opts)
--      {:ok, _foreign_owner} -> {:error, {:tool_off_surface, name, :mcp}}
--      {:error, reason} -> {:error, reason}
+@@ -221,10 +221,10 @@ defmodule Samen.AI.Mcp do
+   @spec call_tool(term(), term(), term(), opts()) ::
+           {:ok, map()} | {:error, Call.error()} | {:error, {:tool_off_surface, String.t(), :mcp}}
+   def call_tool(actor, name, args, opts) do
+-    case ToolSurface.resolve(:mcp, name) do
+-      {:error, {:tool_off_surface, name, :mcp}} -> {:error, {:tool_off_surface, name, :mcp}}
+-      _on_surface_or_unknown -> Call.run(actor, router(opts), name, args, help: help(opts))
 -    end
-+    # SABOTAGE (T183, ADR-047 §5.1a): the surface gate is SKIPPED. A tool belonging to the
-+    # tenant plane or the CI eval lane is no longer refused by name here — it just falls off
-+    # the end of the dispatch list as if it had never been registered anywhere.
-+    _surface = Samen.AI.ToolSurface.resolve(:mcp, name)
-+    dispatch_tool(scope, name, args, opts)
++    # SABOTAGE (T183, ADR-047 §5.1a): the surface gate is SKIPPED. A tool of the tenant plane or the CI eval lane is no
++    # longer refused by name here.
++    _surface = ToolSurface.resolve(:mcp, name)
++    Call.run(actor, router(opts), name, args, help: help(opts))
    end
  
-   defp dispatch_tool(scope, "browse", args, opts), do: browse(scope, args, opts)
+   defp traced_call(actor, name, args, opts) do

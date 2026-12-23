@@ -50,7 +50,7 @@ defmodule Samen.ApiKeyLookupGuardTest do
   @key_check_sites [
     "demo/lib/demo_web/api/key_auth_plug.ex",
     "driftwood/lib/driftwood_web/api/key_auth_plug.ex",
-    "pawchart/lib/pawchart_web/api/mcp_key_resolver.ex",
+    "pawchart/lib/pawchart_web/api/key_auth_plug.ex",
     "samen_core/priv/templates/api_key_auth_plug_ex.eex"
   ]
 

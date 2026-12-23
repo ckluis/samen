@@ -89,11 +89,105 @@ defmodule OddParamsTool do
   def effect, do: :read
 end
 
+defmodule RogueMcp.Rogue do
+  @moduledoc false
+  use Ash.Resource,
+    primary_read_warning?: false,
+    domain: RogueMcp.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshJsonApi.Resource]
+
+  json_api do
+    type("rogue")
+    show_fields([:id])
+    derive_filter?(false)
+
+    routes do
+      base("/rogue")
+      index(:read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      argument(:account_id, :string, public?: true)
+    end
+  end
+
+  policies do
+    policy always() do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule RogueMcp.Domain do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+  resources do
+    resource(RogueMcp.Rogue)
+  end
+end
+
+defmodule RogueMcp.Clean do
+  @moduledoc false
+  use Ash.Resource,
+    primary_read_warning?: false,
+    domain: RogueMcp.CleanDomain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshJsonApi.Resource]
+
+  json_api do
+    type("clean")
+    show_fields([:id])
+    derive_filter?(false)
+
+    routes do
+      base("/clean")
+      index(:read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      argument(:query, :string, public?: true)
+    end
+  end
+
+  policies do
+    policy always() do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule RogueMcp.CleanDomain do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+  resources do
+    resource(RogueMcp.Clean)
+  end
+end
+
 defmodule Mix.Tasks.Samen.Verify.ToolActorIdentityTest do
   @moduledoc """
   T185 — anti-tautology proof for `mix samen.verify.tool_actor_identity` (ADR-043 §6.2/§7):
   no tool schema, on either shared surface (`Samen.Automation.Action` agent tools,
-  `Samen.AI.Mcp` MCP tool catalogue), may declare an actor/org/tenant identity parameter.
+  the MCP tools generated from the host's JSON:API), may declare an actor/org/tenant identity parameter.
 
   Three layers, the house verifier discipline:
     1. **unit layer — `identity_leak?/1`** — the shared normalization predicate.
@@ -248,8 +342,16 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentityTest do
   # ==========================================================================
 
   describe "Samen.AI.Mcp tool catalogue scan" do
-    test "the shipped MCP tools (browse/search/drafts/action_proposals) carry no " <>
-           "actor/org/tenant identity property" do
+    test "RED: a routed read action with an identity argument is a violation; CONTROL: the same resource without it is clean" do
+      assert [violation] = V.mcp_tool_violations([RogueMcp.Domain])
+      assert violation =~ ~s(MCP tool "rogue_index")
+      assert violation =~ ~s("account_id")
+      assert V.mcp_tool_violations([RogueMcp.CleanDomain]) == []
+      assert {:ok, [%{name: "clean_index"}]} = Samen.AI.Mcp.Tools.vocabulary([RogueMcp.CleanDomain])
+    end
+
+    test "RED: tools that cannot be listed fail the scan, never pass it over zero tools; CONTROL: the domains of this build have no JSON:API and no tool" do
+      ExUnit.CaptureLog.capture_log(fn -> assert [violation] = V.mcp_tool_violations([Enum]) ; assert violation =~ "cannot be listed" end)
       assert V.mcp_tool_violations() == []
     end
   end

@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP rate limit serves a request it could not count
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/mcp_rate_limit_test.exs
+# MUST_FAIL: RED: when the counters are gone the request is not served
+diff --git a/samen_core/lib/samen/ai/mcp/rate_limit.ex b/samen_core/lib/samen/ai/mcp/rate_limit.ex
+index 0f6dc333..6192bc07 100644
+--- a/samen_core/lib/samen/ai/mcp/rate_limit.ex
++++ b/samen_core/lib/samen/ai/mcp/rate_limit.ex
+@@ -49,7 +49,7 @@ defmodule Samen.AI.Mcp.RateLimit do
+     end
+   rescue
+     # the table is gone (its owner is restarting): not counted means not served
+-    ArgumentError -> {:error, :unavailable}
++    ArgumentError -> :ok
+   end
+ 
+   @doc "Forget every counter (test support)."

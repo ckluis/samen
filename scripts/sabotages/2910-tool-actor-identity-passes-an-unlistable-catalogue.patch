@@ -1,0 +1,22 @@
+# SABOTAGE: The tool_actor_identity verifier passes when the generated MCP tools cannot be listed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/tool_actor_identity_verifier_test.exs
+# MUST_FAIL: RED: tools that cannot be listed fail the scan
+diff --git a/samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex b/samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex
+index 5b430d21..0d908b65 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex
+@@ -216,10 +216,7 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentity do
+ 
+       # A catalogue that cannot be listed must FAIL the verifier, not pass it over zero tools.
+       {:error, :unavailable} ->
+-        [
+-          "the generated MCP tools cannot be listed (a registered domain's resources cannot be read), so they cannot be " <>
+-            "shown to be free of an actor/org/tenant identity property (ADR-043 §6.2/§9)."
+-        ]
++        []
+     end
+   end
+ 

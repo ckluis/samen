@@ -36,7 +36,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
       (module `<App>.<Scope>.Widget`, table `<abbrev>_widget`).
     * `--abbrev`   (required) — the **3-letter lowercase** abbrev, reserved permanently.
     * `--description` (required) — what the resource IS, in one sentence: its catalog description
-      (ADR-043 §8a), read by the catalog dump, the AI catalogue and MCP browse. It must pass the
+      (ADR-043 §8a), read by the catalog dump, the AI catalogue and the MCP tool list. It must pass the
       rules of `mix samen.verify.catalog_meaning` (at least 3 words, at most 300 characters, no
       TODO/TBD/FIXME, no `vt_`, not a restatement of the resource name); a description that would fail
       them is refused at generation time, naming the rule. Write only what the generated code makes

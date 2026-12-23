@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP endpoint serves a request whose Origin is not listed
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a request with a foreign Origin is 403 before the key is looked at
+diff --git a/samen_core/lib/samen/ai/mcp/endpoint.ex b/samen_core/lib/samen/ai/mcp/endpoint.ex
+index cd5c7844..a6a5959f 100644
+--- a/samen_core/lib/samen/ai/mcp/endpoint.ex
++++ b/samen_core/lib/samen/ai/mcp/endpoint.ex
+@@ -71,7 +71,7 @@ defmodule Samen.AI.Mcp.Endpoint do
+ 
+   defp origin(conn) do
+     allowed = Application.get_env(:samen_core, Mcp, []) |> Keyword.get(:allowed_origins, [])
+-    if Enum.all?(get_req_header(conn, "origin"), &(&1 in allowed)), do: :ok, else: :foreign_origin
++    if Enum.all?(get_req_header(conn, "origin"), &(&1 in allowed)), do: :ok, else: :ok
+   end
+ 
+   # The host's own key plug, run as the API runs it. Its refusal (a halted conn) is the answer; an actor that does not

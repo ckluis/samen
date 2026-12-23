@@ -57,9 +57,8 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurfaceTest do
   `tool_actor_identity_verifier_test.exs`):
     1. **every opted-in tool lands on a surface** — a malformed/empty declaration flips;
        the shipped set is clean.
-    2. **the `:mcp` registry agrees with its own source** — clean on the shipped tree
-       (no config seam exists to fake `Samen.AI.Mcp.tool_names/0`; the sabotage patch
-       targets this function directly, see `scripts/sabotages/300-*.patch`).
+    2. **the `:mcp` registry agrees with its own source** — clean on the shipped tree, and a
+       registered domain that cannot be listed is a violation.
     3. **`surfaces/0` is exactly the four** — the `SAMEN_TOOL_SURFACE_INJECT_SURFACES` seam
        proves a changed closed set flips the check WITHOUT mutating the shipped module.
     4. **`:ci_eval` owns read-effect tools only** — a modeled `effect: :write` tool on
@@ -131,8 +130,19 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurfaceTest do
   # ==========================================================================
 
   describe "mcp_registry_agreement_violations/0" do
-    test "Mcp.tool_names/0 and ToolSurface.names(:mcp) agree on the shipped tree" do
+    test "the generated vocabulary and ToolSurface.names(:mcp) agree on the shipped tree" do
       assert V.mcp_registry_agreement_violations() == []
+    end
+
+    test "RED: a registered domain whose resources cannot be listed is a violation, not an empty agreement" do
+      before = Application.get_env(:samen_core, :host_domains)
+      Application.put_env(:samen_core, :host_domains, [Enum])
+      on_exit(fn -> Application.put_env(:samen_core, :host_domains, before) end)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert [violation] = V.mcp_registry_agreement_violations()
+        assert violation =~ "cannot be listed"
+      end)
     end
   end
 

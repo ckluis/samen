@@ -593,6 +593,12 @@ population. Both deliberate host acts route through the same documented seam
 at the same trust level as any other host-authored tool, and widen nothing already open on the
 other three surfaces.
 
+**Amendment (2026-12-22):** `Samen.AI.Mcp` no longer has a fixed set of four names. The `:mcp` registry is the vocabulary
+generated from the read routes of the host's JSON:API (`Samen.AI.Mcp.Tools.vocabulary/1`, ADR-043 §9.1), and
+`Samen.AI.Mcp.tool_names/0` returns its names over `Samen.HostDomains.registry/0`. The property is unchanged: an agent tool
+is refused by name on `:mcp`, a generated MCP tool is refused by name in the loop, and an action still cannot declare
+`:mcp`. A client that names an agent's tool over HTTP gets the same refusal as for any name it may not call.
+
 **Why it is not a hook.** T181's chain (§10a row 25) is optional, host-configured and
 narrowing-only; a surface scope is a *structural property of which registry owns the tool*, so
 hosting it there would make a by-construction guarantee opt-in — the inversion

@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: pawchart
 # TEST_FILES: test/api_key_scope_guard_test.exs
-# MUST_FAIL: the host compiles without JSON:API: the walk sees its resources and none is exposed
+# MUST_FAIL: every JSON:API resource has the key-scope policy as its first policy (and the walk saw them)
 diff --git a/samen_core/lib/samen/api_key_scope_guard.ex b/samen_core/lib/samen/api_key_scope_guard.ex
 index 96a255ae..ca72f7dc 100644
 --- a/samen_core/lib/samen/api_key_scope_guard.ex

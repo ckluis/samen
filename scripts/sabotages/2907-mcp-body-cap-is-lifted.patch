@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP endpoint reads a body larger than 64 KB
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a body over 64 KB is 413
+diff --git a/samen_core/lib/samen/ai/mcp/endpoint.ex b/samen_core/lib/samen/ai/mcp/endpoint.ex
+index cd5c7844..90ac3f50 100644
+--- a/samen_core/lib/samen/ai/mcp/endpoint.ex
++++ b/samen_core/lib/samen/ai/mcp/endpoint.ex
+@@ -32,7 +32,7 @@ defmodule Samen.AI.Mcp.Endpoint do
+   alias Samen.AI.Mcp.RateLimit
+   alias Samen.Api.Help.ErrorHints
+ 
+-  @max_body 64 * 1024
++  @max_body 1024 * 1024
+   @retry_after 5
+ 
+   @impl true

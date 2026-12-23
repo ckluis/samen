@@ -1,20 +1,19 @@
-# SABOTAGE: a domain whose resources cannot be listed contributes none, so an existing resource reads as 
-#   unknown
+# SABOTAGE: tools/list answers an empty list when a domain's resources cannot be listed
 #
 # Flips the named test(s).
-# APP: samen_core
-# TEST_FILES: test/ai/mcp_test.exs
-# MUST_FAIL: a domain whose resources cannot be listed answers {:error, :unavailable}
-diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
-index 6b753ba0..2583f8e7 100644
---- a/samen_core/lib/samen/ai/mcp.ex
-+++ b/samen_core/lib/samen/ai/mcp.ex
-@@ -601,7 +601,7 @@ defmodule Samen.AI.Mcp do
-   rescue
-     e ->
-       Samen.Observability.Failure.report(:mcp_domain_resources, nil, e)
--      {:error, :unavailable}
-+      {:ok, []}
-   end
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a domain whose resources cannot be listed fails the list, not a shorter list
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 9097bc29..0f115644 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -85,7 +85,7 @@ defmodule Samen.AI.Mcp.Tools do
+   """
+   @spec list(term(), module(), keyword()) :: {:ok, [map()]} | {:error, :unavailable | :pii_egress_refused}
+   def list(actor, router, _opts \\ []) do
+-    with {:ok, tools} <- vocabulary(router) do
++    with {:ok, tools} <- with({:error, _} <- vocabulary(router), do: {:ok, []}) do
+       allowed = actor |> Help.allowed(router) |> allowed_index()
  
-   defp safe_table_name(resource) do
+       entries =

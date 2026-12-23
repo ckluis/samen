@@ -736,7 +736,8 @@ re-implemented agent behaviour out of the vertical into the framework.
 
 ```text
 <Module> (<kind>): tool_schema/0 declares an actor/org/tenant identity parameter <name> — tool identity MUST come from ctx[:actor] only (ADR-043 §6.2); an LLM-supplied identity parameter can spoof or widen scope.
-MCP tool <name>: inputSchema declares an actor/org/tenant identity property <name> — tool identity MUST come from the resolved token scope (ctx[:actor]) only (ADR-043 §6.2/§9); an LLM-supplied identity property can spoof or widen scope.
+MCP tool <name>: inputSchema declares an actor/org/tenant identity property <name> — tool identity MUST come from the key's actor (ctx[:actor]) only (ADR-043 §6.2/§9); an LLM-supplied identity property can spoof or widen scope.
+the generated MCP tools cannot be listed (a registered domain's resources cannot be read), so they cannot be shown to be free of an actor/org/tenant identity property (ADR-043 §6.2/§9).
 ```
 
 **Meaning:** T185 (backlog OSS-SCAN, findings/009 pattern #2: ZAQ's trusted-execution-context
@@ -747,8 +748,8 @@ parameter — untrusted model output — and a careless `run/2` could read it in
 loop-owned `ctx.actor`, spoofing or widening scope. This tier refuses the declaration itself,
 FOUNDRY-WIDE across BOTH shared tool-schema surfaces: the `Samen.Automation.Action` agent-tool
 registry (`tool_kinds()` — core kinds + host `extra:`, so a generated app cannot slip an actor
-param past this gate either) and the `Samen.AI.Mcp` MCP tool catalogue (`tools/0` inputSchema
-properties) — not scoped inside any one feature's own work (e.g. T177's OAuth-grant surface).
+param past this gate either) and the MCP tools generated from the JSON:API routes of the host's domains
+(`Samen.AI.Mcp.Tools`: a routed read action's public arguments are the tool's inputSchema properties) — not scoped inside any one feature's own work (e.g. T177's OAuth-grant surface).
 A name is flagged if it normalizes (camelCase→`_`, downcase, split on non-letters) to a token
 set containing `actor`/`org`/`organization`/`tenant`; a target-record field like
 `assign_record_owner`'s `user_id` is deliberately NOT flagged (the rule is about the *acting*
@@ -756,8 +757,9 @@ identity leaking in as a parameter, not every UUID-shaped arg). Wired into the R
 sabotage-refutable via `scripts/sabotages/286-t185-tool-actor-identity.patch` (disabling the
 `identity_leak?/1` predicate flips both the unit-level defect tests and the exit-code RED PATH).
 **Fix:** drop the actor/org/tenant-shaped parameter from the tool's `tool_schema/0` (or the MCP
-`inputSchema` `properties`); read the calling actor from `ctx.actor` (Action tools) or the
-resolved token scope (MCP), never from a model-supplied argument.
+argument: rename or remove the public argument of the routed read action, or do not route it); read the
+calling actor from `ctx.actor` (Action tools) or the action's own actor (MCP), never from a
+model-supplied argument. A list that cannot be made names a domain in `Samen.HostDomains.registry/0` that does not load.
 
 ### `mix samen.verify.tool_surface`
 
@@ -765,7 +767,8 @@ resolved token scope (MCP), never from a model-supplied argument.
 
 ```text
 <kind>: tool_kinds/0 lists it as an opted-in tool but Samen.AI.ToolSurface.surfaces_for/1 returns [] (on no surface, unreachable anywhere) — a malformed or dropped tool_surfaces/0 declaration.
-Samen.AI.Mcp.tool_names/0 (<list>) and Samen.AI.ToolSurface.names(:mcp) (<list>) disagree — the :mcp registry must be read straight from its own source, never hand-rolled.
+the generated MCP vocabulary (<list>) and Samen.AI.ToolSurface.names(:mcp) (<list>) disagree — the :mcp registry must be read straight from its own source, never hand-rolled.
+the generated MCP vocabulary cannot be listed (a registered domain's resources cannot be read), so it cannot be shown to agree with Samen.AI.ToolSurface.names(:mcp).
 Samen.AI.ToolSurface.surfaces/0 is <list>, expected exactly [:mcp, :operator, :tenant, :ci_eval] — the closed surface set changed.
 <kind>: registered on the :ci_eval surface with effect: :write — a write tool on the CI eval lane could open a REAL E3 approval from a CI run (UXD-11; the :ci_eval surface's moduledoc guarantee).
 ```
@@ -777,7 +780,7 @@ asserting its invariants, so they could rot silently once the shipping unit test
 fixtures stopped being the only thing exercising the property. This tier is the mechanical
 fix: (1) every opted-in tool in `Samen.Automation.Action.tool_kinds/0` lands on at least one
 surface (a malformed `tool_surfaces/0` fails CLOSED to `[]`, silently uncallable everywhere —
-this check turns that silence into a named violation); (2) `Samen.AI.Mcp.tool_names/0` and
+this check turns that silence into a named violation); (2) the vocabulary generated from the host's JSON:API and
 `Samen.AI.ToolSurface.names(:mcp)` agree — `ToolSurface` never hand-rolls a second MCP list;
 (3) `Samen.AI.ToolSurface.surfaces/0` stays exactly the closed four; (4) every tool registered
 on `:ci_eval` is `effect: :read` — the structural half of UXD-11's "a write tool can never
