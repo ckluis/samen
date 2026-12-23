@@ -141,7 +141,9 @@ defmodule Samen.WebTest.SecurityRouter do
     samen_settings_routes(:settings, Samen.WebTest.Operator,
       repo: Samen.WebTest.Repo,
       path: "/protected-settings",
-      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator),
+      spine_sessions: true,
+      spine_totp: true
     )
 
     samen_settings_routes(:settings, Samen.WebTest.Operator,
@@ -150,7 +152,8 @@ defmodule Samen.WebTest.SecurityRouter do
       plane: :operator,
       operator_id: "op-settings",
       target_org_id: "0b7a1c52-6f0e-4c1f-9d0a-51f1c2f6a001",
-      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator),
+      spine_sessions: true
     )
   end
 

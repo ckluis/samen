@@ -17,6 +17,7 @@ defmodule Samen.Web.MembersPageTest do
   alias Samen.Web.Auth.SessionSockets
   alias Samen.Web.Plane
   alias Samen.Web.Settings.{Members, MembersLive, Reads}
+  alias Samen.WebTest.FormBrowser, as: Browser
   alias Samen.WebTest.Operator, as: Op
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
@@ -30,29 +31,9 @@ defmodule Samen.Web.MembersPageTest do
 
   # -- harness -----------------------------------------------------------------------------------------------------
 
-  defp browser(conn), do: Plug.Conn.put_private(conn, :plug_skip_csrf_protection, false)
-
-  defp page(login, org_id, params \\ %{}) do
-    login.conn |> browser() |> get("#{@path}?#{URI.encode_query(Map.merge(%{"org" => org_id}, params))}")
-  end
-
-  defp form(html, id) do
-    case Regex.run(~r/<form[^>]*id="#{id}".*?<\/form>/s, html) do
-      [form] -> form
-      nil -> nil
-    end
-  end
-
-  # Submit the form `id` of the served page, with `changes` typed into it.
-  defp submit(served, id, changes \\ %{}) do
-    form = form(html_response(served, 200), id) || flunk("the page has no form #{id}")
-    assert form =~ ~s(method="post")
-    refute form =~ "phx-"
-    [_, to] = Regex.run(~r/action="([^"]*)"/, form)
-    hidden = for [_, name, value] <- Regex.scan(~r/<input type="hidden" name="([^"]*)" value="([^"]*)"/, form), into: %{}, do: {name, value}
-    assert Map.has_key?(hidden, "_csrf_token")
-    served |> recycle() |> browser() |> post(to, Map.merge(hidden, changes))
-  end
+  defp page(login, org_id, params \\ %{}), do: Browser.open(login, "#{@path}?#{URI.encode_query(Map.merge(%{"org" => org_id}, params))}")
+  defp form(html, id), do: Browser.form(html, id)
+  defp submit(served, id, typed \\ %{}), do: Browser.submit(served, id, typed)
 
   # A request somebody builds by hand, with the CSRF check out of the way: only the authority check is left.
   defp crafted(login, path, params), do: login.conn |> Plug.Conn.put_private(:plug_skip_csrf_protection, true) |> post(path, params)
@@ -194,7 +175,7 @@ defmodule Samen.Web.MembersPageTest do
     served = ctx.owner |> H.log_in() |> page(ctx.org_id)
     [_, link] = Regex.run(~r/<a href="([^"]*)"[^>]*id="member-remove-#{row.id}"/, html_response(served, 200))
     assert row(ctx.member, ctx.org_id).status == "active", "the link itself changes nothing"
-    confirm = served |> recycle() |> browser() |> get(String.replace(link, "&amp;", "&"))
+    confirm = Browser.open(served, String.replace(link, "&amp;", "&"))
     conn = submit(confirm, "member-remove-form")
 
     assert redirected_to(conn) =~ "status=removed"
@@ -218,7 +199,7 @@ defmodule Samen.Web.MembersPageTest do
     conn = submit(served, "member-role-form-#{row.id}", %{"role" => "admin"})
     assert redirected_to(conn) =~ "status=changed"
     assert row(ctx.member, ctx.org_id).role == :viewer
-    assert redirected_to(submit(conn |> recycle() |> browser() |> get("#{@path}?org=#{ctx.org_id}"), "member-role-form-#{row.id}", %{"role" => "admin"})) =~ "role_changed"
+    assert redirected_to(submit(Browser.open(conn, "#{@path}?org=#{ctx.org_id}"), "member-role-form-#{row.id}", %{"role" => "admin"})) =~ "role_changed"
   end
 
   test "a post with no token of the page is refused; the same post with it is made", ctx do
@@ -226,7 +207,7 @@ defmodule Samen.Web.MembersPageTest do
     login = H.log_in(ctx.owner)
 
     assert_raise Plug.CSRFProtection.InvalidCSRFTokenError, fn ->
-      login.conn |> browser() |> post("#{@path}/#{row.id}/remove", %{"org" => ctx.org_id, "from" => "member"})
+      login.conn |> Plug.Conn.put_private(:plug_skip_csrf_protection, false) |> post("#{@path}/#{row.id}/remove", %{"org" => ctx.org_id, "from" => "member"})
     end
 
     assert row(ctx.member, ctx.org_id).status == "active"

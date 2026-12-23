@@ -380,7 +380,7 @@ defmodule Samen.Web.MembersCoreTest do
       {:ok, made} = Agent.start(fn -> [] end)
 
       on_exit(fn ->
-        purge!(Agent.get(made, & &1))
+        SpineAccounts.purge!(Agent.get(made, & &1))
         Agent.stop(made)
       end)
 
@@ -485,23 +485,6 @@ defmodule Samen.Web.MembersCoreTest do
   end
 
   # The rows the committed tests made: the organisations and credentials they registered and what refers to them.
-  defp purge!(made) do
-    {orgs, credentials} = Enum.unzip(made)
-    orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
-    credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
-    table = &AshPostgres.DataLayer.Info.table/1
-    col = fn mod, name -> Ash.Resource.Info.attribute(mod, name).source end
-    users = "SELECT #{col.(Op.User, :id)} FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)"
-
-    Repo.query!("DELETE FROM #{table.(Op.Membership)} WHERE #{col.(Op.Membership, :org_id)} = ANY($1) OR #{col.(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials])
-    Repo.query!("DELETE FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)", [orgs, credentials])
-    Repo.query!("DELETE FROM #{table.(Notification)} WHERE #{col.(Notification, :org_id)} = ANY($1)", [orgs])
-    Repo.query!("DELETE FROM #{table.(Op.Invitation)} WHERE #{col.(Op.Invitation, :org_id)} = ANY($1)", [orgs])
-    for mod <- [Op.AuthToken, Op.UserIdentity, Op.Session], do: Repo.query!("DELETE FROM #{table.(mod)} WHERE #{col.(mod, :credential_id)} = ANY($1)", [credentials])
-    Repo.query!("DELETE FROM #{table.(Op.Credential)} WHERE #{col.(Op.Credential, :id)} = ANY($1)", [credentials])
-    Repo.query!("DELETE FROM #{table.(Op.Org)} WHERE #{col.(Op.Org, :id)} = ANY($1)", [orgs])
-  end
-
   defp notices(user_id, event \\ "auth.invite_accepted") do
     Notification
     |> Ash.Query.filter(recipient_id == ^user_id and event_type == ^event)

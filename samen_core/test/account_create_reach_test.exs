@@ -60,7 +60,7 @@ defmodule Samen.AccountCreateReachTest do
     # a removal of a member and a change of one's own password hold the lock a join and a proof take, and write no join
     "lock_claim" =>
       ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex
-         samen_core/lib/samen/identity/members.ex),
+         samen_core/lib/samen/identity/members.ex samen_core/lib/samen/identity/reauth.ex),
     "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),

@@ -1322,7 +1322,8 @@ defmodule Samen.Web.Router do
   your identity provider" placeholders to the real session list + revoke
   controls once the host's `namespace` actually mounts the framework spine's
   `Identity.Session` (never inferred from compilation alone — see
-  `Samen.Web.Settings.SecurityLive`), plus `:spine_totp` (ADR-035 §5 A7, default
+  `Samen.Web.Settings.SecurityLive`) and mounts the change-password page at
+  `/settings/security/password` (`Samen.Web.Settings.PasswordLive`), plus `:spine_totp` (ADR-035 §5 A7, default
   `false`) — the EXPLICIT opt-in that mounts `/settings/security/2fa` →
   `Samen.Web.Auth.TotpEnrollLive` and flips SecurityLive's 2FA placeholder to a
   real enrollment link (wire it only when `namespace` mounts the spine's
@@ -1358,11 +1359,12 @@ defmodule Samen.Web.Router do
       # honesty posture as `spine_sessions`). Absent it, this surface is
       # byte-for-byte unchanged (the `settings_surface_test.exs` RP-ST-4 default).
       spine_totp = Keyword.get(opts, :spine_totp, false)
+      spine_sessions = Keyword.get(opts, :spine_sessions, false)
 
       labels =
         (Keyword.get(opts, :labels) || %{})
         |> Map.put(:settings_path, path)
-        |> Map.put(:spine_sessions, Keyword.get(opts, :spine_sessions, false))
+        |> Map.put(:spine_sessions, spine_sessions)
         |> Map.put(:spine_totp, spine_totp)
 
       mount =
@@ -1414,6 +1416,19 @@ defmodule Samen.Web.Router do
           session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
           live("#{path}/security/2fa", Samen.Web.Auth.TotpEnrollLive)
         end
+      end
+
+      # Changing one's own password: the framework keeps the passwords only on a host whose sessions it keeps, so the page and
+      # its POST exist only under `spine_sessions`. Like two-factor it acts on a CREDENTIAL, so it requires a signed-in person.
+      if spine_sessions do
+        live_session :"#{session_name}_password",
+          layout: {Samen.Web.Layouts, :app},
+          on_mount: [{Samen.Web.Auth, :ensure_authenticated}],
+          session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+          live("#{path}/security/password", Samen.Web.Settings.PasswordLive)
+        end
+
+        post("#{path}/security/password", Samen.Web.Settings.PasswordController, :update, private: %{samen_mount: mount})
       end
 
       # ADR-035 §4.3/§5 A4 — Settings/Security's session revoke controls. A

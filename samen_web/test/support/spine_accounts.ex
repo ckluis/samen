@@ -111,4 +111,25 @@ defmodule Samen.WebTest.SpineAccounts do
     [m] = Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{role: role}, authorize?: false) |> Ash.update!()
   end
+
+  @doc """
+  Delete the committed accounts of a test that ran with `Samen.TestSandbox.auto!/1`: `[{org id, credential id}]`, with
+  their users, memberships, notifications, invitations, tokens and sessions.
+  """
+  def purge!(made) do
+    {orgs, credentials} = Enum.unzip(made)
+    orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
+    credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
+    table = &AshPostgres.DataLayer.Info.table/1
+    col = fn mod, name -> Ash.Resource.Info.attribute(mod, name).source end
+    users = "SELECT #{col.(Op.User, :id)} FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)"
+
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Membership)} WHERE #{col.(Op.Membership, :org_id)} = ANY($1) OR #{col.(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Samen.WebTest.Primitives.Notification)} WHERE #{col.(Samen.WebTest.Primitives.Notification, :org_id)} = ANY($1)", [orgs])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Invitation)} WHERE #{col.(Op.Invitation, :org_id)} = ANY($1)", [orgs])
+    for mod <- [Op.AuthToken, Op.UserIdentity, Op.Session], do: Samen.WebTest.Repo.query!("DELETE FROM #{table.(mod)} WHERE #{col.(mod, :credential_id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Credential)} WHERE #{col.(Op.Credential, :id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Org)} WHERE #{col.(Op.Org, :id)} = ANY($1)", [orgs])
+  end
 end
