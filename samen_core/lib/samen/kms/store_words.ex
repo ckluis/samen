@@ -11,6 +11,7 @@ defmodule Samen.Kms.StoreWords do
           check: String.t(),
           remedy: String.t(),
           copy_without_key: String.t(),
+          no_other_source: String.t(),
           shred_rolls_back?: boolean()
         }
 
@@ -27,6 +28,8 @@ defmodule Samen.Kms.StoreWords do
         "no command binds a database to another key store",
     # what a database copy without the subject's key shows
     copy_without_key: "a restore brings back ciphertext, never the key",
+    # what `kms.after_restore` cannot find without the earlier database or a list
+    no_other_source: "the erasure of a person with no vaulted data is not in the key store and is not found",
     # whether a key destroyed in a transaction is there again when the transaction rolls back
     shred_rolls_back?: false
   }

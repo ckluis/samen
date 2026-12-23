@@ -208,11 +208,25 @@ defmodule Samen.Kms do
   """
   @callback key_in_copy(repo :: module(), subject_id) :: {:ok, boolean()} | {:error, term()}
 
+  # --- a restored database ---
+  @doc """
+  Whether the database is the one the store last recorded (`Samen.Kms.Fingerprint.state/1`), or `:failed` when it cannot be read.
+  OPTIONAL: for a store that is restored together with the database, and so loses the erasures made since the backup. It is asked
+  once a minute by a running app (`Samen.Kms.Fingerprint.refresh/1`); a start asks through `c:start_check/1`.
+  """
+  @callback restore_state() :: Samen.Kms.Fingerprint.state() | :failed
+
+  @doc """
+  Record the database as the one in use, after a run of `kms.after_restore` that left nothing undone. OPTIONAL, with `c:restore_state/0`.
+  `run` says what the run did: no subject id and no free text.
+  """
+  @callback restore_settled(run :: map()) :: :ok | {:error, term()}
+
   # --- its words ---
   @doc "The words the shared messages use for this store, where they differ from those of a key directory (`Samen.Kms.StoreWords`). OPTIONAL."
   @callback store_words() :: map()
 
-  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0, start_check: 1, key_in_copy: 2, store_words: 0]
+  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0, start_check: 1, key_in_copy: 2, restore_state: 0, restore_settled: 1, store_words: 0]
 
   defmodule StartRefused do
     @moduledoc "Raised when an app would start on a key store that cannot serve this database (`Samen.Kms.start_check!/1`)."
@@ -242,10 +256,12 @@ defmodule Samen.Kms do
   # what `adapter` answers to an optional callback, or `default` when it does not have it
   @spec ask(term(), atom(), [term()], default) :: term() | default when default: term()
   def ask(adapter, callback, args, default) do
-    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, callback, length(args)),
-      do: apply(adapter, callback, args),
-      else: default
+    if answers?(adapter, callback, length(args)), do: apply(adapter, callback, args), else: default
   end
+
+  @doc false
+  @spec answers?(term(), atom(), arity()) :: boolean()
+  def answers?(adapter, callback, arity), do: is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, callback, arity)
 
   @doc """
   The identity of the configured adapter's store (`c:store_id/0`). `{:error, :not_supported}` for an adapter that does not

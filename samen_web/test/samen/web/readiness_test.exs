@@ -224,6 +224,32 @@ defmodule Samen.Web.ReadinessTest do
     end
   end
 
+  describe "a restored database (ADR-057)" do
+    alias Samen.Kms.Fingerprint
+
+    test "is one line in the body, never in the status; the database on record has none", %{oban: oban} do
+      on_exit(fn -> Fingerprint.hold(nil) end)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        for {state, line} <- [
+              {{:changed, ["timeline"]}, "kms_restore: RESTORED this database is not the one on record (its timeline)"},
+              {{:not_available, ["system"]}, "kms_restore: NOT AVAILABLE restore detection is not available: the identifier of the cluster cannot be read"},
+              {:failed, "kms_restore: UNKNOWN whether this database was restored could not be read"}
+            ] do
+          Fingerprint.hold(state)
+          assert {200, "ready\n" <> body} = Readiness.report(repo: Repo, oban: oban)
+          assert String.starts_with?(body, line)
+          refute body =~ "\n"
+        end
+      end)
+
+      for state <- [:same, nil] do
+        Fingerprint.hold(state)
+        assert {200, "ready"} = Readiness.report(repo: Repo, oban: oban)
+      end
+    end
+  end
+
   describe "red: Oban not running" do
     test "oban down flips {:ok}→{:error}; repo + kms stay :ok (positive control)" do
       # An Oban instance that was never started — `Oban.config/1` raises; check fails closed.

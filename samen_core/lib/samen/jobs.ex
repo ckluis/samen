@@ -187,6 +187,8 @@ defmodule Samen.Jobs do
       re-embeds ONLY `aie_embedding` rows whose stamped model has drifted from the currently
       configured embedder — never a full-table re-embed. A no-op / self-discarding job on a
       host with no embedder wired (ADR-014 fail-honest: nothing to re-embed against).)
+    - `Samen.Kms.ErasureList.ExportWorker` (the erasure list, stored outside the database; hourly or as configured), only when
+      `config :samen_core, :kms_erasure_list_export` names a storage: absent otherwise.
   """
   @spec default_crontab() :: [{String.t(), module()}]
   def default_crontab do
@@ -199,7 +201,7 @@ defmodule Samen.Jobs do
       {"0 3 * * *", Samen.Retention.SweepWorker},
       {"0 1 * * *", Samen.AuditEvent.PartitionManager},
       {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker}
-    ]
+    ] ++ Samen.Kms.ErasureList.ExportWorker.crontab()
   end
 
   @doc """

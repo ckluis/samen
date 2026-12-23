@@ -1,15 +1,16 @@
 # ADR-057 — A managed key store: wrapped keys in the database, master keys outside it
 
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
-  (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5).
-  Not built: restore detection, rotation, import and the way back. A production build refuses the store until they are.
+  (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5),
+  restore detection (section 6). Not built: rotation, import and the way back. A production build refuses the store until they are.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
 - **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
   `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
-  `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`.
+  `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`,
+  `Samen.Kms.Fingerprint`, `Samen.Kms.ErasureList.ExportWorker`.
 
 ---
 
@@ -129,7 +130,37 @@ that still holds the person's wrapped key is a violation, whether or not a maste
 
 **Words.** The messages that serve every key store take their nouns and advice from `Samen.Kms.StoreWords`.
 
-## 6. Alternatives
+## 6. A restored database
+
+A restored database holds the keys of the people erased since its backup, and nothing in it says so (section 2). The store therefore
+records which database it is in (`Samen.Kms.Fingerprint`, the row of `kms_store_state`):
+
+| Value | Read from | Another one after |
+|---|---|---|
+| the cluster's identifier | `pg_control_system()` | a restore into a new cluster |
+| its timeline | the name of the write-ahead log file in use | a restore to a point in time, a replica that takes over |
+| the database's id | `pg_database` | a dump loaded into a new database |
+
+The timeline comes from the log file in use, because the control file shows the new one only after the next checkpoint. The first
+start on a database records the values. The app compares them when it starts and once a minute.
+
+- **A value differs.** A production start is refused (`:restored`), after every check of section 5; elsewhere the log says it. A running app
+  says it in the log and as a line of `/readyz`, and goes on. Key store commands run.
+- **A value cannot be read**, by the role of the app or on the server it runs on. The others are compared, and the log, `/readyz`
+  and the doctor say "restore detection is not available". They never say that all is well. A value that becomes readable is
+  recorded at the next start.
+- **`kms.after_restore`** applies the erasures the restored database lacks and records this database as the one in use when it left nothing
+  undone: no erasure that failed, none beyond the number one run takes. The erasures come from the database that was in use before or from a
+  list; the store's own tombstones are as old as the backup. "Nothing was lost" needs a reason, which the audit log keeps.
+- **An erasure list** names, beside the erasures with a completed report, every key that was destroyed in the database without one: a
+  restore brings that key back as well. `Samen.Kms.ErasureList.ExportWorker` stores a list outside the database on a schedule, when
+  `config :samen_core, :kms_erasure_list_export` names a storage.
+
+**What is not detected:** a disk snapshot put back in place, a dump loaded into the same database, and a backup that was taken before the
+first record. The app starts, and people erased since the backup may be readable. The command belongs after every restore, detected or
+not. The three values are readable by an ordinary role on Postgres 16; on a managed provider that is not verified.
+
+## 7. Alternatives
 
 | Alternative | Why not |
 |---|---|
@@ -139,7 +170,7 @@ that still holds the person's wrapped key is a violation, whether or not a maste
 | Encrypt the fields under the master key directly | No erasure by key destruction at all. |
 | Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
 
-## 7. Consequences
+## 8. Consequences
 
 - ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
   replaced by section 2: a bound in time, and a command after every restore.

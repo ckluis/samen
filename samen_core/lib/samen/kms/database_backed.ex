@@ -3,7 +3,7 @@ defmodule Samen.Kms.DatabaseBacked do
   The managed key store (ADR-057): a `Samen.Kms` adapter that keeps each subject's key, wrapped, in the app's own database, and
   no master key anywhere in it. The master keys are the wrapper's (`Samen.Kms.Wrapper`, by default the environment's keyring).
 
-  **A production build refuses this adapter** (`prod_readiness/1`). Restore detection and rotation are not built.
+  **A production build refuses this adapter** (`prod_readiness/1`). Rotation is not built.
 
   ## What erasing means here
 
@@ -46,6 +46,10 @@ defmodule Samen.Kms.DatabaseBacked do
   master key that is missing, is another one than the recorded or is retired, a store without its tables, and an empty store
   beside data whose keys are elsewhere. `Samen.Kms.StoreHealth` says which it is and what puts it right.
 
+  A database that is not the one the store last recorded was restored, moved or taken over by a replica, and may hold the keys of
+  people erased since. A production start is refused until `kms.after_restore` has run; elsewhere the log says it.
+  `Samen.Kms.Fingerprint` says what is compared and what cannot be seen.
+
   No statement that carries or returns a wrapped key is logged or sent to telemetry.
   """
 
@@ -54,7 +58,7 @@ defmodule Samen.Kms.DatabaseBacked do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Kms
-  alias Samen.Kms.{Binding, Crypto, StoreHealth, SubjectKeyRow, Wrapper}
+  alias Samen.Kms.{Binding, Crypto, Fingerprint, StoreHealth, SubjectKeyRow, Wrapper}
   alias Samen.Vault.VaultRow
 
   @store_subject "sys:store"
@@ -70,7 +74,7 @@ defmodule Samen.Kms.DatabaseBacked do
   @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
   def prod_readiness(opts \\ []) do
     with :ok <- Wrapper.configured().readiness(opts) do
-      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: its restore detection and rotation are not built."}
+      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: its rotation is not built."}
     end
   end
 
@@ -81,6 +85,7 @@ defmodule Samen.Kms.DatabaseBacked do
       backed_up: "the database",
       check: "check `config :samen_core, :kms_adapter`",
       remedy: "configure the key store this database was bound to (`config :samen_core, :kms_adapter`); no command binds a database to another key store",
+      no_other_source: "the key store was restored with the database: an erasure made after the backup is not in it and is not found",
       copy_without_key: "it holds no wrapped key of this person",
       shred_rolls_back?: true
     }
@@ -310,14 +315,32 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @doc """
   What an app asks before it starts on this store (`c:Samen.Kms.start_check/1`): `:ok`, or the first finding of
-  `Samen.Kms.StoreHealth` and the text for the operator.
+  `Samen.Kms.StoreHealth` and the text for the operator. In production it is also `:restored` for a database that is not the one on
+  record. The first start on a database records it.
   """
   @impl true
-  def start_check(opts), do: with({:error, {cause, _} = finding} <- health(), do: {:error, cause, StoreHealth.message(finding, opts)})
+  def start_check(opts) do
+    with :ok <- health(), {:ok, state} <- found(&{:ok, &1 |> Fingerprint.at_start() |> Fingerprint.hold()}) do
+      if match?({:changed, _}, state) and Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)),
+        do: {:error, :restored, restored_text(state)},
+        else: :ok
+    else
+      {:error, {cause, _} = finding} -> {:error, cause, StoreHealth.message(finding, opts)}
+    end
+  end
 
-  defp health do
+  defp restored_text(state) do
+    Fingerprint.describe(state) <>
+      ", with the database that was in use before or an erasure list. When nothing was lost, say so to it with a reason " <>
+      "(--no-other-source --reason TEXT). The app starts after that."
+  end
+
+  defp health, do: found(&StoreHealth.check/1)
+
+  # `fun` over the repo, or the finding that there is none or that it does not answer
+  defp found(fun) do
     case repo() do
-      {:ok, repo} -> StoreHealth.check(repo)
+      {:ok, repo} -> fun.(repo)
       {:error, cause} -> {:error, {cause, %{}}}
     end
   rescue
@@ -325,6 +348,14 @@ defmodule Samen.Kms.DatabaseBacked do
       report(e)
       {:error, {:database_unreadable, %{}}}
   end
+
+  @impl true
+  def restore_state do
+    with {:error, _finding} <- found(&Fingerprint.state/1), do: :failed
+  end
+
+  @impl true
+  def restore_settled(run), do: answer(&not_written/1, &Fingerprint.record(&1, run))
 
   # ---- the database ----------------------------------------------------------------------------------------------------------
 
