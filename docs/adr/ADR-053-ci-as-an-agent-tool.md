@@ -1085,4 +1085,13 @@ than its files select: it edits two helpers that 33 of the sabotages depend on. 
 which count as whole files. An after-merge run also replays what a pull request already ran, which is the price of a base that does
 not depend on what a pull request ran.
 
+**Together with section 8.** Only the share before the merge is cut into jobs of about 480 s, at most four of each kind; the after-merge
+steps have no such target and keep the 1,800 s ceiling. Planned by `scripts/ci actions plan pr --selection` for the same nine pull requests, in
+minutes of planned work without a job's setup:
+
+| Pull request | #255 | #256 | #257 | #258 | #259 | #260 | #261 | #262 | #263 |
+|---|---|---|---|---|---|---|---|---|---|
+| Longest break-the-code job | 21 | 7 | 15 | 5 | 5 | 4 | 8 | 7 | 13 |
+| All matrix jobs | 21 | 21 | 24 | 18 | 18 | 19 | 20 | 18 | 24 |
+
 Sabotages 3620-3650 flip the six cases.

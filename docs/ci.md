@@ -504,6 +504,10 @@ the verdict, `deferred` in `_ci/last.json`, and a list in the summary of `ci-pr`
 the plan. `scripts/sabotage.sh --changed <ref>` and `scripts/mutate.sh --changed <ref>` without `--tier before-merge` still run
 the whole selection.
 
+**How long a pull request waits for it.** Only the share before the merge is divided over Actions jobs: jobs of about eight minutes of
+planned work, at most four for the sabotages and four for the mutants, more only when a job would pass 30 minutes (section 10). The
+after-merge run holds nobody up, so its jobs take up to 30 minutes each.
+
 **After the merge.** `.github/workflows/after-merge.yml` runs every six hours, with at most 6 jobs at a time, so that pull requests keep runners. It starts from the
 newest commit on `main` that a green run of itself or of the nightly covered, and replays the full selection of everything merged
 since (`--merged-since`: also a path one merge changed and a later one changed back). It ends green without work when that commit is
@@ -641,7 +645,8 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
-  | `preflight`, `kms_container_drill`, `sabotage_changed`, `mutation_changed` | as named |
+  | `preflight`, `kms_container_drill` | as named |
+  | `sabotage_changed`, `mutation_changed` | the share of the change that runs before the merge (section 7b); `_01` to `_04` when divided |
 
   **A divided suite.** `scripts/suite_shard.sh --shard i/n` runs every n-th test file of a project under `mix test
   --warnings-as-errors` and prints how many it ran; `ci-pr` adds the counts up and compares them with the lister's total, as it does for
@@ -666,7 +671,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   under a 30 min limit, and the corpus slices, 34.9 min under 35, were cancelled one after the other); the slice counts are
   sized so a slice takes about half its limit at the measured gross cost per item (`ci/steps.conf` comments; `TIMEOUT` in
   `scripts/ci_test.sh` asserts it from the generated counts).
-  The two `--changed` jobs' work scales with the diff, not with history, so the PR workflow's `plan` job runs
+  The work of the two `--changed` jobs is the share that runs before the merge (section 7b). It scales with the diff, not with history, so the PR workflow's `plan` job runs
   `scripts/ci actions plan pr --selection --base <PR base>` (it needs the toolchain: `mutate.sh --list` runs the
   mutation engine): it asks each such step's own lister how many items this diff selects and sets
   `timeout = min(360, max(history value, 5 * ceil(2 * selected * shard_each_s / 60 / 5)))` — twice the lane-seconds at
@@ -678,7 +683,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   the measured seconds per patch for the kinds that cost more than the flat `shard_each_s` (a source for every row; the
   `ci_driver_guard_test.exs` kind = 66 s, from PR #226's cancelled job: 85 such patches in ONE job were 93.5 min). `sabotage.sh
   --list` prints the per-kind counts (`shard_rate_item`), and the plan estimates, limits and slices exactly as for
-  `mutation_changed`: past `actions_slice_max_s` (1,800 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
+  `mutation_changed`: past `actions_slice_target_s` (480 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
   cost-balanced share of the selection's patch numbers (`balanced_chunks` with the step's per-kind cost, the nightly corpus slices' own code path, so
   `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
   `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are CONTIGUOUS runs of
@@ -693,8 +698,9 @@ when no fixed release exists, the finding is reported, not suppressed.
   job was cancelled). `scripts/mutation/rates.tsv` holds the measured seconds per mutant per target (a source for every
   row; `vault.ex` = 76); a target with no row costs `shard_each_s`. The plan reads the per-target counts the lister prints
   (`shard_rate_item`), estimates the job as the sum of count x rate, sets the limit to 2 x the estimate (5 min steps) and,
-  when the estimate exceeds `actions_slice_max_s` (1,800 s: the 2 x rule then gives the 60 min a job is allowed), splits the
-  step into `ceil(estimate / 1800)` matrix slices `mutation_changed_01..k` running `--slice i/k` (= `mutate.sh --shard i/k`,
+  when the estimate exceeds `actions_slice_target_s` (480 s), splits the step into `ceil(estimate / 480)` matrix slices, at most
+  `actions_slice_target_jobs` (4), or `ceil(estimate / 1800)` when that is more (`actions_slice_max_s`: the 2 x rule then gives the 60 min
+  a job is allowed). The slices are `mutation_changed_01..k` running `--slice i/k` (= `mutate.sh --shard i/k`,
   a round-robin share of every target; a slice past the last mutant is an empty-slice PASS). Per-target counts that do not
   sum to the lister's total refuse the plan. Because the slice count depends on the diff, the `plan` job publishes
   `plan.json` as the `actions-plan` artifact and `ci-pr` runs `scripts/ci actions verify … --from-plan plan.json`: the
@@ -709,8 +715,8 @@ when no fixed release exists, the finding is reported, not suppressed.
 - `.github/workflows/nightly.yml`: cron `17 3 * * *` (03:17 UTC) + `workflow_dispatch`; `scripts/ci full`, the
   same jobs as `pr` minus the two `--changed` jobs, plus `multinode`, 36 corpus slices (`--slice i/36`) and 12
   mutation slices; `ci-full` sums the slices against the lister's total and `ls scripts/sabotages/*.patch`.
-- `.github/workflows/after-merge.yml`: cron `41 1-22/3 * * *` + `workflow_dispatch`; `scripts/ci merged` from the last commit a
-  green run covered, `max-parallel: 8`, read permissions only (section 7b).
+- `.github/workflows/after-merge.yml`: cron `41 5,11,17,23 * * *` + `workflow_dispatch`; `scripts/ci merged` from the last commit a
+  green run covered, `max-parallel: 6`, read permissions only (section 7b).
 - `ci-pr` ends with the state of `main` (section 7b); its token reads contents, actions and pull requests.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale

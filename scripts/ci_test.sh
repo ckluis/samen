@@ -4005,6 +4005,22 @@ p = sys.argv[1]; d = json.load(open(p)); d["deferred"] = {}; json.dump(d, open(p
   has "$T/td6" 'sab deferred nothing it reported, the plan said 4' "TIERDEFER: ... naming the step"
   drive "$T/td7" merged --budget 0 --no-cache
   eq "$RC" 0 "TIERDEFER: mode merged runs its steps"; has "$T/td7" '^CI\(merged\): PASS 1/1 .*NOT PR-READY' "TIERDEFER: ... says NOT PR-READY"; hasnt "$T/td7" '— PR-READY' "TIERDEFER: ... and never says PR-READY"
+  # a step that defers a part AND is cut into jobs of the target size: every job reports the whole deferral, the shares add up to the rest
+  mkrepo tierslice; mkdir -p "$SAMEN_CI_REPO/ci" "$T/ts.res"; printf '# measured\ncore/slow\t10\tmeasured: 100 s for 10 items = 10 s each\n' > "$SAMEN_CI_REPO/ci/rates.tsv"
+  { for n in $(seq 1 97); do echo "  $n-a.patch x"; done; echo "  core/slow   97 items"; echo "  later 98-b.patch (1)"; echo "DEFERRED: 1"; echo "SELECTED 97"; } > "$T/tl.list"
+  { echo "$APPS"
+    printf '[step sab]\ncmd = r="${CI_SHARD_ARGS#--range }"; echo "PROCESSED $(( ${r#*-} - ${r%%%%-*} + 1 ))"\nshard_list = cat %s\nshard_kind = ranges\nshard_each_s = 10\n' "$T/tl.list"
+    printf 'shard_item = ^  ([0-9]+-\\S+\\.patch) x\nshard_total = ^SELECTED ([0-9]+)$\nshard_check = ^PROCESSED ([0-9]+)$\nshard_rates = ci/rates.tsv\nshard_rate_item = ^  (\\S+)\\s+(\\d+) items$\n'
+    printf 'actions_slice_max_s = 1800\nactions_slice_target_s = 480\nactions_slice_target_jobs = 4\ndefer_total = ^DEFERRED: ([0-9]+)$\ndefer_item = ^  later (\\S+) \\((\\d+)\\)$\nmodes = pr\ninputs = core/ @base\nest_s = 3\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  ( cd "$R" && git add -A && git commit -qm rates ) >/dev/null 2>&1; head="$(git -C "$R" rev-parse HEAD)"
+  drive "$T/tl.plan" actions plan pr --json --selection
+  eq "$(jsonget "$T/tl.plan" '" ".join(j["name"] + "=" + j["slice"] for j in d["jobs"])')" "sab_01=1/3 sab_02=2/3 sab_03=3/3" "TIERDEFER: only what runs before the merge is cut into jobs (970 s of work: three)"
+  local i; for i in 1 2 3; do
+    drive "$T/tl.$i" pr --only-steps sab --slice "$i/3" --budget 0 --no-cache --require-base; mkdir -p "$T/ts.res/ci-result-sab_0$i"; cp "$SAMEN_CI_HOME/last.json" "$T/ts.res/ci-result-sab_0$i/"
+  done
+  drive "$T/tl.v" actions verify pr --results "$T/ts.res" --expect-head "$head" --from-plan "$T/tl.plan"
+  eq "$RC" 0 "TIERDEFER: the jobs of a divided step each report the deferral and verify together"
+  has "$T/tl.v" '^- `sab`: 1 \(98-b\.patch\)$' "TIERDEFER: ... and the summary counts it once"
   # the committed manifest: the pull-request steps are tiered and accounted for, the merged steps defer nothing
   python3 -I - "$ROOT/ci/steps.conf" > "$T/td.man" 2>&1 <<'PY'
 import re, sys
