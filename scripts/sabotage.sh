@@ -62,13 +62,11 @@
 #                             selected (position mod n == i-1, in the listing's order): the n
 #                             shards are disjoint and their union is the selection. The N-lane
 #                             corpus (scripts/sabotage-lanes.sh) runs one shard per lane.
-#   --tier before-merge     (with --changed) WHEN a patch runs (ci/break_tiers.conf, scripts/break_tiers.py, ADR-053 section 8).
-#                             The selection grows by the patches whose own file the change adds or edits and by those whose
-#                             named test an edit of its test file can reach; then only security patches and the change's own
-#                             patches stay. Every other one is DEFERRED: named by --list, counted by `SABOTAGE DEFERRED: n`
-#                             (in --list and in the run), replayed after the merge by --merged-since, never called passed.
-#   --merged-since <ref>    the after-merge selection: the same three rules over every path any merge since <ref> touched, both
-#                             tiers, nothing deferred.
+#   --tier before-merge     (with --changed) only the patches that meet what the change touches (scripts/break_tiers.py, ADR-053
+#                             section 8): the patch file is added or edited, the change alters the test it names, or it edits a
+#                             function or block the change edits. Every other one is DEFERRED: named by --list, counted by
+#                             `SABOTAGE DEFERRED: n` (in --list and in the run), replayed after the merge, never called passed.
+#   --merged-since <ref>    the after-merge selection: all of these, for every path any merge since <ref> touched, nothing deferred.
 #   --list, --dry-run       print the SELECTED patch set (name + resolved APP,
 #                             and the count) and EXIT — no patch is applied and
 #                             no test runs. Fast proof of what a filter will run.

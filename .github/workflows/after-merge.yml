@@ -1,13 +1,13 @@
 # ADR-053 section 8 - `scripts/ci merged`: what a pull request deferred, and everything else its change selects, replayed on main.
-# Every 3 hours; it does nothing when a green run already covered main's head. The base is the newest commit a green run of this
+# Every 6 hours; it does nothing when a green run already covered main's head. The base is the newest commit a green run of this
 # workflow or of the nightly covered, so a red run's work is selected again by the next one. The logic is in
-# scripts/ci_main_state.py and scripts/break_tiers.py (cases MERGEDRANGE, TIERSEL, TIERDEFER of scripts/ci_test.sh). At most 8 jobs
+# scripts/ci_main_state.py and scripts/break_tiers.py (cases MERGEDRANGE, TIERSEL, TIERDEFER of scripts/ci_test.sh). At most 6 jobs
 # at once, so pull requests keep runners. `ci-pr` refuses new merges while the last completed run here is not green.
 name: after-merge
 
 on:
   schedule:
-    - cron: "41 1-22/3 * * *"   # every 3 hours, UTC; not at the nightly's hour
+    - cron: "41 5,11,17,23 * * *"   # every 6 hours, UTC; not at the nightly's hour
   workflow_dispatch:
 
 permissions:
@@ -73,7 +73,7 @@ jobs:
     timeout-minutes: ${{ matrix.timeout_min }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 6
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     services:
       postgres:

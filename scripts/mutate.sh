@@ -83,10 +83,10 @@
 #                       for the same reason it is in sabotage.sh: `git diff`
 #                       never lists new files, so without it a batch that ADDS a
 #                       guard module selects NONE of its own mutants.
-#   --tier before-merge (with --changed) keep only the targets that are security (ci/break_tiers.conf, scripts/break_tiers.py,
-#                       ADR-049 section 10). Every other changed target is DEFERRED: named by --list with its mutant count, counted
-#                       by `MUTATION DEFERRED: n`, run after the merge by --merged-since, never called passed.
-#   --merged-since <ref> the after-merge selection: every target any merge since <ref> touched, both tiers, nothing deferred.
+#   --tier before-merge (with --changed) keep only the mutants inside the functions and blocks the change edits
+#                       (scripts/break_tiers.py, ADR-049 section 10). The other mutants of a changed target are DEFERRED: --list names
+#                       the target with their count, `MUTATION DEFERRED: n` counts them, --merged-since runs them after the merge.
+#   --merged-since <ref> the after-merge selection: every mutant of every target any merge since <ref> touched, nothing deferred.
 #   --shard <i>/<n>     a DETERMINISTIC 1-based partition of the selected mutant
 #                       list (index mod n == i-1). The n shards are disjoint and
 #                       their union is the whole selection, so a 2,852-mutant soak
@@ -487,25 +487,18 @@ derived_for() { # derived_for <relpath> <app> -> space-separated derived additio
 # The tiers (scripts/break_tiers.py): one process answers for every row; it failing is this run failing, never "nothing selected".
 FILTERED_ROWS="$WORK/targets_filtered"
 : > "$FILTERED_ROWS"
-: > "$WORK/tier_before"; : > "$WORK/tier_after"; : > "$WORK/rows_deferred"
 if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
   if [[ -n "$TIER" ]]; then tier_args=(--changed "$CHANGED_FIRST"); else tier_args=(--merged-since "$MERGED_SINCE"); fi
   cut -f1 "$TARGET_ROWS" | sort -u | python3 -I "$REPO_ROOT/scripts/break_tiers.py" targets "${tier_args[@]}" > "$WORK/tiers" \
     || fail "the tiers could not be read (see above) — no mutant was applied"
-  if [[ -n "$TIER" ]]; then
-    awk -F'\t' '$1 == "before" { print $2 }' "$WORK/tiers" > "$WORK/tier_before"
-    awk -F'\t' '$1 != "before" { print $2 }' "$WORK/tiers" > "$WORK/tier_after"
-  else
-    cut -f2 "$WORK/tiers" > "$WORK/tier_before"
-  fi
+  cut -f1 "$WORK/tiers" > "$WORK/tier_paths"
 fi
 while IFS=$'\t' read -r relpath app tests; do
   [[ -n "$relpath" ]] || continue
   [[ -z "$FILTER_APP" || "$app" == "$FILTER_APP" ]] || continue
   [[ -z "$FILTER_FILE" || "$relpath" == "$FILTER_FILE" ]] || continue
   if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
-    grep -qxF "$relpath" "$WORK/tier_after" && printf '%s\t%s\t%s\n' "$relpath" "$app" "$tests" >> "$WORK/rows_deferred"
-    grep -qxF "$relpath" "$WORK/tier_before" || continue
+    grep -qxF "$relpath" "$WORK/tier_paths" || continue
   elif [[ $TOUCH_MODE -eq 1 ]]; then
     grep -qxF "$relpath" "$TOUCH_SET" || continue
   fi
@@ -522,23 +515,34 @@ MUTANTS="$WORK/mutants"
 
 while IFS=$'\t' read -r relpath _app _tests; do
   [[ -z "$relpath" || -f "$REPO_ROOT/$relpath" ]] || fail "target file does not exist: $relpath"
-done < <(cat "$FILTERED_ROWS" "$WORK/rows_deferred")
+done < "$FILTERED_ROWS"
 # ONE engine call lists every file: a VM start per target made the listing (and each plan that asks for it) take a minute.
 SITES="$WORK/sites"
 : > "$SITES"
-if [[ "$target_count" -gt 0 || -s "$WORK/rows_deferred" ]]; then
+if [[ "$target_count" -gt 0 ]]; then
   # shellcheck disable=SC2046  # relpaths never contain whitespace (lint-enforced rows)
-  (cd "$REPO_ROOT" && elixir "$ENGINE" list $(cut -f1 "$FILTERED_ROWS" "$WORK/rows_deferred" | sort -u)) > "$SITES" 2>"$WORK/sites.err" \
+  (cd "$REPO_ROOT" && elixir "$ENGINE" list $(cut -f1 "$FILTERED_ROWS" | sort -u)) > "$SITES" 2>"$WORK/sites.err" \
     || { cat "$WORK/sites.err"; fail "engine could not enumerate the selected targets (the message above names the file)"; }
 fi
 # In the order of the target rows, a target's own sites in the engine's order; a file listed for two apps gives its sites to both.
-mutant_rows() { # mutant_rows <target rows>
-  awk -F'\t' -v fam="$FILTER_FAMILY" '
+awk -F'\t' -v fam="$FILTER_FAMILY" '
   FILENAME == ARGV[1] { if ($1 != "" && (fam == "" || $4 == fam)) site[$1, ++n[$1]] = $0; next }
-  $1 != "" { for (i = 1; i <= n[$1]; i++) print site[$1, i] "\t" $2 "\t" $3 }' "$SITES" "$1"
-}
-mutant_rows "$FILTERED_ROWS" > "$MUTANTS"
-mutant_rows "$WORK/rows_deferred" > "$WORK/mutants_deferred"
+  $1 != "" { for (i = 1; i <= n[$1]; i++) print site[$1, i] "\t" $2 "\t" $3 }' "$SITES" "$FILTERED_ROWS" > "$MUTANTS"
+: > "$WORK/mutants_deferred"
+if [[ -n "$TIER" ]]; then
+  # Before the merge: the mutants whose line is in a part of the file the change edits. A target of $WORK/tiers without a readable
+  # line list keeps all of them.
+  mv "$MUTANTS" "$WORK/mutants_all"; : > "$MUTANTS"
+  awk -F'\t' -v before="$MUTANTS" -v after="$WORK/mutants_deferred" '
+    FILENAME == ARGV[1] { spec[$1] = $2; next }
+    { keep = (spec[$1] !~ /^(none|[0-9]+-[0-9]+(,[0-9]+-[0-9]+)*)$/); m = split(spec[$1], part, ",")
+      for (i = 1; !keep && i <= m; i++) if (split(part[i], e, "-") == 2 && $2 + 0 >= e[1] + 0 && $2 + 0 <= e[2] + 0) keep = 1
+      print > (keep ? before : after) }' "$WORK/tiers" "$WORK/mutants_all"
+  [[ $(( $(grep -c '' "$MUTANTS") + $(grep -c '' "$WORK/mutants_deferred") )) -eq $(grep -c '' "$WORK/mutants_all") ]] \
+    || fail "the mutants before and after the merge do not add up to the selection"
+  awk -F'\t' 'FILENAME == ARGV[1] { have[$1] = 1; next } $1 in have' "$MUTANTS" "$FILTERED_ROWS" > "$WORK/rows_before"
+  mv "$WORK/rows_before" "$FILTERED_ROWS"; target_count=$(grep -c '' "$FILTERED_ROWS" || true)
+fi
 deferred_line() {
   [[ -z "$TIER" ]] || echo "MUTATION DEFERRED: $(grep -c '' "$WORK/mutants_deferred" || true) mutants of this change run after the merge (not run here, not passed)"
 }

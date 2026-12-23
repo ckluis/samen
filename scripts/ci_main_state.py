@@ -26,7 +26,7 @@ import time
 
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 AFTER, NIGHTLY = "after-merge.yml", "nightly.yml"
-MAX_AGE_H = {AFTER: 24, NIGHTLY: 60}  # every 3 hours / every night, with room for a late schedule
+MAX_AGE_H = {AFTER: 24, NIGHTLY: 60}  # every 6 hours / every night, with room for a late schedule
 GRACE_H = 24
 EVENTS = ("schedule", "workflow_dispatch")
 LABEL = "repairs-main"
@@ -133,8 +133,8 @@ def workflow_state(w):
     """-> (ok, sentence) for one workflow on main."""
     flows = names(".github/workflows")
     if w not in flows:
-        if w == AFTER and NIGHTLY in flows and "break_tiers.conf" not in names("ci"):
-            return True, "%s: not on main yet, and main defers nothing yet (no ci/break_tiers.conf there): nothing to wait for" % w
+        if w == AFTER and NIGHTLY in flows and "break_tiers.py" not in names("scripts"):
+            return True, "%s: not on main yet, and main defers nothing yet (no scripts/break_tiers.py there): nothing to wait for" % w
         return False, "%s is not on main: nothing replays what a pull request defers" % w
     rec = api("repos/%s/actions/workflows/%s" % (repo(), w))
     if field(rec, "state", str) != "active":

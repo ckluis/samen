@@ -20,7 +20,7 @@ there; the GitHub Actions runners (`ubuntu-24.04`) ship a node, and no workflow 
 | Mode | Use it | Runs | Last line |
 |---|---|---|---|
 | `scripts/ci quick` | during a round | diff-aware vs `origin/main` (tracked diff + untracked files): only the apps your diff reaches through the dependency graph, plus the `always` steps (`toolchain`, `apply_check`, `counts`, `docs_check`) and `double_sweep` (keyed on the whole tree, so any diff selects it), plus `sabotage --changed` | `CI(quick): PASS 19/19 in 197.5s — NOT PR-READY — run: scripts/ci pr` |
-| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base, security code only: the rest is deferred to `merged` (section 7b) | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
+| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base, what the change edits: the rest is deferred to `merged` (section 7b) | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
 | `scripts/ci full` | nightly / milestone | `pr` + the whole sabotage corpus + the whole mutation watch-list + `multinode` | same shape, `CI(full): …` |
 | `scripts/ci merged --base <sha>` | after a merge, by `after-merge.yml` | every sabotage and watch-list mutant selected by what was merged since `<sha>`, deferred ones included (section 7b) | like `quick`, never PR-ready |
 | `scripts/ci fast` | `./ci-fast.sh`'s subset | spikes, samen_core, samen_web | like `quick`, never PR-ready |
@@ -466,40 +466,45 @@ adds the replay tier.
 
 ## 7b. Before the merge or after it (ADR-053 section 8)
 
-The sabotages and mutants a change selects run in two tiers. **Security code is checked before the merge. Ordinary product code is
-checked after it, on `main`, at most about three hours later.** Nothing is dropped: a check that waits is reported as deferred, by
-count and by name, and never as passed. `scripts/ci pr` does the same on your machine as on Actions.
+A change selects every sabotage and every watch-list mutant of a file it touches. **Those that meet what the change edits run before
+the merge. The others run after it, on `main`, within about six hours.** Nothing is dropped: a check that waits is reported as
+deferred, by count and by name, and never as passed. One rule holds for all code. `scripts/ci pr` does the same on your machine as
+on Actions.
 
-**The list.** `ci/break_tiers.conf` names the paths; `scripts/break_tiers.py` reads it. Unknown means security:
+**Before the merge run** (`scripts/break_tiers.py`):
 
-- a path is ordinary only when an `after-merge` line covers it, no `security` line does, and its text names no protected primitive
-  (`security-content`);
-- a file the change adds is security, and so is every path when the base has no readable list;
-- a line the change itself adds or widens has no effect on that change: the base's list must agree;
-- a sabotage whose header speaks of organisations, tenants, masking, tokens, roles and the like (`security-words`) is security in
-  whatever file it sits.
+- every sabotage patch the change adds or edits;
+- every sabotage that edits a function or a DSL block the change edits;
+- every sabotage whose `MUST_FAIL` test the change can alter;
+- every mutant on a line of a function or block the change edits; for a new file, all of them.
 
-The step `break_tiers` fails on a line that matches no file, and prints the lib files that no line names. To defer an area, add its
-`after-merge` line in a pull request of its own; `python3 -I scripts/break_tiers.py classify <path>` says which tier a path has and why.
+**What a change edits in a file** (`scripts/break_regions.py`):
 
-**What a change selects.**
+| The changed line is | It reaches |
+|---|---|
+| in an Elixir function | every clause of that function |
+| in a DSL block (`actions do`, `create :x do`) | the innermost block around it |
+| a module attribute, a `use`, `import` or `alias`, a macro, any other statement directly in the module | the whole file |
+| an added or removed alias, attribute or function whose name the other version of the file does not mention | its own lines |
+| a comment, a `@doc`, `@moduledoc`, `@spec`, `@impl` or `@type`, a `require` | its own lines |
+| in a Python or shell function, or a section of a `.conf` file | that function or section |
+| anywhere else in these and in all other files | the changed lines and ten lines on each side |
 
-| The change edits | Sabotages | Mutants |
-|---|---|---|
-| a file a sabotage or the watch-list targets | selected; tier of the file | selected; tier of the file |
-| a sabotage patch (added or edited) | that patch, always before the merge | none |
-| only a test file a sabotage names (`TEST_FILES`) | those whose `MUST_FAIL` test the edit can reach; tier of the sabotaged file | none; the nightly runs the whole watch-list |
-| only a shared test helper (`test/support`) | none; the nightly runs the whole corpus | none; the nightly |
+A file that is new, deleted or renamed counts as a whole, and so does one whose layout the script cannot follow. A sabotage whose place
+in the file cannot be found counts as met. What cannot be decided always runs before the merge.
 
-An edit inside one test reaches that test. An edit of a setup, a helper or a tag of the module reaches all its tests. A deleted or
-renamed test, a name that cannot be found, and an edit outside the modules reach everything the file proves. A module or a test that
-is only added reaches nothing that was there. So weakening the owning test of a security file runs its sabotages before the merge.
+**What a change of a test file reaches.** An edit inside a test, or of its tag, reaches that test. An edit of a helper or an attribute
+reaches the tests that use it, also through other helpers. An edit of a setup, a module tag, a `use` or an `import` reaches every test
+of the file. A test, helper or module that is only added reaches nothing. A deleted test file, and a named test that cannot be found,
+reach every sabotage that names them. Mutants are selected by their target file only, and an edit of a shared helper in
+`test/support` selects nothing: the nightly runs the whole corpus and the whole watch-list.
 
 **In the output.** `DEFERRED sabotage_changed: 2 run after the merge — not run here, not passed: …`, a `CI(pr): DEFERRED n` line above
 the verdict, `deferred` in `_ci/last.json`, and a list in the summary of `ci-pr`, which fails when a job reports another count than
-the plan. `scripts/sabotage.sh --changed <ref>` and `scripts/mutate.sh --changed <ref>` without `--tier before-merge` still run both tiers.
+the plan. `scripts/sabotage.sh --changed <ref>` and `scripts/mutate.sh --changed <ref>` without `--tier before-merge` still run
+the whole selection.
 
-**After the merge.** `.github/workflows/after-merge.yml` runs every three hours, with at most 8 jobs at a time. It starts from the
+**After the merge.** `.github/workflows/after-merge.yml` runs every six hours, with at most 6 jobs at a time, so that pull requests keep runners. It starts from the
 newest commit on `main` that a green run of itself or of the nightly covered, and replays the full selection of everything merged
 since (`--merged-since`: also a path one merge changed and a later one changed back). It ends green without work when that commit is
 `main`'s head. A red run covers nothing, so the next run selects its work again. To run it earlier: `gh workflow run after-merge.yml`.
@@ -514,9 +519,9 @@ when its last run is older than 24 hours (`after-merge`) or 60 hours (`nightly`)
   requests that waited: re-running that one job is enough.
 - A workflow that has never completed a run passes for its first 24 hours, and the check says so. After that it counts as red.
 
-**Limits.** The state is read when `ci-pr` runs, so a pull request that was green before `main` turned red can still merge until its
-check runs again. The schedule only exists once the file is on `main`. A pull request runs its own copy of the list, the scripts and
-the workflow (section 10, Limits); the base's list and the after-merge run on `main` do not depend on that copy.
+**Limits.** The state is read when `ci-pr` runs, so a pull request whose check passed before `main` turned red can still
+merge. Whoever merges reads the state of `main` first: `python3 -I scripts/ci_main_state.py gate`. The schedule only exists once the file is on `main`. A pull request runs its own copy of the scripts and the
+workflow (section 10, Limits); the after-merge run on `main` does not depend on that copy.
 
 ## 8. Generated counts
 

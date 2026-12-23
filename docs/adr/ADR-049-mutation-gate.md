@@ -260,9 +260,9 @@ files). Self-test assertion 17 pins both rules and their negative controls.
 
 ## 10 · Amendment (2026-12-23) — when the mutants of a change run
 
-`mutation_changed` runs, before the merge, the mutants of the changed watch-list files that are security code
-(`mutate.sh --changed <ref> --tier before-merge`; the list is `ci/break_tiers.conf`, unknown means security). The mutants of any
-other changed file are printed as `MUTATION DEFERRED: n` with their target and run after the merge on `main`
-(`mutate.sh --merged-since <ref>`, step `mutation_merged`). None is dropped and none is reported as passed; the nightly runs the whole
-watch-list as before, and a red run of either stops new merges. Every target of the watch-list is security code today, so nothing is
-deferred here until an ordinary file joins it. The contracts of §3 hold in both runs. The rules are in ADR-053 §8.
+`mutation_changed` runs, before the merge, the mutants on the lines of a function or block the change edits
+(`mutate.sh --changed <ref> --tier before-merge`); for a new watch-list file, and where the edited part cannot be decided, all mutants of
+the file. The other mutants of a changed file are printed as `MUTATION DEFERRED: n` with their target and run after the merge on
+`main` (`mutate.sh --merged-since <ref>`, step `mutation_merged`). None is dropped and none is reported as passed; the nightly runs the
+whole watch-list as before, and a red run of either stops new merges. The contracts of §3 hold in both runs. A target can have mutants
+on both sides; the run checks that the two add up. The rules are in ADR-053 §8.

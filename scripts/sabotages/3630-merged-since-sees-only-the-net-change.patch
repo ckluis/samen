@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/break_tiers_guard_test.exs
-# MUST_FAIL: TIERSEL before a merge every security check runs
+# MUST_FAIL: TIERSEL before a merge every check the change meets runs
 diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
 index b29a4d27..cd7e97ec 100755
 --- a/scripts/break_tiers.py

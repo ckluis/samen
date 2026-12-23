@@ -11,15 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
-### Changed: break-the-code checks run before the merge for security code and after it for the rest
+### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
-- `scripts/ci pr` runs the sabotages and mutants a change selects when they break security code (`ci/break_tiers.conf`; a path nobody
-  listed counts as security) and every sabotage the change adds or edits. The others are printed and recorded as deferred.
-- `.github/workflows/after-merge.yml` replays every three hours, on `main`, everything selected by what was merged since the last
+- `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
+  change can alter, and every sabotage it adds or edits. What cannot be decided counts as the whole file. The other checks of the
+  changed files are printed and recorded as deferred.
+- `.github/workflows/after-merge.yml` replays every six hours, on `main`, everything selected by what was merged since the last
   green run (`scripts/ci merged`). The nightly still runs the whole corpus and the whole watch-list.
 - `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
-  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception.
-- A change that edits the test a sabotage names selects that sabotage. See `docs/ci.md` section 7b.
+  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
 
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 

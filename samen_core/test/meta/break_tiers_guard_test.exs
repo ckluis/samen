@@ -19,18 +19,18 @@ defmodule Samen.Meta.BreakTiersGuard do
   end
 end
 
-defmodule Samen.Meta.BreakTiersGuardTest.TierList do
+defmodule Samen.Meta.BreakTiersGuardTest.TierRegion do
   use ExUnit.Case, async: true
 
-  test "TIERLIST the list: unknown is security, a security line wins, a dead line or a wide deferral is refused" do
-    Samen.Meta.BreakTiersGuard.run_case!("TIERLIST")
+  test "TIERREGION a change reaches the function or block it edits, and the whole file when that cannot be decided" do
+    Samen.Meta.BreakTiersGuard.run_case!("TIERREGION")
   end
 end
 
 defmodule Samen.Meta.BreakTiersGuardTest.TierSel do
   use ExUnit.Case, async: true
 
-  test "TIERSEL before a merge every security check runs and every other one is named; after it both are replayed" do
+  test "TIERSEL before a merge every check the change meets runs and every other one is named; after it all are replayed" do
     Samen.Meta.BreakTiersGuard.run_case!("TIERSEL")
   end
 end
@@ -38,7 +38,7 @@ end
 defmodule Samen.Meta.BreakTiersGuardTest.TierTest do
   use ExUnit.Case, async: true
 
-  test "TIERTEST an edit of the test a sabotage names selects that sabotage" do
+  test "TIERTEST a change that alters the test a sabotage names runs that sabotage before the merge" do
     Samen.Meta.BreakTiersGuard.run_case!("TIERTEST")
   end
 end

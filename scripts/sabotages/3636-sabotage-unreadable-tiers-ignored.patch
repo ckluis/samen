@@ -1,9 +1,9 @@
-# SABOTAGE: a list that cannot be read is an empty selection
+# SABOTAGE: tiers that cannot be read is an empty selection
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/break_tiers_guard_test.exs
-# MUST_FAIL: TIERSEL before a merge every security check runs
+# MUST_FAIL: TIERSEL before a merge every check the change meets runs
 diff --git a/scripts/sabotage.sh b/scripts/sabotage.sh
 index 9e3afe82..3ee8cdea 100755
 --- a/scripts/sabotage.sh

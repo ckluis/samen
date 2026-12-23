@@ -1021,37 +1021,46 @@ cancelled at their limit. Slice counts are now 36 corpus slices (<= 60 patches) 
 table rows were refreshed from the successful nightly jobs (watch-list 29.8 -> 60 min, corpus 34.9 -> 70 min), and the
 ci-job action keeps `_ci/logs` of a job cancelled at its limit so per-target / per-patch costs can be measured next time.
 
-## 8. Amendment 2026-12-23 — break-the-code checks run before the merge for security code, after it for the rest
+## 8. Amendment 2026-12-23 — a change runs its own share of the break-the-code checks before the merge, the rest after it
 
-**Decision (the owner's).** The sabotages and mutants a change selects run before the merge when the code they break is security
-code. For ordinary product code they run after the merge, on `main`. The change is about WHEN a check runs. The contracts:
+**Decision.** The owner moved the full break-the-code checks to after the merge and kept, for security code, the share of a change
+before it. That share is what the change touches, not every check on the same file. The contracts:
 
-1. Nothing disappears. Before and after together are the whole selection (`TIERSEL`), and the after-merge run replays both tiers of
+1. Nothing disappears. Before and after together are the whole selection (`TIERSEL`), and the after-merge run replays all of
    everything merged since the last commit a green run covered (`MERGEDRANGE`). The nightly stays as it is: all patches, all mutants.
 2. A deferred check is reported as deferred, by count and name, never as passed. The lister's count must equal what it names, and each
    Actions job must report what the plan announced (`TIERDEFER`).
-3. Unknown means security (`TIERLIST`, `TIERSEL`): a path no reviewed line covers, a file the change adds, an unreadable list at the
-   base, a patch without a readable target. A change cannot lower the tier of its own files, and the patches it adds or edits always
-   run before it merges.
-4. A red, overdue, disabled or unreadable `after-merge` or `nightly` on `main` stops new merges (`MAINGATE`). The one exception is the
+3. What cannot be decided counts as the whole file and runs before the merge (`TIERREGION`): a statement of the module itself, a macro,
+   a file that is new, gone or unreadable, a sabotage whose place cannot be found. A sabotage the change adds or edits always runs.
+4. A change that alters the test a sabotage names runs that sabotage before the merge (`TIERTEST`), so an owning test cannot be weakened
+   unseen. The rule reads the edit test by test and helper by helper, because one file can own several hundred sabotages.
+5. A red, overdue, disabled or unreadable `after-merge` or `nightly` on `main` stops new merges (`MAINGATE`). The one exception is the
    label `repairs-main`, which is printed as an exception and does not cover an unreadable state.
 
-**A change that edits only a test.** Such an edit selects the sabotages whose named test it can reach, in the tier of the sabotaged
-file (`TIERTEST`). The rule reads the
-edit test by test, because one test file owns several hundred driver patches and a new test in it cannot weaken an old one. Mutants
-stay selected by their target file only: an owning set is declared and derived over many files, and the nightly runs the whole
-watch-list, whose red also stops merges. An edit of a shared test helper selects neither; the nightly covers it.
+The exact rules are in `docs/ci.md` section 7b.
 
-**Why the list is by path, with two filters over it.** A path says who reviewed it. The content filter catches a product file that starts
-to handle a protected field, and the word filter keeps a sabotage about organisation scope in an ordinary screen before the merge.
-Both only ever move a check to the safe side.
+**One rule for all code, no list of security paths.** A list was measured beside this rule: over the nine pull requests below, 3 of the
+sabotages that run before the merge sat in code such a list calls ordinary, and no mutant did. That does not pay for a list, its lint
+and its upkeep, and without one no path can be put in the wrong tier.
 
-**Consequences.** Most of the corpus guards security code: of the 2,575 patches at the time of this amendment 119 are ordinary, and of
-the 45 watch-list targets none is. Measured on the six pull requests merged before it (#255 to #260): they selected 519 sabotages by
-target file. Under this rule 587 run before the merge (514 of those, 73 more by the owning-test rule and the change's own patches) and
-7 after it. By the committed rates that is about 317 minutes of runner time before the merge instead of 281. So this rule by itself
-does not make the pull requests of that period faster; it does so for a change to the product screens and engines the list names. An
-after-merge run also replays the security code a pull request already ran, which is the price of a base that does not depend on what
-a pull request ran.
+**Consequences.** Measured on the nine pull requests #255 to #263, with the committed rates, in minutes of runner time:
 
-Sabotages 3620-3649 flip the six cases.
+| Pull request | Sabotages by file | before the merge | after it | Mutants by file | before the merge |
+|---|---|---|---|---|---|
+| #255 | 193 (104 min) | 153 (82 min) | 46 | 0 | 0 |
+| #256 | 19 (10 min) | 53 (28 min) | 2 | 0 | 0 |
+| #257 | 156 (83 min) | 63 (34 min) | 98 | 168 (410 min) | 30 (57 min) |
+| #258 | 21 (11 min) | 10 (5 min) | 12 | 0 | 0 |
+| #259 | 22 (15 min) | 9 (5 min) | 13 | 0 | 0 |
+| #260 | 108 (58 min) | 14 (8 min) | 96 | 0 | 0 |
+| #261 | 58 (31 min) | 44 (23 min) | 17 | 0 | 0 |
+| #262 | 251 (134 min) | 14 (7 min) | 238 | 310 (158 min) | 5 (2 min) |
+| #263 | 139 (74 min) | 59 (31 min) | 94 | 231 (165 min) | 95 (52 min) |
+| together | 967 (520 min) | 419 (225 min) | 616 | 709 (733 min) | 130 (110 min) |
+
+Before and after add up to more than the selection by file, because of the owning-test rule and the change's own patches. #256 runs more
+than its files select: it edits two helpers that 33 of the sabotages depend on. #255 stays large because it edits routers and macros,
+which count as whole files. An after-merge run also replays what a pull request already ran, which is the price of a base that does
+not depend on what a pull request ran.
+
+Sabotages 3620-3650 flip the six cases.

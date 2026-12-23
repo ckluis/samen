@@ -146,9 +146,9 @@
 #   KILLWAITLOUD    the KILLWAIT bound hit loudly: a group that outlives SIGKILL, and a leader that does (KILLWAIT: step and rerun).
 #   GROUPKILL  an interrupted driver stops the WHOLE process group (a member that handles SIGTERM outlives its leader): a step
 #          and a flaky rerun, each with a SIGTERM-ignoring member, are gone when the driver exits 130, within its one 20 s deadline.
-#   TIERLIST   ci/break_tiers.conf (ADR-053 section 8): unknown is security, security wins, a dead line or a deferral outside lib/ is refused.
-#   TIERSEL    before the merge: security patches and mutants and the change's own patches; the rest is named; --merged-since replays both.
-#   TIERTEST   an edit of the test a sabotage names selects that sabotage; an edit that cannot reach a named test selects none.
+#   TIERREGION which part of a file a change reaches (ADR-053 section 8): a function, a block, or all of it when that cannot be decided.
+#   TIERSEL    before the merge: the patches and mutants the change meets, and its own patches; the rest is named; --merged-since runs all.
+#   TIERTEST   a change that alters the test a sabotage names runs that sabotage before the merge; an added test selects nothing.
 #   TIERDEFER  the driver records what a lister deferred, never as passed; an Actions job that hides it fails the coverage check.
 #   MAINGATE   a red, overdue, disabled or unreadable after-merge or nightly run on main stops merges; the label is a visible exception.
 #   MERGEDRANGE the after-merge run starts at the newest commit a green run covered; "nothing to do" only for a covered head.
@@ -3722,141 +3722,228 @@ SH
 }
 
 # ── the break-the-code tiers (ADR-053 section 8) ──────────────────────────────────────────────────────────────────────────────
-# tierfix <name>: a throwaway repo with the REAL sabotage.sh, mutate.sh and break_tiers.py over a small corpus and list.
+# tierfix <name>: a throwaway repo with the REAL sabotage.sh, mutate.sh, break_tiers.py and break_regions.py over a small corpus.
 tierfix() {
-  R="$T/$1"; TC="$R/samen_core"
-  mkdir -p "$R/scripts/sabotages" "$R/scripts/mutation" "$R/ci" "$TC/lib/samen/area" "$TC/test" || { echo "ci_test: $1: cannot build the fixture" >&2; exit 1; }
-  cp "$ROOT"/scripts/{sabotage.sh,sabotage_lint.sh,mutate.sh,mutation_lint.sh,break_tiers.py} "$R/scripts/"
+  R="$T/$1"; TC="$R/samen_core"; TL=samen_core/lib/samen
+  mkdir -p "$R/scripts/sabotages" "$R/scripts/mutation" "$R/ci" "$TC/lib/samen" "$TC/test" || { echo "ci_test: $1: cannot build the fixture" >&2; exit 1; }
+  cp "$ROOT"/scripts/{sabotage.sh,sabotage_lint.sh,mutate.sh,mutation_lint.sh,break_tiers.py,break_regions.py} "$R/scripts/"
   cp "$ROOT/scripts/mutation/mutate.exs" "$R/scripts/mutation/"
-  printf 'security samen_core/lib/samen/guard*\nsecurity scripts/\nafter-merge samen_core/lib/samen/area/\nafter-merge samen_core/lib/samen/guard_text.ex\nsecurity-content PiiResolution\nsecurity-words (?i)\\borgs?\\b\n' > "$R/ci/break_tiers.conf"
-  local f; for f in guard guard_text unlisted area/plain area/other area/pii; do printf 'defmodule X do\n  def f(x), do: x == 1\nend\n' > "$TC/lib/samen/$f.ex"; done
-  echo '# PiiResolution' >> "$TC/lib/samen/area/pii.ex"
-  local L=samen_core/lib/samen
-  tpatch 1-guard $L/guard.ex guard_test.exs 'guard one'; tpatch 2-plain $L/area/plain.ex plain_test.exs 'plain one'
-  tpatch 3-words $L/area/plain.ex plain_test.exs 'plain two of another org'; tpatch 4-pii $L/area/pii.ex plain_test.exs 'plain three'
-  tpatch 5-unlisted $L/unlisted.ex plain_test.exs 'plain three'; tpatch 6-other $L/area/other.ex plain_test.exs 'plain four'
-  tpatch 7-both $L/guard_text.ex plain_test.exs 'plain three'
-  printf 'defmodule GuardTest do\n  use ExUnit.Case\n\n  test "guard one" do\n    assert 1\n  end\n\n  test "guard two" do\n    assert 2\n  end\nend\n' > "$TC/test/guard_test.exs"
-  printf 'defmodule PlainTest do\n  use ExUnit.Case\n  setup do\n    :ok\n  end\n  test "plain one" do\n    assert 1\n  end\n  test "plain two of another org" do\n    assert 2\n  end\n  test "plain three" do\n    assert 3\n  end\n  test "plain four" do\n    assert 4\n  end\nend\n' > "$TC/test/plain_test.exs"
-  printf '%s/guard.ex\tsamen_core\ttest/guard_test.exs\n%s/area/plain.ex\tsamen_core\ttest/plain_test.exs\n' $L $L > "$R/scripts/mutation/targets.tsv"
+  cat > "$TC/lib/samen/a.ex" <<'EX'
+defmodule A do
+  @moduledoc "What it is."
+  use B
+  alias C.D
+  @limit 5
+
+  @doc "First."
+  def one(0), do: true
+
+  def one(x) do
+    # a remark
+    y = x
+    z = y
+    x = z
+    x == helper(1)
+  end
+
+  def two(x) do
+    x == @limit and D.ok?(x)
+  end
+
+  defp helper(x), do: x
+
+  defmacro three(x) do
+    quote do
+      unquote(x) == 3
+    end
+  end
+
+  actions do
+    create :a do
+      accept([:x])
+    end
+
+    create :b do
+      accept([:y])
+    end
+  end
+end
+EX
+  sed 's/defmodule A/defmodule Z/' "$TC/lib/samen/a.ex" > "$TC/lib/samen/z.ex"
+  printf 'LIMIT = 1\n\n\ndef first():\n    return 1\n\n\ndef second():\n    return 2\n%s\n\nlast = 3\n' "$(printf '\n# filler%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14)" > "$R/scripts/tool.py"
+  printf '#!/usr/bin/env bash\nfirst() {\n  echo 1\n}\n#\n#\n#\n#\nsecond() {\n  echo 2\n}\n' > "$R/scripts/tool.sh"
+  cat > "$TC/test/a_test.exs" <<'EX'
+defmodule ATest do
+  use ExUnit.Case
+
+  @value 1
+
+  setup do
+    {:ok, n: 1}
+  end
+
+  defp made(x), do: x
+  defp twice(x), do: made(x) + made(x)
+
+  describe "group" do
+    test "sees one" do
+      assert A.one(1)
+    end
+
+    test "sees two" do
+      assert A.two(twice(@value))
+    end
+  end
+
+  test "sees three" do
+    assert A.three(3)
+  end
+end
+EX
+  tpatch 1-one $TL/a.ex 'x == helper(1)' 'x != helper(1)' 'sees one'
+  tpatch 2-two $TL/a.ex 'x == @limit and' 'x == @limit or' 'sees two'
+  tpatch 3-three $TL/a.ex 'unquote(x) == 3' 'unquote(x) != 3' 'sees three'
+  tpatch 4-block-a $TL/a.ex 'accept([:x])' 'accept([])' 'sees three'
+  tpatch 5-block-b $TL/a.ex 'accept([:y])' 'accept([])' 'sees three'
+  tpatch 6-other-file $TL/z.ex 'x == helper(1)' 'x != helper(1)' 'sees three'
+  tpatch 7-py-first scripts/tool.py 'return 1' 'return 0' 'sees three'
+  tpatch 8-py-second scripts/tool.py 'return 2' 'return 0' 'sees three'
+  tpatch 9-sh-first scripts/tool.sh 'echo 1' 'echo 0' 'sees three'
+  tpatch 10-sh-second scripts/tool.sh 'echo 2' 'echo 0' 'sees three'
+  printf '%s/a.ex\tsamen_core\ttest/a_test.exs\n%s/z.ex\tsamen_core\ttest/a_test.exs\n' $TL $TL > "$R/scripts/mutation/targets.tsv"
   printf '# none\n' > "$R/scripts/mutation/ledger.tsv"
   printf '[step m]\ncmd = bash scripts/mutate.sh\nactions_dirs = samen_core\n' > "$R/ci/steps.conf"
   ( set -e; fixture_cd "$R"; git init -q -b main . && git config user.email t@t && git config user.name t; printf '_ci/\n' > .gitignore
     git add -A && git commit -qm base && git tag base ) || { echo "ci_test: $1: building the fixture repo failed" >&2; exit 1; }
 }
-tpatch() { # tpatch <n-slug> <lib file> <test file> <must fail>
-  printf '# SABOTAGE: fixture\n# APP: samen_core\n# TEST_FILES: test/%s\n# MUST_FAIL: %s\ndiff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-a\n+b\n' "$3" "$4" "$2" "$2" "$2" "$2" > "$R/scripts/sabotages/$1.patch"
+tpatch() { # tpatch <n-slug> <file> <old> <new> <must fail> — a real diff of <file>, with a sabotage header
+  python3 -I -c 'import difflib, sys
+out, root, path, a, b, must = sys.argv[1:]; s = open(root + "/" + path).read(); assert a in s, "fixture text not found: " + a
+d = difflib.unified_diff(s.splitlines(True), s.replace(a, b, 1).splitlines(True), "a/" + path, "b/" + path)
+open(out, "w").write("# SABOTAGE: fixture\n# APP: samen_core\n# TEST_FILES: test/a_test.exs\n# MUST_FAIL: %s\ndiff --git a/%s b/%s\n%s" % (must, path, path, "".join(d)))' \
+    "$R/scripts/sabotages/$1.patch" "$R" "$2" "$3" "$4" "$5" || { echo "ci_test: fixture patch $1 failed" >&2; exit 1; }
 }
-tedit() { # tedit <file> <old> <new> — replace text that must be there
+tedit() { # tedit <repo file> <old> <new> — replace text that must be there
   python3 -I -c 'import sys
 p, a, b = sys.argv[1:]; s = open(p).read(); assert a in s, "fixture text not found: " + a
-open(p, "w").write(s.replace(a, b))' "$TC/$1" "$2" "$3" || bad "fixture edit of $1 failed"
+open(p, "w").write(s.replace(a, b, 1))' "$R/$1" "$2" "$3" || bad "fixture edit of $1 failed"
 }
 tcommit() { ( set -e; fixture_cd "$R"; git add -A && git commit -qm "$1" && git tag -f "$1" >/dev/null ) || bad "fixture commit $1 failed"; }
-tsel() { python3 -I "$R/scripts/break_tiers.py" sabotages "$@" 2>&1 | cut -f1,2 | sed 's/\.patch$//' | tr '\t\n' ': ' | sed 's/ $//'; }
 treset() { ( set -e; fixture_cd "$R"; git reset -q --hard base && git clean -fdq ) || bad "fixture reset failed"; }
+tsel() { python3 -I "$R/scripts/break_tiers.py" sabotages "$@" 2>&1 | cut -f1,2 | sed 's/-.*//' | sort -t"$(printf '\t')" -k2,2n | awk '{ a[$1] = a[$1] " " $2 } END { print "before" a["before"] " after" a["after"] }'; }
+# tcase <file> <old> <new> <want> <what>: one edit of the base, the numbers of the patches before and after the merge
+tcase() { treset; tedit "$1" "$2" "$3"; eq "$(tsel --changed base)" "$4" "$TCASE: $5"; }
 
-# TIERLIST: the list itself: unknown is security, security wins, a line that names no file or defers too much is refused.
-case_TIERLIST() {
-  tierfix tierlist
-  tcheck() { python3 -I "$R/scripts/break_tiers.py" "$@" > "$T/tl.o" 2>&1; RC=$?; }
-  local L=samen_core/lib/samen
-  tcheck check
-  eq "$RC" 0 "TIERLIST: positive control - a list whose every line names a file passes"
-  has "$T/tl.o" "^  unnamed +$L/unlisted\.ex\$" "TIERLIST: the lib files no line names are printed"
-  has "$T/tl.o" 'lib files no line names \(1\): they count as security$' "TIERLIST: ... with their count, as security"
-  tcheck classify $L/unlisted.ex $L/nowhere.ex $L/guard.ex $L/guard_text.ex $L/area/pii.ex $L/area/plain.ex ci/x samen_core/test/plain_test.exs
-  eq "$(cut -f1 "$T/tl.o" | tr '\n' ' ')" "before before before before before after before before " "TIERLIST: unlisted, missing, listed, on both sides, protected content -> before the merge; only a reviewed product file -> after"
-  local good; good="$(cat "$R/ci/break_tiers.conf")"
-  echo "security $L/renamed_away.ex" >> "$R/ci/break_tiers.conf"; tcheck check
-  eq "$RC" 1 "TIERLIST: a line that matches no file FAILS the check"
-  has "$T/tl.o" 'renamed_away\.ex matches no file' "TIERLIST: ... naming the line"
-  local badline
-  for badline in "after-merge scripts/" "after-merge samen_core/" "after-merge samen_core/lib/" "after-merge samen_core/lib/samen/" "after-merge ci/break_tiers.conf" \
-                 "after-merge $L/area/*.ex" "after-merge $L/guard*" "after $L/area/" "security $L/guard*" "security-words x"; do
-    printf '%s\n%s\n' "$good" "$badline" > "$R/ci/break_tiers.conf"; tcheck check
-    eq "$RC" 2 "TIERLIST: [$badline] is refused (a deferral names product code below an app's lib/; no unknown word, no duplicate)"
-  done
-  mv "$R/ci/break_tiers.conf" "$R/ci/away.conf"; tcheck check; eq "$RC" 2 "TIERLIST: a missing list is an error, never an empty one"
-  # the committed list: the CI, the gates and the named areas are security, and its deferrals are real
-  ( cd "$ROOT" && python3 -I scripts/break_tiers.py classify scripts/ci_driver.py scripts/break_tiers.py scripts/ci_main_state.py ci/break_tiers.conf .github/workflows/after-merge.yml \
-      $L/vault.ex $L/policy/org_scope.ex $L/audit_chain.ex $L/erasure.ex $L/files.ex $L/reveal.ex $L/dsar.ex samen_web/lib/samen/web/router.ex $L/no_such_file_yet.ex ) > "$T/tl.real" 2>&1
-  eq "$(grep -c '^before' "$T/tl.real")/$(grep -c '' "$T/tl.real")" "14/14" "TIERLIST: the committed list keeps the CI, the gates and the security areas before the merge"
-  ( cd "$ROOT" && python3 -I scripts/break_tiers.py classify $L/revenue/x.ex ) > "$T/tl.real2" 2>&1
-  has "$T/tl.real2" '^after' "TIERLIST: positive control - the committed list does defer reviewed product code"
+# TIERREGION: which part of a file a change reaches: a function, a DSL block, or, when that cannot be decided, all of it.
+case_TIERREGION() {
+  tierfix tierregion; local A=$TL/a.ex TCASE=TIERREGION ALLA='before 1 2 3 4 5 after'
+  tcase $A 'x == helper(1)' 'x === helper(1)' 'before 1 after 2 3 4 5' "a line of a function: the sabotages of that function (this one no longer applies as written, so its place is unknown)"
+  tcase $A 'def one(0), do: true' 'def one(0), do: false' 'before 1 after 2 3 4 5' "another clause of the same function reaches it"
+  tcase $A 'D.ok?(x)' 'D.ok?(x + 1)' 'before 2 after 1 3 4 5' "another function"
+  tcase $A 'accept([:y])' 'accept([:y, :z])' 'before 5 after 1 2 3 4' "the innermost DSL block"
+  tcase $A '    create :b do' '    defaults([:read])
+
+    create :b do' 'before 4 5 after 1 2 3' "a line directly in a block reaches the whole block"
+  tcase $A '  defp helper(x), do: x' '  defp helper(x), do: x
+
+  def added(x), do: x' 'before after 1 2 3 4 5' "a function that is only added reaches none of the others"
+  tcase $A '# a remark' '# another remark' 'before after 1 2 3 4 5' "a comment reaches its own line"
+  tcase $A '"What it is."' '"What it is now."' 'before after 1 2 3 4 5' "the module documentation too"
+  tcase $A '@limit 5' '@limit 6' "$ALLA" "a changed module attribute reaches the whole file"
+  tcase $A 'use B' 'use B, x: 1' "$ALLA" "a use line too"
+  tcase $A 'alias C.D' 'alias C.E, as: D' "$ALLA" "an alias that changes what a name means too"
+  tcase $A 'alias C.D' 'alias C.D
+  import E' "$ALLA" "an added import too"
+  tcase $A 'unquote(x) == 3' 'unquote(x) === 3' "$ALLA" "a macro too"
+  tcase $A '  actions do' '  resource_wide(true)
+
+  actions do' "$ALLA" "a statement directly in the module too"
+  tcase $A 'defmodule A do' 'defmodule AA do' "$ALLA" "the module's own line too"
+  tcase $A '  defp helper(x), do: x
+' '  defp helpers(x), do: x
+' "$ALLA" "a function that is gone while the file still names it too"
+  tcase $A '  def two(x) do' ' def two(x) do' "$ALLA" "a layout that cannot be followed too"
+  tcase $A 'alias C.D' 'alias C.D
+  alias C.Fresh' 'before after 1 2 3 4 5' "an added alias whose name the old code does not use reaches its own line"
+  tcase $A '@limit 5' '@limit 5
+  @fresh 6' 'before after 1 2 3 4 5' "an added attribute with a new name too"
+  tcase $A '@limit 5' '@limit 5
+  @before_compile E' "$ALLA" "but not an attribute that means something to the compiler"
+  treset; ( cd "$R" && git mv $A $TL/moved.ex ); eq "$(tsel --changed base)" "$ALLA" "TIERREGION: a renamed or deleted file: all of it"
+  tcase scripts/tool.py 'return 1' 'return 1 + 0' 'before 7 after 8' "Python: the function"
+  tcase scripts/tool.py 'last = 3' 'last = 4' 'before after 7 8' "Python: a line outside the functions reaches the lines near it"
+  tcase scripts/tool.py 'LIMIT = 1' 'LIMIT = 2' 'before 7 8 after' "Python: ... which can hold a function"
+  tcase scripts/tool.sh 'echo 2' 'echo 2 2' 'before 10 after 9' "shell: the function"
+  # a sabotage whose text is no longer found has no known place: it runs
+  treset; tedit $A 'accept([:x])' 'accept([:x, :q])'; tedit scripts/sabotages/1-one.patch 'x == helper(1)' 'x == nowhere(1)'; tcommit moved; echo '# x' >> "$R/$A"; tedit $A 'accept([:y])' 'accept([:y, :z])'
+  eq "$(tsel --changed moved)" 'before 1 4 5 after 2 3' "TIERREGION: a sabotage whose place cannot be found counts as met"
 }
 
-# TIERSEL: which selected check runs before the merge; before + after is the whole selection; --merged-since replays both.
+# TIERSEL: before + after is the whole selection; a change's own patches run before; mutants go by their line; --merged-since runs all.
 case_TIERSEL() {
-  tierfix tiersel
-  local L=samen_core/lib/samen f
-  for f in guard guard_text unlisted area/plain area/other area/pii; do echo '# edit' >> "$TC/lib/samen/$f.ex"; done
-  eq "$(tsel --changed base)" "before:1-guard after:2-plain before:3-words before:4-pii before:5-unlisted after:6-other before:7-both" "TIERSEL: every touched patch is selected; only ordinary ones wait for the merge"
+  tierfix tiersel; local A=$TL/a.ex
+  tedit $A 'D.ok?(x)' 'D.ok?(x + 1)'
   ( cd "$R" && bash scripts/sabotage.sh --changed base --list ) > "$T/ts.all" 2>&1
-  has "$T/ts.all" '^SABOTAGE SELECTION: 7 of 7 patches' "TIERSEL: --changed alone keeps selecting everything touched"
+  has "$T/ts.all" '^SABOTAGE SELECTION: 5 of 10 patches' "TIERSEL: --changed alone keeps selecting every patch of the file"
   ( cd "$R" && bash scripts/sabotage.sh --changed base --tier before-merge --list ) > "$T/ts.o" 2>&1; eq "$?" 0 "TIERSEL: the tiered listing exits 0"
-  has "$T/ts.o" '^SABOTAGE SELECTION: 5 of 7 patches' "TIERSEL: sabotage.sh --tier before-merge lists the five security patches"
-  has "$T/ts.o" '^SABOTAGE DEFERRED: 2 patches of this change run after the merge \(not run here, not passed\)$' "TIERSEL: ... and counts what it left out"
-  has "$T/ts.o" '^  deferred to after the merge: 2-plain\.patch \(' "TIERSEL: ... by name"
-  has "$T/ts.o" '^  deferred to after the merge: 6-other\.patch \(' "TIERSEL: ... each one"
-  ( cd "$R" && bash scripts/mutate.sh --changed base --tier before-merge --list ) > "$T/ts.m" 2>&1; eq "$?" 0 "TIERSEL: the tiered mutant listing exits 0"
-  has "$T/ts.m" "^  deferred to after the merge: $L/area/plain\.ex \([1-9][0-9]* mutants\)\$" "TIERSEL: mutate.sh names the target it left out, with its mutants"
-  has "$T/ts.m" '^MUTATION DEFERRED: [1-9][0-9]* mutants of this change run after the merge' "TIERSEL: ... and counts them"
-  has "$T/ts.m" "^  $L/guard\.ex +[1-9][0-9]* mutants" "TIERSEL: ... and keeps the security target"
-  # an unreadable list stops the run: it is never an empty selection
-  ( cd "$R" && mv ci/break_tiers.conf x.conf && bash scripts/sabotage.sh --changed base --tier before-merge --list; echo "rc=$?"; mv x.conf ci/break_tiers.conf ) > "$T/ts.bad" 2>&1
-  has "$T/ts.bad" 'the tiers could not be read' "TIERSEL: no readable list -> the run FAILS"; hasnt "$T/ts.bad" '^rc=0$' "TIERSEL: ... with a non-zero exit"
-  # a patch the change adds or edits runs before the merge, whatever it edits
-  treset; echo '# note' >> "$R/scripts/sabotages/2-plain.patch"; tpatch 8-new $L/area/other.ex plain_test.exs 'plain four'
-  eq "$(tsel --changed base)" "before:2-plain before:8-new" "TIERSEL: an added (untracked) and an edited patch run before the merge"
-  # a tier the change itself lowers has no effect, and a file it adds is security
-  treset; echo "after-merge $L/unlisted.ex" >> "$R/ci/break_tiers.conf"; echo '# edit' >> "$TC/lib/samen/unlisted.ex"
-  eq "$(tsel --changed base)" "before:5-unlisted" "TIERSEL: a change that defers its own file runs its checks before the merge"
-  tcommit lowered; echo '# edit' >> "$TC/lib/samen/unlisted.ex"
-  eq "$(tsel --changed lowered)" "after:5-unlisted" "TIERSEL: positive control - once the line is on the base it counts"
-  treset; mv "$R/ci/break_tiers.conf" "$T/ts.conf"; tcommit nolist; cp "$T/ts.conf" "$R/ci/break_tiers.conf"; echo '# edit' >> "$TC/lib/samen/area/plain.ex"
-  eq "$(tsel --changed nolist)" "before:2-plain before:3-words" "TIERSEL: a base without the list defers nothing"
-  treset; printf 'defmodule N do\nend\n' > "$TC/lib/samen/area/new.ex"; tcommit new
-  eq "$(python3 -I "$R/scripts/break_tiers.py" classify $L/area/new.ex | cut -f1)" "after" "TIERSEL: (the new file is under a deferred directory)"
-  eq "$(printf '%s\n' $L/area/new.ex | python3 -I "$R/scripts/break_tiers.py" targets --changed base | cut -f1)" "before" "TIERSEL: a file the change adds is security"
-  # after the merge: both tiers, and a path one merge changed and the next changed back
-  treset; echo '# edit' >> "$TC/lib/samen/area/plain.ex"; tcommit one; ( cd "$R" && git show "base:$L/area/plain.ex" > $L/area/plain.ex ); echo '# edit' >> "$TC/lib/samen/guard.ex"; tcommit two
-  eq "$(tsel --changed base)" "before:1-guard" "TIERSEL: (the net change no longer shows the first merge)"
+  has "$T/ts.o" '^SABOTAGE SELECTION: 1 of 10 patches' "TIERSEL: --tier before-merge lists the one that meets the change"
+  has "$T/ts.o" '^SABOTAGE DEFERRED: 4 patches of this change run after the merge \(not run here, not passed\)$' "TIERSEL: ... and counts what it left out"
+  eq "$(grep -cE '^  deferred to after the merge: (1-one|3-three|4-block-a|5-block-b)\.patch \(' "$T/ts.o")" 4 "TIERSEL: ... each one by name"
+  ( cd "$R" && bash scripts/mutate.sh --changed base --list ) > "$T/ts.m0" 2>&1; ( cd "$R" && bash scripts/mutate.sh --changed base --tier before-merge --list ) > "$T/ts.m" 2>&1; eq "$?" 0 "TIERSEL: the tiered mutant listing exits 0"
+  local all kept left; all="$(sed -n 's/^MUTATION SELECTION: \([0-9]*\) of.*/\1/p' "$T/ts.m0")"; kept="$(sed -n 's/^MUTATION SELECTION: \([0-9]*\) of.*/\1/p' "$T/ts.m")"; left="$(sed -n 's/^MUTATION DEFERRED: \([0-9]*\) .*/\1/p' "$T/ts.m")"
+  eq "$kept" 2 "TIERSEL: the two mutants of the edited function (its == and its and) run before the merge"
+  eq "$((kept + left))" "$all" "TIERSEL: ... and with the deferred ones they are all mutants of the file"
+  has "$T/ts.m" "^  deferred to after the merge: $A \($left mutants\)\$" "TIERSEL: ... which are named with their count"
+  ( cd "$R" && mv scripts/break_regions.py x.py && bash scripts/sabotage.sh --changed base --tier before-merge --list; echo "rc=$?"; mv x.py scripts/break_regions.py ) > "$T/ts.bad" 2>&1
+  has "$T/ts.bad" 'the tiers could not be read' "TIERSEL: tiers that cannot be read stop the run"; hasnt "$T/ts.bad" '^rc=0$' "TIERSEL: ... with a non-zero exit, never an empty selection"
+  treset; echo '# note' >> "$R/scripts/sabotages/2-two.patch"; cp "$R/scripts/sabotages/5-block-b.patch" "$R/scripts/sabotages/11-new.patch"
+  eq "$(tsel --changed base)" "before 2 11 after" "TIERSEL: an edited and an added (untracked) sabotage run before the merge"
+  treset; printf 'defmodule N do\n  def f(x), do: x == 1\nend\n' > "$R/$TL/new.ex"
+  eq "$(printf '%s\n' $TL/new.ex $TL/z.ex | python3 -I "$R/scripts/break_tiers.py" targets --changed base | tr '\t' ' ')" "$TL/new.ex all" "TIERSEL: every mutant of a file the change adds runs before the merge, an untouched target is not selected"
+  # after the merge: everything, also for a path one merge changed and the next changed back
+  treset; tedit $A 'D.ok?(x)' 'D.ok?(x + 1)'; tcommit one; tedit $A 'D.ok?(x + 1)' 'D.ok?(x)'; tedit $TL/z.ex 'D.ok?(x)' 'D.ok?(x + 1)'; tcommit two
+  eq "$(tsel --changed base)" "before after 6" "TIERSEL: (the net change no longer shows the first merge)"
   ( cd "$R" && bash scripts/sabotage.sh --merged-since base --list ) > "$T/ts.ms" 2>&1
-  has "$T/ts.ms" '^SABOTAGE SELECTION: 3 of 7 patches' "TIERSEL: --merged-since replays what every merge touched, both tiers"
+  has "$T/ts.ms" '^SABOTAGE SELECTION: 6 of 10 patches' "TIERSEL: --merged-since replays every patch of every path a merge touched"
   hasnt "$T/ts.ms" 'DEFERRED|deferred to' "TIERSEL: ... and defers nothing"
   ( cd "$R" && bash scripts/mutate.sh --merged-since base --list ) > "$T/ts.mm" 2>&1
-  has "$T/ts.mm" "^  $L/area/plain\.ex +[1-9][0-9]* mutants" "TIERSEL: ... the mutants of the deferred target too"
+  has "$T/ts.mm" "^MUTATION SELECTION: $((2 * all)) of" "TIERSEL: ... and every mutant of both targets"
   ( cd "$R" && bash scripts/sabotage.sh --tier before-merge --list ) > "$T/ts.e1" 2>&1; has "$T/ts.e1" 'tier needs --changed' "TIERSEL: --tier without a change is refused"
   ( cd "$R" && bash scripts/sabotage.sh --merged-since base --tier before-merge --changed base --list ) > "$T/ts.e2" 2>&1; has "$T/ts.e2" 'merged-since is a selection of its own' "TIERSEL: --merged-since takes no tier"
 }
 
-# TIERTEST: a change that edits only the test a sabotage relies on selects that sabotage; the tier is the sabotaged file's.
+# TIERTEST: a change that alters the test a sabotage names runs that sabotage before the merge; an added test selects nothing.
 case_TIERTEST() {
-  tierfix tiertest
-  local G=test/guard_test.exs P=test/plain_test.exs
-  tedit $G 'assert 1' 'assert true'
-  eq "$(tsel --changed base)" "before:1-guard" "TIERTEST: weakening the test a security sabotage names runs it before the merge"
-  treset; tedit $G 'assert 2' 'assert true'
-  eq "$(tsel --changed base)" "" "TIERTEST: an edit inside a test no sabotage names selects none"
-  treset; tedit $P 'assert 1' 'assert true'
-  eq "$(tsel --changed base)" "after:2-plain" "TIERTEST: the same for an ordinary file waits for the merge, by name"
-  treset; tedit $P '    :ok' '    :skip'
-  eq "$(tsel --changed base)" "after:2-plain before:3-words before:4-pii before:5-unlisted after:6-other before:7-both" "TIERTEST: an edit of the shared setup reaches every test of the module"
-  treset; tedit $G '  test "guard one" do' '  @tag :skip
-  test "guard one" do'
-  eq "$(tsel --changed base)" "before:1-guard" "TIERTEST: a tag above the test is part of it"
-  treset; mv "$TC/$G" "$T/tt.gone"
-  eq "$(tsel --changed base)" "before:1-guard" "TIERTEST: a deleted test file selects every sabotage that names it"
-  treset; tedit $G '"guard one"' '"guard 1"'
-  eq "$(tsel --changed base)" "before:1-guard" "TIERTEST: a renamed test too"
-  treset; printf '\ndefmodule ThirdTest do\n  use ExUnit.Case\n  test "third" do\n    assert 3\n  end\nend\n' >> "$TC/$G"
-  eq "$(tsel --changed base)" "" "TIERTEST: a module that is only added reaches no test that was there"
-  treset; tedit $G 'defmodule GuardTest do' 'import Config
-defmodule GuardTest do'
-  eq "$(tsel --changed base)" "before:1-guard" "TIERTEST: an edit outside every module reaches the whole file"
-  treset; tpatch 1-guard samen_core/lib/samen/guard.ex guard_test.exs 'generated name'; tcommit gen; tedit $G 'assert 2' 'assert true'
-  eq "$(tsel --changed gen)" "before:1-guard" "TIERTEST: a named test that cannot be found in the file counts as reached"
+  tierfix tiertest; local F=samen_core/test/a_test.exs TCASE=TIERTEST ALL='before 1 2 3 4 5 6 7 8 9 10 after'
+  tcase $F 'assert A.one(1)' 'assert true' 'before 1 after' "weakening the test a sabotage names runs that sabotage"
+  tcase $F '    test "sees one" do' '    @tag :skip
+    test "sees one" do' 'before 1 after' "a tag above the test is part of it"
+  tcase $F '"sees one"' '"sees 1"' 'before 1 after' "a renamed test too"
+  tcase $F '    test "sees one" do
+      assert A.one(1)
+    end
+
+' '' 'before 1 after' "a removed test too"
+  tcase $F '{:ok, n: 1}' '{:ok, n: 2}' "$ALL" "an edit of a setup reaches every test"
+  tcase $F '  setup do' '  @moduletag :skip
+
+  setup do' "$ALL" "a tag of the module too"
+  tcase $F 'defp made(x), do: x' 'defp made(x), do: x + 0' 'before 2 after' "a helper reaches the tests that use it, also through another helper"
+  tcase $F '@value 1' '@value 2' 'before 2 after' "an attribute reaches the tests that read it"
+  tcase $F '  test "sees three" do' '  test "sees more" do
+    assert true
+  end
+
+  test "sees three" do' 'before after' "an added test selects nothing"
+  tcase $F '  describe "group" do' '  defp fresh(x), do: x
+
+  describe "group" do' 'before after' "an added helper too"
+  tcase $F 'use ExUnit.Case' 'use ExUnit.Case, async: true' "$ALL" "an edit of the use line reaches every test"
+  treset; printf '\ndefmodule ThirdTest do\n  use ExUnit.Case\n  test "third" do\n    assert 3\n  end\nend\n' >> "$R/$F"
+  eq "$(tsel --changed base)" "before after" "TIERTEST: an added module selects nothing"
+  treset; mv "$R/$F" "$T/tt.gone"; eq "$(tsel --changed base)" "$ALL" "TIERTEST: a deleted test file selects every sabotage that names it"
+  treset; tedit scripts/sabotages/1-one.patch 'MUST_FAIL: sees one' 'MUST_FAIL: a generated name'; tcommit gen; tedit $F 'assert A.three(3)' 'assert true'
+  eq "$(tsel --changed gen)" "before 1 3 4 5 6 7 8 9 10 after" "TIERTEST: a named test that cannot be found in the file counts as altered"
 }
 
 # TIERDEFER: the driver prints, records and passes on what a lister deferred; it is never part of a PASS.
@@ -3939,7 +4026,7 @@ gstate() { env -u GITHUB_OUTPUT GITHUB_REPOSITORY=o/r GH_FIX="$GH" PATH="$GH/bin
 case_MAINGATE() {
   ghfix maingate; local s w; s="$(git -C "$R" rev-parse c4)"
   greenmain() {
-    ghput 'contents/.github/workflows?ref=main' '[{"name":"pr.yml"},{"name":"nightly.yml"},{"name":"after-merge.yml"}]'; ghput 'contents/ci?ref=main' '[{"name":"steps.conf"},{"name":"break_tiers.conf"}]'
+    ghput 'contents/.github/workflows?ref=main' '[{"name":"pr.yml"},{"name":"nightly.yml"},{"name":"after-merge.yml"}]'; ghput 'contents/scripts?ref=main' '[{"name":"ci"},{"name":"break_tiers.py"}]'
     local w; for w in after-merge.yml nightly.yml; do ghput "actions/workflows/$w" "{\"state\":\"active\",\"created_at\":\"$(ago 500)\"}"; done
     ghruns after-merge.yml '' "$(ghrun 7 "$s" running 0)" "$(ghrun 6 "$s" success 2)" "$(ghrun 5 "$s" failure 5)"
     ghruns nightly.yml '' "$(ghrun 9 "$s" success 20)"; ghput pulls/12 '{"labels":[{"name":"docs"}]}'
@@ -3961,7 +4048,7 @@ case_MAINGATE() {
   ghput actions/workflows/after-merge.yml "{\"state\":\"active\",\"created_at\":\"$(ago 3)\"}"; gstate gate --pr 12
   eq "$RC" 0 "MAINGATE: a workflow three hours old may still be waiting for its first run"; has "$T/gs.o" 'NEVER COMPLETED A RUN YET' "MAINGATE: ... and that is said"
   greenmain; ghput 'contents/.github/workflows?ref=main' '[{"name":"pr.yml"},{"name":"nightly.yml"}]'; red "the after-merge workflow gone from main while main defers" 'after-merge\.yml is not on main'
-  ghput 'contents/ci?ref=main' '[{"name":"steps.conf"}]'; gstate gate --pr 12; eq "$RC" 0 "MAINGATE: before main defers anything there is nothing to wait for"; has "$T/gs.o" 'not on main yet' "MAINGATE: ... and that is said"
+  ghput 'contents/scripts?ref=main' '[{"name":"ci"}]'; gstate gate --pr 12; eq "$RC" 0 "MAINGATE: before main defers anything there is nothing to wait for"; has "$T/gs.o" 'not on main yet' "MAINGATE: ... and that is said"
   # the workflows run it, with read permissions only
   has "$ROOT/.github/workflows/pr.yml" 'ci_main_state\.py gate --pr' "MAINGATE: the required check ci-pr reads the state"
   for w in after-merge pr; do hasnt "$ROOT/.github/workflows/$w.yml" '^ +[a-z-]+: write|write-all' "MAINGATE: $w.yml asks for no write permission"; done
@@ -3987,7 +4074,7 @@ case_MERGEDRANGE() {
   verdict success true success '' 1; verdict failure '' skipped '' 1; verdict success '' skipped '' 1; verdict success true cancelled true 1; verdict cancelled false skipped '' 1
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST TIERLIST TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do
