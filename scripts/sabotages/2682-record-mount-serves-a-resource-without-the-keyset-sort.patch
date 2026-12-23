@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: an organisation-scoped resource without the inserted_at keyset sort serves nothing
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index a62a8353..1db2dcfd 100644
+index 03ba779..83d399f 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -66,7 +66,7 @@ defmodule Samen.Web.Records do
+@@ -73,7 +73,7 @@ defmodule Samen.Web.Records do
        Ash.Resource.Info.attribute(module, :org_id) != nil and
        Samen.Indexing.classify(module) == :org_scoped and
        not Samen.Info.internal?(module) and
@@ -16,4 +16,4 @@ index a62a8353..1db2dcfd 100644
 +      is_atom(module)
    end
  
-   @doc "The columns of `resource`, in declaration order."
+   @doc """
