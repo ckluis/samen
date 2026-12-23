@@ -144,6 +144,14 @@ try do
 
   Application.put_env(:#{otp_app}, #{module}Web.Endpoint, endpoint_cfg)
 
+  # The app's own suite bound its database to that suite's key directory. This script uses a fresh directory, so it
+  # forgets the binding BEFORE the application starts (this scratch test database only: a deployment never does).
+  {:ok, _} = Application.ensure_all_started(:ecto_sql)
+  {:ok, _} = Application.ensure_all_started(:postgrex)
+  {:ok, forget_repo} = #{module}.Repo.start_link(pool_size: 1)
+  #{module}.Repo.query!("DELETE FROM kms_store_binding")
+  Supervisor.stop(forget_repo)
+
   {:ok, _} = Application.ensure_all_started(:#{otp_app})
 
   # `mix run` prunes unused-OTP-app code paths; restore inets for the HTTP client.
@@ -350,9 +358,10 @@ try do
   headless_mix = File.read!(Path.join(headless_dir, "mix.exs"))
 
   cond do
-    length(emitted) != 28 ->
+    # The data-only set; `test/gen_app_test.exs` pins it name by name (@headless_paths).
+    length(emitted) != 35 ->
       halt.(1, "FAIL: headless emission wrote #{length(emitted)} files (expected the " <>
-                 "original 28): #{inspect(emitted)}")
+                 "data-only 35): #{inspect(emitted)}")
 
     web_leaks != [] ->
       halt.(1, "FAIL: headless emission leaked web files: #{inspect(web_leaks)}")
@@ -362,7 +371,7 @@ try do
       halt.(1, "FAIL: headless mix.exs carries web/api deps.")
 
     true ->
-      IO.puts("\nheadless red path: 28 data-only files, zero web/api emissions, no web deps — OK")
+      IO.puts("\nheadless red path: 35 data-only files, zero web/api emissions, no web deps — OK")
   end
 
   IO.puts("\nRESULT: PROBE CONFIRMED — the generated --web --api app passed its FULL gate")
