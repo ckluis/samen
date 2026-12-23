@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the first generated agent sets up what it runs on
+
+`mix samen.gen.agent` now leaves an app whose agent can run.
+
+- An app's first agent registers `Samen.AI.Domain`, sets the seven repo keys, the `ai_agent_write` approval kind and `approver_membership`, and adds a two-line migration that delegates to the new `Samen.AI.Migration`. A second agent changes none of it. A config the command cannot edit is refused by the line to add, and nothing is written. The command prints the steps that remain.
+- `mix samen.verify.agent_install` checks the domain, the repos, and every table and column behind an app's agents, and names each missing item with its fix. An app without an agent passes and the output says so. It is a step of both generated `ci.sh` files and of driftwood's.
+- `Samen.AI.Agent.run/4` and `start/4` answer `{:error, :not_installed}` when the agent repo is not running or the kill table does not exist. A kill table that exists and cannot be read still answers `:killed`, and no run starts in either case.
+
+- The tables and fields of `Samen.AI.Domain` have catalog descriptions, so an app that adds its first agent passes `mix samen.verify.catalog_meaning` without new baseline entries.
+
+Upgrade guide: step D27.
+
 ### Changed: the MCP server serves the read routes of the JSON:API as tools
 
 `Samen.AI.Mcp` generates its tools from the host's JSON:API (ADR-043 §9.1): `<type>_index`, `<type>_get` and one tool per related route. A host mounts it with the router and the key plug its API already has:

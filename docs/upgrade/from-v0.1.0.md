@@ -49,6 +49,7 @@ steps, in order:
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
+- **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -452,7 +453,8 @@ Why: the CHANGELOG asks for the domain in both registries. If skipped: the repla
 
 ### B6. Hosts that run the AI agent loop
 
-Add `config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo`. Also do D12 (the membership seam).
+Add `config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo`. Also do D12 (the membership seam) and D27 (every setting and table
+an agent needs, with a check).
 
 Find it: `rg -n 'Samen.AI.Agent|gen.agent' lib config`
 
@@ -1823,6 +1825,57 @@ Why: the MCP server now serves exactly the read half of your API for the same ke
 the old options.
 (CHANGELOG: "Changed: the MCP server serves the read routes of the JSON:API as tools")
 
+### D27. An app with an agent has everything the agent runs on
+
+**Operator part.** The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
+
+**When this applies.** Your app has an agent (`rg -n 'use Samen.AI.Agent' lib`). An app without one needs only sub-step 5.
+
+An agent runs on `Samen.AI.Domain`, seven tables and seven repo settings. `mix samen.verify.agent_install` names what an app is missing,
+and a run without them answers an error: `:not_installed` when the repo is not running or the kill table does not exist.
+
+1. Run `MIX_ENV=test mix samen.verify.agent_install`. If it reports no violation, go to sub-step 5.
+2. Add what it names to `config/config.exs`: `Samen.AI.Domain` in your `ash_domains` and in `config :samen_core, :host_domains`, and
+
+       config :samen_core, :samen_ai_prompt_repo, <App>.Repo
+       config :samen_core, :samen_ai_support_reply_draft_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_run_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_turn_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_kill_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo
+       config :samen_core, :samen_ai_model_call_repo, <App>.Repo
+
+   An agent with a write tool also needs `"ai_agent_write" => {:tenant, Samen.AI.Agent.WriteProposal}` in the `kinds:` map of
+   `config :samen_core, Samen.Approvals.Registry`, and the approver setting of step D12.
+3. If none of your migrations creates one of these tables, add one, with a version later than your newest:
+
+       defmodule <App>.Repo.Migrations.SamenAi do
+         use Samen.Migration
+
+         def up, do: Samen.AI.Migration.up(__MODULE__)
+         def down, do: Samen.AI.Migration.down()
+       end
+
+   If your migrations already create some of them, as separate files or with step C10, keep those and do not add this one: it creates all
+   seven tables and fails on one that exists. Add a migration for each table or column the verifier names; the types are in
+   `Samen.AI.Migration`.
+4. Run `mix deps.compile samen_core --force` (it reads the repo settings when it compiles), `mix ecto.migrate` and
+   `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary. Do the same with `MIX_ENV=test` for the test build.
+   The AI tables now carry descriptions: if your `catalog_meaning.baseline` lists `ai_` entries, run
+   `mix samen.verify.catalog_meaning --shrink`.
+5. Add the check to your `ci.sh`, before the tests: `mix samen.verify.agent_install`. In an app without an agent it passes and says so.
+6. Code that handles a refused start (`Samen.AI.Agent.run/4`, `start/4`) gets `:not_installed` as one more reason. `:killed` now means
+   that the switch is on or that its table could not be read.
+
+An app that adds its first agent with `mix samen.gen.agent` gets sub-steps 2 and 3 from the command.
+
+Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib config test`
+
+**Check.** `mix samen.verify.agent_install` prints `OK`.
+
+Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
+(CHANGELOG: "Added: the first generated agent sets up what it runs on")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2082,6 +2135,8 @@ B25 (the record screen) comes from the build, not from the upgrade test: `samen_
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
 D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. A generated app was not run through it.
+
+D27 (what an agent runs on) comes from the build, not from the upgrade test: the `samen_core` tests of the verifier and the generator, the `driftwood` test that compares `Samen.AI.Migration` with a host's separate migrations, and the post-app generator probe, which adds an agent to a freshly generated app and runs it. The step was not run against an upgraded app.
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 

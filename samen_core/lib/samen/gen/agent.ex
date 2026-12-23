@@ -10,8 +10,8 @@ defmodule Samen.Gen.Agent do
 
   An agent is a plain `use Samen.AI.Agent` module (name + goal_prompt + a `tools:` list
   over the ONE governed `Samen.Automation.Action` registry). It reserves NO abbrev and
-  writes NO migration — the durable substrate (`Samen.AI.Agent.Run`/`Turn`/`Kill`) is
-  framework, shipped once. So the abbrev registry is HANDS-OFF *by construction* here, and
+  writes NO migration of its own — the durable substrate (`Samen.AI.Agent.Run`/`Turn`/`Kill`) is
+  framework, and `Samen.Gen.AgentInstall` adds its one delegate migration with an app's first agent. So the abbrev registry is HANDS-OFF *by construction* here, and
   the `gen_agent_probe.exs` T107 restore is byte-exact trivially (nothing to restore).
 
     * the agent DEFINITION module (`use Samen.AI.Agent, name:, goal_prompt:, tools:`);
@@ -19,8 +19,8 @@ defmodule Samen.Gen.Agent do
       definition shape and that every declared tool resolves through the four-way
       intersection's arms 1-3 (`Samen.AI.Agent.Tools.resolve_definition/1` —
       correct-by-construction), and `use`s `Samen.AgentCase` so the loop-proof kit is wired
-      into the vertical's scaffolding (a full `run_scripted` loop lands once the host
-      migrates the agent substrate).
+      into the vertical's scaffolding (a full `run_scripted` loop runs once the app's
+      agent tables are migrated).
 
   ## Correct-by-construction
 
@@ -186,8 +186,8 @@ defmodule Samen.Gen.Agent do
       DB-free and runnable in any host: it proves the scaffolded definition is well-formed
       and that every declared tool resolves through the four-way intersection's arms 1-3
       (registry ∩ opt-in ∩ declared) — correct-by-construction. A full `run_scripted` loop
-      proof (budget-honesty red + its positive control) lands once this host migrates the
-      agent substrate (`Samen.AI.Agent.Run`/`Turn`/`Kill`); the `Samen.AgentCase` kit is
+      proof (budget-honesty red + its positive control) needs this app's agent tables
+      (`mix samen.verify.agent_install`); the `Samen.AgentCase` kit is
       already `use`d below so that proof is a few lines away.
       \"\"\"
       use ExUnit.Case, async: true
