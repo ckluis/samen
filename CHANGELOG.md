@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: one key for the app's repo
+
+- `config :samen_core, :repo, MyApp.Repo` tells every part of the framework which repo to use, at compile time and at run time (`Samen.Repo`). The key of a part (`:reveal_grant_repo`, `:tnt_record_repo` and the others) stays valid and wins over it, so an existing app changes nothing.
+- The framework's own resources (custom objects, the AI plane, session replay) compile for the app's repo. An app that names no repo at all does not compile, and the error prints the line to add.
+- `:repo` switches nothing on: the model-call store, the retention of recorded sessions and the operator's agent page still wait for their own key. The key store's binding still reads `:vault_repo`.
+- `mix samen.doctor` has a row for the repo and names each key that points at another one. Generated apps set the key.
+
+Upgrading an app: step D30 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a members page, and a page to change one's own password
 
 `samen_settings_routes` mounts both; the settings sidebar links to the first and the Security page to the second.

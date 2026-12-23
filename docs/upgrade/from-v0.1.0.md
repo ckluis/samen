@@ -1892,6 +1892,34 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 **Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
 `organization.checked: true` and the moved field in `personal_data`.
 
+### D30. One key for the app's repo
+
+**When this applies.** Every app may do this; none has to. The repo keys an app already sets stay valid, and each wins for its own
+part, so an app that changes nothing compiles and runs as before.
+
+1. Add one line to `config/config.exs`, never to `config/runtime.exs` (the framework's resources name their repo while `samen_core`
+   compiles):
+
+   ```elixir
+   config :samen_core, :repo, <App>.Repo
+   ```
+
+2. You may then delete the keys that name the same repo: `:reveal_grant_repo`, `:non_pii_repo`, `:verify_repo`, `:tnt_record_repo`,
+   `:impersonation_repo`, `:audit_chain_repo`, `:operator_suspension_repo`, `:query_budget_ledger_repo`, `:aud_event_repo`,
+   `:webhook_repo`, `:marketing_repo`, `:support_sla_breach_repo`, `:break_glass_anchor_repo`, `:samen_ai_prompt_repo`,
+   `:samen_ai_support_reply_draft_repo`, `:samen_ai_agent_turn_repo`, `:samen_ai_agent_kill_repo` and
+   `:samen_ai_agent_fold_source_repo`. Look in every file under `config/`. Keep a key that names another repo.
+3. Keep `:vault_repo`: the key store's binding check reads it. Keep `:samen_replay_repo`, `:samen_ai_model_call_repo` and
+   `:samen_ai_agent_run_repo` if you set them: they also say that the app has installed that part, and `:repo` does not.
+4. Run `mix deps.compile samen_core --force`, once per environment you build.
+
+A build that knows no repo at all stops and prints the line of sub-step 1. That is the case for a package or a new app that
+depends on `samen_core` and sets none of these keys.
+
+Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
+
+**Check.** `mix samen.doctor` shows the plane `repo` as `ready` with your repo. A key that names another repo is listed in that row.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2154,6 +2182,8 @@ B13 (the landing page, the onboarding labels and the signed-out `/`) comes from 
 D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. A generated app was not run through it.
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
+
+D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
