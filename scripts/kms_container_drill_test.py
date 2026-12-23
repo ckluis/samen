@@ -354,6 +354,8 @@ DOCS = [
 
 def main():
     k.READY_SECONDS = 0.2
+    # the model has no BuildKit: a caller that keeps the image cache (CI) must not change what is tested
+    os.environ.pop("SAMEN_KMS_DRILL_CACHE", None)
     failed = []
 
     def verdict(ok, what, text=""):
