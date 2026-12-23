@@ -256,6 +256,7 @@ defmodule Samen.Web.Operator.AccountsLive do
                             <%!-- S7: act-as is a session WRITE — a zero-JS CSRF-protected
                                  POST form, never a forgeable GET link. --%>
                             <form
+                              :if={open_account?(@samen_mount)}
                               method="post"
                               action={open_account_href(@samen_mount, a.tenant_org_id)}
                               style="margin:0;display:inline"
@@ -275,6 +276,7 @@ defmodule Samen.Web.Operator.AccountsLive do
                               </button>
                             </form>
                             <a
+                              :if={served?(@samen_mount, impersonate_path(@samen_mount))}
                               class="impersonate-account"
                               href={impersonate_href(@samen_mount, a.tenant_org_id)}
                               style="color:var(--muted)"
@@ -374,16 +376,19 @@ defmodule Samen.Web.Operator.AccountsLive do
   # Since S7 this is a POST form ACTION (the switch writes the session; CSRF-protected),
   # not a GET href — the query-string `return_to` merges into the POST params.
   defp open_account_href(mount, tenant_org_id) do
-    landing = Samen.Web.Mount.label(mount, :tenant_landing, "/broker")
-    "/session/org/#{tenant_org_id}?return_to=#{URI.encode_www_form(landing)}"
+    "/session/org/#{tenant_org_id}?return_to=#{URI.encode_www_form(tenant_landing(mount))}"
   end
+
+  # Both links are offered only when the host's router serves the page they lead to (`served?/2`).
+  defp open_account?(mount), do: served?(mount, "/session/org/id", "POST") and served?(mount, tenant_landing(mount))
+  defp tenant_landing(mount), do: Samen.Web.Mount.label(mount, :tenant_landing, "/broker")
+  defp impersonate_path(mount), do: Samen.Web.Mount.label(mount, :impersonate_path, "/operator/impersonate")
 
   # (2) Impersonate / MASKED — the EXISTING operator-plane impersonation drill-in (ADR-009/010),
   # a host-supplied path (`:impersonate_path` label, default `/operator/impersonate`) carrying
   # the tenant org via `?org=`. The plane (not the session) is what masks.
   defp impersonate_href(mount, tenant_org_id) do
-    path = Samen.Web.Mount.label(mount, :impersonate_path, "/operator/impersonate")
-    "#{path}?org=#{tenant_org_id}"
+    "#{impersonate_path(mount)}?org=#{tenant_org_id}"
   end
 
   # -- ADR-044 Amendment-1 account-level name scoping (§16.4a, T159) ------------

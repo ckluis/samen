@@ -17,6 +17,7 @@ All notable changes to Samen are recorded here. The format follows
 - The slug of a filed organisation is written when the account is opened; `Org :update` refuses to change it, and refuses an unfiled organisation a UUID other than its own id.
 - A tenant that signed up and that the book also has a filed row for is one account in the list, the page and the header tiles.
 - `member.add --org` with a UUID names the organisation with that id only.
+- "Open account" and "Impersonate" are offered on an account only when the host's router serves the page they lead to.
 
 Upgrading an app: step F6 of `docs/upgrade/from-v0.1.0.md` (two read-only checks, and customers, handles or tickets that name a tenant by a text slug).
 

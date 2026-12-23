@@ -577,6 +577,21 @@ defmodule Samen.Web.OperatorSignInTest do
       assert bare =~ ~s(href="/operator/aggregate")
     end
 
+    test "an account links only to a page the router serves" do
+      person = operator_with_name!()
+      [%{org_id: tenant_id}] = tenant_owner!().email |> memberships() |> Ash.load!([:org_id], authorize?: false)
+      html = html_response(get(signed_in(person), "/operator/accounts"), 200)
+
+      assert html =~ "/operator/accounts/#{tenant_id}"
+      refute html =~ "/session/org/"
+      refute html =~ "/operator/impersonate"
+
+      # control: the same page on a render that knows no router offers both
+      bare = render_live(Samen.Web.Operator.AccountsLive, build_operator_mount(@org_id), [])
+      assert bare =~ "/session/org/#{tenant_id}?return_to="
+      assert bare =~ "/operator/impersonate?org=#{tenant_id}"
+    end
+
     test "a person with a tenant organisation too gets a link back to their workspace; an operator-only person gets none" do
       owner = tenant_owner!()
       command(&AccountCommand.operator_create/4, [owner.email], operator_org_id: @org_id)
