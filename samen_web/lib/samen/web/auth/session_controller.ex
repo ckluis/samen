@@ -587,6 +587,7 @@ defmodule Samen.Web.Auth.SessionController do
 
         conn
         |> Auth.start_signed_in_session(raw_token)
+        |> Samen.Web.SignedInEvent.signed_in(mount)
         |> maybe_remember(remember?, raw_token)
         |> Auth.clear_totp_pending_token()
         |> delete_session(@pending_remember_key)

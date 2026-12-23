@@ -44,12 +44,9 @@ defmodule Samen.Web.SessionController do
   `stale_get/2` instead.
   """
   def put_current_org(conn, %{"org_id" => org_id} = params) do
-    # WS-B / G12 (design §4.2): the framework session choke point emits a bounded,
-    # token-blind `session.signed_in` product event — best-effort (a capture failure
-    # never affects the session write). Verticals inherit emission at 0 LOC.
-    _ = Samen.Analytics.Sources.session_signed_in(org_id)
-
     conn
+    # WS-B / G12 (design §4.2): the bounded, token-blind `session.signed_in` product event, for an org the person belongs to
+    |> Samen.Web.SignedInEvent.switched(conn.assigns[:samen_mount], org_id)
     |> put_session(CurrentOrg.session_key(), org_id)
     |> redirect(to: safe_return(params["return_to"]))
   end
