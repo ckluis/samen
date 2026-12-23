@@ -235,9 +235,9 @@ defmodule Demo.Crm.Contact do
     # public attribute, INCLUDING one kept OFF `show_fields` (e.g. `org_id`, an
     # internal-routing column). That let `?filter[org_id]=…` act as a real predicate:
     # a hit/miss side channel over a field the allowlist omits from the body (Gate-3
-    # §F3.7). Turning `derive_filter?` off routes any `filter` param to an unused
-    # action argument (dropped), so a non-allowlisted field can no longer influence the
-    # result set. Cross-org is already defended by OrgScope's FilterCheck; this closes
+    # §F3.7). With `derive_filter?` off no `filter` param is a predicate, so a non-allowlisted
+    # field cannot influence the result set, and the endpoint's `Samen.Api.UnsupportedFilter`
+    # answers it 400 `invalid_filter`. Cross-org is already defended by OrgScope's FilterCheck; this closes
     # the residual same-org side channel over a de-allowlisted field.
     #
     # Lists sort and filter by fields stored in clear. `full_name`, `emails` and `dob` appear in

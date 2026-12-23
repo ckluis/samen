@@ -35,6 +35,7 @@ defmodule Demo.CursorFixture.Item do
       base("/cursor_items")
       index(:read)
       index(:by_label, route: "/by_label")
+      index(:by_filter, route: "/by_filter")
     end
   end
 
@@ -60,6 +61,13 @@ defmodule Demo.CursorFixture.Item do
       pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false)
     end
 
+    # An action that takes an argument of that name: `?filter[label]=...` is this route's own parameter.
+    read :by_filter do
+      argument(:filter, :map, allow_nil?: false)
+      prepare(fn query, _context -> Ash.Query.filter_input(query, %{label: query.arguments.filter["label"]}) end)
+      pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false)
+    end
+
     create :create do
       accept([:label])
       primary?(true)
@@ -82,6 +90,7 @@ defmodule Demo.CursorFixture.EndpointA do
   @moduledoc "A second API endpoint, beside `Demo.CursorFixture.EndpointB`: two endpoints mount the ErrorHints plug in one build."
   use Plug.Builder
   plug(Samen.Api.Help.ErrorHints, router: Demo.CursorFixture.Router)
+  plug(Samen.Api.UnsupportedFilter, router: Demo.CursorFixture.Router)
   plug(Demo.CursorFixture.Router)
 end
 
@@ -89,5 +98,6 @@ defmodule Demo.CursorFixture.EndpointB do
   @moduledoc "The other endpoint of the pair: both compile together with the same plug, and neither defines anything."
   use Plug.Builder
   plug(Samen.Api.Help.ErrorHints, router: Demo.CursorFixture.Router)
+  plug(Samen.Api.UnsupportedFilter, router: Demo.CursorFixture.Router)
   plug(Demo.CursorFixture.Router)
 end

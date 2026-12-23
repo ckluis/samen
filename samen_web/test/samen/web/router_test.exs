@@ -108,6 +108,31 @@ defmodule Samen.Web.RouterTest do
     assert "/mcp" in paths
   end
 
+  describe "a public page has no operator plane" do
+    test "a router that mounts the portal or the survey page with `plane: :operator` does not compile" do
+      for {kind, name} <- [kb: KbOperatorProbeRouter, csat: CsatOperatorProbeRouter] do
+        assert_raise ArgumentError, ~r/public page and has no operator plane/, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule unquote(Module.concat(__MODULE__, name)) do
+                use Phoenix.Router
+                import Phoenix.LiveView.Router
+                import Samen.Web.Router
+                samen_module_routes(unquote(kind), Some.Host.Cms, repo: Some.Host.Repo, plane: :operator)
+              end
+            end
+          )
+        end
+      end
+    end
+
+    test "the same page on the tenant plane, and a workspace module on the operator plane, are accepted" do
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:kb, [])
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:csat, plane: :tenant)
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:support, plane: :operator)
+    end
+  end
+
   # T142 — samen_mcp_route is safe-by-construction: no :actor_resolver ⇒ compile-time refusal.
   describe "T142: samen_mcp_route requires an :actor_resolver (no insecure default)" do
     test "the guard refuses opts with no :actor_resolver and accepts opts with one" do

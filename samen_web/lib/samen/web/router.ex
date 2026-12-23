@@ -32,7 +32,7 @@ defmodule Samen.Web.Router do
 
     * `:repo`   — REQUIRED. The host's Ecto repo (PiiResolution needs it).
     * `:domain` — the host Ash domain (default: `namespace`).
-    * `:plane`  — `:tenant` (default) or `:operator`.
+    * `:plane`  — `:tenant` (default) or `:operator`. The public kinds `:kb` and `:csat` have no operator plane.
     * `:operator_id` / `:target_org_id` — for the operator plane.
     * `:path`   — the mount path prefix (default `/crm`, `/billing`, `/support`).
     * `:labels` — optional UI copy overrides (workspace title, glyph, crumb root).
@@ -52,6 +52,8 @@ defmodule Samen.Web.Router do
             path: path,
             session_name: session_name
           ] do
+      Samen.Web.Router.__refuse_public_on_operator__!(kind, opts)
+
       # Build the mount at compile-of-the-router time, serialize to a session-safe map.
       # This runs in the host router module context, so `namespace`/`repo` are resolved.
       mount =
@@ -1291,7 +1293,8 @@ defmodule Samen.Web.Router do
 
       # OPERATOR / impersonation plane — the SAME LiveViews; the profile's vaulted fields
       # render `••••` and a plaintext PII write is refused by WriteGuard; key mint/revoke
-      # are read-only.
+      # are read-only. The Security page's own controls (second factor, sign out a device) act on the
+      # credential of the person who is signed in, never on one of the organisation being looked at.
       samen_settings_routes :settings, Driftwood.Operator,
         repo: Driftwood.Repo,
         plane: :operator,
@@ -2095,6 +2098,19 @@ defmodule Samen.Web.Router do
         raise ArgumentError, "samen_operator_routes records: needs both keys, [domain: MyApp.Vertical, resource: MyApp.Vertical.Record]"
     end
   end
+
+  @doc false
+  # The help portal and the survey answer page are for people with no session: they have no operator version, so a router that
+  # asks for one does not compile (an operator reads a customer's help desk through the `:support` mount).
+  def __refuse_public_on_operator__!(kind, opts) when kind in [:kb, :csat] do
+    if Keyword.get(opts, :plane, :tenant) == :operator do
+      raise ArgumentError, "samen_module_routes #{inspect(kind)} is a public page and has no operator plane; leave out `plane: :operator`"
+    end
+
+    :ok
+  end
+
+  def __refuse_public_on_operator__!(_kind, _opts), do: :ok
 
   @doc false
   def __plane__(opts) do

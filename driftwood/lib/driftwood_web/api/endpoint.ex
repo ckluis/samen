@@ -29,5 +29,7 @@ defmodule DriftwoodWeb.Api.Endpoint do
   # upstream Ash to_page raw-limit split leaking the keyset look-ahead row
   # (see Samen.Web.Api.PageLimitClamp).
   plug(Samen.Web.Api.PageLimitClamp)
+  # A `?filter[...]` the route does not take answers 400 `invalid_filter` instead of the whole list.
+  plug(Samen.Api.UnsupportedFilter, router: DriftwoodWeb.Api.Router)
   plug(DriftwoodWeb.Api.Router)
 end

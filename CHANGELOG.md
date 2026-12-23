@@ -19,6 +19,19 @@ All notable changes to Samen are recorded here. The format follows
 
 Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: an API list refuses a filter it does not take
+
+`Samen.Api.UnsupportedFilter`, mounted in the API endpoint ahead of the router, answers `?filter[...]` with a 400 `invalid_filter` when the route takes no filter. Such a parameter was dropped before and the whole list answered. A route whose action has an argument named `filter` still receives it. Upgrade guide: D23.
+
+### Changed: checks and counts
+
+- A count of 100 or more in the documents and on the landing page is stated rounded down (`2,400+`); `scripts/counts --list` prints the exact values. Two pull requests that each add a sabotage no longer rewrite the same lines.
+- `scripts/ci resume` reaches a step longer than the budget even when a never-cached step runs first.
+
+### Changed: the public portal and survey page have no operator plane
+
+`samen_module_routes :kb` and `:csat` are pages for people with no session. A router that mounts one with `plane: :operator` does not compile; the message says to leave the option out.
+
 ### Added: an account's records in the operator console, masked and read-only
 
 `/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.

@@ -68,7 +68,7 @@ defmodule Demo.ApiVaultSortFilterTest do
       assert baseline.status == 200
 
       conn = api_get("/users?filter[full_name][is_nil]=true", keys[unquote(plane)])
-      refute_predicate(conn, baseline)
+      assert_filter_refused(conn)
     end
 
     test "a vault-routed field reached through a relationship never acts as a filter key on the #{plane} plane",
@@ -77,15 +77,17 @@ defmodule Demo.ApiVaultSortFilterTest do
       assert baseline.status == 200
 
       conn = api_get("/memberships?filter[user][full_name][is_nil]=true", keys[unquote(plane)])
-      refute_predicate(conn, baseline)
+      assert_filter_refused(conn)
     end
   end
 
   # Filter parameters are an explicit choice (`derive_filter?(false)`), so a filter that names a vault-routed field is
-  # dropped: the answer lists the same rows as the request without it. It is never a predicate that narrows them.
-  defp refute_predicate(conn, baseline) do
-    assert conn.status == 200
-    assert Enum.map(json(conn)["data"], & &1["id"]) == Enum.map(json(baseline)["data"], & &1["id"])
+  # refused before it reaches the list: a 400 that names neither the field nor the value, and no rows.
+  defp assert_filter_refused(conn) do
+    assert conn.status == 400
+    assert [%{"code" => "invalid_filter", "source" => %{"parameter" => "filter"}}] = errors(conn)
+    refute conn.resp_body =~ "full_name"
+    refute Map.has_key?(json(conn), "data")
   end
 
   describe "the refusal of a filter key has the JSON:API shape" do

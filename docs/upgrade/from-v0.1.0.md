@@ -1649,7 +1649,7 @@ filter is made. What changes for your app:
   no order.
 - API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
   `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
-  it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
+  it), and `?filter[...]` is then not applied (step D23 makes the answer a 400 instead of the unfiltered list). A host that offers a filter on a field stored in clear declares it
   as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
   with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
@@ -1760,6 +1760,24 @@ personal fields; after the session is closed the same address lists none.
 
 **Check.** After a sign-in, the person's organisation has a new `session.signed_in` event; after an operator uses "Open account",
 the customer's organisation has none.
+
+### D23. An API list refuses a filter it does not take
+
+**When this applies.** Your app has a JSON:API endpoint (`rg -n 'use AshJsonApi.Router' lib`).
+
+Without this step `?filter[...]` on a list that takes no filter is dropped and the whole list is answered with a 200. In the
+endpoint module, add the plug as the last one before your API router, with that router:
+
+```elixir
+plug(Samen.Api.UnsupportedFilter, router: MyAppWeb.Api.Router)
+plug(MyAppWeb.Api.Router)
+```
+
+Such a request then answers 400 `invalid_filter`. A route whose action has an argument named `filter` still receives it. Tell the
+people who call your API: a client that sent a filter and got everything now gets an error.
+
+**Check.** `GET /api/v1/<type>?filter[name]=x` answers 400 with `"code": "invalid_filter"`, and the same address without the
+parameter answers 200.
 
 ## E. Test changes
 

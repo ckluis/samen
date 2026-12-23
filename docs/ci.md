@@ -74,7 +74,7 @@ unfiltered verdict (`./ci.sh --only demo` never ends ALL PASSED). `SAMEN_SABOTAG
 
 | Option | Effect |
 |---|---|
-| `--budget S` | stop STARTING steps once the next one's `est_s` would overrun S seconds (default 540; `0` = no budget). The first step of an invocation always runs. |
+| `--budget S` | stop STARTING steps once the next one's `est_s` would overrun S seconds (default 540; `0` = no budget). The first step of an invocation always runs; a never-cached step (`dep_audit`) does not count as the first, so a resume always reaches the next step. |
 | `-j N` | concurrent non-serial steps (default cores/2; **2** when `SAMEN_TEST_DB_SUFFIX` is set and non-empty, i.e. one of several parallel checkouts on one Postgres: the run prints one line saying so). An explicit `-j` always wins. Serial steps run alone. |
 | `--only X[,Y]` | run only these steps or groups; never PR-ready. `--only-steps` takes step ids only (a step named like a group does not select the group). `--also X` adds an opt-in step outside the mode. |
 | `--no-cache` | ignore cached PASSes (this run's own progress still resumes). |

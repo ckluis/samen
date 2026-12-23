@@ -1,0 +1,19 @@
+# SABOTAGE: api list answers everything to an unsupported filter
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_cursor_positions_test.exs
+# MUST_FAIL: a filter the plain list does not take is refused, naming neither field nor value
+diff --git a/samen_core/lib/samen/api/unsupported_filter.ex b/samen_core/lib/samen/api/unsupported_filter.ex
+index 10703d94..c2890675 100644
+--- a/samen_core/lib/samen/api/unsupported_filter.ex
++++ b/samen_core/lib/samen/api/unsupported_filter.ex
+@@ -26,7 +26,7 @@ defmodule Samen.Api.UnsupportedFilter do
+   def call(conn, router) do
+     conn = fetch_query_params(conn)
+ 
+-    if is_map_key(conn.query_params, "filter") and unsupported?(match_route(router, conn.method, conn.path_info)),
++    if is_map_key(conn.query_params, "filters") and unsupported?(match_route(router, conn.method, conn.path_info)),
+       do: refuse(conn),
+       else: conn
+   end
