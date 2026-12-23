@@ -199,6 +199,12 @@ defmodule Samen.OperatorFields.DeclarationTest do
       assert :label in accepts.update
     end
 
+    test "the fields are added after Ash has expanded what each action accepts, and that is the only order asked for" do
+      alias Samen.Transformers.OperatorFieldsAccept
+      assert OperatorFieldsAccept.after?(Ash.Resource.Transformers.DefaultAccept)
+      refute OperatorFieldsAccept.after?(Ash.Resource.Transformers.CacheActionInputs)
+    end
+
     test "a framework attribute, vaulted or not, may not be named x_…" do
       declare([])
       plain = "attributes do\n attribute :x_limit, :string\n end"
