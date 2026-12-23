@@ -1,6 +1,6 @@
 # ADR-058 — The framework's suites use the tables the app already has
 
-- **Status:** **Accepted (2026-12-23); the names BUILT.** The names map, the ownership rule, the former names and the recorded
+- **Status:** **Accepted (2026-12-23); the names and the operator's fields BUILT.** The names map, the ownership rule, the former names and the recorded
   map are built and proven with a fixture suite. No scope of the framework is a suite yet: Approvals, Primitives and Identity
   follow, each with its own schema step.
 - **Date:** 2026-12-23
@@ -9,7 +9,8 @@
   table's `sch_names`).
 - **Governs:** `Samen.Suite` (`samen_core/lib/samen/suite.ex`), `Samen.Suite.Names`, `Samen.Suite.Reserved`,
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
-  `Samen.Schema.Version`, the `:names` refusal of `Samen.Schema.Status.check/2`.
+  `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
+  `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -92,7 +93,36 @@ has to match.
 
 A test lists the text columns that may hold a module name. A new one fails it until its meaning after a move is decided.
 
-## 6. Consequences
+## 6. The operator's own fields
+
+An app that uses the framework's resource instead of its own copy still needs fields of its own on it. Three ways were compared: a key
+in the tenant's `custom` bag (no type of its own, no vault, and it belongs to the organisation, not to the operator), an own table
+beside it (a join and a second policy in every reader), and a column of its own. **It is a column**, declared in config and compiled into
+the resource (`Samen.OperatorFields`):
+
+    config :samen_core, :operator_fields, %{
+      "Samen.Scopes.Identity.Org" => [
+        credit_limit: [type: :money, not_personal: "a commercial term"],
+        tax_id: [type: :text, vault: :pii_tax_id]
+      ]
+    }
+
+- **The name.** `credit_limit` is the attribute `x_credit_limit`, in the column `<abbrev>_x_credit_limit` (vaulted:
+  `pii_<abbrev>_x_…`). No attribute of a resource itself may start with `x_`, so a later release never takes a name an operator uses.
+- **Privacy is part of the declaration.** `vault:` or `not_personal: "<reason>"`; neither is a compile error. A vaulted field is a
+  `pii_attribute`, so masking, export and erasure need no code for it. The reason is the text of the clearance two people sign;
+  it does not replace the clearance.
+- **Optional, and not public.** The column is nullable, because the framework inserts rows without knowing the field. The primary
+  create and update accept it. Nothing the framework serves shows it; showing one on a page or in the API is a decision per field
+  and is not built yet (`api:` and `required:` are refused, not ignored).
+- **Not on sign-in data.** A resource with a password, the digest of a token, or the counter of failed attempts takes none. The rule
+  looks at the attributes, so it holds under any module name; it includes the invitation and the survey link, which hold a digest.
+- **The column comes first.** `mix samen.gen.operator_fields` writes the migration with literal names. Migrate, then deploy: the
+  check at the start (section 4) compares config, build and database, and names the field that is missing. A resource of another repo
+  is not looked for in this database. `Samen.Schema.Diff` leaves a nullable operator column out of its comparison.
+- **Removing** is a config change; the column stays until somebody drops it, which destroys the values.
+
+## 7. Consequences
 
 - A suite is inert until the app lists its domain, so an app can take a release and move later, one suite at a time.
 - The old and the new module read the same tables, so the earlier release runs on the moved database.

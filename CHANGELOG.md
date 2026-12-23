@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: fields of your own on a framework resource
+
+- `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
+- Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
+- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
+
+Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: names for the framework's suites
 
 This is the groundwork for scopes that become domains of the framework (ADR-058). No scope has moved, and an app changes nothing.

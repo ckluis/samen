@@ -143,7 +143,9 @@ defmodule Samen.Transformers.MaterializePii do
       type: Samen.Type.VaultField,
       source: source_for(pii_attr, abbrev),
       allow_nil?: true,
-      public?: true,
+      # an operator's field is shown by the app's own code only, and a default read answers it (`Samen.OperatorFields`)
+      public?: not Samen.OperatorFields.name?(name),
+      select_by_default?: Samen.OperatorFields.name?(name),
       writable?: true,
       sensitive?: true,
       # Lists sort and filter by fields stored in clear: a vault-routed field appears in responses but is
