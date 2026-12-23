@@ -193,6 +193,9 @@ defmodule <%= module %>Web.Router do
 
     samen_operator_routes(<%= module %>.Operator,
       repo: <%= module %>.Repo,
+      # ADR-056 D4 — an account's records in the operator console (`/operator/records/:org_id`): masked, read-only, inside
+      # an audited impersonation session opened with a reason. The same resource the tenant's `/records` shows.
+      records: [domain: <%= module %>.Vertical, resource: <%= module %>.Vertical.Record],
       labels: %{
         operator_workspace: "<%= module %> Ops",
         # T146 — the operator-ROLE authority seam. `Samen.Web.Operator.Authz`'s on_mount derives

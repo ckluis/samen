@@ -289,14 +289,28 @@ defmodule Samen.Web.Operator.Impersonation do
   @spec open_from_socket(Phoenix.LiveView.Socket.t(), String.t() | nil, String.t()) ::
           {:ok, Samen.Impersonation.Session.t()} | {:error, term}
   def open_from_socket(socket, org_id, reason) do
-    operator_id = socket.assigns[:samen_operator_id]
-    otp_app = Operator.otp_app(socket.assigns[:samen_mount])
+    open_checked(
+      socket.assigns[:samen_operator_id],
+      socket.assigns[:samen_operator_role],
+      org_id,
+      reason,
+      Operator.otp_app(socket.assigns[:samen_mount])
+    )
+  end
 
-    if is_binary(operator_id) and is_binary(org_id) and scope_denied?(otp_app, operator_id, org_id) do
-      {:error, :out_of_scope}
-    else
-      open(operator_id, socket.assigns[:samen_operator_role], org_id, reason)
-    end
+  @doc """
+  Open a session with every rule of the door, in order: the account is in the operator's scope for `otp_app` (else
+  `{:error, :out_of_scope}`, nothing written), the role may impersonate, and `Samen.Impersonation.open/3`'s own rules (a
+  reason, no personal data in it, an operator who is not suspended, the audit event in the same transaction). Every entry
+  point that opens a session for a drill-in calls this one function; `operator_id` and `role` come from the signed-in
+  principal, never from a request.
+  """
+  @spec open_checked(String.t() | nil, atom() | nil, String.t() | nil, term(), atom() | nil) ::
+          {:ok, Samen.Impersonation.Session.t()} | {:error, term}
+  def open_checked(operator_id, role, org_id, reason, otp_app) do
+    if is_binary(operator_id) and is_binary(org_id) and scope_denied?(otp_app, operator_id, org_id),
+      do: {:error, :out_of_scope},
+      else: open(operator_id, role, org_id, reason)
   end
 
   @doc """
