@@ -73,10 +73,31 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
     |> fetch_session()
   end
 
+  # The host's membership seam (`:authorized_orgs`): the signed-in person belongs to exactly the org named here.
+  def member_of(org_id, _user_id), do: [org_id]
+
+  defp switching_conn(member_org) do
+    mount =
+      Samen.Web.Mount.new(:settings, Samen.WebTest.Operator, Samen.WebTest.Repo, labels: %{authorized_orgs: {__MODULE__, :member_of, [member_org]}})
+
+    session_conn() |> put_session("samen_current_user", Ash.UUID.generate()) |> assign(:samen_mount, mount)
+  end
+
+  test "session.signed_in — a switch to an org the person does not belong to, or on routes that name no identity mount, lands no row" do
+    org_id = Ash.UUID.generate()
+
+    conn = SessionController.put_current_org(switching_conn(Ash.UUID.generate()), %{"org_id" => org_id})
+    assert conn.status == 302
+    assert events(org_id) == []
+
+    SessionController.put_current_org(session_conn(), %{"org_id" => org_id})
+    assert events(org_id) == []
+  end
+
   test "session.signed_in — the session controller choke point lands one pae row" do
     org_id = Ash.UUID.generate()
 
-    conn = SessionController.put_current_org(session_conn(), %{"org_id" => org_id})
+    conn = SessionController.put_current_org(switching_conn(org_id), %{"org_id" => org_id})
 
     # The PRIMARY write happened (the current-org session cookie).
     assert get_session(conn, Samen.Web.CurrentOrg.session_key()) == org_id

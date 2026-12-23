@@ -145,6 +145,7 @@ defmodule Samen.Web.Auth.OidcController do
       {:ok, _session, raw_token} ->
         conn
         |> Auth.start_signed_in_session(raw_token)
+        |> Samen.Web.SignedInEvent.signed_in(conn.private.samen_mount)
         |> redirect(to: @default_return)
 
       {:error, reason} ->
