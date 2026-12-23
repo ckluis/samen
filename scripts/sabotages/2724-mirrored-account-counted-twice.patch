@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/operator_account_reference_test.exs
 # MUST_FAIL: a tenant that signed up and is also in the operator's book is one account, counted once
 diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index 745421da..c65762d2 100644
+index c3a2419..7c7adb4 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -740,7 +740,7 @@ defmodule Samen.Web.Operator.Reads do
+@@ -741,7 +741,7 @@ defmodule Samen.Web.Operator.Reads do
      mirrored =
        for org <- account_orgs(mount, operator_org_id, include_unfiled: false), ref = AccountRef.of(org), ref != org.id, do: ref
  
@@ -16,4 +16,4 @@ index 745421da..c65762d2 100644
 +    Ash.Query.filter(query, not (is_nil(org_id) and id in ^Enum.take(mirrored, 0)))
    end
  
-   # All tenant-admin Users (admin Membership), PII-resolved on the tenant plane (CLEAR),
+   # All tenant contacts (an `acct:` handle and a Membership of any role), PII-resolved on the tenant plane (CLEAR),
