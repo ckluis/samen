@@ -30,5 +30,7 @@ defmodule DemoWeb.Api.Endpoint do
   # upstream Ash to_page raw-limit split leaking the keyset look-ahead row.
   # Local mirror of Samen.Web.Api.PageLimitClamp (demo is samen_core-only).
   plug(DemoWeb.Api.PageLimitClamp)
+  # A `?filter[...]` the route does not take answers 400 `invalid_filter` instead of the whole list.
+  plug(Samen.Api.UnsupportedFilter, router: DemoWeb.Api.Router)
   plug(DemoWeb.Api.Router)
 end

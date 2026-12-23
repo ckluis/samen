@@ -14,7 +14,9 @@ defmodule AcmeWeb.Api.Endpoint do
     2. `Samen.Web.Api.PageLimitClamp` — clamp `page[limit]` to max_page_size BEFORE
        AshJsonApi (the upstream Ash to_page raw-limit-split workaround). The CANONICAL
        framework plug — samen_web is a dep, so it is inherited, never re-emitted.
-    3. `AcmeWeb.Api.Router` — the generated AshJsonApi router over the SAME
+    3. `Samen.Api.UnsupportedFilter` — a `?filter[...]` the route does not take answers 400
+       `invalid_filter` instead of the whole list.
+    4. `AcmeWeb.Api.Router` — the generated AshJsonApi router over the SAME
        Ash resources. It runs the resources' own policy stack (OrgScope + RBAC) and
        the `Samen.Api.PiiResolution` read preparation (the two-plane PII rule).
 
@@ -28,5 +30,6 @@ defmodule AcmeWeb.Api.Endpoint do
   plug(Samen.Api.Help.ErrorHints, router: AcmeWeb.Api.Router)
   plug(AcmeWeb.Api.KeyAuthPlug)
   plug(Samen.Web.Api.PageLimitClamp)
+  plug(Samen.Api.UnsupportedFilter, router: AcmeWeb.Api.Router)
   plug(AcmeWeb.Api.Router)
 end

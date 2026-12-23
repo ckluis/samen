@@ -1,0 +1,19 @@
+# SABOTAGE: api filter argument refused
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_cursor_positions_test.exs
+# MUST_FAIL: a route whose action has an argument named filter still receives it
+diff --git a/samen_core/lib/samen/api/unsupported_filter.ex b/samen_core/lib/samen/api/unsupported_filter.ex
+index 10703d94..883b7b17 100644
+--- a/samen_core/lib/samen/api/unsupported_filter.ex
++++ b/samen_core/lib/samen/api/unsupported_filter.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Api.UnsupportedFilter do
+     end
+   end
+ 
+-  defp filter_argument?(action), do: Enum.any?(action.arguments, &(&1.name == :filter and &1.public?))
++  defp filter_argument?(action), do: action.arguments == :filter
+ 
+   defp derives_filter?(resource, route), do: route.derive_filter? and json_api_info().derive_filter?(resource)
+ 

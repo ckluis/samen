@@ -740,7 +740,7 @@ defmodule Samen.Gen.AppTest do
       assert vertical =~ "index(:api_read)"
     end
 
-    test "the api endpoint pipeline is ErrorHints → KeyAuthPlug → the INHERITED PageLimitClamp → AshJsonApi router (AC-G4-2, §3 drift guard)" do
+    test "the api endpoint pipeline is ErrorHints → KeyAuthPlug → the INHERITED PageLimitClamp → UnsupportedFilter → AshJsonApi router (AC-G4-2, §3 drift guard)" do
       files = rendered_api_files()
       endpoint = files["lib/widgetco_web/api/endpoint.ex"]
 
@@ -749,19 +749,20 @@ defmodule Samen.Gen.AppTest do
       assert endpoint =~ "plug(Samen.Web.Api.PageLimitClamp)"
       assert endpoint =~ "plug(WidgetcoWeb.Api.Router)"
 
-      # Pipeline ORDER: the error hints wrap everything, then auth → clamp → router.
-      [hints_idx, auth_idx, clamp_idx, router_idx] =
+      # Pipeline ORDER: the error hints wrap everything, then auth → clamp → filter refusal → router.
+      [hints_idx, auth_idx, clamp_idx, filter_idx, router_idx] =
         for probe <- [
               "plug(Samen.Api.Help.ErrorHints, router: WidgetcoWeb.Api.Router)",
               "plug(WidgetcoWeb.Api.KeyAuthPlug)",
               "plug(Samen.Web.Api.PageLimitClamp)",
+              "plug(Samen.Api.UnsupportedFilter, router: WidgetcoWeb.Api.Router)",
               "plug(WidgetcoWeb.Api.Router)"
             ] do
           {idx, _} = :binary.match(endpoint, probe)
           idx
         end
 
-      assert hints_idx < auth_idx and auth_idx < clamp_idx and clamp_idx < router_idx
+      assert hints_idx < auth_idx and auth_idx < clamp_idx and clamp_idx < filter_idx and filter_idx < router_idx
 
       # §3 drift guard: the clamp is inherited from samen_web — NEVER re-emitted as a
       # local mirror (the demo mirror exists only because demo is samen_core-only).

@@ -38,11 +38,17 @@ defmodule Samen.Kms.Binding.Refresher do
   def handle_cast({:watch, repo}, state), do: {:noreply, schedule(%{state | repos: MapSet.put(state.repos, repo)})}
 
   @impl true
-  def handle_call({:notify, pid}, _from, state), do: {:reply, :ok, %{state | notify: [pid | state.notify]}}
+  def handle_call({:notify, pid}, _from, state) do
+    Process.monitor(pid)
+    {:reply, :ok, %{state | notify: [pid | state.notify]}}
+  end
 
   def handle_call({:unwatch, repo}, _from, state), do: {:reply, :ok, %{state | repos: MapSet.delete(state.repos, repo)}}
 
   @impl true
+  # a process that asked to be told and ended is forgotten
+  def handle_info({:DOWN, _ref, :process, pid, _reason}, state), do: {:noreply, %{state | notify: List.delete(state.notify, pid)}}
+
   def handle_info(:pass, state) do
     for repo <- state.repos do
       if Binding.refresh_due?(repo), do: Binding.refresh(repo)

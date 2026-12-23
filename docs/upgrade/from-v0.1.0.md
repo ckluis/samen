@@ -851,7 +851,7 @@ A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has no Mix, so 
 What the agent changes:
 
 1. `config/runtime.exs`: only while it still selects `Samen.Kms.AwsKmsDynamo` (an app that selects any other adapter keeps it, and skips this item; if it selects `Samen.Kms.FileBacked` already, it has what the item gives): in the `--deploy` part, delete the reads of `SAMEN_KMS_KEY_ID` and `SAMEN_KMS_REGION`, the `config :samen_core, Samen.Kms.AwsKmsDynamo, ...` block and the `aws_kms_dynamo_enabled` line, and put `config :samen_core, :kms_adapter, Samen.Kms.FileBacked` in their place. Nothing else reads the removed variables.
-2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1` and `operator_create/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
+2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1` and `member_add/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
 3. `docs/runbooks/deploy.md`: copy it from a freshly generated app.
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
@@ -868,7 +868,7 @@ When a key is gone for good, the key store commands of B21 run from the same bin
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use): `bin/<app> eval '<App>.Release.account_password(["grace@example.com"])'` and `bin/<app> eval '<App>.Release.demo_account([])'`. Each prints a generated password once to standard output; the person signs in on the normal sign-in page. Run again for the same address, `operator_create` says the address is already an operator (exit code 0) and `account_create` says the address already has an account (exit code 1); nothing is written either time. With `SAMEN_KMS_KEY_DIR` unset or unusable a command exits non-zero, names the variable and writes nothing. The password of `account_create` and `operator_create` can be given on standard input: `printf '%s\n' "$PASSWORD" | bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--password-stdin"])'`.
 
-Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create)' lib/<app>/release.ex`
+Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add)' lib/<app>/release.ex`
 
 Why: a person who deploys the packaged release makes the first operator and the first account with one `bin/<app> eval` command each, without Mix and without mail, on the file-backed key store.
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
@@ -1649,7 +1649,7 @@ filter is made. What changes for your app:
   no order.
 - API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
   `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
-  it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
+  it), and `?filter[...]` is then not applied (step D23 makes the answer a 400 instead of the unfiltered list). A host that offers a filter on a field stored in clear declares it
   as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
   with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
@@ -1760,6 +1760,25 @@ personal fields; after the session is closed the same address lists none.
 
 **Check.** After a sign-in, the person's organisation has a new `session.signed_in` event; after an operator uses "Open account",
 the customer's organisation has none.
+
+### D23. An API list refuses a filter it does not take
+
+**When this applies.** Your app has a JSON:API endpoint (`rg -n 'use AshJsonApi.Router' lib`).
+
+Without this step `?filter[...]` on a list that takes no filter is dropped and the whole list is answered with a 200. In the
+endpoint module, add the plug as the last one before your API router, with that router:
+
+```elixir
+plug(Samen.Api.UnsupportedFilter, router: MyAppWeb.Api.Router)
+plug(MyAppWeb.Api.Router)
+```
+
+Such a request then answers 400 `invalid_filter`. A route whose action has an argument named `filter` still receives it. Tell the
+people who call your API: a client that sent a filter and got everything now gets an error. If your app was generated with
+`--api`, its `test/record_api_test.exs` has a test that expects the unfiltered list: change it to expect the 400.
+
+**Check.** `GET /api/v1/<type>?filter[name]=x` answers 400 with `"code": "invalid_filter"`, and the same address without the
+parameter answers 200.
 
 ## E. Test changes
 

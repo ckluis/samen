@@ -14,6 +14,9 @@ between inline markers and are DERIVED:
     --files                   list the repo-relative files --write / --write --docs can rewrite (`sabotage new`
                               snapshots them, and runs the full --write and --write --docs)
 
+A count of 100 or more is WRITTEN rounded down to two digits ("2,400+"), so that two pull requests that each add a patch do
+not both rewrite the same line; --list prints the exact value.
+
 Sources of truth (nothing is typed here):
     sabotages          ls scripts/sabotages/*.patch | wc -l
     driver_sabotages   lowest-highest patch number whose TEST_FILES names ci_driver_guard_test.exs
@@ -195,6 +198,16 @@ def derive(name):
     return v
 
 
+def shown(value):
+    """How a document states a count: exact below 100, else rounded DOWN to two digits with a "+" (2467 -> "2,400+"): true
+    until the next step, and the same line in most pull requests. A range ("496–2700") is stated as it is."""
+    digits = str(value).replace(",", "")
+    if not digits.isdigit() or int(digits) < 100:
+        return str(value)
+    step = 10 ** (len(digits) - 2)
+    return "{:,}+".format(int(digits) // step * step)
+
+
 def run_file(mode, path, wanted):
     """--check / --write one document against the counts it must carry. Returns the exit code."""
     with open(path, encoding="utf-8") as f:
@@ -218,7 +231,7 @@ def run_file(mode, path, wanted):
         name = m.group(1)
         if name not in wanted:
             return m.group(0)
-        want = derive(name)
+        want = shown(derive(name))
         if m.group(2) != want:
             drift.append((name, m.group(2), want))
         return "<!--count:%s-->%s<!--/count-->" % (name, want)

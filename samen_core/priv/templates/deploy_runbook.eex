@@ -151,7 +151,7 @@ password signs every session of the account out; a page that is open stays conne
 it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
 its password (`--new-password`) before real use.
 
-On a packaged release the same four commands are functions of `<%= module %>.Release`, called with `bin/<%= otp_app %> eval` (see "Make the first operator and the first account" below). They need the production variables and the key directory the server uses.
+On a packaged release the same commands (and `member.add`) are functions of `<%= module %>.Release`, called with `bin/<%= otp_app %> eval` (see "Make the first operator and the first account" below). They need the production variables and the key directory the server uses.
 
 On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
 
@@ -169,6 +169,10 @@ A new password for an account, and the demo account (a normal owner account: rem
     bin/<%= otp_app %> eval '<%= module %>.Release.account_password(["grace@example.com"])'
     bin/<%= otp_app %> eval '<%= module %>.Release.demo_account([])'
 
+A person who joins an organisation that exists, named by its id (the last part of the address of its page in the operator console) or its slug (on a deployment that sends mail, invite them from the app instead):
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.member_add(["linus@example.com", "--org", "5b0c2f0e-6a53-4a0e-9d0b-0d5b1f6f3c11", "--role", "member"])'
+
 Each prints a generated password once to standard output; sign in at `/login` with the address and that password. A
 password printed by a one-off command can be kept in the platform's logs of that command: change it at the first sign-in,
 or give the password on standard input instead (`--password-stdin` in the list, the password as the first line of standard
@@ -179,10 +183,11 @@ Run again:
 - `account_create` for an address that already has an account refuses (exit 1) and writes nothing.
 - `operator_create` for an address that is already an operator says so (exit 0) and changes nothing; for an address that has an account and is not an operator it adds the operator membership and keeps the password and every other membership (an address nobody proved is refused until `account_password` has confirmed it).
 - `account_password` sets a new password every time and signs every session of the account out; an address with no account is refused (exit 1).
+- `member_add` for an address that is a member already says so (exit 0) and changes nothing; the role `owner` is given only to an organisation with no active owner.
 - `demo_account` says the account exists (exit 0); with `--new-password` it sets and prints a new password.
 
 With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
-(`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`), as a list; a message that names a next step
+(`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`, `.member.add`), as a list; a message that names a next step
 names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
 ## When a key is gone for good: record it, then finish the erasure

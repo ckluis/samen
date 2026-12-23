@@ -43,6 +43,19 @@ No upgrade step: the forms come with the `records:` option.
 
 Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: an API list refuses a filter it does not take
+
+`Samen.Api.UnsupportedFilter`, mounted in the API endpoint ahead of the router, answers `?filter[...]` with a 400 `invalid_filter` when the route takes no filter. Such a parameter was dropped before and the whole list answered. A route whose action has an argument named `filter` still receives it. Upgrade guide: D23.
+
+### Changed: checks and counts
+
+- A count of 100 or more in the documents and on the landing page is stated rounded down (`2,400+`); `scripts/counts --list` prints the exact values. Two pull requests that each add a sabotage no longer rewrite the same lines.
+- `scripts/ci resume` reaches a step longer than the budget even when a never-cached step runs first.
+
+### Changed: the public portal and survey page have no operator plane
+
+`samen_module_routes :kb` and `:csat` are pages for people with no session. A router that mounts one with `plane: :operator` does not compile; the message says to leave the option out.
+
 ### Added: an account's records in the operator console, masked and read-only
 
 `/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.
@@ -55,6 +68,13 @@ Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
 No upgrade step: an existing app adds the option when it wants the screen.
 
+### Fixed: a partial index builds as asked, the retention sweep reads in batches
+
+- `concurrent_index/3` builds the condition of `:where`, and refuses an option it does not build by name.
+- `Samen.Retention.sweep/2` reads expired rows 500 at a time (`config :samen_core, :retention_batch`), so a large backlog is not held in memory at once. A subject with rows in several batches is erased once.
+- A generated `--api` app's tests check that a key reads records only when its scopes name them.
+- `scripts/dep_audit` asks again, twice at most, when the network or the registry itself failed; an answer is judged once.
+
 ### Changed: a reveal request is decided by a different person, with or without JavaScript
 
 A pending reveal request (`/settings/reveal-approvals`) is approved or denied only by an owner or admin of the request's own organisation who is not the same signed-in person as the requester (ADR-056 D4).
@@ -65,6 +85,10 @@ A pending reveal request (`/settings/reveal-approvals`) is approved or denied on
 - `Samen.Web.AI.AgentReads.decide/3` decides agent write proposals only; an approval of another kind answers `{:error, :not_an_agent_proposal}`.
 
 No upgrade step: the routes come with the macro.
+
+### Added: `member.add` on a packaged release
+
+`<App>.Release.member_add/1` is the release form of `mix <app>.member.add`: `bin/<app> eval '<App>.Release.member_add(["linus@example.com", "--org", "<id or slug>", "--role", "member"])'`. An existing `--deploy` app copies the function from a freshly generated `lib/<app>/release.ex` (step B23 of `docs/upgrade/from-v0.1.0.md`).
 
 ### Changed: a module on the operator plane carries its own gate
 

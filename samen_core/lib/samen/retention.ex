@@ -225,17 +225,77 @@ defmodule Samen.Retention do
   defp sweep_one(%Spec{action: :delete} = spec, now, opts) do
     wall = cutoff(spec.ttl_seconds, now)
 
-    expired =
+    query =
       spec
       |> expired_query(wall)
       # A blob-backed (`storage_key`) resource must also purge its raw file bytes, so ensure
       # the key + org are loaded for the governed delete (they are not selected by default).
       |> ensure_delete_fields(spec)
-      # authz-scope: system retention sweep — cross-org BY DESIGN (purges EVERY tenant's
-      # rows past the TTL cutoff, narrowed by expired_query/2's timestamp filter); runs
-      # under no tenant actor, selects no vault field. Cannot be org_id-pinned (T132).
-      |> Ash.read!(authorize?: false)
 
+    reduce_batches(query, spec.resource, 0, fn expired, swept -> swept + delete_rows(spec, expired, opts) end)
+  rescue
+    e ->
+      Logger.error("[Samen.Retention] delete sweep failed for #{inspect(spec.resource)}: #{inspect(e)}")
+      0
+  end
+
+  defp sweep_one(%Spec{action: :shred} = spec, now, opts) do
+    wall = cutoff(spec.ttl_seconds, now)
+
+    query =
+      expired_query(spec, wall)
+      # Ensure the org column is loaded (it is not selected by default) so it can be
+      # threaded into the shred (D5 / ADR-046 §4.4).
+      |> Ash.Query.ensure_selected([spec.org_field])
+
+    # a subject with rows in two batches is shredded once: the ids already handled go along
+    {swept, _seen} =
+      reduce_batches(query, spec.resource, {0, MapSet.new()}, fn rows, {swept, seen} ->
+        subjects = Enum.reject(subjects_of(rows, spec), fn {subject, _org} -> MapSet.member?(seen, subject) end)
+        {swept + shred_subjects(spec, subjects, opts), Enum.into(subjects, seen, &elem(&1, 0))}
+      end)
+
+    swept
+  rescue
+    e ->
+      Logger.error("[Samen.Retention] shred sweep failed for #{inspect(spec.resource)}: #{inspect(e)}")
+      0
+  end
+
+  # The expired rows are read in batches ordered by the primary key, so a backlog of any size is never held in memory at
+  # once. The next batch starts after the last id read, not at the first row left: a row that could not be deleted is
+  # passed over, never read again in the same sweep. Setting: `config :samen_core, :retention_batch, n` (default 500).
+  @batch 500
+  defp reduce_batches(query, resource, acc, fun) do
+    case Ash.Resource.Info.primary_key(resource) do
+      [pk] -> next_batch(query |> Ash.Query.sort([{pk, :asc}]) |> Ash.Query.limit(batch_size()), pk, nil, acc, fun)
+      _composite_or_none -> fun.(read_expired(query), acc)
+    end
+  end
+
+  defp next_batch(query, pk, last, acc, fun) do
+    require Ash.Query
+    from_here = if is_nil(last), do: query, else: Ash.Query.filter(query, ^Ash.Expr.ref(pk) > ^last)
+    rows = read_expired(from_here)
+    acc = if rows == [], do: acc, else: fun.(rows, acc)
+    if length(rows) < batch_size(), do: acc, else: next_batch(query, pk, rows |> List.last() |> Map.get(pk), acc, fun)
+  end
+
+  defp batch_size do
+    case Application.get_env(:samen_core, :retention_batch) do
+      n when is_integer(n) and n > 0 -> n
+      _ -> @batch
+    end
+  end
+
+  defp read_expired(query) do
+    # authz-scope: system retention sweep — cross-org BY DESIGN (purges EVERY tenant's
+    # rows past the TTL cutoff, narrowed by expired_query/2's timestamp filter); runs
+    # under no tenant actor, selects no vault field. Cannot be org_id-pinned (T132).
+    Ash.read!(query, authorize?: false)
+  end
+
+  defp delete_rows(spec, expired, opts) do
     if blob_backed?(spec.resource) do
       # ADR-046 §8 residual #3: a `:delete` purge of a `storage_key`-bearing resource must
       # route the blob through the GOVERNED, ref-counted `Samen.Files.delete_file/3`
@@ -251,32 +311,21 @@ defmodule Samen.Retention do
         acc + 1
       end)
     end
-  rescue
-    e ->
-      Logger.error("[Samen.Retention] delete sweep failed for #{inspect(spec.resource)}: #{inspect(e)}")
-      0
   end
 
-  defp sweep_one(%Spec{action: :shred} = spec, now, opts) do
-    wall = cutoff(spec.ttl_seconds, now)
-    repo = Keyword.get(opts, :repo)
+  defp subjects_of(rows, spec) do
+    rows
+    # Carry the row's owning org alongside its subject id (D5 / ADR-046 §4.4): the
+    # row was just read, so its org is in hand — thread it into the shred so the
+    # erasure event lands on the TENANT's T4.3 chain, not "__global__".
+    |> Enum.map(&{Map.get(&1, spec.subject_field), Map.get(&1, spec.org_field)})
+    |> Enum.reject(fn {subject, _org} -> is_nil(subject) end)
+    |> Enum.map(fn {subject, org} -> {to_string(subject), org} end)
+    |> Enum.uniq_by(fn {subject, _org} -> subject end)
+  end
 
-    subjects =
-      expired_query(spec, wall)
-      # Ensure the org column is loaded (it is not selected by default) so it can be
-      # threaded into the shred (D5 / ADR-046 §4.4).
-      |> Ash.Query.ensure_selected([spec.org_field])
-      # authz-scope: system retention sweep (shred path) — cross-org BY DESIGN (every
-      # tenant's expired subject rows, narrowed by expired_query/2's TTL filter); no
-      # tenant actor. Cannot be org_id-pinned (T132).
-      |> Ash.read!(authorize?: false)
-      # Carry the row's owning org alongside its subject id (D5 / ADR-046 §4.4): the
-      # row was just read, so its org is in hand — thread it into the shred so the
-      # erasure event lands on the TENANT's T4.3 chain, not "__global__".
-      |> Enum.map(&{Map.get(&1, spec.subject_field), Map.get(&1, spec.org_field)})
-      |> Enum.reject(fn {subject, _org} -> is_nil(subject) end)
-      |> Enum.map(fn {subject, org} -> {to_string(subject), org} end)
-      |> Enum.uniq_by(fn {subject, _org} -> subject end)
+  defp shred_subjects(spec, subjects, opts) do
+    repo = Keyword.get(opts, :repo)
 
     Enum.reduce(subjects, 0, fn {subject_id, org_id}, acc ->
       # Only pass keys we actually have — an absent repo/org_id must NOT override
@@ -310,10 +359,6 @@ defmodule Samen.Retention do
           acc
       end
     end)
-  rescue
-    e ->
-      Logger.error("[Samen.Retention] shred sweep failed for #{inspect(spec.resource)}: #{inspect(e)}")
-      0
   end
 
   # The value-free name of an erasure error: its tag (`{:blind_index_uncovered, _}` -> `:blind_index_uncovered`),

@@ -15,18 +15,17 @@ defmodule Demo.ApiFilterSurfaceTest do
       allowlist yields `InvalidSort` (400). This is the "filtering/sorting on a
       non-allowlisted field 4xx" red path the task names.
 
-    * **FILTER** on a non-allowlisted field is INERT — it does not act as a
-      predicate, so it cannot be used as a differencing oracle. Proven by a
-      two-value differencing probe: a filter that (if honored) would match zero rows
-      returns the SAME rows as a filter that would match all rows. If the filter were
-      still live (the sabotage — `derive_filter?` back to true), the two counts
-      diverge.
+    * **FILTER** on a non-allowlisted field is REFUSED (`Samen.Api.UnsupportedFilter`,
+      a 400 `invalid_filter`), so it cannot be used as a differencing oracle. Proven by
+      a two-value differencing probe: a filter that (if honored) would match zero rows
+      gets the SAME answer as a filter that would match all rows. If the filter were
+      still live (the sabotage — `derive_filter?` back to true), the two would diverge.
 
   ## Anti-tautology / non-vacuity
 
   The positive control (a plain index returns 200 with the seeded row) proves the
-  differencing probe is over a live, non-empty result set — so "inert filter" means
-  the filter value is genuinely ignored, not that the route is broken/empty.
+  differencing probe is over a live, non-empty result set — so the refusal is about
+  the filter, not about a route that is broken/empty.
   """
   use Demo.ApiCase, async: false
 
@@ -58,7 +57,7 @@ defmodule Demo.ApiFilterSurfaceTest do
     end
   end
 
-  describe "F3.7 — FILTER over a non-allowlisted field is inert (no differencing oracle)" do
+  describe "F3.7 — FILTER over a non-allowlisted field is refused (no differencing oracle)" do
     test "a filter on org_id cannot influence the result set", %{org: org, key: key} do
       # Baseline: the seeded org has exactly one contact.
       baseline = api_get("/contacts", key)
@@ -73,20 +72,12 @@ defmodule Demo.ApiFilterSurfaceTest do
       # A filter that, IF honored, would match the seeded rows (this org).
       would_hit = api_get("/contacts?filter[org_id]=#{org.id}", key)
 
-      miss_count = if would_miss.status == 200, do: length(json(would_miss)["data"]), else: :err
-      hit_count = if would_hit.status == 200, do: length(json(would_hit)["data"]), else: :err
-
-      # The security property: the filter value must NOT change the result set (it is
-      # ignored). If derive_filter? were true, miss_count would be 0 and hit_count
-      # would be baseline_count — they'd diverge, and the field would be a live oracle.
-      assert miss_count == hit_count,
-             "F3.7: a filter over a NON-allowlisted field must be inert. It changed the " <>
-               "result set (miss=#{inspect(miss_count)} hit=#{inspect(hit_count)}) — the " <>
-               "field is still a live filter predicate / differencing oracle."
-
-      assert miss_count == baseline_count,
-             "F3.7: the ignored filter must leave the baseline result set intact " <>
-               "(baseline=#{baseline_count} miss=#{inspect(miss_count)})."
+      # The security property: the filter value must NOT change the answer. If derive_filter? were
+      # true, the first would list no rows and the second the seeded ones.
+      answer = fn conn -> {conn.status, conn |> json() |> Map.get("errors", []) |> Enum.map(&Map.delete(&1, "id"))} end
+      assert answer.(would_miss) == answer.(would_hit), "F3.7: a filter over a NON-allowlisted field changed the answer"
+      assert {400, [%{"code" => "invalid_filter"}]} = answer.(would_hit)
+      refute would_hit.resp_body =~ org.id
     end
   end
 end

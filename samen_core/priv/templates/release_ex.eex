@@ -5,8 +5,8 @@ defmodule <%= module %>.Release do
 
   `fly.toml`'s `release_command` calls `migrate/0` before a new release takes traffic.
 
-  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`) are the
-  release form of `mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account` and `.operator.create`: each
+  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1`) are the
+  release form of `mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create` and `.member.add`: each
   takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
   code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
   Run them as a one-off `bin/<%= otp_app %> eval`: called any other way (`bin/<%= otp_app %> remote`, `rpc`, a node that is
@@ -16,6 +16,7 @@ defmodule <%= module %>.Release do
 
       bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'
       bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["ada@example.com", "--org", "Acme"])'
+      bin/<%= otp_app %> eval '<%= module %>.Release.member_add(["grace@example.com", "--org", "acme-slug-or-id", "--role", "member"])'
 
   The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`) are the release form of
   `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred` and `.kms.bind`: each takes the arguments of its mix task and
@@ -60,6 +61,9 @@ defmodule <%= module %>.Release do
     opts = [operator_org_id: Application.get_env(@app, :operator_org_id), operator_org_name: "<%= module %> operator"]
     server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
   end
+
+  @doc "Release form of `mix <%= otp_app %>.member.add`: a person joins an organisation that exists."
+  def member_add(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.member_add(&1, &2, &3, @opts))
 
   @doc "Release form of `mix <%= otp_app %>.kms.report` (read-only)."
   def kms_report(args) when is_list(args), do: kms_command(:report, args)
