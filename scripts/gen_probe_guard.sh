@@ -189,12 +189,13 @@ run_gen_probe() {
     trap gen_probe_restore SIGINT SIGTERM ERR EXIT
   fi
 
+  local -x TMPDIR="$GEN_PROBE_TMP"
+
   echo ""
   echo "==> Running $label"
   local code=0
   # HEX_HOME is exported to the probe (and its generated app's `mix deps.get`) only when a private one was made
   if [[ -n "$GEN_PROBE_HEX_HOME" ]]; then local -x HEX_HOME="$GEN_PROBE_HEX_HOME"; fi
-  local -x TMPDIR="$GEN_PROBE_TMP"
   if [[ -n "$GEN_PROBE_PRIVATE" ]]; then
     (cd "$REPO_ROOT/samen_core" && SAMEN_ABBREV_REGISTRY="$GEN_PROBE_PRIVATE" mix run "$probe_rel") || code=$?
   else
