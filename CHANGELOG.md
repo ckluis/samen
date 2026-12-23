@@ -11,6 +11,10 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the public portal and survey page have no operator plane
+
+`samen_module_routes :kb` and `:csat` are pages for people with no session. A router that mounts one with `plane: :operator` does not compile; the message says to leave the option out.
+
 ### Added: an account's records in the operator console, masked and read-only
 
 `/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.
