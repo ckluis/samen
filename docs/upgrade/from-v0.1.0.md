@@ -53,7 +53,7 @@ steps, in order:
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
 - **F4** Duplicate token digests — The person runs this read-only query on a copy or replica of the production database and resolves any duplicate digest before C6 runs there.
 - **F5** Workflow and agent owners — The person lists these workflows and agent runs on a copy or replica of the production database and reassigns their owners.
-- **F6** Organisation slugs — The person runs this read-only query on a copy or replica of the production database and reviews the colliding slugs.
+- **F6** Organisation slugs — The person runs these read-only queries on a copy or replica of the production database, reviews the colliding slugs and the accounts that name a tenant, and rewrites text references to ids.
 - **F7** Invitations, calendar events, legacy vault cells and tickets — The person runs these read-only checks on a copy or replica of the production database and reviews what they list.
 - **F8** After the migrations — The person runs these checks on the production database after the migrations have run there and reads the backfill output.
 
@@ -1862,13 +1862,24 @@ before reassigning.
 
 ### F6. Organisation slugs
 
-**Operator step.** The person runs this read-only query on a copy or replica of the production database and reviews the colliding slugs.
+**Operator step.** The person runs these read-only queries on a copy or replica of the production database, reviews the colliding slugs and the accounts that name a tenant, and rewrites text references to ids.
 
     SELECT a.uoo_id, b.uoo_id FROM uoo_org a JOIN uoo_org b ON a.uoo_id < b.uoo_id
     AND (lower(btrim(a.uoo_slug)) = lower(btrim(b.uoo_slug))
       OR lower(btrim(a.uoo_slug)) = b.uoo_id::text OR lower(btrim(b.uoo_slug)) = a.uoo_id::text);
 
 New writes are refused; rows that already collide are not changed.
+
+The operator console names the tenant of an account by id (`Samen.Identity.AccountRef`): the organisation's own id, or the UUID in the
+slug of an account filed under the operator's organisation. The person also reviews the filed accounts whose slug is a UUID, and
+confirms that each names the tenant it was opened for:
+
+    SELECT uoo_id, uoo_name, uoo_slug FROM uoo_org WHERE uoo_org_id IS NOT NULL AND uoo_org_id <> uoo_id
+    AND btrim(uoo_slug) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
+
+`Org :update` does not change the slug of a filed account, so a wrong one is corrected in the database by the person. If your operator
+book names a tenant by a text slug (`tenant_org_id` in a customer's `custom`, `requester_org_id` in a ticket's `custom`, a user handle
+`acct:<slug>`), the person rewrites the text to the organisation's id: until then that account shows no billing, tickets or contacts.
 
 (CHANGELOG: "Security: identity authorization, round 3 (role management, sessions, invitations, org slugs and API keys)")
 

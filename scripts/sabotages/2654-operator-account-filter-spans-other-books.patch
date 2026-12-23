@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/operator_accounts_signup_test.exs
 # MUST_FAIL: the console's list, drill-down and metrics take the same set
 diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index 87eba170..7f79b54b 100644
+index 745421da..fbe475ad 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -724,7 +724,7 @@ defmodule Samen.Web.Operator.Reads do
-       |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
+@@ -727,7 +727,7 @@ defmodule Samen.Web.Operator.Reads do
  
      if Keyword.fetch!(opts, :include_unfiled) do
--      Ash.Query.filter(query, (org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
-+      Ash.Query.filter(query, (org_id == ^operator_org_id or not is_nil(org_id)) and id != ^operator_org_id)
+       query
+-      |> Ash.Query.filter((org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
++      |> Ash.Query.filter((org_id == ^operator_org_id or not is_nil(org_id)) and id != ^operator_org_id)
+       |> without_mirrored(mount, operator_org_id)
      else
        Ash.Query.filter(query, org_id == ^operator_org_id and id != ^operator_org_id)
-     end
