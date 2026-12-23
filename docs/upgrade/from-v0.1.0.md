@@ -50,6 +50,7 @@ steps, in order:
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+- **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -1894,6 +1895,36 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 **Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
 `organization.checked: true` and the moved field in `personal_data`.
 
+### D50. Workflows: who writes them, and what is checked when one is saved
+
+**Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). There is no migration.
+
+1. Creating, changing and deleting a workflow takes the `:admin` role. The builder page asks for it as well. Code of yours that
+   writes a workflow with a person's scope passes the scope of an admin or an owner. Every active member still reads workflows.
+2. The same code follows the owner rule: `owner_id` is the person themselves or an active member of the organisation with a role
+   no higher than theirs, and an admin does not change the actions, conditions or trigger of a workflow that belongs to an
+   `:owner`. `create` accepts neither `disabled_by_operator_at` nor `disabled_reason`; `operator_kill` sets them.
+3. Each action a save adds is checked by its own `validate/2`. An action already stored stays as it is, and its workflow can be
+   paused and renamed. List the stored ones that a save would refuse, so their authors can repair or remove them:
+
+       mix samen.automation.check
+
+   It changes nothing and prints ids, the action's kind and the reason. On a release without Mix, call
+   `Samen.Automation.SavedCheck.run()` in the running app. An action module of your own must accept in `validate/2` every
+   configuration you want to save.
+4. A user id named as the recipient of `notify`, `send_email` or `enqueue_reminder` must be an active member of the workflow's
+   organisation; otherwise the action fails with `invalid_recipient`. Use `"owner"` or `"org"`, or a member's id.
+5. With `run_module:` configured, each event runs a workflow's actions at most once. A run that stopped part way ends as failed
+   and is not repeated. A test that performs the same job twice and expects two effects now sees one.
+   `Samen.Automation.RunRecord.claim/1` (`{:ok, run}` or `{:error, reason}`) takes the place of `mark_running!/1`.
+
+Find it: `rg -n 'Automation.*Workflow|owner_id|mark_running!|Samen.Automation.Action' lib test`
+
+**Check.** An admin can add a notification to a workflow and a member cannot. `mix samen.automation.check` ends with the number of
+workflows it checked.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2158,6 +2189,8 @@ D24 (the generated MCP tools) comes from the build, not from the upgrade test: `
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
+
+D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

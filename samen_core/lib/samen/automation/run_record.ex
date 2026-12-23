@@ -8,13 +8,16 @@ defmodule Samen.Automation.RunRecord do
   (`Automation.Scopes.Blueprint.define_run/5`), so this module IS the write
   chokepoint by convention, not by a policy the resource itself enforces.
 
-  ## Fail-safe, never fail-loud (mirrors ADR-039 §5.1's action-failure isolation)
+  ## Total, and the row decides who executes (ADR-039 §4.6)
 
-  A run's OBSERVABILITY must never be able to crash or block its EXECUTION. Every
-  function here is total: an unwired `run_module` (host hasn't configured T42
-  yet), a transient DB error, or a rejected transition (e.g. finalizing an
-  already-terminal row on an Oban retry) all degrade to `nil` / a no-op rather
-  than raising — the pipeline keeps running with or without a Run row.
+  No function here raises: an unwired `run_module`, a failed write or a rejected
+  transition (e.g. finalizing an already-terminal row) answer `nil`, an error value
+  or a no-op, reported by name.
+
+  The row is also the claim on the work. `claim/1` moves `:queued` to `:running`
+  under a compare-and-set, and `Samen.Automation.RunWorker` runs the actions only
+  after it answered `{:ok, _}`. A host without a run log has no row to claim and
+  keeps Oban's uniqueness alone.
 
   ## The pinned definition (T162)
 
@@ -127,25 +130,44 @@ defmodule Samen.Automation.RunRecord do
       nil
   end
 
-  @doc "Transition an opened run :queued -> :running, stamping `started_at`. No-op on `nil`."
-  @spec mark_running!(struct() | nil) :: struct() | nil
-  def mark_running!(nil), do: nil
+  @doc """
+  Claim an opened run for execution: `:queued -> :running`, stamping `started_at`, only while the stored row is still
+  `:queued`. One caller gets `{:ok, run}` and may run the actions.
 
-  def mark_running!(run) do
+    * `{:error, :already_started}` - another job claimed the run, or it has finished; the caller runs nothing.
+    * `{:error, :unavailable}` - the claim could not be written (reported by name); nobody may run the actions yet.
+    * `{:ok, nil}` for `nil` - the host has no run log, so there is no row to claim.
+  """
+  @spec claim(struct() | nil) :: {:ok, struct() | nil} | {:error, :already_started | :unavailable}
+  def claim(nil), do: {:ok, nil}
+
+  def claim(%{state: state}) when state != :queued, do: {:error, :already_started}
+
+  def claim(run) do
     run
     |> Ash.Changeset.for_update(:start, %{}, authorize?: false)
     |> Ash.update(authorize?: false)
     |> case do
-      {:ok, run} -> run
+      {:ok, run} ->
+        {:ok, run}
+
       {:error, reason} ->
-        Samen.Observability.Failure.report_write(:run_record_mark_running, nil, reason)
-        run
+        if stale?(reason) do
+          {:error, :already_started}
+        else
+          Samen.Observability.Failure.report_write(:run_record_claim, safe_org_id(run), reason)
+          {:error, :unavailable}
+        end
     end
   rescue
     e ->
-      Samen.Observability.Failure.report_write(:run_record_mark_running, nil, e)
-      run
+      Samen.Observability.Failure.report_write(:run_record_claim, safe_org_id(run), e)
+      {:error, :unavailable}
   end
+
+  # The compare-and-set matched no row: the stored state is no longer the one this copy was read with.
+  defp stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%Ash.Error.Changes.StaleRecord{}, &1))
+  defp stale?(_other), do: false
 
   @doc """
   Finalize a run `:skipped` with a bounded reason (ADR-039 §8.1 reason set).
