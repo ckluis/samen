@@ -161,7 +161,7 @@ defmodule PawChartWeb.Router do
     # GET redirects without switching — luminary S7), the target of the workspace switcher + the
     # operator "Open account →". Sets the session current org so tenant/shared navigation is
     # sticky without a hand-typed UUID. CSRF-protected by this pipeline's `protect_from_forgery`.
-    samen_session_routes()
+    samen_session_routes(namespace: PawChart.Operator, repo: PawChart.Repo, labels: @current_org_labels)
 
     # ADR-035 §5 — the pre-actor auth surfaces (signup → verify → reset → login → 2fa → invite),
     # mounted over PawChart's sole Identity mount in ONE line (the generated golden-app pattern).

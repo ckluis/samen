@@ -1910,12 +1910,24 @@ defmodule Samen.Web.Router do
   `GET  /session/org/:org_id` → `SessionController.stale_get/2`, the stale-safe landing for
   old bookmarks/prefetchers: it redirects WITHOUT touching the session, so a forged/prefetched
   GET can never flip the viewer's org. Verticals inherit both at 0 authored LOC.
+
+  With `:namespace` (the Identity mount), `:repo` and `:labels` (the current-org labels every tenant mount carries) a
+  switch to an organisation the person belongs to is recorded as that organisation's activity
+  (`Samen.Web.SignedInEvent`). Without them the switch works the same and records nothing.
   """
   defmacro samen_session_routes(opts \\ []) do
-    path = Keyword.get(opts, :path, "/session/org")
+    quote bind_quoted: [opts: opts] do
+      path = Keyword.get(opts, :path, "/session/org")
 
-    quote bind_quoted: [path: path] do
-      post("#{path}/:org_id", Samen.Web.SessionController, :put_current_org)
+      mount =
+        if namespace = Keyword.get(opts, :namespace),
+          do:
+            Samen.Web.Mount.new(:settings, namespace, Keyword.fetch!(opts, :repo),
+              domain: Keyword.get(opts, :domain, namespace),
+              labels: Keyword.get(opts, :labels) || %{}
+            )
+
+      post("#{path}/:org_id", Samen.Web.SessionController, :put_current_org, assigns: %{samen_mount: mount})
       get("#{path}/:org_id", Samen.Web.SessionController, :stale_get)
     end
   end

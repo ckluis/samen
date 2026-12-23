@@ -557,7 +557,7 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_module_routes(:billing, Widgetco.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_notifications_routes(:notifications, Widgetco.Primitives,"
       assert router =~ "samen_operator_routes(Widgetco.Operator,"
-      assert router =~ "samen_session_routes()"
+      assert router =~ "samen_session_routes(namespace: Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "flags_namespace: Widgetco.Primitives"
 
       # A9 (T10) — the FULL auth spine is emitted by DEFAULT: the ADR-035 §5 identity

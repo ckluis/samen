@@ -230,6 +230,26 @@ defmodule Samen.Web.OperatorSignInTest do
       assert_refused_everywhere(signed_in(operator))
     end
 
+    test "a customer's contact in the operator organisation is refused, whatever role the row has; control: the same person as a team member is admitted" do
+      operator = operator!()
+      [membership] = memberships(operator.email)
+      user = Ash.get!(Op.User, membership.user_id, authorize?: false)
+
+      user
+      |> Ash.Changeset.for_update(:update, %{handle: "acct:#{Ash.UUID.generate()}"}, authorize?: false)
+      |> Ash.update!()
+
+      conn = signed_in(operator)
+      assert_refused_everywhere(conn)
+
+      Op.User
+      |> Ash.get!(user.id, authorize?: false)
+      |> Ash.Changeset.for_update(:update, %{handle: user.handle || "team"}, authorize?: false)
+      |> Ash.update!()
+
+      assert_admitted_everywhere(conn)
+    end
+
     test "an operator-organisation admin is admitted (the role is owner or admin)" do
       operator = operator!()
       [membership] = memberships(operator.email)
@@ -473,6 +493,52 @@ defmodule Samen.Web.OperatorSignInTest do
     test "a page with no stored session is refused at its next event" do
       assert {:halt, halted} = Samen.Web.Operator.Authz.recheck_event("save_new", %{}, %Phoenix.LiveView.Socket{})
       assert {:redirect, %{to: "/login"}} = halted.redirected
+    end
+  end
+
+  describe "the activity a sign-in and a switch count for" do
+    setup do
+      previous = Application.get_env(:samen_core, Samen.Analytics)
+      Application.put_env(:samen_core, Samen.Analytics, product_event_resource: Samen.WebTest.Analytics.ProductEvent)
+
+      on_exit(fn ->
+        if previous, do: Application.put_env(:samen_core, Samen.Analytics, previous), else: Application.delete_env(:samen_core, Samen.Analytics)
+      end)
+    end
+
+    defp activity(org_id) do
+      Samen.WebTest.Analytics.ProductEvent
+      |> Ash.Query.filter(org_id == ^org_id)
+      |> Ash.Query.ensure_selected([:event_name])
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(& &1.event_name)
+    end
+
+    defp org_of(person), do: person.email |> memberships() |> Ash.load!([:org_id], authorize?: false) |> hd() |> Map.fetch!(:org_id)
+
+    test "a sign-in counts for the person's own organisation" do
+      owner = tenant_owner!()
+      assert activity(org_of(owner)) == []
+      signed_in(owner)
+      assert activity(org_of(owner)) == [:"session.signed_in"]
+    end
+
+    test "a switch counts only for an organisation the person belongs to; control: their own counts" do
+      owner = tenant_owner!()
+      other = tenant_owner!()
+      conn = signed_in(owner)
+
+      assert conn |> post("/switch/org/#{org_of(other)}", %{"return_to" => "/home"}) |> redirected_to() == "/home"
+      assert activity(org_of(other)) == []
+
+      post(conn, "/switch/org/#{org_of(owner)}", %{"return_to" => "/home"})
+      assert length(activity(org_of(owner))) == 2
+    end
+
+    test "nobody signed in counts for nobody" do
+      owner = tenant_owner!()
+      post(build_conn(), "/switch/org/#{org_of(owner)}", %{"return_to" => "/home"})
+      assert activity(org_of(owner)) == []
     end
   end
 

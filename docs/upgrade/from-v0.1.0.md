@@ -1731,6 +1731,19 @@ the product refuses the write and, for a vault write, names the record so the di
 fail as described and the log names the cause.
 (CHANGELOG: "Changed: a missing vault subject key or the blind-index key is refused, never replaced")
 
+### D22. The organisation switch names the identity mount, and contacts get the lowest role
+
+1. In your router, change `samen_session_routes()` to
+   `samen_session_routes(namespace: MyApp.Operator, repo: MyApp.Repo, labels: @current_org_labels)`, with the same namespace your
+   `samen_auth_routes` has and the same labels your tenant mounts carry. A switch to an organisation the person belongs to is then
+   recorded as its activity (`session.signed_in`). Without the options the switch works and records nothing; a sign-in of a person
+   with one organisation is recorded either way.
+2. If your app's code files a contact user for a customer in the operator's organisation (a handle `acct:<organisation id>`), give its
+   membership the role `:viewer`. The accounts list shows a contact with any role, and the console never admits such a row.
+
+**Check.** After a sign-in, the person's organisation has a new `session.signed_in` event; after an operator uses "Open account",
+the customer's organisation has none.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships

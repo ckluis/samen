@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: activity counts for the person's own organisation, and a customer's contact is not a console operator
+
+- The product event `session.signed_in` is recorded at a sign-in (password, second factor, OIDC) of a person with one organisation, and at a switch to an organisation the person belongs to (`Samen.Web.SignedInEvent`). An operator who acts in a customer's account does not count as that customer's activity.
+- `samen_session_routes` takes `namespace:`, `repo:` and `labels:` (the generated router passes them); without them the switch works the same and records nothing.
+- `Samen.Web.Operator.Authz.operator_org_member_role/3` gives no console role to a user row that stands for a customer's contact (an `acct:` handle), whatever role its membership has. The accounts list finds contacts by that handle and a membership of any role, and the reference apps seed them as `viewer`.
+
+Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: an account row stands for a tenant by id
 
 - `Samen.Identity.AccountRef.of/1` is the one rule for which tenant an account in the operator console stands for: an organisation filed under none is its own tenant (its id); a filed one whose slug is a UUID stands for that tenant (the back-reference the operator's book writes); any other filed one is its own tenant. The console's billing, admin contact, ticket and activity joins, its act-as and impersonation links and the workspace directories (`Samen.Web.Operator.Reads.account_names/2`, driftwood's and pawchart's `Directory.orgs/0`) use it. A slug that is not a UUID is a display name.

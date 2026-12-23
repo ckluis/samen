@@ -37,6 +37,9 @@ defmodule Samen.WebTest.OperatorSignInRouter do
     )
 
     samen_home_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+
+    # The organisation switch under a path of its own (this host serves no `/session/org`, which a console test relies on).
+    samen_session_routes(namespace: Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels, path: "/switch/org")
   end
 
   scope "/" do

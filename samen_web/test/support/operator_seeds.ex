@@ -189,7 +189,7 @@ defmodule Samen.WebTest.Operator.Seeds do
     Op.Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{org_id: operator_org_id, user_id: admin.id, role: :admin, status: "active"},
+      %{org_id: operator_org_id, user_id: admin.id, role: :viewer, status: "active"},
       authorize?: false
     )
     |> Ash.create!()
