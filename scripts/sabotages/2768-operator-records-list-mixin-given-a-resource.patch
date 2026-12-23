@@ -1,0 +1,18 @@
+# SABOTAGE: the list mixin is given a resource, which opens its restore event
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: the page offers no write control, and the list mixin is given no resource to write to
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..9b0933ee 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -38,6 +38,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+   alias Samen.Web.Reads.Guard
+ 
+   use Samen.Web.ListLive,
++    resource: Record,
+     reads: &__MODULE__.gated_page/3,
+     sortable: [:inserted_at],
+     default_sort: {:inserted_at, :desc},

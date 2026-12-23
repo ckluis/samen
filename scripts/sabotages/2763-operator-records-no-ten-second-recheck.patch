@@ -1,0 +1,19 @@
+# SABOTAGE: the page waits for the end of the session or window even while a value is shown in clear
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_expiry_test.exs
+# MUST_FAIL: the wait is the earliest of the session's end, a window's end and the ten seconds, one second late
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..822ab6b8 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -174,7 +174,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+   @spec recheck_in(DateTime.t() | nil, [DateTime.t()], boolean(), DateTime.t()) :: pos_integer()
+   def recheck_in(session_ends, window_ends, clear?, now) do
+     ends = for at <- [session_ends | window_ends], at != nil, do: max(DateTime.diff(at, now, :millisecond), 0) + 1_000
+-    soon = if clear? or is_nil(session_ends), do: [@clear_recheck_ms], else: []
++    soon = if is_nil(session_ends) and is_boolean(clear?), do: [@clear_recheck_ms], else: []
+     Enum.min(soon ++ ends)
+   end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: the operator screen reads as an actor flipped to the tenant plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_masking_test.exs
+# MUST_FAIL: without a grant the protected field is the mask in the first render and in the open page
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..3646f900 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+   @spec gated_page(map(), term(), ListState.t()) :: Page.t()
+   def gated_page(%{operator_id: operator_id, org_id: org_id, otp_app: otp_app, records: mount}, _asked_for, state) do
+     case Impersonation.gate(operator_id, org_id, otp_app) do
+-      {:ok, actor, _session} -> Records.page(mount, Impersonation.read_scope(actor), state)
++      {:ok, actor, _session} -> Records.page(mount, Impersonation.read_scope(Map.put(actor, :plane, :tenant)), state)
+       _refused -> Guard.failed_page(state, :unavailable)
+     end
+   end

@@ -557,6 +557,8 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_module_routes(:billing, Widgetco.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_notifications_routes(:notifications, Widgetco.Primitives,"
       assert router =~ "samen_operator_routes(Widgetco.Operator,"
+      # ADR-056 D4: the operator's masked drill-in shows the resource the tenant's record screen shows.
+      assert router =~ "records: [domain: Widgetco.Vertical, resource: Widgetco.Vertical.Record],"
       assert router =~ "samen_session_routes()"
       assert router =~ "flags_namespace: Widgetco.Primitives"
 

@@ -1,0 +1,19 @@
+# SABOTAGE: a console that names no resource mounts the records route
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: the account page links to the records only where the console mounts them
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 3be579ca..1046fda5 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -285,7 +285,7 @@ defmodule Samen.Web.Router do
+         live("#{path}/replays/:org_id/:id", Samen.Web.Replay.PlayerLive)
+         # ADR-056 D4 — one organisation's records, masked and read-only, inside an ACTIVE impersonation session for it (asked
+         # again by every read). Declared only for a host that names the resource (`records:`). Inherited at 0 vertical LOC.
+-        if Keyword.get(opts, :records) do
++        if is_list(opts) do
+           live("#{path}/records/:org_id", Samen.Web.Operator.RecordsLive)
+         end
+ 

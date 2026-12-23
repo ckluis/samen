@@ -1,13 +1,14 @@
 # ADR-056 — A generic record surface for any governed resource, and the operator's audited reveal of a tenant's records
 
-- **Status:** **ACCEPTED (2026-12-21).** D1-D3 are built. Of D4, the decision on a reveal request is built; the operator's
-  record screen and the request from it are recorded and not built.
+- **Status:** **ACCEPTED (2026-12-21).** D1-D3 are built. Of D4, the decision on a reveal request and the operator's
+  record screen are built; the request filed from that screen is recorded and not built.
 - **Date:** 2026-12-21
 - **Governs:** `Samen.Web.Records` (`samen_web/lib/samen/web/records.ex`), `Samen.Web.Records.IndexLive`,
   `Samen.Web.Records.RecordsController`, the `samen_records_routes/3` macro in `Samen.Web.Router`, the `:records` mount kind and
   the `:records_resource` / `:records_path` mount labels, the generated app's `router_ex.eex` and the authored `Vertical.Record`
   (`keyset_sort: :inserted_at`); `Samen.Web.Settings.RevealDecision` and `Samen.Web.Settings.RevealApprovalsController` (D4's
-  decision); journey steps r1-r5 of `samen_core/priv/gen_app_journey.exs`.
+  decision); `Samen.Web.Operator.RecordsLive`, the `records:` option of `samen_operator_routes/2` and the `:records_domain` mount label
+  (D4's screen); journey steps r1-r5 of `samen_core/priv/gen_app_journey.exs`.
 - **Builds on:** ADR-009 (mounting framework screens), ADR-010 §7.2 (the operator acts in an account), ADR-013 §5.2 (the session
   org write), ADR-040 §4 (the approvals engine; the reveal grant is its first client, §4.7), ADR-002 (the audit chain), ADR-035 §4.3 (the identity spine).
 
@@ -18,7 +19,7 @@
 A governed, organisation-scoped resource that a host mounts has a record screen: one table, one create form, archive and restore, on
 the same kit, the same reads and the same actor rules as the other framework screens. A generated `--web` app mounts it for its
 authored `Vertical.Record`. The operator's audited, masked view of a tenant's records and the reveal of it (D4) are recorded here and
-built in the following phases.
+built in phases.
 
 ## 2. Decisions
 
@@ -58,7 +59,22 @@ check and the database constraints (`rvg_distinct_party`, the approvals table's 
 under another id of the same person (a second sign-in the session carries, a user row of the same credential) is that
 person's own.
 
-*Not built: the operator's record screen and the request filed from it.*
+*Built: the operator's record screen.* `Samen.Web.Operator.RecordsLive` at `/operator/records/:org_id`, a per-tenant drill-in
+like the console's others, mounted by `samen_operator_routes(..., records: [domain: …, resource: …])`; `samen_records_routes/3` stays
+on the tenant plane. The five conditions of the mount apply unchanged.
+
+- *One read.* `RecordsLive.gated_page/3` asks `Samen.Web.Operator.Impersonation.gate/3` (the operator's account scope, then an
+  active session for that organisation) and reads `Samen.Web.Records.page/3` as the actor the gate returned. The first render,
+  every patch, every list event and every recheck are that read. The session is opened with a reason from the page's own form
+  (`Impersonation.open_checked/5`, which also holds the account scope).
+- *What is clear.* A protected field is `••••` unless a live grant approved by a different person covers the record. A grant covers
+  all protected fields of one record, for one operator, for the kernel's window from the approval. A banner names the record by its
+  id, the approver and the end of the window.
+- *What ends.* An open page asks again one second after the session's or a window's end, and every ten seconds while a value is
+  clear. A read that is refused or fails leaves no row on the page.
+- *Read-only.* The screen has no create, archive or restore; those events are refused.
+
+*Not built: the request filed from the operator's screen, and opening the session without JavaScript.*
 
 ## 3. Guarantees and where they are proven
 
@@ -72,9 +88,13 @@ person's own.
 | The POST is CSRF-protected | same file |
 | A reveal request is decided only by an owner or admin of its own organisation who is a different person than the requester; the page event and the POST run one decision; the POST is CSRF-protected and refused on the operator plane | `samen_web/test/samen/web/reveal_decision_test.exs` |
 | No other module of `samen_web` calls the engine's reveal decision; the agent page decides agent write proposals only | `samen_web/test/samen/web/reveal_approve_call_site_scan_test.exs`, `samen_web/test/samen/web/ai/agent_decide_kind_test.exs` |
-| Tenant clear, operator masked, mask assertion refutable | same file, `Samen.MaskingCase` |
+| The operator's screen lists an organisation's records only inside that operator's active session for it, on the tenant's Security page; no event changes a row; the filter matches no protected value | `samen_web/test/samen/web/operator_records_live_test.exs`, `operator_records_actor_source_scan_test.exs` |
+| There a protected field is the mask in the first render, the open page and the cursors, and clear only for a record under a live grant | `samen_web/test/samen/web/operator_records_masking_test.exs` |
+| An open page drops what a revoked grant, a closed or ended session or a suspension no longer admits | `samen_web/test/samen/web/operator_records_expiry_test.exs` |
+| Tenant clear, operator masked, mask assertion refutable | `records_surface_test.exs`, `Samen.MaskingCase` |
 
 ## 4. Consequences
 
-A vertical adopts the screen with one line. The operator screen and the request from it (D4) follow in later phases.
+A vertical adopts the screen with one line. A console shows the same resource to the operator with one option (`records:`); the
+request from that screen (D4) follows in a later phase.
 The in-repo hosts (driftwood, pawchart) keep their own screens in this phase.
