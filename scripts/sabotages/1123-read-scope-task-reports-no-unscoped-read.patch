@@ -7,15 +7,14 @@
 # MUST_FAIL: RED: an unscoped authorize?: false read exits 1
 # MUST_FAIL: a planted unscoped read scanned with each host's lib/ is caught
 diff --git a/samen_core/lib/mix/tasks/samen.verify.read_scope.ex b/samen_core/lib/mix/tasks/samen.verify.read_scope.ex
-index 89a2ed5e..d68b05ed 100644
 --- a/samen_core/lib/mix/tasks/samen.verify.read_scope.ex
 +++ b/samen_core/lib/mix/tasks/samen.verify.read_scope.ex
-@@ -101,7 +101,7 @@ defmodule Mix.Tasks.Samen.Verify.ReadScope do
+@@ -143,7 +143,7 @@
  
      violations =
        dir_violations ++
 -        Enum.map(scanned.violations, &ReadScope.format_violation/1) ++
 +        [] ++
          Enum.map(scanned.errors, fn {file, why} -> "#{Path.relative_to_cwd(file)} — #{why}" end) ++
-         ceiling
+         ceiling ++ direct_violations(scanned, direct)
  

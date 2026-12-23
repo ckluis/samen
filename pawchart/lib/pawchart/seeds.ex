@@ -1,3 +1,4 @@
+# authz-scope-file: seeds create sample rows, each with its own org_id, before any user exists
 defmodule PawChart.Seeds do
   @moduledoc """
   Seeds for PawChart — minimal clinic-flavored data for the inherited CRM/Billing/Support

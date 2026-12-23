@@ -266,20 +266,20 @@ defmodule SamenCore.VerifyPiiClassifyTest do
 
   describe "baseline: pre-existing columns are skipped" do
     test "a column in the baseline is not flagged" do
-      # Build a baseline that contains pcl_person_record.pcl_ssn.
-      # With this baseline, the :ssn attribute should be treated as pre-existing.
+      # Build a baseline that contains pcl_person_record.pcl_notes (free text).
+      # With this baseline, the :notes attribute should be treated as pre-existing.
       table = AshPostgres.DataLayer.Info.table(PersonRecord)
 
-      ssn_attr = Ash.Resource.Info.attributes(PersonRecord) |> Enum.find(&(&1.name == :ssn))
-      ssn_col = to_string(ssn_attr.source || ssn_attr.name)
+      notes_attr = Ash.Resource.Info.attributes(PersonRecord) |> Enum.find(&(&1.name == :notes))
+      notes_col = to_string(notes_attr.source || notes_attr.name)
 
-      baseline = MapSet.new([{table, ssn_col}])
+      baseline = MapSet.new([{table, notes_col}])
 
       violations = check_resource(PersonRecord, baseline)
-      ssn_viol = Enum.filter(violations, &String.contains?(&1, ssn_col))
+      notes_viol = Enum.filter(violations, &String.contains?(&1, notes_col))
 
-      assert ssn_viol == [],
-             "Expected no :ssn violation when column is in baseline, got: #{inspect(ssn_viol)}"
+      assert notes_viol == [],
+             "Expected no :notes violation when column is in baseline, got: #{inspect(notes_viol)}"
     end
 
     test "load_baseline/1 returns empty MapSet when file does not exist" do
@@ -313,8 +313,7 @@ defmodule SamenCore.VerifyPiiClassifyTest do
       refute MapSet.member?(baseline, {"pcl_person_record", "pcl_notes"})
     end
 
-    test "column in baseline is skipped even if name-shape matches" do
-      # All columns of PersonRecord in baseline → no flags.
+    test "a baseline that holds every column still leaves each identifier-shaped name flagged, and only those" do
       table = AshPostgres.DataLayer.Info.table(PersonRecord)
       all_attrs = Ash.Resource.Info.attributes(PersonRecord)
 
@@ -326,8 +325,10 @@ defmodule SamenCore.VerifyPiiClassifyTest do
       full_baseline = MapSet.new(all_cols)
       violations = check_resource(PersonRecord, full_baseline)
 
-      assert violations == [],
-             "Expected no violations when ALL columns are in baseline, got: #{inspect(violations)}"
+      identifiers = for a <- all_attrs, PiiClassify.identifier_name?(a.name), do: to_string(a.source || a.name)
+      assert length(identifiers) >= 4
+      assert length(violations) == length(identifiers)
+      for col <- identifiers, do: assert(Enum.any?(violations, &(&1 =~ ".#{col} ")), col)
     end
   end
 

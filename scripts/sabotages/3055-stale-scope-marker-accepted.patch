@@ -1,0 +1,19 @@
+# SABOTAGE: A reason outlives the call it was written for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: a marker that covers no call fails; one named in a doc or above a load does not
+diff --git a/samen_core/lib/samen/lint/read_scope.ex b/samen_core/lib/samen/lint/read_scope.ex
+index 49dd4c65..29691bde 100644
+--- a/samen_core/lib/samen/lint/read_scope.ex
++++ b/samen_core/lib/samen/lint/read_scope.ex
+@@ -220,7 +220,7 @@ defmodule Samen.Lint.ReadScope do
+       end
+ 
+     stale_file = if direct == [], do: file_lines, else: []
+-    stale = Enum.reject(line_markers, &MapSet.member?(spent, &1)) ++ stale_file
++    stale = Enum.filter(line_markers, &is_nil(MapSet.member?(spent, &1))) ++ Enum.take(stale_file, 0)
+ 
+     %{
+       calls: Enum.map(direct, &Map.delete(&1, :markers)),

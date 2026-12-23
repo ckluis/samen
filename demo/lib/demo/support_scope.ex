@@ -1,3 +1,4 @@
+# authz-scope-file: the seed and smoke helpers below create sample rows for the one org they are given, before any user exists
 defmodule Demo.SupportScope do
   @moduledoc """
   The Demo host's Support domain — mounted from the `samen_core` Support scope

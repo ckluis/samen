@@ -1,0 +1,19 @@
+# SABOTAGE: authorize?: false on for_read no longer counts, so a read built that way passes unscoped.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: a read fails when the option sits on the query it is built from
+diff --git a/samen_core/lib/samen/lint/read_scope.ex b/samen_core/lib/samen/lint/read_scope.ex
+index 49dd4c65..6c380baf 100644
+--- a/samen_core/lib/samen/lint/read_scope.ex
++++ b/samen_core/lib/samen/lint/read_scope.ex
+@@ -464,7 +464,7 @@ defmodule Samen.Lint.ReadScope do
+   defp built_off?(ast, authz_vars, built_off) do
+     walk_any?(ast, fn
+       {{:., _, [{:__aliases__, _, [_ | _]}, fun]}, _, args} when fun in @builder_funs and is_list(args) ->
+-        authorize_off?(args, authz_vars)
++        authorize_off?(args, authz_vars) and false
+ 
+       {name, _, ctx} when is_atom(name) and is_atom(ctx) ->
+         MapSet.member?(built_off, name)

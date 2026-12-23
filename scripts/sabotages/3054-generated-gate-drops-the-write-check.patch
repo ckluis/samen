@@ -1,0 +1,19 @@
+# SABOTAGE: A generated app no longer judges writes and raw repo calls.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every generated ci.sh runs samen.verify.read_scope, and the rendered lib/ passes it at EXACTLY the pinned ceiling (D3 phase 1)
+diff --git a/samen_core/priv/templates/ci_sh.eex b/samen_core/priv/templates/ci_sh.eex
+index eb5c5167..65a8db5d 100644
+--- a/samen_core/priv/templates/ci_sh.eex
++++ b/samen_core/priv/templates/ci_sh.eex
+@@ -135,7 +135,7 @@ echo "    PASSED"
+ #     repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
+ #     `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
+ echo "--- step 13c/18: mix samen.verify.read_scope (writes and raw repo calls)"
+-mix samen.verify.read_scope --max-sanctioned-writes 0 --max-sanctioned-raw 0
++# mix samen.verify.read_scope --max-sanctioned-writes 0 --max-sanctioned-raw 0
+ echo "    PASSED"
+ 
+ # 13d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,

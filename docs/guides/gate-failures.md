@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->33<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->34<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -119,9 +119,12 @@ likely-PII column: <table>.<column> (<Module>, logical :<name>, type: :string) �
 **Meaning:** a NEW column (absent from the committed `schema.dict.json` baseline) is
 plain-typed but its logical name matches the PII heuristic token-list
 (email/ssn/dob/phone/name-ish/…) — you probably forgot the `pii do` vault declaration.
+A clear-text or date column with an identifier's name (`email`, `phone`, `address`, `ssn`, `dob`, …) fails even when it is in
+the baseline: `schema.dict.json` is regenerated with every schema change, so being in it is no review. A registered blind index
+(`email_bidx`) is not such a name.
 **Fix:** either vault it (cookbook Recipe 5: `pii_attribute` + `pii_<abbrev>_` column) or,
-if it is genuinely not PII, register a reviewed `non_pii!` exemption. Then re-baseline with
-`mix samen.catalog.dump`.
+if it is genuinely not PII, register a reviewed `non_pii!` exemption (`Samen.NonPii.register/1`, two different people) in
+your app's CI bootstrap script, which `ci.sh` runs first. Then re-baseline with `mix samen.catalog.dump`.
 
 ---
 
@@ -437,6 +440,51 @@ app, over that app's own `lib/`. A file it cannot read or parse, a subdirectory 
 **Fix:** pin the read with an `org_id`/`id` filter (or a by-id `Ash.get`, or a scalar aggregate). A read that is deliberately
 org-less (a system sweep, a pre-auth credential lookup) takes a `# authz-scope: <why it is safe>` marker on the read and a ceiling
 raised by one in `ci.sh`. Run it by hand: `mix samen.verify.read_scope [--source-dirs lib] [--max-sanctioned N]`.
+A read is judged the same when the option sits on the query it is built from: `Ash.Query.for_read(…, authorize?: false) |> Ash.read!()`.
+
+---
+
+## Step 13c — `mix samen.verify.read_scope` (writes and raw repo calls)
+
+**Error** (same task, with `--max-sanctioned-writes N --max-sanctioned-raw N`):
+
+```text
+lib/<app>/x.ex:42 — fun/1: `create!` with `authorize?: false` writes without the tenant policy — ...
+lib/<app>/y.ex:7 — fun/0: the repo call `MyApp.Repo.all` passes by every Ash policy and reaches every organisation's rows — ...
+N raw repo call(s) carry a written reason, over the ceiling of M (--max-sanctioned-raw): ...
+lib/<app>/z.ex:9: this authz-scope marker covers no call any more — remove it
+```
+
+**Meaning:** a write with `authorize?: false` skips the policy that keeps it in the actor's organisation, and Ecto knows nothing of
+Ash policies at all: `Repo.all(Invoice)` returns every organisation's invoices.
+**Fix:** use an Ash action and pass the actor (`scope: scope`). When the call must stay (seeds, a rebuild of a summary table),
+write why it is safe: `# authz-scope: <why>` on or just above one call, or `# authz-scope-file: <why>` once in a file made of such
+calls, and raise the ceiling in `ci.sh`. A file marker covers no read. `Repo.transaction` is not a finding. Not seen: a call through
+`apply/3`, and a wrapper with a name of its own.
+
+---
+
+## Step 13d — `mix samen.verify.resources`
+
+**Error** (`samen_core/lib/samen/resource_governance.ex`):
+
+```text
+MyApp.Crm.Note: is not declared with `use Samen.Resource`, so it has no `org_id`, no prefixed columns, ...
+MyApp.Crm.Note: has no policy authorizer, so every caller may do everything — ...
+MyApp.Crm.Deal: has an `org_id`, but no tenant policy always narrows :read — ...
+MyApp.Crm.Deal: is served over JSON:API, but its first policy is not the API-key scope check, ...
+config :ungoverned_resources names MyApp.Crm.Old, but it has no problem any more — remove the entry
+```
+
+**Meaning:** the other steps look at registered Samen resources, so a plain Ash resource, or one outside `:ash_domains`, would pass
+them unseen. An action counts as narrowed when a policy that always applies to it admits nobody but through a tenant check
+(`Samen.Policy.OrgScope`, `OrgIsSelf`, `OwnerOnly`, `RecipientOnly`, and the operator, aggregate and fleet checks). Generic actions are not judged. The checks of
+one policy are alternatives, so `authorize_if OrgScope` next to `authorize_if always()` narrows nothing.
+**Fix:** declare the resource with `use Samen.Resource` (`mix samen.gen.resource` writes one), register it, and start its policies
+with `policy always() do authorize_if Samen.Policy.OrgScope end`. A tenant check of your own counts once you name it:
+`config :samen_core, :tenant_policy_checks, [MyApp.Policy.InMyClinic]`. One action that is open on purpose says why in its
+policy, `description "open: <why>"`. A resource that must stay outside takes a written reason:
+`config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`; the gate prints it, and fails once it excuses nothing.
 
 ---
 

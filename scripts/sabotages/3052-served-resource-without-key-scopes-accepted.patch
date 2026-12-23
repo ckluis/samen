@@ -1,0 +1,19 @@
+# SABOTAGE: A resource served over JSON:API without the API-key scope check passes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: fails when it is served over JSON:API without the key-scope check; with the check it passes that rule
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..5886b7b4 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -172,7 +172,7 @@ defmodule Samen.ResourceGovernance do
+   end
+ 
+   defp exposure_problem(resource) do
+-    if Samen.Scope.ApiKey.json_api_type(resource) != nil and not guarded?(resource) do
++    if Samen.Scope.ApiKey.json_api_type(resource) != nil and guarded?(resource) == nil do
+       "is served over JSON:API, but its first policy is not the API-key scope check, so a key's scopes do not bound it — " <>
+         "declare it with `use Samen.Resource` and keep a domain-level `bypass` off it"
+     end

@@ -1,0 +1,19 @@
+# SABOTAGE: A reason written for a write also sanctions the unscoped read under it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: a marker written for a write does not reach the read under it
+diff --git a/samen_core/lib/samen/lint/read_scope.ex b/samen_core/lib/samen/lint/read_scope.ex
+index 49dd4c65..7fe8d841 100644
+--- a/samen_core/lib/samen/lint/read_scope.ex
++++ b/samen_core/lib/samen/lint/read_scope.ex
+@@ -257,7 +257,7 @@ defmodule Samen.Lint.ReadScope do
+         # (a cross-statement pin the read's own chain cannot show).
+         pinned_vars = pinned_query_vars(body)
+         clause_markers = clause_marker_lines(marker_lines, span)
+-        call_lines = Enum.map(reads ++ writes ++ raws ++ others, &elem(&1, 1))
++        call_lines = Enum.map(reads, &elem(&1, 1))
+         base = %{file: file, fun: fun, arity: arity, line: line}
+ 
+         read_calls =

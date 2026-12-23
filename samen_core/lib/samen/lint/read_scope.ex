@@ -93,6 +93,29 @@ defmodule Samen.Lint.ReadScope do
       `authorize?: false` read ultimately reaches a matched read verb in the swept
       source, where the clause-local rules above apply.
 
+  ## `authorize?: false` set while the query is built
+
+  `R |> Ash.Query.for_read(:list, %{}, authorize?: false) |> Ash.read!()` turns the policy off just as well, so a read is
+  governed too when a `for_read`/`for_create`/`for_update`/`for_destroy`/`for_action` stage of its own pipe (or of a
+  variable that pipe starts from) carries the option.
+
+  ## Writes and raw repo calls (`scan_calls/2`)
+
+  Two more kinds of call pass by the tenant policy:
+
+    * **a write** (`create`, `update`, `destroy`, their `bulk_` and `!` forms, on any module segment) with
+      `authorize?: false`, on the call or on the changeset stage it is piped from;
+    * **a raw repo call** (`Repo.all`, `repo.query!`, `Ecto.Adapters.SQL.query!`, …): Ecto knows nothing of Ash policies.
+      The receiver is a module whose last segment ends in `Repo` (or an `as:` alias of one), a variable, function or module
+      attribute named `repo`/`…_repo`, `Ecto.Adapters.SQL` or `Postgrex`. `transaction` and the other calls that read or
+      write no row are not raw calls.
+
+  Neither has a pin the lint could check, so each needs a written reason: `# authz-scope: <why>` on or just above the call
+  (one marker, one call), or `# authz-scope-file: <why>` once in a file made of such calls (seeds, a rebuild of aggregate
+  tables). A file marker covers writes and raw calls only, never a read, and every call it covers still counts toward the
+  ceiling. A marker that covers no call is itself a finding. Not seen: a call through `apply/3` or a captured
+  function stored elsewhere, and a wrapper whose name is none of the verbs above.
+
   ## Scope & posture
 
   The lint reads SOURCE only — it never executes a query, never touches a record,
@@ -141,6 +164,22 @@ defmodule Samen.Lint.ReadScope do
   # `filter_input` takes STRING keys (`%{"org_id" => …}`) — the same pin, input-typed.
   @pin_strings ["org_id", "id"]
   @sanction_marker "authz-scope:"
+  @file_marker "authz-scope-file:"
+
+  @write_funs ~w(create create! update update! destroy destroy! bulk_create bulk_create! bulk_update bulk_update!
+                 bulk_destroy bulk_destroy!)a
+  # Calls with `authorize?: false` this lint does not judge (a load follows the record's own relationships); a marker above one
+  # is spent on it, so it neither reaches the next call nor counts as covering nothing.
+  @other_funs ~w(load load! run_action run_action!)a
+
+  # The builder stages that take `authorize?:` and hand it to the call that runs the query or changeset.
+  @builder_funs ~w(for_read for_create for_update for_destroy for_action)a
+
+  # Repo functions that read or write rows (not `transaction`, `rollback`, `config`, `start_link`, …).
+  @repo_funs ~w(all all_by one one! get get! get_by get_by! exists? aggregate stream reload reload! preload insert insert!
+                insert_all insert_or_update insert_or_update! update update! update_all delete delete! delete_all query
+                query! query_many query_many!)a
+  @sql_funs ~w(query query! query_many query_many! stream)a
 
   @doc """
   Scan one module's `source`. Returns `{violations, governed_count, sanctioned_count}`:
@@ -154,46 +193,97 @@ defmodule Samen.Lint.ReadScope do
       audit surface: sanctions are reported, never silent).
   """
   def scan_source(source, file) do
+    reads = source |> calls(file) |> Enum.filter(&(&1.kind == :read))
+
+    violations =
+      for %{status: :open} = c <- reads, do: Map.take(c, [:file, :fun, :arity, :line, :read_line])
+
+    {violations, length(reads), Enum.count(reads, &(&1.status == :marked))}
+  end
+
+  @doc """
+  The writes with `authorize?: false` and the raw repo calls of one module's `source`:
+
+    * `calls` — `%{kind: :write | :raw, call:, file:, fun:, arity:, line:, read_line:, status:}`, `status` being `:open`
+      (no reason written) or `:marked`;
+    * `stale` — `%{file:, read_line:}` for every marker comment that covers no call at all.
+  """
+  @spec scan_calls(String.t(), Path.t()) :: %{calls: [map()], stale: [map()]}
+  def scan_calls(source, file) do
+    all = calls(source, file)
+    {file_lines, line_markers} = marker_comments(source)
+    spent = MapSet.new(Enum.flat_map(all, & &1.markers))
+
+    direct =
+      for %{kind: kind} = c <- all, kind in [:write, :raw] do
+        if c.status == :open and file_lines != [], do: %{c | status: :marked}, else: c
+      end
+
+    stale_file = if direct == [], do: file_lines, else: []
+    stale = Enum.reject(line_markers, &MapSet.member?(spent, &1)) ++ stale_file
+
+    %{
+      calls: Enum.map(direct, &Map.delete(&1, :markers)),
+      stale: for(n <- Enum.sort(stale), do: %{file: file, read_line: n})
+    }
+  end
+
+  # Every governed call of the module — reads, writes, raw repo calls — with the marker lines bound to it.
+  #
+  # R3: pins/markers bind to the INDIVIDUAL call, never the whole clause, and a marker is spent on the first call of
+  # ANY kind at or below it: a marker written for a write must not sanction the read under it.
+  defp calls(source, file) do
     ast = Code.string_to_quoted!(source, file: file)
     marker_lines = sanction_lines(source)
     total_lines = source |> String.split("\n") |> length()
+    repo_aliases = repo_aliases(ast)
 
     ast
     |> collect_clauses()
     |> with_line_spans(total_lines)
-    |> Enum.reduce({[], 0, 0}, fn {fun, arity, line, body, span}, {viol, gov, sanc} ->
+    |> Enum.flat_map(fn {fun, arity, line, body, span} ->
       # R4: opts variables locally bound to a keyword list carrying `authorize?: false`
       # — so a read whose `authorize?: false` is smuggled through a name is still SEEN.
       authz_vars = authorize_false_vars(body)
-      reads = authz_reads(body, authz_vars)
+      reads = authz_calls(body, authz_vars, @read_funs)
+      writes = authz_calls(body, authz_vars, @write_funs)
+      raws = raw_calls(body, repo_aliases)
+      others = authz_calls(body, authz_vars, @other_funs)
 
-      if reads == [] do
-        {viol, gov, sanc}
+      if reads == [] and writes == [] and raws == [] and others == [] do
+        []
       else
-        # R3: pins/markers bind to the INDIVIDUAL read, never the whole clause.
         # `pinned_vars` = variables whose binding carries an org/PK scoping construct
         # (a cross-statement pin the read's own chain cannot show).
         pinned_vars = pinned_query_vars(body)
         clause_markers = clause_marker_lines(marker_lines, span)
-        read_lines = reads |> Enum.map(fn {_f, rl, _ctx} -> rl end) |> Enum.sort()
+        call_lines = Enum.map(reads ++ writes ++ raws ++ others, &elem(&1, 1))
+        base = %{file: file, fun: fun, arity: arity, line: line}
 
-        Enum.reduce(reads, {viol, gov, sanc}, fn {read_fun, read_line, ctx}, {v, g, s} ->
-          cond do
-            read_fun in @by_id_funs or read_fun in @aggregate_funs or
-                read_narrowed?(ctx, pinned_vars) ->
-              {v, g + 1, s}
+        read_calls =
+          for {name, read_line, ctx} <- reads do
+            markers = bound_markers(clause_markers, call_lines, read_line)
 
-            marker_binds?(clause_markers, read_lines, read_line) ->
-              {v, g + 1, s + 1}
+            status =
+              cond do
+                name in @by_id_funs or name in @aggregate_funs or read_narrowed?(ctx, pinned_vars) -> :pinned
+                markers != [] -> :marked
+                true -> :open
+              end
 
-            true ->
-              offender = %{file: file, fun: fun, arity: arity, line: line, read_line: read_line}
-              {[offender | v], g + 1, s}
+            Map.merge(base, %{kind: :read, call: to_string(name), read_line: read_line, status: status, markers: markers})
           end
-        end)
+
+        direct_calls =
+          for {kind, found} <- [write: writes, raw: raws, other: others], {name, call_line, _ctx} <- found do
+            markers = bound_markers(clause_markers, call_lines, call_line)
+            status = if markers == [], do: :open, else: :marked
+            Map.merge(base, %{kind: kind, call: to_string(name), read_line: call_line, status: status, markers: markers})
+          end
+
+        read_calls ++ direct_calls
       end
     end)
-    |> then(fn {viol, gov, sanc} -> {Enum.reverse(viol), gov, sanc} end)
   end
 
   # Attach each clause's raw-source line span `{start, end}` — end is the line before the
@@ -220,11 +310,13 @@ defmodule Samen.Lint.ReadScope do
   that as a violation: a file the lint could not inspect is never a pass.
   """
   @spec scan_file(Path.t()) :: {:ok, {[map()], non_neg_integer(), non_neg_integer()}} | {:error, String.t()}
-  def scan_file(file) do
+  def scan_file(file), do: inspect_file(file, &scan_source/2)
+
+  defp inspect_file(file, scan) do
     case :prim_file.read_file(file) do
       {:ok, source} ->
         try do
-          {:ok, scan_source(source, file)}
+          {:ok, scan.(source, file)}
         rescue
           # ANY failure to inspect — a syntax error, bad encoding, a walker crash — is an
           # error the caller reports as a violation: never a silent pass.
@@ -239,24 +331,33 @@ defmodule Samen.Lint.ReadScope do
 
   @doc """
   Scan every file in `files`. Returns `%{files:, violations:, errors:, governed_reads:,
-  sanctioned_reads:}`: `violations` are the unpinned reads (see `scan_source/2`), `errors`
-  are `{file, reason}` for every file `scan_file/1` could not inspect. A caller passes only
-  when BOTH lists are empty.
+  sanctioned_reads:, direct_calls:, stale_markers:}`: `violations` are the unpinned reads (see `scan_source/2`), `errors`
+  are `{file, reason}` for every file that could not be inspected, `direct_calls` and `stale_markers` are what
+  `scan_calls/2` finds. A caller passes only when `violations` and `errors` are empty; whether the other two are judged is
+  the caller's to say (`mix samen.verify.read_scope` does with its two extra ceilings).
   """
   @spec scan_files([Path.t()]) :: map()
   def scan_files(files) do
-    acc =
-      Enum.reduce(files, %{violations: [], errors: [], governed_reads: 0, sanctioned_reads: 0}, fn file, acc ->
-        case scan_file(file) do
-          {:ok, {v, g, s}} ->
-            %{acc | violations: acc.violations ++ v, governed_reads: acc.governed_reads + g, sanctioned_reads: acc.sanctioned_reads + s}
+    empty = %{violations: [], errors: [], governed_reads: 0, sanctioned_reads: 0, direct_calls: [], stale_markers: []}
 
-          {:error, reason} ->
-            %{acc | errors: acc.errors ++ [{file, reason}]}
-        end
-      end)
+    files
+    |> Enum.reduce(empty, fn file, acc ->
+      case inspect_file(file, &{scan_source(&1, &2), scan_calls(&1, &2)}) do
+        {:ok, {{v, g, s}, %{calls: calls, stale: stale}}} ->
+          %{
+            acc
+            | violations: acc.violations ++ v,
+              governed_reads: acc.governed_reads + g,
+              sanctioned_reads: acc.sanctioned_reads + s,
+              direct_calls: acc.direct_calls ++ calls,
+              stale_markers: acc.stale_markers ++ stale
+          }
 
-    Map.put(acc, :files, length(files))
+        {:error, reason} ->
+          %{acc | errors: acc.errors ++ [{file, reason}]}
+      end
+    end)
+    |> Map.put(:files, length(files))
   end
 
   @doc "One human-readable line for a violation: `file:line — fun/arity`."
@@ -271,6 +372,18 @@ defmodule Samen.Lint.ReadScope do
       "org's rows. Pin it with an explicit `org_id`/`id` filter (or a by-id Ash.get, " <>
       "or a scalar aggregate); if the read is DELIBERATELY org-less (a system sweep " <>
       "/ operator anchor), add a `# authz-scope: <why-safe>` marker on the read line."
+  end
+
+  @doc "One line for a write or raw call without a written reason: what it is and how to settle it."
+  @spec format_call(map()) :: String.t()
+  def format_call(%{kind: :write} = c) do
+    "#{format_violation(c)}: `#{c.call}` with `authorize?: false` writes without the tenant policy — pass the actor and let " <>
+      "the policy decide, or write why it is safe in `# authz-scope: <why>` above the call"
+  end
+
+  def format_call(%{kind: :raw} = c) do
+    "#{format_violation(c)}: the repo call `#{c.call}` passes by every Ash policy and reaches every organisation's rows — use an " <>
+      "Ash action with the actor, or write why it is safe in `# authz-scope: <why>` above the call"
   end
 
   # -- AST walking ---------------------------------------------------------------
@@ -294,27 +407,34 @@ defmodule Samen.Lint.ReadScope do
   defp fun_arity({fun, _, _}) when is_atom(fun), do: {fun, 0}
   defp fun_arity(_), do: {:__unknown__, 0}
 
-  # Every governed read call in `body`, as `{read_fun, read_line, ctx}`. A read is
-  # governed when it names a read fun AND its OWN args carry `authorize?: false` —
+  # Every governed call of `funs` in `body`, as `{fun, line, ctx}`. A call is
+  # governed when it names one of the funs AND its OWN args carry `authorize?: false` —
   # inline, spread (`[authorize?: false] ++ opts`), OR through a locally-bound opts
-  # variable in `authz_vars` (R4). `ctx` is the read's OWN VALUE for the per-read pin
+  # variable in `authz_vars` (R4) — or a builder stage of its own pipe carries it. `ctx` is the
+  # call's OWN VALUE for the per-read pin
   # check (R3): the enclosing pipe when the read is a pipe RHS (so its upstream
   # `filter`/`for_read` stages count), else the bare call node (so a filter on a SIBLING
   # read never launders it).
   #
-  # R5: the read verb is matched on ANY `Module.` segment, not only a literal `Ash.` —
+  # R5: the verb is matched on ANY `Module.` segment, not only a literal `Ash.` —
   # an aliased-Ash call or a same-named wrapper (`ScopedReads.read!(…)`) is governed too,
   # never silently unswept. (A wrapper whose NAME is not a read verb is the bounded
   # residual, closed structurally — see the moduledoc.)
-  defp authz_reads(body, authz_vars) do
-    # Map read-call line -> enclosing pipe node, for reads that are a pipe RHS.
+  defp authz_calls(body, authz_vars, funs) do
+    built_off = built_off_vars(body, authz_vars)
+
+    # Map call node -> enclosing pipe node, for calls that are a pipe RHS.
     pipe_ctx =
-      body
-      |> reduce_prewalk(%{}, fn
-        {:|>, _, [_lhs, rhs]} = pipe, acc ->
-          case read_call(rhs, authz_vars) do
-            {_fun, line} when is_integer(line) -> Map.put_new(acc, line, pipe)
-            _ -> acc
+      reduce_prewalk(body, %{}, fn
+        {:|>, _, [lhs, rhs]} = pipe, acc ->
+          case named_call(rhs, funs) do
+            {fun, line, args} when is_integer(line) ->
+              if authorize_off?(args, authz_vars) or built_off?(lhs, authz_vars, built_off),
+                do: Map.put_new(acc, {fun, line}, pipe),
+                else: acc
+
+            _ ->
+              acc
           end
 
         _node, acc ->
@@ -323,23 +443,100 @@ defmodule Samen.Lint.ReadScope do
 
     body
     |> reduce_prewalk([], fn node, acc ->
-      case read_call(node, authz_vars) do
-        {fun, line} -> [{fun, line, Map.get(pipe_ctx, line, node)} | acc]
-        nil -> acc
+      with {fun, line, args} <- named_call(node, funs),
+           true <- Map.has_key?(pipe_ctx, {fun, line}) or authorize_off?(args, authz_vars) do
+        [{fun, line, Map.get(pipe_ctx, {fun, line}, node)} | acc]
+      else
+        _ -> acc
       end
     end)
     |> Enum.reverse()
   end
 
-  # `{read_fun, line}` when `node` is a governed read CALL, else nil. Matches a
-  # `Module.<read_fun>(args)` call (any module segment — R5) whose args carry
-  # `authorize?: false` inline/spread or via a variable in `authz_vars` (R4).
-  defp read_call({{:., _, [{:__aliases__, _, [_ | _]}, fun]}, meta, args}, authz_vars)
-       when fun in @read_funs and is_list(args) do
-    if authorize_off?(args, authz_vars), do: {fun, meta[:line]}, else: nil
+  # `{fun, line, args}` when `node` is a `Module.<fun>(args)` call (any module segment — R5) of one of `funs`, else nil.
+  defp named_call({{:., _, [{:__aliases__, _, [_ | _]}, fun]}, meta, args}, funs) when is_list(args) do
+    if fun in funs, do: {fun, meta[:line], args}, else: nil
   end
 
-  defp read_call(_node, _authz_vars), do: nil
+  defp named_call(_node, _funs), do: nil
+
+  # Does a builder stage in `ast` (or a variable built by one) carry `authorize?: false`?
+  defp built_off?(ast, authz_vars, built_off) do
+    walk_any?(ast, fn
+      {{:., _, [{:__aliases__, _, [_ | _]}, fun]}, _, args} when fun in @builder_funs and is_list(args) ->
+        authorize_off?(args, authz_vars)
+
+      {name, _, ctx} when is_atom(name) and is_atom(ctx) ->
+        MapSet.member?(built_off, name)
+
+      _ ->
+        false
+    end)
+  end
+
+  defp built_off_vars(body, authz_vars) do
+    bindings = collect_bindings(body)
+
+    Enum.reduce(1..3, MapSet.new(), fn _i, acc ->
+      Enum.reduce(bindings, acc, fn {name, rhs}, a ->
+        if built_off?(rhs, authz_vars, a), do: MapSet.put(a, name), else: a
+      end)
+    end)
+  end
+
+  # Every raw repo call in `body`, as `{"Repo.all", line, node}`.
+  defp raw_calls(body, repo_aliases) do
+    body
+    |> reduce_prewalk([], fn
+      {{:., _, [receiver, fun]}, meta, args} = node, acc when is_atom(fun) and is_list(args) ->
+        case raw_receiver(receiver, repo_aliases) do
+          {:repo, name} when fun in @repo_funs -> [{"#{name}.#{fun}", meta[:line], node} | acc]
+          {:sql, name} when fun in @sql_funs -> [{"#{name}.#{fun}", meta[:line], node} | acc]
+          _ -> acc
+        end
+
+      _node, acc ->
+        acc
+    end)
+    |> Enum.reverse()
+  end
+
+  defp raw_receiver({:__aliases__, _, segs}, repo_aliases) do
+    last = List.last(segs)
+    name = Enum.map_join(segs, ".", &if(is_atom(&1), do: Atom.to_string(&1), else: "…"))
+
+    cond do
+      not is_atom(last) -> nil
+      last in [:SQL, :Postgrex] -> {:sql, name}
+      segs in repo_aliases or String.ends_with?(Atom.to_string(last), "Repo") -> {:repo, name}
+      true -> nil
+    end
+  end
+
+  # `repo` (a variable or a call without arguments), `repo()`, `@repo`.
+  defp raw_receiver({:@, _, [{name, _, _}]}, _) when is_atom(name), do: repo_name(name, "@")
+
+  defp raw_receiver({name, _, ctx}, _) when is_atom(name) and (is_atom(ctx) or ctx == []),
+    do: repo_name(name, "")
+
+  defp raw_receiver(_, _), do: nil
+
+  defp repo_name(name, prefix) do
+    text = Atom.to_string(name)
+    if text == "repo" or String.ends_with?(text, "_repo"), do: {:repo, prefix <> text}
+  end
+
+  # `alias MyApp.Repo, as: R` → `[[:R]]`: the short names a repo goes by in this module.
+  defp repo_aliases(ast) do
+    reduce_prewalk(ast, [], fn
+      {:alias, _, [{:__aliases__, _, segs}, [as: {:__aliases__, _, short}]]}, acc ->
+        last = List.last(segs)
+        if is_atom(last) and String.ends_with?(Atom.to_string(last), "Repo"), do: [short | acc], else: acc
+
+      _node, acc ->
+        acc
+    end)
+  end
 
   # Variables locally bound to a value whose AST carries `authorize?: false` (R4): the
   # `opts = [authorize?: false] ++ …` smuggle. Fixpoint so `a = [authorize?: false]; b =
@@ -450,19 +647,27 @@ defmodule Samen.Lint.ReadScope do
     |> Enum.sort()
   end
 
-  # R3 (marker granularity): a marker binds to EXACTLY ONE read — the first governed
-  # read at or below the marker line. `read_line` is sanctioned iff a marker sits in its
-  # immediate preceding gap `(prev_read, read_line]`, where `prev_read` is the nearest
-  # governed read strictly above it (or 0). A marker already "spent" on an earlier read
-  # cannot reach a later sibling, and a marker below a read cannot reach back up to it —
+  # The marker comments of a source (real comments: a marker named in a string or a doc is not one):
+  # `{file_marker_lines, call_marker_lines}`.
+  defp marker_comments(source) do
+    {_ast, comments} = Code.string_to_quoted_with_comments!(source)
+    marked = fn marker -> for %{line: n, text: t} <- comments, String.contains?(t, marker), do: n end
+    {marked.(@file_marker), marked.(@sanction_marker)}
+  end
+
+  # R3 (marker granularity): a marker binds to EXACTLY ONE call — the first governed
+  # call at or below the marker line. The markers bound to the call on `line` are those in its
+  # immediate preceding gap `(prev, line]`, where `prev` is the nearest
+  # governed call strictly above it (or 0). A marker already "spent" on an earlier call
+  # cannot reach a later sibling, and a marker below a call cannot reach back up to it —
   # so one marker over two org-less reads sanctions one and leaves the other FLAGGED.
-  defp marker_binds?(clause_markers, read_lines, read_line) do
-    prev_read =
-      read_lines
-      |> Enum.filter(&(&1 < read_line))
+  defp bound_markers(clause_markers, call_lines, line) do
+    prev =
+      call_lines
+      |> Enum.filter(&(&1 < line))
       |> Enum.max(fn -> 0 end)
 
-    Enum.any?(clause_markers, fn m -> m > prev_read and m <= read_line end)
+    Enum.filter(clause_markers, fn m -> m > prev and m <= line end)
   end
 
   defp walk_any?(ast, pred) do

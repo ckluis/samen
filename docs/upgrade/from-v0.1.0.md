@@ -2033,6 +2033,57 @@ Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib confi
 Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
 (CHANGELOG: "Added: the first generated agent sets up what it runs on")
 
+### D28. The gate refuses five more wrong moves
+
+This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
+
+1. Two checks you already run see more, so they can fail as soon as you update:
+   - `mix samen.verify.read_scope` judges a read whose `authorize?: false` sits on the query it is built from
+     (`Ash.Query.for_read(…, authorize?: false) |> Ash.read!()`). Pin it with an `org_id` or `id` filter, or write
+     `# authz-scope: <why>` above it and raise `--max-sanctioned` by one. A marker now covers the first call at or below it, a
+     write included: a read under a marked write needs its own.
+   - `mix samen.verify.pii_classify` refuses a clear-text or date column with an identifier's name (`email`, `phone`,
+     `address`, `ssn`, …) even when `schema.dict.json` holds it. Vault the column (cookbook Recipe 5) or have two people
+     clear it. An app that mounts the Marketing scope needs one row, for the sender address of its templates:
+
+     ```elixir
+     # priv/ci_bootstrap.exs, after the migrations ran; use your own table and column (rg '_from_address' schema.dict.json)
+     {:ok, _} =
+       Samen.NonPii.register(%{
+         table_name: "mtp_template",
+         column_name: "mtp_from_address",
+         subject_column: "mtp_org_id",
+         cleared_by: "<who asks>",
+         reviewed_by: "<a second person>",
+         reason: "The sender address of a template: the organisation's own mailbox, not a person's."
+       })
+     ```
+2. Add two steps to `ci.sh`, after `samen.verify.erasure_completeness`:
+
+   ```bash
+   echo "--- mix samen.verify.read_scope (writes and raw repo calls)"
+   mix samen.verify.read_scope --max-sanctioned-writes 0 --max-sanctioned-raw 0
+
+   echo "--- mix samen.verify.resources (no ungoverned resource)"
+   mix samen.verify.resources
+   ```
+3. Run both. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
+   Use an Ash action with the actor, or write the reason: `# authz-scope: <why>` above the call, or `# authz-scope-file: <why>`
+   once at the top of a file made of such calls, like the seeds. Then set the two ceilings to the counts it reports. An app
+   generated with the API has one such write, in `lib/<app>/seeds.ex`.
+4. The second names each Ash resource that is not in `:ash_domains`, does not `use Samen.Resource`, has no policies, has an
+   action no tenant policy narrows, or is served without the API-key scope check. Fix it; write why one
+   action is open on purpose in its policy, `description "open: <why>"`; or write the reason for a whole resource in
+   `config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`.
+
+Find it: `rg -n 'authorize\?: false|Repo\.(all|one|get|query|insert|update|delete)|use Ash.Resource' lib`
+
+**Check.** `./ci.sh` passes, and every exception it prints has a reason you would defend in a review.
+
+Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the two older checks
+still see more, as in sub-step 1; the new steps do not run.
+(CHANGELOG: "Added: the gate refuses five more wrong moves")
+
 ### D30. One key for the app's repo
 
 **When this applies.** Every app may do this; none has to. The repo keys an app already sets stay valid, and each wins for its own
@@ -2405,6 +2456,8 @@ C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes fro
 D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
+
+D28 (the checks of five more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 

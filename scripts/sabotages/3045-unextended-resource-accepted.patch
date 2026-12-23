@@ -1,0 +1,19 @@
+# SABOTAGE: A plain Ash resource passes the resource check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: fails: not extended, no policies
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..a1dfccb7 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -105,7 +105,7 @@ defmodule Samen.ResourceGovernance do
+ 
+     List.flatten([
+       unless(resource in registered, do: registration(resource)),
+-      unless(Samen.Extension in extensions,
++      unless(is_list(extensions),
+         do:
+           "is not declared with `use Samen.Resource`, so it has no `org_id`, no prefixed columns, no catalog row and no vault " <>
+             "routing — declare it with `use Samen.Resource` (or run `mix samen.gen.resource`)"
