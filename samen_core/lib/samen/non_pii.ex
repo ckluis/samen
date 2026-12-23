@@ -43,14 +43,7 @@ defmodule Samen.NonPii do
   """
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :non_pii_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      Application.get_env(:samen_core, :verify_repo) ||
-      raise """
-      Samen.NonPii needs a repo. Configure it:
-
-          config :samen_core, :non_pii_repo, MyApp.Repo
-      """
+    Samen.Repo.configured!([:non_pii_repo, :reveal_grant_repo, :verify_repo], "Samen.NonPii")
   end
 
   @doc """

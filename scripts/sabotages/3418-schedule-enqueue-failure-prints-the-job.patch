@@ -1,0 +1,20 @@
+# SABOTAGE: a refused schedule dispatch is logged with the job it carried
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a schedule passes a fire time only when its dispatch was enqueued
+diff --git a/samen_core/lib/samen/automation/schedule_advance.ex b/samen_core/lib/samen/automation/schedule_advance.ex
+index 13797484..a43da792 100644
+--- a/samen_core/lib/samen/automation/schedule_advance.ex
++++ b/samen_core/lib/samen/automation/schedule_advance.ex
+@@ -144,7 +144,8 @@ defmodule Samen.Automation.ScheduleAdvance do
+ 
+       # By name only: the changeset prints the job's arguments.
+       {:error, reason} ->
+-        Samen.Observability.Failure.report_write(:schedule_advance_enqueue, org_id, reason)
++        require Logger
++        Logger.warning("[Automation.ScheduleAdvance] enqueue failed: #{inspect(reason)}")
+         {:error, :enqueue_failed}
+     end
+   end

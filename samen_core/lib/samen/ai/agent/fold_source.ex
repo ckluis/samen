@@ -45,13 +45,15 @@ defmodule Samen.AI.Agent.FoldSource do
 
   @table "ai_agent_fold_source"
 
+  require Samen.Repo
+
   resource do
     description("Which data subject a summarized part of an agent run drew on, as a pseudonym, so an erasure can withdraw that summary.")
   end
 
   postgres do
     table(@table)
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_fold_source_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_fold_source_repo))
   end
 
   attributes do

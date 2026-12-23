@@ -963,6 +963,21 @@ defmodule Samen.Kms.FileBacked do
   @spec list_active_subjects(keyword()) :: {:ok, [String.t()]} | {:error, term()}
   def list_active_subjects(opts), do: guarded_read(opts, fn -> list_active() end)
 
+  @impl true
+  def list_shredded_subjects, do: list_shredded_subjects([])
+
+  @doc "`c:Samen.Kms.list_shredded_subjects/0` with the options of the module doc (`:env_reader`)."
+  @spec list_shredded_subjects(keyword()) :: {:ok, [String.t()]} | {:error, term()}
+  def list_shredded_subjects(opts), do: guarded_read(opts, fn -> list_shredded() end)
+
+  defp list_shredded do
+    case File.ls(Path.join(key_dir(), "subjects")) do
+      {:ok, names} -> {:ok, for(name <- names, String.ends_with?(name, ".tombstone"), do: String.replace_suffix(name, ".tombstone", ""))}
+      {:error, :enoent} -> {:ok, []}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   defp list_active do
     subjects_dir = Path.join(key_dir(), "subjects")
 

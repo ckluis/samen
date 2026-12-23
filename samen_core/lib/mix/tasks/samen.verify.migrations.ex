@@ -142,8 +142,7 @@ defmodule Mix.Tasks.Samen.Verify.Migrations do
   defp resolve_repo(opts) do
     case Keyword.get(opts, :repo) do
       nil ->
-        Application.get_env(:samen_core, :verify_repo) ||
-          Application.get_env(:samen_core, :non_pii_repo) ||
+        Samen.Repo.configured([:verify_repo, :non_pii_repo]) ||
           Mix.raise("no repo: pass --repo or set config :samen_core, :verify_repo")
 
       repo_str ->

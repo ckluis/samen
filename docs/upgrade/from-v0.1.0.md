@@ -51,6 +51,8 @@ steps, in order:
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
+- **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
+- **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2031,6 +2033,106 @@ Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib confi
 Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
 (CHANGELOG: "Added: the first generated agent sets up what it runs on")
 
+### D30. One key for the app's repo
+
+**When this applies.** Every app may do this; none has to. The repo keys an app already sets stay valid, and each wins for its own
+part, so an app that changes nothing compiles and runs as before.
+
+1. Add one line to `config/config.exs`, never to `config/runtime.exs` (the framework's resources name their repo while `samen_core`
+   compiles):
+
+   ```elixir
+   config :samen_core, :repo, <App>.Repo
+   ```
+
+2. You may then delete the keys that name the same repo: `:reveal_grant_repo`, `:non_pii_repo`, `:verify_repo`, `:tnt_record_repo`,
+   `:impersonation_repo`, `:audit_chain_repo`, `:operator_suspension_repo`, `:query_budget_ledger_repo`, `:aud_event_repo`,
+   `:webhook_repo`, `:marketing_repo`, `:support_sla_breach_repo`, `:break_glass_anchor_repo`, `:samen_ai_prompt_repo`,
+   `:samen_ai_agent_turn_repo`, `:samen_ai_agent_kill_repo` and
+   `:samen_ai_agent_fold_source_repo`. Look in every file under `config/`. Keep a key that names another repo.
+3. Keep `:vault_repo`: the key store's binding check reads it. Keep `:samen_replay_repo`, `:samen_ai_model_call_repo`,
+   `:samen_ai_support_reply_draft_repo` and `:samen_ai_agent_run_repo` if you set them: they also say that the app has installed that part, and `:repo` does not.
+4. Run `mix deps.compile samen_core --force`, once per environment you build.
+
+A build that knows no repo at all stops and prints the line of sub-step 1. That is the case for a package or a new app that
+depends on `samen_core` and sets none of these keys.
+
+Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
+
+**Check.** `mix samen.doctor` shows the plane `repo` as `ready` with your repo. A key that names another repo is listed in that row.
+
+### D40. After a database restore, apply the erasures made since the backup
+
+**Operator part.** The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
+
+**When this applies.** Every app that erases people (`Samen.Erasure.shred/2`). There is nothing to run at the upgrade itself.
+
+A restored database knows nothing of the erasures made after its backup. The vaulted fields of those people stay unreadable by
+themselves, because their key was destroyed in the key directory, which is not in the database. What an erasure clears in the
+database is back until the command has run: columns registered `non_pii!`, declared custom fields, the sign-in index of an
+address, file records, counts derived from the person, and the erasure report.
+
+1. Add the commands. Generate a throwaway app (`mix samen.gen.app`) and copy `lib/mix/tasks/<app>.kms.after_restore.ex` and
+   `lib/mix/tasks/<app>.kms.erasure_list.ex`; for a `--deploy` app also the functions `kms_after_restore/1` and
+   `kms_erasure_list/1` of `lib/<app>/release.ex` and the section "After every database restore" of `docs/runbooks/deploy.md`.
+2. A server command does not start your application. If your `application.ex` sets `:file_erasure_specs`,
+   `:custom_bag_erasure_specs`, `:record_bag_erasure_specs` or `:blind_index_erasure_specs` with `Application.put_env`
+   (`rg -n 'erasure_specs' lib config`), move them to `config/config.exs`, or this command does not clear what they name. What
+   `Samen.Erasure.install_default_specs/1` derives from your resources needs no step: the command derives it as well, and an
+   entry of yours for the same resource and field wins.
+3. A key store adapter of your own answers `list_shredded_subjects/0` with the ids it holds a tombstone for. Without it the
+   command reads only the second source below, and says so.
+4. After a restore, with the app stopped or not reachable, the person runs, against the restored database:
+
+   ```bash
+   export SAMEN_ERASURES_DATABASE_URL='<address of the database that was in use before the restore>'
+   MIX_ENV=prod mix <app>.kms.after_restore --from-database
+   ```
+
+   It changes nothing, lists the subjects by id and prints the line with `--count` and `--set` that applies them. Run that
+   line. On a packaged release the calls are `bin/<app> eval '<App>.Release.kms_after_restore(["--from-database"])'` and the
+   line it prints. The earlier database is only read; it is needed because the key directory does not know of an erased person
+   who had no vaulted data.
+5. When the earlier database cannot be read, use `--from-list FILE` with a file `kms.erasure_list --out FILE` wrote (ids,
+   outcomes and times only), or `--no-other-source --reason TEXT`: people with no vaulted data are then not found, and the
+   reason is in the audit log. Decide now whether to write such a list regularly and keep it away from the database.
+
+AI summaries that cite an erased person cannot be found by person once the key is destroyed. When the restored database has any,
+the command says so, and a person reviews them.
+
+**Check.** `mix <app>.kms.report` prints `subjects erased in the key store with no completed erasure in this database: 0`, and a
+second run of the command with the line it prints says that there is nothing to do.
+
+### D50. Workflows: who writes them, and what is checked when one is saved
+
+**Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). There is no migration.
+
+1. Creating, changing and deleting a workflow takes the `:admin` role. The builder page asks for it as well. Code of yours that
+   writes a workflow with a person's scope passes the scope of an admin or an owner. Every active member still reads workflows.
+2. The same code follows the owner rule: `owner_id` is the person themselves or an active member of the organisation with a role
+   no higher than theirs, and an admin does not change the actions, conditions or trigger of a workflow that belongs to an
+   `:owner`. `create` accepts neither `disabled_by_operator_at` nor `disabled_reason`; `operator_kill` sets them.
+3. Each action a save adds is checked by its own `validate/2`. An action already stored stays as it is, and its workflow can be
+   paused and renamed. List the stored ones that a save would refuse, so their authors can repair or remove them:
+
+       mix samen.automation.check
+
+   It changes nothing and prints ids, the action's kind and the reason. On a release without Mix, call
+   `Samen.Automation.SavedCheck.run()` in the running app. An action module of your own must accept in `validate/2` every
+   configuration you want to save.
+4. A user id named as the recipient of `notify`, `send_email` or `enqueue_reminder` must be an active member of the workflow's
+   organisation; otherwise the action fails with `invalid_recipient`. Use `"owner"` or `"org"`, or a member's id.
+5. With `run_module:` configured, each event runs a workflow's actions at most once. A run that stopped part way ends as failed
+   and is not repeated. A test that performs the same job twice and expects two effects now sees one.
+   `Samen.Automation.RunRecord.claim/1` (`{:ok, run}` or `{:error, reason}`) takes the place of `mark_running!/1`.
+
+Find it: `rg -n 'Automation.*Workflow|owner_id|mark_running!|Samen.Automation.Action' lib test`
+
+**Check.** An admin can add a notification to a workflow and a member cannot. `mix samen.automation.check` ends with the number of
+workflows it checked.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2300,7 +2402,13 @@ D27 (what an agent runs on) comes from the build, not from the upgrade test: the
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
+D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
+
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
+
+D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
+
+D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

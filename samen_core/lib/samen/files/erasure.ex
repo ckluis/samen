@@ -153,6 +153,13 @@ defmodule Samen.Files.Erasure do
     }
   end
 
+  defp holdable?(file_mod, subject_field, subject_id) do
+    case Ash.Resource.Info.attribute(file_mod, subject_field) do
+      nil -> true
+      attribute -> match?({:ok, _}, Ash.Type.cast_input(attribute.type, subject_id, attribute.constraints))
+    end
+  end
+
   # A blob is under a retention hold iff the spec's `:hold?` predicate returns true for it.
   # No predicate => no hold (every matched blob is deleted — erasure reaches it).
   defp held?(nil, _row), do: false
@@ -177,12 +184,18 @@ defmodule Samen.Files.Erasure do
     live ++ archived
   end
 
+  # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
+  # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
+  defp read_subject_files(queryable, resource, subject_field, subject_id) do
+    if holdable?(resource, subject_field, subject_id), do: read_rows(queryable, resource, subject_field, subject_id), else: []
+  end
+
   # Select EVERY attribute of the resource so the spec's `:hold?` predicate can read
   # whatever field encodes the host's retention policy (a `legal_hold` flag / a
   # `retained_until` timestamp / …) — the minimal retention-hold mechanism needs no
   # dedicated schema column. `storage_key`/`org_id`/`id` (needed by `delete_file/3` and the
   # report) are in that set. Vault-routed columns select as opaque tokens, never plaintext.
-  defp read_subject_files(queryable, resource, subject_field, subject_id) do
+  defp read_rows(queryable, resource, subject_field, subject_id) do
     select = resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
 
     queryable

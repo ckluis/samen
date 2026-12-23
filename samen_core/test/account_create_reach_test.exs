@@ -6,7 +6,8 @@ defmodule Samen.AccountCreateReachTest do
 
     * the modules `AccountCreate`, `AccountCommand` and `Samen.Kms.Reconcile`;
     * the functions `Reset.change_password`, `Register.create_records`, `Register.existing_credential_id`,
-      `Register.address_taken?`, `accept_lost_keys` and `reshred`.
+      `Register.address_taken?`, `accept_lost_keys` and `reshred`;
+    * `after_restore` and `erasure_list`, and their modules `Samen.Kms.AfterRestore` and `Samen.Kms.ErasureList`.
 
   The scan reads the repository's source trees (never `deps`, `_build` or a generated app). It strips only what is not
   code: doc heredocs (`@moduledoc`, `@doc`, `@typedoc`, `@shortdoc`, with an optional `~S`/`~s`), comments (a `#` inside a
@@ -46,6 +47,10 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/kms_accept_lost_keys_task_ex.eex
     samen_core/priv/templates/kms_reshred_task_ex.eex
     samen_core/priv/templates/kms_bind_task_ex.eex
+    samen_core/priv/templates/kms_after_restore_task_ex.eex
+    samen_core/priv/templates/kms_erasure_list_task_ex.eex
+    samen_core/lib/samen/kms/after_restore.ex
+    samen_core/lib/samen/kms/erasure_list.ex
     samen_core/priv/templates/release_ex.eex
   )
   @kms_named_in ~w(samen_core/lib/samen/gen/templates.ex samen_core/priv/templates/deploy_runbook.eex)
@@ -70,7 +75,8 @@ defmodule Samen.AccountCreateReachTest do
     # the generator names the task files it emits (`<app>.kms.accept_lost_keys.ex`), and the deploy runbook quotes the
     # commands as prose; neither calls them
     "accept_lost_keys" => @kms_named_in ++ @kms_command_files,
-    "reshred" => @kms_named_in ++ @kms_command_files
+    "reshred" => @kms_named_in ++ @kms_command_files,
+    "after_restore" => @kms_named_in ++ @kms_command_files
   }
 
   @tokens %{
@@ -85,7 +91,8 @@ defmodule Samen.AccountCreateReachTest do
     "address_taken?" => ~r/\baddress_taken\?/,
     "Reconcile" => ~r/\bReconcile\b/,
     "accept_lost_keys" => ~r/\baccept_lost_keys\b/,
-    "reshred" => ~r/\breshred\b/
+    "reshred" => ~r/\breshred\b/,
+    "after_restore" => ~r/\b(?:after_restore|AfterRestore|erasure_list|ErasureList)\b/
   }
 
   @doc false
@@ -190,6 +197,7 @@ defmodule Samen.AccountCreateReachTest do
     "Reconcile capture" => "f = &Reconcile.report/1",
     "Reconcile apply" => "apply(Samen.Kms.Reconcile, :reshred!, [repo, 1])",
     "reshred call" => "Samen.Kms.shred_all.reshred(repo)",
+    "after_restore call" => "Samen.Kms.AfterRestore.reapply!(repo, :database, 1, set)",
     "accept_lost_keys capture" => "f = &Keys.accept_lost_keys!/2",
     "inside ~H" => "def render(assigns) do\n  ~H\"\"\"\n  <p>{Samen.Identity.AccountCreate.credential_id(a, b)}</p>\n  \"\"\"\nend",
     "after a # inside a string" => ~S|x = "a # b"; Samen.Identity.AccountCreate.create(a, b)|,

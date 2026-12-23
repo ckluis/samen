@@ -432,7 +432,7 @@ defmodule Samen.Vault.Change do
 
   defp repo!(changeset) do
     AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate) ||
-      Application.get_env(:samen_core, :vault_repo) ||
+      Samen.Repo.configured([:vault_repo]) ||
       raise "Samen.Vault.Change: could not resolve a repo for #{inspect(changeset.resource)}"
   end
 end

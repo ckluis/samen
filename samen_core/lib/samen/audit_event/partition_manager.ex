@@ -1172,13 +1172,6 @@ defmodule Samen.AuditEvent.PartitionManager do
   end
 
   defp repo! do
-    Application.get_env(:samen_core, :aud_event_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      Application.get_env(:samen_core, :non_pii_repo) ||
-      raise """
-      Samen.AuditEvent.PartitionManager needs a repo.  Configure it:
-
-          config :samen_core, :aud_event_repo, MyApp.Repo
-      """
+    Samen.Repo.configured!([:aud_event_repo, :reveal_grant_repo, :non_pii_repo], "Samen.AuditEvent.PartitionManager")
   end
 end

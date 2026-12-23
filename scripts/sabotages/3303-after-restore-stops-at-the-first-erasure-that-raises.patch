@@ -1,0 +1,20 @@
+# SABOTAGE: an erasure that raises ends the run, with no audit event for the people already erased
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: a run in which every erasure is refused does not say that there was nothing to do
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index cd8ee25..4f525db 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -330,8 +330,7 @@ defmodule Samen.Kms.AfterRestore do
+   defp shred(id, opts) do
+     Erasure.shred(id, opts)
+   rescue
+-    e in Postgrex.Error -> {:error, {:raised, (e.postgres && e.postgres.code) || :postgres}}
+-    e -> {:error, {:raised, e.__struct__, place(__STACKTRACE__)}}
++    e in ArgumentError -> {:error, {:raised, e.__struct__, place(__STACKTRACE__)}}
+   end
+ 
+   @doc false

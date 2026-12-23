@@ -290,8 +290,9 @@ defmodule Samen.Automation.RunDefinitionPinTest do
   end
 
   # ---------------------------------------------------------------------------
-  # Retries execute the SAME pin — the job args carry it, so attempt N sees exactly
-  # what attempt 1 saw, even across an edit.
+  # A retry executes the SAME pin — the job args carry it, so attempt N sees exactly
+  # what attempt 1 saw, even across an edit. (A run that has started is never executed
+  # again: `run_guarantees_test.exs`.)
 
   test "a retry of the same job re-executes the pinned v1, not the edited v2" do
     org = Ash.UUID.generate()
@@ -304,15 +305,23 @@ defmodule Samen.Automation.RunDefinitionPinTest do
 
     args = run_worker_args(wf.id)
 
-    edit_actions!(wf, @v2)
-    drain_once()
+    # The first attempt cannot read the subject: the job errors for a retry and the run stays queued.
+    table = AshPostgres.DataLayer.Info.table(Target)
+    TestRepo.query!("ALTER TABLE #{table} RENAME TO #{table}_unreadable")
 
-    assert event_types(org) == ["pin.v1"]
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert {:error, :unavailable} = Samen.Automation.RunWorker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 3})
+    end)
+
+    TestRepo.query!("ALTER TABLE #{table}_unreadable RENAME TO #{table}")
+    assert event_types(org) == []
+
+    edit_actions!(wf, @v2)
 
     # The retry: Oban hands the worker the SAME args it was enqueued with.
-    assert :ok = Samen.Automation.RunWorker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 3})
+    assert :ok = Samen.Automation.RunWorker.perform(%Oban.Job{args: args, attempt: 2, max_attempts: 3})
 
-    assert event_types(org) == ["pin.v1", "pin.v1"]
+    assert event_types(org) == ["pin.v1"]
   end
 
   # ---------------------------------------------------------------------------

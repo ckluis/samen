@@ -154,9 +154,7 @@ defmodule Samen.AuditChain do
   @doc "The Ecto repo backing the chain. Configured via :audit_chain_repo (falls back to :reveal_grant_repo)."
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :audit_chain_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      raise "Samen.AuditChain needs a repo: config :samen_core, :audit_chain_repo, MyApp.Repo"
+    Samen.Repo.configured!([:audit_chain_repo, :reveal_grant_repo], "Samen.AuditChain")
   end
 
   # ==========================================================================

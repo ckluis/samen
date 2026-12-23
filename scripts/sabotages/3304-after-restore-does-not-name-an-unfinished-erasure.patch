@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure the earlier database started and did not finish is passed over in silence
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: names an erasure that was started and not finished on the other database
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..e0772407 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -403,7 +403,7 @@ defmodule Samen.Kms.AfterRestore do
+     if plan.source_store == :unknown and not match?({:none, _}, source),
+       do: io.out.("#{source_label(source)} and this database do not both name their key store: check that they belong together")
+ 
+-    if plan.unfinished != [] do
++    if plan.unfinished == :never do
+       io.out.("erasures started and not finished there, and not in this set; ask for them again: #{length(plan.unfinished)}")
+       Enum.each(plan.unfinished, &io.out.("  " <> &1))
+     end

@@ -18,8 +18,9 @@ defmodule <%= module %>.Release do
       bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["ada@example.com", "--org", "Acme"])'
       bin/<%= otp_app %> eval '<%= module %>.Release.member_add(["grace@example.com", "--org", "acme-slug-or-id", "--role", "member"])'
 
-  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`) are the release form of
-  `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred` and `.kms.bind`: each takes the arguments of its mix task and
+  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`, `kms_after_restore/1`,
+  `kms_erasure_list/1`) are the release form of `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred`, `.kms.bind`,
+  `.kms.after_restore` (run after every database restore) and `.kms.erasure_list`: each takes the arguments of its mix task and
   runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
   that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
   key is missing, with the count, the digest and the exact line to run:
@@ -82,6 +83,17 @@ defmodule <%= module %>.Release do
       bin/<%= otp_app %> eval '<%= module %>.Release.kms_bind(["--count", "12"])'
   """
   def kms_bind(args) when is_list(args), do: kms_command(:bind, args)
+
+  @doc """
+  Release form of `mix <%= otp_app %>.kms.after_restore`: after a database restore, before the app serves people again, apply again
+  the erasures made since the backup. Without `--count` and `--set` it changes nothing and prints the exact line.
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--from-database"])'
+  """
+  def kms_after_restore(args) when is_list(args), do: kms_command(:after_restore, args)
+
+  @doc "Release form of `mix <%= otp_app %>.kms.erasure_list`: write the erasures on record to a new file."
+  def kms_erasure_list(args) when is_list(args), do: kms_command(:erasure_list, args)
 
   # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
   # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps. A key directory that

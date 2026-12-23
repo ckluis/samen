@@ -1,0 +1,20 @@
+# SABOTAGE: only the key store is asked who was erased: a person with no vaulted data stays in the restored 
+#   database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: applies the erasures made after the backup again, from the key store and the other database
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..13f16b21 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Kms.AfterRestore do
+          {:ok, tombstoned} <- store_side(from_store(repo, page), source) do
+       {unfinished, completed} = Enum.split_with(known.entries, &ErasureList.pending?/1)
+       named = later_than_here(repo, completed, page)
+-      all = ((if is_list(tombstoned), do: tombstoned, else: []) ++ named) |> Enum.uniq() |> Enum.sort()
++      all = ((if is_list(tombstoned), do: tombstoned, else: []) ++ Enum.take(named, 0)) |> Enum.uniq() |> Enum.sort()
+ 
+       {:ok,
+        %{
