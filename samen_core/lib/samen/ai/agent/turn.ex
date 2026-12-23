@@ -33,13 +33,15 @@ defmodule Samen.AI.Agent.Turn do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "atn"
 
+  require Samen.Repo
+
   resource do
     description("One turn of an agent run: the tool it chose, how it ended and what it used. No prompt, argument value or result text.")
   end
 
   postgres do
     table("ai_agent_turn")
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_turn_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_turn_repo))
   end
 
   attributes do

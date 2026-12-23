@@ -1,0 +1,19 @@
+# SABOTAGE: A part kept in another repo is read from the app's repo
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: configured/1 answers the first key set, then the one repo key, then nil
+diff --git a/samen_core/lib/samen/repo.ex b/samen_core/lib/samen/repo.ex
+index 34534bbb..90b6e23a 100644
+--- a/samen_core/lib/samen/repo.ex
++++ b/samen_core/lib/samen/repo.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Repo do
+   @doc "The first of `keys` that is set, else the app's `:repo`, else `nil`."
+   @spec configured([atom()]) :: module() | nil
+   def configured(keys) when is_list(keys) do
+-    Enum.find_value(keys ++ [:repo], &Application.get_env(:samen_core, &1))
++    Enum.find_value([:repo | keys], &Application.get_env(:samen_core, &1))
+   end
+ 
+   @doc "`configured/1`, raising with the line to write when nothing is set. `part` names who asks."

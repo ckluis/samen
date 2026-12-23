@@ -687,6 +687,17 @@ defmodule Samen.KmsAfterRestoreTest do
   end
 
   describe "what else says so" do
+    test "the place an erasure raised at is the nearest framework frame that has a file", _ctx do
+      stack = [
+        {Enum, :map, 2, [file: ~c"lib/enum.ex", line: 1]},
+        {Samen.Vault, :no_file, 1, []},
+        {Samen.Erasure, :shred, 2, [file: ~c"lib/samen/erasure.ex", line: 7]}
+      ]
+
+      assert AfterRestore.place(stack) == "lib/samen/erasure.ex:7"
+      assert AfterRestore.place(Enum.take(stack, 2)) == "unknown"
+    end
+
     test "kms.report counts the subjects erased in the key store that this database holds no erasure of", ctx do
       %{alice: alice} = world(ctx)
       assert {0, text} = run(:report, [])

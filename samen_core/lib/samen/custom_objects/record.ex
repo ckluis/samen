@@ -57,9 +57,11 @@ defmodule Samen.CustomObjects.Record do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "tnr"
 
+  require Samen.Repo
+
   postgres do
     table("tnt_record")
-    repo(Application.compile_env(:samen_core, :tnt_record_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:tnt_record_repo))
   end
 
   attributes do

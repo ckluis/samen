@@ -125,10 +125,7 @@ defmodule Samen.Aggregate.QueryBudget do
   @doc "The Ecto repo backing the query ledger. Falls back to reveal/impersonation repo."
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :query_budget_ledger_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      Application.get_env(:samen_core, :impersonation_repo) ||
-      raise "Samen.Aggregate.QueryBudget needs a repo (:query_budget_ledger_repo)"
+    Samen.Repo.configured!([:query_budget_ledger_repo, :reveal_grant_repo, :impersonation_repo], "Samen.Aggregate.QueryBudget")
   end
 
   @doc "Is read-recording enabled? (default true — recording only, never enforcement)."

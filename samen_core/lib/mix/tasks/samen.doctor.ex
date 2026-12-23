@@ -51,7 +51,8 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   ## The adapter-configuration walk
 
-  Four pluggable seams, each with the same "adapter/0 defaults to a working local
+  First the app's repo (`repo`: `config :samen_core, :repo`, and any part key that names another one, `Samen.Repo`), then
+  four pluggable seams, each with the same "adapter/0 defaults to a working local
   implementation" shape (`Samen.Auth.Hasher`'s moduledoc names this pattern explicitly):
 
     * `:kms` — `Samen.Kms.adapter/0` (default `Samen.Kms.FileBacked`)
@@ -116,11 +117,26 @@ defmodule Mix.Tasks.Samen.Doctor do
   @spec report(keyword()) :: [row()]
   def report(opts \\ []) do
     [
+      repo_row(),
       kms_row(),
       anchor_row(),
       auth_hasher_row(),
       delivery_provider_row()
     ] ++ database_rows(Keyword.get(opts, :repo))
+  end
+
+  # The app's one repo key. A part key naming another repo is valid (it wins for its part), so it is told, not refused.
+  defp repo_row do
+    repo = Application.get_env(:samen_core, :repo)
+
+    status =
+      case {repo, Samen.Repo.differing()} do
+        {nil, _} -> "not configured (`config :samen_core, :repo, MyApp.Repo`); the repo keys of the parts are used"
+        {_, []} -> "ready"
+        {_, others} -> "ready; other keys name another repo: " <> Enum.map_join(others, ", ", fn {k, r} -> "#{inspect(k)} (#{inspect(r)})" end)
+      end
+
+    %{plane: "repo", adapter: inspect(repo), status: status}
   end
 
   # Only with a repo (`--db`): the kernel schema version and the role the append-only REVOKE cannot bind.

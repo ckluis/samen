@@ -247,8 +247,6 @@ defmodule Samen.CustomObjects do
   end
 
   defp default_repo! do
-    Application.get_env(:samen_core, :tnt_record_repo) ||
-      Application.get_env(:samen_core, :vault_repo) ||
-      raise "Samen.CustomObjects: no repo configured. Set :samen_core, :tnt_record_repo or :vault_repo."
+    Samen.Repo.configured!([:tnt_record_repo, :vault_repo], "Samen.CustomObjects")
   end
 end

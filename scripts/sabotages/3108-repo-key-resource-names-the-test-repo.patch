@@ -1,0 +1,19 @@
+# SABOTAGE: A framework resource compiles for the framework's test repo in an app that did not set its key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: no source file of the framework names its test repo as the repo of a resource
+diff --git a/samen_core/lib/samen/replay/session.ex b/samen_core/lib/samen/replay/session.ex
+index b259bac7..f556164d 100644
+--- a/samen_core/lib/samen/replay/session.ex
++++ b/samen_core/lib/samen/replay/session.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Replay.Session do
+ 
+   postgres do
+     table("replay_session")
+-    repo(Samen.Repo.compiled!(:samen_replay_repo))
++    repo(Application.compile_env(:samen_core, :samen_replay_repo, SamenCore.TestRepo))
+   end
+ 
+   attributes do

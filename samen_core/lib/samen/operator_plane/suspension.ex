@@ -69,10 +69,7 @@ defmodule Samen.OperatorPlane.Suspension do
   @doc "The Ecto repo backing the suspension flag. Falls back to impersonation/reveal repo."
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :operator_suspension_repo) ||
-      Application.get_env(:samen_core, :impersonation_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      raise "Samen.OperatorPlane.Suspension needs a repo (:operator_suspension_repo)"
+    Samen.Repo.configured!([:operator_suspension_repo, :impersonation_repo, :reveal_grant_repo], "Samen.OperatorPlane.Suspension")
   end
 
   @doc """

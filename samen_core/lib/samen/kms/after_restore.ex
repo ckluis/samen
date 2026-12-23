@@ -334,7 +334,9 @@ defmodule Samen.Kms.AfterRestore do
     e -> {:error, {:raised, e.__struct__, place(__STACKTRACE__)}}
   end
 
-  defp place(stack) do
+  @doc false
+  # The nearest framework source line of a stack trace.
+  def place(stack) do
     Enum.find_value(stack, "unknown", fn {module, _fun, _arity, at} ->
       if match?("Elixir.Samen." <> _, to_string(module)) and at[:file], do: "#{at[:file]}:#{at[:line]}"
     end)
@@ -490,5 +492,4 @@ defmodule Samen.Kms.AfterRestore do
   defp list_error({:list_invalid, why}), do: "the erasure list is not usable: #{why}"
   defp list_error(:no_erasure_table), do: "this database holds no erasure reports"
   defp list_error(reason) when is_atom(reason), do: to_string(:file.format_error(reason))
-  defp list_error(reason), do: inspect(reason)
 end

@@ -390,6 +390,18 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
       refute html =~ "has not adopted"
     end
 
+    test "a resource compiled for the app's repo without its table is not adopted until its own key is set" do
+      # the prompt library: this host sets no key for it and has no table (`Samen.Repo` gives it the host's repo)
+      prompt = Samen.AI.Prompt
+      assert AshPostgres.DataLayer.Info.repo(prompt, :read) == Samen.WebTest.Repo
+      assert Adoption.probe_resource(prompt) == :table_missing
+      assert Adoption.probe_opt_in(prompt, :samen_ai_prompt_repo) == :not_adopted
+
+      Application.put_env(:samen_core, :samen_ai_prompt_repo, Samen.WebTest.Repo)
+      on_exit(fn -> Application.delete_env(:samen_core, :samen_ai_prompt_repo) end)
+      assert Adoption.probe_opt_in(prompt, :samen_ai_prompt_repo) == :table_missing
+    end
+
     test "Adoption.probe decides from facts: ready / missing table / down repo / never configured" do
       repo = Samen.WebTest.Repo
       table = AshPostgres.DataLayer.Info.table(Samen.WebTest.Operator.Invitation)
