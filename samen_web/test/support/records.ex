@@ -37,6 +37,7 @@ defmodule Samen.WebTest.Records.Item do
   pii do
     vault(:pii_secret)
     pii_attribute(:secret, :string, vault: :pii_secret)
+    reveal(:reveal_wrr)
   end
 
   changes do
@@ -50,11 +51,20 @@ defmodule Samen.WebTest.Records.Item do
 
   actions do
     defaults([:read, :destroy, create: :*, update: :*])
+
+    action :reveal_wrr, :map do
+      argument(:subject_id, :string, allow_nil?: false)
+      run({Samen.Reveal.GrantProbe, label: :secret})
+    end
   end
 
   policies do
     policy action_type([:read, :create, :update, :destroy]) do
       authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action(:reveal_wrr) do
+      authorize_if(actor_present())
     end
   end
 end
@@ -63,7 +73,7 @@ defmodule Samen.WebTest.Records.Loose do
   @moduledoc """
   A resource whose policy names the organisation on `:create` only and lets every read, update and destroy through:
   the one resource shape where the record screen's own organisation filter is the only thing between an acting
-  organisation and another organisation's rows. Same columns as `Item`, and no `PiiResolution` preparation on the resource: the screen's own resolution on the acting plane is what makes its vault field readable.
+  organisation and another organisation's rows. Same columns as `Item` plus a custom bag, and no `PiiResolution` preparation on the resource: the screen's own resolution on the acting plane is what makes its vault field readable.
   """
   use Samen.Resource,
     otp_app: :samen_web,
@@ -81,6 +91,8 @@ defmodule Samen.WebTest.Records.Loose do
 
   attributes do
     attribute(:name, :string, public?: true)
+    # the Tier-1 custom bag: the one column that can hold an organisation's own personal data in clear at rest
+    attribute(:custom, :map, public?: true, default: %{})
   end
 
   pii do

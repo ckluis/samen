@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an account's records in the operator console, masked and read-only
+
+`/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.
+
+- A protected field is `••••` unless a live reveal grant, approved by a different person, covers the record. A banner then names the record, the approver and when the window ends.
+- Every read asks the session again: the first render, a patch, a filter, a page turn. An open page asks by itself when the session or a window ends, and every ten seconds while a value is shown in clear. A read that is refused or fails leaves no row on the page.
+- Nothing can be changed from the page: it has no form and no row control, and a crafted write event is refused.
+- `samen_operator_routes/2` takes `records: [domain: MyApp.Vertical, resource: MyApp.Vertical.Record]`. Without it the route does not exist. A generated `--web` app names its `Vertical.Record`, and the account page links to the screen.
+- `Samen.Web.Operator.Impersonation.open_checked/5` is the one function behind the drill-ins' "Start session": the operator's account scope, the role, the reason, the audit event in the same transaction.
+
+No upgrade step: an existing app adds the option when it wants the screen.
+
 ### Changed: a reveal request is decided by a different person, with or without JavaScript
 
 A pending reveal request (`/settings/reveal-approvals`) is approved or denied only by an owner or admin of the request's own organisation who is not the same signed-in person as the requester (ADR-056 D4).

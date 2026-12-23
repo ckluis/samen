@@ -44,6 +44,7 @@ defmodule Samen.WebTest.OperatorSignInRouter do
 
     samen_operator_routes(Samen.WebTest.Operator,
       repo: Samen.WebTest.Repo,
+      records: [domain: Samen.WebTest.Records, resource: Samen.WebTest.Records.Item],
       labels: %{
         otp_app: @otp_app,
         operator_workspace: "Test Ops",
@@ -63,6 +64,8 @@ defmodule Samen.WebTest.OperatorSignInRouter do
       repo: Samen.WebTest.Repo,
       path: "/operator-bare",
       session_name: :samen_operator_bare,
+      # the resource whose policy lets reads through: only the screen's own organisation filter holds the boundary
+      records: [domain: Samen.WebTest.Records, resource: Samen.WebTest.Records.Loose],
       labels: %{
         otp_app: @otp_app,
         operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [@otp_app, Samen.WebTest.Operator]},

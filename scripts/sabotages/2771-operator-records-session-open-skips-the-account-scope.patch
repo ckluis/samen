@@ -1,0 +1,19 @@
+# SABOTAGE: opening a session no longer asks whether the account is in the operator's scope
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: an organisation outside the operator's scope is refused before the form, and a crafted open writes no session
+diff --git a/samen_web/lib/samen/web/operator/impersonation.ex b/samen_web/lib/samen/web/operator/impersonation.ex
+index 30b210fa..c5852485 100644
+--- a/samen_web/lib/samen/web/operator/impersonation.ex
++++ b/samen_web/lib/samen/web/operator/impersonation.ex
+@@ -308,7 +308,7 @@ defmodule Samen.Web.Operator.Impersonation do
+   @spec open_checked(String.t() | nil, atom() | nil, String.t() | nil, term(), atom() | nil) ::
+           {:ok, Samen.Impersonation.Session.t()} | {:error, term}
+   def open_checked(operator_id, role, org_id, reason, otp_app) do
+-    if is_binary(operator_id) and is_binary(org_id) and scope_denied?(otp_app, operator_id, org_id),
++    if is_binary(operator_id) and is_binary(org_id) and scope_denied?(nil, operator_id, otp_app),
+       do: {:error, :out_of_scope},
+       else: open(operator_id, role, org_id, reason)
+   end
