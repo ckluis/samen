@@ -119,8 +119,10 @@ Three kinds, one pipeline:
    `next_fire_at` (`Samen.Automation.ScheduleArm`): when the workflow has none, when its cron
    expression or trigger changed, and when it becomes active after its stored time passed. A
    new or changed expression that cannot be read is refused.
-3. **`manual`** — the builder's "Run now" against a chosen subject record (also the test-run
-   affordance). Requires workflow-edit permission; same pipeline, `trigger_kind: :manual`.
+3. **`manual`** — the builder's "Run now" (also the test-run affordance). Requires
+   workflow-edit permission; same pipeline, `trigger_kind: :manual`. It starts the workflow
+   without a record: choosing one is not built. A draft, a paused or a stopped workflow is
+   refused with the reason, and nothing is enqueued.
 
 ### 4.2 Resource-event capture — transactional, non-PII envelope
 
@@ -236,8 +238,9 @@ Three guards, all recorded as skipped runs (visible in E8, never silent):
    `:depth_exceeded`. Chains of A→B→C→D are legitimate; unbounded cascades are not.
 3. **Rate breaker (T42)** — more than 60 runs/workflow/minute (config-tunable) auto-trips the
    operator kill-switch: `disabled_by_operator_at` set with `disabled_reason: :rate_tripped`,
-   operator notification emitted, tenant sees the tripped state in the builder. Re-arming is
-   an explicit operator (or, for rate trips, tenant-owner) action — never automatic.
+   tenant sees the tripped state in the builder. Re-arming is an explicit operator action,
+   never automatic. A notification of the trip, and re-arming by the tenant's owner, are not
+   built.
 
 ### 4.8 Timers: installation, overdue work, lost jobs
 
@@ -478,8 +481,9 @@ the dispatch `WHERE` honors them from day one; T42 delivers the surfaces.
 
 ### 8.2 Tenant-plane run list
 
-Per-workflow run history in the builder (tenant plane): state, reason, timing, subject_ref.
-Bounded ids only — nothing to mask, keyset-bounded reads.
+Not built: the tenant plane has no list of a workflow's runs. The run log is written and the
+operator's health view (§8.3) reads it. The design for the list stands: state, reason, timing
+and subject_ref, bounded ids only, keyset-bounded reads.
 
 ### 8.3 Operator health view
 
@@ -557,7 +561,7 @@ Run row records that definition.
 | Surface | Plane |
 |---|---|
 | Workflow builder + manual run + tenant pause | Tenant |
-| Per-workflow run list | Tenant |
+| Per-workflow run list (not built, §8.2) | Tenant |
 | Reminder create/snooze/cancel UI + digest/calendar feeds | Tenant |
 | Escalation notifications (chain steps) | Tenant (recipients are org members) |
 | Health view + operator kill-switch | Operator (token-blind) |
@@ -606,6 +610,9 @@ Run row records that definition.
   looks pre-T162 forever.
 
 ## 12 · Follow-up tasks (done-criterion 3)
+
+The estimates of the time of the decision. What was built differs where §4.1, §4.2, §4.7 and §8.2 say so. The step form that
+follows this engine is ADR-061.
 
 | Task | Consumes | Est. files (≤10) |
 |---|---|---|

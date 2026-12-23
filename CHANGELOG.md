@@ -11,6 +11,13 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the step form of a workflow, its rules, and a dry run of the conversion
+
+- `Samen.Automation.Steps` is the form a workflow will be stored in: steps that act, decide, wait or ask a person, each with its outcomes and where they lead (ADR-061). `Samen.Automation.Steps.Validate` refuses a step nothing reaches, an outcome that leads nowhere, a loop on which nothing waits, an action its own check refuses, and a field that is not condition-eligible in any step.
+- `mix samen.automation.convert` counts the stored workflows that convert and lists by id and reason those that do not. It changes nothing.
+- The Workflow resource has the columns `steps` and `steps_from_digest`. The engine runs the list of actions as before, and no action accepts steps yet.
+- An app that mounts Automation adds one migration (`Samen.Automation.Migration.add_steps/2`): step D52 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: workflow timers run in every app, what is overdue waits for a person, and the editor saves every action
 
 - `Samen.Jobs.install_defaults/1` puts the scans of an app's mounted resources in its crontab: workflow schedules, reminders, escalations, outreach sequences and the agent watchdogs. A scan the app schedules itself keeps its entry and is not added twice (`Samen.Jobs.Triggers`).

@@ -1,0 +1,18 @@
+# SABOTAGE: a run can go round for ever, because a loop on which nothing waits is saved
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: a loop on which nothing waits is refused
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 96ae6578..12b74bea 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -196,7 +196,6 @@ defmodule Samen.Automation.Steps.Validate do
+         |> each(fn %{"key" => key} ->
+           cond do
+             key not in reached -> :unreachable
+-            key in reach(idle, Map.get(idle, key, []), MapSet.new()) -> :loop_without_wait
+             true -> nil
+           end
+         end)

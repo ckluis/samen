@@ -1,0 +1,18 @@
+# SABOTAGE: a page or an API stores steps that nothing runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: no action accepts steps while the engine runs the list of actions
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index e719ca46..b4e67455 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -176,6 +176,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+               :next_fire_at,
+               :conditions,
+               :actions,
++              :steps,
+               :owner_id
+             ])
+           end

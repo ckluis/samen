@@ -1,0 +1,19 @@
+# SABOTAGE: two steps share a key, so an outcome leads to either
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: every step has a key of its own and a known kind
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 96ae6578..dbf106db 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -182,7 +182,7 @@ defmodule Samen.Automation.Steps.Validate do
+     leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), do: outcome["to"])})
+ 
+     cond do
+-      Enum.uniq(keys) != keys ->
++      Enum.uniq(keys) != keys and is_nil(keys) ->
+         steps |> each(&if(Enum.count(keys, fn key -> key == &1["key"] end) > 1, do: :duplicate_key)) |> result()
+ 
+       Enum.any?(leads, fn {_key, to} -> to -- keys != [] end) ->

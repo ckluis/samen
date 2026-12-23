@@ -1,0 +1,227 @@
+defmodule Samen.Automation.Steps.Validate do
+  @moduledoc """
+  Says whether a list of steps is a definition the engine can follow to an end (ADR-061 §3). Pure, and the one place these
+  rules are kept.
+
+  `check/2` is what a save asks for. It refuses:
+
+    * a step without a valid key of its own, of an unknown kind, or with a configuration its kind does not have;
+    * outcomes other than the ones the kind has, and an outcome that leads to a step that does not exist;
+    * a step no path reaches, and a loop on which nothing waits: such a run would never end;
+    * more than 25 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
+    * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
+    * a condition, a wait or an interpolation on a field that is not condition-eligible
+      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands.
+
+  `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
+  today is kept and reported there, not refused.
+
+  A problem names the step by its position and says what is wrong; it repeats no configured value.
+  """
+  use Ash.Resource.Validation
+
+  alias Samen.Automation.{Condition, NonPiiPredicates, SavedCheck, Steps}
+
+  @max_steps 25
+  @max_actions 10
+  @max_choices 6
+  @max_minutes 365 * 24 * 60
+
+  @key ~r/\A[a-z][a-z0-9_]{0,39}\z/
+
+  @fixed_outcomes %{"actions" => ["failed", "ok"], "condition" => ["false", "true"]}
+  @events ["created", "updated", "destroyed"]
+  @roles ["member", "admin", "owner"]
+
+  @type problem :: %{step: pos_integer() | nil, reason: atom()}
+
+  @impl true
+  def validate(changeset, _opts, _context) do
+    steps = Ash.Changeset.get_attribute(changeset, :steps)
+
+    if is_nil(steps) or not Ash.Changeset.changing_attribute?(changeset, :steps) do
+      :ok
+    else
+      case check(steps, Ash.Changeset.get_attribute(changeset, :resource_key)) do
+        :ok -> :ok
+        {:error, [problem | _]} -> {:error, field: :steps, message: message(problem)}
+      end
+    end
+  end
+
+  @doc "A problem as a sentence."
+  @spec message(problem()) :: String.t()
+  def message(%{step: nil, reason: reason}), do: "the steps are refused: #{reason}"
+  def message(%{step: step, reason: reason}), do: "step #{step} is refused: #{reason}"
+
+  @doc "Every rule. `resource_key` is the resource the workflow's fields belong to."
+  @spec check(term(), String.t() | nil) :: :ok | {:error, [problem(), ...]}
+  def check(steps, resource_key) do
+    with :ok <- shape(steps), do: steps |> contents(resource_key) |> result()
+  end
+
+  @doc "The rules on the steps themselves: keys, kinds, outcomes, paths and limits."
+  @spec shape(term()) :: :ok | {:error, [problem(), ...]}
+  def shape(steps) when is_list(steps) do
+    cond do
+      steps == [] -> refuse(:no_steps)
+      length(steps) > @max_steps -> refuse(:too_many_steps)
+      true -> with :ok <- steps |> each(&step_problem/1) |> result(), do: paths(steps)
+    end
+  end
+
+  def shape(_not_a_list), do: refuse(:invalid_steps)
+
+  defp refuse(reason), do: {:error, [%{step: nil, reason: reason}]}
+
+  defp result([]), do: :ok
+  defp result(problems), do: {:error, problems}
+
+  # One problem for each step that has one.
+  defp each(steps, judge) do
+    for {step, position} <- Enum.with_index(steps, 1), reason = judge.(step), do: %{step: position, reason: reason}
+  end
+
+  # ── one step ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  defp step_problem(%{"key" => key, "kind" => kind, "config" => %{} = config, "outcomes" => outcomes} = step) when is_list(outcomes) do
+    cond do
+      not (is_binary(key) and key =~ @key) or key in Steps.ends() -> :invalid_key
+      kind not in Steps.kinds() -> :unknown_kind
+      Map.keys(step) -- ["key", "kind", "title", "config", "outcomes"] != [] -> :unknown_field
+      not text?(step["title"], 200) -> :invalid_title
+      reason = config_problem(kind, config) -> reason
+      true -> outcomes_problem(kind, config, outcomes)
+    end
+  end
+
+  defp step_problem(_not_a_step), do: :invalid_step
+
+  defp text?(nil, _max), do: true
+  defp text?(text, max), do: is_binary(text) and String.valid?(text) and String.length(text) <= max
+
+  defp config_problem("actions", %{"actions" => actions} = config) when is_list(actions) and map_size(config) == 1 do
+    cond do
+      length(actions) > @max_actions -> :too_many_actions
+      not Enum.all?(actions, &is_map/1) -> :invalid_actions
+      true -> nil
+    end
+  end
+
+  defp config_problem("condition", %{"conditions" => [_ | _] = conditions} = config) when map_size(config) == 1,
+    do: if(not Condition.valid?(conditions), do: :invalid_conditions)
+
+  defp config_problem("wait", %{"mode" => "for", "minutes" => minutes} = config) when map_size(config) == 2, do: minutes_problem(minutes)
+
+  defp config_problem("wait", %{"mode" => "until", "attribute" => attribute} = config) when map_size(config) == 2,
+    do: if(not is_binary(attribute) or attribute == "", do: :invalid_config)
+
+  defp config_problem("wait", %{"mode" => "event", "event" => event, "timeout_minutes" => minutes} = config)
+       when map_size(config) == 3 and event in @events,
+       do: minutes_problem(minutes)
+
+  defp config_problem("person", config) do
+    {who, timeout} = Map.split(config, ["role", "user_id"])
+
+    cond do
+      not one_person?(who) -> :invalid_person
+      timeout == %{} -> nil
+      Map.keys(timeout) == ["timeout_minutes"] -> minutes_problem(timeout["timeout_minutes"])
+      true -> :invalid_config
+    end
+  end
+
+  defp config_problem(_kind, _config), do: :invalid_config
+
+  defp one_person?(%{"role" => role} = who) when map_size(who) == 1, do: role in @roles
+  defp one_person?(%{"user_id" => id} = who) when map_size(who) == 1, do: is_binary(id) and match?({:ok, _}, Ecto.UUID.cast(id))
+  defp one_person?(_neither_or_both), do: false
+
+  defp minutes_problem(minutes) when is_integer(minutes) and minutes > @max_minutes, do: :wait_too_long
+  defp minutes_problem(minutes) when is_integer(minutes) and minutes > 0, do: nil
+  defp minutes_problem(_minutes), do: :invalid_minutes
+
+  # ── its outcomes ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  defp outcomes_problem(kind, config, outcomes) do
+    keys = Enum.map(outcomes, &outcome_key/1)
+
+    cond do
+      nil in keys -> :invalid_outcome
+      Enum.uniq(keys) != keys -> :duplicate_outcome
+      true -> keys_problem(kind, config, Enum.sort(keys))
+    end
+  end
+
+  defp outcome_key(%{"key" => key, "to" => to} = outcome) when is_binary(key) and is_binary(to) do
+    if key =~ @key and text?(outcome["label"], 80) and Map.keys(outcome) -- ["key", "label", "to"] == [], do: key
+  end
+
+  defp outcome_key(_not_an_outcome), do: nil
+
+  defp keys_problem("wait", %{"mode" => "event"}, keys), do: if(keys != ["done", "timeout"], do: :wrong_outcomes)
+  defp keys_problem("wait", _config, keys), do: if(keys != ["done"], do: :wrong_outcomes)
+
+  defp keys_problem("person", config, keys) do
+    choices = keys -- ["timeout"]
+
+    cond do
+      choices == [] -> :no_choice
+      length(choices) > @max_choices -> :too_many_choices
+      "timeout" in keys != is_map_key(config, "timeout_minutes") -> :wrong_outcomes
+      true -> nil
+    end
+  end
+
+  defp keys_problem(kind, _config, keys), do: if(keys != @fixed_outcomes[kind], do: :wrong_outcomes)
+
+  # ── the paths between steps ─────────────────────────────────────────────────────────────────────────────────────
+
+  defp paths(steps) do
+    keys = Enum.map(steps, & &1["key"])
+    leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), do: outcome["to"])})
+
+    cond do
+      Enum.uniq(keys) != keys ->
+        steps |> each(&if(Enum.count(keys, fn key -> key == &1["key"] end) > 1, do: :duplicate_key)) |> result()
+
+      Enum.any?(leads, fn {_key, to} -> to -- keys != [] end) ->
+        steps |> each(&if(leads[&1["key"]] -- keys != [], do: :unknown_target)) |> result()
+
+      true ->
+        reached = reach(leads, [hd(keys)], MapSet.new())
+        idle = Map.drop(leads, for(step <- steps, step["kind"] in ["wait", "person"], do: step["key"]))
+
+        steps
+        |> each(fn %{"key" => key} ->
+          cond do
+            key not in reached -> :unreachable
+            key in reach(idle, Map.get(idle, key, []), MapSet.new()) -> :loop_without_wait
+            true -> nil
+          end
+        end)
+        |> result()
+    end
+  end
+
+  # Every step reachable from `keys` over `leads`. A step missing from `leads` stops the walk and is not reached.
+  defp reach(_leads, [], seen), do: seen
+
+  defp reach(leads, [key | rest], seen) do
+    if key in seen or not is_map_key(leads, key),
+      do: reach(leads, rest, seen),
+      else: reach(leads, leads[key] ++ rest, MapSet.put(seen, key))
+  end
+
+  # ── what the steps do ───────────────────────────────────────────────────────────────────────────────────────────
+
+  defp contents(steps, resource_key) do
+    each(steps, fn step ->
+      cond do
+        step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
+        NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+        true -> nil
+      end
+    end)
+  end
+end

@@ -6204,6 +6204,22 @@
           "type": "Atom"
         },
         {
+          "column_name": "dwf_steps",
+          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions.",
+          "label": "Steps",
+          "logical_name": "steps",
+          "pii": false,
+          "type": "{:array, Ash.Type.Map}"
+        },
+        {
+          "column_name": "dwf_steps_from_digest",
+          "description": "The digest of the actions, conditions and resource the steps were converted from.",
+          "label": "Steps from digest",
+          "logical_name": "steps_from_digest",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "allowed_values": [
             "resource_event",
             "schedule",

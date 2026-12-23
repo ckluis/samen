@@ -54,6 +54,7 @@ steps, in order:
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
+- **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2230,6 +2231,36 @@ Find it: `rg -n 'install_defaults|Oban.Plugins.(Cron|Lifeline)|schedule_cron|nex
 **Check.** A reminder made for one minute from now arrives. `mix samen.jobs.overdue` prints one line for each scan, with the numbers you
 expect.
 
+### D52. Workflows get columns for steps
+
+**Operator part.** The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). The new release reads the two columns, so a
+page with workflows fails until they are there. Workflows run as before.
+
+1. Add one migration, with your own repo and Workflow names. It derives the table and column names from the resource:
+
+       defmodule MyApp.Repo.Migrations.AutomationWorkflowSteps do
+         use Samen.Migration
+
+         def up, do: Samen.Automation.Migration.add_steps(__MODULE__, MyApp.Automation.Workflow)
+         def down, do: Samen.Automation.Migration.remove_steps(MyApp.Automation.Workflow)
+       end
+
+2. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
+   names `steps_from_digest` while the old dictionary is in place: it is a new text column. It holds a digest, never a person's data.
+3. The person, once, on the running deployment or a copy of its database:
+
+       mix samen.automation.convert
+
+   It counts the workflows that will convert to steps in a later release, and lists by id those that will not (more than 10 actions) and
+   the actions of a kind the app does not register. It changes nothing. Their authors shorten or split the listed ones. On a release
+   without Mix, call `Samen.Automation.Convert.dry_run()` in the running app.
+
+Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/migrations`
+
+**Check.** `mix samen.automation.convert` ends without an error, and the workflow page lists the workflows.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2510,6 +2541,8 @@ D40 (the erasures after a restore) comes from the build, not from the upgrade te
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
 D51 (timers and overdue work) comes from the build, not from the upgrade test: `samen_core/test/jobs_triggers_test.exs`, `samen_core/test/jobs_overdue_test.exs` and `samen_core/test/automation/timers_test.exs`, the builder tests in `samen_web`, and `driftwood/test/automation_wiring_test.exs`. The `eval` line of step 3 was not run on a packaged release, and no upgraded app was started with overdue rows.
+
+D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

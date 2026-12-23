@@ -67,8 +67,9 @@ defmodule Samen.Automation.SavedCheck do
     end
   end
 
-  # `{position (from 1), action, reason}` of every action that would be refused.
-  defp refused(actions, resource_key) do
+  @doc "`{position (from 1), action, reason}` of every action that a save would refuse."
+  @spec refused([map()] | nil, String.t() | nil) :: [{pos_integer(), map(), atom()}]
+  def refused(actions, resource_key) do
     actions
     |> List.wrap()
     |> Enum.with_index(1)

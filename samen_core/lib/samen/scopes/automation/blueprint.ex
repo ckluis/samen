@@ -105,6 +105,17 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:conditions, {:array, :map}, public?: true, default: [])
           attribute(:actions, {:array, :map}, public?: true, default: [])
 
+          # The step form (ADR-061). No action accepts it until the engine runs steps (ADR-061 §5).
+          attribute(:steps, {:array, :map},
+            public?: true,
+            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions."
+          )
+
+          attribute(:steps_from_digest, :string,
+            public?: true,
+            description: "The digest of the actions, conditions and resource the steps were converted from."
+          )
+
           # The execution principal (§4.5) — a bounded id, not a subject reference.
           attribute(:owner_id, :uuid, public?: true)
 
@@ -132,6 +143,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
           # ADR-039 §5.1: an action is judged by its own `validate/2` when it is saved.
           validate({Samen.Automation.SavedCheck, []}, on: [:create, :update])
+
+          # ADR-061 §3: steps are a definition a run can follow to an end.
+          validate({Samen.Automation.Steps.Validate, []}, on: [:create, :update])
 
           # ADR-039 §4.5: nobody saves a workflow that acts with more rights than they hold. The two actions a person
           # writes with; the scheduler's and the operator's own actions take no actor.

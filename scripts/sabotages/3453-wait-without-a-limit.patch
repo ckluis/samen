@@ -1,0 +1,19 @@
+# SABOTAGE: a wait of any length is saved
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: the limits: 25 steps, 10 actions in a step, 6 choices, 365 days
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 96ae6578..369c5e50 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -137,7 +137,7 @@ defmodule Samen.Automation.Steps.Validate do
+   defp one_person?(%{"user_id" => id} = who) when map_size(who) == 1, do: is_binary(id) and match?({:ok, _}, Ecto.UUID.cast(id))
+   defp one_person?(_neither_or_both), do: false
+ 
+-  defp minutes_problem(minutes) when is_integer(minutes) and minutes > @max_minutes, do: :wait_too_long
++  defp minutes_problem(minutes) when is_integer(minutes) and minutes < 0, do: :wait_too_long
+   defp minutes_problem(minutes) when is_integer(minutes) and minutes > 0, do: nil
+   defp minutes_problem(_minutes), do: :invalid_minutes
+ 

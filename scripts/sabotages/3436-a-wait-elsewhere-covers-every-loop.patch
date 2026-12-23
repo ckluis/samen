@@ -1,0 +1,19 @@
+# SABOTAGE: one wait anywhere in the workflow makes every loop acceptable
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: a loop on which nothing waits is refused
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 96ae6578..860a1594 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -190,7 +190,7 @@ defmodule Samen.Automation.Steps.Validate do
+ 
+       true ->
+         reached = reach(leads, [hd(keys)], MapSet.new())
+-        idle = Map.drop(leads, for(step <- steps, step["kind"] in ["wait", "person"], do: step["key"]))
++        idle = if Enum.any?(steps, &(&1["kind"] in ["wait", "person"])), do: %{}, else: leads
+ 
+         steps
+         |> each(fn %{"key" => key} ->

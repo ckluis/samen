@@ -1,0 +1,19 @@
+# SABOTAGE: a converted workflow ends as succeeded when an action fails
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: is one step with the same actions, that ends the run as today
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 3e64ae42..dc7ab77d 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Automation.Steps do
+       "config" => %{"actions" => actions},
+       "outcomes" => [
+         %{"key" => "ok", "label" => nil, "to" => "end"},
+-        %{"key" => "failed", "label" => nil, "to" => "end_failed"}
++        %{"key" => "failed", "label" => nil, "to" => "end"}
+       ]
+     }
+   end
