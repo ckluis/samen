@@ -1,0 +1,19 @@
+# SABOTAGE: a failed operator lookup reads as not recorded
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: when the operators cannot be looked up the ledger is still listed and says so
+diff --git a/samen_web/lib/samen/web/settings/reveal_trail.ex b/samen_web/lib/samen/web/settings/reveal_trail.ex
+index 9baa4752..40a6c508 100644
+--- a/samen_web/lib/samen/web/settings/reveal_trail.ex
++++ b/samen_web/lib/samen/web/settings/reveal_trail.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Web.Settings.RevealTrail do
+   # Who asked is in the request's own event. For the others it is looked up; a failed lookup is said, never left blank.
+   defp operator("Reveal requested", event, _operators), do: event.actor_id
+   defp operator(_label, event, {:ok, operators}), do: Map.get(operators, event.correlation_id, "not recorded")
+-  defp operator(_label, _event, {:error, _}), do: "temporarily unavailable"
++  defp operator(_label, _event, {:error, _}), do: "not recorded"
+ 
+   # The stored `detail` ("event=requested <reason>") as a label and a sentence.
+   defp describe(%{detail: detail, occurred_at: at}) do

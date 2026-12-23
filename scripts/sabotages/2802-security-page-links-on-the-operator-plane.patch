@@ -1,0 +1,19 @@
+# SABOTAGE: a settings page on the operator plane links the tenant's record screen
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: a page whose router mounts no record screen, and one on the operator plane, show the id with no link
+diff --git a/samen_web/lib/samen/web/settings/reveal_trail.ex b/samen_web/lib/samen/web/settings/reveal_trail.ex
+index 9baa4752..823cedb1 100644
+--- a/samen_web/lib/samen/web/settings/reveal_trail.ex
++++ b/samen_web/lib/samen/web/settings/reveal_trail.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Web.Settings.RevealTrail do
+   record screen is a tenant page, so a settings page on the operator plane links nothing.
+   """
+   @spec links(Mount.t(), Samen.Scope.t() | nil, String.t(), [String.t()]) :: %{String.t() => String.t()}
+-  def links(%Mount{plane: %{kind: :tenant}} = mount, %Samen.Scope{} = scope, org_id, ids) do
++  def links(%Mount{} = mount, %Samen.Scope{} = scope, org_id, ids) do
+     mount
+     |> Mount.label(Samen.UI.Nav.router_label(), nil)
+     |> Samen.UI.Routes.for()

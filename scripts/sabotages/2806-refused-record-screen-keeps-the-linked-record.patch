@@ -1,0 +1,19 @@
+# SABOTAGE: the record a link named stays on a page whose actor was refused
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: an open page follows the record: archived from the list it reads as archived, and a lost actor leaves nothing
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index b2098a09..26e030c4 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Web.Records.IndexLive do
+   defp load_refused(socket, org_id) do
+     socket
+     |> Samen.Web.ListLive.refuse()
+-    |> assign(no_org: false, org_id: org_id, focus: nil)
++    |> assign(no_org: false, org_id: org_id)
+     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+     |> assign_resource()
+   end
