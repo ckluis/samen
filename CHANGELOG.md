@@ -19,6 +19,33 @@ All notable changes to Samen are recorded here. The format follows
 
 Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: a reveal request is decided by a different person, with or without JavaScript
+
+A pending reveal request (`/settings/reveal-approvals`) is approved or denied only by an owner or admin of the request's own organisation who is not the same signed-in person as the requester (ADR-056 D4).
+
+- `Samen.Web.Settings.RevealDecision.decide/5` is the one decision of the framework web layer. It resolves the plane, the role, the organisation's queue and the person again when the decision is made. A test reads every source file of `samen_web` and fails when another module calls the engine's reveal decision.
+- A party is the signed-in person: the session's principal (the credential on the identity spine, or the host's own user id where the host brings its sign-in). `granted_by` on the grant, `decided_by` on the approval and the actor of the `granted` and `denied` audit events are that principal, so the engine's distinct-party check and the database constraints compare persons. A report of your own that joins one of these columns to a person accepts a credential id (`User.credential_id`) as well as a user id.
+- Approve and Deny are real forms: `POST <settings>/reveal-approvals/:request_id/approve` and `.../deny` (`Samen.Web.Settings.RevealApprovalsController`, mounted by `samen_settings_routes/3`, CSRF from the host's `:browser` pipeline). With script the same submit is the page's event. The answer is a redirect with a fixed status code the page words, never a value.
+- `Samen.Web.AI.AgentReads.decide/3` decides agent write proposals only; an approval of another kind answers `{:error, :not_an_agent_proposal}`.
+
+No upgrade step: the routes come with the macro.
+
+### Changed: a module on the operator plane carries its own gate
+
+On an armed host, a framework module mounted with `plane: :operator` asks for the operator role of the signed-in person and
+for that operator's open impersonation session for the organisation it shows, whatever the router around it lists.
+
+- `Samen.Web.TenantAuthz` runs `Samen.Web.Operator.Authz`'s `:require_operator` on such a mount; one with no
+  `:operator_authority` label admits nobody.
+- `Samen.Web.TenantActor.scope/3` answers there with the session's own actor (the operator's id and the session marker, so a
+  read carries both), `:denied` without a session, and an error when the lookup failed. CSV, ICS and file routes ask the same.
+- `Samen.Web.CurrentOrg.resolve/3` and `reresolve/2` give an organisation only while the session is open. A mount that names
+  `target_org_id` shows that organisation and no other.
+- The notification and AI pages are read-only there, and an open page is left at its next event or message once the session ends.
+- The disarmed development posture is unchanged.
+
+Upgrading an app: step D21 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: an account row stands for a tenant by id
 
 - `Samen.Identity.AccountRef.of/1` is the one rule for which tenant an account in the operator console stands for: an organisation filed under none is its own tenant (its id); a filed one whose slug is a UUID stands for that tenant (the back-reference the operator's book writes); any other filed one is its own tenant. The console's billing, admin contact, ticket and activity joins, its act-as and impersonation links and the workspace directories (`Samen.Web.Operator.Reads.account_names/2`, driftwood's and pawchart's `Directory.orgs/0`) use it. A slug that is not a UUID is a display name.

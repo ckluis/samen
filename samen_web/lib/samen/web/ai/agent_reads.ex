@@ -219,6 +219,9 @@ defmodule Samen.Web.AI.AgentReads do
   decision-transaction contract are all the engine's, unchanged.
 
   `actor_id` is the AUTHENTICATED principal from the trusted scope — never a form field.
+
+  An approval of any other kind is refused (`{:error, :not_an_agent_proposal}`) before the engine is asked to decide it:
+  a reveal request is decided by `Samen.Web.Settings.RevealDecision` alone (ADR-056 D4).
   """
   @spec decide(:approve | :reject, String.t(), String.t()) :: {:ok, term()} | {:error, term()}
   def decide(:approve, approval_id, actor_id) when is_binary(approval_id) and is_binary(actor_id) do
@@ -226,23 +229,27 @@ defmodule Samen.Web.AI.AgentReads do
     # and cause and becomes `{:error, :unavailable}` (the screen: "could not be completed —
     # nothing was executed"), never an exception term.
     Guard.write(:ai_agent_decide, nil, fn ->
-      case Samen.Approvals.approve(approval_id, actor_id) do
-        {:ok, decided, meta} -> {:ok, {decided, meta}}
-        {:error, reason} -> {:error, reason}
+      with :ok <- agent_proposal(approval_id),
+           {:ok, decided, meta} <- Samen.Approvals.approve(approval_id, actor_id) do
+        {:ok, {decided, meta}}
       end
     end)
   end
 
   def decide(:reject, approval_id, actor_id) when is_binary(approval_id) and is_binary(actor_id) do
     Guard.write(:ai_agent_decide, nil, fn ->
-      case Samen.Approvals.reject(approval_id, actor_id) do
-        {:ok, decided} -> {:ok, decided}
-        {:error, reason} -> {:error, reason}
-      end
+      with :ok <- agent_proposal(approval_id), do: Samen.Approvals.reject(approval_id, actor_id)
     end)
   end
 
   def decide(_action, _approval_id, _actor_id), do: {:error, :not_authorized}
+
+  defp agent_proposal(approval_id) do
+    case Samen.Approvals.get(approval_id) do
+      {:ok, %{kind: kind}} -> if kind == WriteProposal.kind(), do: :ok, else: {:error, :not_an_agent_proposal}
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
   @doc "Durably request cancellation of a run, through the kernel's own org-scoped `cancel/2`."
   @spec cancel(Mount.t(), String.t() | nil, String.t()) :: {:ok, term()} | {:error, term()}

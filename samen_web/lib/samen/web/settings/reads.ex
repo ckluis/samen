@@ -86,12 +86,12 @@ defmodule Samen.Web.Settings.Reads do
   @type actor_result :: {:ok, %{id: String.t(), role: atom()}} | :none | :denied | {:error, :unavailable}
 
   @typedoc "The principal a session carries, independent of any org (a credential is org-less; its user is per org)."
-  @type principal_ref :: {:credential, String.t()} | {:user, String.t()} | {:dev, String.t()} | :none | {:error, :unavailable}
+  @type principal_ref :: {:credential, String.t()} | {:user, String.t()} | {:dev, String.t()} | {:operator, String.t()} | :none | {:error, :unavailable}
 
   @doc """
   The session's PRINCIPAL, org-less: `{:credential, id}` (the spine session token resolved to a live session),
   `{:user, id}` (the legacy BYO `samen_current_user` key), `{:dev, id}` (the DISARMED-ONLY `:current_user_id`
-  label / `?user=` legs), `:none`, or `{:error, :unavailable}` when the session lookup failed.
+  label / `?user=` legs), `:none` (`{:operator, id}` is built only by the operator-plane gate, `Samen.Web.TenantAuthz`), or `{:error, :unavailable}` when the session lookup failed.
   """
   @spec principal_ref(Mount.t() | nil, map(), map()) :: principal_ref()
   def principal_ref(%Mount{plane: %{kind: :operator}}, _params, _session), do: :none
@@ -120,6 +120,23 @@ defmodule Samen.Web.Settings.Reads do
       {:legacy, user_id} -> {:user, user_id}
       _ -> {:credential, credential_id}
     end
+  end
+
+  @typedoc """
+  WHO a session acts as when an action needs a second person (`Samen.Web.Settings.RevealDecision`): `ref` is the session's
+  principal and `session_ids` every sign-in id the session carries (the framework session's credential, the host's own
+  `samen_current_user` key). One session is one person, whichever of its ids another surface acted with.
+  """
+  @type party :: %{ref: principal_ref(), session_ids: [String.t()]}
+
+  @doc """
+  The party `session` acts as: `principal_ref/3` (one principal per person, never a per-organisation user id) and the
+  sign-in ids the session carries. The one place the "who decides" of a two-person action is derived.
+  """
+  @spec party(Mount.t() | nil, map(), map()) :: party()
+  def party(mount, params, session) do
+    ids = [Samen.Web.CurrentOrg.spine_principal_id(mount, session), present(session_user(session))]
+    %{ref: principal_ref(mount, params, session), session_ids: ids |> Enum.reject(&is_nil/1) |> Enum.uniq()}
   end
 
   defp dev_ref(mount, params) do

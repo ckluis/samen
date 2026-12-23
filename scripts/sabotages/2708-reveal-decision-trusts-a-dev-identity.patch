@@ -1,0 +1,19 @@
+# SABOTAGE: the decision accepts the development identity on an armed host
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: decides nothing on an armed host
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..266be6d2 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+ 
+   # The dev legs (`?user=`, the host-wired label) name nobody on an armed host, whatever produced the reference.
+   defp admin(mount, org_id, {:dev, _id} = ref) do
+-    if CurrentOrg.tenant_gate_armed?(mount), do: {:error, :admin_required}, else: admin_role(mount, org_id, ref)
++    if is_nil(mount), do: {:error, :admin_required}, else: admin_role(mount, org_id, ref)
+   end
+ 
+   defp admin(mount, org_id, ref), do: admin_role(mount, org_id, ref)

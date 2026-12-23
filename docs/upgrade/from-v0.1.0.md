@@ -1731,6 +1731,23 @@ the product refuses the write and, for a vault write, names the record so the di
 fail as described and the log names the cause.
 (CHANGELOG: "Changed: a missing vault subject key or the blind-index key is refused, never replaced")
 
+### D21. A module mounted on the operator plane asks for the operator role and an open session
+
+**When this applies.** Your router calls a framework route macro with `plane: :operator` (search it for that text). The
+operator console (`samen_operator_routes`) is not such a mount and needs nothing here.
+
+On an armed host (`auth_required?`) every page such a macro mounts now runs `Samen.Web.Operator.Authz` itself, and shows an
+organisation only while the signed-in operator holds an open impersonation session for it; exports answer 403 without one. The
+pages are read-only.
+
+1. Put `operator_authority: {Module, :function, args}` in the `labels:` of each such mount, the same value your console's mount
+   carries. A mount without it redirects everybody to the sign-in page.
+2. Remove nothing: an `on_mount` of your own that lists `Samen.Web.Operator.Authz` is attached once.
+3. If the mount sets `target_org_id:`, that organisation is the only one it shows, whatever `?org=` says.
+
+**Check.** Signed in as an operator with an open session for an organisation, the page lists its records with `••••` in the
+personal fields; after the session is closed the same address lists none.
+
 ### D22. The organisation switch names the identity mount, and contacts get the lowest role
 
 1. In your router, change `samen_session_routes()` to

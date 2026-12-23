@@ -50,18 +50,17 @@ defmodule Samen.Web.TenantAuthz do
       keeps the sanctioned ADR-031 `?org=` convenience identity: the hook `:cont`s with
       `:samen_authorized_orgs` set to `:unconstrained` and `reresolve/2` behaves byte-for-byte as
       the old idiom did. This gate makes ARMED hosts strictly stricter; it makes nothing looser.
-    * **The OPERATOR plane is untouched.** An operator-plane mount (`plane: :operator` — the
-      masked impersonation drill-ins) is authorized by T146 (`Samen.Web.Operator.Authz`) and T150
-      (`Samen.Web.Operator.Impersonation.gate/3`), which re-derive from the session principal and
-      re-check scope on every write. The hook `:cont`s those unchanged (`:unconstrained`) rather
-      than layering a second, disagreeing org answer over them.
+    * **The OPERATOR plane keeps its own authority.** On an armed host an operator-plane mount (`plane: :operator`, the
+      masked drill-ins) runs `Samen.Web.Operator.Authz`'s `:require_operator` from this hook, so no router can mount one
+      without the operator role, and its organisation is one the operator holds an open, audited impersonation session
+      for (`Samen.Web.Operator.Impersonation.gate/3`). No tenant membership is asked or granted there.
     * **The masking model is untouched.** This module reads and writes no vault field, produces
       no actor, and never touches `actor.plane` — `Samen.Api.PiiResolution` remains the single
       clear-vs-`••••` decision (ADR-010 §5).
   """
   use Phoenix.Component
 
-  alias Samen.Web.{CurrentOrg, Mount}
+  alias Samen.Web.{CurrentOrg, Mount, Operator, TenantActor}
   alias Samen.Web.Replay.Recorder
 
   @default_login_path "/login"
@@ -83,8 +82,11 @@ defmodule Samen.Web.TenantAuthz do
     params = if is_map(params), do: params, else: %{}
 
     cond do
-      # The operator plane authorizes through T146/T150, which re-derive from the session
-      # principal and re-check scope per write. Leave that path byte-for-byte unchanged.
+      # ARMED operator plane: the operator role is asked HERE, whatever the host's router lists, and the page's
+      # organisation is one the operator holds an open impersonation session for (`operator_leg/4`).
+      operator_plane?(mount) and CurrentOrg.tenant_gate_armed?(mount) ->
+        operator_leg(mount, params, session, socket)
+
       operator_plane?(mount) ->
         {:cont, unconstrained(socket, mount, session)}
 
@@ -131,10 +133,30 @@ defmodule Samen.Web.TenantAuthz do
   # principal ⇒ still nil ⇒ those surfaces still fail closed.
   defp unconstrained(socket, mount, session) do
     socket
-    |> assign(:samen_authorized_orgs, :unconstrained)
+    |> assign_new(:samen_authorized_orgs, fn -> :unconstrained end)
     |> assign_new(:samen_tenant_org_id, fn -> nil end)
     |> assign_new(:samen_tenant_principal, fn -> CurrentOrg.principal_id(mount, session) end)
     |> assign_new(:samen_principal_ref, fn -> Samen.Web.Settings.Reads.principal_ref(mount, %{}, session) end)
+  end
+
+  # `Operator.Authz`'s own hook: the role of the signed-in principal, the redirect for everyone else, and the rechecks of an
+  # open page (attached once, so a host that lists the hook too gets one set). A module page on the operator plane then pins
+  # `{:operator, id}` for `CurrentOrg.reresolve/2` and `TenantActor.scope/3`, which ask the impersonation session.
+  defp operator_leg(mount, params, session, socket) do
+    with {:cont, socket} <- Operator.Authz.on_mount(:require_operator, params, session, socket) do
+      if CurrentOrg.armed_operator_plane?(mount) do
+        ref = {:operator, Operator.Authz.principal_id(mount, session)}
+        socket = assign(socket, samen_authorized_orgs: ref, samen_principal_ref: ref)
+
+        {:cont,
+         socket
+         |> unconstrained(mount, session)
+         |> TenantActor.attach_once(:samen_operator_page_event, :handle_event, &TenantActor.operator_page_event/3)
+         |> TenantActor.attach_once(:samen_operator_page_info, :handle_info, &TenantActor.operator_page_message/2)}
+      else
+        {:cont, unconstrained(socket, mount, session)}
+      end
+    end
   end
 
   defp operator_plane?(%Mount{plane: %{kind: :operator}}), do: true
