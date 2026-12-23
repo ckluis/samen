@@ -249,6 +249,27 @@ On the packaged release the bind is:
 
 `kms.bind` without arguments is the dry run: it attests the key of every live subject and, when all are present, prints the exact line with the number of live subjects (copy the line it prints: the numbers above are examples); it exits 1 and binds nothing either way. The line binds only when the key store is healthy, the key of EVERY live subject is present, one live value decrypts under the store and the live subjects at the lock are the ones that were attested (otherwise it exits 1, changes nothing and says what to do; with keys missing it names the order above). The keys are checked before the command takes its lock, the live subjects are read again under it, and the row and its audit event (`key_store_bound`) are written together. `--count 0` is refused while any subject is live. With no live subject the key store must also hold `sys:bidx` when a blind-index value exists. The `kms` writers also refuse while the database is bound to another store.
 
+## After every database restore: apply the erasures made since the backup
+
+A backup knows nothing of the erasures made after it was taken. Two things follow for a person who was erased since then:
+
+- **Stays unreadable by itself:** every vaulted field. The key was destroyed in the key directory, which is not in the database. This holds while the key directory is not put back from an older copy as well. If it is, the keys are back too, and the command below destroys them again for everyone the earlier database or a list names.
+- **Is back until you run the command:** what an erasure clears in the database: columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file records (the stored files themselves are gone), counts derived from the person, and the record that they were erased.
+
+So after EVERY restore (a dump, a point-in-time restore, a branch, a promoted replica), with the app stopped or not yet reachable, run:
+
+    export SAMEN_ERASURES_DATABASE_URL='<address of the database that was in use before the restore>'
+    bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--from-database"])'
+
+It prints whose erasures the restored database lacks (ids only) and the exact line that applies them, with `--count` and `--set`; run that line, then let people in. The earlier database is only read. It is needed because the key directory does not know of an erased person who had no vaulted data. When it cannot be read any more, use a list you kept elsewhere, or say that there is none (the reason goes into the audit log, and people with no vaulted data are then not found):
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--from-list", "/path/erasures.tsv"])'
+    bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--no-other-source", "--reason", "the old database was deleted"])'
+
+Make such a list regularly and keep it away from the database: `bin/<%= otp_app %> eval '<%= module %>.Release.kms_erasure_list(["--out", "/path/erasures.tsv"])'` (subject ids, outcomes and times; no names or addresses). From a checkout the commands are `MIX_ENV=prod mix <%= otp_app %>.kms.after_restore` and `MIX_ENV=prod mix <%= otp_app %>.kms.erasure_list`.
+
+An erasure that is not completed is named with the reason and found again by the next run. The app does not notice a restore and starts without the command. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
+
 ## The key directory in a container (Docker)
 
 `<image>` is the image built from the generated `Dockerfile` (its app user `nobody` has the uid 65534), `<volume>` a named volume

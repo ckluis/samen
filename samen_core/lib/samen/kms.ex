@@ -160,6 +160,15 @@ defmodule Samen.Kms do
   """
   @callback list_active_subjects() :: {:ok, [subject_id]} | {:error, :unsupported | term}
 
+  # --- the erasures the store has on record ---
+  @doc """
+  The subject ids the store holds a tombstone for. OPTIONAL. A key store outside the database keeps its tombstones through a
+  database restore, so `Samen.Kms.AfterRestore` reads from it which erasures a restored database lacks. A store that cannot
+  list them answers `{:error, :unsupported}`, the same as an adapter without this callback; one that cannot be read answers
+  another error, never an empty list.
+  """
+  @callback list_shredded_subjects() :: {:ok, [subject_id]} | {:error, :unsupported | term}
+
   # --- health of the store ---
   @doc """
   Whether the store can be vouched for: `:ok`, or `{:error, cause}` (an atom naming what is wrong, for the readiness
@@ -179,7 +188,7 @@ defmodule Samen.Kms do
   surface says so ("not supported"): there is no made-up identifier. A store that cannot be read answers `{:error, reason}`.
   """
   @callback store_id() :: {:ok, binary()} | {:error, term()}
-  @optional_callbacks [list_active_subjects: 0, store_status: 0, store_id: 0]
+  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0]
 
   @doc """
   The identity of the configured adapter's store (`c:store_id/0`). `{:error, :not_supported}` for an adapter that does not

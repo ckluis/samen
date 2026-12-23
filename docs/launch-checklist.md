@@ -109,7 +109,8 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 ## 6 · Production drills **[DRILL]**
 
-- [ ] **Neon PITR** restore drill (the crypto-shred game-day rehearses the erasure math locally).
+- [ ] **Neon PITR** restore drill (the crypto-shred game-day rehearses the erasure math locally), with `kms.after_restore`
+      before the restored database serves people ([runbook](runbooks/pitr-gameday.md) §E step 4).
 - [ ] **KMS key rotation / destruction** rehearsal against the real store.
 - [ ] **ClickHouse ClickPipes** activation if you use the CDC analytics tier.
 
