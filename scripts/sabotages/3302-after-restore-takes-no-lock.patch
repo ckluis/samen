@@ -1,0 +1,19 @@
+# SABOTAGE: the command acts although another key store command holds the lock
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: a second kms command at the same time changes nothing
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..9c8e7b48 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -248,7 +248,7 @@ defmodule Samen.Kms.AfterRestore do
+ 
+           answer =
+             case Postgrex.query!(conn, "SELECT pg_try_advisory_xact_lock(hashtext($1))", [Reconcile.lock_key()]) do
+-              %{rows: [[true]]} -> work.()
++              %{rows: [[_]]} -> work.()
+               _ -> {:error, :another_run_in_progress}
+             end
+ 
