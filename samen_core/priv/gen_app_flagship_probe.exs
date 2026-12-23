@@ -302,6 +302,9 @@ try do
   # The key directory of the generated app's test database: the boot+seed script and the journey share it.
   app_keys = Path.join(scratch_parent, "app_keys")
 
+  # The SECRET_KEY_BASE of the production build and of the release.
+  prod_secret = String.duplicate("p", 40) <> "-prod-secret-from-the-environment-" <> String.duplicate("q", 24)
+
   if phase?.(:gate) do
   # --- 1. FULL ci.sh: the whole verifier gate + generated test suite + red-paths -------
   {gate_out, gate_code} = run_gate.()
@@ -1889,7 +1892,6 @@ try do
   # NOT exercised by this app: a hosting platform, a mounted volume or an ephemeral container mount (the mount-table
   # rule is proven by unit fixtures, not by this run), real KMS. The `--deploy` layer and a release build are phase 2c
   # below (a separate generated --deploy app built with `MIX_ENV=prod mix release`).
-  prod_secret = String.duplicate("p", 40) <> "-prod-secret-from-the-environment-" <> String.duplicate("q", 24)
   dev_exs = File.read!(Path.join(app_dir, "config/dev.exs"))
   [_, local_secret] = Regex.run(~r/secret_key_base: "([^"]+)"/, dev_exs) || halt.(1, "FAIL (prod): no local secret_key_base in the generated config/dev.exs.")
 
