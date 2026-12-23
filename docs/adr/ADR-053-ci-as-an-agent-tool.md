@@ -1039,7 +1039,7 @@ before it. That share is what the change touches, not every check on the same fi
 
 The exact rules are in `docs/ci.md` section 7b.
 
-**One rule for all code, no list of security paths.** A list was measured beside this rule: over the nine pull requests below, 3 of the
+**One rule for all code, no list of security paths.** A list was measured beside this rule: over the nine pull requests below, 2 of the
 sabotages that run before the merge sat in code such a list calls ordinary, and no mutant did. That does not pay for a list, its lint
 and its upkeep, and without one no path can be put in the wrong tier.
 
