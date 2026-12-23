@@ -48,6 +48,8 @@ defmodule Samen.SchemaScratch do
         :error -> Application.delete_env(:samen_core, :aud_event_app_role)
       end
 
+      # a boot check of this repo made the refresher watch it; its database is gone from here on
+      Samen.Kms.Binding.reset(Repo)
       Samen.TestDb.drop!(config)
     end)
 

@@ -25,6 +25,8 @@ defmodule Samen.KmsBindingTest do
     Samen.TestSandbox.shared!(@repo)
     FileBacked.simulate_outage(false)
     Binding.reset(@repo)
+    # a repo another module left with the refresher would be read by this file's readers, on this file's interval
+    for repo <- :sys.get_state(Binding.Refresher).repos, do: Binding.reset(repo)
     # a refresh of this file waits for its read: the deadline is the subject of one test, which passes its own (`deadline_ms: 10`)
     Application.put_env(:samen_core, :kms_binding_deadline_ms, :infinity)
 
