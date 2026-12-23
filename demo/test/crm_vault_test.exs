@@ -131,8 +131,8 @@ defmodule Demo.CrmVaultTest do
 
       assert is_binary(dob_col)
       assert String.starts_with?(dob_col, "vt_")
-      refute dob_col =~ "1990"
-      refute dob_col =~ "01-15"
+      # the whole date: the token is random, and a part of a date can be part of it
+      refute dob_col =~ "1990-01-15"
     end
 
     test "dob read back as %Masked{}" do
