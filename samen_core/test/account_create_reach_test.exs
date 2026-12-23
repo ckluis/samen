@@ -57,7 +57,10 @@ defmodule Samen.AccountCreateReachTest do
     # pages call with the token of the invitation; no page, route or tool calls the halves)
     "change_password_halves" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/invite.ex),
     "member_add" => ~w(samen_core/lib/samen/identity/account_command.ex samen_core/priv/templates/member_add_task_ex.eex),
-    "lock_claim" => ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex),
+    # a removal of a member and a change of one's own password hold the lock a join and a proof take, and write no join
+    "lock_claim" =>
+      ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex
+         samen_core/lib/samen/identity/members.ex),
     "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),

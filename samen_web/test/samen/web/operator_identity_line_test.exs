@@ -39,6 +39,23 @@ defmodule Samen.Web.OperatorIdentityLineTest do
     refute html =~ "••••"
   end
 
+  test "a contact removed from the operator's organisation is no contact of the account; a suspended one still is", %{seed: seed} do
+    require Ash.Query
+    mount = build_operator_mount(seed.operator_org_id)
+
+    set_all = fn status ->
+      Samen.WebTest.Operator.Membership
+      |> Ash.Query.filter(org_id == ^seed.operator_org_id)
+      |> Ash.read!(authorize?: false)
+      |> Enum.each(&(&1 |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!()))
+    end
+
+    set_all.("suspended")
+    assert render_live(Samen.Web.Operator.AccountsLive, mount, []) =~ OpSeeds.admin_email()
+    set_all.("removed")
+    refute render_live(Samen.Web.Operator.AccountsLive, mount, []) =~ OpSeeds.admin_email()
+  end
+
   # ==========================================================================
   # MASKED SIDE (population 2): impersonation plane → tenant end-customer ••••
   # ==========================================================================
