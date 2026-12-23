@@ -2,7 +2,8 @@ defmodule Samen.Automation.RunWorker do
   @moduledoc """
   E1 per-run execution (ADR-039 §3.3, §4.4-§4.6). One job = one (workflow, event)
   pair. Oban-**unique** on `{workflow_id, event_id}` (§4.6 tier 1), and the Run row is
-  claimed before the first action (§4.6 tier 3), so a job delivered again runs nothing. Queue `:automation`, `max_attempts 3`.
+  claimed before the first action (§4.6 tier 3), so a job delivered again runs
+  nothing. Queue `:automation`, `max_attempts 3`.
 
   Pipeline (ADR-039 §3.3):
 

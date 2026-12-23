@@ -1,0 +1,19 @@
+# SABOTAGE: a recipient whose membership could not be looked up is accepted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a membership that cannot be looked up is no recipient
+diff --git a/samen_core/lib/samen/automation/actions/support.ex b/samen_core/lib/samen/automation/actions/support.ex
+index 36d5bc87..5cd6eeeb 100644
+--- a/samen_core/lib/samen/automation/actions/support.ex
++++ b/samen_core/lib/samen/automation/actions/support.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Automation.Actions.Support do
+ 
+       {:error, _unresolvable} ->
+         Samen.Observability.Failure.report(:automation_recipient_membership, ctx.org_id, :membership_unresolvable)
+-        {:error, :no_recipient}
++        {:ok, user_id}
+     end
+   end
+ 

@@ -180,10 +180,12 @@ defmodule Samen.Automation.RunGuaranteesTest do
       drain()
       assert runs(org, wf) == [] and runs(other, wf) == []
       assert notified(org) == 0 and notified(other) == 0
+      assert run_jobs(wf) == 0
 
       assert {:ok, _} = Samen.Automation.trigger_manual(%{org_id: org, workflow_id: wf.id})
       drain()
       assert [%{state: :succeeded}] = runs(org, wf)
+      assert run_jobs(wf) == 1
     end
 
     test "a job that names a workflow of another organisation does nothing", %{org: org, owner: owner} do
@@ -506,5 +508,10 @@ defmodule Samen.Automation.RunGuaranteesTest do
 
   defp runs(org, wf), do: Run |> filter(org_id == ^org and workflow_id == ^wf.id) |> Ash.read!(authorize?: false)
   defp notified(org), do: Notification |> filter(org_id == ^org) |> Ash.read!(authorize?: false) |> length()
+  defp run_jobs(wf) do
+    sql = "SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.RunWorker' AND args->>'workflow_id' = $1"
+    TestRepo.query!(sql, [wf.id]).rows |> hd() |> hd()
+  end
+
   defp drain, do: Enum.each(1..4, fn _ -> Oban.drain_queue(queue: :automation) end)
 end

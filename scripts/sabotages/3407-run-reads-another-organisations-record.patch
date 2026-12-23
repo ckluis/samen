@@ -1,0 +1,19 @@
+# SABOTAGE: a run reads its record by id alone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a run on a record of another organisation is skipped as having no record
+diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
+index eb952131..fb9beb1d 100644
+--- a/samen_core/lib/samen/automation/run_worker.ex
++++ b/samen_core/lib/samen/automation/run_worker.ex
+@@ -291,7 +291,7 @@ defmodule Samen.Automation.RunWorker do
+       |> Enum.reject(&is_nil/1)
+ 
+     resource
+-    |> filter(id == ^record_id and org_id == ^org_id)
++    |> filter(id == ^record_id or is_nil(^org_id))
+     |> Ash.Query.ensure_selected(eligible_atoms)
+     |> Ash.read!(authorize?: false)
+     |> case do
