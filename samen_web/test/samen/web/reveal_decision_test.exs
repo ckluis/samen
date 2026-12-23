@@ -322,6 +322,12 @@ defmodule Samen.Web.RevealDecisionTest do
     # positive control: the org's own request, and the other org's own admin
     assert redirected_to(post(crafted(login), decide_path(mine, "approve"), %{"org" => ctx.org_id})) =~ "status=approved"
     assert redirected_to(submit(H.log_in(stranger), stranger.org.id, foreign, "approve")) =~ "status=approved"
+
+    # once both are decided, only the org's own request reads as decided: another org's, and an unknown id, still say nothing
+    assert redirected_to(post(crafted(login), decide_path(mine, "deny"), %{"org" => ctx.org_id})) =~ "status=already_decided"
+
+    for id <- [foreign.id, Ash.UUID.generate()],
+        do: assert(redirected_to(post(crafted(login), "#{@path}/#{id}/approve", %{"org" => ctx.org_id})) =~ "status=not_in_queue")
   end
 
   test "an operator-plane POST is refused", ctx do

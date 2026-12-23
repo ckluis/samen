@@ -1,0 +1,19 @@
+# SABOTAGE: Kms.shred no longer asks whether this node read the database bound to another key store
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a key is destroyed in no store of another database
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index bfff6079..63256df7 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -475,7 +475,7 @@ defmodule Samen.Kms do
+       cond do
+         reserved_subject?(subject_id) -> {:error, :reserved_subject}
+         # a node that read the database bound to another key store destroys no key in it
+-        Samen.Kms.Binding.cached_mismatch_configured?() -> {:error, :key_store_mismatch}
++        Samen.Kms.Binding.cached_mismatch_configured?() and node() == :never -> {:error, :key_store_mismatch}
+         true -> adapter().shred(subject_id)
+       end
+     end

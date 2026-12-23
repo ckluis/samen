@@ -9,8 +9,8 @@ attestation, or a claim of legal compliance.
   control period under observation.
 - Samen has **not completed a GDPR audit, a DPIA, or a DPA process**, and ships no Data
   Processing Agreement.
-- Samen **operates no production deployment**. It is a *foundry / substrate* on an open,
-  **pre-merge branch** (`saas-readiness-phase-1`, PR #1), published so the architecture and
+- Samen **operates no production deployment**. It is a *foundry / substrate* in an open
+  repository, published so the architecture and
   its verification discipline are legible — not a hosted service and not a package on Hex.
 - Nothing below asserts that *you*, the adopter, are compliant. Compliance is a property of a
   **deployed system, an organization, and its processes** — not of a substrate. What Samen
@@ -18,8 +18,7 @@ attestation, or a claim of legal compliance.
   journey**, born into the object model instead of bolted on at the end.
 
 Every control statement below names its **real mechanism** and cites its **proof** — a test,
-a verifier, a game-day artifact, an ADR, or an independent verdict under
-[`_orch/verify/`](../_orch/verify/). The load-bearing map is
+a verifier, a game-day artifact or an ADR. The load-bearing map is
 [`docs/claim-evidence.md`](claim-evidence.md); section letters (§B, §C, §N …) refer to it.
 
 ---
@@ -56,10 +55,10 @@ covering test/verifier/ADR/verdict.
 | **Tamper-evident audit trail** (SOC 2 CC7 monitoring; GDPR Art. 30 records-of-processing substrate) | `aud_chain` is hash-chained and **append-only at the DB level** — a raw `UPDATE`/`DELETE` is refused by trigger; the chain detects any gap or payload forgery; it is tenant-readable and crypto-shreddable (token refs + key-destroyable ciphertext only). | claim-evidence §B C7; `audit_chain_test`; README hero |
 | **RBAC + org-scoping** (SOC 2 CC6 access control) | Every action runs a policy check and emits `WHERE com_org_id = $1`; membership carries a role; cross-org reads structurally return zero rows. Cross-tenant views run on a separate **token-blind actor** over resources that have no `pii_*` columns at all. | claim-evidence §A R2, §B C4; `cross_org_test`, `samen.verify.no_pii_columns` |
 | **Consent / suppression ledger** (GDPR Art. 6/7 lawful basis for marketing; ePrivacy) | Marketing send runs through a suppression chokepoint (`Samen.Marketing.Consent` / `Samen.Delivery`); a suppressed or unconsented address is refused at the single send seam — the kernel check is abbrev-derived, not a hardcoded table. | claim-evidence §L, §M; ADR-014; `sequence_send_test` |
-| **Encryption & key handling** (SOC 2 CC6 / GDPR Art. 32) | Per-subject data-encryption keys in an external KMS *outside* the Postgres WAL/PITR surface; authenticated envelope crypto; a PITR restore brings back ciphertext, never the key. The reveal-request `reason` free-text runs a fail-closed PII-shape scan. | claim-evidence §C D4, §E H5; `Samen.Kms.*`; `Samen.PiiReasonScan` |
+| **Encryption & key handling** (SOC 2 CC6 / GDPR Art. 32) | Per-subject data-encryption keys in a key store *outside* the database and its WAL/PITR surface (today a protected directory of key files; the AWS KMS adapter is a skeleton); authenticated envelope crypto; a PITR restore brings back ciphertext, never the key. The reveal-request `reason` free-text runs a fail-closed PII-shape scan. | claim-evidence §C D4, §E H5; `Samen.Kms.*`; `Samen.PiiReasonScan` |
 | **Backup verification** (SOC 2 A1 availability; recoverability) | `Samen.Backup.Verification` really `pg_restore`s a backup into a scratch DB and checksums / row-counts it; an unconfigured target returns `{:error, :not_configured}` (never a fake `:ok`); corrupt / missing / drifted restores fail loudly with token-blind telemetry. | `phase7-l4-l6-verdict.json` (L6, 13/13); sabotage 285 |
 | **Multi-node availability** (SOC 2 A1 availability) | A real two-BEAM-node proof over one Postgres: exactly-once job fetch (SKIP LOCKED, no double-grab), insert-time dedup with a refutable control, and reveal auto-revoke **failover** (kill the enqueuing node; the survivor runs the scheduled revoke exactly once). This proves the **job substrate** is multi-node safe; the application is **one instance per database** (ADR-054), enforced by a boot guard and a `/readyz` advisory, because node-local state (replay-nonce cache, AI kill switch, rate limiter) is not cluster-safe. | `phase7-l4-l6-verdict.json` (L4, 3/3) |
-| **Change management, verified** (SOC 2 CC8) | Every guarantee ships a green proof, a red-path proof, and a committed **sabotage** that proves the test fails when the guarantee is broken (285 patches today, `ls scripts/sabotages/*.patch`). Migrations are expand/contract with a tested `down/0`, `lock_timeout`/`statement_timeout`, and a `contract_ready?` bake gate; `samen.verify.migrations` enforces it. | README verification story; `samen.verify.migrations`; claim-evidence §A R4/R5 |
+| **Change management, verified** (SOC 2 CC8) | Every guarantee ships a green proof, a red-path proof, and a committed **sabotage** that proves the test fails when the guarantee is broken (`ls scripts/sabotages/*.patch`; the README prints the current number). Migrations are expand/contract with a tested `down/0`, `lock_timeout`/`statement_timeout`, and a `contract_ready?` bake gate; `samen.verify.migrations` enforces it. | README verification story; `samen.verify.migrations`; claim-evidence §A R4/R5 |
 
 ---
 
@@ -91,8 +90,8 @@ data controller.
 | **Art. 5(1)(b) — Purpose limitation** | The two-plane split and INV-7 AI chokepoint structurally prevent PII from flowing into operator analytics, logs, traces, or AI prompts by default. | Inference-blindness is bounded: k-anonymity/l-diversity floors are enforced; formal differential-privacy composition stays posture-under-construction (labeled honestly). |
 | **Art. 30 — Records of processing** | The machine-readable catalog (`schema.dict.json`) plus the PII classification registry (`pii_classify`) form a live, enforced PII inventory — every PII column is declared and reviewed, or the build fails. | The catalog is an engineering inventory; mapping it into a formal Art. 30 register is your process. |
 | **Art. 25 — Data protection by design & default** | Masking is the field's *default value*; the vault, org-scope, and audit are injected by the base macro. "By default" is literal here, not aspirational. | By-design ≠ certified; an auditor still evaluates your deployment. |
-| **Art. 32 — Security of processing** | Envelope encryption with external per-subject keys, fail-closed reveal, tamper-evident audit, and a fail-closed verifier gate. | Real-cloud KMS/HSM posture and pen-testing are operator responsibilities. |
-| **Art. 15/20 — Access & portability** | The versioned JSON:API over the same Ash resources gives a subject-scoped export path; tenant keys read their own org's PII in clear. | A packaged, subject-initiated DSAR export workflow is a product surface you assemble on the API, not a turnkey button. |
+| **Art. 32 — Security of processing** | Envelope encryption with per-subject keys held outside the database, fail-closed reveal, tamper-evident audit, and a fail-closed verifier gate. | Real-cloud KMS/HSM posture and pen-testing are operator responsibilities. |
+| **Art. 15/20 — Access & portability** | `Samen.Dsar.export_subject/2` returns one record's vaulted fields to the organisation that owns it, names what it withholds (sign-in secrets) and what it does not hold (clear columns, files, custom fields, other records), and records the access. The versioned JSON:API over the same Ash resources reads the rest; tenant keys read their own org's PII in clear. | A packaged, subject-initiated DSAR export workflow is a product surface you assemble on the API, not a turnkey button. |
 
 ---
 
@@ -105,8 +104,8 @@ certified and this is not a gap analysis performed by an auditor.*
 |---|---|---|
 | **CC6 — Logical & physical access** | Org-scoped RBAC; masked-by-default; second-party time-boxed reveal with a DB-enforced distinct-approver check; token-blind aggregate actor. | claim-evidence §B C2/C3/C4 |
 | **CC7 — System monitoring** | Hash-chained, append-only, tenant-readable audit; token-blind failure telemetry on reveal, backup-verify, and delivery paths. | claim-evidence §B C7; L6 verdict |
-| **CC8 — Change management** | Expand/contract migrations with tested `down/0` + bake gate; the 22-verifier fail-closed gate; the 285-patch sabotage harness proving every guarantee is refutable. | README verification story; `samen.verify.migrations` |
-| **CC6.7 — Encryption / key management** | External per-subject KMS keys outside the WAL/PITR surface; authenticated envelope crypto; no PAN column can compile (billing is hosted-only). | claim-evidence §C D4, §K |
+| **CC8 — Change management** | Expand/contract migrations with tested `down/0` + bake gate; the fail-closed verifier gate; the sabotage harness proving every guarantee is refutable. | README verification story; `samen.verify.migrations` |
+| **CC6.7 — Encryption / key management** | Per-subject keys in a key store outside the WAL/PITR surface; authenticated envelope crypto; no PAN column can compile (billing is hosted-only). | claim-evidence §C D4, §K |
 | **A1 — Availability** | Multi-node exactly-once + failover proof (L4); backup **verification** that really restores + checksums, fail-honest when unconfigured (L6). | `phase7-l4-l6-verdict.json` |
 | **P / C — Privacy & confidentiality** | The whole two-plane masking + vault + crypto-shred thesis; INV-7 for AI processing. | claim-evidence §A–§E, §N |
 
@@ -118,7 +117,7 @@ The same honest edges the [landing page](../index.html) and
 [`claim-evidence.md`](claim-evidence.md) carry — repeated here so a procurement reader sees
 them in one place:
 
-- **The external KMS is real in mechanism, simulated in cloud.** The load-bearing exclusion
+- **The key store outside the database is real in mechanism, simulated in cloud.** The load-bearing exclusion
   (per-subject key outside the WAL/PITR surface) is proven identically by a `FileBacked` KMS
   and a `pg_dump` PITR drill (restore resurrects ciphertext; `reveal` returns
   `{:error, :unavailable}` against an empty key dir). Real AWS-KMS / Neon-PITR / S3

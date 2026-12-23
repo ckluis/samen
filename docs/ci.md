@@ -74,7 +74,7 @@ unfiltered verdict (`./ci.sh --only demo` never ends ALL PASSED). `SAMEN_SABOTAG
 
 | Option | Effect |
 |---|---|
-| `--budget S` | stop STARTING steps once the next one's `est_s` would overrun S seconds (default 540; `0` = no budget). The first step of an invocation always runs. |
+| `--budget S` | stop STARTING steps once the next one's `est_s` would overrun S seconds (default 540; `0` = no budget). The first step of an invocation always runs; a never-cached step (`dep_audit`) does not count as the first, so a resume always reaches the next step. |
 | `-j N` | concurrent non-serial steps (default cores/2; **2** when `SAMEN_TEST_DB_SUFFIX` is set and non-empty, i.e. one of several parallel checkouts on one Postgres: the run prints one line saying so). An explicit `-j` always wins. Serial steps run alone. |
 | `--only X[,Y]` | run only these steps or groups; never PR-ready. `--only-steps` takes step ids only (a step named like a group does not select the group). `--also X` adds an opt-in step outside the mode. |
 | `--no-cache` | ignore cached PASSes (this run's own progress still resumes). |
@@ -266,8 +266,7 @@ only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step'
 
 ## 5c. The journey check — the generated app's signed-in journey
 
-The generated app's signed-in journey is walked over HTTP with sign-in enforced; the frontier file records how far it
-passes today. It is part of the `gen_flagship_probe` step (no step of its own): after the probe's first boot, the generated
+The generated app's signed-in journey is walked over HTTP with sign-in enforced, and every step must pass. It is part of the `gen_flagship_probe` step (no step of its own): after the probe's first boot, the generated
 web + API app is booted a second time on a scratch port with a real database pool and the tenant-auth gate ARMED, as
 production runs it, and `samen_core/priv/gen_app_journey.exs` drives it with `:httpc` (no redirect following, one cookie jar
 per person: anonymous, owner, teammate, operator; CSRF tokens read from the pages). It never calls a kernel auth function to
@@ -285,15 +284,16 @@ the members page, the owner's own password changed). Every request asserts its s
 text that proves the page. A step that cannot run (it crashes, returns no context, or needs something an earlier step did not
 produce) is a failure, never a skip.
 
-**The frontier.** `samen_core/priv/gen_journey_frontier.exs` declares, per strand, the first step that does not pass today
+**The frontier.** Every strand is complete, so there is no frontier file and every step must pass. The mechanism stays for its rules
+and their tests: a file `samen_core/priv/gen_journey_frontier.exs` declares, per strand, the first step that does not pass today
 and the text its failure must contain (`{:t3, "reason text"}`), or the step of another strand that stands in front of the whole
 strand (`{:blocked_by, :t7}`), or `:complete`. Every step before a frontier must pass; the frontier step must fail with the
 declared reason; steps after it are listed as `NOT YET REACHABLE` with a count and are not run. A frontier step that passes
 fails the run ("move the frontier"), and so does one that fails for another reason. The last line of the journey states, per
 strand, the steps passed, the frontier step and the steps not yet reachable. With no frontier file every step must pass.
 
-**Strict mode.** `JOURNEY_STRICT=1` ignores the frontier and requires every step to pass; it is expected to fail until the
-last strand is complete. Run it by hand (from the checkout root) with
+**Strict mode.** `JOURNEY_STRICT=1` ignores the frontier and requires every step to pass; with
+no frontier file that is what every run does. Run it by hand (from the checkout root) with
 `JOURNEY_STRICT=1 REPO_ROOT=$PWD bash -c 'source scripts/gen_probe_guard.sh; run_gen_probe "priv/gen_app_flagship_probe.exs" "flagship"'`.
 
 **Moving a frontier.** A change that makes a step work runs the probe, sees `step t3 PASSED but the frontier declares it
@@ -301,14 +301,13 @@ fails`, and edits `gen_journey_frontier.exs` to the next step that fails and the
 assertion is already written; nothing is invented). A frontier may only move forward: the ratchet test
 (`samen_core/test/meta/gen_journey_ratchet_test.exs`, merge-base discovery like the catalog-meaning ratchet) refuses a strand
 declared at an earlier step than at the merge base and a strand the merge base declared that disappears; a finished strand is
-declared `:complete`, and the file is deleted when every strand is. Its rules and the runner's are proven by
+declared `:complete`, and the file is deleted when every strand is (it was, and the ratchet refuses its return). Its rules and the runner's are proven by
 `samen_core/test/meta/gen_journey_test.exs`, each with a sabotage.
 
 **What it proves, and what it does not.** The real Bandit stack, the cookies, CSRF, the dead-render gate, the controllers and the
 database. Not the JavaScript client or connected-mount behaviour: every journey-critical action is walked through its no-JS form
 POST. One source flip runs in the probe: the generated router's `samen_auth_routes(...)` line is removed and the journey must
-turn red at t0; the router is restored byte-exact. Steps not yet reachable are features the app does not have yet, not a
-statement about the steps themselves.
+turn red at t0; the router is restored byte-exact.
 
 ## 6. Sabotages
 
@@ -413,7 +412,7 @@ one of the target's modules — aliases expanded, exact names, never a submodule
 `--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--slice i/n` (with `--flat-rate`, `--rates`), `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
 `--ledger`. Ends `MUTATION GATE: ALL PASSED`. Full watch-list ≈ 47 min serial (401 mutants / 23 modules, measured after ARCH-26; was ≈ 15 min at 166): use the driver (`mutation_changed`
-in `pr`, nineteen cost-balanced slices nightly) or `--shard`/`--file` chunks.
+in `pr`, cost-balanced slices nightly) or `--shard`/`--file` chunks.
 
 **How the watch-list slices are sized.** The Actions slices of `mutation_watchlist` (nightly) and `mutation_changed` (pull
 request) run `mutate.sh --slice i/n`, a partition balanced by estimated seconds, not mutant count. Each mutant costs its
@@ -422,9 +421,9 @@ step's `shard_each_s` (20 s). `scripts/mutation/slice.awk` cuts the mutant order
 per-run bound a greedy fill can meet, so every mutant is in exactly one slice and the result is the same for the same tree.
 `--list --slice i/n` prints a `SLICE PLAN` line with every slice's estimate, and `scripts/ci actions plan full --selection
 --base <sha>` shows each slice's estimate beside its limit. A slice's estimate stays at or under `actions_slice_max_s`
-(1,800 s), and its limit is twice its estimate (60 min). The nightly count is derived in `ci/steps.conf`: the watch-list
-costs 42,669 s in all, so 23.7 slices of 1,800 s, and 25 contiguous slices (worst slice 1,721 s) is the smallest count
-under the maximum. `mutation_changed` picks the smallest `k` whose worst slice is under the maximum for the diff's selection.
+(1,800 s), and its limit is twice its estimate (60 min). Neither count is written down: the plan of
+each run takes the smallest number of slices whose worst one is under the maximum, for the whole watch-list at night (25 for
+about 42,600 s of mutants) and for the diff's selection on a pull request.
 Mutants that pass leave no log in the Actions run, so both mutation jobs upload their `seconds per mutant` lines as the small
 artifact `ci-rates-<job>` on every outcome; refresh `rates.tsv` rows from it. `WLCOST` in `scripts/ci_test.sh` checks the
 partition (union, no duplicate, deterministic), the real tree's slice estimates against their limits, and the red path of count-based assignment.
@@ -581,7 +580,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   **`mutation_changed` is sized per TARGET, not at one flat rate.** Targets whose owning tests are slow cost a multiple of
   the flat 20 s (PR #177: 28 `vault.ex` mutants, 48.5 s each; the flat rate gave a 1,120 s limit for ~1,360 s of work and the
   job was cancelled). `scripts/mutation/rates.tsv` holds the measured seconds per mutant per target (a source for every
-  row; `vault.ex` = 49); a target with no row costs `shard_each_s`. The plan reads the per-target counts the lister prints
+  row; `vault.ex` = 76); a target with no row costs `shard_each_s`. The plan reads the per-target counts the lister prints
   (`shard_rate_item`), estimates the job as the sum of count x rate, sets the limit to 2 x the estimate (5 min steps) and,
   when the estimate exceeds `actions_slice_max_s` (1,800 s: the 2 x rule then gives the 60 min a job is allowed), splits the
   step into `ceil(estimate / 1800)` matrix slices `mutation_changed_01..k` running `--slice i/k` (= `mutate.sh --shard i/k`,

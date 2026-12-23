@@ -1,0 +1,19 @@
+# SABOTAGE: The error for an unknown MCP method repeats what the client sent
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a batch, a non-object and a malformed id are -32600, an unknown method is -32601
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 67a1f10e..f8dac19a 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -192,7 +192,7 @@ defmodule Samen.AI.Mcp do
+   end
+ 
+   defp method("resources/read", _actor, _params, _opts), do: invalid_params()
+-  defp method(_unknown, _actor, _params, _opts), do: {:error, -32_601, "method not found"}
++  defp method(unknown, _actor, _params, _opts), do: {:error, -32_601, "method not found: " <> unknown}
+ 
+   defp describe(@help_uri, actor, opts), do: {:ok, Help.index(actor, router(opts), help_opts(opts))}
+   defp describe(@help_uri <> "/" <> type, actor, opts), do: Help.resource(actor, router(opts), type, [delivery: :mcp] ++ help_opts(opts))

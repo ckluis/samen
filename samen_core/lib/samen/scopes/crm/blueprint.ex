@@ -42,12 +42,62 @@ defmodule Samen.Scopes.Crm.Blueprint do
   `archivable true` on its own terms, tracked by T97/T43, not here. No
   composition cascade is declared for CRM (§5.4): archiving any of the five
   adopted resources leaves its linked rows live.
+
+  ## The public API (opt-in)
+
+  With `json_api: true` on the mount, each of the five resources is exposed over JSON:API: an allowlist of fields
+  (`show_fields`), and a `get` and an `index` route bound to a bounded, keyset-paginated `:api_read`. No write route
+  is declared. `notes`, the `custom` bag, an attachment's `storage_key` and a deal's `value` are not on the allowlist,
+  so they are absent from every payload. `Person` also resolves its vault-routed fields per plane
+  (`Samen.Api.PiiResolution`). Without the option nothing is added.
   """
+
+  @doc false
+  # The pieces one resource adds when its mount opted into the public API: `{extensions, json_api block, :api_read}`;
+  # `{[], nil, nil}` when it did not. The flag without `ash_json_api` in the build raises.
+  def api_parts(json_api?, type, base, show_fields) do
+    if Samen.Scopes.Identity.Blueprint.api_enabled!(json_api?, "Samen.Scopes.Crm") do
+      block =
+        quote do
+          json_api do
+            derive_filter?(false)
+            type(unquote(type))
+            show_fields(unquote(show_fields))
+
+            routes do
+              base(unquote(base))
+              get(:api_read)
+              index(:api_read)
+            end
+          end
+        end
+
+      read =
+        quote do
+          read :api_read do
+            pagination(
+              keyset?: true,
+              default_limit: 50,
+              max_page_size: 200,
+              required?: false,
+              paginate_by_default?: true
+            )
+          end
+        end
+
+      {[AshJsonApi.Resource], block, read}
+    else
+      {[], nil, nil}
+    end
+  end
 
   # ---------------------------------------------------------------------------
   # Company — the CRM company record. Org-scoped. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_company(module, otp_app, domain, repo, abbrev) do
+  defmacro define_company(module, otp_app, domain, repo, abbrev, json_api? \\ false) do
+    {extensions, json_api_block, api_read} =
+      api_parts(json_api?, "company", "/companies", [:id, :name, :domain, :industry, :size, :website])
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -64,6 +114,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           keyset_sort: :name,
           abbrev: unquote(abbrev),
           archivable: true
@@ -82,6 +133,8 @@ defmodule Samen.Scopes.Crm.Blueprint do
           table("#{unquote(abbrev)}_company")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
 
         attributes do
           attribute(:name, :string,
@@ -121,6 +174,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+          unquote(api_read)
         end
 
         policies do
@@ -143,7 +197,22 @@ defmodule Samen.Scopes.Crm.Blueprint do
   # Composes Samen.Fragments.CorePerson: single-table, ONE physical table.
   # Org-scoped.
   # ---------------------------------------------------------------------------
-  defmacro define_person(module, otp_app, domain, repo, abbrev, company_mod) do
+  defmacro define_person(module, otp_app, domain, repo, abbrev, company_mod, json_api? \\ false) do
+    {extensions, json_api_block, api_read} =
+      api_parts(json_api?, "person", "/people", [:id, :display_name, :job_title, :company_id, :full_name, :emails, :phones])
+
+    # The per-plane rule for vault-routed fields on every read, only where the public API is mounted: a tenant key reads
+    # its own organization in clear, an operator key gets the field omitted without a grant, a read with no plane is
+    # unchanged.
+    preparations =
+      if json_api_block do
+        quote do
+          preparations do
+            prepare(Samen.Api.PiiResolution)
+          end
+        end
+      end
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -169,6 +238,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           keyset_sort: :display_name,
           abbrev: unquote(abbrev),
           base: Samen.Fragments.CorePerson,
@@ -188,6 +258,9 @@ defmodule Samen.Scopes.Crm.Blueprint do
           table("#{unquote(abbrev)}_person")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
+        unquote(preparations)
 
         # The declare_reveal here names the reveal action; actual PII fields are
         # contributed by the Core.Person fragment's pii do block (folded in via base:).
@@ -219,6 +292,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+          unquote(api_read)
 
           action :reveal_person, :map do
             argument(:subject_id, :string, allow_nil?: false)
@@ -253,7 +327,10 @@ defmodule Samen.Scopes.Crm.Blueprint do
   # Pipeline — Tier-0 config rows (deal-stage catalog per org). Org-scoped.
   # Admin-gated writes. The Tier-0 bottom rung of the malleability ladder.
   # ---------------------------------------------------------------------------
-  defmacro define_pipeline(module, otp_app, domain, repo, abbrev) do
+  defmacro define_pipeline(module, otp_app, domain, repo, abbrev, json_api? \\ false) do
+    {extensions, json_api_block, api_read} =
+      api_parts(json_api?, "pipeline", "/pipelines", [:id, :name, :label, :stage_order, :enabled, :stage_type])
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -272,6 +349,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           abbrev: unquote(abbrev),
           archivable: true
 
@@ -289,6 +367,8 @@ defmodule Samen.Scopes.Crm.Blueprint do
           table("#{unquote(abbrev)}_pipeline")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
 
         attributes do
           attribute(:name, :string,
@@ -325,6 +405,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+          unquote(api_read)
         end
 
         policies do
@@ -346,7 +427,10 @@ defmodule Samen.Scopes.Crm.Blueprint do
   # Opportunity — a deal/opportunity record. Belongs to company + pipeline stage.
   # Org-scoped. No PII (contact relationships are separate).
   # ---------------------------------------------------------------------------
-  defmacro define_opportunity(module, otp_app, domain, repo, abbrev, company_mod, pipeline_mod) do
+  defmacro define_opportunity(module, otp_app, domain, repo, abbrev, company_mod, pipeline_mod, json_api? \\ false) do
+    {extensions, json_api_block, api_read} =
+      api_parts(json_api?, "opportunity", "/opportunities", [:id, :name, :status, :probability, :close_date, :company_id, :pipeline_id])
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -363,6 +447,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           abbrev: unquote(abbrev),
           archivable: true
 
@@ -382,6 +467,8 @@ defmodule Samen.Scopes.Crm.Blueprint do
           table("#{unquote(abbrev)}_opportunity")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
 
         attributes do
           attribute(:name, :string,
@@ -450,6 +537,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+          unquote(api_read)
         end
 
         policies do
@@ -488,8 +576,12 @@ defmodule Samen.Scopes.Crm.Blueprint do
              abbrev,
              company_mod,
              person_mod,
-             opportunity_mod
+             opportunity_mod,
+             json_api? \\ false
            ) do
+    {extensions, json_api_block, api_read} =
+      api_parts(json_api?, "attachment", "/attachments", [:id, :file_name, :content_type, :size_bytes, :company_id, :person_id, :opportunity_id])
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -507,6 +599,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           abbrev: unquote(abbrev),
           archivable: true
 
@@ -523,6 +616,8 @@ defmodule Samen.Scopes.Crm.Blueprint do
           table("#{unquote(abbrev)}_attachment")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
 
         attributes do
           attribute(:file_name, :string,
@@ -573,6 +668,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+          unquote(api_read)
         end
 
         # F3.2 same-org FK: an attachment may only reference same-org parents.

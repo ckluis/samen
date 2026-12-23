@@ -15,6 +15,14 @@ defmodule Samen.Web.Settings.Live do
   def operator_plane?(%Mount{plane: %{kind: :operator}}), do: true
   def operator_plane?(_), do: false
 
+  attr :id, :string, required: true
+  attr :path, :string, default: nil
+
+  @doc "A record named by its id: a link to the organisation's record screen when `path` is given, else the id as text."
+  def record_ref(assigns) do
+    ~H|<a :if={@path} href={@path}>{@id}</a><span :if={!@path}>{@id}</span>|
+  end
+
   attr :mount, Mount, default: nil
   attr :org_id, :string, default: nil
   attr :active, :atom, default: :profile

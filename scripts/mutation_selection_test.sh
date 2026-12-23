@@ -230,6 +230,12 @@ else
   echo "$out" | tail -20
   bad "a red baseline did not name the failing test (exit $st)"
 fi
+kept="$(sed -n 's/^ *full output of the red baseline: //p' <<<"$out")"
+if [[ -n "$kept" && -f "$kept" ]] && grep -q "trailing line 60" "$kept"; then
+  ok "... and its whole output is kept in the file it names"
+else
+  bad "a red baseline's whole output was not kept (named: '${kept:-nothing}')"
+fi
 
 # 7b. Per-target timing: every run (and a job cancelled for time never reaches its report) prints the measured seconds per
 #     mutant per target, in the column order of scripts/mutation/rates.tsv, so that table is updated from evidence.

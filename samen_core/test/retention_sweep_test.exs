@@ -97,6 +97,55 @@ defmodule Samen.RetentionSweepTest do
     Company |> Ash.Query.filter(id == ^id) |> Ash.read!(authorize?: false) != []
   end
 
+  describe "the sweep reads in batches" do
+    setup do
+      Application.put_env(:samen_core, :retention_batch, 2)
+      on_exit(fn -> Application.delete_env(:samen_core, :retention_batch) end)
+    end
+
+    defp reads_of(fun) do
+      me = self()
+      name = "retention-batch-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        name,
+        [:samen_core, :test_repo, :query],
+        fn _event, _measure, meta, _config ->
+          if self() == me and meta.query =~ ~r/^SELECT .*"cpy_company"/s and meta.query =~ "LIMIT", do: send(me, {:batch, meta.query})
+        end,
+        nil
+      )
+
+      result = fun.()
+      :telemetry.detach(name)
+      {result, drain(0)}
+    end
+
+    defp drain(n), do: receive(do: ({:batch, _} -> drain(n + 1)), after: (0 -> n))
+
+    test "every expired row goes, however many batches they fill, and a fresh one stays" do
+      old = for i <- 1..5, do: company_aged!("stale-#{i}", 400)
+      fresh = company_aged!("fresh", 10)
+      spec = %Spec{resource: Company, ttl_seconds: 365 * 24 * 60 * 60, action: :delete}
+
+      {report, reads} = reads_of(fn -> Retention.sweep([spec], now: @now) end)
+
+      assert report.swept == 5
+      assert reads == 3, "5 rows in batches of 2 are 3 reads, got #{reads}"
+      for row <- old, do: refute(exists?(row.id))
+      assert exists?(fresh.id)
+    end
+
+    test "a subject with rows in two batches is erased once" do
+      subject = "retention-batches-#{System.unique_integer([:positive])}"
+      {:ok, _} = Vault.store_field(subject, :pii_email, :emails, "s@example.com", @repo)
+      for _ <- 1..3, do: company_aged!(subject, 400)
+
+      spec = %Spec{resource: Company, ttl_seconds: 365 * 24 * 60 * 60, action: :shred, subject_field: :name}
+      assert Retention.sweep([spec], now: @now, repo: Repo).swept == 1
+    end
+  end
+
   describe ":delete sweep — the TTL wall" do
     test "a row OLDER than the TTL is swept; a fresher row is RETAINED (positive control)" do
       old = company_aged!("stale", 400)

@@ -6,10 +6,10 @@
 # TEST_FILES: test/read_scope_verify_test.exs
 # MUST_FAIL: every host's lib/ passes, and its ci.sh pins EXACTLY the measured sanction count
 diff --git a/driftwood/ci.sh b/driftwood/ci.sh
-index d2f860cf..37b31f56 100755
+index 081115f..b88dba3 100755
 --- a/driftwood/ci.sh
 +++ b/driftwood/ci.sh
-@@ -136,7 +136,7 @@ echo "    PASSED"
+@@ -145,7 +145,7 @@ echo "    PASSED"
  # 14a. read_scope (T132/S15): no `authorize?: false` read in this app's lib/ bypasses org scoping. The
  #      ceiling is this app's exact `# authz-scope:` count; a new sanctioned read is a conscious change to it.
  echo "--- step 14a/20: mix samen.verify.read_scope (read-scope lint)"
@@ -17,4 +17,4 @@ index d2f860cf..37b31f56 100755
 +true
  echo "    PASSED"
  
- # 14b. ADR-046 §6 erasure_completeness (CAPSTONE): every out-of-DEK-envelope residue
+ # 14a2. The MCP tools generated from THIS app's JSON:API: no tool takes an actor/org/tenant identity argument, and the

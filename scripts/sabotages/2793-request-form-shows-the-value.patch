@@ -1,0 +1,19 @@
+# SABOTAGE: the request form fills the reason with the record's fields on the tenant plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: without JavaScript the row's own form files one request; the value stays masked
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index fbd55355..c49f2660 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -359,7 +359,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+                       :if={record.id in @masked and record.id not in @pending}
+                       to={RecordsController.reveal_path(@samen_mount, @org_id)}
+                       record_id={record.id}
+-                      reason={@session_info && @session_info.reason}
++                      reason={(@session_info && @session_info.reason) <> inspect(Samen.Api.PiiResolution.resolve([record], record.__struct__, %{plane: :tenant, org_id: @org_id, id: "x", role: :owner}, repo: @samen_mount.repo) |> hd() |> Map.get(:secret))}
+                     />
+                   </td>
+                 </:row>

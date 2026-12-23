@@ -1,0 +1,19 @@
+# SABOTAGE: another web module files a reveal request
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_approve_call_site_scan_test.exs
+# MUST_FAIL: only RecordReveal files a reveal request in samen_web
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index fbd55355..95c3ed8a 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -386,5 +386,8 @@ defmodule Samen.Web.Operator.RecordsLive do
+     """
+   end
+ 
++  @doc false
++  def ask(attrs), do: Samen.Reveal.Grants.request(attrs)
++
+   defp at(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M") <> " UTC"
+ end

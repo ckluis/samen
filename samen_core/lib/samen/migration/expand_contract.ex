@@ -233,8 +233,19 @@ defmodule Samen.Migration.ExpandContract do
   `@disable_ddl_transaction true`, and an index is not a catalogued object anyway.
   The catalog row for the underlying column was written by the transactional expand
   migration that ADDED the column. See the moduledoc "paired-migration pattern".
+
+  ## Options
+
+  `:name`, `:unique`, and `:where` (a literal SQL condition: the index is partial). Any other option is refused by name:
+  an option this helper does not build would otherwise give an index that is not the one asked for.
   """
+  @index_opts [:caller, :name, :unique, :where]
   def concurrent_index(table, columns, opts \\ []) do
+    case Keyword.keys(opts) -- @index_opts do
+      [] -> :ok
+      unknown -> raise ArgumentError, "concurrent_index does not build #{inspect(unknown)}; it takes :name, :unique and :where"
+    end
+
     caller = Keyword.fetch!(opts, :caller)
     __require_disabled_ddl_transaction__!(caller)
 
@@ -243,15 +254,22 @@ defmodule Samen.Migration.ExpandContract do
     name = Keyword.get(opts, :name) || default_index_name(tname, cols)
     unique = if Keyword.get(opts, :unique, false), do: "UNIQUE ", else: ""
     cols_sql = cols |> Enum.map(&q_ident/1) |> Enum.join(", ")
+    where = where_sql(opts[:where])
 
     drop_invalid_index(tname, name)
 
     Ecto.Migration.execute(
       "CREATE #{unique}INDEX CONCURRENTLY IF NOT EXISTS #{q_ident(name)} " <>
-        "ON #{q_ident(tname)} (#{cols_sql})",
+        "ON #{q_ident(tname)} (#{cols_sql})#{where}",
       # DROP INDEX CONCURRENTLY is also non-transactional — matches the disabled tx.
       "DROP INDEX CONCURRENTLY IF EXISTS #{q_ident(name)}"
     )
+  end
+
+  defp where_sql(nil), do: ""
+
+  defp where_sql(condition) when is_binary(condition) do
+    if String.trim(condition) == "", do: raise(ArgumentError, "concurrent_index: `where:` is empty"), else: " WHERE (#{condition})"
   end
 
   @doc """

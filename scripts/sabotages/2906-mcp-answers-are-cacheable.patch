@@ -1,0 +1,18 @@
+# SABOTAGE: An MCP answer does not say that it is private and never stored
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: MCP responses are private, no-store and nosniff
+diff --git a/samen_core/lib/samen/ai/mcp/endpoint.ex b/samen_core/lib/samen/ai/mcp/endpoint.ex
+index cd5c7844..0eff3a9c 100644
+--- a/samen_core/lib/samen/ai/mcp/endpoint.ex
++++ b/samen_core/lib/samen/ai/mcp/endpoint.ex
+@@ -188,7 +188,6 @@ defmodule Samen.AI.Mcp.Endpoint do
+ 
+   defp private_headers(conn) do
+     conn
+-    |> put_resp_header("cache-control", "private, no-store")
+     |> put_resp_header("vary", "Authorization, Accept, Origin")
+     |> put_resp_header("x-content-type-options", "nosniff")
+   end

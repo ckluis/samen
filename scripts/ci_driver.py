@@ -72,7 +72,7 @@ usage: scripts/ci quick|fast|pr|full [--budget S] [-j N] [--only STEP|GROUP[,…
 
   --budget S    stop STARTING steps once the next one's est_s would overrun S seconds of this
                 invocation (default 540; 0 = no budget). The first step of an invocation always
-                runs. Ends `INCOMPLETE n/m — continue: scripts/ci resume`.
+                runs (never-cached steps do not count as the first). Ends `INCOMPLETE n/m — continue: scripts/ci resume`.
   -j N          concurrent non-serial steps (default: cores/2).
   --only X      run only these steps/groups (comma-separated). A filtered run is never PR-ready.
   --only-steps X  like --only, but X are step IDS only (a step named like a group does not select the group).
@@ -1470,7 +1470,8 @@ class Run(object):
                         out("  (%s est %s exceeds the whole budget — running it anyway: the first step of an invocation always runs)" % (s.id, fmt_s(s.est)))
                     pending.remove(s)
                     self.launch(s)
-                    launched += 1
+                    if s.key:
+                        launched += 1  # a never-cached step runs on every resume, so it is not the step that always runs
                     if s.serial:
                         break
             if not self.running:

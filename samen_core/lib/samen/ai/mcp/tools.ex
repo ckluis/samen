@@ -41,8 +41,11 @@ defmodule Samen.AI.Mcp.Tools do
           input: map()
         }
 
-  @doc "Every tool of `router`, whoever may use it, sorted by name."
-  @spec vocabulary(module()) :: {:ok, [spec()]} | {:error, :unavailable}
+  @typedoc "Whose routes: a host's `AshJsonApi.Router`, or a list of domains."
+  @type source :: module() | [module()]
+
+  @doc "Every tool of `router`, whoever may use it, sorted by name. A list of domains is read as a router over them."
+  @spec vocabulary(source()) :: {:ok, [spec()]} | {:error, :unavailable}
   def vocabulary(router) do
     with {:ok, %{tools: tools}} <- build(router), do: {:ok, tools}
   end
@@ -52,18 +55,19 @@ defmodule Samen.AI.Mcp.Tools do
   tool would have had. `reason` is one of `:name` (not a usable, unique tool name), `:destination` (a related route
   whose destination is not served over the JSON:API or has no read action), `:primary_key`, `:argument_type`,
   `:argument_name` (an argument named `id`, `limit` or `after`), `:tenancy` (a tenant other than the organization),
+  `:internal` (a resource declared `internal: true`, or a relationship to one),
   `:attribute_type` (a shown attribute no JSON value
   comes from), `:attribute_name` (a shown attribute named `id` that is not the key), `:page_shape` (a read that limits or offsets its own
   rows, or has no page to serve), `:path`.
   """
   @type omission :: %{name: String.t(), reason: atom()}
-  @spec omitted(module()) :: {:ok, [omission()]} | {:error, :unavailable}
+  @spec omitted(source()) :: {:ok, [omission()]} | {:error, :unavailable}
   def omitted(router) do
     with {:ok, %{omitted: omitted}} <- build(router), do: {:ok, omitted}
   end
 
   @doc "The tool called `name`, or `:not_found`."
-  @spec lookup(module(), String.t()) :: {:ok, spec()} | :not_found | {:error, :unavailable}
+  @spec lookup(source(), String.t()) :: {:ok, spec()} | :not_found | {:error, :unavailable}
   def lookup(router, name) when is_binary(name) do
     with {:ok, tools} <- vocabulary(router) do
       case Enum.find(tools, &(&1.name == name)) do
@@ -166,13 +170,13 @@ defmodule Samen.AI.Mcp.Tools do
   end
 
   defp fingerprint(router) do
-    domains = router.domains()
+    domains = domains(router)
     resources = Enum.flat_map(domains, &Ash.Domain.Info.resources/1)
 
     destinations =
       for resource <- resources, rel <- Ash.Resource.Info.public_relationships(resource), do: rel.destination
 
-    modules = Enum.uniq([router | domains ++ resources ++ destinations])
+    modules = Enum.uniq(List.wrap(router) ++ domains ++ resources ++ destinations)
     :erlang.md5(:erlang.term_to_binary(for m <- modules, do: {m, m.module_info(:md5)}))
   rescue
     # a router whose domains cannot be listed has no fingerprint: the vocabulary is computed, and reports it
@@ -180,6 +184,9 @@ defmodule Samen.AI.Mcp.Tools do
       Failure.report(:mcp_fingerprint, nil, e)
       :unfingerprintable
   end
+
+  defp domains(domains) when is_list(domains), do: domains
+  defp domains(router), do: router.domains()
 
   defp compute(router) do
     with {:ok, candidates} <- candidates(router) do
@@ -210,6 +217,7 @@ defmodule Samen.AI.Mcp.Tools do
 
   defp representable(cand) do
     with :ok <- destination(cand),
+         :ok <- exposed(cand),
          :ok <- tenancy(cand),
          :ok <- page_shape(cand),
          :ok <- projectable(cand),
@@ -228,6 +236,13 @@ defmodule Samen.AI.Mcp.Tools do
     else
       _ -> {:error, :destination}
     end
+  end
+
+  # A framework-internal resource (`internal: true`: kernel-written, admin-read) is never a tool, nor is a relationship to
+  # one, whatever the host routes.
+  defp exposed(%{resource: resource} = cand) do
+    resources = if cand.route.relationship, do: [resource, destination_resource(cand)], else: [resource]
+    if Enum.any?(resources, &Samen.Info.internal?/1), do: {:error, :internal}, else: :ok
   end
 
   # A multitenant resource is read for the caller's organization (Call passes the actor's org as the tenant), so only
@@ -286,7 +301,7 @@ defmodule Samen.AI.Mcp.Tools do
   defp relationship_read(%{read_action: name}, dest), do: Ash.Resource.Info.action(dest, name)
 
   defp candidates(router) do
-    Enum.reduce_while(router.domains(), {:ok, []}, fn domain, {:ok, acc} ->
+    Enum.reduce_while(domains(router), {:ok, []}, fn domain, {:ok, acc} ->
       case domain_candidates(domain) do
         {:ok, found} -> {:cont, {:ok, acc ++ found}}
         {:error, :unavailable} = error -> {:halt, error}

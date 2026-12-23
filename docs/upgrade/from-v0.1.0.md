@@ -48,6 +48,8 @@ steps, in order:
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+- **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
+- **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -523,7 +525,7 @@ period.
 - `config :samen_web, Samen.Web.Csv, max_export_rows: n` sets the CSV export limit (default 100,000; a larger export is refused
   with 413 before any row is read).
 - `config :samen_core, :secret_vaults, [...]` lists a host vault that holds authentication secrets, so a data-subject export
-  never decrypts it.
+  names it under `withheld` and never decrypts it.
 
 Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
@@ -851,7 +853,7 @@ A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has no Mix, so 
 What the agent changes:
 
 1. `config/runtime.exs`: only while it still selects `Samen.Kms.AwsKmsDynamo` (an app that selects any other adapter keeps it, and skips this item; if it selects `Samen.Kms.FileBacked` already, it has what the item gives): in the `--deploy` part, delete the reads of `SAMEN_KMS_KEY_ID` and `SAMEN_KMS_REGION`, the `config :samen_core, Samen.Kms.AwsKmsDynamo, ...` block and the `aws_kms_dynamo_enabled` line, and put `config :samen_core, :kms_adapter, Samen.Kms.FileBacked` in their place. Nothing else reads the removed variables.
-2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1` and `operator_create/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
+2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1` and `member_add/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
 3. `docs/runbooks/deploy.md`: copy it from a freshly generated app.
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
@@ -868,7 +870,7 @@ When a key is gone for good, the key store commands of B21 run from the same bin
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use): `bin/<app> eval '<App>.Release.account_password(["grace@example.com"])'` and `bin/<app> eval '<App>.Release.demo_account([])'`. Each prints a generated password once to standard output; the person signs in on the normal sign-in page. Run again for the same address, `operator_create` says the address is already an operator (exit code 0) and `account_create` says the address already has an account (exit code 1); nothing is written either time. With `SAMEN_KMS_KEY_DIR` unset or unusable a command exits non-zero, names the variable and writes nothing. The password of `account_create` and `operator_create` can be given on standard input: `printf '%s\n' "$PASSWORD" | bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--password-stdin"])'`.
 
-Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create)' lib/<app>/release.ex`
+Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add)' lib/<app>/release.ex`
 
 Why: a person who deploys the packaged release makes the first operator and the first account with one `bin/<app> eval` command each, without Mix and without mail, on the file-backed key store.
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
@@ -1165,7 +1167,7 @@ the org, the agent name, the model, three token counts, the duration and the out
 a vault token. A host that mounts `Samen.AI.Domain` can also keep one row per call, written when the call is made outside a database
 transaction (a call made inside one is traced by event and span, writes no row and is counted by `[:samen, :ai, :model_call, :row_skipped]`).
 The rows are kernel-written and read by an admin of the org through the resource's own read action; the resource is `internal: true`, so
-the MCP `browse` tool neither lists nor reads it. To get the rows:
+no MCP tool reads it. To get the rows:
 
 1. Add the delegate migration with the reference version `20261114090000` (it is in the C2 table). The version sits before the tenant
    keyset-index migration (`20261114100000`), the way `samen_replay` does, because a keyset migration generated by C5 with this domain
@@ -1598,7 +1600,7 @@ forbidden errors on writes.
   `state_result/3`.
 - Erasure checks blind-index coverage before it destroys a key (an unregistered `_bidx` column returns
   `{:error, {:blind_index_uncovered, ...}}`); `Samen.Erasure.pending/1` lists unfinished erasures; a subject export never decrypts
-  secret-class vaults.
+  secret-class vaults and names what they hold (step D26).
 
 Find it: `rg -n 'Tagging|SearchIndex|Calendar.Event|SavedViews|vt_|materialize|Webhook.deliver|over_threshold|Consent.state|Erasure|Dsar' lib test priv`
 
@@ -1649,7 +1651,7 @@ filter is made. What changes for your app:
   no order.
 - API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
   `json_api` block (one that leaves the default does not compile; the Identity mount, the generated app and the reference verticals declare
-  it), and `?filter[...]` is then not applied: the list answers unfiltered. A host that offers a filter on a field stored in clear declares it
+  it), and `?filter[...]` is then not applied (step D23 makes the answer a 400 instead of the unfiltered list). A host that offers a filter on a field stored in clear declares it
   as an argument of a read action and a route for that action, for example `read :by_name do argument :name, :string; filter expr(name == ^arg(:name)) end`
   with `index :by_name, route: "/by_name"`, and clients call `/by_name?name=...`. No filter is offered on a vault-routed field.
 - `ListLive` `sortable:` and `filter_fields:` lists, and `keyset_sort:` options, name fields stored in clear.
@@ -1761,6 +1763,67 @@ personal fields; after the session is closed the same address lists none.
 **Check.** After a sign-in, the person's organisation has a new `session.signed_in` event; after an operator uses "Open account",
 the customer's organisation has none.
 
+### D23. An API list refuses a filter it does not take
+
+**When this applies.** Your app has a JSON:API endpoint (`rg -n 'use AshJsonApi.Router' lib`).
+
+Without this step `?filter[...]` on a list that takes no filter is dropped and the whole list is answered with a 200. In the
+endpoint module, add the plug as the last one before your API router, with that router:
+
+```elixir
+plug(Samen.Api.UnsupportedFilter, router: MyAppWeb.Api.Router)
+plug(MyAppWeb.Api.Router)
+```
+
+Such a request then answers 400 `invalid_filter`. A route whose action has an argument named `filter` still receives it. Tell the
+people who call your API: a client that sent a filter and got everything now gets an error. If your app was generated with
+`--api`, its `test/record_api_test.exs` has a test that expects the unfiltered list: change it to expect the 400.
+
+**Check.** `GET /api/v1/<type>?filter[name]=x` answers 400 with `"code": "invalid_filter"`, and the same address without the
+parameter answers 200.
+
+### D24. The MCP tools come from your JSON:API
+
+**Operator part.** The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
+
+This applies to an app that mounts `samen_mcp_route` or `Samen.Web.AI.McpPlug`. An app that mounts neither may add the line of sub-step 1.
+
+1. In your router, replace the mount. It takes the JSON:API router and the key plug your `/api/v1` uses, and stands outside a scope
+   that pipes through `:browser`:
+
+       samen_mcp_route(router: <App>Web.Api.Router, key_auth: <App>Web.Api.KeyAuthPlug)
+
+   In a `Plug.Router` write `forward("/mcp", to: Samen.AI.Mcp.Endpoint, router: <App>Web.Api.Router, key_auth: <App>Web.Api.KeyAuthPlug)`.
+   `:actor_resolver` and `:tool_opts` are refused when the router compiles. Delete the module `:actor_resolver` named, if nothing
+   else uses it. An app with no JSON:API adds one first (`json_api: true` on the scopes it mounts) or removes the mount.
+2. In your key plug, add `id: to_string(key_row.id)` to the `api_key` map. The rate limit and telemetry then name the key; without it
+   the limit still counts each key by a digest of its credential.
+3. A key needs scopes: a tool is listed and served only when the key's scopes and role allow its route over `/api/v1`. A key whose
+   scopes are empty lists no tool.
+4. Change the calls your MCP clients make:
+
+   | before | now |
+   |---|---|
+   | `browse` with no resource | the resource `samen://help`, and `samen://help/<type>` for one type |
+   | `browse(resource: "<table>")` | `<type>_index` (with `limit` and `after`), or `<type>_get` with `id` |
+   | `search` | no MCP tool; a read action with a public argument that you route is a tool with that argument |
+   | `drafts`, `action_proposals` | no MCP tool; write through `/api/v1`, or use the agent loop, whose writes a person approves |
+
+   Only the fields of the type's `show_fields` are served, and a protected field is `••••` on every plane.
+5. Optional config, with its defaults: `config :samen_core, Samen.AI.Mcp, calls_per_minute: 60, allowed_origins: []`. The limit is an
+   integer from 1 to 10,000 for one key, and another value stops the boot. A request with an `Origin` header is answered `403` unless
+   the list holds that origin exactly; a client that is not a web page sends none.
+6. If the compiler does not find `Samen.AI.Mcp.Endpoint`, run `mix deps.compile samen_core --force` once.
+
+Find it: `rg -n 'samen_mcp_route|McpPlug|actor_resolver|/mcp' lib config test`
+
+**Check.** `tools/list` with a key scoped `{"crm": ["read"]}` names `contact_index` or your own CRM types, and the same key gets
+the same types from `GET /api/help`. `mix samen.verify.tool_actor_identity` and `mix samen.verify.tool_surface` pass in the app.
+
+Why: the MCP server now serves exactly the read half of your API for the same keys. If skipped: the router does not compile with
+the old options.
+(CHANGELOG: "Changed: the MCP server serves the read routes of the JSON:API as tools")
+
 ### D25. The members page, the change-password page, and a confirmation for two-factor
 
 **When this applies.** Your router calls `samen_settings_routes`. The pages come with the macro; no migration is needed.
@@ -1782,6 +1845,52 @@ Find it: `rg -n 'settings/members|security/password|security/2fa|TotpEnrollLive'
 
 **Check.** Signed in as an owner, `/settings/members` lists the people of the organisation; signed in as a member it names nobody. On
 an app with `spine_sessions: true`, `/settings/security` links to "Change your password".
+
+### D26. A subject export names what it leaves out, and a sensitive business field can be exported
+
+**Operator part.** The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+
+**When this applies.** Your app calls `Samen.Dsar.export_subject/2`, or a resource has a field routed to `:pii_secret`
+(`rg -n 'export_subject|pii_secret' lib`). An app generated before this step has one on `Vertical.Record` and on every resource
+from `mix samen.gen.resource`: the field named `secret`.
+
+1. Code that reads the export:
+   - `:org_id` must be the organisation that owns the record. Another one answers `{:error, :subject_not_in_org}`.
+   - When the organisation cannot be told (no record with this id in the registered domains, or a record without one),
+     `organization.checked` is `false` with the reason, and the tenant plane gets every value masked. To export the vaulted
+     fields of a record that was deleted, use the operator plane with a reveal grant for that id.
+   - `withheld` names every field in a secret-class vault and never carries its value. `not_included` names what the export does
+     not hold: clear columns, custom fields, files, other records. Hand both over with the export.
+   - `current` is `false` on an earlier value that is still stored. `"[unreadable]"` is a value the key store could not open now:
+     fix the key store and export again.
+2. `:pii_secret` is for sign-in and signing secrets. A field that holds a person's or a customer's data belongs in a personal-data
+   vault, or the export only names it. To move one, change the vault in the resource, in both places:
+
+   ```elixir
+   vault(:pii_sensitive)
+   pii_attribute(:secret, :string, vault: :pii_sensitive, description: "...")
+   ```
+
+   Leave `Identity.Credential` and `Primitives.Webhook` as they are.
+3. The stored values still name the old vault, and a value is read only when the vault matches. Between the deploy and this
+   statement the field reads masked on every plane; nothing is lost. Run it once per moved field, with the resource's table and
+   its id column in place of `abc_widget` and `abc_id`, and the field's name in place of `secret`:
+
+   ```sql
+   UPDATE pii_vault
+      SET vault_name = 'pii_sensitive', label = 'pii_sensitive/secret'
+    WHERE vault_name = 'pii_secret'
+      AND field_name = 'secret'
+      AND subject_id IN (SELECT abc_id::text FROM abc_widget);
+   ```
+
+   It changes no key, no encrypted value, no token and no row of the app's own tables, so blind indexes and erasure work as
+   before. To undo it, swap the two vault names and deploy the previous resource.
+
+If you do not move the field, nothing breaks: it reads as before, and an export names it under `withheld`.
+
+**Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
+`organization.checked: true` and the moved field in `personal_data`.
 
 ## E. Test changes
 
@@ -2042,7 +2151,11 @@ B12 (sign-up mail, the local sink, the mailbox pages and the production check) c
 B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
+D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. A generated app was not run through it.
+
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
+
+D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

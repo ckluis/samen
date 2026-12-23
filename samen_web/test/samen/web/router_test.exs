@@ -30,8 +30,8 @@ defmodule Samen.Web.RouterTest do
       # macro expands; a real host places `:csat` in a scope with no auth
       # pipeline).
       samen_module_routes(:csat, Some.Host.Support, repo: Some.Host.Repo)
-      # T142: mounting WITH an :actor_resolver compiles (the safe-by-construction happy path).
-      samen_mcp_route(actor_resolver: {Some.Host.KeyAuthPlug, :resolve_scope, []})
+      # Mounting with the router and the key plug compiles.
+      samen_mcp_route(router: Some.Host.Api.Router, key_auth: Some.Host.KeyPlug)
     end
   end
 
@@ -104,30 +104,56 @@ defmodule Samen.Web.RouterTest do
     assert "/portal/:org" in paths
     # T79 (spec §I6) — the unauthenticated CSAT survey-response route.
     assert "/support/csat/:token" in paths
-    # T142: the MCP route mounted WITH a resolver (in HostRouter above) registered its forward.
+    # The MCP route of HostRouter above registered its forward.
     assert "/mcp" in paths
   end
 
-  # T142 — samen_mcp_route is safe-by-construction: no :actor_resolver ⇒ compile-time refusal.
-  describe "T142: samen_mcp_route requires an :actor_resolver (no insecure default)" do
-    test "the guard refuses opts with no :actor_resolver and accepts opts with one" do
-      assert_raise ArgumentError, ~r/actor_resolver/, fn ->
-        Samen.Web.Router.__require_actor_resolver__!([])
+  describe "a public page has no operator plane" do
+    test "a router that mounts the portal or the survey page with `plane: :operator` does not compile" do
+      for {kind, name} <- [kb: KbOperatorProbeRouter, csat: CsatOperatorProbeRouter] do
+        assert_raise ArgumentError, ~r/public page and has no operator plane/, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule unquote(Module.concat(__MODULE__, name)) do
+                use Phoenix.Router
+                import Phoenix.LiveView.Router
+                import Samen.Web.Router
+                samen_module_routes(unquote(kind), Some.Host.Cms, repo: Some.Host.Repo, plane: :operator)
+              end
+            end
+          )
+        end
       end
-
-      assert_raise ArgumentError, ~r/actor_resolver/, fn ->
-        Samen.Web.Router.__require_actor_resolver__!(path: "/mcp", tool_opts: [])
-      end
-
-      assert :ok =
-               Samen.Web.Router.__require_actor_resolver__!(
-                 actor_resolver: {Some.Host.KeyAuthPlug, :resolve_scope, []}
-               )
     end
 
-    test "mounting samen_mcp_route/1 with NO :actor_resolver RAISES at macro expansion (won't compile)" do
-      assert_raise ArgumentError, ~r/actor_resolver/, fn ->
-        defmodule McpNoResolverProbeRouter do
+    test "the same page on the tenant plane, and a workspace module on the operator plane, are accepted" do
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:kb, [])
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:csat, plane: :tenant)
+      assert :ok = Samen.Web.Router.__refuse_public_on_operator__!(:support, plane: :operator)
+    end
+  end
+
+  describe "samen_mcp_route requires the router and the key plug (no insecure default)" do
+    test "RED: options without :router or :key_auth are refused; CONTROL: both are accepted" do
+      for opts <- [[], [path: "/mcp"], [router: Some.Host.Api.Router], [key_auth: Some.Host.KeyPlug], :not_options] do
+        assert_raise ArgumentError, ~r/requires :router .* and :key_auth/, fn -> Samen.Web.Router.__check_mcp_opts__!(opts) end
+      end
+
+      assert :ok = Samen.Web.Router.__check_mcp_opts__!(router: Some.Host.Api.Router, key_auth: Some.Host.KeyPlug)
+    end
+
+    test "RED: the options of an earlier release are refused with the upgrade step, also beside the new ones" do
+      for {old, name} <- [{[actor_resolver: {A, :b, []}], ":actor_resolver"}, {[tool_opts: []], ":tool_opts"}],
+          opts <- [old, [router: Some.Host.Api.Router, key_auth: Some.Host.KeyPlug] ++ old] do
+        error = assert_raise ArgumentError, fn -> Samen.Web.Router.__check_mcp_opts__!(opts) end
+        assert error.message =~ name
+        assert error.message =~ "step D24"
+      end
+    end
+
+    test "RED: a router that mounts samen_mcp_route with no key plug does not compile" do
+      assert_raise ArgumentError, ~r/requires :router/, fn ->
+        defmodule McpNoKeyPlugProbeRouter do
           use Phoenix.Router
           import Samen.Web.Router
 

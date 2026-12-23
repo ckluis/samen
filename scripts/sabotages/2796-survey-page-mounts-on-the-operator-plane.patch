@@ -1,0 +1,19 @@
+# SABOTAGE: survey page mounts on the operator plane
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/router_test.exs
+# MUST_FAIL: a router that mounts the portal or the survey page with `plane: :operator` does not compile
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 0e5164aa..2adf443e 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -2090,7 +2090,7 @@ defmodule Samen.Web.Router do
+   @doc false
+   # The help portal and the survey answer page are for people with no session: they have no operator version, so a router that
+   # asks for one does not compile (an operator reads a customer's help desk through the `:support` mount).
+-  def __refuse_public_on_operator__!(kind, opts) when kind in [:kb, :csat] do
++  def __refuse_public_on_operator__!(kind, opts) when kind in [:kb] do
+     if Keyword.get(opts, :plane, :tenant) == :operator do
+       raise ArgumentError, "samen_module_routes #{inspect(kind)} is a public page and has no operator plane; leave out `plane: :operator`"
+     end

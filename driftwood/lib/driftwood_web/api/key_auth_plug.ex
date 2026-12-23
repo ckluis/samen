@@ -108,6 +108,7 @@ defmodule DriftwoodWeb.Api.KeyAuthPlug do
       org_id = to_string(key_row.org_id)
 
       key = %{
+        id: to_string(key_row.id),
         org_id: org_id,
         plane: key_row.plane,
         scopes: key_row.scopes || %{},

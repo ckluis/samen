@@ -203,11 +203,11 @@ try do
       expected_type = FieldTypeMenu.ash_type(field_type)
 
       unless File.read!(resource_file) =~
-               "pii_attribute(:secret, #{expected_type}, vault: :pii_secret)" do
+               "pii_attribute(:secret, #{expected_type}, vault: :pii_sensitive)" do
         halt.(
           1,
           "FAIL: #{resource_file} does not declare pii_attribute(:secret, #{expected_type}, " <>
-            "vault: :pii_secret) for --field-type #{field_type}."
+            "vault: :pii_sensitive) for --field-type #{field_type}."
         )
       end
 

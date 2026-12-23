@@ -225,6 +225,7 @@ instances. Make the mechanisms cluster-safe one at a time, each behind its own s
 | Nonce cache (#1) | A Postgres table with a unique `(kid, nonce)` index and a sweep job; replay becomes a unique-violation. No new infrastructure |
 | AI kill switch (#2) | Persist the switch (a row, audited in the same transaction) and read it through a short TTL cache; `rearm` deletes the row. Provider-trip counters from the run log, as the rate trip already does |
 | Rate limiter (#3) | a shared Hammer backend (Redis, or a Postgres counter table); `Samen.Web.RateLimit` is the single seam |
+| MCP rate limiter (`Samen.AI.Mcp.RateLimit`, added 2026-12-22) | An ETS counter per key and clock minute on this node: with N instances the effective limit is N times the configured one. A Postgres counter table behind `hit/2` is the path |
 | Flag cache (#4), PubSub and Presence (#10) | `Phoenix.PubSub` over `Phoenix.PubSub.PG2` needs distribution, which this ADR refuses; use a Postgres `LISTEN/NOTIFY` PubSub adapter instead, which also carries the flag invalidation |
 | KMS (#5) | The AWS KMS + DynamoDB adapter (PROD-1) is the production path; `FileBacked` stays a single-node fallback by definition (it is today the only non-AWS adapter) |
 | Break-glass audit (#6), anchor (#7), file storage (#8), fleet credential (#9) | Production adapters already exist or are planned (S3 Object Lock anchor, S3 storage, a durable credential store); the local ones remain single-node by definition |

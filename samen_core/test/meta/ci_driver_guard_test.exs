@@ -371,6 +371,9 @@ end
 defmodule Samen.Meta.CiDriverGuardTest.ActionsTimeouts do
   use ExUnit.Case, async: true
 
+  # it builds the nightly plan, which lists every mutant of the watch-list
+  @moduletag timeout: 300_000
+
   test "TIMEOUT every Actions job has a timeout from observed runs, never a flat 350" do
     Samen.Meta.CiDriverGuard.run_case!("TIMEOUT")
   end

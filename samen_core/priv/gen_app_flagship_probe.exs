@@ -34,7 +34,7 @@
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
 #   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
 #      gate ARMED, driven over real HTTP by people (anonymous, owner, teammate, operator) through the app's own pages;
-#      priv/gen_journey_frontier.exs records how far each strand passes today (docs/ci.md, "The journey check").
+#      every step must pass (docs/ci.md, "The journey check").
 #      The probe fails if the journey exits non-zero or prints no verdict; one source flip (the generated router's
 #      sign-in routes removed) must turn the journey red at its first step, and is restored byte-exact.
 #   6. TWO SABOTAGES binding the new surfaces to real correctness (non-vacuity):
@@ -714,7 +714,7 @@ try do
       [Ecto.UUID.dump!(flagship_record.id)]
     )
 
-  real_masked = Samen.Masked.new(real_token, :pii_secret)
+  real_masked = Samen.Masked.new(real_token, :pii_sensitive)
 
   real_reveal = fn ->
     Samen.Reveal.reveal(real_operator, real_masked, :reveal_#{spec.abbrev}, #{module}.Vertical.Record, subject_id: real_subject)
@@ -825,6 +825,29 @@ try do
 
   IO.puts("FLAGSHIP: ADR-055 a REAL reveal in the generated app returns the seeded plaintext after approve " <>
             "(denied before the grant and after revoke), the audit chain verifies and lists the grant")
+
+  # A subject export of the record this app generated, with nothing configured by hand: the organisation is established
+  # from the record, the scaffolded sensitive field is personal data and comes back in clear, and another organisation
+  # is refused.
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: api_org) do
+    {:ok, %{organization: %{checked: true}, records: [%{archived_at: nil}], withheld: [], personal_data: [%{field: "secret", value: ^api_secret, current: true}]}} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the subject export of the generated record is not complete: \#{inspect(other, limit: 20)}")
+      System.halt(1)
+  end
+
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: Ecto.UUID.generate()) do
+    {:error, :subject_not_in_org} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: a subject export for another organisation was not refused: \#{inspect(other, limit: 5)}")
+      System.halt(1)
+  end
+
+  IO.puts("FLAGSHIP: a subject export of the generated record returns its sensitive field in clear to its own organisation and refuses another one")
 
   {:ok, api_user} =
     #{module}.Operator.User
@@ -1270,7 +1293,7 @@ try do
   end
 
   {journey_out, journey_code} = run_journey.()
-  IO.puts("\njourney exit: #{journey_code}  (MUST be 0 — every step before a frontier passes, each frontier fails as declared)")
+  IO.puts("\njourney exit: #{journey_code}  (MUST be 0 — every step passes; with a frontier file, each frontier fails as declared)")
   show_journey.(journey_out)
 
   journey_ok? = journey_out =~ ~r/^JOURNEY: (OK \(the frontier is honoured\)|ALL STEPS PASS)$/m
@@ -2714,8 +2737,9 @@ try do
   max_connections = 40
   """, [:append])
 
-  {out_start, code_start} = rel_run.(rel_pg_ctl, ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], [])
-  if code_start != 0, do: (IO.puts(out_start); halt.(1, "FAIL (release): the throwaway cluster did not start."))
+  # a server started on macOS from an environment with no locale stops at once ("postmaster became multithreaded")
+  {out_start, code_start} = rel_run.(rel_pg_ctl, ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], env: [{"LC_ALL", "C"}])
+  if code_start != 0, do: (IO.puts([out_start, File.read(Path.join(rel_pg, "pg.log")) |> elem(1) |> to_string()]); halt.(1, "FAIL (release): the throwaway cluster did not start."))
 
   rel_db = "#{rel_app}_release"
   rel_pgargs = ["-h", "localhost", "-p", Integer.to_string(rel_port), "-U", rel_user]
@@ -2870,6 +2894,24 @@ try do
   end
 
   IO.puts("FLAGSHIP: release — operator_create and account_create each print one generated password; a second run says the address exists (exit 0 / 1) and prints none; the stdin form prints none")
+
+  # a person joins the organisation the account command made, by its id (the command gives it no slug); again; and an
+  # organisation nobody has
+  rel_sql = fn sql -> rel_run.(rel_psql, rel_pgargs ++ ["-d", rel_db, "-Atc", sql], []) |> elem(0) |> String.trim() end
+  [rel_org_table] = rel_sql.("select table_name from information_schema.tables where table_schema = 'public' and table_name ~ '^[a-z]+_org$'") |> String.split("\n")
+  rel_org_col = String.replace_suffix(rel_org_table, "_org", "")
+  acme = rel_sql.("select #{rel_org_col}_id from #{rel_org_table} where #{rel_org_col}_name = 'Acme'")
+  {m1, f1} = rel_eval.(rel_cmd.("member_add", ["rel-member@example.test", "--org", acme, "--role", "member"]), [])
+  {m2, f2} = rel_eval.(rel_cmd.("member_add", ["rel-member@example.test", "--org", acme, "--role", "member"]), [])
+  {m3, f3} = rel_eval.(rel_cmd.("member_add", ["rel-other@example.test", "--org", "no-such-org", "--role", "member"]), [])
+
+  if f1 != 0 or length(rel_pw.(m1)) != 1 or f2 != 0 or not (m2 =~ "is already a member") or rel_pw.(m2) != [] or f3 != 1 or
+       not (m3 =~ "no organisation has that slug or id") do
+    show.(m1 <> m2 <> m3, rel_secrets ++ rel_pw.(m1))
+    halt.(1, "FAIL (release): member_add did not add one member, say so the second time and refuse an unknown organisation (exits #{f1}, #{f2}, #{f3}).")
+  end
+
+  IO.puts("FLAGSHIP: release — member_add adds a person to an organisation by its id, says so the second time, and refuses an organisation nobody has")
 
   {op_pw, ac_pw} = :persistent_term.get({:flagship_probe, :rel_pws})
   :persistent_term.erase({:flagship_probe, :rel_pws})

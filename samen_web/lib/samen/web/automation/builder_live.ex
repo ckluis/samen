@@ -34,8 +34,7 @@ defmodule Samen.Web.Automation.BuilderLive do
   `mount`/`load` — no `phx-click` required to see it (asserted with no connected
   socket by `automation_builder_live_test.exs`). Creating/editing a workflow, adding
   a condition/action, pausing/resuming, and "Run now" are `phx-click`/`phx-submit`
-  writes that, per ADR-042, may depend on the live client — proven browser-real
-  against T113's socket (`_orch/tasks/T118/work/`).
+  writes that, per ADR-042, may depend on the live client.
   """
   use Phoenix.LiveView
 

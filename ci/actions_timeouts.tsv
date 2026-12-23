@@ -35,7 +35,7 @@ gen_probes	13.1	30	20
 multinode	2.9	15	5
 mutation	2.0	15	60
 mutation_changed	0.9	15	16
-mutation_watchlist_*	29.8	60	260
+mutation_watchlist*	29.8	60	260
 preflight	5.5	15	52
 sabotage	6.3	15	60
 sabotage_changed	29.8	60	13

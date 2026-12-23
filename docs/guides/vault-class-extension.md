@@ -46,6 +46,10 @@ FAILS closed (`Samen.Pii.Verifiers.VaultDeclared` / the `MaterializePii` transfo
 own check) — this is the closed-world guarantee that makes the recipe below safe to
 follow without a checklist of "don't forget to also update X."
 
+One name has a meaning of its own: `:pii_secret` (and any vault listed under `config :samen_core, :secret_vaults`)
+holds sign-in and signing secrets. A subject export names such a field and never decrypts it. A field with a person's
+or a customer's data goes in any other vault; the generators use `:pii_sensitive`.
+
 ## 1 · The files a vertical touches — enumerated
 
 For the common case (§2, a new field of a type samen already ships, e.g. `:string`,

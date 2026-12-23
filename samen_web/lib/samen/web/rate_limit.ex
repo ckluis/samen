@@ -38,6 +38,8 @@ defmodule Samen.Web.RateLimit do
   | `:totp_verify_credential` | 5/min per credential id | — |
   | `:password_change_credential` (the current password, asked again of a signed-in person) | 5/min per credential id | — |
   | `:invite_inviter` / `:invite_org` (a team invitation sent or sent again) | 20/hr per inviter user id, 50/hr per organisation id | — |
+  | `:operator_session_open` / `:operator_session_open_org` (an operator's session opened from the record screen) | 20/hr per operator id, 50/hr per organisation id | — |
+  | `:operator_reveal_request` / `:operator_reveal_request_org` (a reveal asked for from the record screen) | 20/hr per operator id, 50/hr per organisation id | — |
 
   Both axes are independent: an IP-rotating attacker is still caught per-account; an
   account-rotating attacker is still caught per-IP. Over-limit → `{:error, :rate_limited}`
@@ -75,6 +77,12 @@ defmodule Samen.Web.RateLimit do
     # Team invitations (`Samen.Web.Settings.Invitations.rate_limit/1`): sends and resends per inviter and per organisation.
     invite_inviter: {20, 3_600_000},
     invite_org: {50, 3_600_000},
+    # The operator console's record screen (`Samen.Web.Operator.Impersonation.open_for_records/5`,
+    # `Samen.Web.Operator.RecordReveal.request/4`): sessions opened and reveals asked for, per operator and per organisation.
+    operator_session_open: {20, 3_600_000},
+    operator_session_open_org: {50, 3_600_000},
+    operator_reveal_request: {20, 3_600_000},
+    operator_reveal_request_org: {50, 3_600_000},
     # Webhook ingress (ADR-038 §6.3; T19).
     webhook_ingress: {1000, 60_000},
     webhook_bad_sig: {60, 60_000},

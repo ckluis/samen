@@ -89,7 +89,7 @@ defmodule Samen.Resource do
     {embeddable, opts} = Keyword.pop(opts, :embeddable, [])
     # ARCH-4: the logical attribute the default keyset list page sorts by (`nil` = `id`).
     {keyset_sort, opts} = Keyword.pop(opts, :keyset_sort)
-    # Framework-internal (kernel-written, admin-read): never offered to the MCP `browse` tool.
+    # Framework-internal (kernel-written, admin-read): never an MCP tool.
     {internal, opts} = Keyword.pop(opts, :internal, false)
     embeddable = normalize_embeddable!(embeddable, __CALLER__)
     {base, ash_opts} = Keyword.pop(opts, :base)

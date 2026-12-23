@@ -1,0 +1,19 @@
+# SABOTAGE: an archived record is exported without saying so
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: an archived record is exported and says when it was archived
+diff --git a/samen_core/lib/samen/dsar/records.ex b/samen_core/lib/samen/dsar/records.ex
+index 7ce76bb7..2ca2d0a4 100644
+--- a/samen_core/lib/samen/dsar/records.ex
++++ b/samen_core/lib/samen/dsar/records.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Dsar.Records do
+ 
+   defp located(found, reason) do
+     %{
+-      records: Enum.map(found, &%{resource: inspect(&1.resource), org_id: &1.org_id, archived_at: &1.archived_at}),
++      records: Enum.map(found, &%{resource: inspect(&1.resource), org_id: &1.org_id, archived_at: nil}),
+       organization: %{checked: reason == nil, reason: reason, note: Map.fetch!(@notes, reason)},
+       modules: Enum.map(found, & &1.resource),
+       # with no record there is nothing to compare a vault row with

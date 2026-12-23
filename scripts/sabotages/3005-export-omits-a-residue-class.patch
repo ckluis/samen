@@ -1,0 +1,18 @@
+# SABOTAGE: agent transcripts are not named among what the export does not hold
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: every kind of data the erasure gate discovers has a name here
+diff --git a/samen_core/lib/samen/dsar/records.ex b/samen_core/lib/samen/dsar/records.ex
+index 7ce76bb7..968147d0 100644
+--- a/samen_core/lib/samen/dsar/records.ex
++++ b/samen_core/lib/samen/dsar/records.ex
+@@ -127,7 +127,6 @@ defmodule Samen.Dsar.Records do
+       custom_fields(residues),
+       files(residues, subject_id, org_id, repo),
+       reviewed_columns(repo),
+-      transcripts(residues),
+       [
+         %{
+           kind: :other_records,

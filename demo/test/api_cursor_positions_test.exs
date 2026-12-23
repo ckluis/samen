@@ -45,18 +45,21 @@ end
 defmodule Demo.ApiExplicitFilterTest do
   @moduledoc """
   A filter on a field stored in clear is offered explicitly: a read action takes the value as an argument, the route accepts
-  it as a query parameter of the route, and `?filter[...]` stays unapplied.
+  it as a query parameter of the route. A `?filter[...]` the route does not take is refused by `Samen.Api.UnsupportedFilter`,
+  which the endpoint mounts ahead of the router.
   """
   use ExUnit.Case, async: false
 
   alias Demo.CursorFixture.Item
 
   # The router's prefix is stripped into `script_name`, as a forwarding router does.
-  defp get(path) do
-    conn = Plug.Test.conn(:get, path) |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
+  defp get(path, plug \\ Demo.CursorFixture.EndpointA), do: request(:get, path, plug)
+
+  defp request(method, path, plug) do
+    conn = Plug.Test.conn(method, path) |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
     segments = path |> String.split("?", parts: 2) |> hd() |> String.split("/", trim: true)
     conn = %{conn | script_name: [hd(segments)], path_info: tl(segments)}
-    Demo.CursorFixture.Router.call(conn, Demo.CursorFixture.Router.init([]))
+    plug.call(conn, plug.init([]))
   end
 
   setup do
@@ -71,10 +74,36 @@ defmodule Demo.ApiExplicitFilterTest do
     assert [%{"attributes" => %{"label" => "Bravo"}}] = Jason.decode!(conn.resp_body)["data"]
   end
 
-  test "CONTROL: ?filter[label] is not applied on the plain list" do
-    conn = get("/cursorfx/cursor_items?filter[label]=Bravo")
+  test "a filter the plain list does not take is refused, naming neither field nor value" do
+    for query <- ["filter[label]=Bravo", "filter=Bravo", "filter[label][eq]=Bravo&page[limit]=1", "sort=label&filter[nope]=Bravo"] do
+      conn = get("/cursorfx/cursor_items?" <> query)
+      assert conn.status == 400
+      assert ["application/vnd.api+json" <> _] = Plug.Conn.get_resp_header(conn, "content-type")
+      assert %{"errors" => [error]} = body = Jason.decode!(conn.resp_body)
+      refute Map.has_key?(body, "data")
+      assert %{"code" => "invalid_filter", "status" => "400", "source" => %{"parameter" => "filter"}} = error
+      assert %{"meta" => %{"_hint" => _}} = error
+      refute conn.resp_body =~ "Bravo"
+      refute conn.resp_body =~ "nope"
+    end
+  end
+
+  test "CONTROL: the router alone drops the filter and lists everything; without a filter the endpoint lists everything" do
+    for conn <- [get("/cursorfx/cursor_items?filter[label]=Bravo", Demo.CursorFixture.Router), get("/cursorfx/cursor_items")] do
+      assert conn.status == 200
+      assert length(Jason.decode!(conn.resp_body)["data"]) == 3
+    end
+  end
+
+  test "a route whose action has an argument named filter still receives it" do
+    conn = get("/cursorfx/cursor_items/by_filter?filter[label]=Bravo")
     assert conn.status == 200
-    assert length(Jason.decode!(conn.resp_body)["data"]) == 3
+    assert [%{"attributes" => %{"label" => "Bravo"}}] = Jason.decode!(conn.resp_body)["data"]
+  end
+
+  test "a path the router does not serve is the router's to answer" do
+    assert get("/cursorfx/nothing_here?filter[label]=Bravo").status == 404
+    refute request(:post, "/cursorfx/cursor_items?filter[label]=Bravo", Demo.CursorFixture.EndpointA).resp_body =~ "invalid_filter"
   end
 end
 

@@ -132,6 +132,9 @@ defmodule DriftwoodWeb.Router do
     key_auth: DriftwoodWeb.Api.KeyAuthPlug
   )
 
+  # The MCP server: the API's read routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+  samen_mcp_route(router: DriftwoodWeb.Api.Router, key_auth: DriftwoodWeb.Api.KeyAuthPlug)
+
   scope "/", DriftwoodWeb do
     pipe_through(:browser)
 

@@ -6,7 +6,7 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
       attribute twice;
     * the literal `vt_` in ANY string the catalog entry can carry from the resource's meaning. The AI chokepoint
       refuses any metadata string containing `vt_` (a vault-token sentinel), so one such string would refuse every
-      auto-grounded completion and the MCP browse. "Any string" is by construction, not by a list of sources: the
+      auto-grounded completion and the MCP tool list. "Any string" is by construction, not by a list of sources: the
       check scans `Samen.Catalog.Meaning.string_leaves/1`, the leaves of what the reader (`table/1`, `fields/1`,
       `relationship_descriptions/1`) itself returns, with `Samen.AI.VtSentinel`, the predicate the chokepoint uses.
       A new facet added to the reader is covered without touching this module. That covers the table label,
@@ -142,7 +142,7 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
           [:meaning | path],
           "#{inspect(module)}: the catalog meaning text at #{inspect(path)} contains the literal " <>
             "#{inspect(VtSentinel.sentinel())} (#{inspect(text)}). The AI chokepoint refuses any metadata string " <>
-            "containing it, which would refuse every auto-grounded completion and the MCP browse. " <>
+            "containing it, which would refuse every auto-grounded completion and the MCP tool list. " <>
             "Reword it (or rename the attribute or value) without a vault-token prefix."
         )
     end

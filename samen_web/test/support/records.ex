@@ -35,8 +35,8 @@ defmodule Samen.WebTest.Records.Item do
   end
 
   pii do
-    vault(:pii_secret)
-    pii_attribute(:secret, :string, vault: :pii_secret)
+    vault(:pii_sensitive)
+    pii_attribute(:secret, :string, vault: :pii_sensitive)
     reveal(:reveal_wrr)
   end
 
@@ -96,12 +96,18 @@ defmodule Samen.WebTest.Records.Loose do
   end
 
   pii do
-    vault(:pii_secret)
-    pii_attribute(:secret, :string, vault: :pii_secret)
+    vault(:pii_sensitive)
+    pii_attribute(:secret, :string, vault: :pii_sensitive)
+    reveal(:reveal_wrl)
   end
 
   actions do
     defaults([:read, :destroy, create: :*, update: :*])
+
+    action :reveal_wrl, :map do
+      argument(:subject_id, :string, allow_nil?: false)
+      run({Samen.Reveal.GrantProbe, label: :secret})
+    end
   end
 
   policies do
@@ -111,6 +117,10 @@ defmodule Samen.WebTest.Records.Loose do
 
     policy action_type([:read, :update, :destroy]) do
       authorize_if(always())
+    end
+
+    policy action(:reveal_wrl) do
+      authorize_if(actor_present())
     end
   end
 end

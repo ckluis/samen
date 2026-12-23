@@ -117,9 +117,8 @@ defmodule Samen.Extension do
             default: false,
             doc:
               "When true, the resource is framework-internal: the kernel writes it and an admin reads it " <>
-                "through its own read action's policy, so it is never offered to a surface that reads with " <>
-                "authorization off over a plain org filter (the MCP `browse` tool lists no such resource " <>
-                "and reads none). Usually set via `use Samen.Resource, internal: true`."
+                "through its own read action's policy, so it is never offered to an external " <>
+                "agent: no MCP tool is generated for it or for a relationship to it. Usually set via `use Samen.Resource, internal: true`."
           ],
           keyset_sort: [
             type: :atom,

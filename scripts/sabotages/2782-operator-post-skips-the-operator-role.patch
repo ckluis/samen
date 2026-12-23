@@ -1,0 +1,19 @@
+# SABOTAGE: the POST action trusts the route instead of resolving the operator role
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_impersonation_post_test.exs
+# MUST_FAIL: a person who is no operator opens nothing, with the gate in front of the route and without it
+diff --git a/samen_web/lib/samen/web/operator/records_controller.ex b/samen_web/lib/samen/web/operator/records_controller.ex
+index b0cf18ee..d59c0214 100644
+--- a/samen_web/lib/samen/web/operator/records_controller.ex
++++ b/samen_web/lib/samen/web/operator/records_controller.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Web.Operator.RecordsController do
+     conn = conn |> fetch_session() |> fetch_flash()
+     mount = conn.private.samen_mount
+     session = get_session(conn)
+-    role = Authz.resolve_role(mount, session)
++    role = Authz.resolve_role(mount, session) || :operator_support
+ 
+     if role in @roles,
+       do: fun.(conn, mount, role, Impersonation.request_operator_id(mount, session)),

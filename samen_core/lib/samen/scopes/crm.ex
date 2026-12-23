@@ -51,6 +51,13 @@ defmodule Samen.Scopes.Crm do
   M5). The CRM detail timeline now reads `Samen.Scopes.Work.Task` through the
   generic `(subject_key, subject_id)` object-ref anchor.
 
+  ## The public API (opt-in)
+
+  `json_api: true` exposes the five resources over JSON:API, read-only: an allowlist of fields and a bounded `get` and
+  `index` route each (types `company`, `person`, `pipeline`, `opportunity`, `attachment`). The host needs `ash_json_api`
+  in its deps and mounts a router over the domain; the option without the dependency raises. The default is `false`:
+  nothing is published.
+
   ## Abbrevs (permanent, registry-checked)
 
   Each resource carries a permanent 3-letter abbrev, reserved in
@@ -93,6 +100,9 @@ defmodule Samen.Scopes.Crm do
     # blueprint call receives a LITERAL abbrev string.
     abbrevs = resolve_abbrevs(Keyword.get(opts, :abbrevs), __CALLER__)
 
+    # Opt-in public API surface, as on `Samen.Scopes.Identity`: a mount publishes nothing unless the host asks.
+    json_api? = Keyword.get(opts, :json_api, false) |> Macro.expand(__CALLER__)
+
     company_mod = Module.concat(namespace, Company)
     person_mod = Module.concat(namespace, Person)
     pipeline_mod = Module.concat(namespace, Pipeline)
@@ -118,7 +128,8 @@ defmodule Samen.Scopes.Crm do
         unquote(otp_app),
         unquote(domain),
         unquote(repo),
-        unquote(abbrevs.company)
+        unquote(abbrevs.company),
+        unquote(json_api?)
       )
 
       Samen.Scopes.Crm.Blueprint.define_person(
@@ -127,7 +138,8 @@ defmodule Samen.Scopes.Crm do
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.person),
-        unquote(company_mod)
+        unquote(company_mod),
+        unquote(json_api?)
       )
 
       Samen.Scopes.Crm.Blueprint.define_pipeline(
@@ -135,7 +147,8 @@ defmodule Samen.Scopes.Crm do
         unquote(otp_app),
         unquote(domain),
         unquote(repo),
-        unquote(abbrevs.pipeline)
+        unquote(abbrevs.pipeline),
+        unquote(json_api?)
       )
 
       Samen.Scopes.Crm.Blueprint.define_opportunity(
@@ -145,7 +158,8 @@ defmodule Samen.Scopes.Crm do
         unquote(repo),
         unquote(abbrevs.opportunity),
         unquote(company_mod),
-        unquote(pipeline_mod)
+        unquote(pipeline_mod),
+        unquote(json_api?)
       )
 
       # define_activity REMOVED (ADR-041 §5, ruling M5) — Activity migrated into the
@@ -159,7 +173,8 @@ defmodule Samen.Scopes.Crm do
         unquote(abbrevs.attachment),
         unquote(company_mod),
         unquote(person_mod),
-        unquote(opportunity_mod)
+        unquote(opportunity_mod),
+        unquote(json_api?)
       )
     end
   end

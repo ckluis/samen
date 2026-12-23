@@ -23,11 +23,11 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurface do
       (`tool_surface.ex`'s `normalize/1`), which makes the tool silently uncallable
       EVERYWHERE rather than loudly wrong — this check turns that silent failure into a
       named, gate-failing violation instead of a tool nobody notices went dark.
-    * **(2) THE `:mcp` REGISTRY AGREES WITH ITS OWN SOURCE.** `Samen.AI.Mcp.tool_names/0`
-      (the source of truth `ToolSurface.registry(:mcp)` reads) and
+    * **(2) THE `:mcp` REGISTRY AGREES WITH ITS OWN SOURCE.** The vocabulary generated from the
+      host's domains (`Samen.AI.Mcp.Tools.vocabulary/1`) and
       `Samen.AI.ToolSurface.names(:mcp)` (the derived registry) must be the SAME sorted set.
       `ToolSurface` never hand-rolls a second MCP list; this pins that it can't drift into
-      doing so.
+      doing so. A vocabulary that cannot be listed is a violation, never an empty agreement.
     * **(3) THE FOUR SURFACES ARE EXACTLY THE FOUR THE BACKLOG NAMES.**
       `Samen.AI.ToolSurface.surfaces/0` must equal `[:mcp, :operator, :tenant, :ci_eval]` —
       not three, not five, and not silently reordered into a different closed set.
@@ -62,7 +62,8 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurface do
 
   use Mix.Task
 
-  alias Samen.AI.{Mcp, ToolSurface}
+  alias Samen.AI.Mcp.Tools
+  alias Samen.AI.ToolSurface
   alias Samen.Automation.Action
 
   @task_name "samen.verify.tool_surface"
@@ -110,20 +111,30 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurface do
 
   # --- (2) the :mcp registry agrees with its own source ------------------------------------
 
-  @doc "Violation(s) when Mcp.tool_names/0 and ToolSurface.names(:mcp) disagree (public for tests)."
+  @doc "Violation(s) when the generated vocabulary and ToolSurface.names(:mcp) disagree (public for tests)."
   @spec mcp_registry_agreement_violations() :: [String.t()]
   def mcp_registry_agreement_violations do
-    mcp_source = Mcp.tool_names() |> Enum.sort()
     derived = ToolSurface.names(:mcp)
 
-    if mcp_source == derived do
-      []
-    else
-      [
-        "Samen.AI.Mcp.tool_names/0 (#{inspect(mcp_source)}) and " <>
-          "Samen.AI.ToolSurface.names(:mcp) (#{inspect(derived)}) disagree — the :mcp " <>
-          "registry must be read straight from its own source, never hand-rolled."
-      ]
+    case Tools.vocabulary(Samen.HostDomains.registry()) do
+      {:ok, tools} ->
+        generated = tools |> Enum.map(& &1.name) |> Enum.sort()
+
+        if generated == derived do
+          []
+        else
+          [
+            "the generated MCP vocabulary (#{inspect(generated)}) and " <>
+              "Samen.AI.ToolSurface.names(:mcp) (#{inspect(derived)}) disagree — the :mcp " <>
+              "registry must be read straight from its own source, never hand-rolled."
+          ]
+        end
+
+      {:error, :unavailable} ->
+        [
+          "the generated MCP vocabulary cannot be listed (a registered domain's resources cannot be read), so it cannot " <>
+            "be shown to agree with Samen.AI.ToolSurface.names(:mcp)."
+        ]
     end
   end
 
