@@ -1,0 +1,19 @@
+# SABOTAGE: The operator plane answers a scope when no impersonation session is open.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: the reads run as the operator, inside the session
+diff --git a/samen_web/lib/samen/web/tenant_actor.ex b/samen_web/lib/samen/web/tenant_actor.ex
+index 324b8f2d..e066ccff 100644
+--- a/samen_web/lib/samen/web/tenant_actor.ex
++++ b/samen_web/lib/samen/web/tenant_actor.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Web.TenantActor do
+         {:error, :unavailable}
+ 
+       _denied ->
+-        :denied
++        {:ok, system_scope(mount, org_id)}
+     end
+   end
+ 
