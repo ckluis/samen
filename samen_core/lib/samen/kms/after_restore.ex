@@ -182,7 +182,7 @@ defmodule Samen.Kms.AfterRestore do
   # transaction. The dynamic repo is put back whatever happens. No error carries the address: it holds a password.
   defp read_other_database(repo, url) do
     with :ok <- valid_url(url),
-         {:ok, pid} <- repo.start_link(name: nil, url: url, pool_size: 1, pool: DBConnection.ConnectionPool, log: false) do
+         {:ok, pid} <- repo.start_link(name: nil, url: url, pool_size: 1, pool: DBConnection.ConnectionPool) do
       previous = repo.put_dynamic_repo(pid)
 
       try do
@@ -278,7 +278,7 @@ defmodule Samen.Kms.AfterRestore do
 
     results =
       for id <- plan.subjects do
-        case Erasure.shred(id, erase) do
+        case shred(id, erase) do
           {:ok, %{report: report}} -> {:ok, id, report}
           {:error, reason} -> {:error, id, reason}
         end
@@ -306,6 +306,15 @@ defmodule Samen.Kms.AfterRestore do
        files_left: for({id, report} <- reports, files_left?(report), do: id),
        summaries_unreachable?: Enum.any?(reports, fn {_id, r} -> r.tiers["derived_summaries"]["invalidation"] == "unavailable" end) and summaries?(repo)
      }}
+  end
+
+  # An erasure that raises (its transaction is rolled back) is one more refusal: the people before it are erased and must be in
+  # the audit event, and the people after it still have their turn. The message can hold data, so only the kind is kept.
+  defp shred(id, opts) do
+    Erasure.shred(id, opts)
+  rescue
+    e in Postgrex.Error -> {:error, {:raised, (e.postgres && e.postgres.code) || :postgres}}
+    e -> {:error, {:raised, e.__struct__}}
   end
 
   # the stored files of the subject the file arm could not remove: the erasure completes and says so in its report only

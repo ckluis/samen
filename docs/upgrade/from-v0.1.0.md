@@ -50,6 +50,7 @@ steps, in order:
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+- **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -1892,6 +1893,46 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 **Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
 `organization.checked: true` and the moved field in `personal_data`.
 
+### D40. After a database restore, apply the erasures made since the backup
+
+**Operator part.** The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
+
+**When this applies.** Every app that erases people (`Samen.Erasure.shred/2`). There is nothing to run at the upgrade itself.
+
+A restored database knows nothing of the erasures made after its backup. The vaulted fields of those people stay unreadable by
+themselves, because their key was destroyed in the key directory, which is not in the database. What an erasure clears in the
+database is back until the command has run: columns registered `non_pii!`, declared custom fields, the sign-in index of an
+address, file records, counts derived from the person, and the erasure report.
+
+1. Add the commands. Generate a throwaway app (`mix samen.gen.app`) and copy `lib/mix/tasks/<app>.kms.after_restore.ex` and
+   `lib/mix/tasks/<app>.kms.erasure_list.ex`; for a `--deploy` app also the functions `kms_after_restore/1` and
+   `kms_erasure_list/1` of `lib/<app>/release.ex` and the section "After every database restore" of `docs/runbooks/deploy.md`.
+2. A server command does not start your application. If your `application.ex` sets erasure specs with `Application.put_env`
+   (`rg -n 'erasure_specs' lib config`), move them to `config/config.exs`, or this command does not clear what they name. The
+   specs `Samen.Erasure.install_default_specs/1` derives from your resources are installed by the command itself.
+3. A key store adapter of your own answers `list_shredded_subjects/0` with the ids it holds a tombstone for. Without it the
+   command reads only the second source below, and says so.
+4. After a restore, with the app stopped or not reachable, the person runs, against the restored database:
+
+   ```bash
+   export SAMEN_ERASURES_DATABASE_URL='<address of the database that was in use before the restore>'
+   MIX_ENV=prod mix <app>.kms.after_restore --from-database
+   ```
+
+   It changes nothing, lists the subjects by id and prints the line with `--count` and `--set` that applies them. Run that
+   line. On a packaged release the calls are `bin/<app> eval '<App>.Release.kms_after_restore(["--from-database"])'` and the
+   line it prints. The earlier database is only read; it is needed because the key directory does not know of an erased person
+   who had no vaulted data.
+5. When the earlier database cannot be read, use `--from-list FILE` with a file `kms.erasure_list --out FILE` wrote (ids,
+   outcomes and times only), or `--no-other-source --reason TEXT`: people with no vaulted data are then not found, and the
+   reason is in the audit log. Decide now whether to write such a list regularly and keep it away from the database.
+
+AI summaries that cite an erased person cannot be found by person once the key is destroyed. When the restored database has any,
+the command says so, and a person reviews them.
+
+**Check.** `mix <app>.kms.report` prints `subjects erased in the key store with no completed erasure in this database: 0`, and a
+second run of the command with the line it prints says that there is nothing to do.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2156,6 +2197,8 @@ D24 (the generated MCP tools) comes from the build, not from the upgrade test: `
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
+
+D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

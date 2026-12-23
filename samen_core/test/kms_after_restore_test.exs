@@ -367,6 +367,68 @@ defmodule Samen.KmsAfterRestoreTest do
       assert text =~ "1 subjects whose erasure this database does not hold"
     end
 
+    test "a run in which every erasure is refused does not say that there was nothing to do", ctx do
+      %{alice: alice} = world(ctx)
+      # the tombstone is there, and the erasure is refused because an erasure arm of the app names no table of this database
+      arm = [bidx_specs: [%{table_name: "no_such_table", bidx_column: "email_bidx", subject_column: "id"}]]
+      argv = ["--no-other-source", "--reason", "gone" | consent([alice])]
+      assert {1, text} = run(:after_restore, argv, erasure: arm)
+      refute text =~ "nothing to do"
+      assert text =~ "#{alice}: {:raised, :undefined_table}"
+      assert [%{detail: detail}] = audits(RestoredRepo)
+      assert detail =~ "count=0"
+      assert detail =~ "refused=1"
+      assert text =~ "refused for 1 subject(s)"
+      assert %{note: @note, report: nil} = holds(RestoredRepo, alice)
+      # control: with the app's own arm the same line acts
+      assert {0, text} = run(:after_restore, argv)
+      refute text =~ "refused"
+    end
+
+    defmodule Files do
+      @moduledoc false
+      use Ash.Domain, validate_config_inclusion?: false
+
+      resources do
+        allow_unregistered?(true)
+      end
+    end
+
+    defmodule StoredFile do
+      @moduledoc false
+      use Ash.Resource, domain: Samen.KmsAfterRestoreTest.Files, validate_domain_inclusion?: false, data_layer: Ash.DataLayer.Ets
+
+      attributes do
+        uuid_primary_key(:id, writable?: true)
+        attribute(:person_id, :string, public?: true)
+        attribute(:storage_key, :string, public?: true)
+      end
+
+      actions do
+        defaults([:read, create: :*])
+      end
+    end
+
+    test "a stored file that could not be removed is named, and the exit code says so", ctx do
+      %{alice: alice, paul: paul} = world(ctx)
+      System.put_env(@url_var, url(ctx.config, ctx.live))
+      # a record with no storage key cannot be deleted by the file arm
+      StoredFile |> Ash.Changeset.for_create(:create, %{person_id: alice}) |> Ash.create!(authorize?: false)
+      arm = [file_specs: [%{file_module: StoredFile, subject_field: :person_id}]]
+
+      capture_log(fn -> send(self(), run(:after_restore, ["--from-database" | consent(Enum.sort([alice, paul]))], erasure: arm)) end)
+      assert_received {1, text}
+      assert text =~ "the stored files of 1 subject(s) could not be removed; see their erasure report and the log, and remove them by hand:\n  #{alice}"
+      assert holds(RestoredRepo, alice).report == "shredded"
+    end
+
+    test "an app whose stored files are all removed is told nothing about them", ctx do
+      %{alice: alice} = world(ctx)
+      arm = [file_specs: [%{file_module: StoredFile, subject_field: :person_id}]]
+      assert {0, text} = run(:after_restore, ["--no-other-source", "--reason", "gone" | consent([alice])], erasure: arm)
+      refute text =~ "stored files"
+    end
+
     test "names an erasure that was started and not finished on the other database, and does not apply it", ctx do
       %{alice: alice, paul: paul, bob: bob} = world(ctx)
       now = DateTime.utc_now()
@@ -408,8 +470,11 @@ defmodule Samen.KmsAfterRestoreTest do
       %{alice: alice} = world(ctx)
       yes = consent([alice])
 
-      assert {1, text} = run(:after_restore, ["--from-database" | yes])
-      assert text =~ "SAMEN_ERASURES_DATABASE_URL is not set"
+      for unset <- [fn -> System.delete_env(@url_var) end, fn -> System.put_env(@url_var, "") end] do
+        unset.()
+        assert {1, text} = run(:after_restore, ["--from-database" | yes])
+        assert text =~ "SAMEN_ERASURES_DATABASE_URL is not set"
+      end
 
       for {value, says} <- [
             {"not a url", "is not a database address"},
@@ -461,6 +526,13 @@ defmodule Samen.KmsAfterRestoreTest do
       assert holds(RestoredRepo, alice).report == nil
     end
 
+    test "the refusal without a reason prints a line that asks for one", ctx do
+      world(ctx)
+      assert {1, text} = run(:after_restore, ["--no-other-source"])
+      assert text =~ "usage: kms.after_restore --no-other-source --reason TEXT --count N --set DIGEST"
+      assert text =~ "--no-other-source needs --reason with a text"
+    end
+
     test "exactly one source is named" do
       for argv <- [[], ["--from-database", "--no-other-source", "--reason", "x"], ["--from-database", "--reason", "x"], ["--from-list", "a", "--from-database"], ["--from-list", ""], ["--from-database", "extra"], ["--bogus"]] do
         assert {1, text} = run(:after_restore, argv, repo: LiveRepo)
@@ -491,8 +563,11 @@ defmodule Samen.KmsAfterRestoreTest do
       assert {1, text} = run(:erasure_list, ["--out", path], repo: LiveRepo)
       assert text =~ "could not be written"
       assert File.read!(path) == whole
-      assert {1, text} = run(:erasure_list, [], repo: LiveRepo)
-      assert text =~ "usage: kms.erasure_list --out FILE"
+
+      for argv <- [[], ["--out", ""], ["--out", path, "extra"]] do
+        assert {1, text} = run(:erasure_list, argv, repo: LiveRepo)
+        assert text =~ "usage: kms.erasure_list --out FILE"
+      end
     end
 
     test "a list that is not whole is refused", ctx do
@@ -529,6 +604,27 @@ defmodule Samen.KmsAfterRestoreTest do
       File.write!(path, whole)
       {:ok, database} = ErasureList.read_database(LiveRepo)
       assert ErasureList.read_file(path) == {:ok, database}
+      assert database.store_id
+      assert %{attestation_id: <<_, _::binary>>} = Enum.find(database.entries, &(&1.subject_id == alice))
+    end
+
+    test "a list of a database that names no key store reads back as one", ctx do
+      world(ctx)
+      LiveRepo.query!("DELETE FROM kms_store_binding")
+      path = Path.join(ctx.dir, "erasures.tsv")
+      {:ok, 3} = ErasureList.write(LiveRepo, path)
+      assert {:ok, %{store_id: nil, entries: [_, _, _] = entries}} = ErasureList.read_file(path)
+      # a person with no vaulted data has no attestation
+      assert Enum.any?(entries, &(&1.attestation_id == nil))
+      {1, text} = run(:after_restore, ["--from-list", path])
+      assert text =~ "the erasure list and this database do not both name their key store"
+
+      LiveRepo.query!("DROP TABLE kms_store_binding")
+      assert {:ok, %{store_id: nil}} = ErasureList.read_database(LiveRepo)
+      LiveRepo.query!("DROP TABLE era_erasure_report")
+      assert {1, text} = run(:erasure_list, ["--out", path <> "2"], repo: LiveRepo)
+      assert text =~ "this database holds no erasure reports"
+      refute File.exists?(path <> "2")
     end
 
     test "a later unfinished attempt does not hide the completed erasure before it", ctx do
