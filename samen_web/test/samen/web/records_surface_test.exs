@@ -560,6 +560,24 @@ defmodule Samen.Web.RecordsSurfaceTest do
 
   # -- masking: the three proofs for this surface's tenant plane ---------------------------------------------------
 
+  test "an operator with an open session for an organisation reads none of its rows at the tenant screen", %{stranger: operator, owner: owner, org_id: org_id} do
+    seed_note!(org_id, %{name: "tenant-only-body", secret: @secret})
+    _ = open_impersonation!(operator.credential.id, org_id)
+
+    # the session is real: the operator's own drill-in gate admits it
+    assert {:ok, %{plane: :operator}, _} = Samen.Web.Operator.Impersonation.gate(operator.credential.id, org_id)
+
+    html = operator |> log_in() |> page(org_id) |> html_response(200)
+    refute html =~ "tenant-only-body"
+    refute html =~ @secret
+
+    # and a mount that resolves the person in that very organisation refuses them: impersonation is not a membership
+    mount = %{mount() | labels: %{otp_app: SecurityHost.otp_app(), authn: {:app_env, SecurityHost.otp_app(), :auth_required?}, identity_namespace: Samen.WebTest.Operator, records_resource: Item}}
+    assert Samen.Web.TenantActor.scope(mount, org_id, {:credential, operator.credential.id}) == :denied
+    assert {:ok, _} = Samen.Web.TenantActor.scope(mount, org_id, {:credential, owner.credential.id})
+    assert owner |> log_in() |> page(org_id) |> html_response(200) =~ "tenant-only-body"
+  end
+
   test "masking: tenant clear, operator-without-grant masked, and the mask assertion is refutable" do
     %{org_id: org_id} = context()
     note = seed_note!(org_id, %{secret: @secret})

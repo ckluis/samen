@@ -1,0 +1,20 @@
+# SABOTAGE: the view names a second source of an actor beside the gate
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_actor_source_scan_test.exs
+# MUST_FAIL: RecordsLive derives its actor only from the impersonation gate
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..0a97094f 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -111,6 +111,9 @@ defmodule Samen.Web.Operator.RecordsLive do
+     end
+   end
+ 
++  @doc false
++  def other_scope(mount, org_id), do: Samen.Web.TenantActor.system_scope(mount, org_id)
++
+   # -- after a read ------------------------------------------------------------------------------------------------
+ 
+   # Every read ends here. A read that brought nothing back leaves nothing on the page (`ListLive` alone keeps the page

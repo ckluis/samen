@@ -147,6 +147,10 @@ defmodule Samen.Web.Router do
       (`Samen.Fleet.read/2`'s `namespace:` opt) — required when `:fleet_cockpit` is `true` and
       the host's `:fleet` mode is `:manual`/`:heartbeat`; irrelevant (and harmless) for the
       zero-config `:embedded` default (§8.1).
+    * `:records` — `[domain: MyApp.Vertical, resource: MyApp.Vertical.Record]`: mount the masked, read-only drill-in into
+      one organisation's records, `/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4), over the same resource
+      `samen_records_routes/3` serves to the tenant. Absent, the route does not exist. The resource is named here and never
+      by a request; both keys are required (the router does not compile with one).
     * `:session_name`    — override the `live_session` name (default `:samen_operator`).
 
   ## The tier-2 deep-link RESOLVE routes (always mounted, ADR-044 §5.3)
@@ -181,6 +185,7 @@ defmodule Samen.Web.Router do
         |> Samen.Web.Router.__operator_labels__(Keyword.get(opts, :operator_org_id))
         |> Samen.Web.Router.__fleet_namespace_label__(fleet_namespace)
         |> Samen.Web.Router.__fleet_cockpit_label__(fleet_cockpit)
+        |> Samen.Web.Router.__records_labels__(Keyword.get(opts, :records))
         |> Map.put_new(:operator_path, path)
 
       mount =
@@ -278,6 +283,12 @@ defmodule Samen.Web.Router do
         # `:require_operator` on_mount gates it. Inherited at 0 vertical LOC.
         live("#{path}/replays/:org_id", Samen.Web.Replay.IndexLive)
         live("#{path}/replays/:org_id/:id", Samen.Web.Replay.PlayerLive)
+        # ADR-056 D4 — one organisation's records, masked and read-only, inside an ACTIVE impersonation session for it (asked
+        # again by every read). Declared only for a host that names the resource (`records:`). Inherited at 0 vertical LOC.
+        if Keyword.get(opts, :records) do
+          live("#{path}/records/:org_id", Samen.Web.Operator.RecordsLive)
+        end
+
         # Issue #97 — the DATA MAP: the host's ERD + architectural separation (app scopes ·
         # framework substrate · token-blind aggregate plane), generated from the catalog
         # (`Samen.DataMap`). Metadata only — no row is read for any org, so there is nothing
@@ -2071,6 +2082,19 @@ defmodule Samen.Web.Router do
   @doc false
   def __fleet_cockpit_label__(labels, false), do: labels
   def __fleet_cockpit_label__(labels, true), do: Map.put(labels, :fleet_cockpit, true)
+
+  @doc false
+  def __records_labels__(labels, nil), do: labels
+
+  def __records_labels__(labels, records) do
+    case {records[:domain], records[:resource]} do
+      {domain, resource} when is_atom(domain) and is_atom(resource) and not is_nil(domain) and not is_nil(resource) ->
+        Map.merge(labels, %{records_domain: domain, records_resource: resource})
+
+      _ ->
+        raise ArgumentError, "samen_operator_routes records: needs both keys, [domain: MyApp.Vertical, resource: MyApp.Vertical.Record]"
+    end
+  end
 
   @doc false
   def __plane__(opts) do

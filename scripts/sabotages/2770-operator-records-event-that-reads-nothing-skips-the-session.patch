@@ -1,0 +1,24 @@
+# SABOTAGE: a page turn with no further page keeps the rows without asking the session
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_expiry_test.exs
+# MUST_FAIL: after the session is closed a recheck, a filter, a page turn, a toggle and a retry read nothing
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..f10528e3 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -219,11 +219,11 @@ defmodule Samen.Web.Operator.RecordsLive do
+   def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, @read_only)}
+ 
+   defp list_event(event, params, %{assigns: %{resource_ok?: true}} = socket) do
+-    {:noreply, socket} = ListLive.handle_list_event(event, params, assign(socket, :list_error, :unread))
++    {:noreply, socket} = ListLive.handle_list_event(event, params, assign(socket, :list_error, nil))
+ 
+     # an event that turned out to read nothing (no further page) still asks the session: the same list is read again
+     {:noreply, socket} =
+-      if socket.assigns.list_error == :unread, do: ListLive.handle_list_event("list_retry", %{}, socket), else: {:noreply, socket}
++      if socket.assigns.list_error == :never, do: ListLive.handle_list_event("list_retry", %{}, socket), else: {:noreply, socket}
+ 
+     settle(socket)
+   end

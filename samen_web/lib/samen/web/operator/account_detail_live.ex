@@ -145,6 +145,15 @@ defmodule Samen.Web.Operator.AccountDetailLive do
             >
               Replays →
             </a>
+            <%!-- ADR-056 D4: the account's records, masked (impersonation-gated); only where the host mounts the drill-in. --%>
+            <a
+              :if={@account_id && Samen.Web.Mount.label(@samen_mount, :records_resource, nil)}
+              href={"#{Samen.Web.Mount.label(@samen_mount, :operator_path, "/operator")}/records/#{@account_id}"}
+              id="account-records-link"
+              style="font-size:12px;color:#3B4CCA;margin-right:14px"
+            >
+              Records →
+            </a>
             <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">← Accounts</a>
           </:actions>
         </.topbar>

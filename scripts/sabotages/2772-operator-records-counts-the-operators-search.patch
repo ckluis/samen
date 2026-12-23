@@ -1,0 +1,19 @@
+# SABOTAGE: the list mixin is given a mount, so the operator's filter is counted as the organisation's 
+#   search
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: an operator's filter is not counted as the organisation's own search
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..fd56a62c 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -92,6 +92,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+   # actor. (It is no `%Mount{}`, so `ListLive` counts no search of the operator's as the organisation's own.)
+   defp asks(socket, mount) do
+     %{
++      scope_kind: :records,
+       records: mount,
+       operator_id: socket.assigns[:samen_operator_id],
+       org_id: socket.assigns.org_id,

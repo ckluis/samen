@@ -558,6 +558,8 @@ defmodule Samen.Gen.AppTest do
       assert router =~ "samen_notifications_routes(:notifications, Widgetco.Primitives,"
       assert router =~ "samen_operator_routes(Widgetco.Operator,"
       assert router =~ "samen_session_routes(namespace: Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      # ADR-056 D4: the operator's masked drill-in shows the resource the tenant's record screen shows.
+      assert router =~ "records: [domain: Widgetco.Vertical, resource: Widgetco.Vertical.Record],"
       assert router =~ "flags_namespace: Widgetco.Primitives"
 
       # A9 (T10) — the FULL auth spine is emitted by DEFAULT: the ADR-035 §5 identity
