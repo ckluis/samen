@@ -1,0 +1,20 @@
+# SABOTAGE: a refused command leaves an agent without its installation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_agent_install_test.exs
+# MUST_FAIL: the app's domain list is computed
+diff --git a/samen_core/lib/mix/tasks/samen.gen.agent.ex b/samen_core/lib/mix/tasks/samen.gen.agent.ex
+index f0852c49..cfe8c27c 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.agent.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.agent.ex
+@@ -46,8 +46,8 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
+     spec = Agent.build_spec(opts)
+     Agent.validate!(spec)
+     # Planned before anything is written: a config the installation cannot edit refuses the whole command.
+-    plan = AgentInstall.plan!(spec)
+     [agent_path, test_path] = Agent.write!(spec)
++    plan = AgentInstall.plan!(spec)
+     installed = AgentInstall.apply!(plan)
+ 
+     Mix.shell().info(
