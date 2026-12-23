@@ -10,13 +10,12 @@
 # what the shares processed and compares it with the listed total. Only GitHub Actions divides a suite: everywhere else
 # the step runs `mix test` whole.
 set -euo pipefail
-export LC_ALL=C
 
 usage() { echo "usage: suite_shard.sh --list | --shard i/n (in a mix project's directory)" >&2; exit 2; }
 [[ -f mix.exs && -d test ]] || { echo "suite_shard.sh: $PWD is not a mix project with a test/ directory" >&2; exit 2; }
 
 files=()
-while IFS= read -r f; do files+=("$f"); done < <(find test -type f -name '*_test.exs' | sort)
+while IFS= read -r f; do files+=("$f"); done < <(find test -type f -name '*_test.exs' | LC_ALL=C sort)
 [[ ${#files[@]} -gt 0 ]] || { echo "suite_shard.sh: no test file under $PWD/test" >&2; exit 2; }
 
 case "${1:-}" in

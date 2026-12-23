@@ -3815,8 +3815,8 @@ case_SUITESPLIT() {
   local SS="$ROOT/scripts/suite_shard.sh" P="$T/ss/app" B="$T/ss/bin" i app
   rm -rf "$T/ss"; mkdir -p "$P/test/sub" "$B"; : > "$P/mix.exs"
   for i in a b c d sub/e; do : > "$P/test/${i}_test.exs"; done; : > "$P/test/test_helper.exs"; : > "$P/test/helper.ex"
-  printf '#!/bin/bash\necho "$@" >> "%s"\nexit "${SS_RC:-0}"\n' "$T/ss/mix.log" > "$B/mix"; chmod +x "$B/mix"
-  ss() { ( cd "$P" && PATH="$B:$PATH" bash "$SS" "$@" ) > "$T/ss/out" 2>&1; RC=$?; }
+  printf '#!/bin/bash\necho "$@" >> "%s"\necho "LC_ALL=$LC_ALL" >> "%s"\nexit "${SS_RC:-0}"\n' "$T/ss/mix.log" "$T/ss/mix.log" > "$B/mix"; chmod +x "$B/mix"
+  ss() { ( cd "$P" && LC_ALL=xx_YY.UTF-8 PATH="$B:$PATH" bash "$SS" "$@" ) > "$T/ss/out" 2>&1; RC=$?; }
   ss --list; eq "$RC" 0 "SUITESPLIT: --list lists"
   has "$T/ss/out" '^SUITE SELECTION: 5 of 5 test files selected$' "SUITESPLIT: ... the five test files (not test_helper.exs, not a .ex)"
   : > "$T/ss/mix.log"
@@ -3824,6 +3824,7 @@ case_SUITESPLIT() {
   ss --shard 2/2; has "$T/ss/out" '^SUITE: PROCESSED 2 test files$' "SUITESPLIT: ... and share 2/2 the other two"
   eq "$(tr ' ' '\n' < "$T/ss/mix.log" | grep '^test/' | sort | tr '\n' ' ')" "test/a_test.exs test/b_test.exs test/c_test.exs test/d_test.exs test/sub/e_test.exs " "SUITESPLIT: the two shares hold every file once"
   eq "$(grep -c '^test --warnings-as-errors test/' "$T/ss/mix.log")" 2 "SUITESPLIT: ... under --warnings-as-errors"
+  has "$T/ss/mix.log" '^LC_ALL=xx_YY.UTF-8$' "SUITESPLIT: ... in the caller's locale (under C the VM escapes every non-ASCII character it prints)"
   SS_RC=2 ss --shard 1/2; eq "$RC" 2 "SUITESPLIT: a failing test run fails the share"
   hasnt "$T/ss/out" 'PROCESSED' "SUITESPLIT: ... and reports no processed count"
   for i in "0/2" "3/2" "x" "6/6"; do ss --shard "$i"; eq "$RC" 2 "SUITESPLIT: share $i is refused"; done
