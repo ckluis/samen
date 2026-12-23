@@ -42,7 +42,8 @@ defmodule Mix.Tasks.Samen.Doctor do
   operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
-  append-only REVOKE cannot bind that role). Without `--db` this task stays config-only and prints a note saying the
+  append-only REVOKE cannot bind that role). A key store kept in the database (`Samen.Kms.DatabaseBacked`, ADR-057) is
+  checked only here: its `kms` row says what the start of the app would say. Without `--db` this task stays config-only and prints a note saying the
   database was not checked.
 
   Explicitly OUT OF SCOPE: the Postgres AI-embeddings extension pre-migration check.
@@ -118,7 +119,7 @@ defmodule Mix.Tasks.Samen.Doctor do
   def report(opts \\ []) do
     [
       repo_row(),
-      kms_row(),
+      kms_row(Keyword.get(opts, :repo)),
       anchor_row(),
       auth_hasher_row(),
       delivery_provider_row()
@@ -231,22 +232,28 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   # --- the behaviour-dispatched keystore-adapter check --------------------------------
 
-  defp kms_row do
+  defp kms_row(repo) do
     adapter = Samen.Kms.adapter()
 
     status =
-      if kms_skeleton?(adapter),
-        do: "skeleton (not production-ready)",
-        else: kms_store_status(adapter)
+      cond do
+        kms_skeleton?(adapter) -> "skeleton (not production-ready)"
+        in_database?(adapter) and repo == nil -> "not checked: this key store is in the database (run `mix samen.doctor --db`)"
+        true -> kms_store_status(adapter)
+      end
 
     %{plane: "kms", adapter: inspect(adapter), status: status}
   end
 
-  # The adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
+  # a key store that has something to check once the database is up (`c:Samen.Kms.start_check/1`): the managed one
+  defp in_database?(adapter), do: is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, :start_check, 1)
+
+  # What the start of the app would say, in full, for a store that has a start check; else the adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
   # of the key directory on this machine, never a network call, a key read or a write.
   defp kms_store_status(adapter) do
-    case Samen.Kms.store_status(adapter) do
+    case Samen.Kms.ask(adapter, :start_check, [[]], nil) || Samen.Kms.store_status(adapter) do
       :ok -> "ready"
+      {:error, _cause, text} -> "NOT READY: " <> text
       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
     end
   rescue

@@ -191,7 +191,61 @@ defmodule Samen.Kms do
   surface says so ("not supported"): there is no made-up identifier. A store that cannot be read answers `{:error, reason}`.
   """
   @callback store_id() :: {:ok, binary()} | {:error, term()}
-  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0]
+
+  # --- starting on the store ---
+  @doc """
+  Whether an app may start on this store, asked after its database is up (`start_check!/1`): `:ok`, or the cause and a text that
+  tells the operator what is wrong and what puts it right, without a key or a part of one. OPTIONAL: for a store whose state is
+  in the database, which `assert_prod_adapter_ready!/2` cannot see. It changes no key. Options: `:env_reader`, the `prod?/1` seam.
+  """
+  @callback start_check(keyword()) :: :ok | {:error, atom(), String.t()}
+
+  # --- a copy of the database ---
+  @doc """
+  Whether the database `repo`, a restored copy or the one in use, holds the subject's wrapped key. OPTIONAL: for a store that keeps
+  its keys in the database, so that the destruction oracle asks the copy and not only the live store
+  (`Samen.Vault.scan_pitr_key_absent/2`). An adapter without it keeps no key in a database.
+  """
+  @callback key_in_copy(repo :: module(), subject_id) :: {:ok, boolean()} | {:error, term()}
+
+  # --- its words ---
+  @doc "The words the shared messages use for this store, where they differ from those of a key directory (`Samen.Kms.StoreWords`). OPTIONAL."
+  @callback store_words() :: map()
+
+  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0, start_check: 1, key_in_copy: 2, store_words: 0]
+
+  defmodule StartRefused do
+    @moduledoc "Raised when an app would start on a key store that cannot serve this database (`Samen.Kms.start_check!/1`)."
+    defexception [:message]
+  end
+
+  @doc """
+  Raise `Samen.Kms.StartRefused` when the configured adapter says that the app cannot start on its store (`c:start_check/1`), with
+  the reason in the log; `:ok` for an adapter without the callback. The server asks it when its database is up
+  (`Samen.Schema.Status.checked/4`), and so does a server command (`Samen.Identity.AccountBoot.start!/3`), except the key store
+  commands: they are the way out.
+  """
+  @spec start_check!(keyword()) :: :ok
+  def start_check!(opts \\ []) do
+    case ask(adapter(), :start_check, [opts], :ok) do
+      :ok ->
+        :ok
+
+      {:error, _cause, text} ->
+        text = "Samen.Kms refuses to start: " <> text
+        Logger.error(text)
+        raise StartRefused, message: text
+    end
+  end
+
+  @doc false
+  # what `adapter` answers to an optional callback, or `default` when it does not have it
+  @spec ask(term(), atom(), [term()], default) :: term() | default when default: term()
+  def ask(adapter, callback, args, default) do
+    if is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, callback, length(args)),
+      do: apply(adapter, callback, args),
+      else: default
+  end
 
   @doc """
   The identity of the configured adapter's store (`c:store_id/0`). `{:error, :not_supported}` for an adapter that does not
@@ -242,6 +296,15 @@ defmodule Samen.Kms do
   def describe_store_status(:unreadable), do: "the key directory cannot be read"
   def describe_store_status(:store_mismatch),
     do: "the key store belongs to another database than this one (the binding line of the report names both identifiers)"
+  def describe_store_status(:vault_repo_missing), do: "the managed key store has no database (config :samen_core, :vault_repo)"
+  def describe_store_status(:database_unreadable), do: "the managed key store cannot be read: the database does not answer"
+  def describe_store_status(:tables_missing), do: "the tables of the managed key store are not in this database"
+  def describe_store_status(:keys_missing), do: "the managed key store is empty, and the keys of this database's data are in another key store"
+  def describe_store_status(:master_key_version_missing), do: "a master key that keys are wrapped under is not among the master keys of this app"
+  def describe_store_status(:master_key_mismatch), do: "a master key is not the one this database recorded under its name"
+  def describe_store_status(:master_key_retired), do: "a retired master key is still among the master keys of this app"
+  def describe_store_status(:store_key_unreadable), do: "the managed key store's own key does not open"
+
   def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
   def describe_store_status(_other), do: "the key store is not healthy (unavailable)"
 
@@ -282,12 +345,12 @@ defmodule Samen.Kms do
     if prod?(env_reader) do
       if skeleton_adapter?(adapter), do: refuse_boot!(skeleton_refusal(adapter))
 
-      case readiness(adapter, opts) do
+      case readiness(adapter, Keyword.put_new(opts, :env_reader, env_reader)) do
         :ok ->
           :ok
 
         {:error, rule, message} ->
-          refuse_boot!(refusal(rule, message))
+          refuse_boot!(refusal(adapter, rule, message))
       end
     end
 
@@ -331,11 +394,13 @@ defmodule Samen.Kms do
   @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
                           "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
 
-  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter, :not_released],
+  defp refusal(_adapter, rule, message) when rule in [:ephemeral, :invalid_adapter, :not_released],
     do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
 
-  defp refusal(rule, message) do
-    Enum.join(["Samen.Kms refuses to boot: " <> message, @key_dir_instructions | earlier_directory_hint(rule)], "\n\n")
+  # advice about a key directory is for a store that has one
+  defp refusal(adapter, rule, message) do
+    advice = if ask(adapter, :store_words, [], nil), do: [], else: [@key_dir_instructions | earlier_directory_hint(rule)]
+    Enum.join(["Samen.Kms refuses to boot: " <> message | advice], "\n\n")
   end
 
   # A key directory from an earlier release (under the system temp directory) is named so the operator can move it

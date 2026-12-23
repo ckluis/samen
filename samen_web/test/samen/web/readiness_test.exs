@@ -209,6 +209,21 @@ defmodule Samen.Web.ReadinessTest do
     end
   end
 
+  describe "the managed key store (ADR-057)" do
+    test "in a database without its tables is NOT ready: 503 in its own words; the other components stay :ok", %{oban: oban} do
+      saved = for key <- [:vault_repo, :kms_wrapper], do: {key, Application.get_env(:samen_core, key)}
+      on_exit(fn -> for {key, value} <- saved, do: if(value, do: Application.put_env(:samen_core, key, value), else: Application.delete_env(:samen_core, key)) end)
+      Application.put_env(:samen_core, :vault_repo, Repo)
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.DatabaseBacked)
+
+      assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
+      assert checks == [repo: :ok, schema: :ok, kms: {:error, {:key_store, :tables_missing}}, oban: :ok]
+      assert {503, body} = Readiness.report(repo: Repo, oban: oban)
+      assert body =~ "kms: FAIL the tables of the managed key store are not in this database"
+      refute body =~ "directory"
+    end
+  end
+
   describe "red: Oban not running" do
     test "oban down flips {:ok}→{:error}; repo + kms stay :ok (positive control)" do
       # An Oban instance that was never started — `Oban.config/1` raises; check fails closed.

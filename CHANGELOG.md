@@ -21,6 +21,9 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
 - `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
+- An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
+- The destruction oracle asks a copy of the database for the person's wrapped key, not only the store in use: a copy made before the erasure is a violation.
+- Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it

@@ -471,7 +471,7 @@ defmodule Samen.Kms.AfterRestore do
   end
 
   defp why({:kms_key_missing, n}, opts),
-    do: "the key is missing for #{n} live value(s); restore the key directory, or record the loss first: " <> Reconcile.command_line(:report, nil, nil, opts)
+    do: "the key is missing for #{n} live value(s); restore #{Samen.Kms.StoreWords.of().backed_up}, or record the loss first: " <> Reconcile.command_line(:report, nil, nil, opts)
 
   defp why(reason, _opts), do: inspect(reason)
 

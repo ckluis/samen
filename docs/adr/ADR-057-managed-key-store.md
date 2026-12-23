@@ -1,15 +1,15 @@
 # ADR-057 — A managed key store: wrapped keys in the database, master keys outside it
 
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
-  (section 3), the tables, the store and its verifier (section 4). Not built: the start check, restore detection, rotation, import
-  and the way back. A production build refuses the store until they are.
+  (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5).
+  Not built: restore detection, rotation, import and the way back. A production build refuses the store until they are.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
 - **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
   `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
-  `mix samen.verify.kms_store`.
+  `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`.
 
 ---
 
@@ -102,7 +102,34 @@ row, and `SAMEN_SCHEMA_ALLOW_DATA_LOSS` does not change that: the rows are the o
 **The verifier** (`mix samen.verify.kms_store`): the tables equal the committed snapshot, checks and triggers included; no rewrite
 rule is on them; no publication, no catalog row and no Ash resource names them.
 
-## 5. Alternatives
+## 5. Starting an app, and a copy of its database
+
+**The start check** (`c:Samen.Kms.start_check/1`, asked by `Samen.Kms.start_check!/1`). What is wrong with this store is in the
+database, so it is asked when the database is up: by the server (`Samen.Schema.Status.checked/4`) and by every server command except
+the key store commands (`Samen.Identity.AccountBoot.start!/3`), which are the way out. It refuses in every environment, makes no key
+and changes none:
+
+| Found | Refused with |
+|---|---|
+| the keyring cannot be read | the wrapper's own text; a production build says it before the database starts |
+| the tables are not there | the migration to run |
+| keys are wrapped under a master key the app does not have | its name and the number of people |
+| a master key is not the one recorded under its name | its name |
+| a retired master key is still in the keyring | its name and the day it was retired |
+| the store's own key does not open | the backup to restore |
+| the store is empty, and the database is bound to another store or holds live protected data | the store to configure, or the backup to restore |
+| the database does not answer | that |
+
+`store_status/0` gives the same findings as causes, for `/readyz`, `mix samen.doctor --db` and the key store commands. The optional
+callback changes nothing for a store that does not have it: the file store is checked where it was.
+
+**A copy of the database.** The destruction oracle asks the live store whether a person's ciphertext can be opened. For this store that
+says nothing about a restored copy, which carries its own key rows, so it also asks the copy (`c:Samen.Kms.key_in_copy/2`): a copy
+that still holds the person's wrapped key is a violation, whether or not a master key for it is at hand.
+
+**Words.** The messages that serve every key store take their nouns and advice from `Samen.Kms.StoreWords`.
+
+## 6. Alternatives
 
 | Alternative | Why not |
 |---|---|
@@ -112,7 +139,7 @@ rule is on them; no publication, no catalog row and no Ash resource names them.
 | Encrypt the fields under the master key directly | No erasure by key destruction at all. |
 | Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
 
-## 6. Consequences
+## 7. Consequences
 
 - ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
   replaced by section 2: a bound in time, and a command after every restore.

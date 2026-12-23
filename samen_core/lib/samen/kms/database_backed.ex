@@ -3,8 +3,7 @@ defmodule Samen.Kms.DatabaseBacked do
   The managed key store (ADR-057): a `Samen.Kms` adapter that keeps each subject's key, wrapped, in the app's own database, and
   no master key anywhere in it. The master keys are the wrapper's (`Samen.Kms.Wrapper`, by default the environment's keyring).
 
-  **A production build refuses this adapter** (`prod_readiness/1`). Its start check, restore detection and rotation are not
-  built.
+  **A production build refuses this adapter** (`prod_readiness/1`). Restore detection and rotation are not built.
 
   ## What erasing means here
 
@@ -41,6 +40,12 @@ defmodule Samen.Kms.DatabaseBacked do
   A row in state `exported` names a key that was moved to the file store. This store cannot say what became of it, so it
   answers `:unavailable` for it.
 
+  ## Starting an app on it
+
+  An app whose keys cannot be opened does not start (`start_check/1`, in every environment): a keyring that cannot be read, a
+  master key that is missing, is another one than the recorded or is retired, a store without its tables, and an empty store
+  beside data whose keys are elsewhere. `Samen.Kms.StoreHealth` says which it is and what puts it right.
+
   No statement that carries or returns a wrapped key is logged or sent to telemetry.
   """
 
@@ -49,7 +54,7 @@ defmodule Samen.Kms.DatabaseBacked do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Kms
-  alias Samen.Kms.{Binding, Crypto, StoreSchema, SubjectKeyRow, Wrapper}
+  alias Samen.Kms.{Binding, Crypto, StoreHealth, SubjectKeyRow, Wrapper}
   alias Samen.Vault.VaultRow
 
   @store_subject "sys:store"
@@ -61,11 +66,24 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @quiet [log: false, telemetry_event: nil]
 
-  @doc "Production readiness: a production build refuses this adapter."
-  @spec prod_readiness(keyword()) :: {:error, :not_released, String.t()}
-  def prod_readiness(_opts \\ []) do
-    {:error, :not_released,
-     "Samen.Kms.DatabaseBacked is not released for production: its start check, restore detection and rotation are not built."}
+  @doc "Production readiness, asked before the database starts: the wrapper's own, and then a production build refuses this adapter."
+  @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
+  def prod_readiness(opts \\ []) do
+    with :ok <- Wrapper.configured().readiness(opts) do
+      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: its restore detection and rotation are not built."}
+    end
+  end
+
+  @impl true
+  def store_words do
+    %{
+      noun: "managed key store",
+      backed_up: "the database",
+      check: "check `config :samen_core, :kms_adapter`",
+      remedy: "configure the key store this database was bound to (`config :samen_core, :kms_adapter`); no command binds a database to another key store",
+      copy_without_key: "it holds no wrapped key of this person",
+      shred_rolls_back?: true
+    }
   end
 
   # ---- making and opening a key --------------------------------------------------------------------------------------------
@@ -123,7 +141,9 @@ defmodule Samen.Kms.DatabaseBacked do
     end
   end
 
-  defp known_version(repo, version) do
+  @doc false
+  # `:ok` when the wrapper's key named `version` is the one the store recorded (or records now, at the first key under it)
+  def known_version(repo, version) do
     with {:ok, check} <- check_value(repo, version) || record_version(repo, version),
          {:ok, @check_constant} <- Wrapper.configured().unwrap(@check_subject, version, check) do
       :ok
@@ -158,7 +178,9 @@ defmodule Samen.Kms.DatabaseBacked do
     end
   end
 
-  defp other_keys_needed?(repo), do: bound?(repo) or repo.exists?(from(v in VaultRow, where: v.state == "active"))
+  @doc false
+  # whether this database holds data whose keys only another store can have, seen from an empty store
+  def other_keys_needed?(repo), do: bound?(repo) or repo.exists?(from(v in VaultRow, where: v.state == "active"))
 
   # `to_regclass` answers instead of failing: a failed statement would abort the caller's transaction
   defp bound?(repo) do
@@ -236,6 +258,16 @@ defmodule Samen.Kms.DatabaseBacked do
     with {:ok, dek} <- unwrap(subject_id), do: {:ok, Crypto.pseudonym(dek, target_subject_id)}
   end
 
+  @impl true
+  def key_in_copy(repo, subject_id) do
+    # a copy made before the app had the tables holds no key; `to_regclass` says so without a failed statement
+    if repo.query!("SELECT to_regclass('kms_subject_key') IS NOT NULL").rows == [[true]],
+      do: {:ok, repo.exists?(from(k in SubjectKeyRow, where: k.subject_id == ^subject_id and not is_nil(k.wrapped_key)), @quiet)},
+      else: {:ok, false}
+  rescue
+    e in [Postgrex.Error, DBConnection.ConnectionError, RuntimeError] -> unavailable(e)
+  end
+
   # ---- the store itself ------------------------------------------------------------------------------------------------------
 
   @impl true
@@ -261,43 +293,37 @@ defmodule Samen.Kms.DatabaseBacked do
   @doc """
   Whether the store can be vouched for (`c:Samen.Kms.store_status/0`), read only: `:ok`, or
 
-    * `:not_configured`: there is no `:vault_repo`;
+    * `:vault_repo_missing`: there is no `:vault_repo`;
     * the wrapper's own cause, such as `:master_keys_missing`;
     * `:tables_missing`: the delegate migration of `Samen.Kms.StoreSchema` has not run;
-    * `:master_key_mismatch`: a master key is not the one recorded under its name;
     * `:master_key_version_missing`: subjects have keys under a version the wrapper does not hold;
+    * `:master_key_mismatch`: a master key is not the one recorded under its name;
+    * `:master_key_retired`: a retired master key is still held;
+    * `:store_key_unreadable`: the store's own key does not open;
     * `:keys_missing`: the store is empty and the database holds data whose keys are somewhere else;
-    * `:unreadable`: the database does not answer.
+    * `:database_unreadable`: the database does not answer.
+
+  `Samen.Kms.StoreHealth` holds the checks.
   """
   @impl true
-  def store_status do
-    wrapper = Wrapper.configured()
+  def store_status, do: with({:error, {cause, _details}} <- health(), do: {:error, cause})
 
-    with {:ok, repo} <- repo(),
-         {:ok, held} <- wrapper.versions(),
-         :ok <- installed(repo),
-         :ok <- versions_match(repo, held) do
-      if row(repo, @store_subject) == nil and other_keys_needed?(repo), do: {:error, :keys_missing}, else: :ok
+  @doc """
+  What an app asks before it starts on this store (`c:Samen.Kms.start_check/1`): `:ok`, or the first finding of
+  `Samen.Kms.StoreHealth` and the text for the operator.
+  """
+  @impl true
+  def start_check(opts), do: with({:error, {cause, _} = finding} <- health(), do: {:error, cause, StoreHealth.message(finding, opts)})
+
+  defp health do
+    case repo() do
+      {:ok, repo} -> StoreHealth.check(repo)
+      {:error, cause} -> {:error, {cause, %{}}}
     end
   rescue
     e in [Postgrex.Error, DBConnection.ConnectionError, RuntimeError] ->
       report(e)
-      {:error, :unreadable}
-  end
-
-  defp installed(repo), do: if(StoreSchema.installed(repo) >= StoreSchema.current_version(), do: :ok, else: {:error, :tables_missing})
-
-  defp versions_match(repo, held) do
-    used = "SELECT kms_version FROM kms_key_version v WHERE EXISTS (SELECT 1 FROM kms_subject_key k WHERE k.kms_version = v.kms_version AND k.kms_state = 'active')"
-    recorded = for [version] <- repo.query!("SELECT kms_version FROM kms_key_version").rows, do: version
-
-    if Enum.all?(List.flatten(repo.query!(used).rows), &(&1 in held)) do
-      Enum.find_value(recorded, :ok, fn version ->
-        if version in held, do: with(:ok <- known_version(repo, version), do: nil)
-      end)
-    else
-      {:error, :master_key_version_missing}
-    end
+      {:error, {:database_unreadable, %{}}}
   end
 
   # ---- the database ----------------------------------------------------------------------------------------------------------
@@ -321,7 +347,7 @@ defmodule Samen.Kms.DatabaseBacked do
 
   defp repo do
     case Application.get_env(:samen_core, :vault_repo) do
-      nil -> {:error, :not_configured}
+      nil -> {:error, :vault_repo_missing}
       repo -> {:ok, repo}
     end
   end

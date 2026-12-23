@@ -64,6 +64,7 @@ defmodule Samen.Kms.Binding do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Kms
+  alias Samen.Kms.StoreWords
   alias Samen.Vault.VaultRow
 
   @table "kms_store_binding"
@@ -174,7 +175,7 @@ defmodule Samen.Kms.Binding do
 
   def describe({:mismatch, %{database: db, store: store}}),
     do:
-      "MISMATCH: this database is bound to the key store #{short(db)}, the key directory configured now is the key store #{short(store)}; " <>
+      "MISMATCH: this database is bound to the key store #{short(db)}, the #{StoreWords.of().noun} configured now is the key store #{short(store)}; " <>
         remedy()
 
   def describe({:unbound, :rows}), do: "key store not bound: run mix <app>.kms.bind (docs/upgrade/from-v0.1.0.md step B24)"
@@ -188,8 +189,10 @@ defmodule Samen.Kms.Binding do
   @doc "What a developer does about a mismatch: the key directory in use, and how to start over."
   @spec dev_remedy() :: String.t()
   def dev_remedy do
-    "In development the key directory is #{dev_key_dir()}; to start over, reset the development database " <>
-      "(`mix ecto.drop`, then `mix setup`) so the next first key binds it to the key directory in use."
+    noun = StoreWords.of().noun
+
+    "In development the #{noun} is #{dev_key_dir()}; to start over, reset the development database " <>
+      "(`mix ecto.drop`, then `mix setup`) so the next first key binds it to the #{noun} in use."
   end
 
   # the real directory of the file-backed store, and a plain word when the operating system may clean it
@@ -205,10 +208,7 @@ defmodule Samen.Kms.Binding do
 
   @doc "What to do about a mismatch."
   @spec remedy() :: String.t()
-  def remedy,
-    do:
-      "point SAMEN_KMS_KEY_DIR at the directory this database was bound to, or restore that directory from its backup; " <>
-        "no command binds a database to another key store"
+  def remedy, do: StoreWords.of().remedy
 
   # ---- the key creation guard ---------------------------------------------------------------------------------------------
 
@@ -365,9 +365,11 @@ defmodule Samen.Kms.Binding do
 
   defp assert_not_refused!({:mismatch, %{database: db, store: store}} = state, opts) do
     if Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)) do
+      noun = StoreWords.of().noun
+
       text =
-        "Samen.Kms refuses to boot: the key directory belongs to another database. This database is bound to the key store " <>
-          "#{short(db)}; the key directory in use is the key store #{short(store)}. " <> upcase_first(remedy()) <> "."
+        "Samen.Kms refuses to boot: the #{noun} belongs to another database. This database is bound to the key store " <>
+          "#{short(db)}; the #{noun} in use is the key store #{short(store)}. " <> upcase_first(remedy()) <> "."
 
       Logger.error(text)
       raise Refused, message: text
