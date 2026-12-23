@@ -1,0 +1,18 @@
+# SABOTAGE: A member decision does not refuse the operator plane.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_page_test.exs
+# MUST_FAIL: on the operator plane the list is read-only and a post is refused; the tenant's own admin is not
+diff --git a/samen_web/lib/samen/web/settings/members.ex b/samen_web/lib/samen/web/settings/members.ex
+index 88192fd2..74b39771 100644
+--- a/samen_web/lib/samen/web/settings/members.ex
++++ b/samen_web/lib/samen/web/settings/members.ex
+@@ -121,7 +121,6 @@ defmodule Samen.Web.Settings.Members do
+   @spec decide(Mount.t(), String.t() | nil, Reads.party(), decision(), map(), keyword()) :: {:ok, atom()} | {:error, refusal()}
+   def decide(mount, org_id, party, decision, params, opts \\ [])
+ 
+-  def decide(%Mount{plane: %{kind: :operator}}, _org_id, _party, _decision, _params, _opts), do: {:error, :operator_plane}
+   def decide(_mount, nil, _party, _decision, _params, _opts), do: {:error, :admin_required}
+ 
+   def decide(%Mount{} = mount, org_id, party, decision, params, opts) do

@@ -1,0 +1,28 @@
+# SABOTAGE: A member change locks neither the organisation nor the two memberships.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: an admin who is being demoted cannot act with the role they had
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..242b1d2d 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -149,7 +149,7 @@ defmodule Samen.Identity.Members do
+   end
+ 
+   defp lock_org(ctx) do
+-    {:ok, _} = Ecto.Adapters.SQL.query(ctx.mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [ctx.org_id])
++    _ = ctx
+     :ok
+   end
+ 
+@@ -166,7 +166,7 @@ defmodule Samen.Identity.Members do
+   # Who acts, with the role their membership holds now, and the row to change. The actor is judged first, so a person
+   # without the role learns nothing about which ids exist.
+   defp judge(ctx, lock) do
+-    if lock, do: lock_memberships(ctx, lock)
++    if is_nil(ctx), do: lock_memberships(ctx, lock)
+ 
+     with {:ok, role} <- actor_role(ctx),
+          {:ok, target} <- target(ctx),

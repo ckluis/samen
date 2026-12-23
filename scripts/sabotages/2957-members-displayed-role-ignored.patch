@@ -1,0 +1,19 @@
+# SABOTAGE: A member change does not compare the role the page showed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: a role that changed since the page was shown is reported and nothing is written
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..5fb598c5 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -139,7 +139,7 @@ defmodule Samen.Identity.Members do
+          :ok <- lock_claim(ctx, person),
+          # what was read before the rows were locked is judged again on the locked rows
+          {:ok, role, target} <- judge(ctx, "FOR NO KEY UPDATE"),
+-         :ok <- if(target.role == ctx.from, do: :ok, else: {:error, :changed}),
++         :ok <- if(is_nil(target), do: {:error, :changed}, else: :ok),
+          acting = %Samen.Scope{actor: Map.put(ctx.actor, :role, role)},
+          {:ok, done} <- write.(Map.merge(ctx, %{target: target, acting: acting, withdrawn: withdrawn})),
+          :ok <- hook(ctx.mods, :before_owner_check),
