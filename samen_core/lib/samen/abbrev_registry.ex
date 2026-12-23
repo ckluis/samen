@@ -394,6 +394,23 @@ defmodule Samen.AbbrevRegistry do
   end
 
   @doc """
+  Whether the resource `module` may use `abbrev`, by the registry of this build: it is the registered owner (`validate/3`), or
+  it is a resource of a framework suite that uses its reserved abbrev or the abbrev of the app's module it was adopted from
+  (`Samen.Suite.Names.ownership/4`, ADR-058). Both compile-time checks ask this.
+  """
+  @spec authorize(String.t(), module()) :: :ok | {:error, String.t()}
+  def authorize(abbrev, module) when is_binary(abbrev) and is_atom(module) do
+    registry = load()
+
+    with {:error, reason} <- validate(registry, abbrev, inspect(module)) do
+      case Samen.Suite.Names.ownership(registry, Samen.Suite.Reserved.load(), abbrev, module) do
+        :not_a_suite -> {:error, reason}
+        answer -> answer
+      end
+    end
+  end
+
+  @doc """
   Returns the owner registered for `abbrev` in `host`'s namespace (falling back to the
   global namespace), or `nil`. Reads the committed registry.
   """

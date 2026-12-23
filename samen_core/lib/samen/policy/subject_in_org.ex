@@ -85,13 +85,9 @@ defmodule Samen.Policy.SubjectInOrg do
 
   defp resolve(_, _), do: {:error, :unknown_subject_key}
 
-  # `Module.concat/1` would CREATE an atom for every key a client sends; `safe_concat/1` only names a module that
-  # already exists, and raises for one that does not: that is an unknown subject key, a refusal.
-  defp safe_module(parts) do
-    {:ok, Module.safe_concat(parts)}
-  rescue
-    ArgumentError -> :error
-  end
+  # `Module.concat/1` would CREATE an atom for every key a client sends; `Samen.Suite.Names.resolve/1` only names a module
+  # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
+  defp safe_module(parts), do: parts |> Enum.join(".") |> Samen.Suite.Names.resolve()
 
   defp resource?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and

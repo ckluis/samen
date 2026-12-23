@@ -41,6 +41,8 @@ number does not. The version table therefore has no mount column.
       sch_updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (sch_component))
 
+ADR-058 §4 adds one column, `sch_names`, written by the step that moves the first suite.
+
 The abbrev is `sch` (reserved through the allocator for `Samen.Schema.Version`); `ssv` is already owned by a samen_core test
 fixture, and abbrevs are permanent. Step V01 creates the table. **The stamp is queued in the same migration as the DDL it
 records**, so it commits or rolls back with it: a database never says "version n" about a schema that is not at n. A delegate

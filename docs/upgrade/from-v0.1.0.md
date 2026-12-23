@@ -2060,6 +2060,25 @@ Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
 
 **Check.** `mix samen.doctor` shows the plane `repo` as `ready` with your repo. A key that names another repo is listed in that row.
 
+### D31. The names of the framework's suites
+
+**When this applies.** Every app takes this change, and none has to do anything for it. There is no migration.
+
+A scope can become a domain of the framework, a suite. An app that already has the tables then keeps them, and a map in
+`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). No scope of this release is a suite, so:
+
+1. Add no `adopted_from:` and no `prefixes:` to your config. The step that moves a scope says when and gives the block.
+2. If code of yours matches on the answer of `Samen.Schema.Status.check/2`, add the refusal `{:error, {:names, _}}`.
+   `Samen.Schema.Status.describe/1` words it like the others.
+
+Find it: `rg -n 'Schema.Status.check|adopted_from' lib config test`
+
+**Check.** `mix samen.schema.status` prints what it printed before, with no line that starts with `names of`.
+
+Why: rows and old migrations name the module that wrote them, and a wrong prefix would read another table. If skipped: nothing
+changes until a scope moves.
+(CHANGELOG: "Added: names for the framework's suites")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2360,6 +2379,8 @@ D27 (what an agent runs on) comes from the build, not from the upgrade test: the
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
+
+D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. No scope of an app was moved, and the `Find it:` command was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

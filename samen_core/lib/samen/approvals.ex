@@ -194,7 +194,7 @@ defmodule Samen.Approvals do
     with {:ok, {res, _repo}} <- wiring(opts) do
       query =
         res
-        |> Ash.Query.filter(state == :pending and kind == ^kind)
+        |> Ash.Query.filter(state == :pending and kind in ^Registry.names_of(kind))
         |> org_filter(org_id)
         |> Ash.Query.sort(requested_at: :asc)
 
@@ -220,7 +220,7 @@ defmodule Samen.Approvals do
     with {:ok, {res, _repo}} <- wiring(opts) do
       query =
         res
-        |> Ash.Query.filter(kind == ^kind and subject_ref in ^subject_refs)
+        |> Ash.Query.filter(kind in ^Registry.names_of(kind) and subject_ref in ^subject_refs)
         |> org_filter(org_id)
         |> Ash.Query.select([:subject_ref])
 
@@ -418,7 +418,7 @@ defmodule Samen.Approvals do
 
     query =
       res
-      |> Ash.Query.filter(state == :pending and kind == ^kind and subject_ref == ^subject_ref)
+      |> Ash.Query.filter(state == :pending and kind in ^Registry.names_of(kind) and subject_ref == ^subject_ref)
       |> org_filter(org_id)
       |> Ash.Query.limit(1)
 

@@ -285,21 +285,13 @@ defmodule Samen.AI.Embeddings do
   end
 
   # `aie_source_resource` was written via `inspect(resource)` (store_vector/8) — a module's
-  # `inspect/1` form (e.g. "Samen.Foo.Bar", no "Elixir." prefix). Reversed with
-  # `Module.concat/1` on the dot-split segments; `Code.ensure_loaded?/1` refuses a module that
-  # no longer exists (a renamed/removed resource) fail-closed rather than crashing the batch.
-  defp resolve_resource(inspected) when is_binary(inspected) do
-    module = inspected |> String.split(".") |> Module.concat()
-
-    if Code.ensure_loaded?(module) do
-      {:ok, module}
-    else
-      {:error, {:unresolvable_resource, inspected}}
+  # `inspect/1` form (e.g. "Samen.Foo.Bar", no "Elixir." prefix). `Samen.Suite.Names` answers the module it means now;
+  # a module that no longer exists (a removed resource) is refused, and the batch goes on.
+  defp resolve_resource(inspected) do
+    case Samen.Suite.Names.resolve(inspected) do
+      {:ok, module} -> {:ok, module}
+      :error -> {:error, {:unresolvable_resource, inspected}}
     end
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:embeddings_resolve_resource, nil, e)
-      {:error, {:unresolvable_resource, inspected}}
   end
 
   # `aie_field` was written via `Atom.to_string/1` — the field atom already exists (it was
@@ -513,6 +505,20 @@ defmodule Samen.AI.Embeddings do
     ]
 
     {:ok, _} = repo.query(sql, params)
+    drop_former_vector(repo, Samen.Suite.Names.names_of(resource), params)
+  end
+
+  # The vector written under the module a framework suite replaced is the same field of the same record: the one just
+  # written takes its place, or a search would find the record twice and the old row would stay stale for good.
+  defp drop_former_vector(_repo, [_current], _params), do: :ok
+
+  defp drop_former_vector(repo, [_current | former], [org_id, _resource, source_id, field | _rest]) do
+    sql = """
+    DELETE FROM #{@table}
+    WHERE aie_org_id = $1::text::uuid AND aie_source_resource = ANY($2) AND aie_source_id = $3 AND aie_field = $4
+    """
+
+    {:ok, _} = repo.query(sql, [org_id, former, source_id, field])
     :ok
   end
 
@@ -549,7 +555,7 @@ defmodule Samen.AI.Embeddings do
         {:ok,
          Enum.map(rows, fn [res, sid, field, snippet, dist] ->
            %Hit{
-             source_resource: res,
+             source_resource: Samen.Suite.Names.current_name(res),
              source_id: sid,
              field: field,
              snippet: snippet,

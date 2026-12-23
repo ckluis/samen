@@ -31,7 +31,9 @@ defmodule Samen.Approvals.Registry do
   """
   @spec resolve(kind(), keyword()) :: {:ok, {plane(), module()}} | {:error, :unregistered_kind}
   def resolve(kind, opts \\ []) when is_binary(kind) do
-    case Map.get(kinds(opts), kind) do
+    kinds = kinds(opts)
+
+    case Enum.find_value(names_of(kind), &Map.get(kinds, &1)) do
       {plane, handler} when plane in [:tenant, :operator] and is_atom(handler) ->
         {:ok, {plane, handler}}
 
@@ -57,6 +59,22 @@ defmodule Samen.Approvals.Registry do
       _ -> nil
     end
   end
+
+  @doc """
+  Every spelling of `kind`: a gated action's kind carries its resource's module name, and a request opened, or a registry
+  written, before a framework suite replaced that module carries the former one (`Samen.Suite.Names`). The spelling asked
+  for comes first; a kind that names no resource has one.
+  """
+  @spec names_of(kind()) :: [kind()]
+  def names_of("Elixir." <> _ = kind) do
+    with [resource, action] <- String.split(kind, ":", parts: 2) do
+      Enum.uniq([kind | for(name <- Samen.Suite.Names.names_of(resource), do: "Elixir." <> name <> ":" <> action)])
+    else
+      _ -> [kind]
+    end
+  end
+
+  def names_of(kind), do: [kind]
 
   @doc "The full registered kind map (opts win over config)."
   @spec kinds(keyword()) :: %{kind() => {plane(), module()}}

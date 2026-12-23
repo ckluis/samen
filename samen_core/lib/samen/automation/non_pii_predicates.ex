@@ -133,15 +133,9 @@ defmodule Samen.Automation.NonPiiPredicates do
     do: {:error, :condition, other, "resource_key is required and must be a resource module string"}
 
   defp resolve_resource(str) do
-    mod = String.to_existing_atom("Elixir." <> String.trim_leading(str, "Elixir."))
-
-    if Code.ensure_loaded?(mod) and function_exported?(mod, :spark_dsl_config, 0) do
-      {:ok, mod}
-    else
-      :error
+    with {:ok, mod} <- Samen.Suite.Names.resolve(str) do
+      if function_exported?(mod, :spark_dsl_config, 0), do: {:ok, mod}, else: :error
     end
-  rescue
-    ArgumentError -> :error
   end
 
   # ---------------------------------------------------------------------------

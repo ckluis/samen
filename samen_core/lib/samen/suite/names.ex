@@ -1,0 +1,313 @@
+defmodule Samen.Suite.Names do
+  @moduledoc """
+  The names of the framework's suites in this app (ADR-058): which tables they use, which module of the app they came from,
+  and what a module name stored in a row means now.
+
+  ## The map
+
+  A new app configures nothing and gets the suite's declared abbrevs. An app that already has the tables keeps their names:
+
+      config :samen_core, Samen.Scopes.Identity,
+        adopted_from: MyApp.Operator,
+        prefixes: [org: "doo", user: "dou", ...]
+
+  `prefixes` names every resource of the suite. A missing one stops the build, and the error prints the whole block with the
+  abbrevs the registry holds for the app's own modules. A default is never assumed for it: the schema step would find no table
+  under that name and create an empty one beside the app's rows.
+
+  ## Three places, one answer
+
+  The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
+  the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
+  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start.
+
+  ## Former names
+
+  Rows and old migrations keep the name of the module that wrote them. `current/1` and `resolve/1` answer the module that
+  name means now, and `names_of/1` answers every name a reader has to match. All of them leave a name alone that belongs to
+  no adopted suite. Append-only history is not rewritten.
+  """
+
+  alias Samen.Schema.Version
+
+  @type entry :: %{adopted_from: module() | nil, prefixes: %{atom() => String.t()}}
+
+  @guide "docs/upgrade/from-v0.1.0.md step D31"
+
+  # ---------------------------------------------------------------------------
+  # The map: config -> entry
+
+  @doc "The names `suite` compiles with (called while the suite's domain compiles, see `Samen.Suite`)."
+  @spec compile!(Macro.Env.t(), module(), keyword(String.t())) :: entry()
+  def compile!(%Macro.Env{} = env, suite, defaults) do
+    entry!(suite, defaults, Application.compile_env(env, :samen_core, suite, []))
+  end
+
+  @doc "The entry a config means for `suite`; raises `ArgumentError` with what to write when it is incomplete or wrong."
+  @spec entry!(module(), keyword(String.t()), keyword()) :: entry()
+  def entry!(suite, defaults, config) do
+    unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes] == [] do
+      raise ArgumentError, "config :samen_core, #{inspect(suite)} takes `adopted_from:` and `prefixes:` only, got: #{inspect(config)}"
+    end
+
+    from = config[:adopted_from]
+    prefixes = config[:prefixes] || []
+    unless Keyword.keyword?(prefixes), do: raise(ArgumentError, "#{inspect(suite)}: `prefixes:` is a keyword list, got: #{inspect(prefixes)}")
+    unknown = Keyword.keys(prefixes) -- Keyword.keys(defaults)
+    missing = Keyword.keys(defaults) -- Keyword.keys(prefixes)
+
+    cond do
+      unknown != [] ->
+        raise ArgumentError, "#{inspect(suite)} has no resource #{list(unknown)}; it has #{list(Keyword.keys(defaults))}"
+
+      from == nil and prefixes == [] ->
+        %{adopted_from: nil, prefixes: Map.new(defaults)}
+
+      from == nil or not is_atom(from) ->
+        raise ArgumentError, "#{inspect(suite)}: `prefixes:` needs `adopted_from:`, the app's own module these tables came from"
+
+      missing != [] ->
+        raise ArgumentError, """
+        #{inspect(suite)} is adopted from #{inspect(from)}, and `prefixes:` does not name #{list(missing)}. It names every resource \
+        of the suite. The abbrev registry holds these for #{inspect(from)}; write in config/config.exs:
+
+        #{proposal(suite, from, Keyword.keys(defaults))}
+        """
+
+      Enum.any?(prefixes, fn {_role, prefix} -> not Samen.AbbrevRegistry.valid_shape?(prefix) end) or
+          length(Enum.uniq_by(prefixes, &elem(&1, 1))) != length(defaults) ->
+        raise ArgumentError, "#{inspect(suite)}: each prefix is 3 lowercase letters and is used once, got: #{inspect(prefixes)}"
+
+      true ->
+        %{adopted_from: from, prefixes: Map.new(prefixes)}
+    end
+  end
+
+  @doc "The config block that adopts `suite` from `from`, with the abbrevs the registry holds for the app's own modules."
+  @spec proposal(module(), module(), [atom()]) :: String.t()
+  def proposal(suite, from, roles) do
+    by_owner = Map.new(Samen.AbbrevRegistry.load(), fn {abbrev, owner} -> {owner, abbrev} end)
+
+    lines =
+      Enum.map_join(roles, ",\n", fn role ->
+        owner = inspect(resource_module(from, role))
+
+        case by_owner do
+          %{^owner => abbrev} -> ~s(    #{role}: "#{abbrev}")
+          _ -> ~s(    #{role}: "???" # the registry has no abbrev for #{owner})
+        end
+      end)
+
+    "config :samen_core, #{inspect(suite)},\n  adopted_from: #{inspect(from)},\n  prefixes: [\n#{lines}\n  ]"
+  end
+
+  @doc "The module of `role` under `namespace`: `:api_key` is `<namespace>.ApiKey`."
+  @spec resource_module(module(), atom()) :: module()
+  def resource_module(namespace, role), do: Module.concat(namespace, Macro.camelize(Atom.to_string(role)))
+
+  # ---------------------------------------------------------------------------
+  # Who may use an abbrev
+
+  @doc """
+  Whether the framework resource `module` may use `abbrev`, which the registry gives to somebody else. In an app that adopts
+  its tables: when the map gives this resource the abbrev and the registry's owner is the matching module under
+  `adopted_from`. In a new app: when it is the resource's reserved abbrev. `:not_a_suite` for every other module.
+  """
+  @spec ownership(map(), map(), String.t(), module()) :: :ok | {:error, String.t()} | :not_a_suite
+  def ownership(registry, reserved, abbrev, module) do
+    with {suite, last} <- split(module),
+         config = Application.get_env(:samen_core, suite, []),
+         true <- Keyword.keyword?(config),
+         from when from != nil <- config[:adopted_from] do
+      former = inspect(Module.concat(from, last))
+      mapped? = Enum.any?(config[:prefixes] || [], fn {role, prefix} -> prefix == abbrev and resource_module(suite, role) == module end)
+
+      if mapped? and registry[abbrev] == former do
+        :ok
+      else
+        {:error,
+         "abbrev #{inspect(abbrev)} for #{inspect(module)} is registered to #{registry[abbrev] || "nobody"}. #{inspect(suite)} is " <>
+           "adopted from #{inspect(from)}, so this resource uses the abbrev registered to #{former} and no other."}
+      end
+    else
+      _ -> if reserved[abbrev] == inspect(module), do: :ok, else: :not_a_suite
+    end
+  end
+
+  # a framework module only: an app's own module never takes another module's abbrev through a map
+  defp split(module) do
+    with ["Samen" <> rest | _] = parts when rest in ["", "Core"] and length(parts) > 1 <- Module.split(module) do
+      {parents, [last]} = Enum.split(parts, -1)
+      {Module.concat(parents), last}
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Which module a name means now
+
+  @doc "The suites this app runs: the domains it lists that are suites."
+  @spec suites() :: [module()]
+  def suites do
+    Enum.filter(Samen.HostDomains.registry(), &(Code.ensure_loaded?(&1) and function_exported?(&1, :__samen_suite__, 0)))
+  end
+
+  @doc "The current name of a resource, given its current or its former name (with or without `Elixir.`)."
+  @spec current_name(String.t()) :: String.t()
+  def current_name(name) when is_binary(name) do
+    name = String.replace_prefix(name, "Elixir.", "")
+    Enum.find_value(renames(), name, fn {former, current} -> if former == name, do: current end)
+  end
+
+  @doc "The module that `module` is now. A module of no adopted suite is itself."
+  @spec current(module()) :: module()
+  def current(module) when is_atom(module) do
+    name = inspect(module)
+
+    case current_name(name) do
+      ^name -> module
+      current -> Module.concat([current])
+    end
+  end
+
+  @doc "Every name rows of this resource may carry: the current one first, then the former one."
+  @spec names_of(module() | String.t()) :: [String.t()]
+  def names_of(resource) do
+    current = current_name(if is_binary(resource), do: resource, else: inspect(resource))
+    [current | for({former, ^current} <- renames(), do: former)]
+  end
+
+  @doc "The loaded module a stored name means now, or `:error`. Never creates an atom from the stored text."
+  @spec resolve(term()) :: {:ok, module()} | :error
+  def resolve(name) when is_binary(name) do
+    module = String.to_existing_atom("Elixir." <> current_name(name))
+    if Code.ensure_loaded?(module), do: {:ok, module}, else: :error
+  rescue
+    ArgumentError -> :error
+  end
+
+  def resolve(_name), do: :error
+
+  defp renames do
+    for suite <- suites(), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do
+      {inspect(resource_module(from, role)), inspect(resource_module(suite, role))}
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Recording and checking
+
+  @doc "The statements a schema step runs when it moves `suite`: the column, the entry in `component`'s row, `tam_resource`."
+  @spec record_sql(String.t(), module()) :: [String.t()]
+  def record_sql(component, suite) do
+    entry = suite.__samen_suite__()
+    release = to_string(Application.spec(:samen_core, :vsn))
+
+    [Version.names_column_sql(), Version.record_names_sql(component, %{inspect(suite) => encode(entry)}, release)] ++
+      catalog_sql(suite, entry, fn former, current -> {former, current} end)
+  end
+
+  @doc "The reverse of `record_sql/2`: `tam_resource` names the app's module again, and the entry goes."
+  @spec forget_sql(String.t(), module()) :: [String.t()]
+  def forget_sql(component, suite) do
+    catalog_sql(suite, suite.__samen_suite__(), fn former, current -> {current, former} end) ++
+      Version.forget_names_sql(component, [inspect(suite)])
+  end
+
+  defp catalog_sql(_suite, %{adopted_from: nil}, _direction), do: []
+
+  defp catalog_sql(suite, entry, direction) do
+    for role <- Enum.sort(Map.keys(entry.prefixes)) do
+      module = resource_module(suite, role)
+      {old, new} = direction.(inspect(resource_module(entry.adopted_from, role)), inspect(module))
+
+      "UPDATE tam_table SET tam_resource = '#{new}' " <>
+        "WHERE tam_table_name = '#{Samen.Catalog.table_name(module)}' AND tam_resource = '#{old}'"
+    end
+  end
+
+  defp encode(%{adopted_from: from, prefixes: prefixes}) do
+    %{"adopted_from" => from && inspect(from), "prefixes" => Map.new(prefixes, fn {role, prefix} -> {Atom.to_string(role), prefix} end)}
+  end
+
+  @type state :: %{suite: module(), adopted_from: module() | nil, problems: [String.t()]}
+
+  @doc "Each suite of this app with what disagrees between the build, the config and the row of `component` in `repo`."
+  @spec states(module(), String.t()) :: [state()]
+  def states(repo, component) do
+    case suites() do
+      [] ->
+        []
+
+      suites ->
+        recorded = Version.names(repo, component)
+
+        for suite <- suites do
+          compiled = suite.__samen_suite__()
+          %{suite: suite, adopted_from: compiled.adopted_from, problems: problems(suite, compiled, recorded[inspect(suite)])}
+        end
+    end
+  end
+
+  @doc "`:ok`, or every disagreement of `states/2` as one refusal (`Samen.Schema.Status.describe/1` words it)."
+  @spec check(module(), String.t()) :: :ok | {:error, {:names, %{component: String.t(), problems: [String.t()]}}}
+  def check(repo, component) do
+    case Enum.flat_map(states(repo, component), & &1.problems) do
+      [] -> :ok
+      problems -> {:error, {:names, %{component: component, problems: problems}}}
+    end
+  end
+
+  @doc "The guide step for a refusal."
+  @spec guide() :: String.t()
+  def guide, do: @guide
+
+  defp problems(suite, compiled, recorded) do
+    build = encode(compiled)
+    stale = for {role, prefix} <- compiled.prefixes, used = used_abbrev(suite, role), used != prefix, do: {role, prefix, used}
+
+    resources =
+      for {role, prefix, used} <- Enum.sort(stale) do
+        "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
+      end
+
+    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+  end
+
+  defp used_abbrev(suite, role) do
+    module = resource_module(suite, role)
+    if Code.ensure_loaded?(module), do: Samen.Info.abbrev(module), else: :no_module
+  end
+
+  defp config_problems(suite, compiled, build) do
+    configured = encode(entry!(suite, compiled.defaults, Application.get_env(:samen_core, suite, [])))
+
+    for difference <- differences(build, configured, "the build has", "the config says") do
+      "#{inspect(suite)}: #{difference}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
+    end
+  rescue
+    e in ArgumentError -> [Exception.message(e)]
+  end
+
+  defp recorded_problems(suite, _build, nil) do
+    ["#{inspect(suite)}: the database has no record of its names. Run the migration that moves this suite."]
+  end
+
+  defp recorded_problems(suite, build, recorded) do
+    for difference <- differences(build, recorded, "the build has", "the database recorded") do
+      "#{inspect(suite)}: #{difference}. The recorded names are the tables that hold the rows: correct the config, then compile again."
+    end
+  end
+
+  defp differences(one, other, one_says, other_says) do
+    one = flat(one)
+    other = flat(other)
+
+    for key <- Enum.sort(Enum.uniq(Map.keys(one) ++ Map.keys(other))), one[key] != other[key] do
+      "#{key}: #{one_says} #{inspect(one[key])}, #{other_says} #{inspect(other[key])}"
+    end
+  end
+
+  defp flat(%{"prefixes" => prefixes} = entry), do: Map.put(prefixes, "adopted_from", entry["adopted_from"])
+
+  defp list(roles), do: Enum.map_join(roles, ", ", &inspect/1)
+end

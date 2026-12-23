@@ -8,7 +8,8 @@ defmodule Samen.Verifiers.AbbrevRegistry do
 
     * the abbrev is **3-letter lowercase**;
     * the abbrev is **registered to this exact resource** (not another — that would
-      be a collision or a recycle);
+      be a collision or a recycle), or this is a resource of a framework suite
+      that uses its reserved abbrev or the one of the module it was adopted from;
     * the abbrev is **present** in the registry (unreserved abbrevs fail).
 
   Any violation raises `Spark.Error.DslError` and fails the build fail-closed. This
@@ -29,9 +30,7 @@ defmodule Samen.Verifiers.AbbrevRegistry do
     module = Verifier.get_persisted(dsl_state, :module)
     abbrev = Verifier.get_persisted(dsl_state, :samen_abbrev)
 
-    registry = Samen.AbbrevRegistry.load()
-
-    case Samen.AbbrevRegistry.validate(registry, to_string(abbrev), inspect(module)) do
+    case Samen.AbbrevRegistry.authorize(to_string(abbrev), module) do
       :ok ->
         :ok
 

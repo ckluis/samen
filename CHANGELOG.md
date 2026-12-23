@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: names for the framework's suites
+
+This is the groundwork for scopes that become domains of the framework (ADR-058). No scope has moved, and an app changes nothing.
+
+- An app that already has a suite's tables keeps their names. `config :samen_core, <Suite>, adopted_from: MyApp.Operator, prefixes: [...]` says which module they came from and which abbrevs they use; the framework's resources compile against them. A map that leaves a resource out stops the build, and the error prints the block to write.
+- A framework resource may use the abbrev of the app's module it was adopted from, or its reserved abbrev in an app that adopts nothing. Every other use of a registered abbrev is refused as before.
+- The schema step that moves a suite records the map in `samen_schema_version`. An app whose build, config and database do not name the same tables does not start, and the message gives both values. `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` say the same.
+- A row or an old migration that names a replaced module finds the framework's resource: search registrations, workflows and their queued events, embeddings, approvals of gated actions, record references and the catalog.
+
+Upgrading an app: step D31 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: one key for the app's repo
 
 - `config :samen_core, :repo, MyApp.Repo` tells every part of the framework which repo to use, at compile time and at run time (`Samen.Repo`). The key of a part (`:reveal_grant_repo`, `:tnt_record_repo` and the others) stays valid and wins over it, so an existing app changes nothing.

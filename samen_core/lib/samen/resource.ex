@@ -468,9 +468,7 @@ defmodule Samen.Resource do
     module = caller.module
 
     if is_binary(abbrev) and is_atom(module) and not is_nil(module) do
-      registry = Samen.AbbrevRegistry.load()
-
-      case Samen.AbbrevRegistry.validate(registry, abbrev, inspect(module)) do
+      case Samen.AbbrevRegistry.authorize(abbrev, module) do
         :ok ->
           :ok
 

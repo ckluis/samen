@@ -31,6 +31,12 @@ config :samen_core,
   ash_domains: kernel_domains,
   host_domains: kernel_domains
 
+# ADR-058: the names map of the kernel's fixture suite (test/support/suite_fixture.ex), written the way an app that already has
+# the tables writes it for a framework suite. The fixture domain is not registered above; its tests register it.
+config :samen_core, SamenCore.Support.SuiteFixture,
+  adopted_from: SamenCore.Support.EmbeddingsDomain,
+  prefixes: [article: "emb"]
+
 # T3.9 Tier-2 custom objects: the repo backing the `tnt_record` Ash resource +
 # the `tnt_object`/`tnt_field` catalog. Host apps configure their own; falls back
 # to :vault_repo in the runtime API. Compile-time here because the Record

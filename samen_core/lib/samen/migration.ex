@@ -567,6 +567,8 @@ defmodule Samen.Migration do
   end
 
   defp org_keyset_spec!(resource) do
+    resource = Samen.Suite.Names.current(resource)
+
     case Samen.Indexing.classify(resource) do
       :not_org_scoped ->
         []
@@ -627,6 +629,7 @@ defmodule Samen.Migration do
 
   @doc false
   def __jsonb_path_index__(direction, caller_module, resource, attr, path, opts) do
+    resource = Samen.Suite.Names.current(resource)
     table = AshPostgres.DataLayer.Info.table(resource)
     column = Ash.Resource.Info.attribute(resource, attr)
 
@@ -785,7 +788,10 @@ defmodule Samen.Migration do
 
   # ---- up direction (forward): INSERT catalog rows ----
 
+  # A migration names the module of its day. A module that a framework suite replaced is that suite's resource now, so an old
+  # migration still runs on a fresh database after the module is deleted (`Samen.Suite.Names`).
   defp sync_resource_up(resource, opts) do
+    resource = Samen.Suite.Names.current(resource)
     only = Keyword.get(opts, :only)
     tam = Samen.Catalog.table(resource)
 
@@ -812,6 +818,7 @@ defmodule Samen.Migration do
   # ---- down direction (explicit down/0 migrations): DELETE catalog rows ----
 
   defp sync_resource_down(resource, opts) do
+    resource = Samen.Suite.Names.current(resource)
     only = Keyword.get(opts, :only)
     tam = Samen.Catalog.table(resource)
 
