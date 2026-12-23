@@ -72,7 +72,7 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @impl true
   def generate_subject_key(subject_id) do
-    with_repo(subject_id, fn repo ->
+    with_repo(subject_id, &not_written/1, fn repo ->
       with {:error, :absent} <- wrapped(repo, subject_id),
            :ok <- started(repo) do
         insert(repo, subject_id)
@@ -82,7 +82,7 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @impl true
   def unwrap(subject_id) do
-    with_repo(subject_id, &open(&1, subject_id))
+    with_repo(subject_id, &unavailable/1, &open(&1, subject_id))
   end
 
   defp open(repo, subject_id) do
@@ -119,7 +119,7 @@ defmodule Samen.Kms.DatabaseBacked do
       repo.insert_all(SubjectKeyRow, [key], [on_conflict: :nothing] ++ @quiet)
       wrapped(repo, subject_id)
     else
-      {:error, cause} -> unavailable(cause)
+      {:error, cause} -> not_written(cause)
     end
   end
 
@@ -153,7 +153,7 @@ defmodule Samen.Kms.DatabaseBacked do
   defp started(repo) do
     cond do
       row(repo, @store_subject) != nil -> :ok
-      other_keys_needed?(repo) -> unavailable(:keys_missing)
+      other_keys_needed?(repo) -> not_written(:keys_missing)
       true -> with {:ok, _wrapped} <- insert(repo, @store_subject), do: :ok
     end
   end
@@ -170,7 +170,7 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @impl true
   def shred(subject_id) do
-    with_repo(subject_id, fn repo ->
+    with_repo(subject_id, &not_written/1, fn repo ->
       repo.update_all(
         from(k in SubjectKeyRow, where: k.subject_id == ^subject_id and k.state == "active"),
         [set: [state: "shredded", wrapped_key: nil, destroyed_at: DateTime.utc_now(), attestation_id: attestation_id()]],
@@ -189,7 +189,7 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @impl true
   def attest(subject_id) do
-    with_repo(subject_id, fn repo ->
+    with_repo(subject_id, &unavailable/1, fn repo ->
       case row(repo, subject_id) do
         %SubjectKeyRow{state: "exported"} -> unavailable(:key_exported)
         row -> {:ok, attestation(subject_id, row)}
@@ -214,11 +214,8 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @impl true
   def key_material_present?(subject_id) do
-    case attest(subject_id) do
-      {:ok, %{state: state}} -> state == :active
-      # an id that is no subject, a key in another store, a database that cannot answer: not proven destroyed
-      {:error, _} -> true
-    end
+    # an id that is no subject, a key in another store, a database that cannot answer: not proven destroyed
+    not match?({:ok, %{state: state}} when state != :active, attest(subject_id))
   end
 
   @impl true
@@ -228,7 +225,7 @@ defmodule Samen.Kms.DatabaseBacked do
   def list_shredded_subjects, do: list("shredded")
 
   defp list(state) do
-    answer(fn repo -> {:ok, repo.all(from(k in SubjectKeyRow, where: k.state == ^state, order_by: k.subject_id, select: k.subject_id))} end)
+    answer(&unavailable/1, fn repo -> {:ok, repo.all(from(k in SubjectKeyRow, where: k.state == ^state, order_by: k.subject_id, select: k.subject_id))} end)
   end
 
   @impl true
@@ -250,7 +247,7 @@ defmodule Samen.Kms.DatabaseBacked do
   """
   @spec store_id(keyword()) :: {:ok, String.t()} | {:error, term()}
   def store_id(opts) do
-    answer(fn repo ->
+    answer(&unavailable/1, fn repo ->
       with :ok <- if(opts[:create?], do: started(repo), else: :ok),
            {:ok, key} <- open(repo, @store_subject) do
         {:ok, :hmac |> :crypto.mac(:sha256, key, @store_id_label) |> Base.encode16(case: :lower)}
@@ -307,18 +304,19 @@ defmodule Samen.Kms.DatabaseBacked do
 
   defp row(repo, subject_id), do: repo.one(from(k in SubjectKeyRow, where: k.subject_id == ^subject_id), @quiet)
 
-  defp with_repo(subject_id, fun) do
-    with :ok <- Kms.check_subject(subject_id), do: answer(fun)
+  defp with_repo(subject_id, failed, fun) do
+    with :ok <- Kms.check_subject(subject_id), do: answer(failed, fun)
   end
 
-  defp answer(fun) do
+  # `failed` reports what did not happen, a read (`unavailable/1`) or a write (`not_written/1`); the caller gets the same answer
+  defp answer(failed, fun) do
     case repo() do
       {:ok, repo} -> fun.(repo)
-      {:error, cause} -> unavailable(cause)
+      {:error, cause} -> failed.(cause)
     end
   rescue
     # a repo that is not running raises a RuntimeError
-    e in [Postgrex.Error, DBConnection.ConnectionError, RuntimeError] -> unavailable(e)
+    e in [Postgrex.Error, DBConnection.ConnectionError, RuntimeError] -> failed.(e)
   end
 
   defp repo do
@@ -330,6 +328,11 @@ defmodule Samen.Kms.DatabaseBacked do
 
   defp unavailable(cause) do
     report(cause)
+    {:error, :unavailable}
+  end
+
+  defp not_written(cause) do
+    Samen.Observability.Failure.report_write(:kms_managed_store_write, nil, cause)
     {:error, :unavailable}
   end
 

@@ -75,7 +75,8 @@ defmodule Samen.AbbrevFlattenConflictTest do
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), allocator-reserved = 456.
       # +3 ADR-056 record-screen fixtures: samen_web host's `wrr`/`wrl`/`wro` (Samen.WebTest.Records.{Item,Loose,Open}) = 459.
       # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
-      assert map_size(flat) == 460
+      # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store), allocator-reserved = 461.
+      assert map_size(flat) == 461
       # A global entry and a host entry both survive the (lossless) flatten.
       assert flat["com"] == "SamenCore.Support.Crm.Contact"
       assert flat["mce"] == "Demo.MarketingScope.ConsentEvent"

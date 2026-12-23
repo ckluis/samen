@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_database_backed_test.exs
 # MUST_FAIL: is not made beside live vault rows, or in a database bound to another store
 diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
-index 574b2404..04698bcc 100644
+index 3bcf8478..df562c1d 100644
 --- a/samen_core/lib/samen/kms/database_backed.ex
 +++ b/samen_core/lib/samen/kms/database_backed.ex
 @@ -153,7 +153,7 @@ defmodule Samen.Kms.DatabaseBacked do
    defp started(repo) do
      cond do
        row(repo, @store_subject) != nil -> :ok
--      other_keys_needed?(repo) -> unavailable(:keys_missing)
-+      other_keys_needed?(repo) and false -> unavailable(:keys_missing)
+-      other_keys_needed?(repo) -> not_written(:keys_missing)
++      other_keys_needed?(repo) and false -> not_written(:keys_missing)
        true -> with {:ok, _wrapped} <- insert(repo, @store_subject), do: :ok
      end
    end

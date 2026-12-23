@@ -6,11 +6,11 @@
 # TEST_FILES: test/kms_database_backed_test.exs
 # MUST_FAIL: starts the store, whose identity stays when the master key changes and differs from another store's
 diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
-index 574b2404..a0066bde 100644
+index 3bcf847..38f5e6c 100644
 --- a/samen_core/lib/samen/kms/database_backed.ex
 +++ b/samen_core/lib/samen/kms/database_backed.ex
-@@ -253,7 +253,7 @@ defmodule Samen.Kms.DatabaseBacked do
-     answer(fn repo ->
+@@ -250,7 +250,7 @@ defmodule Samen.Kms.DatabaseBacked do
+     answer(&unavailable/1, fn repo ->
        with :ok <- if(opts[:create?], do: started(repo), else: :ok),
             {:ok, key} <- open(repo, @store_subject) do
 -        {:ok, :hmac |> :crypto.mac(:sha256, key, @store_id_label) |> Base.encode16(case: :lower)}

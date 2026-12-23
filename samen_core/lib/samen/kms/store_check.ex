@@ -47,7 +47,7 @@ defmodule Samen.Kms.StoreCheck do
         for [table] <- repo.query!("SELECT tam_table_name FROM tam_table WHERE tam_table_name = ANY($1) ORDER BY 1", [tables]).rows,
             do: "#{table}: the catalog lists it"
 
-      _ ->
+      [[false]] ->
         []
     end
   end

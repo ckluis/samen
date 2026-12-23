@@ -62,6 +62,11 @@ defmodule Samen.Kms.StoreCheckTest do
     finding("INSERT INTO tam_table (tam_table_name, tam_resource) VALUES ('kms_subject_key', 'X')", "the catalog lists it")
   end
 
+  test "a database without a catalog has the other checks" do
+    Repo.query!("DROP TABLE tam_table CASCADE")
+    finding("ALTER TABLE kms_subject_key DISABLE TRIGGER kms_subject_key_guard_row_tg", "kms_subject_key_guard_row_tg")
+  end
+
   test "an Ash resource on a key table is a finding" do
     assert [line] = StoreCheck.run(Repo, [Reader | resources()])
     assert line =~ "kms_subject_key: the resource"
