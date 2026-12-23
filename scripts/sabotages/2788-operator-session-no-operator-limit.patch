@@ -1,0 +1,18 @@
+# SABOTAGE: openings from the record screen are not limited per operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_impersonation_post_test.exs
+# MUST_FAIL: openings are limited per operator, the POST and the event together
+diff --git a/samen_web/lib/samen/web/operator/impersonation.ex b/samen_web/lib/samen/web/operator/impersonation.ex
+index b08b7ecd..93219ca1 100644
+--- a/samen_web/lib/samen/web/operator/impersonation.ex
++++ b/samen_web/lib/samen/web/operator/impersonation.ex
+@@ -326,7 +326,6 @@ defmodule Samen.Web.Operator.Impersonation do
+     with true <- Operator.Authz.write_role?(role) || {:error, :not_authorized},
+          {:ok, org_id} <- known_org(org_id),
+          true <- (is_binary(reason) and String.trim(reason) != "") || {:error, :reason_required},
+-         :ok <- RateLimit.check(:operator_session_open, :operator_id, to_string(operator_id)),
+          :ok <- RateLimit.check(:operator_session_open_org, :org_id, org_id) do
+       Guard.write(:operator_session_open, org_id, fn -> open_checked(operator_id, role, org_id, String.trim(reason), otp_app) end)
+     end

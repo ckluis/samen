@@ -1,0 +1,19 @@
+# SABOTAGE: the requester is read from the posted form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: who asks, for which organisation and what is never taken from the request
+diff --git a/samen_web/lib/samen/web/operator/records_controller.ex b/samen_web/lib/samen/web/operator/records_controller.ex
+index b0cf18ee..ac9143cf 100644
+--- a/samen_web/lib/samen/web/operator/records_controller.ex
++++ b/samen_web/lib/samen/web/operator/records_controller.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Web.Operator.RecordsController do
+       asks = %{mount: mount, operator_id: operator_id, operator_role: role}
+ 
+       outcome =
+-        case RecordReveal.request(asks, org_id, params["record_id"], params["reason"]) do
++        case RecordReveal.request(%{asks | operator_id: params["requestor_id"] || operator_id}, org_id, params["record_id"], params["reason"]) do
+           {:ok, _request} -> :requested
+           {:error, reason} -> reason
+         end

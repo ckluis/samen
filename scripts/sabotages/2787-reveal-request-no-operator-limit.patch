@@ -1,0 +1,18 @@
+# SABOTAGE: reveal requests are not limited per operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: requests are limited per operator
+diff --git a/samen_web/lib/samen/web/operator/record_reveal.ex b/samen_web/lib/samen/web/operator/record_reveal.ex
+index 2ca3bd2b..57f555bf 100644
+--- a/samen_web/lib/samen/web/operator/record_reveal.ex
++++ b/samen_web/lib/samen/web/operator/record_reveal.ex
+@@ -54,7 +54,6 @@ defmodule Samen.Web.Operator.RecordReveal do
+ 
+     with :ok <- may_write(role),
+          :ok <- has_reason(reason),
+-         :ok <- RateLimit.check(:operator_reveal_request, :operator_id, to_string(operator_id)),
+          {:ok, actor, _session} <- Impersonation.gate(operator_id, org_id, Operator.otp_app(mount)),
+          :ok <- RateLimit.check(:operator_reveal_request_org, :org_id, actor.org_id),
+          {:ok, record} <- Records.find(records, Impersonation.read_scope(actor), record_id),

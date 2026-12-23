@@ -1,0 +1,19 @@
+# SABOTAGE: the request is filed with no organisation, on no tenant chain
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: the request is on the organisation's own chain, in the same transaction, and on no other
+diff --git a/samen_web/lib/samen/web/operator/record_reveal.ex b/samen_web/lib/samen/web/operator/record_reveal.ex
+index 2ca3bd2b..faa9293e 100644
+--- a/samen_web/lib/samen/web/operator/record_reveal.ex
++++ b/samen_web/lib/samen/web/operator/record_reveal.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Web.Operator.RecordReveal do
+       file(mount.repo, %{
+         subject_id: record.id,
+         requestor_id: actor.id,
+-        org_id: actor.org_id,
++        org_id: "none",
+         resource: inspect(resource),
+         action: action,
+         reason: String.trim(reason),
