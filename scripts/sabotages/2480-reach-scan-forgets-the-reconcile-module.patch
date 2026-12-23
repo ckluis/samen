@@ -5,15 +5,15 @@
 # TEST_FILES: test/account_create_reach_test.exs
 # MUST_FAIL: control: every shape is found
 diff --git a/samen_core/test/account_create_reach_test.exs b/samen_core/test/account_create_reach_test.exs
-index da7c5d85..033a5979 100644
+index 48ea1ef5..b4403fd9 100644
 --- a/samen_core/test/account_create_reach_test.exs
 +++ b/samen_core/test/account_create_reach_test.exs
-@@ -64,7 +64,7 @@ defmodule Samen.AccountCreateReachTest do
+@@ -89,7 +89,7 @@ defmodule Samen.AccountCreateReachTest do
      "create_records" => ~r/\bcreate_records\b/,
      "existing_credential_id" => ~r/\bexisting_credential_id\b/,
      "address_taken?" => ~r/\baddress_taken\?/,
 -    "Reconcile" => ~r/\bReconcile\b/,
 +    "Reconcile" => ~r/\bNoSuchModuleName\b/,
      "accept_lost_keys" => ~r/\baccept_lost_keys\b/,
-     "reshred" => ~r/\breshred\b/
-   }
+     "reshred" => ~r/\breshred\b/,
+     "after_restore" => ~r/\b(?:after_restore|AfterRestore|erasure_list|ErasureList)\b/

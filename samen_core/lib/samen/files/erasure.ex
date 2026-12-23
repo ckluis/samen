@@ -112,9 +112,7 @@ defmodule Samen.Files.Erasure do
     storage = Map.get(spec, :storage, Samen.Files.Storage.Local)
     storage_config = Map.get(spec, :storage_config, %{})
 
-    # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
-    # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
-    rows = if holdable?(file_mod, subject_field, subject_id), do: find_subject_files(file_mod, subject_field, subject_id), else: []
+    rows = find_subject_files(file_mod, subject_field, subject_id)
 
     results =
       Enum.map(rows, fn row ->
@@ -173,7 +171,14 @@ defmodule Samen.Files.Erasure do
   # the `:archived` read is archived-only (`Samen.Archival.OnlyArchived`), so for an
   # archivable resource we union both — a row is either live or archived, never both, so
   # the two sets are disjoint.
+  #
+  # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
+  # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
   defp find_subject_files(file_mod, subject_field, subject_id) do
+    if holdable?(file_mod, subject_field, subject_id), do: live_and_archived(file_mod, subject_field, subject_id), else: []
+  end
+
+  defp live_and_archived(file_mod, subject_field, subject_id) do
     live = read_subject_files(file_mod, file_mod, subject_field, subject_id)
 
     archived =
