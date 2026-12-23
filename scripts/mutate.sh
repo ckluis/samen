@@ -656,6 +656,9 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
     base_out="$WORK/baseline.$(echo "$relpath" | tr '/' '_').out"
     if ! run_tests "$app" "$tests" baseline "$relpath" "$base_out"; then
       print_red_baseline "$base_out"
+      # the whole output is kept: the excerpt above leaves out the log lines that say WHY a test failed
+      local_red="$REPO_ROOT/_ci/logs/mutation_red_baseline_$(basename "$relpath").log"
+      if mkdir -p "$REPO_ROOT/_ci/logs" && cp "$base_out" "$local_red"; then echo "    full output of the red baseline: $local_red"; fi
       fail "$relpath: the owning suite is RED before any mutation — every mutant would score as KILLED against it (contract 1). Fix the suite; do not run the gate over a red baseline."
     fi
     echo "    baseline: GREEN (contract 1 — mutants are scored against a passing suite)"

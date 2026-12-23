@@ -2395,7 +2395,7 @@ print(all(d <= m * (a + b * w) + 1e-9 for w, d in obs), m > 1.0, c.cost_model([[
 case_TIMEOUT() {
   local W="$ROOT/.github/workflows" tsv="$ROOT/ci/actions_timeouts.tsv" mode
   for mode in pr full; do
-    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json > "$T/to.$mode" 2>&1
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json $([[ $mode == full ]] && echo "--selection --base HEAD") > "$T/to.$mode" 2>&1
     eq "$?" 0 "TIMEOUT: the real $mode plan builds"
     eq "$(jsonget "$T/to.$mode" 'all(isinstance(j["timeout_min"], int) and 15 <= j["timeout_min"] <= 360 for j in d["jobs"])')" True "TIMEOUT: every $mode job has a timeout_min in [15, 360]"
   done
@@ -2601,7 +2601,7 @@ case_MUTRATE() {
   [[ "$RC" -eq 1 ]] || sed 's/^/      | /' "$T/mr9b" | tail -25
   has "$T/mr9b" 'rates: samen_core/lib/samen/vault_renamed.ex is not a row of the targets file' "MUTRATE: ... naming the row"
   # the committed table itself is lint-clean and its slow row is the measured one
-  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	49	PR #177' "MUTRATE: the committed table carries the vault.ex measurement"
+  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	76	PR #246' "MUTRATE: the committed table carries the vault.ex measurement"
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
 }
 
@@ -3611,7 +3611,8 @@ case_WLCOST() {
   eq "$(cmp -s "$W/d1" "$W/d2" && echo same || echo differs)" same "WLCOST: the slice does not depend on the order of the rates file's rows (a pure function of list, rates, n)"
   eq "$([[ -s "$W/d1" ]] && echo yes || echo no)" yes "WLCOST: ... and the compared slice is not empty (anti-tautology)"
   # the real tree: ONE listing, every slice of the manifest's own count
-  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json > "$W/plan.full" 2>&1
+  if [[ -s "$T/to.full" ]]; then cp "$T/to.full" "$W/plan.full" # TIMEOUT built the same plan in this run (~1 min: it lists every mutant)
+  else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$W/plan.full" 2>&1; fi
   ( cd "$ROOT" && bash scripts/mutate.sh --list ) > "$W/real.list" 2>&1
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$W/plan.full" "$W/real.list" "$SA" "$ROOT" "$W" > "$W/real.out" 2>&1 <<'PYEOF'
 import importlib.util, json, os, re, subprocess, sys
@@ -3621,7 +3622,7 @@ lines = [re.sub(r"^  (\S+)\s+", r"\1\t", l) for l in open(sys.argv[3]).read().sp
 man = m.Manifest(m.MANIFEST)
 step = [s for s in man.steps if s.id == "mutation_watchlist"][0]
 bad = 0
-n = step.actions_slices
+n = len([j for j in jobs if j.startswith("mutation_watchlist_")])
 rates = m.load_rates(step.shard_rates)
 price = lambda l: rates.get(l.split("\t")[0], step.shard_each)
 total = sum(price(l) for l in lines)

@@ -12,11 +12,11 @@
 # the target is done and again in its report - a cancelled or slow job's log carries it. Update a row from that line; never
 # raise a rate to make a job pass without one. `scripts/mutation_lint.sh` refuses a row whose path is not a tier-1 target in
 # targets.tsv (a renamed or dropped target must not leave a stale rate behind that the plan then silently ignores).
-samen_core/lib/samen/vault.ex	49	PR #177 mutation_changed[1/2]: 679.4 s for 14 vault.ex mutants on Actions = 48.5 s each (the job was cancelled at its 1,120 s flat-rate limit)
+samen_core/lib/samen/vault.ex	76	PR #246 mutation_changed: 76.4 s each over 34 vault.ex mutants on Actions (66.0 s for 28 and 49.5 s for 13 at night; the highest measurement sizes the job)
 samen_core/lib/samen/identity/confirm.ex	84	PR #215 mutation_changed[1/2]: 668.0 s for 8 confirm.ex mutants on Actions = 83.5 s each (the next slice was cancelled at the 15 min limit the flat rate had sized)
 samen_core/lib/samen/identity/account_create.ex	59	PR #229 mutation_changed[1/3]: 469 s for 8 account_create.ex mutants on Actions = 58.6 s each (39.8 s each in [2/3]; the job was cancelled at the 25 min limit the flat rate had sized)
 samen_core/lib/samen/identity/account_command.ex	43	PR #229 mutation_changed[1/3]: 173 s for 4 account_command.ex mutants on Actions = 43.2 s each (39.8 s each in [2/3]; same cancelled job)
-samen_core/lib/samen/identity/invite.ex	132	PR #235 mutation_changed[1/4]: cancelled at its 55 min limit (3,282 s) after 1,167 s of measured other targets (confirm.ex 589 s, account_create.ex 307 s, account_command.ex 271 s) with 16 of its invite.ex mutants done = at most 132 s each, baseline and setup included (the target had not finished, so the log has no per-target line; [2/4] passed in 3,155.7 s). Replace with the per-target line of the next run
+samen_core/lib/samen/identity/invite.ex	204	nightly Actions slices of 2026-12: 204.2 s each over 13 invite.ex mutants in the slowest, 167 s each over all 92 (the earlier 132 was inferred from a cancelled job)
 samen_web/lib/samen/web/records.ex	49	PR #241 mutation_changed[1/2]: 641 s for 13 records.ex mutants on Actions = 49.3 s each (slice [2/2] was cancelled at the 20 min limit the flat rate had sized)
 samen_core/lib/samen/auth/blind_index.ex	103	PR #246 mutation_changed[2/5]: 1,133 s for 11 blind_index.ex mutants on Actions = 103.0 s each
 samen_core/lib/samen/erasure.ex	53	PR #246 mutation_changed[3/5]: 1,006 s for 19 erasure.ex mutants on Actions = 52.9 s each (slice [2/5]: 1,723 s for 56 = 30.8; the higher measurement sizes the job)
@@ -24,3 +24,7 @@ samen_core/lib/samen/audit_chain.ex	24	PR #246 mutation_changed[3/5]: 895 s for 
 samen_core/lib/samen/kms.ex	37	PR #246 mutation_changed[4/5]: 731 s for 20 kms.ex mutants on Actions = 36.5 s each
 samen_core/lib/samen/kms/file_backed.ex	61	PR #246 mutation_changed[4/5]: 1,095 s for 18 file_backed.ex mutants on Actions = 60.8 s each
 samen_core/lib/samen/kms/reconcile.ex	21	PR #246 mutation_changed[5/5]: 1,239 s for 60 reconcile.ex mutants on Actions = 20.6 s each (slice [4/5]: 547 s for 47 = 11.6)
+samen_core/lib/samen/reveal/grants.ex	27	nightly Actions slices of 2026-12: 1,355 s for 51 grants.ex mutants = 26.6 s each (934 s for 40 = 23.4)
+samen_core/lib/samen/reveal.ex	31	nightly Actions slices of 2026-12: 396 s for 13 reveal.ex mutants = 30.5 s each
+samen_core/lib/samen/kms/recorded_lost.ex	31	nightly Actions slices of 2026-12: 374 s for 12 recorded_lost.ex mutants = 31.2 s each
+samen_core/lib/samen/identity/mail_recipient.ex	28	nightly Actions slices of 2026-12: 277 s for 10 mail_recipient.ex mutants = 27.7 s each
