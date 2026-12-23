@@ -1085,7 +1085,7 @@ defmodule Journey.Steps do
     # the account's own page, then its records: links a person follows
     account =
       Html.hrefs(accounts.body)
-      |> Enum.filter(&Regex.match?(~r{^/operator/accounts/[0-9a-f-]{36}$}, &1))
+      |> Enum.filter(&Regex.match?(~r|^/operator/accounts/[0-9a-f-]{36}$|, &1))
       |> Enum.uniq()
       |> Enum.map(&Http.get(:operator, &1))
       |> Enum.find(&String.contains?(Html.text(&1.body), owner.org_name)) ||
