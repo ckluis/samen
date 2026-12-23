@@ -1,0 +1,19 @@
+# SABOTAGE: An app that never installed a feature shows it as broken once the framework knows its repo
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_honest_failure_review_test.exs
+# MUST_FAIL: a resource compiled for the app's repo without its table is not adopted until its own key is set
+diff --git a/samen_web/lib/samen/web/reads/adoption.ex b/samen_web/lib/samen/web/reads/adoption.ex
+index 9853dac7..fab82564 100644
+--- a/samen_web/lib/samen/web/reads/adoption.ex
++++ b/samen_web/lib/samen/web/reads/adoption.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Web.Reads.Adoption do
+   @spec probe_opt_in(module(), atom()) :: state()
+   def probe_opt_in(resource, key) when is_atom(resource) and is_atom(key) do
+     case probe_resource(resource) do
+-      :table_missing -> if Application.get_env(:samen_core, key), do: :table_missing, else: :not_adopted
++      :table_missing -> if Application.get_env(:samen_core, key), do: :table_missing, else: :table_missing
+       state -> state
+     end
+   end
