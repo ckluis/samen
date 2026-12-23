@@ -26,6 +26,9 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   `scripts/ci pr` before a PR: each call is budgeted to 540 s, so run it with a tool timeout of at least 600000 ms (the default 120 s kills it); on `INCOMPLETE n/m` run `scripts/ci resume`
   until the last line is `CI(pr): PASS n/n … — PR-READY` · `scripts/ci full` = nightly/opt-in (whole corpus +
   watch-list; Actions runs it nightly). `./ci.sh` / `./ci-fast.sh` are unbudgeted wrappers over the same steps.
+- Of the sabotages and mutants of a changed file, those that meet the function/block you edit (or the named test you alter) run BEFORE the
+  merge, the rest AFTER it (`after-merge.yml`, every 6 h). `DEFERRED` is not a pass. A red `after-merge` or `nightly` stops merges
+  (`ci-pr`); the pull request that repairs `main` takes the label `repairs-main`. `docs/ci.md` section 7b.
 - A red step prints a digest + `_ci/logs/<step>.log`; `scripts/ci status` · `explain <step>` · `list pr`;
   verdict in `_ci/last.json`. Content-cached (`--no-cache` forces); a FAIL is never cached and a FLAKY test
   still fails the run — fix the flake. Steps live in `ci/steps.conf`; a step must declare every path it reads.
@@ -35,7 +38,7 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
 - Counts are generated (`scripts/counts --write`, never by hand; 100 or more is rounded down, `--list` is exact): <!--count:sabotages-->2,600+<!--/count--> sabotages
-  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–2700<!--/count-->), watch-list <!--count:watchlist_modules-->47<!--/count-->
+  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->47<!--/count-->
   modules / <!--count:watchlist_mutants-->1,100+<!--/count--> mutants, corpus <!--count:corpus_targets-->590+<!--/count--> targets /
   <!--count:corpus_mutants-->10,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin

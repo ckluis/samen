@@ -1,0 +1,19 @@
+# SABOTAGE: a budgeted local run divides a suite that only Actions divides
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SUITESPLIT the shares of a divided suite hold every test file once and a short share fails
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index 091b267d..0e999b20 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -779,7 +779,7 @@ def slice_plan(step, n, env):
+ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, done_keys=frozenset(), no_plan_write=False):
+     """A long internal loop → budget-sized sub-steps. Unbudgeted (budget 0) a step with an
+     unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command; so does a `shards_on_actions_only` step."""
+-    if (budget == 0 or step.actions_only) and step.unsharded_cmd and not slice_:
++    if (budget == 0) and step.unsharded_cmd and not slice_:
+         s = clone_step(step, step.id)
+         s.parent = None
+         s.cmd = step.unsharded_cmd

@@ -1,0 +1,20 @@
+# SABOTAGE: a step runs the wrong part of the flagship probe, so the two flips of the generated app's gate 
+#   run nowhere
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: FLAGPARTS the parts of the flagship probe divide its phases and each part has one step
+diff --git a/ci/steps.conf b/ci/steps.conf
+index 55264e78..e3c8349f 100644
+--- a/ci/steps.conf
++++ b/ci/steps.conf
+@@ -886,7 +886,7 @@ actions_job = gen_release
+ 
+ [step gen_flagship_sabotage]
+ cmd = source scripts/gen_probe_guard.sh
+-    export GEN_FLAGSHIP_PART=sabotage
++    export GEN_FLAGSHIP_PART=prod
+     run_gen_probe "priv/gen_app_flagship_probe.exs" "gen_app flagship probe, part sabotage (api_contract and no_plaintext_pii flips, each reverted to green)"
+ modes = pr full
+ inputs = app:samen_web app:samen_core scripts/gen_probe_guard.sh !samen_core/test/*_test.exs !samen_web/test/*_test.exs

@@ -558,3 +558,27 @@ defmodule Samen.Meta.CiDriverGuardTest.SeamGuard do
     Samen.Meta.CiDriverGuard.run_case!("SEAMGUARD")
   end
 end
+
+defmodule Samen.Meta.CiDriverGuardTest.FlagParts do
+  use ExUnit.Case, async: true
+
+  test "FLAGPARTS the parts of the flagship probe divide its phases and each part has one step" do
+    Samen.Meta.CiDriverGuard.run_case!("FLAGPARTS")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.SuiteSplit do
+  use ExUnit.Case, async: true
+
+  test "SUITESPLIT the shares of a divided suite hold every test file once and a short share fails" do
+    Samen.Meta.CiDriverGuard.run_case!("SUITESPLIT")
+  end
+end
+
+defmodule Samen.Meta.CiDriverGuardTest.SliceTarget do
+  use ExUnit.Case, async: true
+
+  test "SLICETGT a selection is cut into jobs of the target size, never past the job limit" do
+    Samen.Meta.CiDriverGuard.run_case!("SLICETGT")
+  end
+end

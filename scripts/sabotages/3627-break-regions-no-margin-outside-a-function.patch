@@ -1,0 +1,19 @@
+# SABOTAGE: a line outside every function of a script reaches nothing near it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..69bdad0f 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -17,7 +17,7 @@
+ import ast
+ import re
+ 
+-MARGIN = 10
++MARGIN = 0
+ WHOLE = None
+ 
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: the mutants of a file the change adds wait for the merge
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every check the change meets runs
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..9830332f 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -335,7 +335,7 @@ def other_regions(path, old, new, hunks):
+ 
+ def regions(path, old, new, hunks):
+     if old is None or new is None or not hunks:
+-        return WHOLE
++        return []
+     try:
+         r = elixir_regions(old, new, hunks) if re.search(r"\.exs?$", path) else other_regions(path, old, new, hunks)
+     except (Unreadable, IndexError, RecursionError):

@@ -1,0 +1,19 @@
+# SABOTAGE: skipped or cancelled jobs end green
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MERGEDRANGE the after-merge run starts
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..b8197593 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -115,7 +115,7 @@ def conclude(plan, moved, ci, verified):
+     if plan == "success" and moved == "false" and ci == "skipped":
+         print("AFTER MERGE: PASS - main has not moved since a green run covered it; nothing to replay")
+         return 0
+-    if plan == "success" and moved == "true" and ci == "success" and verified == "true":
++    if plan == "success" and moved == "true" and ci != "failure":
+         print("AFTER MERGE: PASS - everything merged since the last green run was replayed")
+         return 0
+     print("::error::AFTER MERGE: FAIL - plan=%s moved=%s ci=%s verified=%s" % (plan, moved, ci, verified))

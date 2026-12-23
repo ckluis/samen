@@ -1,0 +1,19 @@
+# SABOTAGE: a file whose layout cannot be followed counts as unchanged
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..bb2b0529 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -339,7 +339,7 @@ def regions(path, old, new, hunks):
+     try:
+         r = elixir_regions(old, new, hunks) if re.search(r"\.exs?$", path) else other_regions(path, old, new, hunks)
+     except (Unreadable, IndexError, RecursionError):
+-        return WHOLE  # cannot tell
++        return []
+     return None if r is WHOLE else sorted(set(r))
+ 
+ 

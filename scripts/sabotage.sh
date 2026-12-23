@@ -62,6 +62,11 @@
 #                             selected (position mod n == i-1, in the listing's order): the n
 #                             shards are disjoint and their union is the selection. The N-lane
 #                             corpus (scripts/sabotage-lanes.sh) runs one shard per lane.
+#   --tier before-merge     (with --changed) only the patches that meet what the change touches (scripts/break_tiers.py, ADR-053
+#                             section 9): the patch file is added or edited, the change alters the test it names, or it edits a
+#                             function or block the change edits. Every other one is DEFERRED: named by --list, counted by
+#                             `SABOTAGE DEFERRED: n` (in --list and in the run), replayed after the merge, never called passed.
+#   --merged-since <ref>    the after-merge selection: all of these, for every path any merge since <ref> touched, nothing deferred.
 #   --list, --dry-run       print the SELECTED patch set (name + resolved APP,
 #                             and the count) and EXIT — no patch is applied and
 #                             no test runs. Fast proof of what a filter will run.
@@ -173,7 +178,7 @@ fail() {
 
 usage() {
   echo "Usage: sabotage.sh [--app <name>] [--not-app <name>] [--range <lo>-<hi> | --from <lo> --to <hi>]"
-  echo "                   [--shard <i>/<n>] [--touching <path>... | --touching-file <file> | --changed [<ref>]]"
+  echo "                   [--shard <i>/<n>] [--touching <path>... | --touching-file <file> | --changed [<ref>] [--tier before-merge] | --merged-since <ref>]"
   echo "                   [--list | --dry-run]"
   echo ""
   sed -n '22,52p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -238,6 +243,7 @@ SEEN_TOUCHING_FILE=0; TOUCHING_FILE_FIRST=""
 SEEN_CHANGED=0; CHANGED_FIRST=""
 SEEN_SHARD=0; SHARD_FIRST=""
 SHARD_I=""; SHARD_N=""
+TIER=""; MERGED_SINCE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -327,6 +333,15 @@ while [[ $# -gt 0 ]]; do
       TOUCH_MODE=1
       TOUCH_DESC="changed=${changed_ref}+untracked"
       CHANGED_FIRST="$changed_ref"; SEEN_CHANGED=1 ;;
+    --tier)
+      shift; [[ $# -gt 0 && "$1" == "before-merge" ]] || arg_err "--tier wants: before-merge (what runs after the merge is --merged-since <ref>)"
+      [[ -z "$TIER" ]] || arg_err "--tier given twice"
+      TIER="$1"; shift ;;
+    --merged-since)
+      shift; [[ $# -gt 0 && "$1" != --* ]] || arg_err "--merged-since requires a git ref"
+      [[ -z "$MERGED_SINCE" ]] || arg_err "--merged-since given twice: '$MERGED_SINCE' and '$1'"
+      git -C "$REPO_ROOT" rev-parse --verify -q "$1^{commit}" >/dev/null || arg_err "--merged-since: not a commit: $1"
+      MERGED_SINCE="$1"; shift ;;
     --shard)
       shift; [[ $# -gt 0 ]] || arg_err "--shard requires <i>/<n>"
       if [[ "$1" =~ ^([0-9]+)/([0-9]+)$ ]] && (( 10#${BASH_REMATCH[2]} >= 1 && 10#${BASH_REMATCH[1]} >= 1 && 10#${BASH_REMATCH[1]} <= 10#${BASH_REMATCH[2]} )); then
@@ -347,6 +362,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+[[ -z "$TIER" || $SEEN_CHANGED -eq 1 ]] || arg_err "--tier needs --changed <ref>: a tier is a property of a change"
+[[ -z "$MERGED_SINCE" || ( -z "$TIER" && $TOUCH_MODE -eq 0 ) ]] || arg_err "--merged-since is a selection of its own: not with --changed, --touching or --tier"
+
 # Normalize a one-sided --from/--to into a full inclusive range.
 if [[ $RANGE_ACTIVE -eq 1 ]]; then
   [[ -n "$RANGE_LO" ]] || RANGE_LO=0
@@ -357,7 +375,7 @@ if [[ $RANGE_ACTIVE -eq 1 ]]; then
 fi
 
 FILTER_ACTIVE=0
-[[ -n "$FILTER_APP" || -n "$FILTER_NOT_APP" || $RANGE_ACTIVE -eq 1 || $TOUCH_MODE -eq 1 || -n "$SHARD_I" ]] && FILTER_ACTIVE=1
+[[ -n "$FILTER_APP" || -n "$FILTER_NOT_APP" || $RANGE_ACTIVE -eq 1 || $TOUCH_MODE -eq 1 || -n "$SHARD_I" || -n "$MERGED_SINCE" ]] && FILTER_ACTIVE=1
 
 # Human-readable selection label (for the effective-selection line + success line).
 filter_label() {
@@ -366,6 +384,8 @@ filter_label() {
   [[ -n "$FILTER_NOT_APP" ]] && parts+=("not-app=$FILTER_NOT_APP")
   [[ $RANGE_ACTIVE -eq 1 ]] && parts+=("range=${RANGE_LO}-${RANGE_HI}")
   [[ $TOUCH_MODE -eq 1 ]] && parts+=("$TOUCH_DESC")
+  [[ -n "$TIER" ]] && parts+=("tier=$TIER")
+  [[ -n "$MERGED_SINCE" ]] && parts+=("merged-since=$MERGED_SINCE")
   [[ -n "$SHARD_I" ]] && parts+=("shard=${SHARD_I}/${SHARD_N}")
   local IFS=', '
   echo "${parts[*]}"
@@ -403,7 +423,9 @@ select_patch() {
     (( n >= RANGE_LO && n <= RANGE_HI )) || return 1
   fi
 
-  if [[ $TOUCH_MODE -eq 1 ]]; then
+  if [[ $TIERED -eq 1 ]]; then
+    case "$TIER_KEEP" in *"/$name/"*) ;; *) return 1 ;; esac
+  elif [[ $TOUCH_MODE -eq 1 ]]; then
     patch_touches "$patch" || return 1
   fi
 
@@ -416,6 +438,26 @@ select_patch() {
 # 68-75). Cheap (milliseconds, no git apply / mix test), so filtering never
 # lowers this protection.
 "$REPO_ROOT/scripts/sabotage_lint.sh" || fail "header preflight failed (see above) — no patch was applied"
+
+# ── the tiers: one process answers for every patch; it failing is this run failing, never "nothing selected" ──
+TIERED=0; TIER_KEEP="/"; DEFERRED_COUNT=0
+: > "$WORK/deferred"
+if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
+  TIERED=1
+  if [[ -n "$TIER" ]]; then tier_args=(--changed "$CHANGED_FIRST"); else tier_args=(--merged-since "$MERGED_SINCE"); fi
+  python3 -I "$REPO_ROOT/scripts/break_tiers.py" sabotages "${tier_args[@]}" > "$WORK/tiers" \
+    || fail "the tiers could not be read (see above) — no patch was applied"
+  if [[ -n "$TIER" ]]; then
+    awk -F'\t' '$1 != "before" { printf "  deferred to after the merge: %s (%s)\n", $2, $3 }' "$WORK/tiers" > "$WORK/deferred"
+    DEFERRED_COUNT="$(grep -c '' "$WORK/deferred" || true)"
+    TIER_KEEP="/$(awk -F'\t' '$1 == "before" { printf "%s/", $2 }' "$WORK/tiers")"
+  else
+    TIER_KEEP="/$(awk -F'\t' '{ printf "%s/", $2 }' "$WORK/tiers")"
+  fi
+fi
+deferred_line() {
+  [[ -z "$TIER" ]] || echo "SABOTAGE DEFERRED: $DEFERRED_COUNT patches of this change run after the merge (not run here, not passed)"
+}
 
 # ── build the selection ──────────────────────────────────────────────────────
 grand_total=0
@@ -461,6 +503,8 @@ if [[ $LIST_ONLY -eq 1 ]]; then
     printf '%s\n' "$kinds" | cut -f3 | LC_ALL=C sort | uniq -c | awk '{ printf "  %s %d patches\n", $2, $1 }'
   fi
   echo ""
+  cat "$WORK/deferred"
+  deferred_line
   echo "SABOTAGE SELECTION: $sel_count of $grand_total patches selected (dry-run — nothing applied)"
   exit 0
 fi
@@ -485,6 +529,7 @@ done
 # full run stays byte-identical: it prints no such preamble).
 if [[ $FILTER_ACTIVE -eq 1 ]]; then
   echo "SABOTAGE HARNESS: FILTERED run — $sel_count of $grand_total patches selected [$(filter_label)]"
+  deferred_line
   echo "  (a filtered run certifies ONLY this subset; full coverage needs an unfiltered/background run)"
 fi
 

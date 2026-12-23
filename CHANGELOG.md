@@ -13,6 +13,18 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Added: the gate refuses eight more wrong moves
 
+### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
+
+- `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
+  change can alter, and every sabotage it adds or edits. What cannot be decided counts as the whole file. The other checks of the
+  changed files are printed and recorded as deferred.
+- `.github/workflows/after-merge.yml` replays every six hours, on `main`, everything selected by what was merged since the last
+  green run (`scripts/ci merged`). The nightly still runs the whole corpus and the whole watch-list.
+- `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
+  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
+
+### Added: the gate refuses five more wrong moves
+
 Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
 - An Ecto query on a tenant table (`Repo.all(Invoice)`), and a write with `authorize?: false`: `mix samen.verify.read_scope` judges both when it is given `--max-sanctioned-writes N` and `--max-sanctioned-raw N`. Each such call needs a written reason, `# authz-scope: <why>` above it or `# authz-scope-file: <why>` once in a file made of them. A reason that covers no call fails too.
@@ -26,6 +38,15 @@ Eight things that compile and work in an app, and leave the framework's guarante
 Two generators keep what is there: `mix samen.gen.agent` refuses to write over an agent that exists, and `mix samen.gen.indexes` lists only the indexes the database lacks, under a file name no earlier migration has, so its rollback never drops an index of another migration.
 
 A generated app runs the new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the checks of a pull request are divided over jobs of similar length
+
+- The flagship probe runs as four steps (`gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_release`, `gen_flagship_sabotage`), one part of
+  its phases each. `scripts/ci pr --only gen_flagship_probe` runs all four.
+- On GitHub Actions the `samen_core` and `samen_web` suites are each divided by test file over two jobs (`scripts/suite_shard.sh`), and
+  `ci-pr` proves that every file ran once. On a machine they run whole, as before.
+- `sabotage_changed` and `mutation_changed` are cut into jobs of about eight minutes of planned work, at most four each; short steps share
+  jobs. An ordinary pull request uses at most 18 matrix jobs and runs the same checks (ADR-053 §8, `docs/ci.md` §10).
 
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 

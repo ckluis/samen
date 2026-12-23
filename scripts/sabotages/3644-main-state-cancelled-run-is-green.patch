@@ -1,0 +1,19 @@
+# SABOTAGE: a cancelled run on main lets merges through
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MAINGATE a red, overdue or unreadable main
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..887d224c 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -147,7 +147,7 @@ def workflow_state(w):
+         return False, "%s never completed a run on main in the %.0f h it exists" % (w, age)
+     last = done[0]
+     where = "run %d on %s, %s" % (last["run_number"], last["head_sha"][:12], last["html_url"])
+-    if last.get("conclusion") != "success":
++    if last.get("conclusion") == "failure":
+         return False, "%s is RED: its last completed run is %s (%s)" % (w, last.get("conclusion") or "without a conclusion", where)
+     age = age_h(last["created_at"])
+     if age > MAX_AGE_H[w]:

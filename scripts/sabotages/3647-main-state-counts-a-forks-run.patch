@@ -1,0 +1,19 @@
+# SABOTAGE: a run of another repository counts as a run of main
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MAINGATE a red, overdue or unreadable main
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..f13c71e7 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -80,7 +80,7 @@ def runs(workflow, only_green=False):
+     out = []
+     for x in field(d, "workflow_runs", list):
+         head = field(field(x, "head_repository", dict), "full_name", str)
+-        if field(x, "head_branch", str) == "main" and field(x, "event", str) in EVENTS and head == r:
++        if field(x, "head_branch", str) == "main" and field(x, "event", str) in EVENTS:
+             field(x, "run_number", int), field(x, "status", str), field(x, "head_sha", str), field(x, "html_url", str), field(x, "created_at", str)
+             out.append(x)
+     return sorted(out, key=lambda x: -x["run_number"])

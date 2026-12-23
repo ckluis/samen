@@ -5,15 +5,15 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: WAE every product project's lib is compiled with --warnings-as-errors by a pr step
 diff --git a/ci/steps.conf b/ci/steps.conf
-index 2261246..74955ed 100644
+index 6983e358..e4968b39 100644
 --- a/ci/steps.conf
 +++ b/ci/steps.conf
-@@ -261,7 +261,7 @@ group = spikes
- # fail its dependants' compile — so each framework/adapter project compiles its own lib/ with the flag
- # here, or a lib/ warning passes every gate (ADR-053 P2 gate, G11; ci_test.sh WAE).
- [step samen_core]
--cmd = mix deps.get --quiet && MIX_ENV=test mix compile --force --warnings-as-errors && mix test --warnings-as-errors
-+cmd = mix deps.get --quiet && mix test --warnings-as-errors
- cwd = samen_core
- modes = quick fast pr full
- inputs = app:samen_core
+@@ -351,7 +351,7 @@ actions_job = small
+ # On Actions the suite is divided over two jobs (`scripts/suite_shard.sh --shard i/2`, half of the test files each; the compile runs in
+ # both): in one job it took 6 to 10 min. `ci-pr` adds up the files the jobs processed and compares them with the listed total.
+ # Everywhere else the step is `unsharded_cmd`, the whole suite.
+-cmd = mix deps.get --quiet && MIX_ENV=test mix compile --force --warnings-as-errors && bash "$REPO_ROOT/scripts/suite_shard.sh" $CI_SHARD_ARGS
++cmd = mix deps.get --quiet && bash "$REPO_ROOT/scripts/suite_shard.sh" $CI_SHARD_ARGS
+ unsharded_cmd = mix deps.get --quiet && MIX_ENV=test mix compile --force --warnings-as-errors && mix test --warnings-as-errors
+ shards_on_actions_only = 1
+ actions_slices = 2

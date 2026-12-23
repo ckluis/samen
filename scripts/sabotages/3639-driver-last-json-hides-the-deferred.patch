@@ -1,0 +1,19 @@
+# SABOTAGE: last.json records nothing as deferred
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index dad7a402..403d98ea 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -1694,7 +1694,7 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
+             "cumulative_s": state["cumulative_s"], "invocations": state["invocations"],
+             "interrupted": run.interrupted, "stop_reason": stop_reason,
+             "steps": [dict(run.results.get(s.id) or {"id": s.id, "status": "NOT_RUN"}, est_s=s.est) for s in plan],
+-            "not_run": unrun, "deferred": ctx.deferred,
++            "not_run": unrun, "deferred": {},
+             "skipped": [{"id": s.id, "reason": why} for s, why in skipped]}
+     atomic_write_json(os.path.join(HOME, "last.json"), last)
+     left = sum(d["count"] for d in ctx.deferred.values())

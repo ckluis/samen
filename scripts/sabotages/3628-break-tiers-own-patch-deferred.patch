@@ -1,0 +1,19 @@
+# SABOTAGE: a sabotage the change adds or edits waits for the merge
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every check the change meets runs
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index fb9b37a8..f12c723e 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -134,7 +134,7 @@ def select_sabotages(patches, change):
+     for p in patches:
+         touched = [t for t in p.targets if t in change.paths]
+         if PATCHES + "/" + p.name in change.paths:
+-            out.append(("before", p, "the change adds or edits the sabotage"))
++            out.append(("after", p, "the change adds or edits the sabotage"))
+         elif any(f in change.paths and change.alters(f, p.must_fail) for f in p.tests):
+             out.append(("before", p, "the change alters the test it names"))
+         elif not p.targets:

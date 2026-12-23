@@ -56,7 +56,8 @@ GEN_PROBE_TMP="" # this probe's private temporary directory ("" = none made)
 # gen_probe_scratch_stem <probe-relative-path> — the `_gen_<x>_scratch` stem the probe mktemp's under REPO_ROOT.
 gen_probe_scratch_stem() {
   case "$1" in
-    *gen_app_flagship_probe*) echo _gen_flagship_scratch ;;
+    # one part of the probe (GEN_FLAGSHIP_PART) has a stem of its own, so a part that finishes never sweeps a concurrent part's dir
+    *gen_app_flagship_probe*) echo "_gen_flagship${GEN_FLAGSHIP_PART:+_$GEN_FLAGSHIP_PART}_scratch" ;;
     *gen_post_probe*) echo _gen_post_scratch ;;
     *gen_app_deploy_probe*) echo _gen_deploy_scratch ;;
     *) echo "" ;; # gen_agent_probe: scratch lives under samen_core/lib + test and cleans itself

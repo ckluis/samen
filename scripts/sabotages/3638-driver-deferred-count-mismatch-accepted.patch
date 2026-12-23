@@ -1,0 +1,19 @@
+# SABOTAGE: a lister may leave out more than it names
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index dad7a402..3027a299 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -779,7 +779,7 @@ def parse_deferred(step, text):
+     if len(totals) != 1 or not totals[0].isdigit():
+         raise ValueError("%s: defer_total /%s/ matched %d time(s)" % (step.id, step.defer_total, len(totals)))
+     rows = [(m.group(1), int(m.group(2)) if m.re.groups > 1 else 1) for m in re.finditer(step.defer_item, text, re.M)]
+-    if sum(n for _i, n in rows) != int(totals[0]):
++    if sum(n for _i, n in rows) > int(totals[0]):
+         raise ValueError("%s: the lister left %s out, the items it names add up to %d" % (step.id, totals[0], sum(n for _i, n in rows)))
+     return {"count": int(totals[0]), "items": [i for i, _n in rows]}
+ 
