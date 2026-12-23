@@ -27,6 +27,12 @@ defmodule PawChart.AgentPlaneUnwiredTest do
 
   @org_id "0f000000-0000-4000-8000-0000000000c9"
 
+  # The agent resources compile against the app's one repo (`:repo`), so the reads below reach PawChart's database and find
+  # no agent table there. Without a connection they could only report an outage.
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(PawChart.Repo)
+  end
+
   test "pawchart INHERITS the operator agent-health route (this is why the fold matters here)" do
     paths = Enum.map(PawChartWeb.Router.__routes__(), & &1.path)
 
@@ -73,6 +79,9 @@ defmodule PawChart.AgentPlaneUnwiredTest do
     # CLAIMS, never about what the breaker permits.
     assert Breaker.definition_killed?(@org_id, "anything")
     assert Breaker.killed?(@org_id, "anything")
+
+    # And a start says WHY it is refused: nothing is installed here, nobody pulled a switch.
+    assert Breaker.check_start(@org_id, "anything") == {:error, :not_installed}
   end
 
   test "the page renders the explicit NOT-WIRED state, never the empty-success card" do

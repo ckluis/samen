@@ -28,6 +28,11 @@
 #      (a member CANNOT create) MUST fail (a member now CAN create). Revert byte-exact →
 #      the four tests pass again. A red path whose sabotage cannot flip is a tautology.
 #
+#   7. `mix samen.gen.agent` (run between 3 and 4, so step 4's one gate run covers it): the app's FIRST agent
+#      sets up the AI plane. After the gate, a scripted agent RUNS TO COMPLETION in the app, with its run row and
+#      its model-call row in the app's own database. Taking one table away makes `mix samen.verify.agent_install`
+#      name it and a start answer `:not_installed`; putting it back restores both.
+#
 # Zero scratch residue: the scratch app is removed and the committed abbrev registry is
 # restored BYTE-EXACT from a scratch/tmp copy on every exit path (success, failure, crash);
 # the restore is ASSERTED byte-equal.
@@ -344,6 +349,29 @@ try do
             "archived_at column + (via --live) the index LiveView's restore/toggle affordance " <>
             "— inherited, zero hand-edits.")
 
+  # --- 3d. gen.agent: the app's FIRST agent installs the AI plane ------------------------
+  {agent_out, agent_code} =
+    mix.(app_dir, ["samen.gen.agent", "--scope", "Crm", "--name", "Helper", "--tools", "search_records"])
+
+  if agent_code != 0 do
+    IO.puts(agent_out)
+    halt.(1, "FAIL: `mix samen.gen.agent` did not succeed on a generated app.")
+  end
+
+  unless match?([_], Path.wildcard(Path.join(app_dir, "priv/repo/migrations/*_samen_ai.exs"))) do
+    halt.(1, "FAIL: the first gen.agent did not add the AI-plane migration.")
+  end
+
+  # The step the command itself prints: samen_core reads the repo keys when it compiles.
+  {dep_out, dep_code} = mix.(app_dir, ["deps.compile", "samen_core", "--force"])
+
+  if dep_code != 0 do
+    IO.puts(dep_out)
+    halt.(1, "FAIL: samen_core did not recompile with the app's agent repo keys.")
+  end
+
+  IO.puts("gen.agent: #{module}.Crm.HelperAgent + the AI plane (domain, repo keys, approval kind, migration) installed.")
+
   # --- 4. re-dump the drift baseline (includes the new table), then run FULL ci.sh -----
   # compile first so catalog.dump sees the new resource; then re-baseline schema.dict.json
   # (the human's "commit the baseline" step), then the app's own ci.sh migrates + gates.
@@ -612,6 +640,67 @@ try do
 
   IO.puts("D3: the generated app runs the read-scope lint — green fresh, red on a planted unscoped read")
   IO.puts("    AND on an unparseable file, green again once removed. Guided AND guarded, non-vacuously.")
+
+  # --- 4a-agent. the installed agent RUNS, and a missing table is named, not called a kill --
+  agent_script = """
+  {:ok, _} = #{module}.Repo.start_link()
+  org_id = Ash.UUID.generate()
+  scope = Samen.Scope.new(%{id: Ash.UUID.generate(), org_id: org_id, role: :admin})
+  Samen.AgentCase.script([{:final, "all done"}])
+
+  case Samen.AgentCase.run_scripted(#{module}.Crm.HelperAgent, scope, "say when you are done") do
+    {:ok, %{answer: "all done", run: run}} ->
+      id = Ecto.UUID.dump!(run.id)
+      %{rows: [[state]]} = #{module}.Repo.query!("SELECT arn_state FROM ai_agent_run WHERE arn_id = $1", [id])
+      %{rows: [[calls]]} = #{module}.Repo.query!("SELECT count(*) FROM ai_model_call WHERE sam_org_id = $1", [Ecto.UUID.dump!(org_id)])
+      IO.puts("AGENT_RUN: \#{state} model_calls=\#{calls}")
+
+    other ->
+      IO.puts("AGENT_RUN: refused " <> inspect(other, limit: 5))
+  end
+  """
+
+  run_agent = fn -> mix.(app_dir, ["run", "-e", agent_script]) end
+
+  {run_out, run_code} = run_agent.()
+
+  unless run_code == 0 and run_out =~ "AGENT_RUN: succeeded model_calls=1" do
+    IO.puts(run_out)
+    halt.(1, "FAIL: the generated agent did not run to completion in the generated app.")
+  end
+
+  rename = fn from, to ->
+    {out, code} = mix.(app_dir, ["run", "-e", "{:ok, _} = #{module}.Repo.start_link(); #{module}.Repo.query!(\"ALTER TABLE #{from} RENAME TO #{to}\")"])
+
+    if code != 0 do
+      IO.puts(out)
+      halt.(1, "FAIL: could not rename #{from} to #{to} for the agent_install red path.")
+    end
+  end
+
+  rename.("ai_agent_kill", "ai_agent_kill_away")
+  {gone_out, gone_code} = mix.(app_dir, ["samen.verify.agent_install"])
+  {refused_out, _} = run_agent.()
+  rename.("ai_agent_kill_away", "ai_agent_kill")
+  {back_out, back_code} = mix.(app_dir, ["samen.verify.agent_install"])
+
+  if gone_code == 0 or not (gone_out =~ "table ai_agent_kill ") do
+    IO.puts(gone_out)
+    halt.(1, "FAIL: samen.verify.agent_install did not name a missing agent table.")
+  end
+
+  unless refused_out =~ "AGENT_RUN: refused {:error, :not_installed}" do
+    IO.puts(refused_out)
+    halt.(1, "FAIL: a run without its kill table did not answer :not_installed.")
+  end
+
+  if back_code != 0 do
+    IO.puts(back_out)
+    halt.(1, "FAIL: samen.verify.agent_install stayed red after the table came back.")
+  end
+
+  IO.puts("gen.agent: the generated agent ran to completion in the app; with one table away the verifier named it and")
+  IO.puts("           a start answered :not_installed; both recovered.")
 
   # --- 4b. §5.8 flagship cycle: archive → hidden → restore → visible again, on the REAL --
   #         generated + migrated Crm.Widget (ci.sh above already ran `mix ecto.migrate`).

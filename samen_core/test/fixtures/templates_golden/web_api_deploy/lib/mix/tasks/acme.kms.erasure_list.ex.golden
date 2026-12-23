@@ -1,0 +1,26 @@
+defmodule Mix.Tasks.Acme.Kms.ErasureList do
+  @shortdoc "Write the erasures on record to a file, for `kms.after_restore --from-list`"
+  @moduledoc """
+  Write the erasures this database has on record to a new file: subject ids, outcomes, times and attestation ids, never a name,
+  an address or another value. Keep the file away from the database: after a restore,
+  `mix acme.kms.after_restore --from-list FILE` reads from it whom to erase again. It changes nothing in the database.
+
+      mix acme.kms.erasure_list --out FILE
+
+  An existing file is never overwritten. In production run it from the app's checkout with the production environment
+  (`MIX_ENV=prod`).
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo, binding: :report)
+
+    case Samen.Kms.Reconcile.command(:erasure_list, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

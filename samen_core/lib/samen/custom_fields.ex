@@ -625,7 +625,6 @@ defmodule Samen.CustomFields do
   end
 
   defp default_repo! do
-    Application.get_env(:samen_core, :vault_repo) ||
-      raise "Samen.CustomFields: no repo configured. Set :samen_core, :vault_repo or pass a repo."
+    Samen.Repo.configured!([:vault_repo], "Samen.CustomFields")
   end
 end

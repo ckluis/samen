@@ -307,7 +307,7 @@ defmodule Samen.Clone do
   defp repo_for(resource, opts) do
     Keyword.get(opts, :repo) ||
       ash_repo(resource) ||
-      Application.get_env(:samen_core, :vault_repo)
+      Samen.Repo.configured([:vault_repo])
   end
 
   defp ash_repo(resource) do

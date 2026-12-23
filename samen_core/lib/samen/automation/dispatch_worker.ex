@@ -77,15 +77,15 @@ defmodule Samen.Automation.DispatchWorker do
   end
 
   # schedule / manual: the envelope names the single workflow directly; still honor
-  # the kill-switch at dispatch.
+  # the kill-switch at dispatch, and only within the envelope's own organisation.
   defp matching_workflows(mod, args, _schedule_or_manual) do
-    case args["workflow_id"] do
-      nil ->
+    case {args["workflow_id"], args["org_id"]} do
+      {wid, org_id} when is_nil(wid) or is_nil(org_id) ->
         []
 
-      wid ->
+      {wid, org_id} ->
         mod
-        |> filter(id == ^wid)
+        |> filter(id == ^wid and org_id == ^org_id)
         |> filter(status == :active)
         |> filter(is_nil(disabled_by_operator_at))
         |> pinnable()

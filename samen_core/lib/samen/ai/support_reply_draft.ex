@@ -36,30 +36,53 @@ defmodule Samen.AI.SupportReplyDraft do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "sas"
 
+  require Samen.Repo
+
+  resource do
+    description("A support reply the AI operator drafted and a person decides on. It is sent only after an approval.")
+  end
+
   postgres do
     table("ai_support_reply_draft")
-    repo(Application.compile_env(:samen_core, :samen_ai_support_reply_draft_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_support_reply_draft_repo))
   end
 
   attributes do
     # The recipient subscriber TOKEN (a UUID). The real email is revealed from the vault at
     # delivery time on the send plane (the `Samen.Delivery.Message` token-only convention) —
     # never stored on this draft row.
-    attribute(:to_subscriber_id, :uuid, public?: true, allow_nil?: false)
+    attribute(:to_subscriber_id, :uuid,
+      public?: true,
+      allow_nil?: false,
+      description: "The id of the subscriber the reply is for; the address is read from the vault at delivery."
+    )
 
     # The inbound support item this reply answers — a bounded object-ref string
     # ("samen:<abbrev>:<id>"), token-safe (never the item's content).
-    attribute(:inbound_ref, :string, public?: true)
+    attribute(:inbound_ref, :string,
+      public?: true,
+      description: "A reference to the support item this reply answers, never its content."
+    )
 
     # AI-composed reply text. NOT vault-routed: it is the operator's OWN masked output
     # (already through the chokepoint egress scrub), not subject PII.
-    attribute(:subject, :string, public?: true)
-    attribute(:body, :string, public?: true, allow_nil?: false)
+    attribute(:subject, :string,
+      public?: true,
+      description: "The subject line the AI operator drafted, or a person's edit of it."
+    )
+    attribute(:body, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "The reply text the AI operator drafted, or a person's edit of it."
+    )
 
     # The AI service principal that drafted this (bounded id string, audit trail). The
     # operator's principal is NEVER a decider (ADR-043 §6.3) — the engine's distinct-party
     # check refuses `decided_by == requested_by`, so a self-approval by this principal fails.
-    attribute(:requested_by, :string, public?: true)
+    attribute(:requested_by, :string,
+      public?: true,
+      description: "The id of the AI service principal that drafted the reply; it can never approve it."
+    )
 
     # T152 honesty provenance (PP-16): whether the draft body came from a keyless/deterministic
     # (SIMULATED) provider rather than a real model. Threaded verbatim from the composing
@@ -70,7 +93,8 @@ defmodule Samen.AI.SupportReplyDraft do
     attribute(:simulated, :boolean,
       public?: true,
       allow_nil?: false,
-      default: false
+      default: false,
+      description: "True when the draft came from a simulated provider and not from a real model."
     )
 
     # Lifecycle. `writable?: false` keeps it out of every action's default accept — only the
@@ -81,7 +105,8 @@ defmodule Samen.AI.SupportReplyDraft do
       allow_nil?: false,
       default: :draft,
       writable?: false,
-      constraints: [one_of: [:draft, :sent, :discarded]]
+      constraints: [one_of: [:draft, :sent, :discarded]],
+      description: "Where the draft stands: draft, sent after an approval, or discarded."
     )
   end
 

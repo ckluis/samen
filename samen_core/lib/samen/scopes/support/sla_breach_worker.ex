@@ -102,10 +102,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   end
 
   defp resolve_repo(_args) do
-    Application.get_env(:samen_core, :support_sla_breach_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      Application.get_env(:samen_core, :non_pii_repo) ||
-      Application.get_env(:samen_core, :verify_repo) ||
+    Samen.Repo.configured([:support_sla_breach_repo, :reveal_grant_repo, :non_pii_repo, :verify_repo]) ||
       resolve_oban_repo()
   end
 

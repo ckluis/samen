@@ -288,7 +288,7 @@ defmodule Samen.Web.OperatorAutomationHealthTest do
     }
 
     run = RunRecord.open!(wf, args)
-    run = RunRecord.mark_running!(run)
+    {:ok, run} = RunRecord.claim(run)
 
     case to do
       :succeeded -> RunRecord.succeed!(run, [%{index: 0, kind: "notify", status: "succeeded"}])

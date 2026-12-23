@@ -1,0 +1,19 @@
+# SABOTAGE: The container drill no longer removes its containers, volumes and image
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the drill passes on the documented commands and catches every planted defect
+diff --git a/scripts/kms_container_drill.py b/scripts/kms_container_drill.py
+index 46de82fd..04d0bdbd 100755
+--- a/scripts/kms_container_drill.py
++++ b/scripts/kms_container_drill.py
+@@ -433,7 +433,7 @@ class Drill:
+             print("KMS DRILL: FAILED - %s" % self.redact(str(e)), file=sys.stderr)
+             return 1
+         finally:
+-            self.cleanup()
++            pass
+         print("KMS DRILL: ALL PASSED (%d checks)" % self.passed)
+         return 0
+ 

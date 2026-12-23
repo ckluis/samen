@@ -152,7 +152,9 @@ defmodule Samen.AI.Agent.Breaker do
   May a new run start for `org_id` / `agent_name`? Checked BEFORE anything persists.
   Returns `:ok` or a bounded refusal:
 
-    * `{:error, :killed}` — the kill-switch is on (fail-closed);
+    * `{:error, :killed}` — the kill-switch is on, or its table could not be read (fail-closed);
+    * `{:error, :not_installed}` — this app has no agent tables to run on: the repo of the agent
+      resources is not running, or the kill table does not exist. No run starts (fail-closed). `mix samen.verify.agent_install` names what is missing;
     * `{:error, :provider_tripped}` — this agent definition is parked;
     * `{:error, :rate_tripped}` — this org crossed the runs-per-hour threshold; the
       crossing ALSO throws the kill-switch (reason `:rate_tripped`, idempotent);
@@ -161,11 +163,11 @@ defmodule Samen.AI.Agent.Breaker do
       persisted for it, and the failure is reported (`breaker_rate_count`).
   """
   @spec check_start(String.t(), String.t()) ::
-          :ok | {:error, :killed | :provider_tripped | :rate_tripped | :unavailable}
+          :ok | {:error, :killed | :not_installed | :provider_tripped | :rate_tripped | :unavailable}
   def check_start(org_id, agent_name) do
     cond do
       killed?(org_id, agent_name) ->
-        {:error, :killed}
+        {:error, kill_refusal()}
 
       provider_tripped?(agent_name) ->
         {:error, :provider_tripped}
@@ -188,6 +190,12 @@ defmodule Samen.AI.Agent.Breaker do
             :ok
         end
     end
+  end
+
+  # The NAME of a refusal already decided: a host switch that is on stays `:killed`, and so does a kill table that exists
+  # and could not be read. Only a repo that is not running or a table that does not exist is `:not_installed`.
+  defp kill_refusal do
+    if not killed?() and Samen.AI.Install.absent?(Kill), do: :not_installed, else: :killed
   end
 
   # ---------------------------------------------------------------------------

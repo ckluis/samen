@@ -1,0 +1,19 @@
+# SABOTAGE: An app that names its repo starts writing model-call rows to a table it never made
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: the one repo key switches on nothing that is off until its own key is set
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 8d58c28d..1f123f14 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -445,7 +445,7 @@ defmodule Samen.AI.Trace do
+   and the span are still emitted.
+   """
+   @spec store_configured?() :: boolean()
+-  def store_configured?, do: Application.get_env(:samen_core, :samen_ai_model_call_repo) != nil
++  def store_configured?, do: Samen.Repo.configured([:samen_ai_model_call_repo]) != nil
+ 
+   # The row is written only on a connection that is NOT inside a database transaction: a failed INSERT
+   # inside the caller's transaction aborts it (Postgres has no per-statement recovery without a

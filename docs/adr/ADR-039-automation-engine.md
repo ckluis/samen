@@ -185,22 +185,41 @@ and every E2 action goes through governed Ash actions authorized as that member,
 - INV-1: the owner holds no reveal grants during automation runs — any vault field read
   resolves to `%Masked{}` via `Samen.Api.PiiResolution`; automations render framework copy +
   object refs, never plaintext (§10).
+- **Who writes a workflow.** A workflow acts on the organisation's behalf, so creating, changing and
+  deleting one takes the `:admin` role; every active member reads them. Nobody saves a workflow
+  that acts with more rights than they hold (`Samen.Automation.OwnerRule`): the owner a person names
+  is themselves or an active member with a role no higher than theirs, and the actions, conditions
+  and trigger of a workflow are changed by someone whose role is at least its owner's. Pausing is
+  open to every admin.
+- **One organisation.** Dispatch and the run read the workflow by id **and** the envelope's `org_id`,
+  and the subject by id **and** the workflow's `org_id`. A record of another organisation is not
+  there for the run (`skipped / :no_subject_record`).
 - Owner removed/deactivated ⇒ run fails `:owner_unavailable` (recorded; surfaces in the E8
   health view) — never silently re-attributed.
 
 ### 4.6 Idempotency + at-least-once semantics
 
-Oban is at-least-once; the engine layers two dedupe tiers:
+Oban is at-least-once; the engine layers three tiers:
 
 1. **T39:** per-run jobs are Oban-**unique** on `{workflow_id, event_id}` (plain-Oban unique
    jobs) — a retried DispatchWorker cannot double-enqueue a run.
 2. **T42:** `Run.dispatch_key = sha256(workflow_id <> event_id)` under a **unique index** —
    durable dedupe across the job-pruning horizon; a second insert is a no-op conflict.
+3. **The claim.** A run's actions start only after `queued → running` was written under a
+   compare-and-set on the stored state (`RunRecord.claim/1`, `RunStateGuard`). One job wins it.
 
-Actions are therefore **at-least-once**: notify is preference-gated and cheap; email rides
-the ADR-038 chokepoint; webhooks carry `delivery_id` (= dispatch_key) so receivers dedupe;
-record mutations are set-semantics idempotent where possible, and compensation (§5.2) covers
-partial-run failure. Exactly-once is explicitly NOT claimed anywhere.
+With a run log wired (`run_module:`), a dispatch therefore executes its actions **at most once**:
+
+- a run that is running or finished is left alone by a job delivered again;
+- a run that could not be recorded is retried, because whether it already ran is unknown;
+- a job retried after its own earlier attempt stopped part way ends the run
+  `failed / :internal_error` and repeats nothing: which actions happened is unknown;
+- retries before the claim (an unreadable workflow, owner or subject) run the pinned definition.
+
+A host without a run log has tier 1 only, and its actions are at-least-once. In both cases an
+outside receiver can deduplicate: a webhook carries `delivery_id` (= dispatch_key, plus the action's
+index after the first) and an email a `send_id` derived from workflow, event and action index.
+Compensation (§5.2) covers partial-run failure. Exactly-once is explicitly NOT claimed anywhere.
 
 ### 4.7 Loop + rate protection (automation triggering automation)
 
@@ -241,7 +260,10 @@ end
 ```
 
 The registry maps bounded action `kind` strings to modules (config-extendable by hosts; the
-8 below ship in core). Each action executes as one Reactor step; a step failure records the
+8 below ship in core). `validate/2` runs on save through `Samen.Automation.SavedCheck`, for the
+actions that save adds: an action already stored is left alone, so a pause, a rename or a removal
+never fails on it, and `mix samen.automation.check` lists the stored ones a save would refuse. A
+refusal names position, kind and reason, never a configured value. Each action executes as one Reactor step; a step failure records the
 action outcome, triggers whole-run compensation (undo of completed steps, in reverse), and
 finalizes the run `:failed` — **action failures never crash the engine** (T40 c4).
 
@@ -251,6 +273,10 @@ Interpolation rule (binding, INV-1): wherever a config allows values from the su
 (`{{subject.attr}}`), the attribute must be **condition-eligible** (§4.4 oracle) — validated
 at write time by the same `NonPiiPredicates` pass. Vault fields are structurally
 un-referenceable in any action config.
+
+Recipient rule: a `user_id` named in `notify`, `send_email` or `enqueue_reminder` is resolved when
+the action runs and must be an active member of the run's organisation, else the action fails
+`:invalid_recipient`. A membership that cannot be looked up is `:no_recipient`.
 
 Exactly **8 registry kinds**, mapping 1:1 onto spec §E2's 8 items (the spec's "create/update
 a record" is one item ⇒ one `mutate_record` kind with a `mode`) — T40's table-driven

@@ -1,0 +1,18 @@
+# SABOTAGE: the one migration an app gets for its agents creates six of the seven tables
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/ai_migration_test.exs
+# MUST_FAIL: the framework's migration lays exactly this host's AI tables
+diff --git a/samen_core/lib/samen/ai/migration.ex b/samen_core/lib/samen/ai/migration.ex
+index c46ed09d..fc26e3a0 100644
+--- a/samen_core/lib/samen/ai/migration.ex
++++ b/samen_core/lib/samen/ai/migration.ex
+@@ -38,7 +38,6 @@ defmodule Samen.AI.Migration do
+     agent_run()
+     agent_turn()
+     agent_kill()
+-    agent_fold_source()
+ 
+     # ARCH-4: the tenant keyset index (org_id, <keyset sort>, id) of each table.
+     Samen.Migration.__org_keyset_indexes__(:up, caller, @resources, [])

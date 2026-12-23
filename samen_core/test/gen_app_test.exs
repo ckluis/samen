@@ -96,6 +96,8 @@ defmodule Samen.Gen.AppTest do
     "lib/mix/tasks/<%= otp_app %>.kms.report.ex",
     "lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex",
     "lib/mix/tasks/<%= otp_app %>.kms.reshred.ex",
+    "lib/mix/tasks/<%= otp_app %>.kms.after_restore.ex",
+    "lib/mix/tasks/<%= otp_app %>.kms.erasure_list.ex",
     "lib/mix/tasks/<%= otp_app %>.kms.bind.ex"
   ]
 

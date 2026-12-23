@@ -292,7 +292,7 @@ defmodule Samen.Notifications.Engine do
   # Audit (rides the aud_event tier via the Primitives writer).
 
   defp emit_audit(repo, notification) do
-    audit_repo = repo || Application.get_env(:samen_core, :verify_repo)
+    audit_repo = repo || Samen.Repo.configured([:verify_repo])
 
     if audit_repo do
       try do

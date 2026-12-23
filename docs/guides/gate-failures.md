@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->33<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->34<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -752,6 +752,24 @@ a demo/vertical `ci.sh` step (the root gate runs demo's `ci.sh`).
 **Fix:** drop the vault-routed field from the embeddable set (or de-vault it); remove the raw
 `vt_` token from the Prompt template body — a template must reference values by binding, resolved
 +masked at egress by `Samen.AI.Chokepoint`, never embed a raw token.
+
+### `mix samen.verify.agent_install`
+
+**Errors** (`samen_core/lib/mix/tasks/samen.verify.agent_install.ex`, `samen_core/lib/samen/ai/install.ex`):
+
+```text
+Samen.AI.Domain is not in the app's own `ash_domains`: add it to that list in config/config.exs.
+<Resource> uses <Repo>, which is not a repo of this app: add `config :samen_core, <key>, <App>.Repo` to config/config.exs, then run `mix deps.compile samen_core --force`.
+<Resource> was compiled for <Repo> and `<key>` now names <App>.Repo: recompile with `mix deps.compile samen_core --force`.
+table <table> (<Resource>) does not exist in <App>.Repo: run `mix ecto.migrate`. ...
+column <table>.<column> (<Resource>) does not exist in <App>.Repo: add a migration for it, ...
+```
+
+**Meaning:** the app has an agent (a module that `use`s `Samen.AI.Agent`) and lacks something every agent runs on. A run is then
+refused with `{:error, :not_installed}` when the repo is not running or the kill table does not exist. An app without an
+agent passes, and the output says that it has none.
+**Fix:** each line names its own. `mix samen.gen.agent` writes all of it with an app's first agent; an app whose agent was
+written by hand follows step D27 of `docs/upgrade/from-v0.1.0.md`.
 
 ### `mix samen.verify.agent_coverage`
 

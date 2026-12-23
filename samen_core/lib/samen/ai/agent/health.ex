@@ -143,10 +143,10 @@ defmodule Samen.AI.Agent.Health do
   def available?, do: availability() == :available
 
   # The configured host seam. Read at RUNTIME from the same application-env key the
-  # resource reads at COMPILE time (`Application.compile_env(:samen_core,
-  # :samen_ai_agent_run_repo, SamenCore.TestRepo)`), so the two can only disagree on a
-  # host that changed the key without recompiling — and arm 2 (the probe read) catches
-  # that case anyway.
+  # resource reads first at COMPILE time (`Samen.Repo.compiled!/1`). It is the SWITCH that
+  # says the host installed the plane: `config :samen_core, :repo` gives the resource its
+  # repo and does not make this page claim the tables exist. A host that changed the key
+  # without recompiling is caught by arm 2 (the probe read).
   defp run_repo, do: Application.get_env(:samen_core, :samen_ai_agent_run_repo)
 
   defp repo_running?(repo) when is_atom(repo) and not is_nil(repo) do

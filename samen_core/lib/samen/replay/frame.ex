@@ -12,9 +12,11 @@ defmodule Samen.Replay.Frame do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "rpf"
 
+  require Samen.Repo
+
   postgres do
     table("replay_frame")
-    repo(Application.compile_env(:samen_core, :samen_replay_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_replay_repo))
   end
 
   attributes do

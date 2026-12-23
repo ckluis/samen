@@ -1,0 +1,19 @@
+# SABOTAGE: what an owned workflow does is changed without regard to the role of its owner
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: what a workflow does is changed by someone whose role is at least its owner
+diff --git a/samen_core/lib/samen/automation/owner_rule.ex b/samen_core/lib/samen/automation/owner_rule.ex
+index 34c16756..a1c84d0b 100644
+--- a/samen_core/lib/samen/automation/owner_rule.ex
++++ b/samen_core/lib/samen/automation/owner_rule.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Automation.OwnerRule do
+   defp judge(owner_id, actor, act) do
+     case Approver.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
+       {:ok, %Samen.Scope{actor: %{role: role}}} ->
+-        if Role.rank(role) <= Role.rank(Map.get(actor, :role)),
++        if Role.rank(role) <= Role.rank(Map.get(actor, :role)) or act == :changing,
+           do: :ok,
+           else: refuse("the workflow's owner has a higher role than yours, and the workflow acts with their rights")
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: a stored action that would be refused today blocks every edit of the action list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a stored action that would be refused today does not block
+diff --git a/samen_core/lib/samen/automation/saved_check.ex b/samen_core/lib/samen/automation/saved_check.ex
+index af84a0f0..bfaa4753 100644
+--- a/samen_core/lib/samen/automation/saved_check.ex
++++ b/samen_core/lib/samen/automation/saved_check.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Automation.SavedCheck do
+       changeset
+       |> Ash.Changeset.get_attribute(:actions)
+       |> refused(resource_key)
+-      |> Enum.reject(fn {_position, action, _reason} -> action in stored end)
++      |> Enum.reject(fn {_position, action, _reason} -> action in stored and stored == [] end)
+       |> case do
+         [] ->
+           :ok

@@ -25,6 +25,9 @@ defmodule Samen.Kms.Reconcile do
       (`Samen.Erasure`).
     * `reshred!/4` shreds the keys of the `reshred` subjects again (tombstone first, as the store does), with one audit
       event.
+    * `mix <app>.kms.after_restore` and `mix <app>.kms.erasure_list` (`Samen.Kms.AfterRestore`) apply again the erasures a
+      restored database lacks; `command/4` hands them over. `unrecorded` in the report counts the subjects the key store says are
+      erased while this database holds no completed erasure of them.
 
     * `bind_plan/2` and `bind!/4` bind the database to the key store (`Samen.Kms.Binding`) when it is not bound, the store is
       healthy, the key of every live subject is present and the store proves it holds this database's keys: `mix <app>.kms.bind`
@@ -56,6 +59,7 @@ defmodule Samen.Kms.Reconcile do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Erasure.Report
+  alias Samen.Kms.AfterRestore
   alias Samen.Kms
   alias Samen.Reveal.Grants
   alias Samen.Vault
@@ -79,6 +83,7 @@ defmodule Samen.Kms.Reconcile do
           recorded_lost_key_present: [String.t()],
           reshred: [String.t()],
           reshred_digest: String.t(),
+          unrecorded: non_neg_integer() | :unknown,
           truncated?: boolean()
         }
 
@@ -110,6 +115,7 @@ defmodule Samen.Kms.Reconcile do
       recorded_lost_key_present: [],
       reshred: [],
       reshred_digest: digest([]),
+      unrecorded: :unknown,
       truncated?: false
     }
 
@@ -120,10 +126,24 @@ defmodule Samen.Kms.Reconcile do
         {reshred, trunc3} = scan_erased(repo, page, max)
         {proof, counts} = store_proof(repo, binding, page, max, Kms.adapter())
 
-        %{base | store_proof: proof, proof_counts: counts, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), truncated?: trunc1 or trunc2 or trunc3}
+        %{base | store_proof: proof, proof_counts: counts, lost: lost, lost_digest: digest(lost), unknown: unknown, recorded_lost_key_present: present, reshred: reshred, reshred_digest: digest(reshred), unrecorded: AfterRestore.unrecorded_count(repo), truncated?: trunc1 or trunc2 or trunc3}
 
       {:error, _cause} ->
         base
+    end
+  end
+
+  # `:ok` when a writer may act on this store for this database: the rule `reshred!/4` applies (healthy, there, bound, or
+  # with the proof while the database is not bound). `Samen.Kms.AfterRestore` asks it before it computes anything.
+  @doc false
+  @spec usable(Ecto.Repo.t(), keyword()) :: :ok | {:error, term()}
+  def usable(repo, opts) do
+    {store, binding} = store_and_binding(repo, opts)
+    standing = %{store: store, binding: binding, store_proof: :not_needed}
+
+    with :ok <- healthy(standing) do
+      {proof, _counts} = store_proof(repo, binding, Keyword.get(opts, :page_size, @page_size), Keyword.get(opts, :max, @max), Kms.adapter())
+      bound(%{standing | store_proof: proof}, :reshred, opts)
     end
   end
 
@@ -264,6 +284,9 @@ defmodule Samen.Kms.Reconcile do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  @doc false
+  def lock_key, do: @lock_key
 
   defp lock(repo) do
     case repo.query!("SELECT pg_try_advisory_xact_lock(hashtext($1))", [@lock_key]) do
@@ -507,17 +530,21 @@ defmodule Samen.Kms.Reconcile do
   defp unreadable([]), do: []
   defp unreadable(unknown), do: {:error, {:store_unreadable, length(unknown)}}
 
-  defp consent(ids, count, set) when is_integer(count) and count == length(ids) do
+  @doc false
+  @spec consent([String.t()], integer(), String.t()) :: :ok | {:error, {:count_mismatch, non_neg_integer(), String.t(), [String.t()]}}
+  def consent(ids, count, set) when is_integer(count) and count == length(ids) do
     if set == digest(ids), do: :ok, else: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
   end
 
-  defp consent(ids, _count, _set), do: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
+  def consent(ids, _count, _set), do: {:error, {:count_mismatch, length(ids), digest(ids), ids}}
 
   # One lifecycle event per run: the number and the subjects' ids (never a field value).
-  defp audit(repo, event, ids) do
+  @doc false
+  @spec audit(Ecto.Repo.t(), String.t(), [String.t()], String.t()) :: {:ok, term()} | {:error, term()}
+  def audit(repo, event, ids, extra \\ "") do
     Grants.write_audit(
       repo,
-      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)} subjects=#{Enum.join(ids, ",")} #{@by}"},
+      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)} subjects=#{Enum.join(ids, ",")}#{extra} #{@by}"},
       strict: true
     )
   end
@@ -538,8 +565,15 @@ defmodule Samen.Kms.Reconcile do
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
-  @spec command(:report | :accept_lost_keys | :reshred | :bind, [String.t()], io(), keyword()) :: 0 | 1
-  def command(task, argv, io, opts \\ []) do
+  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list, [String.t()], io(), keyword()) :: 0 | 1
+  def command(task, argv, io, opts \\ [])
+
+  def command(task, argv, io, opts) when task in [:after_restore, :erasure_list] do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    AfterRestore.command(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(task, argv, io, opts) do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     opts = Keyword.put(opts, :repo, repo)
     do_command(task, OptionParser.parse(argv, strict: [count: :integer, set: :string, store_holds_no_key: :boolean]), repo, io, opts)
@@ -654,55 +688,59 @@ defmodule Samen.Kms.Reconcile do
     refuse(task, {n, digest, ids}, report.store, io, opts)
   end
 
-  defp finish(task, {:ok, %{count: 0}}, io, _opts) do
+  # what a command says for its result, and the exit code. `Samen.Kms.AfterRestore` answers the refusals it shares with these
+  # commands through it.
+  @doc false
+  @spec finish(atom(), {:ok, map()} | {:error, term()}, io(), keyword()) :: 0 | 1
+  def finish(task, {:ok, %{count: 0}}, io, _opts) do
     io.out.("nothing to do: 0 subjects (#{task_noun(task)}); nothing was changed")
     0
   end
 
-  defp finish(:accept_lost_keys, {:ok, %{count: n, subjects: ids} = done}, io, _opts) do
+  def finish(:accept_lost_keys, {:ok, %{count: n, subjects: ids} = done}, io, _opts) do
     io.out.("recorded #{n} subject key(s) as lost; the vault rows are now key_lost, nothing was decrypted")
     Enum.each(ids, &io.out.("  " <> &1))
     if done.truncated?, do: io.out.("more subjects exist: run the report again")
     0
   end
 
-  defp finish(:reshred, {:ok, %{count: n, subjects: ids} = done}, io, _opts) do
+  def finish(:reshred, {:ok, %{count: n, subjects: ids} = done}, io, _opts) do
     io.out.("shredded #{n} subject key(s) again")
     Enum.each(ids, &io.out.("  " <> &1))
     if done.truncated?, do: io.out.("more subjects exist: run the report again")
     0
   end
 
-  defp finish(task, {:error, {:count_mismatch, computed, digest, ids}}, io, opts), do: refuse(task, {computed, digest, ids}, :ok, io, opts)
+  def finish(task, {:error, {:count_mismatch, computed, digest, ids}}, io, opts), do: refuse(task, {computed, digest, ids}, :ok, io, opts)
 
-  defp finish(_task, {:error, {:store_not_healthy, cause}}, io, _opts) do
+  def finish(_task, {:error, {:store_not_healthy, cause}}, io, _opts) do
     io.err.("refused: the key store is not usable (#{Kms.describe_store_status(cause)}); nothing was changed")
     1
   end
 
-  defp finish(_task, {:error, {:store_not_bound, why}}, io, opts) do
+  def finish(_task, {:error, {:store_not_bound, why}}, io, opts) do
     io.err.("refused: this database is not bound to its key store (#{inspect(why)}); nothing was changed")
     io.err.("bind it first: " <> command_line(:bind, nil, nil, opts))
     1
   end
 
-  defp finish(_task, {:error, :store_not_this_database}, io, _opts) do
+  def finish(_task, {:error, :store_not_this_database}, io, _opts) do
     io.err.("refused: a key this key store holds for a live subject does not decrypt this database's value: it is another database's key store, not this database's; nothing was changed")
     io.err.(Samen.Kms.Binding.remedy())
     1
   end
 
-  defp finish(_task, {:error, :store_proof_unknown}, io, _opts) do
+  def finish(_task, {:error, :store_proof_unknown}, io, _opts) do
     io.err.("refused: this key store could not be shown to hold this database's keys (no key present among the live subjects looked at, or no value to decrypt); nothing was changed")
     1
   end
 
-  defp finish(_task, {:error, :nothing_live_to_prove}, io, opts) do
+  def finish(_task, {:error, :nothing_live_to_prove}, io, opts) do
     io.err.("refused: no subject is live, so nothing shows the key store holds this database's keys; bind the key store first: " <> command_line(:bind, 0, nil, opts))
     1
   end
 
-  defp finish(task, {:error, :store_holds_no_key}, io, opts) do
+  def finish(task, {:error, :store_holds_no_key}, io, opts) do
     io.err.("refused: this key store holds no key of this database (the key directory is another database's, or every key is lost for good); nothing was changed")
 
     if task == :accept_lost_keys do
@@ -713,22 +751,22 @@ defmodule Samen.Kms.Reconcile do
     1
   end
 
-  defp finish(_task, {:error, {:store_unreadable, n}}, io, _opts) do
+  def finish(_task, {:error, {:store_unreadable, n}}, io, _opts) do
     io.err.("refused: the key store cannot say whether the key of #{n} subject(s) is there; nothing was changed")
     1
   end
 
-  defp finish(_task, {:error, :another_run_in_progress}, io, _opts) do
+  def finish(_task, {:error, :another_run_in_progress}, io, _opts) do
     io.err.("refused: another kms command is running; nothing was changed")
     1
   end
 
-  defp finish(_task, {:error, {:shred_failed, id, reason, done}}, io, _opts) do
+  def finish(_task, {:error, {:shred_failed, id, reason, done}}, io, _opts) do
     io.err.("stopped: the key of #{id} could not be shredded (#{inspect(reason)}); #{length(done)} shredded before it")
     1
   end
 
-  defp finish(_task, {:error, reason}, io, _opts) do
+  def finish(_task, {:error, reason}, io, _opts) do
     io.err.("failed: #{inspect(reason)}; nothing was changed")
     1
   end
@@ -741,33 +779,41 @@ defmodule Samen.Kms.Reconcile do
   defp refuse(task, {n, digest, ids}, :ok, io, opts) do
     io.err.("refused: #{n} subjects #{task_noun(task)} computed now (set #{digest}); the count and the set must both match; nothing was changed")
     Enum.each(ids, &io.err.("  " <> &1))
-    io.err.("to act on exactly this set: " <> command_line(task, n, digest, opts))
+    io.err.("to act on exactly this set: " <> command_line(task, n, digest, opts, Keyword.get(opts, :extra_args, [])))
     1
   end
 
   # The exact command to run next, in the caller's form: `opts[:form]` is `:mix` (the default: `mix <app>.kms.<task> ...`) or
   # `:release` (`bin/<app> eval '<Release module>.kms_<task>(["--count", "N", "--set", "DIGEST"])'`, `opts[:release]` naming
-  # the module). `extra` is further flags, each one word or `--flag value` (the extra consent
-  # `--store-holds-no-key`); they print in both forms.
-  defp command_line(task, n, digest, opts, extra \\ []) do
+  # the module). `extra` is further arguments, each one word of the command line (the extra consent
+  # `--store-holds-no-key`, or a value with spaces); they print in both forms, quoted for the shell.
+  @doc false
+  @spec command_line(atom(), term(), term(), keyword(), [String.t()]) :: String.t()
+  def command_line(task, n, digest, opts, extra \\ []) do
     app = Keyword.get(opts, :app, "<app>")
-    args = (for {flag, value} <- [count: n, set: digest], value != nil, do: "--#{flag} #{value}") ++ extra
+    args = (for {flag, value} <- [count: n, set: digest], value != nil, arg <- ["--#{flag}", to_string(value)], do: arg) ++ extra
 
     case Keyword.get(opts, :form, :mix) do
       :release ->
         release = Keyword.get(opts, :release, Macro.camelize(app) <> ".Release")
-        list = args |> Enum.flat_map(&String.split/1) |> Enum.map_join(", ", &inspect/1)
+        list = args |> Enum.map_join(", ", &inspect/1) |> String.replace("'", "'\\''")
         "bin/#{app} eval '#{release}.kms_#{task}([#{list}])'"
 
       _mix ->
-        Enum.join(["mix #{app}.kms.#{task}" | args], " ")
+        Enum.join(["mix #{app}.kms.#{task}" | Enum.map(args, &shell_word/1)], " ")
     end
+  end
+
+  # `<n>` and `<digest>` are the places a message leaves for the reader; anything else outside the plain characters is quoted
+  defp shell_word(word) do
+    if word =~ ~r/\A(?:<\w+>|[\w.,:\/=@%+-]+)\z/, do: word, else: "'" <> String.replace(word, "'", "'\\''") <> "'"
   end
 
   defp computed_for(:reshred, report), do: {length(report.reshred), report.reshred_digest, report.reshred}
   defp computed_for(_task, report), do: {length(report.lost), report.lost_digest, report.lost}
 
   defp task_noun(:reshred), do: "whose erased key is present again"
+  defp task_noun(:after_restore), do: "whose erasure this database does not hold"
   defp task_noun(_), do: "whose key is lost"
 
   defp print_report(report, io, opts) do
@@ -804,6 +850,8 @@ defmodule Samen.Kms.Reconcile do
     section(io, "recorded lost, a key is present now (it may be the original or one made for new data; nothing acts on these)", report.recorded_lost_key_present)
     section(io, "erased subjects whose key is present again (kms.reshred)", report.reshred)
     if report.reshred != [], do: io.out.("  set #{report.reshred_digest}; to shred them again: " <> command_line(:reshred, length(report.reshred), report.reshred_digest, opts))
+    io.out.("subjects erased in the key store with no completed erasure in this database: #{report.unrecorded}")
+    if report.unrecorded not in [0, :unknown], do: io.out.("  after a database restore, apply their erasures again: " <> command_line(:after_restore, nil, nil, opts))
     if report.truncated?, do: io.out.("more subjects exist than are listed: act, then run the report again")
   end
 

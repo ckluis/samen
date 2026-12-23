@@ -123,7 +123,7 @@ defmodule SamenCore.DoctorTaskTest do
       rows = Mix.Tasks.Samen.Doctor.report()
 
       planes = Enum.map(rows, & &1.plane)
-      assert planes == ["kms", "anchor", "auth_hasher", "delivery_provider"]
+      assert planes == ["repo", "kms", "anchor", "auth_hasher", "delivery_provider"]
 
       table = Mix.Tasks.Samen.Doctor.format_table(rows)
       # ONE table, printed once — every plane's row lands in the same block.

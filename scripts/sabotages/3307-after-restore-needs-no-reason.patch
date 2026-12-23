@@ -1,0 +1,19 @@
+# SABOTAGE: the missing second source is accepted without a reason in the audit log
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: with no other source it needs a reason
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..71556a0b 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -158,7 +158,7 @@ defmodule Samen.Kms.AfterRestore do
+   # ---- the second source ----------------------------------------------------------------------------------------
+ 
+   defp check_source({:none, reason}) do
+-    if is_binary(reason) and String.trim(reason) != "" do
++    if (reason = reason || "none") do
+       reason = reason |> String.split() |> Enum.join(" ")
+       with :ok <- Samen.PiiReasonScan.check(reason, "after_restore reason"), do: {:ok, {:none, reason}}
+     else

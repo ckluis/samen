@@ -211,6 +211,12 @@ echo "--- step 16c/20: mix samen.verify.ai_prompt_masking (INV-7 no-PII-egress s
 mix samen.verify.ai_prompt_masking
 echo "    PASSED"
 
+# 16d. agent_install: Driftwood has an agent, so its database, repo settings and domain
+#      registration must be the ones an agent runs on.
+echo "--- step 16d/20: mix samen.verify.agent_install"
+mix samen.verify.agent_install
+echo "    PASSED"
+
 # 17. Default test suite (settlement property test, FMCSA gate red paths, CDL vault
 #     round-trip, cross-org denial, dispatch worker).
 echo "--- step 17/20: mix test (default suite)"

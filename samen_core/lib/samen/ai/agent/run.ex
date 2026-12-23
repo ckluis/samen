@@ -47,9 +47,15 @@ defmodule Samen.AI.Agent.Run do
     extensions: [AshStateMachine, AshOban],
     abbrev: "arn"
 
+  require Samen.Repo
+
+  resource do
+    description("One run of an agent: its state, its limits, what it has used and where the next turn starts. The conversation itself is in the vault.")
+  end
+
   postgres do
     table("ai_agent_run")
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_run_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_run_repo))
   end
 
   state_machine do
@@ -92,17 +98,27 @@ defmodule Samen.AI.Agent.Run do
   attributes do
     # The agent definition's validated name (`Samen.AI.Agent` `use` macro) — a bounded,
     # authored identifier, never tenant data.
-    attribute(:agent, :string, public?: true, allow_nil?: false)
+    attribute(:agent, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "The name of the agent definition, as its author wrote it."
+    )
 
     # A2: the agent definition MODULE, so the Oban worker can re-resolve `definition/0`
     # across a restart (validated on resolve: must exist, export definition/0, and its
     # name must equal `:agent` — anything else is a fail-honest `:agent_unresolvable`).
-    attribute(:agent_module, :string, public?: true)
+    attribute(:agent_module, :string,
+      public?: true,
+      description: "The module of the agent definition, so that a worker can load it after a restart."
+    )
 
     # A2: the initiating member's id — the owner actor the worker re-resolves at turn
     # time (the Automation.RunWorker owner-resolution rule: a missing owner is
     # `:owner_unavailable`, never a silent re-attribution).
-    attribute(:owner_id, :string, public?: true)
+    attribute(:owner_id, :string,
+      public?: true,
+      description: "The id of the member who started the run; its tools act with that member's rights."
+    )
 
     # Pre-declare the AshStateMachine state attribute so AbbrevStorage prefixes its
     # physical column (the Samen.Approvals.Blueprint precedent).
@@ -135,33 +151,63 @@ defmodule Samen.AI.Agent.Run do
           # text column, so widening this enum needs no migration.
           :context_exhausted
         ]
-      ]
+      ],
+      description: "Where the run stands: queued, running, awaiting approval, or one of the final states."
     )
 
     # The turn cursor: how many turns have completed (the checkpoint A2's worker resumes at).
-    attribute(:current_turn, :integer, public?: true, allow_nil?: false, default: 0)
+    attribute(:current_turn, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "How many turns have completed; a worker resumes from here."
+    )
 
     # The A2 watchdog cursor — NEVER nil while non-terminal (the Samen.Sequences MED-2
     # invariant: a nil cursor is unselectable by the due-scan `where` clause and produces
     # a permanent silent stall). Armed at :start, re-armed per :advance, cleared exactly
     # once by the terminal transitions.
-    attribute(:next_turn_at, :utc_datetime_usec, public?: true)
+    attribute(:next_turn_at, :utc_datetime_usec,
+      public?: true,
+      description: "When the watchdog may pick the run up again; empty only after the run has ended."
+    )
 
-    attribute(:started_at, :utc_datetime_usec, public?: true)
+    attribute(:started_at, :utc_datetime_usec,
+      public?: true,
+      description: "When the first turn began; empty while the run is queued."
+    )
 
     # The durable cancel flag (RP-AG-8): set by `Samen.AI.Agent.cancel/2`, re-checked by
     # the loop at EVERY turn boundary — never only at run start (sabotage 241's target).
-    attribute(:cancel_requested_at, :utc_datetime_usec, public?: true)
+    attribute(:cancel_requested_at, :utc_datetime_usec,
+      public?: true,
+      description: "When someone asked to cancel; the run stops at its next turn boundary."
+    )
 
     # Bounded terminal error kind (closed enum, `Samen.AI.Agent.safe_error_kind/1`-degraded —
     # the RunRecord.bounded_outcomes posture): never a freeform message, never an inspect.
-    attribute(:error_kind, :string, public?: true)
+    attribute(:error_kind, :string,
+      public?: true,
+      description: "The bounded reason a run ended without an answer, never a message text."
+    )
 
     # The run's RESOLVED fail-honest budgets (ADR-047 §6, §9#3 TAKEN) — recorded on the row
     # so enforcement is auditable against exactly what this run was allowed.
-    attribute(:max_turns, :integer, public?: true, allow_nil?: false)
-    attribute(:max_tool_calls, :integer, public?: true, allow_nil?: false)
-    attribute(:max_input_tokens, :integer, public?: true, allow_nil?: false)
+    attribute(:max_turns, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The most turns this run may take."
+    )
+    attribute(:max_tool_calls, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The most tool calls this run may make."
+    )
+    attribute(:max_input_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The most uncached input tokens this run may use."
+    )
     # Issue #74: input served from the provider's prompt CACHE is its own bucket with its own
     # ceiling — it fills the context window like any input but costs a fraction to process,
     # so lumping it into `max_input_tokens` would starve a cached agent of its real budget,
@@ -169,31 +215,77 @@ defmodule Samen.AI.Agent.Run do
     attribute(:max_cached_input_tokens, :integer,
       public?: true,
       allow_nil?: false,
-      default: 600_000
+      default: 600_000,
+      description: "The most input tokens this run may read from the provider's prompt cache."
     )
 
-    attribute(:max_output_tokens, :integer, public?: true, allow_nil?: false)
-    attribute(:deadline_seconds, :integer, public?: true, allow_nil?: false)
+    attribute(:max_output_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The most output tokens this run may use."
+    )
+    attribute(:deadline_seconds, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "How many seconds after its start the run is ended."
+    )
 
     # ADR-048 §6's context WATERMARK — recorded on the row for the same reason the five
     # spend ceilings are: the durable TurnWorker resumes from the row, so a per-run
     # override has to survive the worker boundary. Not a spend ceiling and deliberately
     # not part of `Samen.AI.Agent.over_budget/2`.
-    attribute(:context_cutoff_tokens, :integer, public?: true, allow_nil?: false)
+    attribute(:context_cutoff_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The size of the assembled context, in tokens, above which older turns are summarized."
+    )
 
     # Consumption counters (summed from `%Samen.AI.Completion{}.usage` per turn).
-    attribute(:tool_calls_used, :integer, public?: true, allow_nil?: false, default: 0)
+    attribute(:tool_calls_used, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "How many tool calls the run has made."
+    )
     # `input_tokens_used` is input processed FRESH (uncached, including what was written to
     # the cache); `cached_input_tokens_used` is input SERVED from the cache (issue #74).
-    attribute(:input_tokens_used, :integer, public?: true, allow_nil?: false, default: 0)
-    attribute(:cached_input_tokens_used, :integer, public?: true, allow_nil?: false, default: 0)
-    attribute(:output_tokens_used, :integer, public?: true, allow_nil?: false, default: 0)
+    attribute(:input_tokens_used, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Uncached input tokens the run has used, including those written to the cache."
+    )
+    attribute(:cached_input_tokens_used, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Input tokens the run has read from the provider's prompt cache."
+    )
+    attribute(:output_tokens_used, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Output tokens the run has used."
+    )
 
     # Loop provenance (the Automation.Context idiom, ADR-047 §5.1 recursion guard):
     # `origin` is a bounded ref string ("user:<id>" | "workflow:<id>" | "agent:<run_id>").
-    attribute(:origin, :string, public?: true)
-    attribute(:depth, :integer, public?: true, allow_nil?: false, default: 0)
-    attribute(:chain, {:array, :string}, public?: true, allow_nil?: false, default: [])
+    attribute(:origin, :string,
+      public?: true,
+      description: "What started the run, as a reference to a user, a workflow or another run."
+    )
+    attribute(:depth, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "How deep the run is nested under other runs; zero for a run a person or workflow started."
+    )
+    attribute(:chain, {:array, :string},
+      public?: true,
+      allow_nil?: false,
+      default: [],
+      description: "References to the runs above this one, outermost first."
+    )
 
     # UXD-08/UXD-09 (T21-verdict.json): the per-run `Samen.AI.Agent.Hook` module chain a
     # caller passed to `start/4` as the `:hooks` opt, stored as module-name strings so the
@@ -203,7 +295,12 @@ defmodule Samen.AI.Agent.Run do
     # same shape `agent_module`/`owner_id` already use for other start-time facts the
     # worker resumes from. Host-configured hooks (`config :samen_core, Samen.AI.Agent,
     # hooks: [...]`) are unaffected: `Hooks.resolve/1` puts them first regardless.
-    attribute(:hooks, {:array, :string}, public?: true, allow_nil?: false, default: [])
+    attribute(:hooks, {:array, :string},
+      public?: true,
+      allow_nil?: false,
+      default: [],
+      description: "The names of the policy hook modules this run was started with."
+    )
   end
 
   # A2 (ADR-047 §7.4, §9#2/#4 TAKEN): the run's ONE persisted text artifact — the goal +
@@ -213,7 +310,10 @@ defmodule Samen.AI.Agent.Run do
   # chokepoint bound to `subject_id: run.id` (the Samen.Identity.Totp precedent).
   pii do
     vault(:pii_transcript)
-    pii_attribute(:transcript, :string, vault: :pii_transcript)
+    pii_attribute(:transcript, :string,
+      vault: :pii_transcript,
+      description: "The goal and the conversation so far, kept only in the vault and destroyed when its retention ends."
+    )
     reveal(:reveal_agent_run)
   end
 

@@ -169,6 +169,10 @@ defmodule Samen.Gen.Templates do
   @kms_accept_lost_keys_task_ex File.read!(Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_bind_task_ex.eex")
   @kms_bind_task_ex File.read!(Path.join(@templates_dir, "kms_bind_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_after_restore_task_ex.eex")
+  @kms_after_restore_task_ex File.read!(Path.join(@templates_dir, "kms_after_restore_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_erasure_list_task_ex.eex")
+  @kms_erasure_list_task_ex File.read!(Path.join(@templates_dir, "kms_erasure_list_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_reshred_task_ex.eex")
   @kms_reshred_task_ex File.read!(Path.join(@templates_dir, "kms_reshred_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
@@ -331,6 +335,8 @@ defmodule Samen.Gen.Templates do
       {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.after_restore.ex", kms_after_restore_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.erasure_list.ex", kms_erasure_list_task_ex()},
       # Which key store this database belongs to (a deployment that predates the binding binds once).
       {"lib/mix/tasks/<%= otp_app %>.kms.bind.ex", kms_bind_task_ex()}
     ]
@@ -414,7 +420,7 @@ defmodule Samen.Gen.Templates do
       # loads the app + runs Ash/Ecto migrations via Ecto.Migrator.
       {"lib/<%= otp_app %>/release.ex", release_ex()},
       # The container image — a two-stage `mix release` build (elixir builder → slim
-      # runtime). Structurally correct; not `docker build`-proven in CI (ADR-024 proof bound).
+      # runtime). Built, and its key store commands run, by scripts/kms_container_drill.sh.
       {"Dockerfile", dockerfile()},
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
@@ -785,6 +791,8 @@ defmodule Samen.Gen.Templates do
   defp kms_accept_lost_keys_task_ex, do: @kms_accept_lost_keys_task_ex
 
   defp kms_reshred_task_ex, do: @kms_reshred_task_ex
+  defp kms_after_restore_task_ex, do: @kms_after_restore_task_ex
+  defp kms_erasure_list_task_ex, do: @kms_erasure_list_task_ex
 
   defp kms_bind_task_ex, do: @kms_bind_task_ex
 
@@ -818,10 +826,8 @@ defmodule Samen.Gen.Templates do
   defp fly_toml, do: @fly_toml
 
   # ------------------------------------------------------------------ Dockerfile
-  # A two-stage `mix release` build (elixir builder → slim debian runtime). Structurally
-  # correct per Elixir/Phoenix release conventions; NOT `docker build`-proven in CI
-  # (ADR-024 proof bound: compiles/parses + runtime raises + runbook names TODOs; no live
-  # deploy assertion). The generated app is a SIBLING of samen_core/samen_web via `path:`
+  # A `mix release` build (elixir builder, with the hex dependencies in a stage of their own, → slim
+  # debian runtime), built by scripts/kms_container_drill.sh. No live deploy is asserted (ADR-024). The generated app is a SIBLING of samen_core/samen_web via `path:`
   # deps, so the build context note in the runbook explains the monorepo-root build.
   defp dockerfile, do: @dockerfile
 
