@@ -1,0 +1,19 @@
+# SABOTAGE: A sign-in record takes an operator field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a field on a sign-in record is refused; the same resource without it compiles
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index b1918a37..74c0ece1 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Transformers.OperatorFields do
+       fields == [] ->
+         {:ok, dsl_state}
+ 
+-      OperatorFields.sign_in?(names) ->
++      OperatorFields.sign_in?(names -- [:password_hash, :token_digest]) ->
+         refuse(dsl_state, hd(fields).name, "this resource holds sign-in data and takes no operator field. Declare it on the person or the organisation instead.")
+ 
+       Transformer.get_option(dsl_state, [:postgres], :table) == nil ->

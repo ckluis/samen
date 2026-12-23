@@ -1,0 +1,19 @@
+# SABOTAGE: A clear operator field is public
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/fields_test.exs
+# MUST_FAIL: no field is public: what serves public attributes shows none of them
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index b1918a37..ba2f1bc3 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Transformers.OperatorFields do
+       constraints: constraints,
+       description: field.label,
+       allow_nil?: true,
+-      public?: false,
++      public?: true,
+       # a read answers it with the public attributes; without this it would have to be asked for by name
+       select_by_default?: true,
+       writable?: true

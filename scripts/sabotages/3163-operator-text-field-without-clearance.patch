@@ -1,0 +1,19 @@
+# SABOTAGE: A clear text field is not listed for the clearance
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/fields_test.exs
+# MUST_FAIL: the reason of a clear text or date field is ready for the two-person clearance
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..68024c34 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -238,7 +238,7 @@ defmodule Samen.OperatorFields do
+     [key] = Ash.Resource.Info.primary_key(resource)
+     subject = Ash.Resource.Info.attribute(resource, key).source
+ 
+-    for %{field: %{vault: nil, type: type} = field} = column <- columns(resource), type in [:string, :text, :date] do
++    for %{field: %{vault: nil, type: type} = field} = column <- columns(resource), type in [:string, :date] do
+       %{table_name: column.table, column_name: column.column, subject_column: Atom.to_string(subject), reason: field.not_personal}
+     end
+   end
