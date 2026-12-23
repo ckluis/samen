@@ -136,7 +136,7 @@ defmodule Samen.Suite.Names do
 
   # a framework module only: an app's own module never takes another module's abbrev through a map
   defp split(module) do
-    with ["Samen" <> rest | _] = parts when rest in ["", "Core"] and length(parts) > 1 <- Module.split(module) do
+    with ["Samen" <> rest | _] = parts when rest in ["", "Core"] <- Module.split(module) do
       {parents, [last]} = Enum.split(parts, -1)
       {Module.concat(parents), last}
     end

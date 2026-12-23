@@ -123,6 +123,7 @@ defmodule Samen.Suite.NamesTest do
       assert AbbrevRegistry.authorize("ido", Samen.Scopes.Identity.Org) == :ok
       assert {:error, _} = AbbrevRegistry.authorize("ido", Samen.Scopes.Identity.User)
       assert {:error, _} = AbbrevRegistry.authorize("ido", Samen.Scopes.Identity)
+      assert {:error, _} = AbbrevRegistry.authorize("ido", Samen)
 
       # the default name of a table the app has under another name: using it would start an empty table
       configure(Samen.Scopes.Identity, adopted_from: Driftwood.Operator, prefixes: [org: "ido"])
