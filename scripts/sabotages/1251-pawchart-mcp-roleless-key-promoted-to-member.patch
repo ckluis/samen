@@ -1,21 +1,22 @@
-# SABOTAGE: pawchart MCP resolver promotes a role-less key to :member instead of refusing it
+# SABOTAGE: pawchart's key plug promotes a role-less key to :member instead of refusing it
 #
 # Flips the named test(s).
 # APP: pawchart
 # TEST_FILES: test/mcp_auth_test.exs
 # MUST_FAIL: a key with NO minter_role
-diff --git a/pawchart/lib/pawchart_web/api/mcp_key_resolver.ex b/pawchart/lib/pawchart_web/api/mcp_key_resolver.ex
-index 24d2ca9..fc98970 100644
---- a/pawchart/lib/pawchart_web/api/mcp_key_resolver.ex
-+++ b/pawchart/lib/pawchart_web/api/mcp_key_resolver.ex
-@@ -50,9 +50,7 @@ defmodule PawChartWeb.Api.McpKeyResolver do
-         # A key with no/unknown `minter_role` authorizes nothing (`Samen.Scope.ApiKey.authorized?/4`
-         # denies it), so it is refused here — never promoted to a default role.
-         with true <- Plug.Crypto.secure_compare(digest, to_string(row.token_digest)),
--             {:ok, _stored} <- Samen.Scope.ApiKey.acting_role(row),
--             {:ok, mbr} <- membership(row),
--             {:ok, role} <- Samen.Scope.ApiKey.effective_role(row, mbr) do
-+             {:ok, role} <- {:ok, row.minter_role || :member} do
-           {:ok, scope_for(row, role)}
-         else
-           # The minting membership could not be READ: "could not check", not "bad key" (503, reported by `membership/1`).
+diff --git a/pawchart/lib/pawchart_web/api/key_auth_plug.ex b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
+index f02305f3..f3005087 100644
+--- a/pawchart/lib/pawchart_web/api/key_auth_plug.ex
++++ b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
+@@ -118,9 +118,8 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
+   defp build_actor(key_row) do
+     # A key with no or an unknown `minter_role` authorizes nothing (`Samen.Scope.ApiKey.acting_role/1`): refused here,
+     # never given a default role.
+-    with {:ok, _stored} <- Samen.Scope.ApiKey.acting_role(key_row),
+-         {:ok, mbr} <- load_membership(key_row),
+-         {:ok, role} <- Samen.Scope.ApiKey.effective_role(key_row, mbr) do
++    with {:ok, mbr} <- load_membership(key_row),
++         {:ok, role} <- {:ok, key_row.minter_role || :member} do
+       org_id = to_string(key_row.org_id)
+ 
+       key = %{id: to_string(key_row.id), org_id: org_id, plane: key_row.plane, scopes: key_row.scopes || %{}, minter_role: role}

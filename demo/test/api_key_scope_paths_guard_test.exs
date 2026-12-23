@@ -6,15 +6,16 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
   A key-authenticated request path is a file that builds its key lookup from `Samen.Scope.ApiKey.active_query/3` (the
   shared lookup every key-check site uses). It ENFORCES scopes when the actor it builds carries the resolved key as
   `api_key:`, because the policy every JSON:API resource carries reads it there. A path whose actor has no `api_key:`
-  is outside the scopes, and the only such path allowed is the one listed below, which the description and the ADR
-  must both name. A new key-check site that does neither fails this test.
+  is outside the scopes. There is none today: `/api/v1`, `/api/help` and `/mcp` authenticate through one key plug per
+  host. A path added to the list below must be named by the description and the ADR; a new key-check site that does
+  neither fails this test.
   """
   use ExUnit.Case, async: true
 
   @root Path.expand("../..", __DIR__)
 
   # path => the word the description and the ADR must use for it
-  @outside %{"pawchart/lib/pawchart_web/api/mcp_key_resolver.ex" => "MCP"}
+  @outside %{}
 
   # a CALL of `active_query(`, whatever the alias or import: its own definition and `@spec` are not a call
   @call ~r/^(?!\s*(?:def|defp|@spec)\s).*\bactive_query\(/m
@@ -91,6 +92,12 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
     end
   end
 
+  test "the scopes description and ADR-029 say MCP reads the same scopes" do
+    [table] = Enum.filter(Samen.AI.Catalog.schema()["tables"], &(&1["table_name"] == "key_api_key"))
+    assert Enum.find(table["fields"], &(&1["logical_name"] == "scopes"))["description"] =~ "over the JSON:API and MCP"
+    assert File.read!(Path.join(@root, "docs/adr/ADR-029-self-serve-settings-scope-gated-self-edit.md")) =~ "## 8 · Amendment 2026-12-22"
+  end
+
   test "the key-check matcher sees a call under any alias or import, and not the definition" do
     assert key_check?("Samen.Scope.ApiKey.active_query(R, d)")
     assert key_check?("alias Samen.Scope.ApiKey, as: K\n  K.active_query(R, d)")
@@ -100,11 +107,11 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
     refute key_check?("Samen.Scope.ApiKey.active_query_other")
   end
 
-  test "the guard is refutable: a key-check site that carries no key and is not listed is reported" do
-    assert classify(["pawchart/lib/pawchart_web/api/mcp_key_resolver.ex"], %{}).unaccounted ==
-             ["pawchart/lib/pawchart_web/api/mcp_key_resolver.ex"]
-
-    assert classify(["pawchart/lib/pawchart_web/api/mcp_key_resolver.ex"], @outside).unaccounted == []
+  test "RED: a key-check site that carries no key is unaccounted; CONTROL: listed, it is not, and a real plug never is" do
+    # a real source file that builds no actor from a key stands in for such a site
+    synthetic = "samen_core/lib/samen/scope/api_key.ex"
+    assert classify([synthetic], %{}).unaccounted == [synthetic]
+    assert classify([synthetic], %{synthetic => "a word"}).unaccounted == []
     assert classify(["demo/lib/demo_web/api/key_auth_plug.ex"], %{}).unaccounted == []
   end
 end

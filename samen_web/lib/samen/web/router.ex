@@ -1994,79 +1994,55 @@ defmodule Samen.Web.Router do
   end
 
   @doc """
-  Mount the D4 MCP server (ADR-043 §9; T69) — the `browse` / `search` / `drafts` /
-  `action-proposals` tool surface for external agents — over an HTTP + SSE endpoint, in ONE
-  line (INV-5). A bare `forward` (no `pipe_through`), so it carries NO browser session/CSRF:
-  auth is the per-operator bearer token the `:actor_resolver` seam resolves (§9).
+  Mount the MCP server (ADR-043 §9): the read routes of the host's JSON:API as tools for an external agent, for the
+  same API keys. One line, next to `/api/v1` and `/api/help`:
 
-      import Samen.Web.Router
+      samen_mcp_route(router: MyAppWeb.Api.Router, key_auth: MyAppWeb.Api.KeyAuthPlug)
 
-      samen_mcp_route(
-        actor_resolver: {MyWeb.Api.McpKeyResolver, :resolve_scope, []},
-        tool_opts: [domains: [MyApp.Crm], repo: MyApp.Repo,
-                    approval_resource: MyApp.Primitives.Approval,
-                    kinds: MyApp.approval_kinds()]
-      )
-
-  Every tool response is EG4 egress masked by the chokepoint `:mcp` scrub in `Samen.AI.Mcp`
-  (masked vault fields, no `vt_*` tokens, org-scoped); grants never unlock `:mcp`; and
-  action-proposals never execute — they open a T34 approval for a human.
-
-  ## `:actor_resolver` is MANDATORY — safe-by-construction (T142)
-
-  There is **no insecure default**: `samen_mcp_route/1` REFUSES TO COMPILE (raises
-  `ArgumentError` at macro expansion) unless `:actor_resolver` is wired. This is deliberate —
-  the resolver IS the bearer-credential check, so an adopter can never accidentally ship a
-  mount that authenticates nobody. (Even were the raise bypassed, the plug's
-  `resolve_actor(nil, _)` still 401s every request — fail-closed at both layers.)
-
-  A vertical adopter's resolver MUST be **constant-time and org-scoped**: compare the
-  presented bearer token against the STORED per-operator token DIGEST via
-  `Plug.Crypto.secure_compare/2` over SHA-256 (never `==` on the raw token — a byte-by-byte
-  `==` is a timing oracle), and return a `%Samen.Scope{}` whose `org_id`/plane come from THAT
-  token's owner so `Samen.AI.Mcp`'s hard org filter isolates tenants. The demo/driftwood
-  `KeyAuthPlug.digest` lookup is the reference shape. Every adopter that mounts this MUST ship
-  an end-to-end auth test over the live HTTP path: unauth ⇒ 401, forged ⇒ 401, and an
-  org-A token cannot reach org-B data (ADR-043 §9; the T142 vertical-adoption contract).
+  It is a bare `forward`, with no browser session: put it outside a scope that pipes through `:browser`. The host's own
+  key plug authenticates the key, and what the key may call is what `GET /api/help` lists for it
+  (`Samen.AI.Mcp.Endpoint`).
 
   ## Options
 
-    * `:actor_resolver` — **REQUIRED** (compile-time enforced). A `{module, function, args}`
-      MFA (or 1-arity fun) taking the RAW bearer token and returning `{:ok, scope}` (a key that
-      was checked and is not good: any other value ⇒ 401) or `{:error, :unavailable}` when the
-      key lookup itself FAILED (⇒ 503 + `Retry-After`; report the failure by name, never return
-      `:error` for it: a good key must not read as bad during an outage). `PawChartWeb.Api.McpKeyResolver`
-      is the reference resolver. See the constant-time requirement above.
-    * `:tool_opts` — the host wiring threaded to `Samen.AI.Mcp.handle_rpc/3`
-      (`:domains`/`:resources`/`:repo`/`:approval_resource`/`:kinds`). A kw list, a 0-arity
-      fun, or an `{m, f, a}` MFA (resolved per request).
-    * `:path` — the mount path (default `/mcp`).
+    * `:router`: **required**, the host's `AshJsonApi.Router`.
+    * `:key_auth`: **required**, the host's key plug. There is no default: a mount without it does not compile.
+    * `:path`: the mount path (default `/mcp`).
+    * `:prefix` (default `"/api/v1"`) and `:help` (default `"/api/help"`): where the API and its help are mounted. They only
+      shape links.
   """
   defmacro samen_mcp_route(opts \\ []) do
-    __require_actor_resolver__!(opts)
+    __check_mcp_opts__!(opts)
     path = Keyword.get(opts, :path, "/mcp")
-    plug_opts = Keyword.take(opts, [:actor_resolver, :tool_opts])
+    plug_opts = Keyword.take(opts, [:router, :key_auth, :prefix, :help])
 
     quote do
-      forward(unquote(path), Samen.Web.AI.McpPlug, unquote(plug_opts))
+      forward(unquote(path), Samen.AI.Mcp.Endpoint, unquote(plug_opts))
     end
   end
 
   @doc false
-  # T142: refuse (at compile time) to mount an MCP route with no `:actor_resolver` — the
-  # seam that authenticates the bearer token. No insecure default; an adopter must wire a
-  # real constant-time, org-scoped resolver (see the macro moduledoc). Called from the macro
-  # body (expansion time), so a missing resolver fails the BUILD, not a runtime request.
-  def __require_actor_resolver__!(opts) do
-    unless Keyword.keyword?(opts) and Keyword.has_key?(opts, :actor_resolver) do
-      raise ArgumentError,
-            "samen_mcp_route/1 requires an :actor_resolver — the per-operator bearer-token " <>
-              "check. There is no insecure default: wire a constant-time, org-scoped resolver " <>
-              "(Plug.Crypto.secure_compare over a stored SHA-256 digest; see " <>
-              "Samen.Web.Router.samen_mcp_route/1 docs) before mounting. Got: #{inspect(opts)}"
-    end
+  # Runs when the macro expands, so a mount without a key check, or with the options of an earlier release, fails the
+  # build and not a request.
+  def __check_mcp_opts__!(opts) do
+    keys = if Keyword.keyword?(opts), do: Keyword.keys(opts), else: []
+    removed = Enum.filter([:actor_resolver, :tool_opts], &(&1 in keys))
 
-    :ok
+    cond do
+      removed != [] ->
+        raise ArgumentError,
+              "samen_mcp_route/1 no longer takes #{Enum.map_join(removed, " or ", &inspect/1)}: the tools are generated from the " <>
+                "host's JSON:API. Mount it with samen_mcp_route(router: MyAppWeb.Api.Router, key_auth: MyAppWeb.Api.KeyAuthPlug) " <>
+                "(docs/upgrade/from-v0.1.0.md, step D24)."
+
+      :router not in keys or :key_auth not in keys ->
+        raise ArgumentError,
+              "samen_mcp_route/1 requires :router (the host's AshJsonApi.Router) and :key_auth (the plug that authenticates its " <>
+                "API keys). There is no default. Got: #{inspect(opts)}"
+
+      true ->
+        :ok
+    end
   end
 
   @doc false

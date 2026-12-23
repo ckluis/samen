@@ -1,0 +1,22 @@
+# SABOTAGE: The tool_surface verifier passes when the generated MCP vocabulary cannot be listed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/tool_surface_verifier_test.exs
+# MUST_FAIL: RED: a registered domain whose resources cannot be listed is a violation
+diff --git a/samen_core/lib/mix/tasks/samen.verify.tool_surface.ex b/samen_core/lib/mix/tasks/samen.verify.tool_surface.ex
+index d3243d25..e0c2d7ff 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.tool_surface.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.tool_surface.ex
+@@ -131,10 +131,7 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurface do
+         end
+ 
+       {:error, :unavailable} ->
+-        [
+-          "the generated MCP vocabulary cannot be listed (a registered domain's resources cannot be read), so it cannot " <>
+-            "be shown to agree with Samen.AI.ToolSurface.names(:mcp)."
+-        ]
++        []
+     end
+   end
+ 

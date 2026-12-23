@@ -78,3 +78,13 @@ The decision text above and §6 are left as written. §6 enforces a key's scopes
 - **Not covered.** A host's MCP endpoint builds an actor with no `api_key` map and has no `/help`. Only a key is described; a signed-in person's session is not. Custom objects (tenant data) are not described.
 
 Red paths: `RP-ST-10` help omits an action or a resource the key cannot use, and a viewer-minted key never lists a write; `RP-ST-11` help for a hidden type is the same as for an unknown one; `RP-ST-12` an API error carries a hint and a link, a hidden type is never linked, a success body is byte-identical with the plug; `RP-ST-13` help is private and no-store; `RP-ST-14` help carries no PII value or vault token on either plane. Each has a sabotage. Also red-pathed, each with a sabotage: a filter or a row-dependent action is listed as conditional and a refused or raising one is not; a related route to an unreadable destination is not listed; a non-public attribute is not shown; a key can be minted with exactly the shown `scope`; help answers only for the key's actor; an error hint evaluates one resource, keeps a `meta` that is not an object and logs nothing per request for a key with no scopes; the HTML page's content security policy; `Vary`.
+
+## 8 · Amendment 2026-12-22 — MCP reads the same scopes
+
+The decision text above and §6 and §7 are left as written; this replaces what §6 "Out of scope" and §7 "Not covered" say about MCP.
+
+- **MCP enforces a key's scopes.** The MCP server authenticates a key with the host's API key plug, so its actor carries the `api_key` map, and each tool runs the read action of a JSON:API route through Ash with that actor. `Samen.Policy.ApiKeyScopeRefused` therefore answers for a tool call as it does for the request, and a key with no scopes lists no tool and may call none.
+- **The tool list is `/api/help`.** A tool is listed when help lists its route for the key. `samen://help` and `samen://help/<type>` are the same description, with vault-routed fields described as `masked`, because MCP masks them on every plane (ADR-043 §9.1).
+- **One key check per host.** `/api/v1`, `/api/help` and `/mcp` run the same key plug. `demo/test/api_key_scope_paths_guard_test.exs` walks the source for key checks and fails when one builds an actor without the key map.
+
+Red paths: the parity test of each host (`mcp_tools_test.exs` in the demo, `mcp_parity_test.exs` in driftwood and pawchart) compares the tool list, help, the API's answer and the tool's answer for each role, plane, scope set and route.

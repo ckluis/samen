@@ -1,0 +1,19 @@
+# SABOTAGE: tools/list answers no tools when the list could not be made
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a tool list that cannot be made is an error with a hint
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 67a1f10e..ddd89285 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -138,7 +138,7 @@ defmodule Samen.AI.Mcp do
+         {:ok, %{"tools" => tools}}
+ 
+       {:error, _reason} ->
+-        unavailable(opts)
++        {:ok, %{"tools" => []}}
+     end
+   rescue
+     e -> failed(e, opts)

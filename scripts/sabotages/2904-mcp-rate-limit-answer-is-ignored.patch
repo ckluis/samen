@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP endpoint counts a call over the key's limit and serves it
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: the 61st call in a minute is 429 with Retry-After
+diff --git a/samen_core/lib/samen/ai/mcp/endpoint.ex b/samen_core/lib/samen/ai/mcp/endpoint.ex
+index cd5c7844..a125a3d4 100644
+--- a/samen_core/lib/samen/ai/mcp/endpoint.ex
++++ b/samen_core/lib/samen/ai/mcp/endpoint.ex
+@@ -52,7 +52,7 @@ defmodule Samen.AI.Mcp.Endpoint do
+     with :ok <- post(conn),
+          :ok <- origin(conn),
+          {:ok, conn, actor} <- authenticate(conn, opts.key_auth),
+-         :ok <- rate(conn, actor),
++         _ <- rate(conn, actor),
+          {:ok, request, conn} <- request(conn) do
+       rpc_opts = [router: opts.router, prefix: opts.prefix, help: opts.help]
+ 

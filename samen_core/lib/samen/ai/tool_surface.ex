@@ -2,16 +2,14 @@ defmodule Samen.AI.ToolSurface do
   @moduledoc """
   **The one surface-scoped tool registry** (T183; ADR-043 §7/§9 + ADR-047 §5.1a, PROPOSED).
 
-  Before this module samen had **two hand-rolled tool registries with no shared abstraction**:
-  `Samen.Automation.Action.registry/0` (the agent loop's allowlist, ADR-039 §5.2 + ADR-047 §5.1)
-  and `Samen.AI.Mcp`'s hardcoded four-name set (`mcp.ex`, ADR-043 §9). Neither could represent a
-  **surface** at all, so "this tool belongs to the MCP window, not to the tenant agent loop" was
-  not a thing either could say — and a tool from the other registry was merely *absent*
-  (`{:error, {:unknown_tool, name}}`), never *refused*.
+  Samen has two sources of tools: `Samen.Automation.Action.registry/0` (the agent loop's allowlist, ADR-039 §5.2 +
+  ADR-047 §5.1) and the MCP tools generated from the host's JSON:API (`Samen.AI.Mcp.Tools`, ADR-043 §9). This module
+  says which **surface** each one belongs to, so a tool of the other source is *refused* by name, never merely *absent*
+  (`{:error, {:unknown_tool, name}}`).
 
   ## The four surfaces are a CLOSED set (`surfaces/0`)
 
-    * `:mcp` — the D4 MCP server's external read/propose window (ADR-043 §9).
+    * `:mcp` — the MCP server's external, read-only window (ADR-043 §9).
     * `:operator` — the operator plane. **Owns no tools, by construction.** ADR-047 §7.3 is
       categorical for this plane, and the honest structural expression of "the operator plane
       runs nothing on a tenant's behalf" is an EMPTY registry, not a filtered one.
@@ -38,9 +36,8 @@ defmodule Samen.AI.ToolSurface do
 
   A third list would just be the bug this module removes, one registry later. Instead:
 
-    * the `:mcp` registry is read from `Samen.AI.Mcp.tool_names/0` — the MCP module keeps owning
-      its own protocol-native tools (JSON-Schema in, JSON-RPC out), it just no longer decides
-      *cross-surface* questions;
+    * the `:mcp` registry is read from `Samen.AI.Mcp.tool_names/0`: the tools generated from the JSON:API routes of the
+      host's domains (`Samen.HostDomains`);
     * the `:tenant` / `:ci_eval` / `:operator` registries are derived from each registered
       action's own optional `c:Samen.Automation.Action.tool_surfaces/0` — the same explicit,
       reviewed, per-module opt-in shape as `tool_schema/0` and `effect/0`.
@@ -123,7 +120,7 @@ defmodule Samen.AI.ToolSurface do
 
   @doc """
   The registry a surface OWNS: `%{tool_name => owner}`, where `owner` is `:mcp` for a
-  protocol-native MCP tool or the action module for a governed Automation tool. An unknown
+  generated MCP tool or the action module for a governed Automation tool. An unknown
   surface owns nothing (`%{}`).
   """
   @spec registry(term()) :: %{optional(String.t()) => owner()}

@@ -5,12 +5,12 @@
 # TEST_FILES: test/api_external_surface_test.exs
 # MUST_FAIL: RED: an operator key gets no plaintext and no token; TWIN: the scan catches a leak
 diff --git a/pawchart/lib/pawchart_web/api/key_auth_plug.ex b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
-index 43227ec9..92527f4d 100644
+index f02305f..5882f48 100644
 --- a/pawchart/lib/pawchart_web/api/key_auth_plug.ex
 +++ b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
-@@ -130,7 +130,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
+@@ -125,7 +125,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
  
-       key = %{org_id: org_id, plane: key_row.plane, scopes: key_row.scopes || %{}, minter_role: role}
+       key = %{id: to_string(key_row.id), org_id: org_id, plane: key_row.plane, scopes: key_row.scopes || %{}, minter_role: role}
  
 -      {:ok, %{id: to_string(mbr.user_id), org_id: org_id, role: role, plane: key_row.plane, api_key: key}}
 +      {:ok, %{id: to_string(mbr.user_id), org_id: org_id, role: role, plane: :tenant, api_key: key}}

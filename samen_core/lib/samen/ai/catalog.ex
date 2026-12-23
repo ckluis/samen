@@ -192,7 +192,7 @@ defmodule Samen.AI.Catalog do
 
   Override with `:domains` (a list of domain modules) or `:resources` (resource
   modules directly) in `opts`. `exclude_internal: true` leaves out the resources declared
-  `internal: true` (the MCP `browse` tool passes it).
+  `internal: true`, for a catalogue whose reader is not an administrator.
 
   T66-F4 fix-round (delta-verifier finding): degrades to `%{"tables" => []}`
   rather than raising if RESOLVING the resource list itself fails (a malformed
@@ -211,7 +211,7 @@ defmodule Samen.AI.Catalog do
   @doc """
   `schema/1` that does NOT turn a failure into an empty catalogue: `{:ok, schema}`, or `{:error, :unavailable}` when the
   resource list itself could not be resolved (reported as `ai_catalog_schema`). For a caller that can answer the failure
-  honestly (the MCP `browse` tool), an empty `%{"tables" => []}` would tell the model the host has no tables.
+  honestly, an empty `%{"tables" => []}` would tell the model the host has no tables.
   """
   @spec schema_result(keyword()) :: {:ok, map()} | {:error, :unavailable}
   def schema_result(opts \\ []) do
@@ -229,7 +229,7 @@ defmodule Samen.AI.Catalog do
         _ -> opts |> domains() |> Samen.Catalog.resource_modules()
       end
 
-    # `exclude_internal: true` (the MCP `browse` tool): leave out the resources declared `internal: true`.
+    # `exclude_internal: true`: leave out the resources declared `internal: true`.
     if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
   end
 

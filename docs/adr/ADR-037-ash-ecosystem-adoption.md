@@ -368,6 +368,8 @@ embedding, HNSW via `custom_statements`) for T67 — consistent with ash_oban AD
 re-evaluate ash_ai post-1.0 as a candidate host for the tool-exposure layer once samen's chokepoint
 exists.
 - Affected tasks: T63–T72 proceed per plan; no reshape.
+- Amendment 2026-12-22 to (a): the MCP server's tools are generated from the host's JSON:API routes and its key plug is the
+  API's own (ADR-043 §9.1). `AshAi.Mcp` stays the protocol reference; the verdict is unchanged.
 - Required handoff revisions: none — T63 is the consuming ADR and cites this section.
 - **INV-1:** preserved — the masking chokepoint + `ai_prompt_masking` verifier are samen-built
   (T64/T65), not delegated to a package without chokepoint semantics.

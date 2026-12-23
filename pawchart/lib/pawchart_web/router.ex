@@ -421,18 +421,6 @@ defmodule PawChartWeb.Router do
     key_auth: PawChartWeb.Api.KeyAuthPlug
   )
 
-  # T142 (folded into T157, per operator ruling) — the AI-plane MCP server endpoint (ADR-043 §9),
-  # mounted in ONE line with a REAL constant-time `:actor_resolver`. `PawChartWeb.Api.McpKeyResolver`
-  # digests the bearer token (SHA-256) and confirms it against the stored per-operator token digest
-  # with `Plug.Crypto.secure_compare/2`, returning a `%Samen.Scope{}` scoped to the token owner's org
-  # (org-A token cannot reach org-B data). Bare `forward` (no browser session/CSRF) — auth is the
-  # bearer token alone; unauth / forged / revoked ⇒ 401 (proven by the e2e auth test).
-  scope "/" do
-    pipe_through(:api)
-
-    samen_mcp_route(
-      actor_resolver: {PawChartWeb.Api.McpKeyResolver, :resolve_scope, []},
-      tool_opts: [domains: [PawChart.Crm], repo: PawChart.Repo]
-    )
-  end
+  # The MCP server: the API's read routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+  samen_mcp_route(router: PawChartWeb.Api.Router, key_auth: PawChartWeb.Api.KeyAuthPlug)
 end

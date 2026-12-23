@@ -5,13 +5,13 @@
 # TEST_FILES: test/api_key_lookup_guard_test.exs
 # MUST_FAIL: no host lib or template hand-rolls an ApiKey token_digest lookup
 diff --git a/pawchart/lib/pawchart_web/api/key_auth_plug.ex b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
-index 43227ec9..503cd2bd 100644
+index f02305f3..878946c8 100644
 --- a/pawchart/lib/pawchart_web/api/key_auth_plug.ex
 +++ b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
-@@ -89,7 +89,9 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
-   """
-   @spec find_key(String.t(), atom()) :: {:ok, Ash.Resource.record()} | :error | {:error, :unavailable}
-   def find_key(digest, failure) do
+@@ -84,7 +84,9 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
+   end
+ 
+   defp find_key(digest) do
 -    Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, digest)
 +    PawChart.Operator.ApiKey
 +    |> Ash.Query.filter(token_digest == ^digest)

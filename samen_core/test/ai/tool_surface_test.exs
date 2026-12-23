@@ -1,3 +1,53 @@
+defmodule T183Probes.Note do
+  @moduledoc false
+  use Ash.Resource,
+    domain: T183Probes.Notes,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshJsonApi.Resource]
+
+  json_api do
+    type("surface_note")
+    show_fields([:id, :text])
+    derive_filter?(false)
+
+    routes do
+      base("/surface_notes")
+      get(:read)
+      index(:read)
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:text, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read])
+  end
+
+  policies do
+    policy always() do
+      authorize_if(always())
+    end
+  end
+end
+
+defmodule T183Probes.Notes do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+  resources do
+    resource(T183Probes.Note)
+  end
+end
+
+defmodule T183Probes.NotesRouter do
+  @moduledoc false
+  def domains, do: [T183Probes.Notes]
+end
+
 defmodule T183Probes do
   @moduledoc """
   Probe action modules for the fail-closed `tool_surfaces/0` reads. Each is a real
@@ -95,12 +145,17 @@ defmodule Samen.AI.ToolSurfaceTest do
   alias Samen.AI.ToolSurface
   alias Samen.Automation.Action
 
-  @mcp_tools ~w(action_proposals browse drafts search)
+  # The tools generated from the fixture domain below, registered as this host's only domain.
+  @mcp_tools ~w(surface_note_get surface_note_index)
   @tenant_tools ~w(assign_record_owner fetch_record search_records)
   @eval_tools ~w(fetch_record search_records)
 
   setup do
+    domains = Application.get_env(:samen_core, :host_domains)
+    Application.put_env(:samen_core, :host_domains, [T183Probes.Notes])
+
     on_exit(fn ->
+      Application.put_env(:samen_core, :host_domains, domains)
       Application.delete_env(:samen_core, ToolSurface)
       Application.delete_env(:samen_core, Action)
       Tools.refresh()
@@ -140,17 +195,16 @@ defmodule Samen.AI.ToolSurfaceTest do
         assert ToolSurface.resolve(:mcp, kind) == {:error, {:tool_off_surface, kind, :mcp}}
       end
 
-      # POSITIVE CONTROL 1 — the refusal DISCRIMINATES: a name registered on no surface at all
-      # is still the honest {:unknown_tool, …}, unchanged from before T183.
-      assert Mcp.call_tool(nil, "drop_all_tables", %{}, []) ==
-               {:error, {:unknown_tool, "drop_all_tables"}}
+      # POSITIVE CONTROL 1 — the refusal DISCRIMINATES: a name registered on no surface at all is unknown to the
+      # registry, and the call answers the one refusal a caller gets for a name it may not call.
+      opts = [router: T183Probes.NotesRouter]
+      assert ToolSurface.resolve(:mcp, "drop_all_tables") == {:error, {:unknown_tool, "drop_all_tables"}}
+      assert {:error, %{"code" => "forbidden"}} = Mcp.call_tool(nil, "drop_all_tables", %{}, opts)
 
-      # POSITIVE CONTROL 2 — the gate is not blanket-refusing: an MCP-owned tool passes the
-      # surface gate and reaches its OWN fail-honest error (`:no_org` from the nil scope),
-      # which is only reachable from inside the tool body.
-      assert Mcp.call_tool(nil, "search", %{}, []) == {:error, :no_org}
-      assert ToolSurface.resolve(:mcp, "browse") == {:ok, :mcp}
-      assert length(Mcp.tools()) == 4
+      # POSITIVE CONTROL 2 — the gate is not blanket-refusing: a generated tool passes the surface gate and answers.
+      assert {:ok, %{"data" => []}} = Mcp.call_tool(nil, "surface_note_index", %{}, opts)
+      assert ToolSurface.resolve(:mcp, "surface_note_index") == {:ok, :mcp}
+      assert Mcp.tool_names() == @mcp_tools
     end
 
     test "RED (tenant plane): an agent declaring an MCP tool is refused `:tool_off_surface`, not `:invalid_tools`" do
@@ -195,7 +249,7 @@ defmodule Samen.AI.ToolSurfaceTest do
     test "RED (operator plane): every shipped tool, from either registry, is refused by name there" do
       names = @mcp_tools ++ @tenant_tools
       # Non-vacuity: this loop must actually check something.
-      assert length(names) == 7
+      assert length(names) == 5
 
       for name <- names do
         assert ToolSurface.resolve(:operator, name) ==
@@ -216,7 +270,7 @@ defmodule Samen.AI.ToolSurfaceTest do
       assert {:ok, resolved} = Tools.resolve_definition(%{tools: ["fetch_record"]}, :tenant)
 
       # The model emits an MCP tool name mid-run. Named refusal, not "no such tool".
-      assert Tools.resolve_call(resolved, "browse") == {:error, :tool_off_surface}
+      assert Tools.resolve_call(resolved, "surface_note_index") == {:error, :tool_off_surface}
 
       # POSITIVE CONTROL 1 — arm 3 is UNCHANGED (sabotage 249's property): a registered,
       # opted-in, ON-SURFACE tool the agent did not declare is still plain :tool_refused.

@@ -6,11 +6,11 @@
 # TEST_FILES: test/api_key_scope_paths_guard_test.exs
 # MUST_FAIL: the key-check matcher sees a call under any alias or import
 diff --git a/demo/test/api_key_scope_paths_guard_test.exs b/demo/test/api_key_scope_paths_guard_test.exs
-index 30a0dc23..82f944eb 100644
+index 6eeed11..20ac3a2 100644
 --- a/demo/test/api_key_scope_paths_guard_test.exs
 +++ b/demo/test/api_key_scope_paths_guard_test.exs
-@@ -17,7 +17,7 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
-   @outside %{"pawchart/lib/pawchart_web/api/mcp_key_resolver.ex" => "MCP"}
+@@ -18,7 +18,7 @@ defmodule Demo.ApiKeyScopePathsGuardTest do
+   @outside %{}
  
    # a CALL of `active_query(`, whatever the alias or import: its own definition and `@spec` are not a call
 -  @call ~r/^(?!\s*(?:def|defp|@spec)\s).*\bactive_query\(/m

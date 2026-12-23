@@ -741,11 +741,11 @@ defmodule Samen.Scopes.Identity.Blueprint do
           )
 
           # Declared scopes as a bounded map: %{scope => [:read,:write]} (`all`, a family, or
-          # `family.type`). Over the JSON:API its authority is the lower of these scopes and the minter's role.
+          # `family.type`). Over the JSON:API and MCP its authority is the lower of these scopes and the minter's role.
           attribute(:scopes, :map,
             public?: true,
             default: %{},
-            description: "Scopes: all, a family (crm) or family.type (crm.contact), each read, write or both. A request over the JSON:API needs a scope that covers the action and a role that allows it; no scopes authorizes nothing. MCP does not read them. No action changes it; create refuses an empty or malformed set."
+            description: "Scopes: all, a family (crm) or family.type (crm.contact), each read, write or both. A request over the JSON:API and MCP needs a scope that covers the action and a role that allows it; no scopes authorizes nothing. No action changes it; create refuses an empty or malformed set."
           )
 
           # The role of the minting membership — the actor ceiling this key inherits.

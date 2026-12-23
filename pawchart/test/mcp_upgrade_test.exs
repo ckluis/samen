@@ -1,7 +1,8 @@
 defmodule PawChart.McpUpgradeTest do
   @moduledoc """
-  What a client of the clinic's MCP endpoint gets for a key, tool by tool: the same rows, the same published fields and
-  the same masks through `browse(resource: ...)` and through the tool generated from the API route.
+  What replaces each earlier MCP call, over the clinic's own `/mcp`: `<type>_index` serves the rows and the published
+  fields `browse(resource: ...)` served, `samen://help` describes what the key may do, and an earlier tool name is refused
+  with the pointer to `tools/list`. The rows here are the ones this test recorded from `browse` before it was removed.
   """
   use PawChart.ApiCase, async: false
 
@@ -16,37 +17,44 @@ defmodule PawChart.McpUpgradeTest do
     %{raw: raw, companies: companies, person: person}
   end
 
-  defp browse(resource, raw) do
-    result = mcp_result("tools/call", %{"name" => "browse", "arguments" => %{"resource" => resource}}, raw)
+  defp rows(tool, raw) do
+    result = mcp_result("tools/call", %{"name" => tool, "arguments" => %{}}, raw)
     assert result["isError"] == false
-    result["structuredContent"]["records"]
+    result["structuredContent"]["data"]
   end
 
-  defp generated(tool, raw) do
-    assert {:ok, %{"data" => rows}} = Samen.AI.Mcp.Call.run(key_actor(raw), PawChartWeb.Api.Router, tool, %{})
-    rows
+  test "company_index returns the ids and the published values browse(resource: vca_company) returned", ctx do
+    expected =
+      for company <- ctx.companies do
+        %{"id" => company.id, "name" => company.name, "industry" => "veterinary", "domain" => nil, "size" => nil, "website" => nil}
+      end
+
+    assert Enum.sort_by(rows("company_index", ctx.raw), & &1["id"]) == Enum.sort_by(expected, & &1["id"])
   end
 
-  defp by_id(rows), do: Map.new(rows, &{&1["id"], &1})
-
-  test "browse(resource: vca_company) and company_index return the same ids and the same published values", ctx do
-    old = by_id(browse("vca_company", ctx.raw))
-    new = by_id(generated("company_index", ctx.raw))
-
-    assert Enum.sort(Map.keys(new)) == Enum.sort(Enum.map(ctx.companies, & &1.id))
-    assert Map.keys(old) == Map.keys(new)
-    for {id, row} <- new, do: assert(Map.take(old[id], Map.keys(row)) == row)
-    assert Enum.all?(Map.values(new), &(&1["industry"] == "veterinary"))
+  test "a person's vault-routed fields are still the mask", ctx do
+    assert [row] = rows("person_index", ctx.raw)
+    assert row["id"] == ctx.person.id
+    assert row["display_name"] == "Front desk"
+    assert Map.take(row, ~w(full_name emails phones)) == %{"full_name" => @mask, "emails" => @mask, "phones" => @mask}
   end
 
-  test "a person's vault-routed fields are the mask in both", ctx do
-    masked = %{"full_name" => @mask, "emails" => @mask, "phones" => @mask}
-
-    for rows <- [browse("vcb_person", ctx.raw), generated("person_index", ctx.raw)] do
-      assert [row] = rows
-      assert row["id"] == ctx.person.id
-      assert row["display_name"] == "Front desk"
-      assert Map.take(row, Map.keys(masked)) == masked
+  test "RED: an old tool name is refused with the tools/list hint; CONTROL: a generated name answers", ctx do
+    for name <- ~w(browse search drafts action_proposals) do
+      result = mcp_result("tools/call", %{"name" => name, "arguments" => %{"resource" => "vca_company"}}, ctx.raw)
+      assert result["isError"] == true
+      assert result["structuredContent"]["error"]["code"] == "forbidden"
+      assert [%{"text" => text}] = result["content"]
+      assert text =~ "tools/list"
     end
+
+    assert length(rows("company_index", ctx.raw)) == 2
+  end
+
+  test "browse's catalogue is samen://help for the same key: the same types /api/help lists", ctx do
+    assert %{"contents" => [%{"text" => text}]} = mcp_result("resources/read", %{"uri" => "samen://help"}, ctx.raw)
+    types = Enum.map(Jason.decode!(text)["resources"], & &1["type"])
+    assert types == ~w(attachment company opportunity person pipeline)
+    assert types == Enum.map(json(http_get("/api/help", ctx.raw))["resources"], & &1["type"])
   end
 end

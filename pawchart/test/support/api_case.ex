@@ -1,7 +1,7 @@
 defmodule PawChart.ApiCase do
   @moduledoc """
   Helpers for the clinic's public API tests: seed CRM rows and API keys of both classes, and drive the real host router
-  (`/api/v1`, `/api/help`) with a bearer key.
+  (`/api/v1`, `/api/help`, `/mcp`) with a bearer key.
   """
   use ExUnit.CaseTemplate
 
@@ -15,6 +15,7 @@ defmodule PawChart.ApiCase do
 
   setup do
     Samen.TestSandbox.shared!(PawChart.Repo)
+    Samen.AI.Mcp.RateLimit.reset()
     :ok
   end
 

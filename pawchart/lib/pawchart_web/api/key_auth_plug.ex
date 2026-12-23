@@ -1,7 +1,7 @@
 defmodule PawChartWeb.Api.KeyAuthPlug do
   @moduledoc """
   Resolve the inbound `Authorization: Bearer <api_key>` into an actor and set it on the conn, for the clinic's public
-  JSON:API and `/api/help` (doc §external-surface "two key classes").
+  JSON:API, `/api/help` and `/mcp` (doc §external-surface "two key classes").
 
   ## The two key classes
 
@@ -71,7 +71,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
   defp lookup_key(raw) do
     digest = digest(raw)
 
-    case find_key(digest, :pawchart_api_key_lookup) do
+    case find_key(digest) do
       {:ok, key_row} ->
         if Plug.Crypto.secure_compare(digest, to_string(key_row.token_digest)), do: {:ok, key_row}, else: :error
 
@@ -83,12 +83,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
     end
   end
 
-  @doc """
-  The live key row stored under `digest`: `{:ok, row}`, `:error` when no live key has it, or `{:error, :unavailable}`
-  when the read FAILED (reported once, under the name `failure`).
-  """
-  @spec find_key(String.t(), atom()) :: {:ok, Ash.Resource.record()} | :error | {:error, :unavailable}
-  def find_key(digest, failure) do
+  defp find_key(digest) do
     Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, digest)
     |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :token_digest, :expires_at])
     # authz-scope: API-key AUTH-STEP lookup keyed on the unique token digest — no actor/org exists until this row
@@ -103,7 +98,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
 
       # A lookup that FAILED is an outage, not "an invalid key": reported once by name, answered 503.
       {:error, error} ->
-        Samen.Web.Reads.Guard.report(failure, nil, error)
+        Samen.Web.Reads.Guard.report(:pawchart_api_key_lookup, nil, error)
         {:error, :unavailable}
     end
   end
@@ -128,7 +123,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
          {:ok, role} <- Samen.Scope.ApiKey.effective_role(key_row, mbr) do
       org_id = to_string(key_row.org_id)
 
-      key = %{org_id: org_id, plane: key_row.plane, scopes: key_row.scopes || %{}, minter_role: role}
+      key = %{id: to_string(key_row.id), org_id: org_id, plane: key_row.plane, scopes: key_row.scopes || %{}, minter_role: role}
 
       {:ok, %{id: to_string(mbr.user_id), org_id: org_id, role: role, plane: key_row.plane, api_key: key}}
     end

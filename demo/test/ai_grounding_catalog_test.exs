@@ -159,9 +159,9 @@ defmodule Demo.AiGroundingCatalogTest do
     # on the exposed resources; `api_key_scope_paths_guard_test.exs` proves every key-authenticated path either enforces them or is named
     # in this wording as outside them
     scopes = key["scopes"]["description"]
-    assert scopes =~ "A request over the JSON:API needs a scope that covers the action and a role that allows it"
+    assert scopes =~ "A request over the JSON:API and MCP needs a scope that covers the action and a role that allows it"
     assert scopes =~ "no scopes authorizes nothing"
-    assert scopes =~ "MCP does not read them"
+    assert_witness!("demo/test/mcp_endpoint_test.exs", "RED: a key scoped identity:read is not listed contact_index over /mcp and calling it is refused; CONTROL: crm:read lists and reads it")
     assert scopes =~ "create refuses an empty or malformed set"
     refute scopes =~ "A key's authority at use is its effective role"
 
@@ -209,7 +209,7 @@ defmodule Demo.AiGroundingCatalogTest do
     assert user["full_name"]["description"] =~ "an operator only under a reveal grant (else omitted; masked while impersonating)"
     assert user["full_name"]["description"] =~ "AI egress masks it; only a completion call can carry it in clear"
     # the egress sentence's behaviour: a live grant reveals on :complete only (:mcp masks it, :embed refuses a vault field)
-    assert_witness!("samen_core/test/ai/mcp_test.exs", "(b) the SAME live grant reveals on :complete but MASKS on :mcp; browse masks despite grant opts")
+    assert_witness!("samen_core/test/ai/mcp_test.exs", "(b) the SAME live grant reveals on :complete but MASKS on :mcp")
     assert_witness!("samen_core/test/ai_eval/ai_plane_redteam_test.exs", "embed_field on a 🔒 field is refused and the vector store carries no canary; a non-PII body embeds")
     # (the behaviours behind the Org, ApiKey, Invitation, Membership and User sentences run in
     # `Demo.IdentityCatalogBehaviourTest`; the witnesses above pin the samen_web suites that prove the rest)

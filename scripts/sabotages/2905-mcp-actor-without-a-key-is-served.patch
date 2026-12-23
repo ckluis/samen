@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP endpoint serves an actor that carries no API key
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: an actor that carries no key is 401
+diff --git a/samen_core/lib/samen/ai/mcp/endpoint.ex b/samen_core/lib/samen/ai/mcp/endpoint.ex
+index cd5c7844..8f6464a7 100644
+--- a/samen_core/lib/samen/ai/mcp/endpoint.ex
++++ b/samen_core/lib/samen/ai/mcp/endpoint.ex
+@@ -83,7 +83,7 @@ defmodule Samen.AI.Mcp.Endpoint do
+       {:halted, conn}
+     else
+       case Ash.PlugHelpers.get_actor(conn) do
+-        %{api_key: %{}} = actor -> {:ok, conn, actor}
++        %{} = actor -> {:ok, conn, actor}
+         _ -> :unauthorized
+       end
+     end
