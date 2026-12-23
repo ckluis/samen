@@ -1046,8 +1046,12 @@ watch-list, whose red also stops merges. An edit of a shared test helper selects
 to handle a protected field, and the word filter keeps a sabotage about organisation scope in an ordinary screen before the merge.
 Both only ever move a check to the safe side.
 
-**Consequences.** Of the 2,575 patches at the time of this amendment most guard security code, so the saving is small for a change to
-the kernel and large only for a change to product screens and engines. An after-merge run costs its selection twice for security
-code (once before, once after); that is the price of a base that does not depend on what a pull request ran.
+**Consequences.** Most of the corpus guards security code: of the 2,575 patches at the time of this amendment 119 are ordinary, and of
+the 45 watch-list targets none is. Measured on the six pull requests merged before it (#255 to #260): they selected 519 sabotages by
+target file. Under this rule 587 run before the merge (514 of those, 73 more by the owning-test rule and the change's own patches) and
+7 after it. By the committed rates that is about 317 minutes of runner time before the merge instead of 281. So this rule by itself
+does not make the pull requests of that period faster; it does so for a change to the product screens and engines the list names. An
+after-merge run also replays the security code a pull request already ran, which is the price of a base that does not depend on what
+a pull request ran.
 
 Sabotages 3620-3649 flip the six cases.
