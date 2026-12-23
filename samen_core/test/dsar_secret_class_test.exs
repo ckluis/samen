@@ -67,4 +67,20 @@ defmodule Samen.DsarSecretClassTest do
     assert Samen.Vault.Class.secret?(:pii_secret)
     refute Samen.Vault.Class.secret?(:pii_name)
   end
+
+  test "the sensitive field the generators scaffold is personal data: its vault is not of the secret class, so an export returns it" do
+    priv = :code.priv_dir(:samen_core)
+
+    sources = %{
+      "vertical_ex.eex" => File.read!(Path.join(priv, "templates/vertical_ex.eex")),
+      "vertical_ex_api.eex" => File.read!(Path.join(priv, "templates/vertical_ex_api.eex")),
+      "gen.resource" => Samen.Gen.PostTemplates.resource_module()
+    }
+
+    for {name, source} <- sources do
+      vaults = ~r/vault(?:\(|: ):(\w+)/ |> Regex.scan(source, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
+      assert vaults == ["pii_sensitive"], "#{name} routes its field to #{inspect(vaults)}"
+      refute Samen.Vault.Class.secret?(hd(vaults))
+    end
+  end
 end
