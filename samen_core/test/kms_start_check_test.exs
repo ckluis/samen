@@ -6,6 +6,7 @@ defmodule Samen.KmsStartCheckTest do
   A key store without a check of its own, such as the file store, starts as before.
   """
   # MUTATION_OWNS: samen_core/lib/samen/kms/store_health.ex
+  # MUTATION_OWNS: samen_core/lib/samen/kms/database_backed.ex
   # MUTATION_OWNS: samen_core/lib/samen/kms/store_words.ex
   use ExUnit.Case, async: false
 

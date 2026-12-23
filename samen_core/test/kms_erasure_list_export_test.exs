@@ -3,7 +3,6 @@ defmodule Samen.KmsErasureListExportTest do
   The scheduled copy of the erasure list to a place outside the database: off until it is configured, and never reported as done
   when nothing was stored.
   """
-  # MUTATION_OWNS: samen_core/lib/samen/kms/erasure_list/export_worker.ex
   use ExUnit.Case, async: false
 
   @moduletag :capture_log
