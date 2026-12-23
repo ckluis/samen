@@ -54,7 +54,9 @@ defmodule Samen.Gen.App do
       `secret` and `org_id` are deliberately NOT allowlisted) bound to a BOUNDED
       `:api_read` (keyset, default_limit 50 / max_page_size 200),
     * `test/support/api_case.ex` + `test/record_api_test.exs` — the gen'd bounded/clamp/
-      allowlist red-path suite, and
+      allowlist red-path suite,
+    * the MCP server at `/mcp` (`samen_mcp_route/1`: the API's read routes as tools, for the same
+      key), with `test/mcp_parity_test.exs` and `test/api_key_scope_guard_test.exs`, and
     * a committed `api_contract.v1.json` snapshot + the `api_contract` ci.sh step
       (dumped by `compile_and_dump!/1` post-compile).
 

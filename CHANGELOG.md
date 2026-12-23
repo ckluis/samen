@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a generated app serves its API over MCP
+
+`mix samen.gen.app` (with the API, the default) mounts `POST /mcp` beside `/api/v1` and `/api/help`: the app's read routes are MCP tools (`record_index`, `record_get`) for the same API keys. A resource you route later is a tool without another change.
+
+- The generated key plug puts the key's id on the key map, so the rate limit and telemetry count a key by its id.
+- The app gets two more tests. `test/mcp_parity_test.exs` checks that a tool is listed exactly when help lists its route and the API serves it. `test/api_key_scope_guard_test.exs` checks that every exposed resource has the key-scope policy first and that no two domains share a scope family.
+- Its `ci.sh` also runs `mix samen.verify.tool_actor_identity` and `mix samen.verify.tool_surface`.
+
+An app generated earlier changes nothing unless it wants the mount: step D24 of `docs/upgrade/from-v0.1.0.md` says how to add it.
+
 ### Added: a members page, and a page to change one's own password
 
 `samen_settings_routes` mounts both; the settings sidebar links to the first and the Security page to the second.

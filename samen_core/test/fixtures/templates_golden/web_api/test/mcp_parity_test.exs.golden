@@ -1,0 +1,87 @@
+defmodule Acme.McpParityTest do
+  @moduledoc """
+  This app's API over MCP (`POST /mcp`, `Samen.AI.Mcp`): a generated tool is listed iff `/api/help` lists its route iff a
+  real JSON:API request is not refused iff the tool call is not refused (`Samen.AI.Mcp.Parity`), over role x plane x scope
+  set x read route; and over the app's own `/mcp`, what a key gets. A read route you add is covered without a change here.
+  """
+  use Acme.ApiCase, async: false
+
+  alias Samen.AI.Mcp.{Call, Parity, Tools}
+
+  @router AcmeWeb.Api.Router
+  @refusals ["forbidden", "key_has_no_scopes"]
+  @scope_sets [%{"all" => ["read"]}, %{"vertical" => ["read"]}, %{"vertical.record" => ["read"]}, %{"billing" => ["read"]}, %{}]
+
+  setup do
+    Samen.AI.Mcp.RateLimit.reset()
+  end
+
+  defp host(conn), do: AcmeWeb.Router.call(conn, AcmeWeb.Router.init([]))
+  defp auth(conn, raw), do: put_req_header(conn, "authorization", "Bearer " <> raw)
+  defp actor(raw), do: conn(:get, "/") |> auth(raw) |> AcmeWeb.Api.KeyAuthPlug.call([]) |> Ash.PlugHelpers.get_actor()
+
+  defp post_mcp(method, params) do
+    conn(:post, "/mcp", Jason.encode!(%{"jsonrpc" => "2.0", "id" => 1, "method" => method, "params" => params}))
+    |> put_req_header("content-type", "application/json")
+  end
+
+  defp args(%{route: %{type: :index}}), do: %{}
+  defp args(_by_id), do: %{"id" => Ecto.UUID.generate()}
+
+  defp answer({:error, %{"code" => code}}) when code in @refusals, do: :refused
+  defp answer(_), do: :allowed
+
+  defp driver(raw, actor) do
+    fn
+      :request, spec ->
+        if api_get(String.replace(spec.route.route, ":id", Ecto.UUID.generate()), raw).status == 403, do: :refused, else: :allowed
+
+      :call, spec ->
+        answer(Call.run(actor, @router, spec.name, args(spec)))
+
+      :ash, spec ->
+        answer(Call.run_ash_alone_for_test(actor, @router, spec.name, args(spec)))
+    end
+  end
+
+  test "a tool is listed iff help lists the route iff a request is not refused iff the call is not refused; every read route is a tool" do
+    org = mk_org()
+    assert Tools.omitted(@router) == {:ok, []}
+    assert {:ok, [_ | _] = vocabulary} = Tools.vocabulary(@router)
+
+    rows =
+      for role <- [:owner, :viewer], plane <- [:tenant, :operator], scopes <- @scope_sets do
+        {raw, _} = mk_api_key(org, minter_role: role, plane: plane, scopes: scopes)
+        report = Parity.report(@router, actor(raw), driver(raw, actor(raw)))
+        assert Parity.mismatches(report) == [], "role=#{role} plane=#{plane} scopes=#{inspect(scopes)}: #{inspect(Parity.mismatches(report))}"
+        report
+      end
+      |> List.flatten()
+
+    assert length(rows) == 2 * 2 * 5 * length(vocabulary)
+    assert Enum.any?(rows, & &1.listed?) and Enum.any?(rows, &(not &1.listed?))
+  end
+
+  test "CONTROL: a driver that always allows is caught as a mismatch" do
+    {raw, _} = mk_api_key(mk_org(), scopes: %{"billing" => ["read"]})
+    assert Parity.mismatches(Parity.report(@router, actor(raw), fn _kind, _spec -> :allowed end)) != []
+  end
+
+  test "RED: /mcp without a key answers 401, and a key never gets another organization's row, a value off the allowlist or org_id; CONTROL: its own row is served" do
+    {org, other} = {mk_org(), mk_org()}
+    record = mk_record(org, %{name: "McpOwnRow", secret: "SECRET-MCP-CANARY"})
+    stranger = mk_record(other, %{name: "McpOtherRow"})
+    {raw, key} = mk_api_key(org)
+
+    assert host(post_mcp("tools/list", %{})).status == 401
+    # the key plug names the key, so the rate limit and telemetry count it by its id
+    assert actor(raw).api_key.id == to_string(key.id)
+
+    conn = post_mcp("tools/call", %{"name" => "record_index", "arguments" => %{}}) |> auth(raw) |> host()
+    assert conn.status == 200
+    assert [%{"name" => "McpOwnRow"} = row] = json(conn)["result"]["structuredContent"]["data"]
+    assert row["id"] == record.id
+    refute Map.has_key?(row, "secret") or Map.has_key?(row, "org_id")
+    for hidden <- ["SECRET-MCP-CANARY", org, stranger.id, "McpOtherRow"], do: refute(conn.resp_body =~ hidden)
+  end
+end

@@ -1,0 +1,18 @@
+# SABOTAGE: A generated app no longer gets its MCP parity test
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the generated MCP and key-scope tests ride with the API
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index 572a0929..7245a5e8 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -372,7 +372,6 @@ defmodule Samen.Gen.Templates do
+       {"test/record_api_test.exs", record_api_test()},
+       # The key-scope policy guard, and the parity of the generated MCP tools with help and the API; each has a control.
+       {"test/api_key_scope_guard_test.exs", api_key_scope_guard_test()},
+-      {"test/mcp_parity_test.exs", mcp_parity_test()},
+       # WS-D D4 seeds (`--seeds`, default ON): a Samen.Factory-backed seeds module +
+       # a `<app>.seed` mix task, vault-aware by construction — the seeded 🔒 secret
+       # routes through the vault chokepoint (raw domain row holds `vt_*`, plaintext
