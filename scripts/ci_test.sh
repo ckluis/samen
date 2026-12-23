@@ -1115,7 +1115,8 @@ DOC
   $C --check > "$T/c10a" 2>&1; eq "$?" 1 "C10: a stale CLAUDE.md fails --check"
   has "$T/c10a" 'count sabotages says 99, the sources say 3' "C10: ... naming the count, what it says and what the sources say"
   has "$T/c10a" 'count driver_sabotages says 1.2, the sources say 496.500' "C10: ... the driver range is derived from the guard-test patches only"
-  has "$T/c10a" 'count corpus_mutants says 7, the sources say 1,005' "C10: ... mutants are summed over the target rows, thousands separated"
+  has "$T/c10a" 'count corpus_mutants says 7, the sources say 1,000[+]' "C10: ... mutants are summed over the target rows (1,005, stated rounded down)"
+  has <($C --list --only corpus_mutants 2>&1) '^corpus_mutants +1,005$' "C10: ... and --list prints the exact sum"
   cp "$F/CLAUDE.md" "$T/c10.before"
   $C --check --only sabotages > "$T/c10b" 2>&1; eq "$?" 1 "C10: --only restricts the check to that count (still drifted)"
   hasnt "$T/c10b" 'corpus_mutants' "C10: ... and says nothing about the others"
@@ -1155,6 +1156,9 @@ STUB
   eq "$?" 0 "C10: a file named on several target rows is counted on a cold cache without the writers racing"
   hasnt "$T/c10dup.out" 'FileNotFoundError' "C10: ... no cache writer loses its temp file"
   eq "$(ls "$T/c10dupcache" | wc -l | tr -d ' ')" 1 "C10: ... and the cache holds the one entry, no stray temp files"
+  # a growing count is stated rounded DOWN to two digits; a small one and a range are exact
+  eq "$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import counts; print(" ".join(counts.shown(v) for v in ("7", "99", "100", "558", "1999", "2,467", "121360", "496–2700")))' "$ROOT/scripts")" \
+    "7 99 100+ 550+ 1,900+ 2,400+ 120,000+ 496–2700" "C10: how a count is stated: exact below 100, else rounded down, never up"
   # the real document: the two counts that need no Elixir are current
   bash "$ROOT/scripts/counts" --check --only sabotages,driver_sabotages > "$T/c10k" 2>&1
   eq "$?" 0 "C10: the real CLAUDE.md's sabotage counts are current"
@@ -2419,10 +2423,11 @@ PY
   # and the corpus/watch-list then grew past both). The measurement is the slowest successful nightly slice of the old layout
   # (items per slice, minutes: committed in ci/steps.conf comments and ci/actions_timeouts.tsv); the planned slice is
   # ceil(items / slices) at that gross rate and must take at most HALF of the job's timeout_min. Items = the generated counts.
-  python3 - "$ROOT/CLAUDE.md" "$T/to.full" <<'PY' > "$T/to.fit" 2>&1
+  bash "$ROOT/scripts/counts" --list --only sabotages,watchlist_mutants > "$T/to.counts" 2>&1 # exact: the documents state them rounded
+  python3 - "$T/to.counts" "$T/to.full" <<'PY' > "$T/to.fit" 2>&1
 import json, math, re, sys
-md = open(sys.argv[1]).read()
-count = lambda k: int(re.search(r"<!--count:%s-->([\d,]+)<!--/count-->" % k, md).group(1).replace(",", ""))
+listed = open(sys.argv[1]).read()
+count = lambda k: int(re.search(r"^%s +([\d,]+)$" % k, listed, re.M).group(1).replace(",", ""))
 jobs = json.load(open(sys.argv[2]))["jobs"]
 bad = 0
 # (step, items now, items per slice when measured, slowest successful slice then in minutes)
