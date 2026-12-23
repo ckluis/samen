@@ -1,0 +1,22 @@
+# SABOTAGE: a manual or schedule dispatch finds its workflow by id alone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a manual start names a workflow of its own organisation
+diff --git a/samen_core/lib/samen/automation/dispatch_worker.ex b/samen_core/lib/samen/automation/dispatch_worker.ex
+index 517dff4e..a6b72c84 100644
+--- a/samen_core/lib/samen/automation/dispatch_worker.ex
++++ b/samen_core/lib/samen/automation/dispatch_worker.ex
+@@ -83,9 +83,9 @@ defmodule Samen.Automation.DispatchWorker do
+       {wid, org_id} when is_nil(wid) or is_nil(org_id) ->
+         []
+ 
+-      {wid, org_id} ->
++      {wid, _org_id} ->
+         mod
+-        |> filter(id == ^wid and org_id == ^org_id)
++        |> filter(id == ^wid)
+         |> filter(status == :active)
+         |> filter(is_nil(disabled_by_operator_at))
+         |> pinnable()

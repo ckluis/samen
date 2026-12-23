@@ -39,7 +39,7 @@ diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/same
 +++ b/samen_core/lib/samen/automation/run_worker.ex
 @@ -76,11 +76,11 @@ defmodule Samen.Automation.RunWorker do
    defp run(workflow_mod, args, job) do
-     case load_workflow(workflow_mod, args["workflow_id"]) do
+     case load_workflow(workflow_mod, args["workflow_id"], args["org_id"]) do
        {:ok, wf} ->
 -        # T162. The workflow row is still loaded — but ONLY for the live checks
 -        # (kill-switch, owner, org). What this run EXECUTES is the definition

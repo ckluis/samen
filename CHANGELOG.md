@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: what a workflow run and a saved workflow guarantee
+
+- With a run log wired, one event runs a workflow's actions at most once. A job claims the run before its first action; a job delivered again finds the run taken or finished and does nothing. A run that stopped part way ends as failed and is not repeated.
+- A run reads its workflow and its record in the organisation it was started for.
+- Creating, changing and deleting a workflow takes the admin role; every active member reads them. The owner a person names is themselves or a member with a role no higher than theirs, and the same holds for changing what a workflow does. Any admin can pause one.
+- Each action a save adds is checked by its own module, and a refusal says which action and why. Actions already stored are left alone; `mix samen.automation.check` lists the ones a save would refuse and changes nothing.
+- A user named as a recipient is an active member of the organisation. An email action has the same `send_id` whenever the same run performs it, so a provider can recognise it.
+
+Upgrading an app: step D50 of `docs/upgrade/from-v0.1.0.md`. There is no migration.
+
 ### Added: the key store commands for Docker, run on Linux in CI
 
 - `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key

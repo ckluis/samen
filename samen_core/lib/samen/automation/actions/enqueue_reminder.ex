@@ -53,17 +53,19 @@ defmodule Samen.Automation.Actions.EnqueueReminder do
 
   @impl true
   def run(config, %Context{} = ctx) do
-    recipient_id = Support.resolve_recipient(config["recipient"] || "owner", ctx)
+    recipient = Support.resolve_recipient(config["recipient"] || "owner", ctx)
     remind_at = resolve_remind_at(config, ctx)
 
     cond do
-      is_nil(recipient_id) ->
-        {:error, :no_recipient}
+      match?({:error, _}, recipient) ->
+        recipient
 
       is_nil(remind_at) ->
         {:error, :invalid_schedule}
 
       true ->
+        {:ok, recipient_id} = recipient
+
         attrs = %{
           org_id: ctx.org_id,
           recipient_id: recipient_id,

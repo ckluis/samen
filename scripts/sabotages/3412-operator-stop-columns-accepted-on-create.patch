@@ -1,0 +1,21 @@
+# SABOTAGE: create accepts the operator's stop columns
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: the operator's stop columns are not accepted on create
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index b6bf6f18..aca17d20 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -160,7 +160,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
+               :next_fire_at,
+               :conditions,
+               :actions,
+-              :owner_id
++              :owner_id,
++              :disabled_by_operator_at,
++              :disabled_reason
+             ])
+           end
+ 

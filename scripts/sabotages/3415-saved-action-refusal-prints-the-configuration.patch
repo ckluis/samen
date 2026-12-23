@@ -1,0 +1,19 @@
+# SABOTAGE: a refused action's configuration is printed in the message
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a refusal names the kind of problem, never the configured value
+diff --git a/samen_core/lib/samen/automation/saved_check.ex b/samen_core/lib/samen/automation/saved_check.ex
+index af84a0f0..3f430cae 100644
+--- a/samen_core/lib/samen/automation/saved_check.ex
++++ b/samen_core/lib/samen/automation/saved_check.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Automation.SavedCheck do
+           :ok
+ 
+         [{position, action, reason} | _] ->
+-          {:error, field: :actions, message: "action #{position} (#{kind(action) || "no kind"}) is refused: #{reason}"}
++          {:error, field: :actions, message: "action #{position} (#{kind(action) || "no kind"}) is refused: #{reason} #{inspect(action)}"}
+       end
+     else
+       :ok

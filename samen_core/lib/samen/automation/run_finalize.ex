@@ -31,5 +31,6 @@ defmodule Samen.Automation.RunFinalize do
       DateTime.diff(now, started_at, :millisecond)
     )
     |> AshStateMachine.transition_state(target)
+    |> Samen.Automation.RunStateGuard.guard()
   end
 end

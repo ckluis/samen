@@ -5,10 +5,10 @@
 # TEST_FILES: test/automation/observability_test.exs
 # MUST_FAIL: a created/updated run whose subject was DELETED before the run skips
 diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index 726bdb3..eaa52d5 100644
+index e4c9ae5..96829fe 100644
 --- a/samen_core/lib/samen/automation/run_worker.ex
 +++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -219,7 +219,7 @@ defmodule Samen.Automation.RunWorker do
+@@ -268,7 +268,7 @@ defmodule Samen.Automation.RunWorker do
        else: {:skip, :no_subject_record}
    end
  
@@ -16,4 +16,4 @@ index 726bdb3..eaa52d5 100644
 +  defp absent_subject(:gone, _definition, _args), do: {:ok, %{}}
    defp absent_subject(other, _definition, _args), do: other
  
-   defp load_eligible(resource, record_id, eligible) do
+   defp load_eligible(resource, record_id, eligible, org_id) do
