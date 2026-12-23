@@ -74,6 +74,29 @@ defmodule Samen.WebTest.OperatorSignInRouter do
       }
     )
   end
+
+  # The same console with an authority that can answer another operator role: the one a test names (`:test_console_role`)
+  # for a person the real authority admits, the real answer otherwise.
+  scope "/" do
+    pipe_through([:browser])
+
+    samen_operator_routes(Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      path: "/operator-roles",
+      session_name: :samen_operator_roles,
+      records: [domain: Samen.WebTest.Records, resource: Samen.WebTest.Records.Item],
+      labels: %{
+        otp_app: @otp_app,
+        operator_authority: {Samen.WebTest.OperatorSignInRouter, :console_role, []},
+        identity_namespace: Samen.WebTest.Operator
+      }
+    )
+  end
+
+  def console_role(principal) do
+    with role when role != nil <- Samen.Web.Operator.Authz.operator_org_member_role(@otp_app, Samen.WebTest.Operator, principal),
+         do: Application.get_env(:samen_web, :test_console_role, role)
+  end
 end
 
 defmodule Samen.WebTest.OperatorOtherPathRouter do

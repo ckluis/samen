@@ -56,6 +56,38 @@ defmodule Samen.WebTest.OperatorRecordsHarness do
   @doc "The page as the browser first gets it (the dead render through the real router)."
   def dead_render(login, org_id), do: login.conn |> get("/operator/records/#{org_id}") |> html_response(200)
 
+  @doc "A browser: CSRF protection on (`Phoenix.ConnTest` skips it by default). `crafted/1` leaves it off, to reach the action."
+  def browser(login), do: Plug.Conn.put_private(login.conn, :plug_skip_csrf_protection, false)
+  def crafted(login), do: Plug.Conn.put_private(login.conn, :plug_skip_csrf_protection, true)
+
+  @doc "The page's own form `id`, read off the served page and submitted like a browser with no script would, `typed` filled in."
+  def submit(login, org_id, id, typed) do
+    served = login |> browser() |> get("/operator/records/#{org_id}")
+    form = served |> html_response(200) |> form!(id)
+    [_, to] = Regex.run(~r/action="([^"]*)"/, form)
+    assert form =~ ~s(method="post")
+
+    fields =
+      for [input] <- Regex.scan(~r/<input[^>]*>/, form),
+          [_, name] <- [Regex.run(~r/name="([^"]*)"/, input)],
+          into: %{},
+          do: {name, with([_, value] <- Regex.run(~r/value="([^"]*)"/, input), do: value)}
+
+    assert Map.has_key?(fields, "_csrf_token")
+    served |> recycle() |> Plug.Conn.put_private(:plug_skip_csrf_protection, false) |> post(to, Map.merge(fields, typed))
+  end
+
+  @doc "The form with that id in `html`."
+  def form!(html, id) do
+    case Regex.run(~r/<form[^>]*id="#{id}".*?<\/form>/s, html) do
+      [form] -> form
+      nil -> flunk("the page has no form #{id}")
+    end
+  end
+
+  @doc "The page a redirect leads to."
+  def follow(conn), do: conn |> recycle() |> get(redirected_to(conn)) |> html_response(200)
+
   @doc "The OPEN page: the route's mount session, the operator hooks, `mount/3` and the first `handle_params/3`."
   def open(login, org_id, path \\ "/operator/records/:org_id") do
     session = Map.merge(login.session, mount_session(path))

@@ -1082,27 +1082,44 @@ defmodule Journey.Steps do
     _ = person(ctx, :operator)
     accounts = Http.get(:operator, "/operator/accounts") |> status!(200)
 
-    open =
-      Html.hrefs(accounts.body) |> Enum.find(&String.contains?(&1, "/session/org/")) ||
-        fail!("GET /operator/accounts: no \"Open account\" link to act in the owner's account (#{owner.org_name})")
+    # the account's own page, then its records: links a person follows
+    account =
+      Html.hrefs(accounts.body)
+      |> Enum.filter(&Regex.match?(~r{^/operator/accounts/[0-9a-f-]{36}$}, &1))
+      |> Enum.uniq()
+      |> Enum.map(&Http.get(:operator, &1))
+      |> Enum.find(&String.contains?(Html.text(&1.body), owner.org_name)) ||
+        fail!("GET /operator/accounts: no link leads to the owner's account (#{owner.org_name})")
 
-    follow(:operator, Http.get(:operator, open))
-    page = Http.get(:operator, "/records") |> status!(200)
+    records =
+      Html.hrefs(account.body) |> Enum.find(&String.starts_with?(&1, "/operator/records/")) ||
+        fail!("#{account.req}: no link to the account's records")
+
+    # no session yet: the reason form and no record
+    closed = Http.get(:operator, records) |> status!(200)
+    lacks_text!(closed, rec.name)
+    form = form!(closed, &(&1.id == "open-session-form" and &1.method == "post"), "form opening an audited session")
+    submit(:operator, form, %{"reason" => "ticket #{cfg(ctx).run}"}, form.action) |> redirect!(records)
+
+    page = Http.get(:operator, records) |> status!(200)
     page |> has_text!(rec.name) |> has_text!("••••")
     lacks_text!(page, rec.secret)
-    ctx
+    Map.put(ctx, :operator_records, records)
   end
 
   def r4(ctx) do
     rec = need!(ctx, [:record], "r1")
-    _ = person(ctx, :operator)
-    page = Http.get(:operator, "/records") |> status!(200)
+    records = need!(ctx, [:operator_records], "r3")
+    page = Http.get(:operator, records) |> status!(200)
 
     request_form =
       Enum.find(Html.forms(page.body), fn f -> f.method == "post" and String.contains?(f.action || "", "reveal") end) ||
-        fail!("no operator screen requests a reveal: GET /records as the operator has no reveal-request form")
+        fail!("no operator screen requests a reveal: GET #{records} as the operator has no reveal-request form")
 
-    submit(:operator, request_form, %{}, request_form.action) |> redirect!(&is_binary/1)
+    submit(:operator, request_form, %{}, request_form.action) |> redirect!(records)
+
+    # asking shows nothing
+    Http.get(:operator, records) |> status!(200) |> lacks_text!(rec.secret)
 
     approvals = Http.get(:owner, "/settings/reveal-approvals") |> status!(200)
 
@@ -1111,7 +1128,7 @@ defmodule Journey.Steps do
         fail!("GET /settings/reveal-approvals: the pending request has no approve form (the approval is LiveView-only)")
 
     submit(:owner, approve, %{}, approve.action) |> redirect!(&is_binary/1)
-    Http.get(:operator, "/records") |> status!(200) |> has_text!(rec.secret)
+    Http.get(:operator, records) |> status!(200) |> has_text!(rec.secret)
     ctx
   end
 

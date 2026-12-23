@@ -13,5 +13,5 @@
   tenant: :complete,
   operator: :complete,
   crawl: :complete,
-  record: {:r3, "no \"Open account\" link to act in the owner's account"}
+  record: {:r5, "the Security page must name the revealed record"}
 }

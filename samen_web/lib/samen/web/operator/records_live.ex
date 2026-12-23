@@ -25,8 +25,10 @@ defmodule Samen.Web.Operator.RecordsLive do
 
   ## Nothing is written
 
-  The view has no write handler. An event it does not know, and every write event of the tenant's screen or of
-  `Samen.Web.ListLive`, is refused. The only event that writes is `open_session`, the audited session itself.
+  No record can be changed from here: an event the view does not know, and every write event of the tenant's screen or of
+  `Samen.Web.ListLive`, is refused. Two events write, each to the organisation's own ledger: `open_session` (the audited
+  session) and `request_reveal` (a request that grants nothing, `Samen.Web.Operator.RecordReveal`). Both are real
+  `method="post"` forms too (`Samen.Web.Operator.RecordsController`), for a browser without JavaScript.
   """
   use Phoenix.LiveView
 
@@ -34,7 +36,7 @@ defmodule Samen.Web.Operator.RecordsLive do
   import Samen.Web.Operator.Live
 
   alias Samen.Web.{ListLive, ListState, Mount, Operator, Page, Records}
-  alias Samen.Web.Operator.Impersonation
+  alias Samen.Web.Operator.{Impersonation, RecordReveal, RecordsController}
   alias Samen.Web.Reads.Guard
 
   use Samen.Web.ListLive,
@@ -80,12 +82,7 @@ defmodule Samen.Web.Operator.RecordsLive do
     end
   end
 
-  # The records mount the operator mount names (`records:` of `samen_operator_routes/2`); a request names nothing.
-  defp records_mount(%Mount{} = mount) do
-    domain = Mount.label(mount, :records_domain, mount.domain)
-    Mount.new(:records, domain, mount.repo, labels: %{records_resource: Mount.label(mount, :records_resource, nil)})
-  end
-
+  defp records_mount(%Mount{} = mount), do: Records.operator_mount(mount)
   defp records_mount(_mount), do: nil
 
   # What `gated_page/3` is given in place of a mount: who asks, for which organisation, over which records. It holds no
@@ -125,6 +122,7 @@ defmodule Samen.Web.Operator.RecordsLive do
 
         socket
         |> assign(impersonation: :active, session_info: session, windows: windows, open_error: nil)
+        |> assign(requestable(socket.assigns, clear))
         |> schedule(recheck_in(session && session.expires_at, Enum.map(windows, & &1.expires_at), clear != [], DateTime.utc_now()))
 
       {:error, _} ->
@@ -140,6 +138,16 @@ defmodule Samen.Web.Operator.RecordsLive do
     end
   end
 
+  # Which rows offer "Request reveal" and which are waiting for a decision. A row shown in clear needs neither. When the
+  # pending requests cannot be read the forms stay: `RecordReveal.request/4` refuses a second one itself.
+  defp requestable(%{samen_mount: mount, samen_operator_id: operator_id, samen_operator_role: role, page: page}, clear) do
+    masked = for record <- page.items, record.id not in clear, do: record.id
+
+    if RecordReveal.offered?(mount, role),
+      do: [asks?: true, pending: Guard.value(RecordReveal.pending(mount, operator_id, masked), []), masked: masked],
+      else: [asks?: false, pending: [], masked: []]
+  end
+
   # A page with no row, for the reason `state`.
   defp withhold(socket, state) do
     defaults = [resource_ok?: true, columns: [], archivable?: false, open_error: nil, list_state: %ListState{}]
@@ -147,6 +155,7 @@ defmodule Samen.Web.Operator.RecordsLive do
 
     socket
     |> assign(impersonation: state, page: %Page{}, list_error: nil, session_info: nil, windows: [])
+    |> assign(asks?: false, pending: [], masked: [])
     |> schedule(nil)
   end
 
@@ -197,7 +206,7 @@ defmodule Samen.Web.Operator.RecordsLive do
   defp attach_events(socket), do: socket
 
   @doc false
-  def on_list_event(event, _params, socket) when event in ~w(open_session retry_load), do: {:cont, socket}
+  def on_list_event(event, _params, socket) when event in ~w(open_session request_reveal retry_load), do: {:cont, socket}
 
   def on_list_event(event, params, socket) do
     {:noreply, socket} = handle_event(event, params, socket)
@@ -208,10 +217,23 @@ defmodule Samen.Web.Operator.RecordsLive do
   def handle_event("open_session", params, socket) do
     org_id = socket.assigns.org_id
 
-    case Impersonation.open_from_socket(socket, org_id, Map.get(params, "reason")) do
+    case Impersonation.open_records_from_socket(socket, org_id, Map.get(params, "reason")) do
       {:ok, _session} -> {:noreply, load(socket, org_id)}
-      {:error, reason} -> {:noreply, assign(socket, open_error: open_error_copy(reason))}
+      {:error, reason} -> {:noreply, assign(socket, open_error: reason |> Impersonation.open_message() |> elem(1))}
     end
+  end
+
+  def handle_event("request_reveal", params, socket) do
+    %{samen_mount: mount, samen_operator_id: operator_id, samen_operator_role: role, org_id: org_id} = socket.assigns
+
+    outcome =
+      case RecordReveal.request(%{mount: mount, operator_id: operator_id, operator_role: role}, org_id, params["record_id"], params["reason"]) do
+        {:ok, _request} -> :requested
+        {:error, reason} -> reason
+      end
+
+    {kind, text} = RecordReveal.message(outcome)
+    {:noreply, socket |> put_flash(kind, text) |> then(&list_event("list_retry", %{}, &1))}
   end
 
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
@@ -229,11 +251,6 @@ defmodule Samen.Web.Operator.RecordsLive do
   end
 
   defp list_event(_event, _params, socket), do: socket
-
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
 
   # -- render ------------------------------------------------------------------------------------------------------
 
@@ -281,7 +298,8 @@ defmodule Samen.Web.Operator.RecordsLive do
                   reason and recorded in the tenant's ledger. Protected fields stay masked.
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">{@open_error}</div>
-                <form phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
+                <form method="post" action={RecordsController.session_path(@samen_mount, @org_id)} phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
+                  <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(RecordsController.session_path(@samen_mount, @org_id))} />
                   <input type="text" name="reason" id="session-reason-input" aria-label="Reason for access"
                     placeholder="Reason (e.g. ticket #1234)"
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px" />
@@ -315,6 +333,10 @@ defmodule Samen.Web.Operator.RecordsLive do
                   {if @list_state.show_archived, do: "Show current", else: "Show archived"}
                 </.button>
               </div>
+              <p :if={@asks?} id="reveal-note" style="font-size:12px;color:var(--muted);margin:0 0 10px">
+                A request asks an owner or admin of this account to show you all protected fields of one record for a short
+                time. It is recorded in their audit ledger.
+              </p>
               <.list_view
                 id="operator-records-list"
                 page={@page}
@@ -327,15 +349,40 @@ defmodule Samen.Web.Operator.RecordsLive do
               >
                 <:head>
                   <th :for={c <- @columns} scope="col">{c.label}</th>
+                  <th :if={@asks?} scope="col">Reveal</th>
                 </:head>
                 <:row :let={record}>
                   <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(Map.get(record, c.name))}</td>
+                  <td :if={@asks?} class="record-reveal">
+                    <span :if={record.id in @pending} class="reveal-pending">Requested</span>
+                    <.request_form
+                      :if={record.id in @masked and record.id not in @pending}
+                      to={RecordsController.reveal_path(@samen_mount, @org_id)}
+                      record_id={record.id}
+                      reason={@session_info && @session_info.reason}
+                    />
+                  </td>
                 </:row>
               </.list_view>
             </div>
         <% end %>
       </.app_shell>
     </div>
+    """
+  end
+
+  attr(:to, :string, required: true)
+  attr(:record_id, :string, required: true)
+  attr(:reason, :string, default: nil)
+
+  defp request_form(assigns) do
+    ~H"""
+    <form id={"request-reveal-#{@record_id}"} method="post" action={@to} phx-submit="request_reveal" style="display:flex;gap:6px">
+      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@to)} />
+      <input type="hidden" name="record_id" value={@record_id} />
+      <input type="text" name="reason" value={@reason} aria-label="Reason for the reveal request" required style="padding:4px 8px;border:1px solid #D0D5DD;border-radius:6px;font-size:12px" />
+      <button type="submit" class="btn">Request reveal</button>
+    </form>
     """
   end
 

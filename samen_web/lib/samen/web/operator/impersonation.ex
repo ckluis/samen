@@ -42,7 +42,7 @@ defmodule Samen.Web.Operator.Impersonation do
   """
 
   alias Samen.OperatorPlane.Actor
-  alias Samen.Web.{Auth, Mount, Operator}
+  alias Samen.Web.{Auth, Mount, Operator, RateLimit}
   alias Samen.Web.Reads.Guard
 
   @roles Actor.roles()
@@ -312,6 +312,64 @@ defmodule Samen.Web.Operator.Impersonation do
       do: {:error, :out_of_scope},
       else: open(operator_id, role, org_id, reason)
   end
+
+  @doc """
+  The door of the record screen (`Samen.Web.Operator.RecordsLive`): `open_checked/5` for a role that may WRITE through the
+  console (`Samen.Web.Operator.Authz.write_role?/1`, else `{:error, :not_authorized}`) and within the limits of
+  `Samen.Web.RateLimit` (`:operator_session_open` per operator, `:operator_session_open_org` per organisation, else
+  `{:error, :rate_limited}`). The page's event and the plain POST both call it. A malformed organisation id is
+  `{:error, :unknown_org}`; an open that failed is `{:error, :unavailable}`. A refusal writes nothing.
+  """
+  @spec open_for_records(String.t() | nil, atom() | nil, term(), term(), atom() | nil) ::
+          {:ok, Samen.Impersonation.Session.t()} | {:error, term}
+  def open_for_records(operator_id, role, org_id, reason, otp_app) do
+    with true <- Operator.Authz.write_role?(role) || {:error, :not_authorized},
+         {:ok, org_id} <- known_org(org_id),
+         true <- (is_binary(reason) and String.trim(reason) != "") || {:error, :reason_required},
+         :ok <- RateLimit.check(:operator_session_open, :operator_id, to_string(operator_id)),
+         :ok <- RateLimit.check(:operator_session_open_org, :org_id, org_id) do
+      Guard.write(:operator_session_open, org_id, fn -> open_checked(operator_id, role, org_id, String.trim(reason), otp_app) end)
+    end
+  end
+
+  defp known_org(org_id) do
+    case is_binary(org_id) && cast_org_id(org_id) do
+      {:ok, org_id} -> {:ok, org_id}
+      _ -> {:error, :unknown_org}
+    end
+  end
+
+  @doc "`open_for_records/5` for the open page's own event: the operator, the role and the product are the socket's."
+  @spec open_records_from_socket(Phoenix.LiveView.Socket.t(), term(), term()) :: {:ok, Samen.Impersonation.Session.t()} | {:error, term}
+  def open_records_from_socket(socket, org_id, reason) do
+    %{samen_operator_id: operator_id, samen_operator_role: role, samen_mount: mount} = socket.assigns
+    open_for_records(operator_id, role, org_id, reason, Operator.otp_app(mount))
+  end
+
+  @doc """
+  The operator a plain request acts as on `mount`: the id `assign_identity/3` gives the page for the same session, so a
+  session the POST opens is the one the page's gate finds. No parameter of the request is read.
+  """
+  @spec request_operator_id(Mount.t(), map()) :: String.t() | nil
+  def request_operator_id(%Mount{} = mount, session) when is_map(session) do
+    %Phoenix.LiveView.Socket{}
+    |> Phoenix.Component.assign(samen_mount: mount, samen_operator_id: Operator.Authz.principal_id(mount, session))
+    |> assign_identity(session, %{})
+    |> then(& &1.assigns.samen_operator_id)
+  end
+
+  @open_messages %{
+    opened: {:info, "Session opened. It is recorded in the account's audit ledger; protected fields stay masked."},
+    reason_required: {:error, "A reason for access is required."},
+    not_authorized: {:error, "Your operator role may not open an impersonation session."},
+    rate_limited: {:error, "Too many sessions were opened just now. Nothing was opened; try again later."},
+    out_of_scope: {:error, "This account is not in your scope."}
+  }
+
+  @doc "The words for an outcome of `open_for_records/5` (`:opened` or the error's reason), as a flash."
+  @spec open_message(term()) :: {:info | :error, String.t()}
+  def open_message({:pii_shaped_reason, _shape}), do: {:error, "The reason must name the ticket, not the person."}
+  def open_message(code), do: Map.get(@open_messages, code, {:error, "The impersonation session could not be opened."})
 
   @doc """
   The `%Samen.Scope{}` a drill-in passes to `Ash.read!(scope: …)` AFTER `gate/3` (or

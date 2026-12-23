@@ -39,6 +39,14 @@ defmodule Samen.Web.OperatorRecordsActorSourceScanTest do
     assert source =~ "Impersonation.read_scope(actor)"
   end
 
+  test "the request and the POST door take their actor from the gate too" do
+    reveal = File.read!(Path.join(Path.dirname(@view), "record_reveal.ex"))
+    assert sources(reveal) == []
+    assert reveal =~ "Impersonation.gate("
+    assert reveal =~ "Impersonation.read_scope(actor)"
+    assert sources(File.read!(Path.join(Path.dirname(@view), "records_controller.ex"))) == []
+  end
+
   test "the scan sees the other sources (it can fail)" do
     for bad <- [
           "Samen.Web.TenantActor.system_scope(mount, org)",
