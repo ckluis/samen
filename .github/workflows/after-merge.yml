@@ -1,0 +1,149 @@
+# ADR-053 section 8 - `scripts/ci merged`: what a pull request deferred, and everything else its change selects, replayed on main.
+# Every 3 hours; it does nothing when a green run already covered main's head. The base is the newest commit a green run of this
+# workflow or of the nightly covered, so a red run's work is selected again by the next one. The logic is in
+# scripts/ci_main_state.py and scripts/break_tiers.py (cases MERGEDRANGE, TIERSEL, TIERDEFER of scripts/ci_test.sh). At most 8 jobs
+# at once, so pull requests keep runners. `ci-pr` refuses new merges while the last completed run here is not green.
+name: after-merge
+
+on:
+  schedule:
+    - cron: "41 1-22/3 * * *"   # every 3 hours, UTC; not at the nightly's hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: after-merge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      base: ${{ steps.covered.outputs.base }}
+      moved: ${{ steps.covered.outputs.moved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The newest commit a green run covered
+        id: covered
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci_main_state.py covered --head "$GITHUB_SHA"
+      # the selection listers (mutate.sh --list runs the mutation engine in elixir) need the pinned toolchain
+      - name: Toolchain (.tool-versions)
+        if: steps.covered.outputs.moved == 'true'
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - name: Plan from the manifest (everything merged since that commit)
+        id: plan
+        if: steps.covered.outputs.moved == 'true'
+        env:
+          BASE_SHA: ${{ steps.covered.outputs.base }}
+        run: |
+          set -euo pipefail
+          scripts/ci actions plan merged --json --selection --base "$BASE_SHA" > plan.json
+          scripts/ci actions plan merged --selection --base "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p plan-out && cp plan.json plan-out/plan.json
+          echo "matrix=$(python3 -c 'import json; d=json.load(open("plan.json")); print(json.dumps({"include": d["jobs"]}))')" >> "$GITHUB_OUTPUT"
+      # the verifier checks the results against the plan that was actually run (it has no toolchain to list the watch-list)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.covered.outputs.moved == 'true'
+        with:
+          name: actions-plan
+          path: plan-out/plan.json
+          if-no-files-found: error
+          retention-days: 7
+
+  ci:
+    name: ci (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.moved == 'true'
+    runs-on: ubuntu-24.04
+    # per job, from ci/actions_timeouts.tsv (2x the slowest observed run; was a flat 120)
+    timeout-minutes: ${{ matrix.timeout_min }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: samen_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U samen_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # the configs connect as $USER@localhost (the local-Postgres default role); any role name works:
+      # nothing in the suites may assume the maintainer's (samen_core aud_role_derivation_test)
+      USER: samen_ci
+      PGUSER: samen_ci
+      PGHOST: localhost
+      PGPORT: "5432"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: merged
+          name: ${{ matrix.name }}
+          only: ${{ matrix.only }}
+          slice: ${{ matrix.slice }}
+          cache-paths: ${{ matrix.cache_paths }}
+          cache-name: ${{ matrix.cache }}
+          base-sha: ${{ needs.plan.outputs.base }}
+
+  after-merge:
+    name: after-merge
+    if: always()
+    needs: [plan, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.ci.result != 'skipped'
+        with:
+          pattern: ci-result-*
+          path: results
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.result == 'success' && needs.plan.outputs.moved == 'true'
+        with:
+          name: actions-plan
+          path: plan
+      - name: Coverage - every selected check ran once; slices sum to the selected totals
+        id: verify
+        if: needs.plan.result == 'success' && needs.plan.outputs.moved == 'true'
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+        run: |
+          set -o pipefail
+          scripts/ci actions verify merged --results results --expect-head "$GITHUB_SHA" --expect-base "$BASE_SHA" --from-plan plan/plan.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+      - name: Verdict
+        if: always()
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MOVED: ${{ needs.plan.outputs.moved }}
+          CI: ${{ needs.ci.result }}
+          VERIFIED: ${{ steps.verify.outputs.verified }}
+        run: python3 -I scripts/ci_main_state.py conclude --plan "$PLAN" --moved "$MOVED" --ci "$CI" --verified "$VERIFIED"

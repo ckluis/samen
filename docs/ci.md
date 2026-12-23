@@ -20,8 +20,9 @@ there; the GitHub Actions runners (`ubuntu-24.04`) ship a node, and no workflow 
 | Mode | Use it | Runs | Last line |
 |---|---|---|---|
 | `scripts/ci quick` | during a round | diff-aware vs `origin/main` (tracked diff + untracked files): only the apps your diff reaches through the dependency graph, plus the `always` steps (`toolchain`, `apply_check`, `counts`, `docs_check`) and `double_sweep` (keyed on the whole tree, so any diff selects it), plus `sabotage --changed` | `CI(quick): PASS 19/19 in 197.5s — NOT PR-READY — run: scripts/ci pr` |
-| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
+| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base, security code only: the rest is deferred to `merged` (section 7b) | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
 | `scripts/ci full` | nightly / milestone | `pr` + the whole sabotage corpus + the whole mutation watch-list + `multinode` | same shape, `CI(full): …` |
+| `scripts/ci merged --base <sha>` | after a merge, by `after-merge.yml` | every sabotage and watch-list mutant selected by what was merged since `<sha>`, deferred ones included (section 7b) | like `quick`, never PR-ready |
 | `scripts/ci fast` | `./ci-fast.sh`'s subset | spikes, samen_core, samen_web | like `quick`, never PR-ready |
 
 Only an unfiltered `pr` against an existing base prints `PR-READY`. `quick`, `fast`, any `--only`/
@@ -39,7 +40,7 @@ verdict is `PR-READY (vs X)`). Step lines: `PASS <id> 12.3s`, `CACHED <id>`, `SK
 | interrupted | SIGINT/SIGTERM; running steps are terminated | 130 |
 
 `scripts/ci status` prints the last run (per-step lines + the verdict), `_ci/last.json` is the same in
-machine-readable form (`verdict`, `final_line`, per-step `status`/`log`/`head`/`tree`). `_ci/state.json`
+machine-readable form (`deferred`: what each step left to the after-merge run, `verdict`, `final_line`, per-step `status`/`log`/`head`/`tree`). `_ci/state.json`
 is the resume state. `_ci/` is gitignored; never commit it.
 
 Every `SAMEN_CI_TEST_*` variable (`HOLD_LAUNCH`, `HOLD_KIND`, `HOLD_LIMIT_S`, `TERM_GRACE_S`, `KILL_LINGER_S`, `KILL_WAIT_S`) is a test-only seam of `scripts/ci_test.sh`; never export one. They change how the driver launches, stops and waits (a zero SIGTERM grace skips the traps that restore the tree), so none can alter a real run silently: a seam is honoured only together with `SAMEN_CI_SELFTEST=ci_test.sh`, which only `scripts/ci_test.sh` sets. Set without it, or with a value that is not a finite number of seconds >= 0 (or a `HOLD_KIND` other than `step`/`rerun`), the driver exits 2 at startup, before any step runs, naming the variable (`SEAMGUARD` case). The marker and every seam are stripped from every step's environment. `HOLD_LAUNCH` makes the driver hold a launched process before releasing it; it is bounded (60 s by default, then the driver fails naming it) and stops on Ctrl-C/SIGTERM.
@@ -427,7 +428,7 @@ same file survives its owning tests. `scripts/mutate.sh` (default: the tier-1 wa
 (`scripts/mutation/mutate.exs`: EQ, REL, BOOLOP, BOOLLIT), each run against only that target's owning
 tests = DECLARED (`targets.tsv`, sabotage `TEST_FILES`) ∪ DERIVED (test files in the target's app whose AST names
 one of the target's modules — aliases expanded, exact names, never a submodule — or carrying `# MUTATION_OWNS:
-<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
+<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_merged`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
 (repeating one is an error, different ones intersect):
 `--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--slice i/n` (with `--flat-rate`, `--rates`), `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
@@ -462,6 +463,60 @@ as a sabotage-format patch with `MUST_FAIL` left TODO; write the killing test, f
 patch into `scripts/sabotages/` (or recreate it with `scripts/sabotage new`), and the hole is a permanent
 guarantee. `mutation_lint` and `mutation_selection_test` run in every mode; `SAMEN_MUTATION=1 ./ci.sh`
 adds the replay tier.
+
+## 7b. Before the merge or after it (ADR-053 section 8)
+
+The sabotages and mutants a change selects run in two tiers. **Security code is checked before the merge. Ordinary product code is
+checked after it, on `main`, at most about three hours later.** Nothing is dropped: a check that waits is reported as deferred, by
+count and by name, and never as passed. `scripts/ci pr` does the same on your machine as on Actions.
+
+**The list.** `ci/break_tiers.conf` names the paths; `scripts/break_tiers.py` reads it. Unknown means security:
+
+- a path is ordinary only when an `after-merge` line covers it, no `security` line does, and its text names no protected primitive
+  (`security-content`);
+- a file the change adds is security, and so is every path when the base has no readable list;
+- a line the change itself adds or widens has no effect on that change: the base's list must agree;
+- a sabotage whose header speaks of organisations, tenants, masking, tokens, roles and the like (`security-words`) is security in
+  whatever file it sits.
+
+The step `break_tiers` fails on a line that matches no file, and prints the lib files that no line names. To defer an area, add its
+`after-merge` line in a pull request of its own; `python3 -I scripts/break_tiers.py classify <path>` says which tier a path has and why.
+
+**What a change selects.**
+
+| The change edits | Sabotages | Mutants |
+|---|---|---|
+| a file a sabotage or the watch-list targets | selected; tier of the file | selected; tier of the file |
+| a sabotage patch (added or edited) | that patch, always before the merge | none |
+| only a test file a sabotage names (`TEST_FILES`) | those whose `MUST_FAIL` test the edit can reach; tier of the sabotaged file | none; the nightly runs the whole watch-list |
+| only a shared test helper (`test/support`) | none; the nightly runs the whole corpus | none; the nightly |
+
+An edit inside one test reaches that test. An edit of a setup, a helper or a tag of the module reaches all its tests. A deleted or
+renamed test, a name that cannot be found, and an edit outside the modules reach everything the file proves. A module or a test that
+is only added reaches nothing that was there. So weakening the owning test of a security file runs its sabotages before the merge.
+
+**In the output.** `DEFERRED sabotage_changed: 2 run after the merge — not run here, not passed: …`, a `CI(pr): DEFERRED n` line above
+the verdict, `deferred` in `_ci/last.json`, and a list in the summary of `ci-pr`, which fails when a job reports another count than
+the plan. `scripts/sabotage.sh --changed <ref>` and `scripts/mutate.sh --changed <ref>` without `--tier before-merge` still run both tiers.
+
+**After the merge.** `.github/workflows/after-merge.yml` runs every three hours, with at most 8 jobs at a time. It starts from the
+newest commit on `main` that a green run of itself or of the nightly covered, and replays the full selection of everything merged
+since (`--merged-since`: also a path one merge changed and a later one changed back). It ends green without work when that commit is
+`main`'s head. A red run covers nothing, so the next run selects its work again. To run it earlier: `gh workflow run after-merge.yml`.
+
+**When `main` is red.** The last step of `ci-pr` reads the last completed run on `main` of `after-merge` and of `nightly`
+(`scripts/ci_main_state.py gate`). It fails, naming the run, when one of them is not `success`, when a workflow is disabled or gone,
+when its last run is older than 24 hours (`after-merge`) or 60 hours (`nightly`), and when the state cannot be read.
+
+- Repair `main` with a pull request that carries the label `repairs-main`. The check then says `MAIN STATE: EXCEPTION` and names what
+  is red. The label does not cover a state that cannot be read. Setting it is a maintainer's decision.
+- Then start the workflow that was red again (`gh workflow run after-merge.yml`, or `nightly.yml`), and re-run `ci-pr` on the pull
+  requests that waited: re-running that one job is enough.
+- A workflow that has never completed a run passes for its first 24 hours, and the check says so. After that it counts as red.
+
+**Limits.** The state is read when `ci-pr` runs, so a pull request that was green before `main` turned red can still merge until its
+check runs again. The schedule only exists once the file is on `main`. A pull request runs its own copy of the list, the scripts and
+the workflow (section 10, Limits); the base's list and the after-merge run on `main` do not depend on that copy.
 
 ## 8. Generated counts
 
@@ -618,6 +673,9 @@ when no fixed release exists, the finding is reported, not suppressed.
 - `.github/workflows/nightly.yml`: cron `17 3 * * *` (03:17 UTC) + `workflow_dispatch`; `scripts/ci full`, the
   same jobs as `pr` minus the two `--changed` jobs, plus `multinode`, 36 corpus slices (`--slice i/36`) and 12
   mutation slices; `ci-full` sums the slices against the lister's total and `ls scripts/sabotages/*.patch`.
+- `.github/workflows/after-merge.yml`: cron `41 1-22/3 * * *` + `workflow_dispatch`; `scripts/ci merged` from the last commit a
+  green run covered, `max-parallel: 8`, read permissions only (section 7b).
+- `ci-pr` ends with the state of `main` (section 7b); its token reads contents, actions and pull requests.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale
   against sources (checked, not assumed). A nightly on `main` seeds the cache every PR can read.

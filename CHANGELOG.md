@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: break-the-code checks run before the merge for security code and after it for the rest
+
+- `scripts/ci pr` runs the sabotages and mutants a change selects when they break security code (`ci/break_tiers.conf`; a path nobody
+  listed counts as security) and every sabotage the change adds or edits. The others are printed and recorded as deferred.
+- `.github/workflows/after-merge.yml` replays every three hours, on `main`, everything selected by what was merged since the last
+  green run (`scripts/ci merged`). The nightly still runs the whole corpus and the whole watch-list.
+- `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
+  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception.
+- A change that edits the test a sabotage names selects that sabotage. See `docs/ci.md` section 7b.
+
 ### Added: the key store commands for Docker, run on Linux in CI
 
 - `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key

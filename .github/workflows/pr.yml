@@ -105,6 +105,10 @@ jobs:
     needs: [plan, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read        # the runs of after-merge.yml and nightly.yml on main
+      pull-requests: read  # this pull request's labels, as they are now
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,3 +138,12 @@ jobs:
         run: |
           echo "plan=$PLAN ci=$CI"
           [ "$PLAN" = success ] && [ "$CI" = success ] || { echo "::error::ci-pr: plan=$PLAN ci=$CI — not every job succeeded"; exit 1; }
+      # Last, so it reads the newest state; run this job again after main is green, or after the label `repairs-main` is set.
+      - name: Main is green - the last completed after-merge and nightly runs (ADR-053 section 8)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          python3 -I scripts/ci_main_state.py gate --pr "$PR" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -83,6 +83,10 @@
 #                       for the same reason it is in sabotage.sh: `git diff`
 #                       never lists new files, so without it a batch that ADDS a
 #                       guard module selects NONE of its own mutants.
+#   --tier before-merge (with --changed) keep only the targets that are security (ci/break_tiers.conf, scripts/break_tiers.py,
+#                       ADR-049 section 10). Every other changed target is DEFERRED: named by --list with its mutant count, counted
+#                       by `MUTATION DEFERRED: n`, run after the merge by --merged-since, never called passed.
+#   --merged-since <ref> the after-merge selection: every target any merge since <ref> touched, both tiers, nothing deferred.
 #   --shard <i>/<n>     a DETERMINISTIC 1-based partition of the selected mutant
 #                       list (index mod n == i-1). The n shards are disjoint and
 #                       their union is the whole selection, so a 2,852-mutant soak
@@ -218,6 +222,7 @@ TOUCH_MODE=0
 TOUCH_DESC=""
 TOUCH_SET="$WORK/touch_set"; : > "$TOUCH_SET"
 SHARD_I=""; SHARD_N=""
+TIER=""; MERGED_SINCE=""
 SLICE_MODE=0; RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"; FLAT_RATE=""
 LIST_ONLY=0
 TARGETS_ONLY=0
@@ -276,6 +281,15 @@ while [[ $# -gt 0 ]]; do
       TOUCH_MODE=1
       TOUCH_DESC="changed=${changed_ref}+untracked"
       CHANGED_FIRST="$changed_ref"; SEEN_CHANGED=1 ;;
+    --tier)
+      shift; [[ $# -gt 0 && "$1" == "before-merge" ]] || arg_err "--tier wants: before-merge (what runs after the merge is --merged-since <ref>)"
+      [[ -z "$TIER" ]] || arg_err "--tier given twice"
+      TIER="$1"; shift ;;
+    --merged-since)
+      shift; [[ $# -gt 0 && "$1" != --* ]] || arg_err "--merged-since requires a git ref"
+      [[ -z "$MERGED_SINCE" ]] || arg_err "--merged-since given twice: '$MERGED_SINCE' and '$1'"
+      git -C "$REPO_ROOT" rev-parse --verify -q "$1^{commit}" >/dev/null || arg_err "--merged-since: not a commit: $1"
+      MERGED_SINCE="$1"; shift ;;
     --shard)
       shift; [[ $# -gt 0 ]] || arg_err "--shard requires <i>/<n>"
       [[ $SEEN_SHARD -eq 0 ]] || arg_err "--shard given twice: '$SHARD_FIRST' and '$1' — run separate invocations"
@@ -330,9 +344,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ $SLICE_MODE -eq 0 || -n "$FLAT_RATE" ]] || arg_err "--slice needs --flat-rate <seconds per mutant for a target with no row>"
+[[ -z "$TIER" || $SEEN_CHANGED -eq 1 ]] || arg_err "--tier needs --changed <ref>: a tier is a property of a change"
+[[ -z "$MERGED_SINCE" || $SEEN_CHANGED -eq 0 ]] || arg_err "--merged-since is a selection of its own: not with --changed or --tier"
 FILTER_ACTIVE=0
 [[ "$MODE" != "tier1" || -n "$FILTER_APP" || -n "$FILTER_FILE" || -n "$FILTER_FAMILY" \
-   || $TOUCH_MODE -eq 1 || -n "$SHARD_I" ]] && FILTER_ACTIVE=1
+   || $TOUCH_MODE -eq 1 || -n "$SHARD_I" || -n "$MERGED_SINCE" ]] && FILTER_ACTIVE=1
 # The OBSOLETE-exemption refusal holds on an unfiltered run, a --shard-only run (ADR-053), and a --file or --changed run:
 # each of those runs a mutant against the very owning tests the unfiltered run would, so a ledgered mutant killed in ANY
 # of them is killed in the unfiltered run too. A row is judged only when its mutant was run, so a --file or --changed
@@ -348,6 +364,8 @@ filter_label() {
   [[ -n "$FILTER_FILE" ]] && parts+=("file=$FILTER_FILE")
   [[ -n "$FILTER_FAMILY" ]] && parts+=("family=$FILTER_FAMILY")
   [[ $TOUCH_MODE -eq 1 ]] && parts+=("$TOUCH_DESC")
+  [[ -n "$TIER" ]] && parts+=("tier=$TIER")
+  [[ -n "$MERGED_SINCE" ]] && parts+=("merged-since=$MERGED_SINCE")
   [[ -n "$SHARD_I" && $SLICE_MODE -eq 0 ]] && parts+=("shard=${SHARD_I}/${SHARD_N}")
   [[ $SLICE_MODE -eq 1 ]] && parts+=("slice=${SHARD_I}/${SHARD_N}")
   local IFS=', '
@@ -466,13 +484,29 @@ derived_for() { # derived_for <relpath> <app> -> space-separated derived additio
 }
 
 # Apply the target-level filters (app / file / --changed).
+# The tiers (scripts/break_tiers.py): one process answers for every row; it failing is this run failing, never "nothing selected".
 FILTERED_ROWS="$WORK/targets_filtered"
 : > "$FILTERED_ROWS"
+: > "$WORK/tier_before"; : > "$WORK/tier_after"; : > "$WORK/rows_deferred"
+if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
+  if [[ -n "$TIER" ]]; then tier_args=(--changed "$CHANGED_FIRST"); else tier_args=(--merged-since "$MERGED_SINCE"); fi
+  cut -f1 "$TARGET_ROWS" | sort -u | python3 -I "$REPO_ROOT/scripts/break_tiers.py" targets "${tier_args[@]}" > "$WORK/tiers" \
+    || fail "the tiers could not be read (see above) — no mutant was applied"
+  if [[ -n "$TIER" ]]; then
+    awk -F'\t' '$1 == "before" { print $2 }' "$WORK/tiers" > "$WORK/tier_before"
+    awk -F'\t' '$1 != "before" { print $2 }' "$WORK/tiers" > "$WORK/tier_after"
+  else
+    cut -f2 "$WORK/tiers" > "$WORK/tier_before"
+  fi
+fi
 while IFS=$'\t' read -r relpath app tests; do
   [[ -n "$relpath" ]] || continue
   [[ -z "$FILTER_APP" || "$app" == "$FILTER_APP" ]] || continue
   [[ -z "$FILTER_FILE" || "$relpath" == "$FILTER_FILE" ]] || continue
-  if [[ $TOUCH_MODE -eq 1 ]]; then
+  if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
+    grep -qxF "$relpath" "$WORK/tier_after" && printf '%s\t%s\t%s\n' "$relpath" "$app" "$tests" >> "$WORK/rows_deferred"
+    grep -qxF "$relpath" "$WORK/tier_before" || continue
+  elif [[ $TOUCH_MODE -eq 1 ]]; then
     grep -qxF "$relpath" "$TOUCH_SET" || continue
   fi
   printf '%s\t%s\t%s\n' "$relpath" "$app" "$tests" >> "$FILTERED_ROWS"
@@ -488,19 +522,26 @@ MUTANTS="$WORK/mutants"
 
 while IFS=$'\t' read -r relpath _app _tests; do
   [[ -z "$relpath" || -f "$REPO_ROOT/$relpath" ]] || fail "target file does not exist: $relpath"
-done < "$FILTERED_ROWS"
+done < <(cat "$FILTERED_ROWS" "$WORK/rows_deferred")
 # ONE engine call lists every file: a VM start per target made the listing (and each plan that asks for it) take a minute.
 SITES="$WORK/sites"
 : > "$SITES"
-if [[ "$target_count" -gt 0 ]]; then
+if [[ "$target_count" -gt 0 || -s "$WORK/rows_deferred" ]]; then
   # shellcheck disable=SC2046  # relpaths never contain whitespace (lint-enforced rows)
-  (cd "$REPO_ROOT" && elixir "$ENGINE" list $(cut -f1 "$FILTERED_ROWS" | sort -u)) > "$SITES" 2>"$WORK/sites.err" \
+  (cd "$REPO_ROOT" && elixir "$ENGINE" list $(cut -f1 "$FILTERED_ROWS" "$WORK/rows_deferred" | sort -u)) > "$SITES" 2>"$WORK/sites.err" \
     || { cat "$WORK/sites.err"; fail "engine could not enumerate the selected targets (the message above names the file)"; }
 fi
 # In the order of the target rows, a target's own sites in the engine's order; a file listed for two apps gives its sites to both.
-awk -F'\t' -v fam="$FILTER_FAMILY" '
+mutant_rows() { # mutant_rows <target rows>
+  awk -F'\t' -v fam="$FILTER_FAMILY" '
   FILENAME == ARGV[1] { if ($1 != "" && (fam == "" || $4 == fam)) site[$1, ++n[$1]] = $0; next }
-  $1 != "" { for (i = 1; i <= n[$1]; i++) print site[$1, i] "\t" $2 "\t" $3 }' "$SITES" "$FILTERED_ROWS" > "$MUTANTS"
+  $1 != "" { for (i = 1; i <= n[$1]; i++) print site[$1, i] "\t" $2 "\t" $3 }' "$SITES" "$1"
+}
+mutant_rows "$FILTERED_ROWS" > "$MUTANTS"
+mutant_rows "$WORK/rows_deferred" > "$WORK/mutants_deferred"
+deferred_line() {
+  [[ -z "$TIER" ]] || echo "MUTATION DEFERRED: $(grep -c '' "$WORK/mutants_deferred" || true) mutants of this change run after the merge (not run here, not passed)"
+}
 
 total_mutants=$(grep -c '' "$MUTANTS" || true)
 
@@ -543,6 +584,8 @@ if [[ $LIST_ONLY -eq 1 ]]; then
     echo "SLICE PLAN n=$SHARD_N (estimated seconds per slice, rates $(basename "$RATES_FILE"), flat $FLAT_RATE s for a target with no row): $SLICE_PLAN"
     echo ""
   fi
+  awk -F'\t' '{ n[$1]++ } END { for (f in n) printf "  deferred to after the merge: %s (%d mutants)\n", f, n[f] }' "$WORK/mutants_deferred" | sort
+  deferred_line
   echo "MUTATION SELECTION: $sel_mutants of $total_mutants mutants selected (dry-run — nothing applied)"
   exit 0
 fi
@@ -577,6 +620,7 @@ ledger_lookup() { # ledger_lookup <key> -> "class<TAB>reason" or empty
 if [[ $FILTER_ACTIVE -eq 1 ]]; then
   echo "MUTATION GATE: FILTERED run — $sel_mutants of $total_mutants mutants over $target_count target(s) [$(filter_label)]"
   echo "  (a filtered run certifies ONLY this subset; full coverage needs an unfiltered/background run)"
+  deferred_line
 else
   echo "MUTATION GATE: tier-1 run — $sel_mutants mutants over $target_count target(s)"
 fi

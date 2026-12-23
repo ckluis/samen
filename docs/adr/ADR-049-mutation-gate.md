@@ -257,3 +257,12 @@ every test own `Samen.Vault.Change`. The specificity argument in §2 holds: a de
 the module (or claimed it, lint-checked), and the evidence section still names which test killed
 each mutant. Cost: the tier-1 replay went from ~3 to ~5 min (the owning sets grew from 8 to 36
 files). Self-test assertion 17 pins both rules and their negative controls.
+
+## 10 · Amendment (2026-12-23) — when the mutants of a change run
+
+`mutation_changed` runs, before the merge, the mutants of the changed watch-list files that are security code
+(`mutate.sh --changed <ref> --tier before-merge`; the list is `ci/break_tiers.conf`, unknown means security). The mutants of any
+other changed file are printed as `MUTATION DEFERRED: n` with their target and run after the merge on `main`
+(`mutate.sh --merged-since <ref>`, step `mutation_merged`). None is dropped and none is reported as passed; the nightly runs the whole
+watch-list as before, and a red run of either stops new merges. Every target of the watch-list is security code today, so nothing is
+deferred here until an ordinary file joins it. The contracts of §3 hold in both runs. The rules are in ADR-053 §8.

@@ -1020,3 +1020,34 @@ corpus to 2,151 patches, so slices 06 and 07 of the corpus (and 15, 17 on 2026-1
 cancelled at their limit. Slice counts are now 36 corpus slices (<= 60 patches) and 12 watch-list slices (<= 58 mutants), the
 table rows were refreshed from the successful nightly jobs (watch-list 29.8 -> 60 min, corpus 34.9 -> 70 min), and the
 ci-job action keeps `_ci/logs` of a job cancelled at its limit so per-target / per-patch costs can be measured next time.
+
+## 8. Amendment 2026-12-23 — break-the-code checks run before the merge for security code, after it for the rest
+
+**Decision (the owner's).** The sabotages and mutants a change selects run before the merge when the code they break is security
+code. For ordinary product code they run after the merge, on `main`. The change is about WHEN a check runs. The contracts:
+
+1. Nothing disappears. Before and after together are the whole selection (`TIERSEL`), and the after-merge run replays both tiers of
+   everything merged since the last commit a green run covered (`MERGEDRANGE`). The nightly stays as it is: all patches, all mutants.
+2. A deferred check is reported as deferred, by count and name, never as passed. The lister's count must equal what it names, and each
+   Actions job must report what the plan announced (`TIERDEFER`).
+3. Unknown means security (`TIERLIST`, `TIERSEL`): a path no reviewed line covers, a file the change adds, an unreadable list at the
+   base, a patch without a readable target. A change cannot lower the tier of its own files, and the patches it adds or edits always
+   run before it merges.
+4. A red, overdue, disabled or unreadable `after-merge` or `nightly` on `main` stops new merges (`MAINGATE`). The one exception is the
+   label `repairs-main`, which is printed as an exception and does not cover an unreadable state.
+
+**A change that edits only a test.** Such an edit selects the sabotages whose named test it can reach, in the tier of the sabotaged
+file (`TIERTEST`). The rule reads the
+edit test by test, because one test file owns several hundred driver patches and a new test in it cannot weaken an old one. Mutants
+stay selected by their target file only: an owning set is declared and derived over many files, and the nightly runs the whole
+watch-list, whose red also stops merges. An edit of a shared test helper selects neither; the nightly covers it.
+
+**Why the list is by path, with two filters over it.** A path says who reviewed it. The content filter catches a product file that starts
+to handle a protected field, and the word filter keeps a sabotage about organisation scope in an ordinary screen before the merge.
+Both only ever move a check to the safe side.
+
+**Consequences.** Of the 2,575 patches at the time of this amendment most guard security code, so the saving is small for a change to
+the kernel and large only for a change to product screens and engines. An after-merge run costs its selection twice for security
+code (once before, once after); that is the price of a base that does not depend on what a pull request ran.
+
+Sabotages 3620-3649 flip the six cases.

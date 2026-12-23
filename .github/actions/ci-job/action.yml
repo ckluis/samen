@@ -187,14 +187,14 @@ runs:
     # lines (the evidence scripts/mutation/rates.tsv is refreshed from) were lost exactly when the slices were healthy. The lines
     # are a few KB (one per target), so they are uploaded on every outcome as one small file; the logs stay failure-only.
     - name: Collect the mutation rates (seconds per mutant, per target)
-      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist') || contains(inputs.only, 'mutation_merged'))
       shell: bash
       run: |
         grep -rh 'seconds per mutant: ' _ci/logs > _ci/mutation-rates.txt 2>/dev/null || true
         [ -s _ci/mutation-rates.txt ] || rm -f _ci/mutation-rates.txt
 
     - name: Upload the mutation rates (also on success)
-      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist') || contains(inputs.only, 'mutation_merged'))
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ci-rates-${{ inputs.name }}

@@ -26,6 +26,9 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   `scripts/ci pr` before a PR: each call is budgeted to 540 s, so run it with a tool timeout of at least 600000 ms (the default 120 s kills it); on `INCOMPLETE n/m` run `scripts/ci resume`
   until the last line is `CI(pr): PASS n/n … — PR-READY` · `scripts/ci full` = nightly/opt-in (whole corpus +
   watch-list; Actions runs it nightly). `./ci.sh` / `./ci-fast.sh` are unbudgeted wrappers over the same steps.
+- Sabotages and mutants of a change run BEFORE the merge for security code, AFTER it (on `main`, `after-merge.yml`, every 3 h) for paths
+  with an `after-merge` line in `ci/break_tiers.conf`; unlisted = security. `DEFERRED` is not a pass. A red `after-merge` or `nightly` stops
+  merges (`ci-pr`); the pull request that repairs `main` takes the label `repairs-main`. `docs/ci.md` section 7b.
 - A red step prints a digest + `_ci/logs/<step>.log`; `scripts/ci status` · `explain <step>` · `list pr`;
   verdict in `_ci/last.json`. Content-cached (`--no-cache` forces); a FAIL is never cached and a FLAKY test
   still fails the run — fix the flake. Steps live in `ci/steps.conf`; a step must declare every path it reads.
