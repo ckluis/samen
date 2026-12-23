@@ -1,0 +1,20 @@
+# SABOTAGE: The index migration lists tables that have their index, so its rollback drops indexes an 
+#   earlier migration built.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/indexing_test.exs
+# MUST_FAIL: a run lists only what the database lacks, and a second one gets a name of its own
+diff --git a/samen_core/lib/mix/tasks/samen.gen.indexes.ex b/samen_core/lib/mix/tasks/samen.gen.indexes.ex
+index 82b14059..caa13f54 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.indexes.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.indexes.ex
+@@ -114,7 +114,7 @@ defmodule Mix.Tasks.Samen.Gen.Indexes do
+     with {:ok, spec} <- Samen.Indexing.spec(resource),
+          {:table, true} <- {:table, table?(repo, spec)},
+          {:ok, indexes} <- Samen.Indexing.live_indexes(repo, spec.schema, spec.table) do
+-      not Enum.any?(indexes, &Samen.Indexing.serves?(&1, spec)) and not String.contains?(waiting, inspect(spec.name))
++      is_list(indexes) and not String.contains?(waiting, inspect(spec.name))
+     else
+       {:table, false} ->
+         Mix.shell().info("samen.gen.indexes: skipping #{inspect(resource)} — its table is not in the database yet; migrate, then run this again")

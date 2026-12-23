@@ -1,0 +1,19 @@
+# SABOTAGE: A route without a gate and without a written reason passes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: fails, names the route, its target and the way out; a written reason clears the public ones
+diff --git a/samen_core/lib/samen/lint/route_governance.ex b/samen_core/lib/samen/lint/route_governance.ex
+index ee8ae055..0eb9255e 100644
+--- a/samen_core/lib/samen/lint/route_governance.ex
++++ b/samen_core/lib/samen/lint/route_governance.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Lint.RouteGovernance do
+     %{
+       checked: length(routes),
+       violations:
+-        for({key, route, router} <- open, not Map.has_key?(exceptions, key), do: violation(key, route, router)) ++
++        for({key, route, router} <- Enum.take(open, 0), not Map.has_key?(exceptions, key), do: violation(key, route, router)) ++
+           Enum.map(bad, &bad_exception(&1, all_keys)),
+       exceptions: valid
+     }

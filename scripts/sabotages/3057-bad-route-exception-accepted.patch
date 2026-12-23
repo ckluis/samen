@@ -1,0 +1,20 @@
+# SABOTAGE: A public-route entry without a reason, or for a route that is gated or gone, stays in the 
+#   config.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an entry without a reason, for no route, or for a route with a gate fails
+diff --git a/samen_core/lib/samen/lint/route_governance.ex b/samen_core/lib/samen/lint/route_governance.ex
+index ee8ae055..9f055039 100644
+--- a/samen_core/lib/samen/lint/route_governance.ex
++++ b/samen_core/lib/samen/lint/route_governance.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Lint.RouteGovernance do
+ 
+     open = for {key, route, router, false} <- routes, uniq: true, do: {key, route, router}
+     open_keys = MapSet.new(open, &elem(&1, 0))
+-    {valid, bad} = exceptions |> Enum.sort() |> Enum.split_with(fn {key, why} -> reason?(why) and key in open_keys end)
++    {valid, bad} = exceptions |> Enum.sort() |> Enum.split_with(fn {_key, why} -> is_binary(why) end)
+     all_keys = MapSet.new(routes, &elem(&1, 0))
+ 
+     %{

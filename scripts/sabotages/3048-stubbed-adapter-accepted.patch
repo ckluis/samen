@@ -1,0 +1,19 @@
+# SABOTAGE: A callback that answers {:ok, literal} for work it did not do passes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: each callback with a literal ok fails, and the message gives the honest answer
+diff --git a/samen_core/lib/samen/lint/stubbed_adapters.ex b/samen_core/lib/samen/lint/stubbed_adapters.ex
+index d8c70b80..7fc173c3 100644
+--- a/samen_core/lib/samen/lint/stubbed_adapters.ex
++++ b/samen_core/lib/samen/lint/stubbed_adapters.ex
+@@ -110,7 +110,7 @@ defmodule Samen.Lint.StubbedAdapters do
+   end
+ 
+   defp literal_ok?(:ok), do: true
+-  defp literal_ok?({:ok, value}), do: literal?(value)
++  defp literal_ok?({:ok, value}), do: literal?(value) and false
+   defp literal_ok?(_), do: false
+ 
+   defp literal?(value) when is_atom(value) or is_number(value) or is_binary(value), do: true
