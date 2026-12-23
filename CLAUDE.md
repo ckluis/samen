@@ -47,7 +47,7 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
 - Tests needing a shared Ecto sandbox call `Samen.TestSandbox.shared!(Repo)`; a raw `Sandbox.mode(_, {:shared, _})` fails
   `Samen.TestSandboxGuardTest` (it made the test process the owner: the `owner exited` flake). A test whose writes must
   COMMIT calls `Samen.TestSandbox.auto!(Repo)`; a raw `Sandbox.mode(_, :auto)` fails the same guard (nothing switched it
-  back, so later sync modules ran unsandboxed: #103). A step may drop
+  back, so later sync modules ran unsandboxed: #103). Neither belongs in an `async: true` module. A step may drop
   `<app>/test/*_test.exs` from its key only if it never runs ExUnit on that app (`NARROW` proves it).
 - Dialyzer (`dialyzer_*` steps; `scripts/dialyzer_gate.sh [app…]`): a warning not in that project's
   `.dialyzer_ignore.exs` fails, and so does an UNUSED entry. Fix it or add it WITH its reason — never a bare
