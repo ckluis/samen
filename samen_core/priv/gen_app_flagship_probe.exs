@@ -714,7 +714,7 @@ try do
       [Ecto.UUID.dump!(flagship_record.id)]
     )
 
-  real_masked = Samen.Masked.new(real_token, :pii_secret)
+  real_masked = Samen.Masked.new(real_token, :pii_sensitive)
 
   real_reveal = fn ->
     Samen.Reveal.reveal(real_operator, real_masked, :reveal_#{spec.abbrev}, #{module}.Vertical.Record, subject_id: real_subject)
@@ -825,6 +825,29 @@ try do
 
   IO.puts("FLAGSHIP: ADR-055 a REAL reveal in the generated app returns the seeded plaintext after approve " <>
             "(denied before the grant and after revoke), the audit chain verifies and lists the grant")
+
+  # A subject export of the record this app generated, with nothing configured by hand: the organisation is established
+  # from the record, the scaffolded sensitive field is personal data and comes back in clear, and another organisation
+  # is refused.
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: api_org) do
+    {:ok, %{organization: %{checked: true}, records: [%{archived_at: nil}], withheld: [], personal_data: [%{field: "secret", value: ^api_secret, current: true}]}} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the subject export of the generated record is not complete: \#{inspect(other, limit: 20)}")
+      System.halt(1)
+  end
+
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: Ecto.UUID.generate()) do
+    {:error, :subject_not_in_org} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: a subject export for another organisation was not refused: \#{inspect(other, limit: 5)}")
+      System.halt(1)
+  end
+
+  IO.puts("FLAGSHIP: a subject export of the generated record returns its sensitive field in clear to its own organisation and refuses another one")
 
   {:ok, api_user} =
     #{module}.Operator.User

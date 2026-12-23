@@ -29,6 +29,8 @@ defmodule Samen.DsarOrgBindingTest do
   alias Samen.Reveal.Grants
 
   @repo Repo
+  @org "00000000-0000-4000-8000-00000000000a"
+  @org_b "00000000-0000-4000-8000-00000000000b"
 
   # The REAL grant model, injected via the `:grant` opt (NOT global config) so this test never
   # races the suite's default `DenyAll`. `:reveal_grant_repo` / `:non_pii_repo` are already the
@@ -43,7 +45,7 @@ defmodule Samen.DsarOrgBindingTest do
     :ok
   end
 
-  defp subj, do: "dsar-org-subject-#{System.unique_integer([:positive])}"
+  defp subj, do: SamenCore.Support.DsarSubject.insert!(@org)
   defp actor, do: "operator-#{System.unique_integer([:positive])}"
 
   defp seed(subject_id) do
@@ -85,18 +87,26 @@ defmodule Samen.DsarOrgBindingTest do
       seed(s)
 
       # The SAME subject has a distinct event on org A's chain and on org B's chain.
-      seed_chain_event("org-A", s, "evt_in_org_a")
-      seed_chain_event("org-B", s, "evt_in_org_b")
+      seed_chain_event(@org, s, "evt_in_org_a")
+      seed_chain_event(@org_b, s, "evt_in_org_b")
+      # Control: the org-B event exists, so its absence below is the filter's doing.
+      assert s in Dsar.affected_subjects(repo: @repo, org_id: @org_b)
 
-      assert {:ok, bundle_a} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-A")
+      assert {:ok, bundle_a} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org)
       types_a = Enum.map(bundle_a.audit_trail, & &1.event_type)
       # Positive control: the legitimate in-org entry IS surfaced (not a blanket empty).
       assert "evt_in_org_a" in types_a
       # Cross-org isolation: org-B's entry for the same subject is NOT surfaced.
       refute "evt_in_org_b" in types_a
 
-      # Mirror: scoped to org B, only org-B events — the isolation is symmetric.
-      assert {:ok, bundle_b} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-B")
+      # The record is org A's, so org B gets no bundle at all, whatever its chain holds.
+      assert {:error, :subject_not_in_org} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org_b)
+
+      # Mirror: a record of org B shows only org-B events — the isolation is symmetric.
+      b = SamenCore.Support.DsarSubject.insert!(@org_b)
+      seed_chain_event(@org, b, "evt_in_org_a")
+      seed_chain_event(@org_b, b, "evt_in_org_b")
+      assert {:ok, bundle_b} = Dsar.export_subject(b, repo: @repo, plane: :tenant, org_id: @org_b)
       types_b = Enum.map(bundle_b.audit_trail, & &1.event_type)
       assert "evt_in_org_b" in types_b
       refute "evt_in_org_a" in types_b
@@ -119,7 +129,7 @@ defmodule Samen.DsarOrgBindingTest do
                  actor: requestor,
                  grant?: true,
                  grant: @grant,
-                 org_id: "org-1"
+                 org_id: @org
                )
 
       for v <- values(red), do: assert_masked_value!(v)
@@ -136,7 +146,7 @@ defmodule Samen.DsarOrgBindingTest do
                  plane: :operator,
                  actor: requestor,
                  grant: @grant,
-                 org_id: "org-1"
+                 org_id: @org
                )
 
       vals = values(green)
@@ -152,7 +162,7 @@ defmodule Samen.DsarOrgBindingTest do
                  plane: :operator,
                  actor: other,
                  grant: @grant,
-                 org_id: "org-1"
+                 org_id: @org
                )
 
       for v <- values(other_bundle), do: assert_masked_value!(v)

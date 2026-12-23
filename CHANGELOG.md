@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a subject export names everything it leaves out and belongs to one organisation
+
+`Samen.Dsar.export_subject/2` returns one record's vaulted fields with a statement of its own limits.
+
+- `withheld` names every field in a secret-class vault (a TOTP secret, a webhook signing secret) with the reason. The value is never decrypted, on any plane.
+- `not_included` names what lives outside the vault: clear columns, blind indexes, custom fields, files with a count, agent transcripts, and other records of the same person.
+- The record is looked up in the registered domains. A record of another organisation answers `{:error, :subject_not_in_org}`. When no record says which organisation owns the id, the tenant plane gets every value masked and `organization` gives the reason.
+- `records` says whether the record is archived. Each value says whether it is the current one or an earlier one that is still stored.
+- A value the key store cannot open now reads `[unreadable]`; `[shredded]` means its key was destroyed.
+- `mix samen.gen.app` and `mix samen.gen.resource` route the scaffolded sensitive field to the vault `:pii_sensitive`, a personal-data vault, so an export returns it. `:pii_secret` is for sign-in and signing secrets.
+
+Upgrade guide: step D26. A field of an existing app can be moved with one documented statement; without it, the field is named under `withheld`.
+
 ### Changed: the Security page names the operator and the record of every reveal, and links the record
 
 Settings, Security lists the latest 50 of the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).

@@ -48,6 +48,7 @@ steps, in order:
 - **C11** The kernel schema delegate (every generated app) — The person runs sub-steps 3 to 7 against the production database (the dry run, the grant report, the review of active reveal grants, `mix ecto.migrate` and the new database role); the agent writes the migration and the boot check (sub-steps 1 and 2).
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
+- **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -523,7 +524,7 @@ period.
 - `config :samen_web, Samen.Web.Csv, max_export_rows: n` sets the CSV export limit (default 100,000; a larger export is refused
   with 413 before any row is read).
 - `config :samen_core, :secret_vaults, [...]` lists a host vault that holds authentication secrets, so a data-subject export
-  never decrypts it.
+  names it under `withheld` and never decrypts it.
 
 Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
@@ -1598,7 +1599,7 @@ forbidden errors on writes.
   `state_result/3`.
 - Erasure checks blind-index coverage before it destroys a key (an unregistered `_bidx` column returns
   `{:error, {:blind_index_uncovered, ...}}`); `Samen.Erasure.pending/1` lists unfinished erasures; a subject export never decrypts
-  secret-class vaults.
+  secret-class vaults and names what they hold (step D26).
 
 Find it: `rg -n 'Tagging|SearchIndex|Calendar.Event|SavedViews|vt_|materialize|Webhook.deliver|over_threshold|Consent.state|Erasure|Dsar' lib test priv`
 
@@ -1779,6 +1780,52 @@ people who call your API: a client that sent a filter and got everything now get
 
 **Check.** `GET /api/v1/<type>?filter[name]=x` answers 400 with `"code": "invalid_filter"`, and the same address without the
 parameter answers 200.
+
+### D26. A subject export names what it leaves out, and a sensitive business field can be exported
+
+**Operator part.** The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+
+**When this applies.** Your app calls `Samen.Dsar.export_subject/2`, or a resource has a field routed to `:pii_secret`
+(`rg -n 'export_subject|pii_secret' lib`). An app generated before this step has one on `Vertical.Record` and on every resource
+from `mix samen.gen.resource`: the field named `secret`.
+
+1. Code that reads the export:
+   - `:org_id` must be the organisation that owns the record. Another one answers `{:error, :subject_not_in_org}`.
+   - When the organisation cannot be told (no record with this id in the registered domains, or a record without one),
+     `organization.checked` is `false` with the reason, and the tenant plane gets every value masked. To export the vaulted
+     fields of a record that was deleted, use the operator plane with a reveal grant for that id.
+   - `withheld` names every field in a secret-class vault and never carries its value. `not_included` names what the export does
+     not hold: clear columns, custom fields, files, other records. Hand both over with the export.
+   - `current` is `false` on an earlier value that is still stored. `"[unreadable]"` is a value the key store could not open now:
+     fix the key store and export again.
+2. `:pii_secret` is for sign-in and signing secrets. A field that holds a person's or a customer's data belongs in a personal-data
+   vault, or the export only names it. To move one, change the vault in the resource, in both places:
+
+   ```elixir
+   vault(:pii_sensitive)
+   pii_attribute(:secret, :string, vault: :pii_sensitive, description: "...")
+   ```
+
+   Leave `Identity.Credential` and `Primitives.Webhook` as they are.
+3. The stored values still name the old vault, and a value is read only when the vault matches. Between the deploy and this
+   statement the field reads masked on every plane; nothing is lost. Run it once per moved field, with the resource's table and
+   its id column in place of `abc_widget` and `abc_id`, and the field's name in place of `secret`:
+
+   ```sql
+   UPDATE pii_vault
+      SET vault_name = 'pii_sensitive', label = 'pii_sensitive/secret'
+    WHERE vault_name = 'pii_secret'
+      AND field_name = 'secret'
+      AND subject_id IN (SELECT abc_id::text FROM abc_widget);
+   ```
+
+   It changes no key, no encrypted value, no token and no row of the app's own tables, so blind indexes and erasure work as
+   before. To undo it, swap the two vault names and deploy the previous resource.
+
+If you do not move the field, nothing breaks: it reads as before, and an export names it under `withheld`.
+
+**Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
+`organization.checked: true` and the moved field in `personal_data`.
 
 ## E. Test changes
 
@@ -2039,6 +2086,8 @@ B25 (the record screen) comes from the build, not from the upgrade test: `samen_
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
+
+D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

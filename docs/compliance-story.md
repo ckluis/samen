@@ -91,7 +91,7 @@ data controller.
 | **Art. 30 — Records of processing** | The machine-readable catalog (`schema.dict.json`) plus the PII classification registry (`pii_classify`) form a live, enforced PII inventory — every PII column is declared and reviewed, or the build fails. | The catalog is an engineering inventory; mapping it into a formal Art. 30 register is your process. |
 | **Art. 25 — Data protection by design & default** | Masking is the field's *default value*; the vault, org-scope, and audit are injected by the base macro. "By default" is literal here, not aspirational. | By-design ≠ certified; an auditor still evaluates your deployment. |
 | **Art. 32 — Security of processing** | Envelope encryption with per-subject keys held outside the database, fail-closed reveal, tamper-evident audit, and a fail-closed verifier gate. | Real-cloud KMS/HSM posture and pen-testing are operator responsibilities. |
-| **Art. 15/20 — Access & portability** | The versioned JSON:API over the same Ash resources gives a subject-scoped export path; tenant keys read their own org's PII in clear. | A packaged, subject-initiated DSAR export workflow is a product surface you assemble on the API, not a turnkey button. |
+| **Art. 15/20 — Access & portability** | `Samen.Dsar.export_subject/2` returns one record's vaulted fields to the organisation that owns it, names what it withholds (sign-in secrets) and what it does not hold (clear columns, files, custom fields, other records), and records the access. The versioned JSON:API over the same Ash resources reads the rest; tenant keys read their own org's PII in clear. | A packaged, subject-initiated DSAR export workflow is a product surface you assemble on the API, not a turnkey button. |
 
 ---
 
