@@ -26,6 +26,6 @@ diff --git a/samen_core/lib/samen/vault/change.ex b/samen_core/lib/samen/vault/c
    defp repo!(changeset) do
 -    AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate) ||
 +    AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate) &&
-       Application.get_env(:samen_core, :vault_repo) ||
+       Samen.Repo.configured([:vault_repo]) ||
        raise "Samen.Vault.Change: could not resolve a repo for #{inspect(changeset.resource)}"
    end

@@ -1,0 +1,19 @@
+# SABOTAGE: An app configured before the one key existed has to change its config to compile
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: an app that sets only the keys it had before compiles, on its own repo
+diff --git a/samen_core/lib/samen/repo.ex b/samen_core/lib/samen/repo.ex
+index 34534bbb..edea2577 100644
+--- a/samen_core/lib/samen/repo.ex
++++ b/samen_core/lib/samen/repo.ex
+@@ -31,7 +31,7 @@ defmodule Samen.Repo do
+   these on. The key store's binding reads `:vault_repo` itself, so an app keeps that key beside `:repo`.
+   """
+ 
+-  @app_wide [:vault_repo, :verify_repo, :reveal_grant_repo, :non_pii_repo]
++  @app_wide [:verify_repo, :reveal_grant_repo, :non_pii_repo]
+ 
+   @part_keys @app_wide ++
+                ~w(impersonation_repo audit_chain_repo operator_suspension_repo query_budget_ledger_repo aud_event_repo webhook_repo

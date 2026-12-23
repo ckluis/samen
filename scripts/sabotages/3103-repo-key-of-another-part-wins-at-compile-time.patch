@@ -1,0 +1,19 @@
+# SABOTAGE: A resource follows the vault's repo although the app named its repo
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: the one repo key wins over a key that belongs to another part
+diff --git a/samen_core/lib/samen/repo.ex b/samen_core/lib/samen/repo.ex
+index 34534bbb..7cf6f546 100644
+--- a/samen_core/lib/samen/repo.ex
++++ b/samen_core/lib/samen/repo.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Repo do
+ 
+   @doc "The repo a framework resource compiles against (see the module documentation). Stops the build when the app names none."
+   defmacro compiled!(key) when is_atom(key) do
+-    Enum.find_value([key, :repo | @app_wide], fn name ->
++    Enum.find_value([key | @app_wide] ++ [:repo], fn name ->
+       Application.compile_env(__CALLER__, :samen_core, name, nil)
+     end) || raise ArgumentError, missing(key)
+   end
