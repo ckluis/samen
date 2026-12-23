@@ -75,7 +75,7 @@ lifecycle substrate + work objects + the LiveView client are **section L**). **H
 the identity spine, its auth-surface rate-limiting, and the Stripe/ESP adapters are complete and
 verified — **but everything runs on the keyless lane.** Billing/ESP dispatch is proven against
 hermetic fakes + injected-transport cassettes; **no host in this repository wires a live provider**. A generated app ships Postmark wired to the `POSTMARK_SERVER_TOKEN` setting:
-production does not start until mail is set up or declared off. Billing starts unconfigured and says so, production persistence is
+production does not start until mail is set up or declared off. Billing starts unconfigured and says so. Production persistence is
 fake-backed with the Ash-backed mirrors' host-wiring **deferred to T108**, and the live lanes
 (`STRIPE_TEST_KEY`, `SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) are documented-but-not-CI. The AI layer and the
 agent loop are built (ADR-043, ADR-047); no shipped screen or trigger starts a run yet.
