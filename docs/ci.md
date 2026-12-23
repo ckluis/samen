@@ -309,6 +309,26 @@ database. Not the JavaScript client or connected-mount behaviour: every journey-
 POST. One source flip runs in the probe: the generated router's `samen_auth_routes(...)` line is removed and the journey must
 turn red at t0; the router is restored byte-exact.
 
+## 5d. The container drill of the key store
+
+`kms_container_drill` (`scripts/kms_container_drill.sh`, modes `pr` and `full`, its own Actions job) runs the key store commands
+an operator copies from `docs/upgrade/from-v0.1.0.md` (steps A9, B23 and B24) and from the generated deploy runbook, on Linux.
+The commands stand between `<!-- drill:kms-container:<name> begin -->` and `end` markers. The drill reads them from both
+documents, requires the same commands in both once the placeholders are filled in, builds the generated `Dockerfile` of a freshly
+generated `--deploy` app, starts a throwaway Postgres with TLS, and runs each command as written:
+
+- create on a new volume (refused while the volume is root's; 32 bytes, mode 0600, the app's owner; a second create is refused);
+- migrate, first operator, first account, start, `/healthz` and `/readyz`, and the copy a running release writes;
+- copy-in of keys another user owns, then the check; the same copy-in without its owner change must be refused, naming both uids;
+- the bind command: already bound, another key store, a database without a binding (dry run, then the count);
+- the rules only Linux shows: the container's own file system, a tmpfs, another `--user`.
+
+A new or changed command goes between the markers in both documents; a placeholder the drill has no value for fails it. The step
+needs a container runtime and fails without one, so a local `scripts/ci pr` needs Docker (or `colima start`) running.
+`samen_core/test/kms_container_drill_test.exs` proves the rest everywhere: the documents agree, the images are pinned by digest,
+and the drill catches every defect planted in a model of Docker (`scripts/kms_container_drill_test.py`). Generated passwords and
+the endpoint secret are redacted from its output, and the keys live only in volumes the drill makes and removes.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,

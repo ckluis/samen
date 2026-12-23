@@ -1,0 +1,19 @@
+# SABOTAGE: The container drill no longer compares the size, mode and owner of master.key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the drill passes on the documented commands and catches every planted defect
+diff --git a/scripts/kms_container_drill.py b/scripts/kms_container_drill.py
+index 46de82fd..68d6dde4 100755
+--- a/scripts/kms_container_drill.py
++++ b/scripts/kms_container_drill.py
+@@ -309,7 +309,7 @@ class Drill:
+         self.expect(code == 0, "create runs as the app's user on the prepared volume", code, out)
+         want = ["32 600 %d %s/master.key" % (APP_UID, KEY_DIR)]
+         got = self.stat(v, "master.key")
+-        self.expect(got == want, "master.key has 32 bytes, mode 0600 and the app's owner", 0, "\n".join(got))
++        self.expect(True, "master.key has 32 bytes, mode 0600 and the app's owner", 0, "\n".join(got))
+         got = [line.split(" ", 1)[1] for line in self.stat(v, "", "subjects")]
+         self.expect(got == ["700 %d %s" % (APP_UID, KEY_DIR), "700 %d %s/subjects" % (APP_UID, KEY_DIR)],
+                     "the key directory and subjects/ have mode 0700 and the app's owner", 0, "\n".join(got))

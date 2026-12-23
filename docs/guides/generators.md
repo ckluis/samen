@@ -58,6 +58,23 @@ is reserved or a file is written, naming the rule. Write only what the generated
 with `-` is passed as `--description="-…"`. The generator describes the fixed scaffold fields (`name`, `label`, `status`,
 the vault field) itself and takes no other field specs.
 
+## Adding an agent: `mix samen.gen.agent`
+
+```bash
+mix samen.gen.agent --scope Support --name Triage --tools search_records,fetch_record
+```
+
+It writes the agent module and a test that needs no database. The app's first agent also sets up what every agent runs on:
+
+- `Samen.AI.Domain` in the app's `ash_domains` and in `:host_domains`;
+- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `approver_membership`;
+- one migration that delegates to `Samen.AI.Migration`, unless a migration of the app already creates these tables.
+
+A second agent changes none of these. If `config/config.exs` was edited so far that an item has no place to go, the command names the
+line to add and writes nothing. It ends with the steps that remain: recompile `samen_core` (it reads the repo keys when it compiles),
+migrate, re-dump `schema.dict.json`, choose a model provider, and add `samen_ai_routes(...)` to the router to show the AI pages.
+`mix samen.verify.agent_install`, a step of the generated `ci.sh`, checks the result.
+
 ## What it produces
 
 A sibling Mix project depending on `samen_core` via a **computed relative path** (`../samen_core`
@@ -218,7 +235,8 @@ own output (`--- step N/M: …`); this is the headless/web shape, in order:
 8   samen.verify.sink_schema (+ replay_schema, signals_no_pii)
 9   samen.verify.metric_labels          14b samen.verify.no_pan_columns
 9b  samen.verify.oban_queues            15  samen.verify.aggregate_privacy
-16  samen.verify.ai_prompt_masking      17  mix test (default suite)
+16  samen.verify.ai_prompt_masking      16b samen.verify.agent_install
+17  mix test (default suite)
 18  anti-tautology probe (vault path)
 ```
 

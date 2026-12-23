@@ -25,7 +25,7 @@ defmodule AcmeWeb.Router do
       signed-out page (the app's name, "Sign in", "Create account").
 
   The public JSON:API (WS-D D3) is FORWARDED to `AcmeWeb.Api.Endpoint`
-  under the versioned `/api/v1` namespace.
+  under the versioned `/api/v1` namespace; `/mcp` serves its read routes as MCP tools.
 
   Every tenant/shared mount carries the `@current_org_labels` seam, whose
   `:authn` label (`{:app_env, :acme, :auth_required?}`) is the
@@ -101,6 +101,9 @@ defmodule AcmeWeb.Router do
     router: AcmeWeb.Api.Router,
     key_auth: AcmeWeb.Api.KeyAuthPlug
   )
+
+  # The MCP server (`POST /mcp`): the API's read routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+  samen_mcp_route(router: AcmeWeb.Api.Router, key_auth: AcmeWeb.Api.KeyAuthPlug)
 
   scope "/", AcmeWeb do
     pipe_through(:browser)

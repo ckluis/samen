@@ -31,6 +31,7 @@ dialyzer_adapters_b	13.7	30	21
 dialyzer_core	17.4	35	21
 dialyzer_verticals	25.0	50	21
 gen_flagship	13.2	30	60
+kms_container_drill	5.9	15	1
 gen_probes	13.1	30	20
 multinode	2.9	15	5
 mutation	2.0	15	60

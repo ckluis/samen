@@ -47,21 +47,40 @@ defmodule Samen.AI.Agent.FoldSource do
 
   require Samen.Repo
 
+  resource do
+    description("Which data subject a summarized part of an agent run drew on, as a pseudonym, so an erasure can withdraw that summary.")
+  end
+
   postgres do
     table(@table)
     repo(Samen.Repo.compiled!(:samen_ai_agent_fold_source_repo))
   end
 
   attributes do
-    attribute(:run_id, :uuid, public?: true, allow_nil?: false)
-    attribute(:fold_n, :integer, public?: true, allow_nil?: false)
+    attribute(:run_id, :uuid,
+      public?: true,
+      allow_nil?: false,
+      description: "The agent run this row belongs to."
+    )
+    attribute(:fold_n, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The number of the summary within its run."
+    )
 
     # The TOKEN. Never a subject id, never a value — see the moduledoc.
-    attribute(:subject_ref, :string, public?: true, allow_nil?: false)
+    attribute(:subject_ref, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "A pseudonym made with the data subject's own key, never the subject's id; erasing the key makes it meaningless."
+    )
 
     # §7.3 step 3: the neutralizing stamp. Set by `withdraw_subject/3` when the subject
     # behind `subject_ref` is erased. The row survives; only the key that resolves it dies.
-    attribute(:withdrawn_at, :utc_datetime_usec, public?: true)
+    attribute(:withdrawn_at, :utc_datetime_usec,
+      public?: true,
+      description: "When the summary was withdrawn because the subject was erased; empty while it stands."
+    )
   end
 
   identities do

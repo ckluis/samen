@@ -3,19 +3,17 @@
 # NOTE: this app depends on samen_core, samen_web and samen_postmark via `{:_, path: "..."}`, so the
 # Docker BUILD CONTEXT must be the monorepo root that contains samen_core/, samen_web/,
 # samen_postmark/ and acme/ — not the app dir alone. See docs/runbooks/deploy.md §"Build context".
-# FAIL-HONEST: this Dockerfile is structurally correct but is NOT built in CI and does
-# not imply a live image; the operator builds + pushes it (an OPERATOR-TODO in the runbook).
+# The build of this image and the key store commands of docs/runbooks/deploy.md are run by the Samen repo's
+# container drill (`scripts/kms_container_drill.sh`) on a freshly generated app. That does not imply a live image:
+# the operator builds + pushes it (an OPERATOR-TODO in the runbook).
 
-# Versions match the repo's gated toolchain (spikes/s00_smoke/VERSIONS.md) —
-# keep in sync when the toolchain moves (D9/D10 gate P2).
-ARG ELIXIR_VERSION=1.20.2
-ARG OTP_VERSION=29.0
-ARG DEBIAN_VERSION=bookworm-20250203-slim
+# The base images are pinned by digest (the tag says what the digest is). The toolchain is the one of the Samen
+# repo's `.tool-versions`: change the tag and the digest together when it moves.
+ARG BUILDER_IMAGE="hexpm/elixir:1.20.4-erlang-29.1.1-debian-bookworm-20261005-slim@sha256:1ae099301985ddf8a723ad50cc25e37dd854497aec12cebf984c195570b0d83e"
+ARG RUNNER_IMAGE="debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587"
 
-ARG BUILDER_IMAGE="hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
-ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}"
-
-FROM ${BUILDER_IMAGE} AS builder
+# ---- hex dependencies (this stage is reused while the mix files and the compile-time config do not change) ----
+FROM ${BUILDER_IMAGE} AS deps
 
 RUN apt-get update -y \
   && apt-get install -y build-essential git \
@@ -27,6 +25,22 @@ ENV MIX_ENV="prod"
 
 RUN mix local.hex --force && mix local.rebar --force
 
+COPY samen_core/mix.exs samen_core/
+COPY samen_web/mix.exs samen_web/
+COPY samen_postmark/mix.exs samen_postmark/
+COPY acme/mix.exs acme/mix.lock* acme/
+COPY acme/config/config.exs acme/config/prod.exs acme/config/
+
+WORKDIR /build/acme
+
+RUN mix deps.get --only prod
+RUN mix deps.compile --skip-local-deps
+
+# ---- the release ----
+FROM deps AS builder
+
+WORKDIR /build
+
 # The path deps must be present in the build context (monorepo root).
 COPY samen_core samen_core
 COPY samen_web samen_web
@@ -35,7 +49,6 @@ COPY acme acme
 
 WORKDIR /build/acme
 
-RUN mix deps.get --only prod
 RUN mix deps.compile
 RUN mix compile
 

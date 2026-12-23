@@ -93,10 +93,10 @@ defmodule Samen.Schema.TableCoverage do
     %{
       "aie_embedding" => "AI plane (`Samen.AI.Embeddings`, the support knowledge base's suggestions, AI search): only the surfaces an app mounts through `samen_ai_routes` / `mix samen.gen.agent` write or read it, and no default generated-app path does while no embedder is configured (`config :samen_core, Samen.AI, embedder:`; unconfigured outside test the embeddings calls answer `{:error, :not_configured}` before the table is read); with an embedder configured those calls fail without it with a Postgres undefined_table error and nothing else is affected (the generator emits no migration for it, the AI plane's own migrations create it)",
       "ai_agent_fold_source" => "AI plane (`Samen.AI.Agent.FoldSource`): every read and write checks `to_regclass` first; without the table erasure's provenance-withdrawal arm records `table: :absent` and withdraws nothing, and run-citing lookups answer `[]`, so an app without the AI plane erases exactly as before",
-      "ai_agent_kill" => "AI plane (`Samen.AI.Domain`) tables: nothing reads them unless the app mounts the domain; mounted without them the AI actions fail with a Postgres undefined_table error and nothing else is affected",
+      "ai_agent_kill" => "AI plane (`Samen.AI.Domain`) tables: nothing reads them unless the app mounts the domain; mounted without them the AI actions fail with a Postgres undefined_table error, an agent start answers `:not_installed`, `mix samen.verify.agent_install` names them, and nothing else is affected; `mix samen.gen.agent` adds their migration (`Samen.AI.Migration`) with an app's first agent",
       "ai_agent_run" => "AI plane: as `ai_agent_kill`",
       "ai_agent_turn" => "AI plane: as `ai_agent_kill`",
-      "ai_model_call" => "AI plane: as `ai_agent_kill`; the generator emits its migration only for an app that mounts `Samen.AI.Domain`",
+      "ai_model_call" => "AI plane: as `ai_agent_kill`; `mix samen.gen.agent` adds its migration with the others",
       "ai_prompt" => "AI plane: as `ai_agent_kill`",
       "ai_support_reply_draft" => "AI plane: as `ai_agent_kill`"
     }

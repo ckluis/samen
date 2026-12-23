@@ -35,47 +35,104 @@ defmodule Samen.AI.Agent.Turn do
 
   require Samen.Repo
 
+  resource do
+    description("One turn of an agent run: the tool it chose, how it ended and what it used. No prompt, argument value or result text.")
+  end
+
   postgres do
     table("ai_agent_turn")
     repo(Samen.Repo.compiled!(:samen_ai_agent_turn_repo))
   end
 
   attributes do
-    attribute(:run_id, :uuid, public?: true, allow_nil?: false)
-    attribute(:turn_index, :integer, public?: true, allow_nil?: false)
+    attribute(:run_id, :uuid,
+      public?: true,
+      allow_nil?: false,
+      description: "The agent run this row belongs to."
+    )
+    attribute(:turn_index, :integer,
+      public?: true,
+      allow_nil?: false,
+      description: "The position of the turn in its run; one row per run and position."
+    )
 
     attribute(:status, :atom,
       public?: true,
       allow_nil?: false,
-      constraints: [one_of: [:proposed, :done, :failed]]
+      constraints: [one_of: [:proposed, :done, :failed]],
+      description: "Whether the turn is proposed, done or failed."
     )
 
     # A3: the chosen tool's registry kind (a bounded registry atom rendered to string).
-    attribute(:tool_kind, :string, public?: true)
+    attribute(:tool_kind, :string,
+      public?: true,
+      description: "The registry name of the tool the model chose; empty for a turn without a tool."
+    )
 
     # A3: the model-emitted tool-arg KEY NAMES only — never a value (ADR-047 §6).
-    attribute(:arg_keys, {:array, :string}, public?: true, allow_nil?: false, default: [])
+    attribute(:arg_keys, {:array, :string},
+      public?: true,
+      allow_nil?: false,
+      default: [],
+      description: "The names of the arguments the model passed to the tool, never their values."
+    )
 
-    attribute(:error_kind, :string, public?: true)
+    attribute(:error_kind, :string,
+      public?: true,
+      description: "The bounded reason a turn failed, never a message text."
+    )
 
-    attribute(:input_tokens, :integer, public?: true, allow_nil?: false, default: 0)
+    attribute(:input_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Uncached input tokens the provider reported for the turn."
+    )
     # Issue #74: input SERVED from the provider's prompt cache, its own bucket.
-    attribute(:cached_input_tokens, :integer, public?: true, allow_nil?: false, default: 0)
-    attribute(:output_tokens, :integer, public?: true, allow_nil?: false, default: 0)
-    attribute(:duration_ms, :integer, public?: true, allow_nil?: false, default: 0)
+    attribute(:cached_input_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Input tokens the provider read from its prompt cache for the turn."
+    )
+    attribute(:output_tokens, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "Output tokens the provider reported for the turn."
+    )
+    attribute(:duration_ms, :integer,
+      public?: true,
+      allow_nil?: false,
+      default: 0,
+      description: "How many milliseconds the turn took."
+    )
 
     # The dispatched provider, as a bounded identifier (`%Completion{}.provider`, e.g.
     # "scripted") — never payload content.
-    attribute(:provider, :string, public?: true)
+    attribute(:provider, :string,
+      public?: true,
+      description: "The short name of the provider that answered the turn."
+    )
 
     # Honesty provenance (T152): stamped from `%Completion{}.simulated` — by construction
     # at the chokepoint's dispatch site, never parsed from text.
-    attribute(:simulated, :boolean, public?: true, allow_nil?: false, default: false)
+    attribute(:simulated, :boolean,
+      public?: true,
+      allow_nil?: false,
+      default: false,
+      description: "True when a simulated provider answered the turn and not a real model."
+    )
 
     # A2: bounded replay/outcome provenance (e.g. %{"replayed" => true}). Every write
     # passes `Samen.AI.Agent.bounded_meta/1` (default-deny: plain string-keyed scalars
     # only) — a struct/exception/rich term can never be inspect-ed into this jsonb.
-    attribute(:meta, :map, public?: true, allow_nil?: false, default: %{})
+    attribute(:meta, :map,
+      public?: true,
+      allow_nil?: false,
+      default: %{},
+      description: "Bounded replay and outcome facts, as plain keys and scalar values without any text from the model."
+    )
   end
 
   identities do

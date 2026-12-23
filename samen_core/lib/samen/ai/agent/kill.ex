@@ -47,6 +47,10 @@ defmodule Samen.AI.Agent.Kill do
 
   require Samen.Repo
 
+  resource do
+    description("The stop switch for one agent definition in one organization, with who threw it and who released it.")
+  end
+
   postgres do
     table("ai_agent_kill")
     repo(Samen.Repo.compiled!(:samen_ai_agent_kill_repo))
@@ -54,22 +58,43 @@ defmodule Samen.AI.Agent.Kill do
 
   attributes do
     # The agent DEFINITION name (`definition().name` — authored, validated, bounded).
-    attribute(:agent, :string, public?: true, allow_nil?: false)
+    attribute(:agent, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "The name of the agent definition that is stopped."
+    )
 
     # A bounded trip reason (closed set — `Samen.AI.Agent.Breaker.bounded_reason/1`
     # degrades anything unexpected to "operator" rather than rejecting a KILL, the
     # `safe_error_kind/1` posture: a switch must never fail to throw because its label
     # was unfamiliar). Stored as plain text, the `arn_state` precedent, so the set can
     # widen with no migration.
-    attribute(:reason, :string, public?: true, allow_nil?: false)
+    attribute(:reason, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "Why the agent was stopped: an operator, the run rate limit or repeated provider errors."
+    )
 
-    attribute(:killed_at, :utc_datetime_usec, public?: true, allow_nil?: false)
-    attribute(:killed_by, :string, public?: true)
+    attribute(:killed_at, :utc_datetime_usec,
+      public?: true,
+      allow_nil?: false,
+      description: "When the agent was last stopped."
+    )
+    attribute(:killed_by, :string,
+      public?: true,
+      description: "The id of the operator who stopped the agent; empty when a limit did."
+    )
 
     # Non-nil AND at-or-after `killed_at` ⇒ the definition is live again. Retained (never
     # deleted) so the row carries its own history.
-    attribute(:rearmed_at, :utc_datetime_usec, public?: true)
-    attribute(:rearmed_by, :string, public?: true)
+    attribute(:rearmed_at, :utc_datetime_usec,
+      public?: true,
+      description: "When an operator allowed the agent again; empty while it is stopped."
+    )
+    attribute(:rearmed_by, :string,
+      public?: true,
+      description: "The id of the operator who allowed the agent again."
+    )
   end
 
   identities do
