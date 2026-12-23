@@ -1,0 +1,18 @@
+# SABOTAGE: the due scan reads the run table without its index
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/ai_migration_test.exs
+# MUST_FAIL: the framework's migration lays exactly this host's AI tables
+diff --git a/samen_core/lib/samen/ai/migration.ex b/samen_core/lib/samen/ai/migration.ex
+index c46ed09d..18850c8d 100644
+--- a/samen_core/lib/samen/ai/migration.ex
++++ b/samen_core/lib/samen/ai/migration.ex
+@@ -125,7 +125,6 @@ defmodule Samen.AI.Migration do
+ 
+     create(index(:ai_agent_run, [:arn_org_id], name: "ai_agent_run_org_idx"))
+     # The due scan's selector (`next_turn_at <= now`).
+-    create(index(:ai_agent_run, [:arn_next_turn_at], name: "ai_agent_run_next_turn_at_idx"))
+   end
+ 
+   defp agent_turn do

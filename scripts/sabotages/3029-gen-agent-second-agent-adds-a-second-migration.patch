@@ -1,0 +1,22 @@
+# SABOTAGE: each agent adds the migration that creates the same tables
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_agent_install_test.exs
+# MUST_FAIL: a second agent changes neither the config nor the migrations
+diff --git a/samen_core/lib/samen/gen/agent_install.ex b/samen_core/lib/samen/gen/agent_install.ex
+index 0fa83af5..bca9983b 100644
+--- a/samen_core/lib/samen/gen/agent_install.ex
++++ b/samen_core/lib/samen/gen/agent_install.ex
+@@ -175,10 +175,7 @@ defmodule Samen.Gen.AgentInstall do
+     missing = Install.tables() -- Enum.map(laid, &elem(&1, 0))
+ 
+     cond do
+-      missing == [] ->
+-        {[], []}
+-
+-      laid == [] ->
++      laid == [] or missing == [] ->
+         {[{Path.join(dir, "#{Post.next_migration_ts(spec.app_dir)}_samen_ai.exs"), migration_source(spec)}], []}
+ 
+       true ->

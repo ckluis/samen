@@ -40,6 +40,10 @@ defmodule Samen.AI.Prompt do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "aip"
 
+  resource do
+    description("One immutable version of a named prompt template an organization wrote. A change is a new version, never an edit.")
+  end
+
   postgres do
     table("ai_prompt")
     repo(Application.compile_env(:samen_core, :samen_ai_prompt_repo, SamenCore.TestRepo))
@@ -48,17 +52,30 @@ defmodule Samen.AI.Prompt do
   attributes do
     # The managed template's logical name (e.g. "support.triage_summary"). Multiple rows
     # share a name — one per version.
-    attribute(:name, :string, public?: true, allow_nil?: false)
+    attribute(:name, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "The template's name; every version of one template shares it."
+    )
 
     # The immutable integer version, computed by Samen.AI.PromptChange (current max + 1 for
     # {org_id, name}, starting at 1). Never writable directly — writable?: false keeps it out
     # of every action's default `accept`, so only the Change (via force_change_attribute/3)
     # ever sets it.
-    attribute(:version, :integer, public?: true, allow_nil?: false, writable?: false)
+    attribute(:version, :integer,
+      public?: true,
+      allow_nil?: false,
+      writable?: false,
+      description: "The version number, counted from 1 for each organization and template name."
+    )
 
     # The template body text. PII-scanned + vt_-sentinel-scanned at write (see moduledoc);
     # never itself vault-routed (a Prompt is an AUTHORED artifact, not subject data).
-    attribute(:body, :string, public?: true, allow_nil?: false)
+    attribute(:body, :string,
+      public?: true,
+      allow_nil?: false,
+      description: "The template text, refused at write when it looks like personal data or holds a vault token."
+    )
   end
 
   identities do

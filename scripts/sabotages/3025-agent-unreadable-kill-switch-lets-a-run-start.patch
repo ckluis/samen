@@ -1,0 +1,19 @@
+# SABOTAGE: an unreadable kill switch counts as off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/agent_install_test.exs
+# MUST_FAIL: a table that exists and cannot be read stays :killed
+diff --git a/samen_core/lib/samen/ai/agent/breaker.ex b/samen_core/lib/samen/ai/agent/breaker.ex
+index ae4faf32..90715a0b 100644
+--- a/samen_core/lib/samen/ai/agent/breaker.ex
++++ b/samen_core/lib/samen/ai/agent/breaker.ex
+@@ -236,7 +236,7 @@ defmodule Samen.AI.Agent.Breaker do
+       {:error, error} ->
+         # closed: an unreadable kill row reads as KILLED (the definition does not run); reported so the cause is known
+         Samen.Observability.Failure.report(:breaker_definition_killed, org_id, error)
+-        true
++        false
+     end
+   rescue
+     e ->
