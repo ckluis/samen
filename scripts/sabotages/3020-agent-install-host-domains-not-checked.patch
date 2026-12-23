@@ -1,0 +1,19 @@
+# SABOTAGE: the verifier does not look for the AI domain in the framework's own list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/agent_install_test.exs
+# MUST_FAIL: a domain missing from either list is named with that list
+diff --git a/samen_core/lib/samen/ai/install.ex b/samen_core/lib/samen/ai/install.ex
+index 6b1554c2..f8cd1a7d 100644
+--- a/samen_core/lib/samen/ai/install.ex
++++ b/samen_core/lib/samen/ai/install.ex
+@@ -89,7 +89,7 @@ defmodule Samen.AI.Install do
+   defp running?(repo), do: Code.ensure_loaded?(repo) and is_pid(Process.whereis(repo))
+ 
+   defp domain_problems(host) do
+-    for {list, name} <- [{host.ash_domains, "the app's own `ash_domains`"}, {host.host_domains, "`config :samen_core, :host_domains`"}],
++    for {list, name} <- [{host.ash_domains, "the app's own `ash_domains`"}],
+         Samen.AI.Domain not in list do
+       "Samen.AI.Domain is not in #{name}: add it to that list in config/config.exs."
+     end

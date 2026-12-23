@@ -5,7 +5,7 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: ci.sh checks the generated MCP tools
 diff --git a/samen_core/priv/templates/ci_sh_api.eex b/samen_core/priv/templates/ci_sh_api.eex
-index c0df7b70..c2838221 100644
+index 32d0152..2b8b1cc 100644
 --- a/samen_core/priv/templates/ci_sh_api.eex
 +++ b/samen_core/priv/templates/ci_sh_api.eex
 @@ -167,7 +167,6 @@ echo "    PASSED"
@@ -15,4 +15,4 @@ index c0df7b70..c2838221 100644
 -mix samen.verify.tool_surface
  echo "    PASSED"
  
- echo "--- step 18/19: mix test (default suite)"
+ # agent_install: an app that has an agent (`mix samen.gen.agent`) also has the domain, the repo settings and the

@@ -1,0 +1,19 @@
+# SABOTAGE: a resource left on the framework's test repo passes the verifier
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/agent_install_test.exs
+# MUST_FAIL: a repo key left at its default is named with the line to add
+diff --git a/samen_core/lib/samen/ai/install.ex b/samen_core/lib/samen/ai/install.ex
+index 6b1554c2..e0869265 100644
+--- a/samen_core/lib/samen/ai/install.ex
++++ b/samen_core/lib/samen/ai/install.ex
+@@ -101,7 +101,7 @@ defmodule Samen.AI.Install do
+     repo_of = Map.get(host, :repo_of, &Info.repo(&1, :mutate))
+     configured = Map.get(host, :configured, &Application.get_env(:samen_core, &1))
+ 
+-    for {resource, key} <- @repo_keys, compiled = repo_of.(resource), compiled not in repos do
++    for {resource, key} <- @repo_keys, compiled = repo_of.(resource), is_nil(compiled) do
+       if configured.(key) in repos do
+         "#{inspect(resource)} was compiled for #{inspect(compiled)} and `#{inspect(key)}` now names " <>
+           "#{inspect(configured.(key))}: recompile with `mix deps.compile samen_core --force`."
