@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the Security page names the operator and the record of every reveal, and links the record
+
+Settings, Security lists the latest 50 of the organisation's reveal requests, grants, denials, revokes and ended windows (ADR-056 D4).
+
+- Each row names the operator who asked and, in a column of its own ("By"), who made the event: the approver of a grant, the person who denied, the system at the end of a window.
+- The record is named by its id, never by a field value. Where the app mounts `samen_records_routes/3` the id links to the record on that screen; the approval queue has the same link. The pages find the screen in the router, so there is nothing to configure.
+- A grant reads "all protected fields of this record, for 15 minutes, until ...", and the approval queue says so before the decision.
+- `/records?focus=<id>` shows one record of the organisation above the table, archived or not. Another organisation's id, an unknown one and a malformed one get the same answer.
+- The page stays read-only: no control on it changes anything.
+- The generated app's signed-in journey passes every step, so its frontier file is gone and every step must pass from now on.
+
+No upgrade step.
+
 ### Added: an operator asks for a record's protected fields from the console, with or without JavaScript
 
 The operator's record screen (`/operator/records/:org_id`, ADR-056 D4) has a "Request reveal" form on every masked row. An owner or admin of that organisation decides it under Settings, Reveal approvals; the value is then shown to that operator for the approved window.

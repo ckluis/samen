@@ -1,14 +1,15 @@
 # ADR-056 — A generic record surface for any governed resource, and the operator's audited reveal of a tenant's records
 
 - **Status:** **ACCEPTED (2026-12-21).** D1-D4 are built: a reveal is asked for on the operator's record screen, decided by the
-  tenant, and shown inside a session. The Security page's link to the record is recorded and not built.
+  tenant, shown inside a session, and listed on the tenant's Security page with the operator and the record.
 - **Date:** 2026-12-21
 - **Governs:** `Samen.Web.Records` (`samen_web/lib/samen/web/records.ex`), `Samen.Web.Records.IndexLive`,
   `Samen.Web.Records.RecordsController`, the `samen_records_routes/3` macro in `Samen.Web.Router`, the `:records` mount kind and
   the `:records_resource` / `:records_path` mount labels, the generated app's `router_ex.eex` and the authored `Vertical.Record`
   (`keyset_sort: :inserted_at`); `Samen.Web.Settings.RevealDecision` and `Samen.Web.Settings.RevealApprovalsController` (D4's
   decision); `Samen.Web.Operator.RecordsLive`, the `records:` option of `samen_operator_routes/2` and the `:records_domain` mount label
-  (D4's screen); `Samen.Web.Operator.RecordReveal` and `Samen.Web.Operator.RecordsController` (D4's request and the POST forms); journey steps r1-r5 of `samen_core/priv/gen_app_journey.exs`.
+  (D4's screen); `Samen.Web.Operator.RecordReveal` and `Samen.Web.Operator.RecordsController` (D4's request and the POST forms);
+  `Samen.Web.Settings.RevealTrail` and the reveal ledger of `Samen.Web.Settings.SecurityLive` (D4's account to the tenant); journey steps r1-r5 of `samen_core/priv/gen_app_journey.exs`.
 - **Builds on:** ADR-009 (mounting framework screens), ADR-010 §7.2 (the operator acts in an account), ADR-013 §5.2 (the session
   org write), ADR-040 §4 (the approvals engine; the reveal grant is its first client, §4.7), ADR-002 (the audit chain), ADR-035 §4.3 (the identity spine).
 
@@ -43,8 +44,8 @@ a resource of the mount's domain. The generated `router_ex.eex` carries the one 
 
 **D4.** An operator acting on a tenant's records sees MASKED values through an audited impersonation session opened with a
 reason. A reveal needs a request with a reason and the approval of an owner or admin of that organisation (a different
-person), for the kernel's default window. Request, approve and deny have plain POST fallbacks. The tenant's Security
-page identifies the subject by its id.
+person), for the kernel's default window. Opening the session, request, approve and deny have plain POST fallbacks. The tenant's Security
+page identifies the record by its id, with a link to the tenant's own record screen.
 
 *Built: the decision.* `Samen.Web.Settings.RevealDecision.decide/5` is the one place the framework web layer decides a reveal
 request. The `approve` / `deny` events of `/settings/reveal-approvals` and the plain POSTs
@@ -91,7 +92,17 @@ row and its `requested` event are written in one transaction on the organisation
 - *On the page.* A masked row carries the form, its reason filled in from the session's; a row with a pending request says
   "Requested"; a row shown in clear carries neither.
 
-*Not built: the Security page's link from a reveal to the record.*
+*Built: the tenant's account.* `/settings/security` lists every impersonation session and, from the organisation's own audit chain,
+every reveal request, grant, denial, revoke and end of a window, the latest 50 events. It stays read-only.
+
+- *Who.* Each row names the operator who asked (looked up from the request or the grant, for the organisation's own requests only)
+  and, apart from that, who made the event: the approver of a grant, the person who denied, the system at the end of a window.
+- *Which record.* The id, never a field value. Where the page's router mounts a record screen that serves it, the id links to
+  `/records?focus=<id>`; without a screen, on the operator plane, or for an id that is no record of the organisation it is
+  text. `Samen.Web.Records.one/3` shows the focused record above the table, archived or not, through the screen's own
+  organisation filter; any other id gets one answer.
+- *What.* A grant reads "all protected fields of this record, for N minutes, until ...", and the approval queue says the same before
+  the decision and carries the same link. The page lists the window, not each time the operator looked.
 
 ## 3. Guarantees and where they are proven
 
@@ -111,11 +122,13 @@ row and its `requested` event are written in one transaction on the organisation
 | Only an operator with a write role opens a session from the screen, with a reason, inside their account scope, by event or by CSRF-protected POST; it is on the organisation's audit chain | `samen_web/test/samen/web/operator_impersonation_post_test.exs` |
 | A reveal request names one record of the session's organisation, its requester and organisation come from the session, it is on that organisation's chain, it grants nothing, and one operator has at most one pending per record | `samen_web/test/samen/web/operator_record_reveal_test.exs` |
 | No other module of `samen_web` files a reveal request | `samen_web/test/samen/web/reveal_approve_call_site_scan_test.exs` |
-| On a generated app, over HTTP: the operator opens a session, sees the record masked, asks, the owner approves, the operator sees the value | journey steps r3 and r4 |
+| The Security page names the operator and the record of every reveal event of its own organisation, links the record only on the tenant's own screen, shows no field value or token, and has no control | `samen_web/test/samen/web/security_page_records_test.exs`, `settings_surface_test.exs` (RP-ST-4) |
+| The linked record is one of the acting organisation, clear for the tenant and masked on the operator plane; any other id gets one answer | `security_page_records_test.exs` |
+| On a generated app, over HTTP: the operator opens a session, sees the record masked, asks, the owner approves, the operator sees the value; the owner's Security page names the record and leads to it | journey steps r3, r4 and r5 |
 | Tenant clear, operator masked, mask assertion refutable | `records_surface_test.exs`, `Samen.MaskingCase` |
 
 ## 4. Consequences
 
 A vertical adopts the screen with one line. A console shows the same resource to the operator with one option (`records:`),
-and with it the two POST forms.
+and with it the two POST forms. The Security page and the approval queue find the record screens in the router: nothing to configure.
 The in-repo hosts (driftwood, pawchart) keep their own screens in this phase.

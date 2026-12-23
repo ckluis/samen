@@ -186,10 +186,8 @@ defmodule Samen.Meta.GenJourneyTest do
       assert for({_, steps} <- j(:Steps, :strands, []), {id, _, _} <- steps, do: id) == ids
     end
 
-    test "the committed frontier is well formed against that order" do
-      {frontier, _} = Code.eval_file(@frontier)
-      assert j(:Verdict, :validate, [frontier, j(:Steps, :order, [])]) == []
-      assert Map.keys(frontier) |> Enum.sort() == [:crawl, :operator, :record, :tenant]
+    test "every strand is complete: there is no frontier file, so every step must pass" do
+      refute File.exists?(@frontier), "a frontier file excuses a failing step; the journey has none since every strand completed"
     end
 
     test "the journey refuses to run with a mail-delivery override or without its settings" do
