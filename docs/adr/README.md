@@ -6,7 +6,7 @@ decision in one clause. Read the ADR itself before changing anything it governs 
 
 Numbering is chronological, not thematic; the columns below group them by concern so you can
 scan for "everything about the vault" or "everything about the operator plane" without
-reading all <!--count:adrs-->57<!--/count-->.
+reading all <!--count:adrs-->58<!--/count-->.
 
 ## Vault, crypto-shred, audit
 
@@ -164,10 +164,11 @@ reading all <!--count:adrs-->57<!--/count-->.
 | [ADR-054](ADR-054-single-instance-per-database.md) | Samen runs as ONE application instance per database, and the application enforces it | Accepted; BUILT | **Accepted (2026-11-14); BUILT.** Closes ARCH-3 (issue #121 D2). Inventory of every node-local mechanism with its two-instance failure mode; a boot guard against Erlang clustering (hidden operator nodes allowed, visible peers disconnected) and a Postgres shared-advisory-lock lease that detects a second instance on the same database, reported in `/readyz` after a grace period (strict mode: the late instance answers 503), UNKNOWN when unreadable; the generated `fly.toml` pins one machine. |
 | [ADR-055](ADR-055-framework-owned-versioned-schema.md) | One framework-owned, versioned schema | Accepted; step 1 BUILT | **Accepted (2026-11-30); step 1 BUILT.** One component (`samen`), one version line, `samen_schema_version` stamped in the same transaction as the DDL it records; a generated app gets its kernel tables from ONE delegate migration; the adoption rule (create absent, stamp equal, raise listing differences); frozen steps and the down policy; `table_coverage`; the audit writer no longer skips a missing `aud_chain`. Amends ADR-004 and ADR-005. |
 | [ADR-056](ADR-056-record-surface-and-operator-reveal.md) | Record screen and operator reveal | Accepted; D1-D3 BUILT, D4 recorded | **Accepted (2026-12-21); D1-D3 BUILT, D4 recorded.** A record screen for a governed, organisation-scoped resource a host mounts (`samen_records_routes/3`: table, create form with a plain-POST fallback, archive and restore); the mount serves a resource only under five conditions and every query carries the acting organisation. D4 (the operator's masked view and reasoned, owner-approved reveal) is recorded and not built. |
+| [ADR-057](ADR-057-managed-key-store.md) | A managed key store: wrapped keys in the database, master keys outside it | Accepted; IN BUILD | **Accepted (2026-12-23); in build, refused in production.** A second key store beside the file store: each person's key is wrapped under a master key from the environment and kept in the app's database. Wrap format 2 ties a wrapped key to its subject and version; the keyring refuses a malformed variable without quoting it. A backup taken before an erasure holds the wrapped key until it expires, and after a restore the later erasures are applied again. |
 
 ---
 
-<!--count:adrs-->57<!--/count--> ADRs total (generated count; every ADR has exactly one row above). The **Status**
+<!--count:adrs-->58<!--/count--> ADRs total (generated count; every ADR has exactly one row above). The **Status**
 column is derived from each ADR's own header, checked against the code and the other ADRs, and corrected where the
 header was wrong (2026-11-13: ADR-008 is superseded by ADR-009; ADR-048's build is COMPLETE, not "NOT STARTED";
 ADR-047's T182/T183/T184 addenda shipped). Statuses at a glance: **Accepted** is the default; **Proposed (deferred)**

@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the keyring and the wrapper of a managed key store, not yet for production
+
+A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
+
+- `Samen.Kms.Wrapper` is what holds the master keys. `Samen.Kms.Wrapper.Local` reads them from `SAMEN_KMS_MASTER_KEYS` (`k2:<key>,k1:<key>`, the current one first); `Samen.Kms.WrapperCase` is the contract as tests, for a wrapper of your own.
+- `Samen.Kms.Keyring` refuses a variable that is missing, malformed or holds a name or key twice, and quotes nothing of it. A production build refuses the published development key. The variable is removed from the running system once it is read, and no inspect output shows a key.
+- Wrap format 2 ties a wrapped key to its subject and to the version of the master key. The file store keeps format 1.
+- `mix samen.kms.generate_master_key` prints a new entry for the variable once.
+
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 
 - `mix <app>.kms.after_restore` (on a packaged release `<App>.Release.kms_after_restore/1`) finds the people who were erased after the backup was taken and runs their erasure again on the restored database. Their vaulted fields stay unreadable without it; columns registered `non_pii!`, declared custom fields, sign-in blind indexes and file records are cleared again by it. Run it after every restore, before the app serves people.

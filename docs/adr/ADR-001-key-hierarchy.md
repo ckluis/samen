@@ -2,6 +2,9 @@
 
 - **Status:** Accepted (Phase 0 design; ratified pending GATE 0 / S0.9)
 - **Date:** 2026-07-04
+- **Amended by:** ADR-057 (2026-12-23): a second key store keeps the wrapped keys in the app's database under a master key outside
+  it. This ADR, RQ1 included, describes a store outside the database (`Samen.Kms.FileBacked`); what an erasure and a restore mean in
+  the managed store is ADR-057 §2.
 - **Deciders:** Samen architecture (CTO-signed layer)
 - **Retires risk:** R1 (plan §4) · resolves Open Decision OD-3
 - **Feeds spikes:** S0.5 (vault + envelope crypto + `Samen.Kms` behaviour + crypto-shred + `%Masked{}`), T1.4/T1.7 (vault runtime + erasure), T2.9 (destruction oracle), T4.4 (break-glass)
