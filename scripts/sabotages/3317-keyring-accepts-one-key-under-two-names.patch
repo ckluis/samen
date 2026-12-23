@@ -1,0 +1,19 @@
+# SABOTAGE: one master key under two names is accepted, so retiring one of them destroys nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_keyring_test.exs
+# MUST_FAIL: each malformed keyring is refused by its cause, naming the variable and the command and no byte of the keyring
+diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
+index 32ebcc84..92f50e80 100644
+--- a/samen_core/lib/samen/kms/keyring.ex
++++ b/samen_core/lib/samen/kms/keyring.ex
+@@ -140,7 +140,7 @@ defmodule Samen.Kms.Keyring do
+   defp distinct(entries) do
+     {names, keys} = Enum.unzip(entries)
+ 
+-    if Enum.uniq(names) == names and Enum.uniq(keys) == keys,
++    if Enum.uniq(names) == names and length(keys) > 0,
+       do: :ok,
+       else: refuse(:master_key_duplicate, "two entries have the same name or the same key")
+   end

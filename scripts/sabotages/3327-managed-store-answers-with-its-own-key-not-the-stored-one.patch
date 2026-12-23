@@ -1,0 +1,19 @@
+# SABOTAGE: a second first writer replaces the key the first one stored
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_commit_test.exs
+# MUST_FAIL: a second writer waits for the first: it reads the key when the first commits, and makes its own when it does not
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..c72a2d1e 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Kms.DatabaseBacked do
+     with {:ok, version, wrapped} <- Wrapper.configured().wrap(subject_id, Crypto.generate_dek()),
+          :ok <- known_version(repo, version) do
+       key = %{subject_id: subject_id, state: "active", wrapped_key: wrapped, version: version, first_version: version}
+-      repo.insert_all(SubjectKeyRow, [key], [on_conflict: :nothing] ++ @quiet)
++      repo.insert_all(SubjectKeyRow, [key], [on_conflict: {:replace, [:wrapped_key]}, conflict_target: :subject_id] ++ @quiet)
+       wrapped(repo, subject_id)
+     else
+       {:error, cause} -> unavailable(cause)

@@ -1,0 +1,19 @@
+# SABOTAGE: new keys are wrapped under the last version of the keyring, the one next to be retired
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_wrapper_test.exs
+# MUST_FAIL: a version that is not in the keyring is named as such, and the other keys still open
+diff --git a/samen_core/lib/samen/kms/wrapper/local.ex b/samen_core/lib/samen/kms/wrapper/local.ex
+index 5aa6c669..25296587 100644
+--- a/samen_core/lib/samen/kms/wrapper/local.ex
++++ b/samen_core/lib/samen/kms/wrapper/local.ex
+@@ -10,7 +10,7 @@ defmodule Samen.Kms.Wrapper.Local do
+   @impl true
+   def wrap(subject_id, dek) do
+     with {:ok, keyring} <- keyring() do
+-      version = hd(Keyring.versions(keyring))
++      version = List.last(Keyring.versions(keyring))
+       {:ok, key} = Keyring.key(keyring, version)
+       {:ok, version, Crypto.wrap_bound(key, dek, subject_id, version)}
+     end
