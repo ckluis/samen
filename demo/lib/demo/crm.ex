@@ -186,6 +186,10 @@ defmodule Demo.Crm.Membership do
     defaults([:read, :destroy, create: :*, update: :*])
   end
 
+  changes do
+    change({Samen.Policy.SameOrgFk, relationships: [:contact]})
+  end
+
   policies do
     policy always() do
       authorize_if(Samen.Policy.OrgScope)
