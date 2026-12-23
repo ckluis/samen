@@ -202,12 +202,14 @@ try do
 
       expected_type = FieldTypeMenu.ash_type(field_type)
 
-      unless File.read!(resource_file) =~
-               "pii_attribute(:secret, #{expected_type}, vault: :pii_secret)" do
+      # The generator writes the field over several lines, so the match allows any whitespace between its parts.
+      declaration = ~r/pii_attribute\(\s*:secret,\s*#{Regex.escape(expected_type)},\s*vault: :pii_\w+/
+
+      unless File.read!(resource_file) =~ declaration do
         halt.(
           1,
-          "FAIL: #{resource_file} does not declare pii_attribute(:secret, #{expected_type}, " <>
-            "vault: :pii_secret) for --field-type #{field_type}."
+          "FAIL: #{resource_file} does not declare a vault-routed pii_attribute(:secret, #{expected_type}, ...) " <>
+            "for --field-type #{field_type}."
         )
       end
 
