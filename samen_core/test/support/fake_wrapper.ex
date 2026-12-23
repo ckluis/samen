@@ -10,7 +10,7 @@ defmodule SamenCore.Support.FakeWrapper do
 
   alias Samen.Kms.Crypto
 
-  def start_link(versions \\ ["k1"]) do
+  def start_link([_ | _] = versions) do
     Agent.start_link(fn -> %{keys: Enum.map(versions, &{&1, Crypto.generate_dek()}), outage: false} end, name: __MODULE__)
   end
 
