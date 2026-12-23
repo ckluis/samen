@@ -221,10 +221,10 @@ defmodule Samen.Gen.PostTemplates do
       end
 
       pii do
-        vault(:pii_secret)
+        vault(:pii_sensitive)
 
         pii_attribute(:secret, <%= field_ash_type %>,
-          vault: :pii_secret,
+          vault: :pii_sensitive,
           description:
             "Sensitive value (logical type <%= field_type %>) kept only in the vault; read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it."
         )

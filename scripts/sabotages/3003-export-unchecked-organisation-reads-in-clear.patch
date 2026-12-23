@@ -1,0 +1,19 @@
+# SABOTAGE: the tenant plane reads in clear although no record says which organisation owns the id
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: RED: with no record of this id the tenant plane reads nothing in clear
+diff --git a/samen_core/lib/samen/dsar.ex b/samen_core/lib/samen/dsar.ex
+index 718305ba..28c1da35 100644
+--- a/samen_core/lib/samen/dsar.ex
++++ b/samen_core/lib/samen/dsar.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Dsar do
+ 
+   # The tenant plane reads in clear because the organisation owns the record. Where that could not be established,
+   # its values stay masked. The operator plane's clear values rest on a grant for this subject, not on the org.
+-  defp org_established?(:tenant, located), do: located.organization.checked
++  defp org_established?(:tenant, _located), do: true
+   defp org_established?(_plane, _located), do: true
+ 
+   # The plane/grant decision. Plaintext is produced ONLY for the :tenant plane (the tenant owns

@@ -10,30 +10,46 @@ defmodule Samen.Dsar do
 
   A subject's PII lives as per-subject-encrypted rows in `pii_vault` (keyed by
   `subject_id`); domain rows carry only FK tokens. So the bundle is built by walking
-  the subject's ACTIVE vault rows and resolving each to its plane-correct value, plus
+  the subject's vault rows and resolving each to its plane-correct value, plus
   the subject's audit-chain trail (already token-only). This is the same subject-keyed
   spine `Samen.Erasure.shred/2` seals.
 
-  ## Org-bound — NO cross-tenant leakage (the load-bearing red path), for ORGS not just planes
+  ## One record, and what the bundle says about its own limits
 
-  `:org_id` is a HARD, caller-asserted precondition (ADR-046 §4.5), not an optional hint:
-  the export rides the specific tenant org the caller's authorized scope (OrgScope) named.
-  A missing org, or the reserved `"__global__"` system chain, is refused fail-closed
-  (`{:error, :org_id_required}`) — an export never spans orgs and never rides the operator/
-  system chain. The subject's audit-chain trail is filtered to THAT org (`ach_org_id`), so a
-  subject with events on org A's chain AND org B's chain, exported scoped to org A, surfaces
-  ONLY org-A events — org-B events are never in the bundle. This mirrors `Samen.Erasure.shred/2`'s
-  org model exactly: the `pii_vault` is the GLOBAL, subject-keyed crypto-shred unit (ADR-001 §2 —
-  it carries no `org_id`; `subject_id` IS the identity), so the vault walk is subject-keyed and
-  the org authorization for it is the caller's REQUIRED asserted scope, while the per-org audit
-  chain is where org-scoping bites structurally.
+  A vault subject is ONE record: `subject_id` is the primary key of the record that owns the field. A person who is a
+  contact, a user and a support contact is three subjects, exported one by one. The bundle never leaves something out
+  silently:
+
+    * `withheld` names every secret-class field held (`Samen.Vault.Class`: a TOTP secret, a signing secret) with the
+      reason. The value is never decrypted, on any plane.
+    * `not_included` names the kinds of data outside the vault: the record's clear columns, custom fields, files, agent
+      transcripts, other records (`Samen.Dsar.Records.not_included/5`).
+    * `records` names the record, its organisation and when it was archived. An archived record is exported like a live one.
+    * each value has `current`: `true` for the value the record holds now, `false` for an earlier one that is still
+      stored, `nil` when no record was found to compare with.
+    * a value the key store cannot open now is `"[unreadable]"`. `"[shredded]"` is said only of a destroyed key.
+
+  ## Bound to the organisation that owns the record
+
+  `:org_id` is REQUIRED (ADR-046 §4.5). A missing org, or the reserved `"__global__"` system chain, is refused
+  (`{:error, :org_id_required}`). `pii_vault` has no organisation column, so the organisation is read from the record:
+
+    * the record belongs to another organisation: `{:error, :subject_not_in_org}`, on every plane;
+    * the record belongs to this one: `organization.checked` is `true`;
+    * it cannot be told (no record with this id, a record without an organisation, no registered resource):
+      `organization.checked` is `false` with the reason, and the TENANT plane gets every value masked. The tenant plane
+      reads in clear because the organisation owns the data; where that is not established, it does not. The operator
+      plane is unaffected: its clear values come from a reveal grant that names this very subject.
+
+  The audit trail is filtered to the organisation (`ach_org_id`), so a subject with events on org A's chain and on org
+  B's chain, exported for org A, shows only org A's.
 
   ## Two-plane split — plaintext derives from a REAL authorization, never a caller boolean
 
   The bundle is built on a PLANE and never leaks across it. Plaintext is produced ONLY for:
 
-    * `:tenant`   — the tenant exporting its OWN subject owns that PII → plaintext (no reveal
-      grant needed; the tenant is the data owner).
+    * `:tenant`   — the organisation that owns the record (checked, see above) → plaintext (no
+      reveal grant needed; the tenant is the data owner).
     * `:operator` — cross-tenant / control plane → every value is `••••` (`Masked.mask/0`)
       UNLESS a GENUINE, live reveal grant (distinct-party approved) covers the subject. That
       decision is made by the REAL grant model (`Samen.Reveal.grant_checker/0` — default
@@ -48,7 +64,7 @@ defmodule Samen.Dsar do
   ## Records the access — a HARD PRECONDITION of returning the bundle (O9)
 
   Every export appends a `dsar_export` event to the subject's hash chain (tokens
-  only — plane + field count, never the exported plaintext), so a subject-access is
+  only — plane, counts and whether the organisation was checked, never the exported plaintext), so a subject-access is
   itself on the tamper-evident lifecycle log. That access record is NON-REPUDIATION on a
   GDPR Art. 15 compliance surface — it is the load-bearing "who exported whose data"
   artifact. So the append is a PRECONDITION of handing back the bundle, NOT best-effort:
@@ -61,6 +77,7 @@ defmodule Samen.Dsar do
 
   alias Samen.AuditChain
   alias Samen.AuditChain.Entry
+  alias Samen.Dsar.Records
   alias Samen.Masked
   alias Samen.Reveal
   alias Samen.Reveal.Context
@@ -70,6 +87,9 @@ defmodule Samen.Dsar do
   @shredded_sentinel "[shredded]"
   # a value whose key an operator recorded lost: not shredded (nobody destroyed that key), not readable either
   @key_lost_sentinel "[key lost]"
+  # a value the key store could not open for any other reason: an outage or a missing key is not an erasure
+  @unreadable_sentinel "[unreadable]"
+  @withheld_note "Held by the app. Withheld because it is a sign-in or signing secret."
 
   @type plane :: :tenant | :operator
 
@@ -77,31 +97,38 @@ defmodule Samen.Dsar do
           subject_id: String.t(),
           plane: plane(),
           exported_at: DateTime.t(),
+          organization: Records.organization(),
+          records: [map()],
           personal_data: [map()],
+          withheld: [map()],
+          not_included: [map()],
           audit_trail: [map()]
         }
 
   @doc """
-  Export everything about `subject_id` as a plane-correct bundle.
+  Export the vaulted fields of the record `subject_id` as a plane-correct bundle, naming what it withholds
+  (`withheld`) and what it does not hold (`not_included`).
 
   `opts`:
     * `:repo`     — the vault/chain repo (defaults to the erasure default repo).
     * `:plane`    — `:operator` (DEFAULT, fail-closed masked) or `:tenant` (the data owner,
       plaintext). Never plaintext-by-default: the default plane masks.
-    * `:org_id`   — **REQUIRED** — the subject's org (the audit trail is filtered to it and the
-      export event rides that org's chain). A missing org, or the reserved `"__global__"`
-      chain, is refused with `{:error, :org_id_required}` (fail-closed; ADR-046 §4.5).
+    * `:org_id`   — **REQUIRED** — the org that owns the record (checked against the record; the audit
+      trail is filtered to it and the export event rides that org's chain). A missing org, or the
+      reserved `"__global__"` chain, is refused with `{:error, :org_id_required}` (fail-closed; ADR-046 §4.5).
     * `:actor`    — operator-plane only: the operator principal whose LIVE reveal grant is
       checked against the REAL grant model. No actor / no grant → masked.
     * `:grant`    — override the grant checker module (defaults to `Samen.Reveal.grant_checker/0`;
       injectable for tests). There is NO caller-asserted `grant?` boolean — plaintext derives
       from a genuine grant, never a caller assertion.
     * `:actor_id` — who ran the export (recorded in the audit event).
+    * `:domains`  — the domains the record is looked up in (defaults to `Samen.HostDomains.registry/0`).
 
   Returns `{:ok, bundle}` on success. The bundle NEVER contains a token or ciphertext;
   masked values are `Masked.mask/0`. Returns `{:error, :org_id_required}` if no real org was
-  asserted, or `{:error, {:audit_write_failed, reason}}` if the mandatory `dsar_export` access
-  record could not be written — the export is refused rather than handed back unaccounted-for (O9).
+  asserted, `{:error, :subject_not_in_org}` if the record belongs to another org, or
+  `{:error, {:audit_write_failed, reason}}` if the mandatory `dsar_export` access record could not be
+  written — the export is refused rather than handed back unaccounted-for (O9).
   """
   @spec export_subject(String.t(), keyword()) :: {:ok, bundle()} | {:error, term}
   def export_subject(subject_id, opts \\ []) when is_binary(subject_id) do
@@ -110,40 +137,50 @@ defmodule Samen.Dsar do
     actor = Keyword.get(opts, :actor)
     actor_id = Keyword.get(opts, :actor_id, "system:dsar")
 
-    with {:ok, org_id} <- require_org(Keyword.get(opts, :org_id)) do
-      masked? = masked?(plane, subject_id, actor, opts)
+    resources = Records.resources(Keyword.get(opts, :domains))
 
-      personal_data = walk_vault(subject_id, repo, masked?)
-      audit_trail = walk_audit(subject_id, org_id, repo)
+    with {:ok, org_id} <- require_org(Keyword.get(opts, :org_id)),
+         {:ok, located} <- Records.locate(subject_id, org_id, repo, resources) do
+      masked? = masked?(plane, subject_id, actor, opts) or not org_established?(plane, located)
+
+      {secret, personal} = subject_id |> vault_rows(repo) |> Enum.split_with(&Samen.Vault.Class.secret?(&1.vault_name))
+      personal_data = Enum.map(personal, &personal_entry(&1, located, org_id, repo, masked?))
+      withheld = Enum.map(secret, &withheld_entry(&1, located))
 
       bundle = %{
         subject_id: subject_id,
         plane: plane,
         exported_at: DateTime.utc_now(),
+        organization: located.organization,
+        records: located.records,
         personal_data: personal_data,
-        audit_trail: audit_trail
+        withheld: withheld,
+        not_included: Records.not_included(subject_id, org_id, repo, resources, located),
+        audit_trail: walk_audit(subject_id, org_id, repo)
       }
 
       # The access record is a HARD PRECONDITION (O9): no non-repudiation record → no bundle.
-      case record_export(repo, org_id, subject_id, actor_id, plane, length(personal_data)) do
+      case record_export(repo, org_id, subject_id, actor_id, plane, bundle) do
         {:ok, _entry} -> {:ok, bundle}
         {:error, reason} -> {:error, {:audit_write_failed, reason}}
       end
     end
   end
 
-  # Org binding is a HARD, caller-asserted precondition (ADR-046 §4.5): the export rides a
-  # specific tenant org the caller's authorized scope named. A missing org, or the reserved
-  # "__global__" system chain, is refused fail-closed — an export must never span orgs or ride
-  # the operator/system chain. (The pii_vault carries no org_id — subject_id is the global
-  # crypto-shred unit per ADR-001 — so this asserted org IS the vault-walk's authorization,
-  # mirroring `Samen.Erasure.shred/2`.)
+  # A named org is a precondition (ADR-046 §4.5): a missing one, or the reserved "__global__" system
+  # chain, is refused — an export never spans orgs and never rides the operator/system chain. Whether
+  # the record belongs to the named org is decided by `Records.locate/4`.
   defp require_org(nil), do: {:error, :org_id_required}
 
   defp require_org(org_id) do
     org_id = to_string(org_id)
     if org_id == AuditChain.global_org(), do: {:error, :org_id_required}, else: {:ok, org_id}
   end
+
+  # The tenant plane reads in clear because the organisation owns the record. Where that could not be established,
+  # its values stay masked. The operator plane's clear values rest on a grant for this subject, not on the org.
+  defp org_established?(:tenant, located), do: located.organization.checked
+  defp org_established?(_plane, _located), do: true
 
   # The plane/grant decision. Plaintext is produced ONLY for the :tenant plane (the tenant owns
   # its own subject's PII, no reveal grant needed) or the :operator plane WITH a genuine, live
@@ -172,41 +209,63 @@ defmodule Samen.Dsar do
     }) === true
   end
 
-  # Walk the subject's vault rows (secret-class vaults excluded) → plane-correct field entries. NEVER emits a
-  # token or ciphertext; on the operator plane without a grant the value is `••••`.
-  defp walk_vault(subject_id, repo, masked?) do
-    # Authentication secrets are never part of a subject export: excluded by VAULT CLASS
-    # (`Samen.Vault.Class`), not by field name, so a new secret-class field is out by construction.
-    secret_vaults = Samen.Vault.Class.secret_vaults()
-
+  # The subject's vault rows, every class. The caller splits them by VAULT CLASS (`Samen.Vault.Class`), not by field
+  # name, so a new secret-class field is withheld by construction.
+  defp vault_rows(subject_id, repo) do
     repo.all(
       from(v in VaultRow,
-        where: v.subject_id == ^subject_id and v.vault_name not in ^secret_vaults,
-        order_by: [asc: v.vault_name, asc: v.field_name]
+        where: v.subject_id == ^subject_id,
+        order_by: [asc: v.vault_name, asc: v.field_name, asc: v.inserted_at]
       )
     )
-    |> Enum.map(fn %VaultRow{} = v ->
-      %{
-        vault: v.vault_name,
-        field: v.field_name,
-        label: v.label,
-        state: v.state,
-        value: resolve_value(v, subject_id, repo, masked?)
-      }
-    end)
   end
 
-  # Masked plane → `••••` (never decrypt). Unmasked → reveal plaintext; a shredded /
-  # unrevealable row is the honest `[shredded]` sentinel, never a fabricated value.
-  defp resolve_value(_v, _subject_id, _repo, true), do: Masked.mask()
+  # NEVER emits a token or ciphertext; on the operator plane without a grant the value is `••••`.
+  defp personal_entry(%VaultRow{} = v, located, org_id, repo, masked?) do
+    %{
+      vault: v.vault_name,
+      field: v.field_name,
+      label: v.label,
+      state: v.state,
+      current: current?(v, located),
+      value: resolve_value(v, org_id, repo, masked?)
+    }
+  end
 
-  defp resolve_value(%VaultRow{state: "shredded"}, _subject_id, _repo, false), do: @shredded_sentinel
-  defp resolve_value(%VaultRow{state: "key_lost"}, _subject_id, _repo, false), do: @key_lost_sentinel
+  # A secret-class field is named and never decrypted, whatever the plane or grant.
+  defp withheld_entry(%VaultRow{} = v, located) do
+    %{
+      vault: v.vault_name,
+      field: v.field_name,
+      label: v.label,
+      state: v.state,
+      current: current?(v, located),
+      reason: :authentication_secret,
+      note: @withheld_note
+    }
+  end
 
-  defp resolve_value(%VaultRow{token: token}, subject_id, repo, false) do
+  defp current?(_row, %{tokens: nil}), do: nil
+  defp current?(%VaultRow{token: token}, %{tokens: tokens}), do: MapSet.member?(tokens, token)
+
+  # Masked plane → `••••` (never decrypt). Unmasked → reveal plaintext; a value that cannot be read is an
+  # honest sentinel, never a fabricated value, and never "shredded" unless its key was destroyed.
+  defp resolve_value(_v, _org_id, _repo, true), do: Masked.mask()
+
+  defp resolve_value(%VaultRow{state: "shredded"}, _org_id, _repo, false), do: @shredded_sentinel
+  defp resolve_value(%VaultRow{state: "key_lost"}, _org_id, _repo, false), do: @key_lost_sentinel
+
+  defp resolve_value(%VaultRow{token: token, subject_id: subject_id}, org_id, repo, false) do
     case Vault.reveal(%Masked{token: token, label: :dsar}, repo, subject_id: subject_id) do
-      {:ok, plaintext} -> plaintext
-      {:error, _} -> @shredded_sentinel
+      {:ok, plaintext} ->
+        plaintext
+
+      {:error, :shredded} ->
+        @shredded_sentinel
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:dsar_value_unreadable, org_id, reason)
+        @unreadable_sentinel
     end
   end
 
@@ -229,14 +288,16 @@ defmodule Samen.Dsar do
   # Returns `AuditChain.append/2`'s `{:ok, entry} | {:error, reason}` VERBATIM — the caller
   # gates the bundle on it (O9). A raise (e.g. missing `aud_chain` table) is converted to an
   # `{:error, _}` so the failure is honest, NOT swallowed into a fake success.
-  defp record_export(repo, org_id, subject_id, actor_id, plane, field_count) do
+  defp record_export(repo, org_id, subject_id, actor_id, plane, bundle) do
     AuditChain.append(
       %{
         org_id: org_id,
         event_type: "dsar_export",
         subject_id: subject_id,
         actor_id: actor_id,
-        detail: "event=dsar_export plane=#{plane} fields=#{field_count}"
+        detail:
+          "event=dsar_export plane=#{plane} fields=#{length(bundle.personal_data)} " <>
+            "withheld=#{length(bundle.withheld)} org_checked=#{bundle.organization.checked}"
       },
       repo: repo
     )

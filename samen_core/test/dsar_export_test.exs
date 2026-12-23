@@ -20,6 +20,7 @@ defmodule Samen.DsarExportTest do
   alias Samen.Vault
 
   @repo Repo
+  @org "00000000-0000-4000-8000-000000000001"
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
@@ -30,7 +31,7 @@ defmodule Samen.DsarExportTest do
     :ok
   end
 
-  defp subj, do: "dsar-subject-#{System.unique_integer([:positive])}"
+  defp subj, do: SamenCore.Support.DsarSubject.insert!(@org)
 
   defp seed(subject_id) do
     {:ok, _} = Vault.store_field(subject_id, :pii_email, :emails, "alice@example.com", @repo)
@@ -45,7 +46,7 @@ defmodule Samen.DsarExportTest do
       s = subj()
       seed(s)
 
-      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org)
       vals = values(bundle)
       assert "alice@example.com" in vals
       assert "Alice Anders" in vals
@@ -56,7 +57,7 @@ defmodule Samen.DsarExportTest do
       assert s in Dsar.affected_subjects(repo: @repo)
       trail_types = Enum.map(bundle.audit_trail, & &1.event_type)
       # A subsequent export sees the prior dsar_export event on the trail.
-      assert {:ok, bundle2} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+      assert {:ok, bundle2} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org)
       assert "dsar_export" in Enum.map(bundle2.audit_trail, & &1.event_type)
       _ = trail_types
     end
@@ -67,7 +68,7 @@ defmodule Samen.DsarExportTest do
       s = subj()
       seed(s)
 
-      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :operator, grant?: false, org_id: "org-1")
+      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :operator, grant?: false, org_id: @org)
 
       vals = values(bundle)
       assert Enum.all?(vals, &(&1 == Masked.mask()))
@@ -89,7 +90,7 @@ defmodule Samen.DsarExportTest do
       # The old caller-asserted hole: passing grant?: true used to force plaintext with NO real
       # authorization. It is now a no-op — plaintext derives from the REAL grant model only.
       assert {:ok, bundle} =
-               Dsar.export_subject(s, repo: @repo, plane: :operator, grant?: true, org_id: "org-1")
+               Dsar.export_subject(s, repo: @repo, plane: :operator, grant?: true, org_id: @org)
 
       vals = values(bundle)
       assert Enum.all?(vals, &(&1 == Masked.mask()))
@@ -117,16 +118,16 @@ defmodule Samen.DsarExportTest do
       seed(s1)
       seed(s2)
 
-      {:ok, _} = Dsar.export_subject(s1, repo: @repo, org_id: "org-x")
-      {:ok, _} = Dsar.export_subject(s2, repo: @repo, org_id: "org-x")
+      {:ok, _} = Dsar.export_subject(s1, repo: @repo, org_id: @org)
+      {:ok, _} = Dsar.export_subject(s2, repo: @repo, org_id: @org)
 
-      all = Dsar.affected_subjects(repo: @repo, org_id: "org-x")
+      all = Dsar.affected_subjects(repo: @repo, org_id: @org)
       assert s1 in all
       assert s2 in all
 
       # A future lower bound excludes everything already written.
       future = DateTime.utc_now() |> DateTime.add(3600, :second)
-      assert Dsar.affected_subjects(repo: @repo, org_id: "org-x", since: future) == []
+      assert Dsar.affected_subjects(repo: @repo, org_id: @org, since: future) == []
     end
   end
 end

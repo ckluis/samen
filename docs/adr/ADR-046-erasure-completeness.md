@@ -319,12 +319,21 @@ touch** unless an `org_field` needs persistence (it does not; it is config).
 ### 4.5 · D6 (MED) — DSAR no org binding / plaintext default
 
 > **CLOSED — E3 (`e8aa2ea`), verdict `premerge-e3-dsar-org-grant-verdict.json` → PASS.** Both
-> §4.5 changes shipped: (1) a **required `:org_id` predicate** on both `walk_vault/3` and
-> `walk_audit/2`, so an export cannot gather another org's rows for a caller-supplied `subject_id`
-> (the §4.5 org-tagging unknown resolved during the batch); (2) the operator plane is gated on a
+> §4.5 changes shipped: (1) a **required `:org_id`**. The audit trail is filtered on it. `pii_vault` has no
+> organisation column, so the vault rows are bound through the record: the export looks the subject up by primary
+> key in the registered domains, refuses a record of another organisation (`{:error, :subject_not_in_org}`), and
+> masks every value on the tenant plane when no record says which organisation owns it
+> (`organization.checked: false`, with the reason); (2) the operator plane is gated on a
 > **real `Reveal.grant_checker/0`** rather than a caller-asserted `:grant?` boolean, default
-> fail-closed (masked). The moduledoc's "NO cross-tenant leakage" claim now holds for orgs, not
-> only planes.
+> fail-closed (masked).
+>
+> **What an export contains.** One export covers one record, because the vault subject is a record's primary key.
+> A field in a secret-class vault (`Samen.Vault.Class`) is named under `withheld` with the reason and is never
+> decrypted, on any plane: a TOTP seed or a signing secret in an export would be a way into the account.
+> `not_included` names the residues this ADR lists (clear columns, blind indexes, custom bags, files, reviewed
+> columns, transcripts) and other records of the same person, from the discovery of §6. A value the key store
+> cannot open now reads `[unreadable]`; `[shredded]` is said only of a destroyed key. Proofs:
+> `samen_core/test/dsar_completeness_test.exs`, `dsar_secret_class_test.exs`, `dsar_org_binding_test.exs`.
 
 Two changes to `Dsar.export_subject/2`:
 1. **Require an org predicate** on both `walk_vault/3` and `walk_audit/2` (`dsar.ex:115,143`): add

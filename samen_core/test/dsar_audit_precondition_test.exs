@@ -15,6 +15,7 @@ defmodule Samen.DsarAuditPreconditionTest do
   alias Samen.Vault
 
   @repo Repo
+  @org "00000000-0000-4000-8000-000000000001"
 
   # A repo whose CHAIN APPEND fails (insert returns an error) while reads still work — models
   # a chain outage (repo/table/seq error) local to the audit write. Reads delegate so the
@@ -35,7 +36,7 @@ defmodule Samen.DsarAuditPreconditionTest do
     :ok
   end
 
-  defp subj, do: "dsar-precond-#{System.unique_integer([:positive])}"
+  defp subj, do: SamenCore.Support.DsarSubject.insert!(@org)
 
   defp seed(subject_id) do
     {:ok, _} = Vault.store_field(subject_id, :pii_email, :emails, "alice@example.com", @repo)
@@ -51,7 +52,7 @@ defmodule Samen.DsarAuditPreconditionTest do
       # Operator plane, no grant → the bundle is fully buildable (masked values), so the ONLY
       # reason to fail is the audit-write precondition — not a missing-data artifact.
       assert {:error, {:audit_write_failed, _reason}} =
-               Dsar.export_subject(s, repo: FailingChainRepo, plane: :operator, grant?: false, org_id: "org-1")
+               Dsar.export_subject(s, repo: FailingChainRepo, plane: :operator, grant?: false, org_id: @org)
 
       # Non-repudiation intact: because the append failed, NO access record exists for `s`.
       refute s in Dsar.affected_subjects(repo: @repo)
@@ -63,13 +64,13 @@ defmodule Samen.DsarAuditPreconditionTest do
       s = subj()
       seed(s)
 
-      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+      assert {:ok, bundle} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org)
       assert bundle.subject_id == s
 
       # The access WAS recorded — the subject now appears on the tamper-evident chain, and a
       # subsequent export sees the prior dsar_export event on its own trail.
       assert s in Dsar.affected_subjects(repo: @repo)
-      assert {:ok, bundle2} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: "org-1")
+      assert {:ok, bundle2} = Dsar.export_subject(s, repo: @repo, plane: :tenant, org_id: @org)
       assert "dsar_export" in Enum.map(bundle2.audit_trail, & &1.event_type)
     end
   end

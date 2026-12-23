@@ -258,7 +258,7 @@ defmodule Samen.Gen.PostTest do
       Post.write_resource!(r)
 
       resource_src = File.read!(Path.join(dir, "lib/widgetco/crm/widget.ex"))
-      assert resource_src =~ "pii_attribute(:secret, Samen.Type.Money,\n      vault: :pii_secret,"
+      assert resource_src =~ "pii_attribute(:secret, Samen.Type.Money,\n      vault: :pii_sensitive,"
 
       policy = File.read!(Path.join(dir, "test/crm_widget_policy_matrix_test.exs"))
       assert policy =~ ~s(secret: "USD 12.34")
@@ -295,7 +295,7 @@ defmodule Samen.Gen.PostTest do
       Post.write_resource!(r)
 
       resource_src = File.read!(Path.join(dir, "lib/widgetco/crm/widget.ex"))
-      assert resource_src =~ "pii_attribute(:secret, Samen.Type.Address,\n      vault: :pii_secret,"
+      assert resource_src =~ "pii_attribute(:secret, Samen.Type.Address,\n      vault: :pii_sensitive,"
 
       policy = File.read!(Path.join(dir, "test/crm_widget_policy_matrix_test.exs"))
       assert policy =~ ~s(secret: %{line1: "123 Test St",)
@@ -512,7 +512,7 @@ defmodule Samen.Gen.PostTest do
       assert res =~ "forbid_unless(Samen.Policy.OrgScope)"
       assert res =~ "forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})"
       # One scalar vault field so vault-routing is non-vacuous.
-      assert res =~ "pii_attribute(:secret, :string,\n      vault: :pii_secret,"
+      assert res =~ "pii_attribute(:secret, :string,\n      vault: :pii_sensitive,"
 
       # Migration with catalog_sync.
       mig = Path.wildcard(Path.join(dir, "priv/repo/migrations/*_add_widget.exs"))

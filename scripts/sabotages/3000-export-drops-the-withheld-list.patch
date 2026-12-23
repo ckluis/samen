@@ -1,0 +1,19 @@
+# SABOTAGE: an export leaves secret-class fields out without naming them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_secret_class_test.exs
+# MUST_FAIL: RED: a tenant-plane export does not decrypt the pii_secret vault
+diff --git a/samen_core/lib/samen/dsar.ex b/samen_core/lib/samen/dsar.ex
+index 718305ba..7c39bd78 100644
+--- a/samen_core/lib/samen/dsar.ex
++++ b/samen_core/lib/samen/dsar.ex
+@@ -154,7 +154,7 @@ defmodule Samen.Dsar do
+         organization: located.organization,
+         records: located.records,
+         personal_data: personal_data,
+-        withheld: withheld,
++        withheld: [],
+         not_included: Records.not_included(subject_id, org_id, repo, resources, located),
+         audit_trail: walk_audit(subject_id, org_id, repo)
+       }
