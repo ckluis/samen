@@ -122,7 +122,7 @@ defmodule Samen.Meta.GenJourneyRatchetTest do
     end
 
     test "the committed frontier's own order is the one the journey runs" do
-      assert j(:Steps, :order, []) |> Keyword.keys() == [:tenant, :operator, :crawl, :record]
+      assert j(:Steps, :order, []) |> Keyword.keys() == [:tenant, :operator, :crawl, :record, :people]
     end
   end
 end

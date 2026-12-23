@@ -11,6 +11,7 @@ defmodule Samen.Web.MembersPageTest do
   use Samen.MaskingCase
 
   import Phoenix.ConnTest
+  import Samen.VaultTokenAssert
 
   require Ash.Query
 
@@ -281,7 +282,7 @@ defmodule Samen.Web.MembersPageTest do
     clear = ctx.owner |> H.log_in() |> page(ctx.org_id, %{"confirm" => row(ctx.member, ctx.org_id).id}) |> html_response(200)
     assert clear =~ "Ada Lovelace"
     assert clear =~ ctx.member.email
-    refute clear =~ "vt_"
+    refute_vault_token(clear)
 
     masked = render_html(MembersLive, operator_socket(ctx).assigns)
     assert masked =~ "member-row"

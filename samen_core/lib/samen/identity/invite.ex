@@ -499,7 +499,7 @@ defmodule Samen.Identity.Invite do
   each address, as a create and a settle do, then the rows. `{:ok, count}`.
   """
   @spec withdraw(map(), String.t(), [String.t()], keyword()) :: {:ok, non_neg_integer()} | {:error, term()}
-  def withdraw(mods, org_id, bidxs, opts) when is_binary(org_id) and is_list(bidxs) do
+  def withdraw(mods, org_id, bidxs, opts) when is_binary(org_id) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     bidxs = bidxs |> Enum.uniq() |> Enum.sort()
     Enum.each(bidxs, &lock_invite(mods, org_id, &1))

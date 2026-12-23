@@ -327,6 +327,23 @@ defmodule Samen.Web.MembersCoreTest do
       refute key_live?(key)
     end
 
+    test "somebody else who joins gets a membership of their own; the removed person stays removed" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+      removed = with_role!(host, :member)
+      {:ok, _} = Members.remove(mods(), scope(host, org), removed.membership_id, :member)
+
+      joined = with_role!(host, :viewer)
+      refute joined.membership_id == removed.membership_id
+      assert %{role: :viewer, status: "active"} = membership(joined.user_id, org)
+      assert membership(removed.user_id, org).status == "removed"
+
+      added = SpineAccounts.register!()
+      assert {:ok, :added} = AccountCreate.join(added.email, host.org, :viewer, mods())
+      assert %{role: :viewer, status: "active"} = membership(SpineAccounts.user_id(added, org), org)
+      assert membership(removed.user_id, org).status == "removed"
+    end
+
     test "the server command brings a removed person back with the role it names" do
       host = SpineAccounts.register!()
       org = host.org.id

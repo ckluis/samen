@@ -176,7 +176,7 @@ defmodule Samen.Meta.GenJourneyTest do
       ids = order |> Enum.flat_map(&elem(&1, 1))
 
       assert ids == Enum.uniq(ids)
-      assert Keyword.keys(order) == [:tenant, :operator, :crawl, :record]
+      assert Keyword.keys(order) == [:tenant, :operator, :crawl, :record, :people]
 
       for id <- ids do
         assert function_exported?(Module.concat(Journey, :Steps), id, 1), "step #{id} has no implementation"
@@ -189,7 +189,7 @@ defmodule Samen.Meta.GenJourneyTest do
     test "the committed frontier is well formed against that order" do
       {frontier, _} = Code.eval_file(@frontier)
       assert j(:Verdict, :validate, [frontier, j(:Steps, :order, [])]) == []
-      assert Map.keys(frontier) |> Enum.sort() == [:crawl, :operator, :record, :tenant]
+      assert Map.keys(frontier) |> Enum.sort() == [:crawl, :operator, :people, :record, :tenant]
     end
 
     test "the journey refuses to run with a mail-delivery override or without its settings" do
