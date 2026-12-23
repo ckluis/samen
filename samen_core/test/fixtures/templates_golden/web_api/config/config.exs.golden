@@ -29,6 +29,14 @@ config :samen_core, :host_domains, [
   Samen.Replay.Domain
 ]
 
+# The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
+config :samen_core, :public_routes, %{
+  "GET /" => "the signed-out page: the app's name and the sign-in links",
+  "GET /healthz" => "the load balancer asks whether the process is up; it names nothing",
+  "GET /readyz" => "the load balancer asks whether the app can serve; it names no tenant",
+  "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"
+}
+
 # Ash 3.32+ (CVE-2026-82752): string `min_length`/`max_length`, the `string_length`
 # validation and `string_length/1` count UNICODE CODEPOINTS — how Postgres counts — so a
 # length bound actually bounds the stored value. Grapheme counting (the old behaviour)

@@ -11,16 +11,21 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
-### Added: the gate refuses five more wrong moves
+### Added: the gate refuses eight more wrong moves
 
-Five things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
+Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
 - An Ecto query on a tenant table (`Repo.all(Invoice)`), and a write with `authorize?: false`: `mix samen.verify.read_scope` judges both when it is given `--max-sanctioned-writes N` and `--max-sanctioned-raw N`. Each such call needs a written reason, `# authz-scope: <why>` above it or `# authz-scope-file: <why>` once in a file made of them. A reason that covers no call fails too.
 - A read whose `authorize?: false` sits on the query it is built from (`Ash.Query.for_read(…, authorize?: false)`) is judged like one with the option on the read.
 - A clear-text or date column with an identifier's name (`email`, `phone`, `ssn`, …): `mix samen.verify.pii_classify` refuses it whatever `schema.dict.json` holds. The vault, or a clearance reviewed by two people, settles it. The task also starts the app's repo, so a clearance registered in `priv/ci_bootstrap.exs` is read.
 - A plain Ash resource, one outside `:ash_domains`, one without policies or without an organisation scope, and one served without the API-key scope check: the new `mix samen.verify.resources`. An action open on purpose says why in its policy (`description "open: <why>"`); any other exception is a reason in `config :samen_core, :ungoverned_resources`. The gate prints both, and fails on one that excuses nothing.
+- A table made with a plain `create table`, which no resource declares: `mix samen.verify.catalog_parity`. A table that stays outside takes a reason in `config :samen_core, :uncatalogued_tables`.
+- A route that is open to somebody who is not signed in: the new `mix samen.verify.routes`. A public route takes a reason in `config :samen_core, :public_routes`, and a new app starts with the list of its own.
+- An adapter whose callback answers a literal ok for work it did not do: the new `mix samen.verify.adapters`. Where ok is the truth, `# adapter-ok: <why>` above the clause says why.
 
-A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+Two generators keep what is there: `mix samen.gen.agent` refuses to write over an agent that exists, and `mix samen.gen.indexes` lists only the indexes the database lacks, under a file name no earlier migration has, so its rollback never drops an index of another migration.
+
+A generated app runs the new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 

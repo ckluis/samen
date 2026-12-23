@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
 
   ## What it checks
 
-  Three directions of the column ⇄ catalog invariant:
+  Four directions of the column ⇄ catalog invariant:
 
   1. **Storage → catalog** (no uncatalogued column): for every physical column in
      `information_schema.columns` on Samen-managed tables, there must be a matching
@@ -21,6 +21,11 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
      passes the first two checks silently (the ghost table is simply not in
      `tam_table`, so the column set is empty on both sides). This third check
      catches it explicitly.
+
+  4. **Database → catalog** (no hand-made table): every table in the `public` schema is in `tam_table`, or is one the
+     framework's own migrations lay (`Samen.Schema.TableCoverage.framework_tables/0`), a partition of another table, or part
+     of a Postgres extension. The other checks start from the catalog and from the resources, so they never look at the
+     columns of a table made with a plain `create table`. Views are not looked at.
 
   ## Diagnostics
 
@@ -45,6 +50,14 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
   Allow-listed pairs are silently excluded from the "uncatalogued column" check.
   They are NOT excluded from the "orphan catalog row" check — a shadow column
   should never have a `fld_field` row.
+
+  ## Tables outside the catalog, on purpose
+
+  A table of another library, or one that must stay out, is written down with its reason:
+
+      config :samen_core, :uncatalogued_tables, %{"geo_shapes" => "PostGIS import, no personal data, read by one job"}
+
+  The task prints each one. An entry without a reason, or one that excuses nothing any more, fails.
 
   ## Repo discovery
 
@@ -76,7 +89,11 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
         check(repo)
       end)
 
-    Samen.Verifier.halt_if_violations(@task_name, violations)
+    exceptions = Application.get_env(:samen_core, :uncatalogued_tables, %{})
+    unknown = repos |> Enum.flat_map(&unknown_tables/1) |> Enum.uniq()
+    for {table, why} <- Enum.sort(exceptions), table in unknown, do: IO.puts("#{@task_name}: exception — #{table}: #{why}")
+
+    Samen.Verifier.halt_if_violations(@task_name, violations ++ hand_made(unknown, exceptions))
   end
 
   @doc """
@@ -115,6 +132,51 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
     ghost_table_violations = ghost_table_check(repo, managed_tables)
 
     uncatalogued ++ orphaned ++ ghost_table_violations
+  end
+
+  @doc "Direction 4: the tables of `repo` that neither the catalog nor the framework knows."
+  @spec unknown_tables(module()) :: [String.t()]
+  def unknown_tables(repo) do
+    %{rows: rows} =
+      repo.query!("""
+      SELECT c.relname::text
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'f', 'm') AND NOT c.relispartition
+         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+       ORDER BY 1
+      """)
+
+    known = MapSet.union(managed_table_names(repo), MapSet.new([migration_table(repo) | Samen.Schema.TableCoverage.framework_tables()]))
+    for [table] <- rows, table not in known, do: table
+  end
+
+  defp migration_table(repo), do: Keyword.get(repo.config(), :migration_source, "schema_migrations")
+
+  @doc "The violations of direction 4: the `unknown` tables without a written reason, and the `exceptions` that excuse nothing."
+  @spec hand_made([String.t()], %{String.t() => String.t()}) :: [String.t()]
+  def hand_made(unknown, exceptions) do
+    tables =
+      for table <- unknown, not Map.has_key?(exceptions, table) do
+        "hand-made table: #{table} is in the database, but no resource declares it, so no check sees what its columns hold and " <>
+          "no erasure reaches them. Make it with `mix samen.gen.resource`, drop it in a migration, or say why it stays outside: " <>
+          "`config :samen_core, :uncatalogued_tables, %{\"#{table}\" => \"why\"}`"
+      end
+
+    bad =
+      for {table, why} <- Enum.sort(exceptions), problem = exception_problem(table, why, unknown) do
+        "config :uncatalogued_tables names \"#{table}\"#{problem}"
+      end
+
+    tables ++ bad
+  end
+
+  defp exception_problem(table, why, unknown) do
+    cond do
+      table not in unknown -> ", which is not in the database or is catalogued — remove the entry"
+      not is_binary(why) or String.trim(why) == "" -> " without a reason — write why it stays outside the catalog"
+      true -> nil
+    end
   end
 
   # ---------------------------------------------------------------------------

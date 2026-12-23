@@ -762,6 +762,8 @@ defmodule Samen.Gen.App do
       # not the app's module when that has capitals inside (`GenflagEA` is `genflag_ea`, so `GenflagEa`)
       "task_module" => Macro.camelize(to_string(s.otp_app)),
       "samen_core_path" => samen_core_rel_path(s),
+      # in the base set: the headless `ci.sh` has the seam too, and renders it as ""
+      "routes_step" => routes_step_binding(s),
       "prefix" => s.prefix,
       "abbrev" => s.abbrev,
       "resource_module" => s.resource_module,
@@ -846,9 +848,31 @@ defmodule Samen.Gen.App do
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
       "menu_route" => menu_route_binding(s),
+      "api_public_route" => api_public_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s)
     }
   end
+
+  # The `<%= routes_step %>` seam of `ci.sh`: a headless app has no router to judge ("" there).
+  defp routes_step_binding(%__MODULE__{web?: false}), do: ""
+
+  defp routes_step_binding(%__MODULE__{}) do
+    """
+
+
+    # 13f. Every route comes from a framework macro, asks who is there before it answers, or is public with a written reason in
+    #     `config :samen_core, :public_routes`.
+    echo "--- step 13f/18: mix samen.verify.routes (no open route without a reason)"
+    mix samen.verify.routes
+    echo "    PASSED"\
+    """
+  end
+
+  # The `<%= api_public_route %>` seam of `config/config.exs`: the JSON:API is one more route the router itself does not guard.
+  defp api_public_route_binding(%__MODULE__{api?: true}),
+    do: ~s|,\n  "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"|
+
+  defp api_public_route_binding(%__MODULE__{}), do: ""
 
   # --------------------------------------------------------------- WS-E `--modules` seams
 
