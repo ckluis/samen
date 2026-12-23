@@ -1,3 +1,4 @@
+# authz-scope-file: seeds create sample rows, each with its own org_id, before any user exists
 defmodule Driftwood.Seeds do
   @moduledoc """
   Tier-0 seeds for Driftwood (design §1(e), §6):

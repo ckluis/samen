@@ -1,0 +1,19 @@
+# SABOTAGE: A clear-text ssn column is accepted once schema.dict.json was dumped again.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: fails although a fresh schema.dict.json holds the column, and names the way out
+diff --git a/samen_core/lib/samen/pii_classify.ex b/samen_core/lib/samen/pii_classify.ex
+index f87eb95e..9f856bfe 100644
+--- a/samen_core/lib/samen/pii_classify.ex
++++ b/samen_core/lib/samen/pii_classify.ex
+@@ -173,7 +173,7 @@ defmodule Samen.PiiClassify do
+       # Already in baseline → pre-existing reviewed column, skip — unless its name is an identifier's: regenerating the
+       # baseline is not a review.
+       col = to_string(attr.source || attr.name)
+-      MapSet.member?(baseline, {table, col}) and not identifier_name?(attr.name)
++      MapSet.member?(baseline, {table, col})
+     end)
+     |> Enum.reject(fn attr ->
+       # Vault-routed (declared in pii do block) → cleared.

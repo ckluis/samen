@@ -65,6 +65,7 @@ defmodule Samen.Versioning.VersionMixin do
         end
 
         policy action_type([:create, :update, :destroy]) do
+          description("open: a version is written inside its source record's action, whose policies have already decided")
           authorize_if(always())
         end
       end

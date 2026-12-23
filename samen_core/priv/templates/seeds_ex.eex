@@ -25,6 +25,7 @@ defmodule <%= module %>.Seeds do
   @spec run() :: String.t()
   def run do
     for {name, segment, secret} <- records() do
+      # authz-scope: dev sample rows for the one seed org, written before any user exists
       Samen.Factory.create!(
         Record,
         %{org_id: @org_id, name: name, segment: segment, secret: secret},

@@ -1,3 +1,4 @@
+# authz-scope-file: the scenario creates sample rows for the one org it is given, before any user exists
 defmodule Driftwood.DogfoodScenario do
   @moduledoc """
   The scripted end-to-end DOGFOOD scenario (T5.3 clause (c)) — the single source of

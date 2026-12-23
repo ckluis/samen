@@ -43,8 +43,10 @@ echo "    PASSED"
 # 1a. Migrate (A4 gate P2: catalog_parity queries the live DB, so the gate must
 #     not depend on `mix test` having run first to apply pending migrations —
 #     a stale DB reports fresh tables as ghosts).
-echo "--- step 1a/18: mix ecto.migrate"
+#     The reviewed non_pii! row pii_classify asks for (step 5) is registered here too.
+echo "--- step 1a/18: mix ecto.migrate + register non_pii!"
 mix ecto.migrate --quiet
+mix run -e '{:ok, _} = Demo.Repo.start_link(); :ok = Demo.MarketingScope.NonPiiSetup.register_all()'
 echo "    PASSED"
 
 # 1b. schema.dict.json drift check (Gate-1 F5 / plan B3).
@@ -61,6 +63,7 @@ mix samen.catalog.dump --output "$FRESH_DICT"
 
 if ! diff -q "$COMMITTED_DICT" "$FRESH_DICT" > /dev/null 2>&1; then
   echo "    FAILED: schema.dict.json is stale — run 'mix samen.catalog.dump' and commit the result."
+  echo "    If you added a column, run 'mix samen.verify.pii_classify --baseline schema.dict.json' first: it names one that belongs in the vault."
   echo "    Diff:"
   diff "$COMMITTED_DICT" "$FRESH_DICT" || true
   exit 1
@@ -207,6 +210,19 @@ echo "    PASSED"
 #      guard. Fails CLOSED on empty discovery (email_bidx + storage_key exist ⇒ non-vacuous).
 echo "--- step 14b/18: mix samen.verify.erasure_completeness (ADR-046 §6 out-of-envelope residue coverage)"
 mix samen.verify.erasure_completeness
+echo "    PASSED"
+
+# 14c. The same lint over the two other calls that pass by the tenant policy: a write with `authorize?: false`, and a raw
+#      repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
+#      `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
+echo "--- step 14c/18: mix samen.verify.read_scope (writes and raw repo calls)"
+mix samen.verify.read_scope --max-sanctioned-writes 22 --max-sanctioned-raw 6
+echo "    PASSED"
+
+# 14d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
+#      and bounded by API-key scopes when it is served. An exception is a reason in `config :samen_core, :ungoverned_resources`.
+echo "--- step 14d/18: mix samen.verify.resources (no ungoverned resource)"
+mix samen.verify.resources
 echo "    PASSED"
 
 # 15. C7 no_pii_columns: the token-blind aggregate plane (T4.2) must have NO pii_

@@ -1,0 +1,19 @@
+# SABOTAGE: The lint sees no raw repo call, so an Ecto query over every organisation's rows passes the gate.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: fails, names the call and what to do
+diff --git a/samen_core/lib/samen/lint/read_scope.ex b/samen_core/lib/samen/lint/read_scope.ex
+index 49dd4c65..7e3648c5 100644
+--- a/samen_core/lib/samen/lint/read_scope.ex
++++ b/samen_core/lib/samen/lint/read_scope.ex
+@@ -247,7 +247,7 @@ defmodule Samen.Lint.ReadScope do
+       authz_vars = authorize_false_vars(body)
+       reads = authz_calls(body, authz_vars, @read_funs)
+       writes = authz_calls(body, authz_vars, @write_funs)
+-      raws = raw_calls(body, repo_aliases)
++      raws = Enum.take(raw_calls(body, repo_aliases), 0)
+       others = authz_calls(body, authz_vars, @other_funs)
+ 
+       if reads == [] and writes == [] and raws == [] and others == [] do

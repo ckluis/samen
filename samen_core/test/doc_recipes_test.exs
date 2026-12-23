@@ -214,6 +214,16 @@ defmodule Samen.Gen.DocRecipesTest do
      "refusing to run against an EMPTY PII registry"},
     # pii_classify
     {"samen_core/lib/samen/pii_classify.ex", "likely-PII column: "},
+    # read_scope: writes and raw repo calls
+    {"samen_core/lib/samen/lint/read_scope.ex", "with `authorize?: false` writes without the tenant policy"},
+    {"samen_core/lib/samen/lint/read_scope.ex", "passes by every Ash policy and reaches every organisation's rows"},
+    {"samen_core/lib/mix/tasks/samen.verify.read_scope.ex", "this authz-scope marker covers no call any more — remove it"},
+    # resources
+    {"samen_core/lib/samen/resource_governance.ex", "is not declared with `use Samen.Resource`, so it has no `org_id`"},
+    {"samen_core/lib/samen/resource_governance.ex", "has no policy authorizer, so every caller may do everything"},
+    {"samen_core/lib/samen/resource_governance.ex", "has an `org_id`, but no tenant policy always narrows"},
+    {"samen_core/lib/samen/resource_governance.ex", "its first policy is not the API-key scope check"},
+    {"samen_core/lib/samen/resource_governance.ex", "but it has no problem any more — remove the entry"},
     # no_plaintext_pii
     {"samen_core/lib/mix/tasks/samen.verify.no_plaintext_pii.ex",
      "post-shred mode requires `--tiers all` (got "},

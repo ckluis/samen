@@ -268,6 +268,18 @@ defmodule Samen.Gen.TemplatesParityTest do
       assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned #{sanctioned}$/m,
              "#{set}/ci.sh must run the read-scope lint pinned at the measured #{sanctioned} sanction(s) — " <>
                "an `authorize?: false` read added to a generated app would otherwise bypass org scoping unnoticed"
+
+      # The writes and raw repo calls of the same lib/: each has its written reason, at exactly the ceilings of the gate.
+      scans = for {path, src} <- lib_sources, do: Samen.Lint.ReadScope.scan_calls(src, path)
+      calls = Enum.flat_map(scans, & &1.calls)
+      assert Enum.filter(calls, &(&1.status == :open)) == [], "#{set}: a write or raw repo call without a reason"
+      assert Enum.flat_map(scans, & &1.stale) == [], "#{set}: a marker that covers no call"
+      {writes, raw} = {Enum.count(calls, &(&1.kind == :write)), Enum.count(calls, &(&1.kind == :raw))}
+
+      assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned-writes #{writes} --max-sanctioned-raw #{raw}$/m,
+             "#{set}/ci.sh must judge writes and raw repo calls at the measured #{writes} and #{raw}"
+
+      assert ci =~ ~r/^mix samen\.verify\.resources$/m, "#{set}/ci.sh must run samen.verify.resources"
     end
   end
 
