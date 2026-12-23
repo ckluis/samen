@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: an API list refuses a filter it does not take
+
+`Samen.Api.UnsupportedFilter`, mounted in the API endpoint ahead of the router, answers `?filter[...]` with a 400 `invalid_filter` when the route takes no filter. Such a parameter was dropped before and the whole list answered. A route whose action has an argument named `filter` still receives it. Upgrade guide: D23.
+
+### Changed: checks and counts
+
+- A count of 100 or more in the documents and on the landing page is stated rounded down (`2,400+`); `scripts/counts --list` prints the exact values. Two pull requests that each add a sabotage no longer rewrite the same lines.
+- `scripts/ci resume` reaches a step longer than the budget even when a never-cached step runs first.
+
 ### Changed: the public portal and survey page have no operator plane
 
 `samen_module_routes :kb` and `:csat` are pages for people with no session. A router that mounts one with `plane: :operator` does not compile; the message says to leave the option out.

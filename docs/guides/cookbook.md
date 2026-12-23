@@ -230,7 +230,8 @@ and vault ciphertext.
 The API is **deny-by-default serialized**: a field NOT named in `show_fields` is absent from
 every payload — even via `?fields=` (AshJsonApi's `show_field?` requires membership), and
 `derive_filter?` is off so the filter surface matches the serialization surface (no hit/miss
-side channel). To expose `segment` → `status`:
+side channel): a list is filtered by an argument of a read action, and a `?filter[...]` the route does not take
+answers 400 `invalid_filter` (`Samen.Api.UnsupportedFilter`, in the API endpoint). To expose `segment` → `status`:
 
 ```elixir
 json_api do
