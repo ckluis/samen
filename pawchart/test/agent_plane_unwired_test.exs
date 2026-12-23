@@ -27,6 +27,13 @@ defmodule PawChart.AgentPlaneUnwiredTest do
 
   @org_id "0f000000-0000-4000-8000-0000000000c9"
 
+  # A start asks the app's own database whether the kill table exists, so the test needs a connection of its own: without one the
+  # answer is "could not ask", which refuses as `:killed`.
+  setup do
+    Samen.TestSandbox.shared!(PawChart.Repo)
+    :ok
+  end
+
   test "pawchart INHERITS the operator agent-health route (this is why the fold matters here)" do
     paths = Enum.map(PawChartWeb.Router.__routes__(), & &1.path)
 
