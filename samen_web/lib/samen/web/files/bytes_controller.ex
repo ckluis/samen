@@ -60,7 +60,7 @@ defmodule Samen.Web.Files.BytesController do
     file_id = Map.get(params, "id")
     mount = conn.assigns[:samen_mount]
     session = get_session(conn)
-    org_id = CurrentOrg.resolve(mount, params, session)
+    org_id = CurrentOrg.conn_org(mount, params, session)
 
     # WHO reads: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), not
     # `Mount.scope/2`'s fixed `:member`. Denied -> 403, a failed lookup -> 503; never a default role.
@@ -79,7 +79,7 @@ defmodule Samen.Web.Files.BytesController do
     AccessAudit.record_refusal(mount, :file_download, org_id, %{actor_id: actor_id, subject_id: subject, outcome: outcome})
   end
 
-  defp ref_id({kind, id}) when kind in [:credential, :user, :dev] and is_binary(id), do: id
+  defp ref_id({kind, id}) when kind in [:credential, :user, :dev, :operator] and is_binary(id), do: id
   defp ref_id(_), do: nil
 
   defp serve_bytes(conn, nil, _org_id, _file_id, _actor, _ref) do

@@ -42,7 +42,7 @@ defmodule Samen.Web.Csv.ExportController do
   def export(conn, params) do
     mount = conn.assigns[:samen_mount]
     session = get_session(conn)
-    org_id = CurrentOrg.resolve(mount, params, session)
+    org_id = CurrentOrg.conn_org(mount, params, session)
 
     # WHO exports: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), not
     # `Mount.scope/2`'s fixed `:member`. Denied -> 403, a failed lookup -> 503; never a default role.
@@ -120,6 +120,6 @@ defmodule Samen.Web.Csv.ExportController do
 
   defp resource_name(resource), do: resource |> Module.split() |> List.last()
 
-  defp ref_id({kind, id}) when kind in [:credential, :user, :dev] and is_binary(id), do: id
+  defp ref_id({kind, id}) when kind in [:credential, :user, :dev, :operator] and is_binary(id), do: id
   defp ref_id(_), do: nil
 end

@@ -765,10 +765,14 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       assert unavailable.assigns.acting_scope == nil
     end
 
-    test "operator plane is unchanged", ctx do
+    test "operator plane: the operator's open session acts, nobody without one", ctx do
       mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels, plane: Samen.Web.Plane.operator("op-1", ctx.org_id, "sess-1"))
-      assert {:ok, scope} = TenantActor.scope(mount, ctx.org_id, :none)
-      assert scope == Mount.scope(mount, ctx.org_id)
+      assert TenantActor.scope(mount, ctx.org_id, :none) == :denied
+      assert TenantActor.scope(mount, ctx.org_id, {:operator, "op-1"}) == :denied
+
+      session = open_impersonation!("op-1", ctx.org_id)
+      assert {:ok, scope} = TenantActor.scope(mount, ctx.org_id, {:operator, "op-1"})
+      assert scope.actor.impersonation.session_id == session.id
       assert scope.actor.plane == :operator
       assert scope.actor.role == :member
     end

@@ -1,0 +1,19 @@
+# SABOTAGE: A controller on the operator plane takes a visitor without the role as the operator.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: an export asks for the role and the session
+diff --git a/samen_web/lib/samen/web/tenant_actor.ex b/samen_web/lib/samen/web/tenant_actor.ex
+index 324b8f2d..1bd4fa7c 100644
+--- a/samen_web/lib/samen/web/tenant_actor.ex
++++ b/samen_web/lib/samen/web/tenant_actor.ex
+@@ -255,7 +255,7 @@ defmodule Samen.Web.TenantActor do
+   @spec conn_ref(Mount.t() | nil, map(), map()) :: Reads.principal_ref()
+   def conn_ref(mount, params, session) do
+     if CurrentOrg.armed_operator_plane?(mount) do
+-      if Authz.resolve_role(mount, session), do: {:operator, Authz.principal_id(mount, session)}, else: :none
++      if is_map(session), do: {:operator, Authz.principal_id(mount, session)}, else: :none
+     else
+       Reads.principal_ref(mount, params, session)
+     end

@@ -11,10 +11,11 @@
 # TEST_FILES: test/samen/web/tenant_authz_live_test.exs
 # MUST_FAIL: an authenticated member of org A asking for org B gets A's data, never B's
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 7fcb9b12..e0345b4d 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -223,12 +223,11 @@
-         requested || current
+@@ -300,12 +300,11 @@ defmodule Samen.Web.CurrentOrg do
+         operator_session_org(mount, operator_id, plane_org(mount) || requested || current)
  
        list when is_list(list) ->
 -        if is_binary(requested) and requested in list, do: requested, else: current
