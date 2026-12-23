@@ -45,7 +45,7 @@ defmodule Samen.Schema.TableCoverage do
   """
   @spec framework_tables() :: [String.t()]
   def framework_tables do
-    Samen.Schema.tables() ++ substrate() ++ Map.keys(optional()) ++ Map.keys(runtime()) ++ ["oban_peers", "samen_schema_version"]
+    lists().component ++ substrate() ++ Map.keys(optional()) ++ Map.keys(runtime()) ++ ["oban_peers", "samen_schema_version"]
   end
 
   # Laid by the app's own migrations today (generator templates `m_catalog`, `m_vault`, `m_reveal`, `m_erasure`,
