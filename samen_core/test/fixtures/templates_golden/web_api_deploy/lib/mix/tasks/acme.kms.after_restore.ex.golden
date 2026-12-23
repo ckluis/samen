@@ -1,0 +1,39 @@
+defmodule Mix.Tasks.Acme.Kms.AfterRestore do
+  @shortdoc "After a database restore: apply again the erasures made since the backup (acts only on the exact count and set)"
+  @moduledoc """
+  Apply again, to a database restored from a backup, the erasures made after that backup was taken. Run it after EVERY restore,
+  on the server and before the app serves people again, not from the web.
+
+      mix acme.kms.after_restore --from-database
+      mix acme.kms.after_restore --from-list FILE
+      mix acme.kms.after_restore --no-other-source --reason TEXT
+
+  The vaulted fields of an erased person stay unreadable without it, because their key is destroyed in the key directory. What
+  an erasure clears in the database (columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file
+  records) is back after a restore until this command has run.
+
+  The key directory says who was erased, except people with no vaulted data; those come from the second source:
+  the database that was in use before the restore (`--from-database`, its address in the environment variable
+  `SAMEN_ERASURES_DATABASE_URL`; it is only read), or a list `mix acme.kms.erasure_list` wrote (`--from-list`), or none, with
+  the reason that goes into the audit log (`--no-other-source`).
+
+  Without `--count N --set DIGEST` it changes nothing, prints the subjects' ids and the exact line to run, and exits with
+  code 1. It acts only when N and DIGEST equal the number and the digest of the set the command itself computes when it runs
+  (under a lock: a second run at the same time changes nothing). One audit event records how many and which subjects. A subject
+  that is refused is named with the reason, stays unchanged and is found again by the next run; the exit code is then 1.
+  In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo, binding: :report)
+
+    case Samen.Kms.Reconcile.command(:after_restore, args, Samen.Kms.Reconcile.stdio(), repo: Acme.Repo, app: "acme") do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

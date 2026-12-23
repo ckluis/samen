@@ -253,6 +253,29 @@ defmodule Samen.KmsAfterRestoreTest do
       assert audits(LiveRepo) == []
     end
 
+    test "when the key folder was put back from an older copy as well, the keys are destroyed again", ctx do
+      register_note(LiveRepo)
+      alice = person(id("alice"))
+      backup!(ctx)
+      dek = Path.join([ctx.dir, "subjects", alice <> ".dek"])
+      copy = File.read!(dek)
+      erase!(alice)
+      restore!(ctx)
+      File.rm!(Path.join([ctx.dir, "subjects", alice <> ".tombstone"]))
+      File.write!(dek, copy)
+      masked = Masked.new(token(RestoredRepo, alice), :emails)
+      assert {:ok, _} = Vault.reveal(masked, RestoredRepo, subject_id: alice)
+
+      # the folder knows nothing of the erasure now; the other database does
+      assert {1, text} = run(:after_restore, ["--no-other-source", "--reason", "gone"])
+      assert text =~ "0 subjects whose erasure"
+      System.put_env(@url_var, url(ctx.config, ctx.live))
+      assert {0, _} = run(:after_restore, ["--from-database" | consent([alice])])
+      refute File.exists?(dek)
+      assert {:error, :shredded} = Vault.reveal(masked, RestoredRepo, subject_id: alice)
+      assert holds(RestoredRepo, alice).report == "shredded"
+    end
+
     test "another count or another set changes nothing", ctx do
       %{alice: alice, paul: paul} = world(ctx)
       System.put_env(@url_var, url(ctx.config, ctx.live))

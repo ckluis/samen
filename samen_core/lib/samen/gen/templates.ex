@@ -165,6 +165,10 @@ defmodule Samen.Gen.Templates do
   @kms_accept_lost_keys_task_ex File.read!(Path.join(@templates_dir, "kms_accept_lost_keys_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_bind_task_ex.eex")
   @kms_bind_task_ex File.read!(Path.join(@templates_dir, "kms_bind_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_after_restore_task_ex.eex")
+  @kms_after_restore_task_ex File.read!(Path.join(@templates_dir, "kms_after_restore_task_ex.eex"))
+  @external_resource Path.join(@templates_dir, "kms_erasure_list_task_ex.eex")
+  @kms_erasure_list_task_ex File.read!(Path.join(@templates_dir, "kms_erasure_list_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "kms_reshred_task_ex.eex")
   @kms_reshred_task_ex File.read!(Path.join(@templates_dir, "kms_reshred_task_ex.eex"))
   @external_resource Path.join(@templates_dir, "seed_task_ex.eex")
@@ -327,6 +331,8 @@ defmodule Samen.Gen.Templates do
       {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.after_restore.ex", kms_after_restore_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.erasure_list.ex", kms_erasure_list_task_ex()},
       # Which key store this database belongs to (a deployment that predates the binding binds once).
       {"lib/mix/tasks/<%= otp_app %>.kms.bind.ex", kms_bind_task_ex()}
     ]
@@ -773,6 +779,8 @@ defmodule Samen.Gen.Templates do
   defp kms_accept_lost_keys_task_ex, do: @kms_accept_lost_keys_task_ex
 
   defp kms_reshred_task_ex, do: @kms_reshred_task_ex
+  defp kms_after_restore_task_ex, do: @kms_after_restore_task_ex
+  defp kms_erasure_list_task_ex, do: @kms_erasure_list_task_ex
 
   defp kms_bind_task_ex, do: @kms_bind_task_ex
 

@@ -329,7 +329,7 @@ defmodule Samen.GenDeployBootabilityTest do
       end
     end
 
-    @kms_commands %{kms_report: :report, kms_accept_lost_keys: :accept_lost_keys, kms_reshred: :reshred}
+    @kms_commands %{kms_report: :report, kms_accept_lost_keys: :accept_lost_keys, kms_reshred: :reshred, kms_after_restore: :after_restore, kms_erasure_list: :erasure_list}
 
     # What is wrong with the release module's key store functions (an empty list: nothing): each hands its own task to
     # the shared runner, and the runner boots through `AccountBoot.run_command!` and runs `Reconcile.command` in the release form.
