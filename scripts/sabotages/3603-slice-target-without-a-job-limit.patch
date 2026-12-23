@@ -1,0 +1,19 @@
+# SABOTAGE: a large selection takes a job per target-sized slice and so every runner the pull requests share
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SLICETGT a selection is cut into jobs of the target size, never past the job limit
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index 091b267d..f6d35fa9 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -1947,7 +1947,7 @@ def wanted_slices(step, n, est):
+     actions_slice_max_s, and, up to actions_slice_target_jobs, enough that each takes about actions_slice_target_s."""
+     k = int(math.ceil(est / step.slice_max))
+     if step.slice_target:
+-        k = max(k, min(step.slice_target_jobs, int(math.ceil(est / step.slice_target))))
++        k = max(k, int(math.ceil(est / step.slice_target)))
+     return min(n, k)
+ 
+ 

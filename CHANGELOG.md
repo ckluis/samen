@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
+
+- `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
+  change can alter, and every sabotage it adds or edits. What cannot be decided counts as the whole file. The other checks of the
+  changed files are printed and recorded as deferred.
+- `.github/workflows/after-merge.yml` replays every six hours, on `main`, everything selected by what was merged since the last
+  green run (`scripts/ci merged`). The nightly still runs the whole corpus and the whole watch-list.
+- `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
+  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
+
 ### Added: the gate refuses five more wrong moves
 
 Five things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
@@ -21,6 +31,15 @@ Five things that compile and work in an app, and leave the framework's guarantee
 - A plain Ash resource, one outside `:ash_domains`, one without policies or without an organisation scope, and one served without the API-key scope check: the new `mix samen.verify.resources`. An action open on purpose says why in its policy (`description "open: <why>"`); any other exception is a reason in `config :samen_core, :ungoverned_resources`. The gate prints both, and fails on one that excuses nothing.
 
 A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the checks of a pull request are divided over jobs of similar length
+
+- The flagship probe runs as four steps (`gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_release`, `gen_flagship_sabotage`), one part of
+  its phases each. `scripts/ci pr --only gen_flagship_probe` runs all four.
+- On GitHub Actions the `samen_core` and `samen_web` suites are each divided by test file over two jobs (`scripts/suite_shard.sh`), and
+  `ci-pr` proves that every file ran once. On a machine they run whole, as before.
+- `sabotage_changed` and `mutation_changed` are cut into jobs of about eight minutes of planned work, at most four each; short steps share
+  jobs. An ordinary pull request uses at most 18 matrix jobs and runs the same checks (ADR-053 §8, `docs/ci.md` §10).
 
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the after-merge run defers what was deferred to it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/ci/steps.conf b/ci/steps.conf
+index f0b4d987..6d15ca40 100644
+--- a/ci/steps.conf
++++ b/ci/steps.conf
+@@ -1052,7 +1052,7 @@ cmd = if [[ -n "${GITHUB_ACTIONS:-}" || "${SAMEN_LANES:-}" == 1 ]]; then
+ modes = merged
+ serial = 1
+ inputs = ** @base
+-shard_list = bash scripts/sabotage.sh --merged-since "$CI_MERGE_BASE" --list
++shard_list = bash scripts/sabotage.sh --changed "$CI_MERGE_BASE" --tier before-merge --list
+ shard_kind = ranges
+ shard_item = ^  ([0-9]+-\S+\.patch)\s
+ shard_total = ^SABOTAGE SELECTION: ([0-9]+) of [0-9]+ patches selected

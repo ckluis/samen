@@ -1,0 +1,19 @@
+# SABOTAGE: an alias that changes what a name means reaches only its own line
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..d668e9b3 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -151,7 +151,7 @@ def same_aliases(o, n):
+     for name in set(o.aliases) | set(n.aliases):
+         a, b = o.aliases.get(name, ""), n.aliases.get(name, "")
+         if a != b and (a is None or b is None or (a and b) or word(name, n.code if a else o.code)):
+-            return False
++            return True
+     return True
+ 
+ 

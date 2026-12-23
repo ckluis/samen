@@ -20,8 +20,9 @@ there; the GitHub Actions runners (`ubuntu-24.04`) ship a node, and no workflow 
 | Mode | Use it | Runs | Last line |
 |---|---|---|---|
 | `scripts/ci quick` | during a round | diff-aware vs `origin/main` (tracked diff + untracked files): only the apps your diff reaches through the dependency graph, plus the `always` steps (`toolchain`, `apply_check`, `counts`, `docs_check`) and `double_sweep` (keyed on the whole tree, so any diff selects it), plus `sabotage --changed` | `CI(quick): PASS 19/19 in 197.5s — NOT PR-READY — run: scripts/ci pr` |
-| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
+| `scripts/ci pr` | before a PR | every step of the old `ci.sh` + `sabotage --changed` + `mutate --changed` vs the base, what the change edits: the rest is deferred to `merged` (section 7b) | `CI(pr): PASS 47/47 in 35.3s — PR-READY` |
 | `scripts/ci full` | nightly / milestone | `pr` + the whole sabotage corpus + the whole mutation watch-list + `multinode` | same shape, `CI(full): …` |
+| `scripts/ci merged --base <sha>` | after a merge, by `after-merge.yml` | every sabotage and watch-list mutant selected by what was merged since `<sha>`, deferred ones included (section 7b) | like `quick`, never PR-ready |
 | `scripts/ci fast` | `./ci-fast.sh`'s subset | spikes, samen_core, samen_web | like `quick`, never PR-ready |
 
 Only an unfiltered `pr` against an existing base prints `PR-READY`. `quick`, `fast`, any `--only`/
@@ -39,7 +40,7 @@ verdict is `PR-READY (vs X)`). Step lines: `PASS <id> 12.3s`, `CACHED <id>`, `SK
 | interrupted | SIGINT/SIGTERM; running steps are terminated | 130 |
 
 `scripts/ci status` prints the last run (per-step lines + the verdict), `_ci/last.json` is the same in
-machine-readable form (`verdict`, `final_line`, per-step `status`/`log`/`head`/`tree`). `_ci/state.json`
+machine-readable form (`deferred`: what each step left to the after-merge run, `verdict`, `final_line`, per-step `status`/`log`/`head`/`tree`). `_ci/state.json`
 is the resume state. `_ci/` is gitignored; never commit it.
 
 Every `SAMEN_CI_TEST_*` variable (`HOLD_LAUNCH`, `HOLD_KIND`, `HOLD_LIMIT_S`, `TERM_GRACE_S`, `KILL_LINGER_S`, `KILL_WAIT_S`) is a test-only seam of `scripts/ci_test.sh`; never export one. They change how the driver launches, stops and waits (a zero SIGTERM grace skips the traps that restore the tree), so none can alter a real run silently: a seam is honoured only together with `SAMEN_CI_SELFTEST=ci_test.sh`, which only `scripts/ci_test.sh` sets. Set without it, or with a value that is not a finite number of seconds >= 0 (or a `HOLD_KIND` other than `step`/`rerun`), the driver exits 2 at startup, before any step runs, naming the variable (`SEAMGUARD` case). The marker and every seam are stripped from every step's environment. `HOLD_LAUNCH` makes the driver hold a launched process before releasing it; it is bounded (60 s by default, then the driver fails naming it) and stops on Ctrl-C/SIGTERM.
@@ -266,7 +267,7 @@ only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step'
 
 ## 5c. The journey check — the generated app's signed-in journey
 
-The generated app's signed-in journey is walked over HTTP with sign-in enforced, and every step must pass. It is part of the `gen_flagship_probe` step (no step of its own): after the probe's first boot, the generated
+The generated app's signed-in journey is walked over HTTP with sign-in enforced, and every step must pass. It is part of the `gen_flagship_app` step (no step of its own): after the probe's first boot, the generated
 web + API app is booted a second time on a scratch port with a real database pool and the tenant-auth gate ARMED, as
 production runs it, and `samen_core/priv/gen_app_journey.exs` drives it with `:httpc` (no redirect following, one cookie jar
 per person: anonymous, owner, teammate, operator; CSRF tokens read from the pages). It never calls a kernel auth function to
@@ -427,7 +428,7 @@ same file survives its owning tests. `scripts/mutate.sh` (default: the tier-1 wa
 (`scripts/mutation/mutate.exs`: EQ, REL, BOOLOP, BOOLLIT), each run against only that target's owning
 tests = DECLARED (`targets.tsv`, sabotage `TEST_FILES`) ∪ DERIVED (test files in the target's app whose AST names
 one of the target's modules — aliases expanded, exact names, never a submodule — or carrying `# MUTATION_OWNS:
-<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
+<repo-relative lib path>`; the lint refuses a missing file; `--list` prints the derived additions). A row's app must also be in the `actions_dirs` of every `ci/steps.conf` step that runs `scripts/mutate.sh` (`mutation_changed`, `mutation_merged`, `mutation_watchlist`): those Actions jobs fetch deps only for the directories listed there, so an app outside them reads RED before any mutation; `scripts/mutation_lint.sh` reads the manifest and refuses the row locally. Flags
 (repeating one is an error, different ones intersect):
 `--app`, `--file`, `--family`, `--changed [<ref>]`, `--shard i/n`, `--slice i/n` (with `--flat-rate`, `--rates`), `--list`, `--list-targets`, `--corpus`
 (targets derived from sabotage headers: a soak, not a gate step), `--emit-patches <dir>`, `--targets`,
@@ -462,6 +463,70 @@ as a sabotage-format patch with `MUST_FAIL` left TODO; write the killing test, f
 patch into `scripts/sabotages/` (or recreate it with `scripts/sabotage new`), and the hole is a permanent
 guarantee. `mutation_lint` and `mutation_selection_test` run in every mode; `SAMEN_MUTATION=1 ./ci.sh`
 adds the replay tier.
+
+## 7b. Before the merge or after it (ADR-053 section 9)
+
+A change selects every sabotage and every watch-list mutant of a file it touches. **Those that meet what the change edits run before
+the merge. The others run after it, on `main`, within about six hours.** Nothing is dropped: a check that waits is reported as
+deferred, by count and by name, and never as passed. One rule holds for all code. `scripts/ci pr` does the same on your machine as
+on Actions.
+
+**Before the merge run** (`scripts/break_tiers.py`):
+
+- every sabotage patch the change adds or edits;
+- every sabotage that edits a function or a DSL block the change edits;
+- every sabotage whose `MUST_FAIL` test the change can alter;
+- every mutant on a line of a function or block the change edits; for a new file, all of them.
+
+**What a change edits in a file** (`scripts/break_regions.py`):
+
+| The changed line is | It reaches |
+|---|---|
+| in an Elixir function | every clause of that function |
+| in a DSL block (`actions do`, `create :x do`) | the innermost block around it |
+| a module attribute, a `use`, `import` or `alias`, a macro, any other statement directly in the module | the whole file |
+| an added or removed alias, attribute or function whose name the other version of the file does not mention | its own lines |
+| a comment, a `@doc`, `@moduledoc`, `@spec`, `@impl` or `@type`, a `require` | its own lines |
+| in a Python or shell function, or a section of a `.conf` file | that function or section |
+| anywhere else in these and in all other files | the changed lines and ten lines on each side |
+
+A file that is new, deleted or renamed counts as a whole, and so does one whose layout the script cannot follow. A sabotage whose place
+in the file cannot be found counts as met. What cannot be decided always runs before the merge.
+
+**What a change of a test file reaches.** An edit inside a test, or of its tag, reaches that test. An edit of a helper or an attribute
+reaches the tests that use it, also through other helpers. An edit of a setup, a module tag, a `use` or an `import` reaches every test
+of the file. A test, helper or module that is only added reaches nothing. A deleted test file, and a named test that cannot be found,
+reach every sabotage that names them. Mutants are selected by their target file only, and an edit of a shared helper in
+`test/support` selects nothing: the nightly runs the whole corpus and the whole watch-list.
+
+**In the output.** `DEFERRED sabotage_changed: 2 run after the merge — not run here, not passed: …`, a `CI(pr): DEFERRED n` line above
+the verdict, `deferred` in `_ci/last.json`, and a list in the summary of `ci-pr`, which fails when a job reports another count than
+the plan. `scripts/sabotage.sh --changed <ref>` and `scripts/mutate.sh --changed <ref>` without `--tier before-merge` still run
+the whole selection.
+
+**How long a pull request waits for it.** Only the share before the merge is divided over Actions jobs: jobs of about eight minutes of
+planned work, at most four for the sabotages and four for the mutants, more only when a job would pass 30 minutes (section 10). The
+after-merge run holds nobody up, so its jobs take up to 30 minutes each.
+
+**After the merge.** `.github/workflows/after-merge.yml` runs every six hours, with at most 6 jobs at a time, so that pull requests keep runners. It starts from the
+newest commit on `main` that a green run of itself or of the nightly covered, and replays the full selection of everything merged
+since (`--merged-since`: also a path one merge changed and a later one changed back). It ends green without work when that commit is
+`main`'s head. A red run covers nothing, so the next run selects its work again. To run it earlier: `gh workflow run after-merge.yml`.
+
+**When `main` is red.** The last step of `ci-pr` reads the last completed run on `main` of `after-merge` and of `nightly`
+(`scripts/ci_main_state.py gate`). It fails, naming the run, when one of them is not `success`, when a workflow is disabled or gone,
+when its last run is older than 24 hours (`after-merge`) or 60 hours (`nightly`), and when the state cannot be read.
+
+- Repair `main` with a pull request that carries the label `repairs-main`. The check then says `MAIN STATE: EXCEPTION` and names what
+  is red. The label does not cover a state that cannot be read. Setting it is a maintainer's decision.
+- Then start the workflow that was red again (`gh workflow run after-merge.yml`, or `nightly.yml`), and re-run `ci-pr` on the pull
+  requests that waited: re-running that one job is enough.
+- A workflow that has never completed a run passes for its first 24 hours, and the check says so. After that it counts as red.
+
+**Limits.** The state is read when `ci-pr` runs, so a pull request whose check passed before `main` turned red can still
+merge. Whoever merges reads the state of `main` first:
+`GITHUB_REPOSITORY=<owner>/<repo> python3 -I scripts/ci_main_state.py gate --pr <number>`. The schedule only exists once the file is on `main`. A pull request runs its own copy of the scripts and the
+workflow (section 10, Limits); the after-merge run on `main` does not depend on that copy.
 
 ## 8. Generated counts
 
@@ -564,18 +629,49 @@ when no fixed release exists, the finding is reported, not suppressed.
   `scripts/ci actions verify pr --results … --expect-head $GITHUB_SHA --expect-base <PR base>`: the union of
   steps that actually ran must equal `scripts/ci list pr` minus the exclusions, each exactly once, all
   PASS/CACHED, every job on the PR's base SHA, the merge commit and its exact tree.
+- **Which steps share a job.** A pull request waits for its longest job, and all open pull requests share about 20 runners, so a long
+  step gets a job of its own or is divided over several, and short steps share one. An ordinary pull request uses at most 18 matrix
+  jobs (`SLICETGT` in `scripts/ci_test.sh`):
+
+  | job | steps |
+  |---|---|
+  | `samen_core_01`, `samen_core_02` | the `samen_core` suite, half of its test files each |
+  | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
+  | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
+  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe` |
+  | `gen_probes` | `gen_post_probe`, `gen_agent_probe` |
+  | `dialyzer_web` | `dialyzer_samen_web` |
+  | `dialyzer_core_adapters` | dialyzer of `samen_core` and the five adapters |
+  | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
+  | `app_driftwood` | `driftwood` and its verifiers |
+  | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
+  | `preflight`, `kms_container_drill` | as named |
+  | `sabotage_changed`, `mutation_changed` | the share of the change that runs before the merge (section 7b); `_01` to `_04` when divided |
+
+  **A divided suite.** `scripts/suite_shard.sh --shard i/n` runs every n-th test file of a project under `mix test
+  --warnings-as-errors` and prints how many it ran; `ci-pr` adds the counts up and compares them with the lister's total, as it does for
+  the corpus slices. The compile and every other check of the step run in each share. `shards_on_actions_only = 1` in the manifest keeps
+  the division to Actions: `scripts/ci quick`, `pr` and `full` on a machine run the suite whole, under the same step id. `SUITESPLIT` in
+  `scripts/ci_test.sh` proves that the shares hold every test file once.
+
+  **The flagship probe's parts.** `samen_core/priv/gen_app_flagship_probe.exs` declares its phases and the part each belongs to;
+  `GEN_FLAGSHIP_PART` picks one, and four steps run one each: `gen_flagship_app` (generate, the app's `ci.sh`, seed, boot, the journey and
+  its flip, the empty key directory, `mix setup`), `gen_flagship_prod` (the production build), `gen_flagship_release` (a packaged release)
+  and `gen_flagship_sabotage` (the two flips of the app's gate). A part fails unless exactly its phases ran, and prints
+  `FLAGSHIP PHASE: <name> took <s>s` for each. `FLAGPARTS` proves that the parts divide the phases and that each has one step in `pr` and in `full`.
+  `scripts/ci pr --only gen_flagship_probe` runs all four (it is their group), and the probe without the variable runs everything in one go.
 - Job timeouts: `timeout-minutes: ${{ matrix.timeout_min }}` in both workflows; `scripts/ci actions plan` puts
   `timeout_min` on every job from `ci/actions_timeouts.tsv` — twice the slowest successful run seen in
   `gh run list` / `gh run view --json jobs`, floor 15 min, 60 for a job with no row (it was a flat 350 / 120). A row
   that is not that formula of its own observation is refused: change the observation, not the timeout alone.
-  Today: preflight/spikes/app_*/mutation* 15, adapters/samen_core/gen_flagship/app_driftwood 20, gen_probes and
-  mutation_watchlist_* 60, sabotage_corpus_* 70, dialyzer_core 35, dialyzer_adapters_a 40, dialyzer_verticals 50,
-  sabotage_changed 60 (the 29.8 min PR that touched the driver). **The table is refreshed from the nightly's own successful
+  Today: preflight, multinode, kms_container_drill and mutation_changed 15, app_driftwood 20, gen_probes 30,
+  mutation_watchlist_* 60, sabotage_corpus_* 70, sabotage_changed 60 (the 29.8 min PR that touched the driver). The jobs named since
+  2026-12-23 (below) have no row yet and take the 60 min default; add their rows from the first runs. **The table is refreshed from the nightly's own successful
   jobs** (it was left at its 2026-10 numbers while the nightly doubled, and from 2026-11-25 the watch-list slices, 29.8 min
   under a 30 min limit, and the corpus slices, 34.9 min under 35, were cancelled one after the other); the slice counts are
   sized so a slice takes about half its limit at the measured gross cost per item (`ci/steps.conf` comments; `TIMEOUT` in
   `scripts/ci_test.sh` asserts it from the generated counts).
-  The two `--changed` jobs' work scales with the diff, not with history, so the PR workflow's `plan` job runs
+  The work of the two `--changed` jobs is the share that runs before the merge (section 7b). It scales with the diff, not with history, so the PR workflow's `plan` job runs
   `scripts/ci actions plan pr --selection --base <PR base>` (it needs the toolchain: `mutate.sh --list` runs the
   mutation engine): it asks each such step's own lister how many items this diff selects and sets
   `timeout = min(360, max(history value, 5 * ceil(2 * selected * shard_each_s / 60 / 5)))` — twice the lane-seconds at
@@ -587,7 +683,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   the measured seconds per patch for the kinds that cost more than the flat `shard_each_s` (a source for every row; the
   `ci_driver_guard_test.exs` kind = 66 s, from PR #226's cancelled job: 85 such patches in ONE job were 93.5 min). `sabotage.sh
   --list` prints the per-kind counts (`shard_rate_item`), and the plan estimates, limits and slices exactly as for
-  `mutation_changed`: past `actions_slice_max_s` (1,800 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
+  `mutation_changed`: past `actions_slice_target_s` (480 s) the step runs as `sabotage_changed_01..k`, each `--slice i/k` = a
   cost-balanced share of the selection's patch numbers (`balanced_chunks` with the step's per-kind cost, the nightly corpus slices' own code path, so
   `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
   `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are CONTIGUOUS runs of
@@ -602,8 +698,9 @@ when no fixed release exists, the finding is reported, not suppressed.
   job was cancelled). `scripts/mutation/rates.tsv` holds the measured seconds per mutant per target (a source for every
   row; `vault.ex` = 76); a target with no row costs `shard_each_s`. The plan reads the per-target counts the lister prints
   (`shard_rate_item`), estimates the job as the sum of count x rate, sets the limit to 2 x the estimate (5 min steps) and,
-  when the estimate exceeds `actions_slice_max_s` (1,800 s: the 2 x rule then gives the 60 min a job is allowed), splits the
-  step into `ceil(estimate / 1800)` matrix slices `mutation_changed_01..k` running `--slice i/k` (= `mutate.sh --shard i/k`,
+  when the estimate exceeds `actions_slice_target_s` (480 s), splits the step into `ceil(estimate / 480)` matrix slices, at most
+  `actions_slice_target_jobs` (4), or `ceil(estimate / 1800)` when that is more (`actions_slice_max_s`: the 2 x rule then gives the 60 min
+  a job is allowed). The slices are `mutation_changed_01..k` running `--slice i/k` (= `mutate.sh --shard i/k`,
   a round-robin share of every target; a slice past the last mutant is an empty-slice PASS). Per-target counts that do not
   sum to the lister's total refuse the plan. Because the slice count depends on the diff, the `plan` job publishes
   `plan.json` as the `actions-plan` artifact and `ci-pr` runs `scripts/ci actions verify … --from-plan plan.json`: the
@@ -618,14 +715,19 @@ when no fixed release exists, the finding is reported, not suppressed.
 - `.github/workflows/nightly.yml`: cron `17 3 * * *` (03:17 UTC) + `workflow_dispatch`; `scripts/ci full`, the
   same jobs as `pr` minus the two `--changed` jobs, plus `multinode`, 36 corpus slices (`--slice i/36`) and 12
   mutation slices; `ci-full` sums the slices against the lister's total and `ls scripts/sabotages/*.patch`.
+- `.github/workflows/after-merge.yml`: cron `41 5,11,17,23 * * *` + `workflow_dispatch`; `scripts/ci merged` from the last commit a
+  green run covered, `max-parallel: 6`, read permissions only (section 7b).
+- `ci-pr` ends with the state of `main` (section 7b); its token reads contents, actions and pull requests.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale
-  against sources (checked, not assumed). A nightly on `main` seeds the cache every PR can read.
+  against sources (checked, not assumed). `dialyzer_web`'s key also carries `samen_core/lib`, because samen_web's PLT holds samen_core's
+  modules: with a matching PLT that step takes about half a minute, otherwise 5 to 9. Only the nightly saves that cache. A nightly on `main` seeds the cache every PR can read.
 - Postgres runs as role `samen_ci` (`USER`/`PGUSER`); nothing may assume the maintainer's role.
 - Third-party actions are pinned to full SHAs; no `${{ }}` inside `run:`; no secrets.
 - Limits: a PR runs its OWN workflow files, `ci/steps.conf` and driver, so requiring `ci-pr` is only as
   strong as review of `.github/`, `ci/` and `scripts/ci*` (CODEOWNERS or a required workflow from `main`).
-  `sabotage_changed` and `mutation_changed` are each one job until their estimate passes the slice ceiling, then k slices (above).
+  `sabotage_changed` and `mutation_changed` are each cut into jobs of about 480 s of planned work, at most four
+  (`actions_slice_target_s`, `actions_slice_target_jobs`); a selection that would still give a job more than 1,800 s gets more slices (above).
 - Reading a failure: the job summary has the digest; artifact `ci-result-<job>` holds `last.json`.
   A FLAKY job turning green on a re-run shows as attempt 2 — a human action GitHub records.
 
@@ -720,7 +822,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 - The three concurrent gen probes are CPU-bound. Their hex dependencies are cached (§4, P6); what stays cold on
   every run, by design, is `samen_core` + `samen_web` + the generated app (≈ 12 s alone, more under load), the
   probe's own `ci.sh`, its sabotages and boot checks.
-- `sabotage_changed` is one job on Actions per slice (one job until its estimate passes the slice ceiling) and there it uses the
+- `sabotage_changed` is one job on Actions per slice (one job up to 480 s of planned work) and there it uses the
   plain harness, so its chunks are cost-weighted only from item costs learned on that runner (Actions starts cold: unknown items are priced at the old per-item
   rate). Per-item costs live in `_ci/timings.json` on the machine that ran the replay.
 - Mutation shards are sized by count (`modulo`), not by cost.

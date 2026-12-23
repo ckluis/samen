@@ -1,0 +1,19 @@
+# SABOTAGE: the work of a red run is never selected again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MERGEDRANGE the after-merge run starts
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..8faf1fd2 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -97,7 +97,7 @@ def covered(head):
+     for w in (AFTER, NIGHTLY):
+         for x in runs(w, only_green=True):
+             sha = x["head_sha"]
+-            if x.get("conclusion") != "success" or git("merge-base", "--is-ancestor", sha, head).returncode != 0:
++            if git("merge-base", "--is-ancestor", sha, head).returncode != 0:
+                 continue
+             n = git("rev-list", "--count", "%s..%s" % (sha, head))
+             if n.returncode != 0:

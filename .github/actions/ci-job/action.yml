@@ -51,10 +51,10 @@ runs:
         psql --version && pg_dump --version
 
     - name: Postgres server programs (initdb, pg_ctl) and pgvector, for the flagship probe's own cluster
-      if: contains(inputs.only, 'gen_flagship_probe')
+      if: contains(inputs.only, 'gen_flagship_release')
       shell: bash
       run: |
-        # The flagship probe (phase 2c) starts a throwaway TLS cluster of its own, on a free port, from the server
+        # The release part of the flagship probe (phase 2c) starts a throwaway TLS cluster of its own, on a free port, from the server
         # package's programs, and its migrations need the pgvector extension of that server version. The package is
         # installed without a cluster of its own (`create_main_cluster = false`), so it starts nothing and leaves
         # port 5432 to the job's service container.
@@ -100,12 +100,35 @@ runs:
     # file is newer than the compile manifest and is re-checked by content) — the same incremental
     # behaviour as a warm local tree. The driver's own _ci/cache is NEVER restored: `pr` is always cold.
     - name: Cache deps, _build, PLTs
-      if: inputs.cache-paths != ''
+      if: inputs.cache-paths != '' && !contains(inputs.only, 'dialyzer_samen_web')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.cache-paths }}
         key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}
         restore-keys: |
+          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
+
+    # samen_web's PLT holds samen_core's modules, so it goes stale whenever samen_core's source changes, not only when a lock does:
+    # dialyzer then takes 5 to 9 min instead of half a minute. Its key therefore also carries samen_core/lib. Only the nightly run
+    # (main) saves it; a pull request restores the nearest one, so an open pull request adds no copy to the repository's 10 GB.
+    - name: Cache samen_web's PLT (nightly saves)
+      if: contains(inputs.only, 'dialyzer_samen_web') && inputs.mode == 'full'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.cache-paths }}
+        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-${{ hashFiles('samen_core/lib/**') }}
+        restore-keys: |
+          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-
+          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
+
+    - name: Restore samen_web's PLT (a pull request saves none)
+      if: contains(inputs.only, 'dialyzer_samen_web') && inputs.mode != 'full'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.cache-paths }}
+        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-${{ hashFiles('samen_core/lib/**') }}
+        restore-keys: |
+          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-
           ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
 
     # ADR-053 P6 — the gen probes' compiled HEX dependencies (scripts/gen_deps_cache.py, default dir ~/.cache/samen/gen_deps).
@@ -187,14 +210,14 @@ runs:
     # lines (the evidence scripts/mutation/rates.tsv is refreshed from) were lost exactly when the slices were healthy. The lines
     # are a few KB (one per target), so they are uploaded on every outcome as one small file; the logs stay failure-only.
     - name: Collect the mutation rates (seconds per mutant, per target)
-      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist') || contains(inputs.only, 'mutation_merged'))
       shell: bash
       run: |
         grep -rh 'seconds per mutant: ' _ci/logs > _ci/mutation-rates.txt 2>/dev/null || true
         [ -s _ci/mutation-rates.txt ] || rm -f _ci/mutation-rates.txt
 
     - name: Upload the mutation rates (also on success)
-      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist'))
+      if: always() && (contains(inputs.only, 'mutation_changed') || contains(inputs.only, 'mutation_watchlist') || contains(inputs.only, 'mutation_merged'))
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ci-rates-${{ inputs.name }}
