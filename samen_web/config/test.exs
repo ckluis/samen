@@ -116,6 +116,14 @@ config :samen_web, Samen.WebTest.SecurityEndpoint,
   render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
   server: false
 
+# Modules mounted on the operator plane by the route macros alone (`test/samen/web/operator_plane_mount_test.exs`).
+config :samen_web, Samen.WebTest.OperatorMountEndpoint,
+  secret_key_base: String.duplicate("samen-web-operator-mount-", 4),
+  live_view: [signing_salt: "op-mount-lv"],
+  pubsub_server: Samen.WebTest.PubSub,
+  render_errors: [formats: [html: Samen.WebTest.SecurityErrorHTML], layout: false],
+  server: false
+
 # The signed-in landing proofs (`test/samen/web/home_landing_test.exs`) drive a second router + endpoint of the
 # same shape: the framework sign-in routes, the onboarding wizard and the home page over the test host's Identity
 # namespace. `server: false`, like the endpoint above.

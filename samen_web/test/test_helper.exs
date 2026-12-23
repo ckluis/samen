@@ -60,6 +60,12 @@ case Samen.WebTest.SecurityEndpoint.start_link() do
   {:error, {:already_started, _}} -> :ok
 end
 
+# Modules on the operator plane (`operator_plane_mount_test.exs`), their own router + endpoint.
+case Samen.WebTest.OperatorMountEndpoint.start_link() do
+  {:ok, _} -> :ok
+  {:error, {:already_started, _}} -> :ok
+end
+
 # The signed-in landing proofs (`home_landing_test.exs`) drive their own router + endpoint, started the same way.
 case Samen.WebTest.HomeEndpoint.start_link() do
   {:ok, _} -> :ok

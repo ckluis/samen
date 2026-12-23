@@ -20,7 +20,8 @@ defmodule Samen.Web.TenantActor do
 
   ## Postures (unchanged where they were not the bug)
 
-    * OPERATOR plane (impersonation / operator console): the plane's own scope for READS, unchanged. A tenant page there is
+    * OPERATOR plane: on an ARMED host the actor of the signed-in operator's OPEN impersonation session for the org
+      (`Samen.Web.Operator.Impersonation.gate/3`); no session is `:denied`. Disarmed, the plane's own scope. A tenant page there is
       read-only (`recheck_event/3` refuses every non-read event, `write_scope/3` is not an admin); acting in a tenant is
       impersonation's route (T146/T150), not a membership.
     * DISARMED dev posture (`CurrentOrg.tenant_gate_armed?/1` false): the historical synthetic
@@ -33,6 +34,7 @@ defmodule Samen.Web.TenantActor do
   """
 
   alias Samen.Web.{CurrentOrg, Mount, Plane}
+  alias Samen.Web.Operator.{Authz, Impersonation}
   alias Samen.Web.Settings.Reads
 
   @type result :: {:ok, Samen.Scope.t()} | :denied | {:error, :unavailable}
@@ -46,7 +48,12 @@ defmodule Samen.Web.TenantActor do
 
   @doc "The acting scope for `ref` (a `Settings.Reads.principal_ref/3`) in `org_id`. See the moduledoc."
   @spec scope(Mount.t() | nil, String.t() | nil, Reads.principal_ref() | nil) :: result()
-  def scope(%Mount{plane: %{kind: :operator}} = mount, org_id, _ref), do: {:ok, system_scope(mount, org_id)}
+  def scope(%Mount{plane: %{kind: :operator}} = mount, org_id, ref) do
+    if CurrentOrg.tenant_gate_armed?(mount),
+      do: operator(mount, org_id, ref),
+      else: {:ok, system_scope(mount, org_id)}
+  end
+
   def scope(nil, _org_id, _ref), do: :denied
   def scope(_mount, nil, _ref), do: :denied
 
@@ -57,6 +64,24 @@ defmodule Samen.Web.TenantActor do
       {:ok, system_scope(mount, org_id)}
     end
   end
+
+  # The operator plane of an armed host: the operator `ref` names, inside an OPEN impersonation session for `org_id`. The
+  # actor is the session's own (its id, its session marker) over the plane's shape. Anything else is a refusal.
+  defp operator(mount, org_id, {:operator, operator_id}) do
+    case Impersonation.gate(operator_id, org_id, Samen.Web.Operator.otp_app(mount)) do
+      {:ok, session_actor, _session} ->
+        %Samen.Scope{actor: actor} = system_scope(mount, org_id)
+        {:ok, actor |> Map.merge(session_actor) |> Impersonation.read_scope()}
+
+      :unavailable ->
+        {:error, :unavailable}
+
+      _denied ->
+        :denied
+    end
+  end
+
+  defp operator(_mount, _org_id, _ref), do: :denied
 
   # The dev leg (`{:dev, _}`) is a DISARMED-only posture: `Reads.principal_ref/3` only produces it when the
   # `?user=` / `:current_user_id` trust is on, and `actor_in_org/3` would act as the named user (or a default
@@ -228,7 +253,13 @@ defmodule Samen.Web.TenantActor do
   on every tenant socket; a controller derives it from its session.
   """
   @spec conn_ref(Mount.t() | nil, map(), map()) :: Reads.principal_ref()
-  def conn_ref(mount, params, session), do: Reads.principal_ref(mount, params, session)
+  def conn_ref(mount, params, session) do
+    if CurrentOrg.armed_operator_plane?(mount) do
+      if Authz.resolve_role(mount, session), do: {:operator, Authz.principal_id(mount, session)}, else: :none
+    else
+      Reads.principal_ref(mount, params, session)
+    end
+  end
 
   @doc """
   The acting scope on a LiveView socket for `org_id`, from the principal `Samen.Web.TenantAuthz` pinned as
@@ -380,10 +411,38 @@ defmodule Samen.Web.TenantActor do
                   insert_suggestion insert_macro open_ents cancel_ents search retry_search close_edit dismiss_key dismiss_token)
 
   defp operator_write_event?(event, %{assigns: %{samen_mount: %Mount{plane: %{kind: :operator}}, acting_scope: %Samen.Scope{}}}) do
-    not (event in @read_events or String.starts_with?(event, "validate") or String.starts_with?(event, "cancel"))
+    not read_event?(event)
   end
 
   defp operator_write_event?(_event, _socket), do: false
+
+  defp read_event?(event),
+    do: event in @read_events or String.starts_with?(event, "validate") or String.starts_with?(event, "cancel")
+
+  @doc """
+  The guard of a page on the operator plane that does NOT resolve its actor through `assign_actor/2` (the notification and
+  AI pages), attached by `Samen.Web.TenantAuthz`. Before each event and message, on a page that shows an organisation: a
+  write is refused (`"cancel"`, which stops an agent run there, is a write), and once the operator's session for the
+  organisation is not open the visitor leaves the page. A page that has an `:acting_scope` has its own guard.
+  """
+  @spec operator_page_event(String.t(), map(), Phoenix.LiveView.Socket.t()) :: {:cont | :halt, Phoenix.LiveView.Socket.t()}
+  def operator_page_event(event, _params, socket) do
+    cond do
+      not unresolved_page?(socket) -> {:cont, socket}
+      event == "cancel" or not read_event?(event) -> {:halt, refuse_operator_write(socket)}
+      true -> operator_page_message(event, socket)
+    end
+  end
+
+  @doc false
+  def operator_page_message(_message, socket) do
+    if not unresolved_page?(socket) or match?({:ok, _}, socket_scope(socket, socket.assigns.org_id)),
+      do: {:cont, socket},
+      else: {:halt, Phoenix.LiveView.redirect(socket, to: Mount.label(socket.assigns.samen_mount, :login_path, "/login"))}
+  end
+
+  defp unresolved_page?(%{assigns: assigns}),
+    do: is_binary(assigns[:org_id]) and not Map.has_key?(assigns, :acting_scope)
 
   @read_only_copy "You are viewing this organisation as an operator. To make a change, impersonate it."
 

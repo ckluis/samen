@@ -11,6 +11,22 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a module on the operator plane carries its own gate
+
+On an armed host, a framework module mounted with `plane: :operator` asks for the operator role of the signed-in person and
+for that operator's open impersonation session for the organisation it shows, whatever the router around it lists.
+
+- `Samen.Web.TenantAuthz` runs `Samen.Web.Operator.Authz`'s `:require_operator` on such a mount; one with no
+  `:operator_authority` label admits nobody.
+- `Samen.Web.TenantActor.scope/3` answers there with the session's own actor (the operator's id and the session marker, so a
+  read carries both), `:denied` without a session, and an error when the lookup failed. CSV, ICS and file routes ask the same.
+- `Samen.Web.CurrentOrg.resolve/3` and `reresolve/2` give an organisation only while the session is open. A mount that names
+  `target_org_id` shows that organisation and no other.
+- The notification and AI pages are read-only there, and an open page is left at its next event or message once the session ends.
+- The disarmed development posture is unchanged.
+
+Upgrading an app: step D21 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Security: plug 1.21.0
 
 Every lockfile that locks `plug` moves it from 1.20.6 to 1.21.0, the release the registry's advisory names as fixed
