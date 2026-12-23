@@ -77,6 +77,7 @@ defmodule Samen.WebTest.SecurityRouter do
   pipeline :browser_csrf do
     plug(:accepts, ["html"])
     plug(:fetch_session)
+    plug(:fetch_flash)
     plug(:protect_from_forgery)
   end
 
