@@ -603,8 +603,7 @@ defmodule Samen.AI.Embeddings do
 
   defp repo_for(opts) do
     Keyword.get(opts, :repo) ||
-      Application.get_env(:samen_core, :vault_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
+      Samen.Repo.configured([:vault_repo, :reveal_grant_repo]) ||
       raise(ArgumentError, "Samen.AI.Embeddings requires a :repo (or a configured vault repo)")
   end
 

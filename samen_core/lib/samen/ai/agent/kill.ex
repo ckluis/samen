@@ -45,9 +45,11 @@ defmodule Samen.AI.Agent.Kill do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "akl"
 
+  require Samen.Repo
+
   postgres do
     table("ai_agent_kill")
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_kill_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_kill_repo))
   end
 
   attributes do

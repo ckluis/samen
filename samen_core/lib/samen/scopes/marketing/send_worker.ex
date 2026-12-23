@@ -219,7 +219,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   # Emit the `marketing.send.blocked` audit event on the aud_event tier. Token-only
   # detail (send_id + reason enum). Degrades to a warning log if no audit repo.
   defp emit_blocked_audit(message, repo) do
-    audit_repo = repo || Application.get_env(:samen_core, :verify_repo)
+    audit_repo = repo || Samen.Repo.configured([:verify_repo])
 
     if audit_repo do
       try do
@@ -324,8 +324,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   defp resolve_repo(args) do
     case Map.get(args, "repo") do
       nil ->
-        Application.get_env(:samen_core, :marketing_repo) ||
-          Application.get_env(:samen_core, :verify_repo)
+        Samen.Repo.configured([:marketing_repo, :verify_repo])
 
       repo_str when is_binary(repo_str) ->
         String.to_existing_atom("Elixir.#{repo_str}")

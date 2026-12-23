@@ -78,13 +78,7 @@ defmodule Samen.Impersonation.Sessions do
   @doc "The Ecto repo backing impersonation sessions. Configure via `:impersonation_repo`."
   @spec repo() :: module()
   def repo do
-    Application.get_env(:samen_core, :impersonation_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      raise """
-      Samen.Impersonation.Sessions needs a repo. Configure it:
-
-          config :samen_core, :impersonation_repo, MyApp.Repo
-      """
+    Samen.Repo.configured!([:impersonation_repo, :reveal_grant_repo], "Samen.Impersonation.Sessions")
   end
 
   @doc """

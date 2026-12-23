@@ -340,9 +340,6 @@ defmodule Samen.Dsar do
   defp maybe_time(query, :until, dt), do: from(e in query, where: e.occurred_at <= ^dt)
 
   defp default_repo do
-    Application.get_env(:samen_core, :non_pii_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo) ||
-      Application.get_env(:samen_core, :verify_repo) ||
-      raise("Samen.Dsar needs a repo. Configure :samen_core, :non_pii_repo, MyApp.Repo")
+    Samen.Repo.configured!([:non_pii_repo, :reveal_grant_repo, :verify_repo], "Samen.Dsar")
   end
 end

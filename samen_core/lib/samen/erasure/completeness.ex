@@ -548,7 +548,7 @@ defmodule Samen.Erasure.Completeness do
 
   # A non-nil placeholder repo so define_field does not call default_repo!/0; the guard
   # refuses before the repo is ever touched (the insert is never reached).
-  defp __probe_repo__, do: Application.get_env(:samen_core, :vault_repo) || :__erasure_completeness_no_repo__
+  defp __probe_repo__, do: Samen.Repo.configured([:vault_repo]) || :__erasure_completeness_no_repo__
 
   # Prove the CUSTOM-OBJECT record-bag erasability guard is LIVE (ADR-046 §8 residual #2):
   # a `pii_declared: true` field on a `tnt$obj$…` object table that no `:record_bag_erasure_specs`

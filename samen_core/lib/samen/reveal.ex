@@ -290,10 +290,10 @@ defmodule Samen.Reveal do
   end
 
   # `:repo` when the caller passes one, else the repo the app configured for the vault (`config :samen_core,
-  # :vault_repo, MyApp.Repo`, which every generated app sets). Neither: `{:error, :not_configured}`, never a guess
+  # :vault_repo, MyApp.Repo`, else `:repo`). Neither: `{:error, :not_configured}`, never a guess
   # and never a KeyError from inside the gate.
   defp vault_repo(opts) do
-    case Keyword.get(opts, :repo) || Application.get_env(:samen_core, :vault_repo) do
+    case Keyword.get(opts, :repo) || Samen.Repo.configured([:vault_repo]) do
       nil -> :error
       repo -> {:ok, repo}
     end

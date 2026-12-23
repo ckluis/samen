@@ -40,9 +40,11 @@ defmodule Samen.AI.Prompt do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "aip"
 
+  require Samen.Repo
+
   postgres do
     table("ai_prompt")
-    repo(Application.compile_env(:samen_core, :samen_ai_prompt_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_prompt_repo))
   end
 
   attributes do

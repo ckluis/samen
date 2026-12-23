@@ -47,9 +47,11 @@ defmodule Samen.AI.Agent.Run do
     extensions: [AshStateMachine, AshOban],
     abbrev: "arn"
 
+  require Samen.Repo
+
   postgres do
     table("ai_agent_run")
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_run_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_run_repo))
   end
 
   state_machine do

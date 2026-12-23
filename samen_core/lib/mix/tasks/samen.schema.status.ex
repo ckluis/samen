@@ -44,7 +44,7 @@ defmodule Mix.Tasks.Samen.Schema.Status do
 
         case Application.get_env(app, :ecto_repos, []) do
           [repo | _] -> repo
-          [] -> Application.get_env(:samen_core, :verify_repo) || Mix.raise("no repo: pass --repo MyApp.Repo")
+          [] -> Samen.Repo.configured([:verify_repo]) || Mix.raise("no repo: pass --repo MyApp.Repo")
         end
 
       repo ->

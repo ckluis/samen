@@ -36,9 +36,11 @@ defmodule Samen.AI.SupportReplyDraft do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "sas"
 
+  require Samen.Repo
+
   postgres do
     table("ai_support_reply_draft")
-    repo(Application.compile_env(:samen_core, :samen_ai_support_reply_draft_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_support_reply_draft_repo))
   end
 
   attributes do

@@ -507,7 +507,7 @@ defmodule Samen.Files do
   defp safe_identifier?(id), do: is_binary(id) and Regex.match?(~r/\A[a-z0-9_]+\z/, id)
 
   defp emit_delete_audit(ctx, file, blob_deleted, remaining) do
-    audit_repo = ctx.repo || Application.get_env(:samen_core, :verify_repo)
+    audit_repo = ctx.repo || Samen.Repo.configured([:verify_repo])
 
     if audit_repo do
       try do
@@ -658,7 +658,7 @@ defmodule Samen.Files do
   # Audit (rides the aud_event tier via the Primitives writer; token-only).
 
   defp emit_audit(repo, file, actor_id) do
-    audit_repo = repo || Application.get_env(:samen_core, :verify_repo)
+    audit_repo = repo || Samen.Repo.configured([:verify_repo])
 
     if audit_repo do
       try do
@@ -678,7 +678,7 @@ defmodule Samen.Files do
   end
 
   defp emit_promote_audit(repo, file, actor_id) do
-    audit_repo = repo || Application.get_env(:samen_core, :verify_repo)
+    audit_repo = repo || Samen.Repo.configured([:verify_repo])
 
     if audit_repo do
       try do

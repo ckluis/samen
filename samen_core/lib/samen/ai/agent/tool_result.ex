@@ -792,6 +792,6 @@ defmodule Samen.AI.Agent.ToolResult do
   rescue
     e ->
       Samen.Observability.Failure.report(:tool_result_repo_of, nil, e)
-      Application.get_env(:samen_core, :vault_repo)
+      Samen.Repo.configured([:vault_repo])
   end
 end

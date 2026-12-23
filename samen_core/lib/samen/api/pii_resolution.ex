@@ -93,7 +93,7 @@ defmodule Samen.Api.PiiResolution do
     repo =
       Keyword.get(opts, :repo) ||
         ash_postgres_repo(resource) ||
-        Application.get_env(:samen_core, :vault_repo)
+        Samen.Repo.configured([:vault_repo])
 
     Keyword.put(opts, :repo, repo)
   end
