@@ -933,6 +933,15 @@ try do
 
   IO.puts("FLAGSHIP: /api/v1/records payload omits the un-allowlisted secret/org_id (deny-by-default)")
 
+  # 2c. The same key over MCP: the read routes are its tools, and the row comes back without the un-allowlisted values.
+  Code.require_file(#{inspect(Path.join(samen_core_root, "priv/probe_support/mcp_http.exs"))})
+
+  Samen.Probe.McpHttp.run!("http://127.0.0.1:#{http_port}", raw_api_key,
+    tag: "FLAGSHIP",
+    row: "FlagshipRecord",
+    hidden: [api_secret, api_org]
+  )
+
   # 2c. `/api/help` (Samen.Api.Help) over real HTTP, mounted by the generator with ZERO hand-edits: no key is 401, the
   # tenant key is described its one resource, an unknown type is a 404, a key with no scopes is described nothing, and
   # an API error carries the hint and the link. Only names and classes: no row value, no un-allowlisted field.

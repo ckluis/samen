@@ -43,6 +43,10 @@ defmodule Samen.Gen.Templates do
   @api_case_ex File.read!(Path.join(@templates_dir, "api_case_ex.eex"))
   @external_resource Path.join(@templates_dir, "api_endpoint_ex.eex")
   @api_endpoint_ex File.read!(Path.join(@templates_dir, "api_endpoint_ex.eex"))
+  @external_resource Path.join(@templates_dir, "api_key_scope_guard_test.eex")
+  @api_key_scope_guard_test File.read!(Path.join(@templates_dir, "api_key_scope_guard_test.eex"))
+  @external_resource Path.join(@templates_dir, "mcp_parity_test.eex")
+  @mcp_parity_test File.read!(Path.join(@templates_dir, "mcp_parity_test.eex"))
   @external_resource Path.join(@templates_dir, "api_key_auth_plug_ex.eex")
   @api_key_auth_plug_ex File.read!(Path.join(@templates_dir, "api_key_auth_plug_ex.eex"))
   @external_resource Path.join(@templates_dir, "api_router_ex.eex")
@@ -343,6 +347,7 @@ defmodule Samen.Gen.Templates do
     mods = %{
       "mix.exs" => mix_exs_api(),
       ".formatter.exs" => formatter_exs_api(),
+      "config/test.exs" => test_exs_api(),
       "lib/<%= otp_app %>/vertical.ex" => vertical_ex_api(),
       "lib/<%= otp_app %>_web/router.ex" => router_ex_api(),
       "ci.sh" => ci_sh_api(),
@@ -365,6 +370,9 @@ defmodule Samen.Gen.Templates do
       # allowlist (AC-G4-2 / AC-G4-3).
       {"test/support/api_case.ex", api_case_ex()},
       {"test/record_api_test.exs", record_api_test()},
+      # The key-scope policy guard, and the parity of the generated MCP tools with help and the API; each has a control.
+      {"test/api_key_scope_guard_test.exs", api_key_scope_guard_test()},
+      {"test/mcp_parity_test.exs", mcp_parity_test()},
       # WS-D D4 seeds (`--seeds`, default ON): a Samen.Factory-backed seeds module +
       # a `<app>.seed` mix task, vault-aware by construction — the seeded 🔒 secret
       # routes through the vault chokepoint (raw domain row holds `vt_*`, plaintext
@@ -479,8 +487,10 @@ defmodule Samen.Gen.Templates do
 
   # ONE template (`test_exs.eex`): the web layer's endpoint line sits between `@@web-begin@@` / `@@web-end@@` comment
   # lines; a web app keeps it (marker lines dropped), a headless app drops the region.
-  defp test_exs, do: region(@test_exs, "web", false)
-  defp test_exs_web, do: region(@test_exs, "web", true)
+  # The `@@api@@` region (the MCP parity seam) rides only with the API.
+  defp test_exs, do: @test_exs |> region("web", false) |> region("api", false)
+  defp test_exs_web, do: @test_exs |> region("web", true) |> region("api", false)
+  defp test_exs_api, do: @test_exs |> region("web", true) |> region("api", true)
 
   # A marked region of a template: `keep?` drops only the marker lines, otherwise the whole region goes.
   defp region(template, name, true),
@@ -749,6 +759,8 @@ defmodule Samen.Gen.Templates do
 
   # ------------------------------------------------------------------ api red-path test
   defp record_api_test, do: @record_api_test
+  defp api_key_scope_guard_test, do: @api_key_scope_guard_test
+  defp mcp_parity_test, do: @mcp_parity_test
 
   # ------------------------------------------------------------------ ci.sh (api)
   defp ci_sh_api, do: @ci_sh_api

@@ -1,0 +1,18 @@
+# SABOTAGE: The generated router stops mounting /mcp
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the host router mounts the MCP server over the API's own router and key plug
+diff --git a/samen_core/priv/templates/router_ex_api.eex b/samen_core/priv/templates/router_ex_api.eex
+index ebf2c1c2..5da3fcf1 100644
+--- a/samen_core/priv/templates/router_ex_api.eex
++++ b/samen_core/priv/templates/router_ex_api.eex
+@@ -103,7 +103,6 @@ defmodule <%= module %>Web.Router do
+   )
+ 
+   # The MCP server (`POST /mcp`): the API's read routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+-  samen_mcp_route(router: <%= module %>Web.Api.Router, key_auth: <%= module %>Web.Api.KeyAuthPlug)
+ 
+   scope "/", <%= module %>Web do
+     pipe_through(:browser)

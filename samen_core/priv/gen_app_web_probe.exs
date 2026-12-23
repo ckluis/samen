@@ -24,6 +24,8 @@
 #        * `/assets/samen_ui.css`    → 200                 (the UI kit via samen_web's priv)
 #        * `/api/v1/records`         → 200 JSON:API        (WS-D D3 — the API BOOTS; the
 #          key-less request is FAIL-CLOSED: no actor → OrgScope nil-org → zero rows)
+#        * `POST /mcp`               → key-less 401; with the tenant key, the API's read routes
+#          as tools and the seeded row (priv/probe_support/mcp_http.exs)
 #   3. RED PATH (AC-G4-10) — a `--headless` emission writes the ORIGINAL data-only file
 #      set: no `*_web/` tree, no api tree, no primitives/operator mounts, no
 #      phoenix/samen_web/ash_json_api dep.
@@ -287,6 +289,15 @@ try do
   end
 
   IO.puts("BOOT PROBE: /api/v1/records payload omits the un-allowlisted secret/org_id")
+
+  # 4. The same key over MCP: the read routes are its tools, and the row comes back without the un-allowlisted values.
+  Code.require_file(#{inspect(Path.join(samen_core_root, "priv/probe_support/mcp_http.exs"))})
+
+  Samen.Probe.McpHttp.run!("http://127.0.0.1:#{http_port}", raw_api_key,
+    tag: "BOOT PROBE",
+    row: "BootProbeRecord",
+    hidden: [api_secret, api_org]
+  )
 
   IO.puts("BOOT PROBE: ALL ROUTES 200")
   """
