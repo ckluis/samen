@@ -501,4 +501,21 @@ defmodule Samen.FilesDeleteTest do
       assert {:ok, ^bytes} = Local.get(key, cfg)
     end
   end
+
+  describe "a subject id the file column cannot hold" do
+    test "the erasure completes: no file can be about that subject", %{org: org, scope: scope, storage_config: cfg} do
+      specs = [%{file_module: Attachment, subject_field: :person_id, storage: Local, storage_config: cfg}]
+      # `person_id` is a UUID column; a subject id is any valid string
+      assert {:ok, %{report: report}} = Erasure.shred("subject-not-a-uuid-#{uniq()}", repo: @repo, file_specs: specs)
+      assert [%{"files_erased" => 0, "errors" => 0}] = report.tiers["file_blobs"]
+
+      # control: the same arm reaches the file of a subject the column can hold
+      person = person!(org)
+      key = "#{org}/about-#{uniq()}.bin"
+      file = attach_about(org, scope, cfg, person.id, key, "bytes")
+      assert {:ok, %{report: report}} = Erasure.shred(person.id, repo: @repo, file_specs: specs)
+      assert [%{"files_erased" => 1, "blobs_deleted" => 1}] = report.tiers["file_blobs"]
+      refute attachment_exists?(file.id)
+    end
+  end
 end

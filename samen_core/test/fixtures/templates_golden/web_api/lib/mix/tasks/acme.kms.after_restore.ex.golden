@@ -19,8 +19,8 @@ defmodule Mix.Tasks.Acme.Kms.AfterRestore do
 
   Without `--count N --set DIGEST` it changes nothing, prints the subjects' ids and the exact line to run, and exits with
   code 1. It acts only when N and DIGEST equal the number and the digest of the set the command itself computes when it runs
-  (under a lock: a second run at the same time changes nothing). One audit event records how many and which subjects. A subject
-  that is refused is named with the reason, stays unchanged and is found again by the next run; the exit code is then 1.
+  (under a lock: a second run at the same time changes nothing). One audit event records how many and which subjects. An
+  erasure that is not completed is named with the reason and found again by the next run; the exit code is then 1.
   In production run it from the app's checkout with the production environment (`MIX_ENV=prod`).
   """
   use Mix.Task

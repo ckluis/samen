@@ -15,9 +15,10 @@ All notable changes to Samen are recorded here. The format follows
 
 - `mix <app>.kms.after_restore` (on a packaged release `<App>.Release.kms_after_restore/1`) finds the people who were erased after the backup was taken and runs their erasure again on the restored database. Their vaulted fields stay unreadable without it; columns registered `non_pii!`, declared custom fields, sign-in blind indexes and file records are cleared again by it. Run it after every restore, before the app serves people.
 - It finds them in the key store's tombstones and in a second source, because a person with no vaulted data has no key: the database in use before the restore (`--from-database`, only read, its address in `SAMEN_ERASURES_DATABASE_URL`), a list (`--from-list FILE`), or none with a reason (`--no-other-source --reason TEXT`).
-- It follows the other key store commands: without `--count` and `--set` it prints the set and the exact line and changes nothing; it holds the same lock; one audit event `erasures_reapplied` records who, how many were refused, and the source. The attestation of the original key destruction is kept.
+- It follows the other key store commands: without `--count` and `--set` it prints the set and the exact line and changes nothing; it holds the same lock; one audit event `erasures_reapplied` records who, how many were not completed, and the source. The attestation of the original key destruction is kept.
 - `mix <app>.kms.erasure_list --out FILE` writes the erasures on record (ids, outcomes, times). A list that is not whole is refused.
 - `kms.report` counts the subjects erased in the key store that the database holds no completed erasure of. `Samen.Kms` has the optional callback `list_shredded_subjects/0`; both shipped adapters answer it.
+- An erasure of a subject whose id a file column cannot hold (a UUID column, an id that is not a UUID) completes: no stored file can be about that subject.
 - The generated deploy runbook has a section for it. Upgrading an app: step D40 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a members page, and a page to change one's own password

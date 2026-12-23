@@ -243,7 +243,7 @@ defmodule Samen.KmsAfterRestoreTest do
 
       assert [event] = audits(RestoredRepo)
       assert event.event == "erasures_reapplied"
-      assert event.detail =~ "count=2 subjects=#{Enum.join(set, ",")} refused=0 source=database"
+      assert event.detail =~ "count=2 subjects=#{Enum.join(set, ",")} not_completed=0 source=database"
 
       # a second run finds nothing
       assert {0, text} = run(:after_restore, ["--from-database" | consent([])])
@@ -360,12 +360,12 @@ defmodule Samen.KmsAfterRestoreTest do
 
       assert {1, text} = run(:after_restore, String.split(line))
       assert text =~ "applied the erasure of 2 subject(s) again"
-      assert text =~ "refused for 1 subject(s)"
+      assert text =~ "not completed for 1 subject(s)"
       assert text =~ "#{bob}: the key is missing for 1 live value(s)"
       assert %{report: nil, note: @note, vault: :live} = holds(RestoredRepo, bob)
       assert holds(RestoredRepo, alice).report == "shredded"
       assert [%{detail: detail}] = audits(RestoredRepo)
-      assert detail =~ "refused=1"
+      assert detail =~ "not_completed=1"
       refute detail =~ bob
 
       # it is found again
@@ -383,12 +383,18 @@ defmodule Samen.KmsAfterRestoreTest do
       assert text =~ "#{alice}: {:raised, :undefined_table}"
       assert [%{detail: detail}] = audits(RestoredRepo)
       assert detail =~ "count=0"
-      assert detail =~ "refused=1"
-      assert text =~ "refused for 1 subject(s)"
+      assert detail =~ "not_completed=1"
+      assert text =~ "not completed for 1 subject(s)"
       assert %{note: @note, report: nil} = holds(RestoredRepo, alice)
+      # any other raise is named with its kind and place, never its message
+      broken = [bidx_specs: [%{table_name: "no; such", bidx_column: "email_bidx", subject_column: "id"}]]
+      assert {1, text} = run(:after_restore, argv, erasure: broken)
+      assert text =~ ~r/\{:raised, ArgumentError, "lib\/samen\/auth\/blind_index_erasure\.ex:\d+"\}/
+      refute text =~ "no; such"
+
       # control: with the app's own arm the same line acts
       assert {0, text} = run(:after_restore, argv)
-      refute text =~ "refused"
+      refute text =~ "not completed"
     end
 
     defmodule Files do

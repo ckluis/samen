@@ -247,7 +247,7 @@ It prints whose erasures the restored database lacks (ids only) and the exact li
 
 Make such a list regularly and keep it away from the database: `bin/<%= otp_app %> eval '<%= module %>.Release.kms_erasure_list(["--out", "/path/erasures.tsv"])'` (subject ids, outcomes and times; no names or addresses). From a checkout the commands are `MIX_ENV=prod mix <%= otp_app %>.kms.after_restore` and `MIX_ENV=prod mix <%= otp_app %>.kms.erasure_list`.
 
-A subject that is refused is named with the reason, is unchanged and is found again by the next run. The app does not notice a restore and starts without the command. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
+An erasure that is not completed is named with the reason and found again by the next run. The app does not notice a restore and starts without the command. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
 
 ## Verify fail-closed (before you trust the deploy)
 

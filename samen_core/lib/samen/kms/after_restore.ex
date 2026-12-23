@@ -33,9 +33,9 @@ defmodule Samen.Kms.AfterRestore do
   erasure commits its own transaction (`Samen.Erasure`). One run acts on at most 1,000 subjects (`:max`) and says when there are
   more.
 
-  Each erasure stands on its own: one that is refused changes nothing for that subject, is reported with its reason and does not
-  stop the others; running the command again finds it again. An erasure whose key is already destroyed keeps the original
-  attestation. One audit event (`erasures_reapplied`) records how many, which subjects, how many were refused, and the source.
+  Each erasure stands on its own: one that is not completed is reported with its reason and does not stop the others; running
+  the command again finds it again. An erasure whose key is already destroyed keeps the original
+  attestation. One audit event (`erasures_reapplied`) records how many, which subjects, how many were not completed, and the source.
 
   ## What it cannot do
 
@@ -290,7 +290,7 @@ defmodule Samen.Kms.AfterRestore do
     failed = for {:error, id, reason} <- results, do: {id, reason}
     reports = for {:ok, id, report} <- results, do: {id, report}
 
-    extra = " refused=#{length(failed)} source=#{source_name(source)}"
+    extra = " not_completed=#{length(failed)} source=#{source_name(source)}"
 
     # the erasures are committed: an audit event that cannot be written is loud, not a reason to hide them
     case Reconcile.audit(repo, "erasures_reapplied", done, extra) do
@@ -319,13 +319,20 @@ defmodule Samen.Kms.AfterRestore do
     Enum.uniq_by(configured ++ Erasure.default_specs(derive).file_erasure_specs, &{&1.file_module, &1.subject_field})
   end
 
-  # An erasure that raises (its transaction is rolled back) is one more refusal: the people before it are erased and must be in
-  # the audit event, and the people after it still have their turn. The message can hold data, so only the kind is kept.
+  # An erasure that raises (its transaction is rolled back) is one more that is not completed: the people before it are erased
+  # and must be in the audit event, and the people after it still have their turn. The message can hold data, so only the kind
+  # and the place are kept.
   defp shred(id, opts) do
     Erasure.shred(id, opts)
   rescue
     e in Postgrex.Error -> {:error, {:raised, (e.postgres && e.postgres.code) || :postgres}}
-    e -> {:error, {:raised, e.__struct__}}
+    e -> {:error, {:raised, e.__struct__, place(__STACKTRACE__)}}
+  end
+
+  defp place(stack) do
+    Enum.find_value(stack, "unknown", fn {module, _fun, _arity, at} ->
+      if match?("Elixir.Samen." <> _, to_string(module)) and at[:file], do: "#{at[:file]}:#{at[:line]}"
+    end)
   end
 
   # the stored files of the subject the file arm could not remove: the erasure completes and says so in its report only
@@ -437,7 +444,7 @@ defmodule Samen.Kms.AfterRestore do
     end
 
     if done.failed != [] do
-      io.err.("refused for #{length(done.failed)} subject(s), which are unchanged; correct the cause and run the command again:")
+      io.err.("not completed for #{length(done.failed)} subject(s); correct the cause and run the command again:")
       Enum.each(done.failed, fn {id, reason} -> io.err.("  #{id}: #{why(reason, opts)}") end)
     end
 

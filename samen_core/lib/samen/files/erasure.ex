@@ -112,7 +112,9 @@ defmodule Samen.Files.Erasure do
     storage = Map.get(spec, :storage, Samen.Files.Storage.Local)
     storage_config = Map.get(spec, :storage_config, %{})
 
-    rows = find_subject_files(file_mod, subject_field, subject_id)
+    # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
+    # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
+    rows = if holdable?(file_mod, subject_field, subject_id), do: find_subject_files(file_mod, subject_field, subject_id), else: []
 
     results =
       Enum.map(rows, fn row ->
@@ -151,6 +153,13 @@ defmodule Samen.Files.Erasure do
       "holds_skipped" => Enum.count(results, &(Map.get(&1, :held) == true)),
       "errors" => Enum.count(results, &Map.has_key?(&1, :error))
     }
+  end
+
+  defp holdable?(file_mod, subject_field, subject_id) do
+    case Ash.Resource.Info.attribute(file_mod, subject_field) do
+      nil -> true
+      attribute -> match?({:ok, _}, Ash.Type.cast_input(attribute.type, subject_id, attribute.constraints))
+    end
   end
 
   # A blob is under a retention hold iff the spec's `:hold?` predicate returns true for it.
