@@ -252,6 +252,19 @@ case_C1() {
   has "$T/o4" 'exceeds the whole budget — running it anyway' "C1: first step runs over budget"
   has "$T/o4" '^CI\(pr\): INCOMPLETE 1/3' "C1: and only that one"
 
+  # a never-cached step runs again on every resume: it does not take the place of a step longer than the budget
+  mkrepo c1u
+  { echo "$APPS"
+    printf '[step feed]\ncmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"\nmodes = pr\nest_s = 1\n'
+    for s in small big; do
+      printf '[step %s]\ncmd = echo "$CI_STEP" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = %s\n' $s "$([[ $s == big ]] && echo 50 || echo 3)"
+    done; } > "$SAMEN_CI_MANIFEST"
+  drive "$T/o5" pr --budget 10 -j 1
+  has "$T/o5" '^CI\(pr\): INCOMPLETE 2/3' "C1: the long step waits while shorter work was done"
+  drive "$T/o6" resume
+  has "$T/o6" '^CI\(pr\): PASS 3/3' "C1: a resume reaches the step longer than the budget although a never-cached step ran first"
+  eq "$(runs_of feed),$(runs_of small),$(runs_of big)" "2,1,1" "C1: ... and only the never-cached step ran twice"
+
   # shard accounting: sub-steps must each process exactly their chunk
   mkrepo c1s
   { echo "$APPS"
