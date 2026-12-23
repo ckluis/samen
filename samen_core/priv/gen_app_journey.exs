@@ -1135,7 +1135,8 @@ defmodule Journey.Steps do
   def r5(ctx) do
     rec = need!(ctx, [:record], "r1")
     page = Http.get(:owner, "/settings/security") |> status!(200)
-    has_text!(page, "reveal", "the Security page must list the reveal grant")
+    has_text!(page, "Reveal requested", "the Security page must list the reveal request")
+    has_text!(page, "Reveal granted", "the Security page must list the reveal grant")
     has_text!(page, rec.name, "the Security page must name the revealed record")
     ctx
   end
