@@ -1,0 +1,19 @@
+# SABOTAGE: the shares of a divided suite leave out the last test file
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SUITESPLIT the shares of a divided suite hold every test file once and a short share fails
+diff --git a/scripts/suite_shard.sh b/scripts/suite_shard.sh
+index 729da44e..4b992152 100755
+--- a/scripts/suite_shard.sh
++++ b/scripts/suite_shard.sh
+@@ -28,7 +28,7 @@ case "${1:-}" in
+     i="${BASH_REMATCH[1]}" n="${BASH_REMATCH[2]}"
+     [[ "$i" -le "$n" ]] || usage
+     share=()
+-    for ((k = i - 1; k < ${#files[@]}; k += n)); do share+=("${files[$k]}"); done
++    for ((k = i - 1; k < ${#files[@]} - 1; k += n)); do share+=("${files[$k]}"); done
+     [[ ${#share[@]} -gt 0 ]] || { echo "suite_shard.sh: share $i/$n of ${#files[@]} files is empty" >&2; exit 2; }
+     echo "==> share $i/$n: ${#share[@]} of ${#files[@]} test files"
+     mix test --warnings-as-errors "${share[@]}"
