@@ -83,10 +83,8 @@ defmodule Samen.Kms.Fingerprint do
   end
 
   defp recorded(repo) do
-    case repo.query!("SELECT kms_fingerprint FROM kms_store_state WHERE kms_id = 1").rows do
-      [[%{} = fingerprint]] -> fingerprint
-      _none -> nil
-    end
+    rows = repo.query!("SELECT kms_fingerprint FROM kms_store_state WHERE kms_fingerprint IS NOT NULL").rows
+    rows |> List.flatten() |> List.first()
   end
 
   # ---- the record -----------------------------------------------------------------------------------------------------------
