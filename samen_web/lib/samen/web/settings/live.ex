@@ -38,6 +38,9 @@ defmodule Samen.Web.Settings.Live do
         <a href={href("/settings/security", @org_id, @user_id)} class={nav_class(@active, :security)} id="settings-nav-security">
           Security
         </a>
+        <a href={href("/settings/members", @org_id, @user_id)} class={nav_class(@active, :members)} id="settings-nav-members">
+          Members
+        </a>
         <a
           href={href("/settings/invitations", @org_id, @user_id)}
           class={nav_class(@active, :invitations)}

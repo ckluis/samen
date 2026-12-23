@@ -1304,6 +1304,8 @@ defmodule Samen.Web.Router do
     * `GET /<path>/profile`     → `Samen.Web.Settings.ProfileLive`
     * `GET /<path>/api-keys`    → `Samen.Web.Settings.ApiKeysLive`
     * `GET /<path>/security`    → `Samen.Web.Settings.SecurityLive`
+    * `GET /<path>/members`     → `Samen.Web.Settings.MembersLive`, and `POST /<path>/members/:id/role` /
+      `.../remove` → `Samen.Web.Settings.MembersController`
     * `GET /<path>/invitations` → `Samen.Web.Settings.InvitationsLive` (ADR-035 §5 A5)
     * `GET /<path>/reveal-approvals` → `Samen.Web.Settings.RevealApprovalsLive`, and
       `POST /<path>/reveal-approvals/:request_id/approve` / `.../deny` → `Samen.Web.Settings.RevealApprovalsController`
@@ -1437,6 +1439,10 @@ defmodule Samen.Web.Router do
       post("#{path}/reveal-approvals/:request_id/deny", Samen.Web.Settings.RevealApprovalsController, :deny,
         assigns: %{samen_mount: mount}
       )
+
+      # The members page's two writes, plain POSTs with and without JavaScript.
+      post("#{path}/members/:id/role", Samen.Web.Settings.MembersController, :role, assigns: %{samen_mount: mount})
+      post("#{path}/members/:id/remove", Samen.Web.Settings.MembersController, :remove, assigns: %{samen_mount: mount})
 
       # ADR-035 §5 A7 + T110 — the no-JS POST fallbacks for TOTP enrollment,
       # emitted ONLY under `spine_totp` (paired with the GET enroll LiveView
@@ -2286,6 +2292,8 @@ defmodule Samen.Web.Router do
       {"#{path}/profile", Samen.Web.Settings.ProfileLive},
       {"#{path}/api-keys", Samen.Web.Settings.ApiKeysLive},
       {"#{path}/security", Samen.Web.Settings.SecurityLive},
+      # The people of the organisation, their roles, and removing one (writes are plain POSTs: `MembersController`).
+      {"#{path}/members", Samen.Web.Settings.MembersLive},
       {"#{path}/invitations", Samen.Web.Settings.InvitationsLive},
       # PP-13 — the tenant reveal-APPROVER surface (its OWN LiveView, NOT SecurityLive —
       # SecurityLive is pinned read-only by RP-ST-4). An org admin approves/denies the
