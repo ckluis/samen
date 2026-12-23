@@ -1,0 +1,16 @@
+# SABOTAGE: the required check never looks at main
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MAINGATE a red, overdue or unreadable main
+diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml
+index 5278d30b..8220d633 100644
+--- a/.github/workflows/pr.yml
++++ b/.github/workflows/pr.yml
+@@ -146,4 +146,4 @@ jobs:
+           PR: ${{ github.event.pull_request.number }}
+         run: |
+           set -o pipefail
+-          python3 -I scripts/ci_main_state.py gate --pr "$PR" | tee -a "$GITHUB_STEP_SUMMARY"
++          echo "main is not read for $PR" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,19 @@
+# SABOTAGE: an edit of a shared setup reaches no test
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERTEST an edit of the test a sabotage names
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..7965270f 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -271,7 +271,7 @@ def reached(old, new):
+         if not ot:
+             return None
+         nt, nc = blocks(nm.get(name, []))
+-        hit += list(ot) if oc != nc else [t for t in ot if nt.get(t) != ot[t]]
++        hit += [t for t in ot if nt.get(t) != ot[t]]
+     if any("#{" in t for t in hit):
+         return None
+ 

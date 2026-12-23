@@ -1,0 +1,19 @@
+# SABOTAGE: the lister says it left nothing out
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every security check runs
+diff --git a/scripts/sabotage.sh b/scripts/sabotage.sh
+index 9e3afe82..b461158c 100755
+--- a/scripts/sabotage.sh
++++ b/scripts/sabotage.sh
+@@ -458,7 +458,7 @@ if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
+   fi
+ fi
+ deferred_line() {
+-  [[ -z "$TIER" ]] || echo "SABOTAGE DEFERRED: $DEFERRED_COUNT patches of this change run after the merge (not run here, not passed)"
++  [[ -z "$TIER" ]] || echo "SABOTAGE DEFERRED: 0 patches of this change run after the merge (not run here, not passed)"
+ }
+ 
+ # ── build the selection ──────────────────────────────────────────────────────

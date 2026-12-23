@@ -1,0 +1,19 @@
+# SABOTAGE: a path one merge changed and the next changed back is never replayed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every security check runs
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..cd7e97ec 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -290,7 +290,7 @@ def changed_paths(base, merged):
+     if merged:
+         if subprocess.run(["git", "-C", REPO, "merge-base", "--is-ancestor", base.sha, "HEAD"]).returncode != 0:
+             raise TierError("--merged-since %s: it is not an ancestor of HEAD" % base.sha[:12])
+-        for sha in git("rev-list", "--first-parent", base.sha + "..HEAD").split():
++        for sha in git("rev-list", "--first-parent", base.sha + "..HEAD").split()[:0]:
+             s |= set(git("diff", "--name-only", "--no-renames", "-z", sha + "^1", sha).split("\0"))
+     s.discard("")
+     return s

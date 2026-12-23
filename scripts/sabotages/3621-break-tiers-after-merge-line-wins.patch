@@ -1,0 +1,19 @@
+# SABOTAGE: an after-merge line wins over a security line
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERLIST the list: unknown is security
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..1e5e8f33 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -111,7 +111,7 @@ class Tiers(object):
+     def named(self, path):
+         """-> (tier or None, the line that says so). A security line wins over every after-merge line."""
+         for pat, n in self.security:
+-            if self.hit(pat, path):
++            if self.hit(pat, path) and not any(self.hit(a, path) for a, _n in self.after):
+                 return "before", "security line %d (%s)" % (n, pat)
+         for pat, n in self.after:
+             if self.hit(pat, path):

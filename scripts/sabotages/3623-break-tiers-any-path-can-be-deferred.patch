@@ -1,0 +1,19 @@
+# SABOTAGE: scripts, the CI or a whole app can be deferred
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERLIST the list: unknown is security
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..cb71b20c 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -92,7 +92,7 @@ class Tiers(object):
+             seen[val] = n
+             if kind == "after-merge":
+                 # a deferral is always about named product code: never a glob, never scripts/ or ci/, never a whole app
+-                if re.search(r"[*?\[]", val) or not re.match(r"^[a-z_]+/lib/[^/]+/[^/]+", val):
++                if re.search(r"[*?\[]", val):
+                     raise TierError("%s: after-merge takes a file or a `dir/` below <app>/lib/<name>/, got %r" % (at, val))
+                 self.after.append((val, n))
+             else:

@@ -1,0 +1,19 @@
+# SABOTAGE: a list that cannot be read is an empty selection
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every security check runs
+diff --git a/scripts/sabotage.sh b/scripts/sabotage.sh
+index 9e3afe82..3ee8cdea 100755
+--- a/scripts/sabotage.sh
++++ b/scripts/sabotage.sh
+@@ -448,7 +448,7 @@ if [[ -n "$TIER" || -n "$MERGED_SINCE" ]]; then
+   TIERED=1
+   if [[ -n "$TIER" ]]; then tier_args=(--changed "$CHANGED_FIRST"); else tier_args=(--merged-since "$MERGED_SINCE"); fi
+   python3 -I "$REPO_ROOT/scripts/break_tiers.py" sabotages "${tier_args[@]}" > "$WORK/tiers" \
+-    || fail "the tiers could not be read (see above) — no patch was applied"
++    || true
+   if [[ -n "$TIER" ]]; then
+     awk -F'\t' '$1 != "before" { printf "  deferred to after the merge: %s (%s)\n", $2, $3 }' "$WORK/tiers" > "$WORK/deferred"
+     DEFERRED_COUNT="$(grep -c '' "$WORK/deferred" || true)"

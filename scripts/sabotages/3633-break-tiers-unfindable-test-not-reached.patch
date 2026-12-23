@@ -1,0 +1,19 @@
+# SABOTAGE: a named test that cannot be found in its file counts as untouched
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERTEST an edit of the test a sabotage names
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..1b882229 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -277,7 +277,7 @@ def reached(old, new):
+ 
+     def test(must_fail):
+         found = [t for t in every if must_fail in t]
+-        return not found or any(must_fail in t for t in hit)
++        return any(must_fail in t for t in hit)
+     return test
+ 
+ 

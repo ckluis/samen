@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow that stopped running keeps its old green
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MAINGATE a red, overdue or unreadable main
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..8203e12e 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -150,7 +150,7 @@ def workflow_state(w):
+     if last.get("conclusion") != "success":
+         return False, "%s is RED: its last completed run is %s (%s)" % (w, last.get("conclusion") or "without a conclusion", where)
+     age = age_h(last["created_at"])
+-    if age > MAX_AGE_H[w]:
++    if age > 1000 * MAX_AGE_H[w]:
+         return False, "%s is OVERDUE: its last completed run started %.0f h ago, the limit is %d h (%s)" % (w, age, MAX_AGE_H[w], where)
+     return True, "%s: green, %.1f h ago (%s)" % (w, age, where)
+ 

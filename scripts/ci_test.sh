@@ -3893,7 +3893,7 @@ p = sys.argv[1]; d = json.load(open(p)); d["deferred"] = {}; json.dump(d, open(p
   eq "$RC" 1 "TIERDEFER: a job that hides its deferral fails the coverage check"
   has "$T/td6" 'sab deferred nothing it reported, the plan said 4' "TIERDEFER: ... naming the step"
   drive "$T/td7" merged --budget 0 --no-cache
-  eq "$RC" 0 "TIERDEFER: mode merged runs its steps"; hasnt "$T/td7" '— PR-READY' "TIERDEFER: ... and never says PR-READY"
+  eq "$RC" 0 "TIERDEFER: mode merged runs its steps"; has "$T/td7" '^CI\(merged\): PASS 1/1 .*NOT PR-READY' "TIERDEFER: ... says NOT PR-READY"; hasnt "$T/td7" '— PR-READY' "TIERDEFER: ... and never says PR-READY"
   # the committed manifest: the pull-request steps are tiered and accounted for, the merged steps defer nothing
   python3 -I - "$ROOT/ci/steps.conf" > "$T/td.man" 2>&1 <<'PY'
 import re, sys

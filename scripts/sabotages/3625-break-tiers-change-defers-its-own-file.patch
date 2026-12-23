@@ -1,0 +1,19 @@
+# SABOTAGE: a change lowers the tier of the file it edits
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every security check runs
+diff --git a/scripts/break_tiers.py b/scripts/break_tiers.py
+index b29a4d27..63ee3943 100755
+--- a/scripts/break_tiers.py
++++ b/scripts/break_tiers.py
+@@ -158,7 +158,7 @@ class Classifier(object):
+                 return "before", "the change adds it"
+             texts.append(self.base.read(path) if self.now.named(path)[0] == "after" else None)
+             tier, why = self.old.path_tier(path, texts)
+-            if tier == "before":
++            if tier == "before" and self.now.path_tier(path, texts)[0] == "before":
+                 return tier, why + " at the base"
+         return self.now.path_tier(path, texts)
+ 
