@@ -159,6 +159,20 @@ defmodule Samen.Web.Auth.MemberAddTest do
       assert Enum.any?(audit_details(credential.id), &(&1 =~ "account_created" and &1 =~ "by=server_command"))
     end
 
+    test "a UUID names the organisation with that id only, never one whose slug holds it; CONTROL: the id itself is found", ctx do
+      held = Ash.UUID.generate()
+
+      Op.Org
+      |> Ash.Changeset.for_create(:create, %{name: "Mirror", slug: held}, authorize?: false)
+      |> Ash.create!()
+
+      before = counts()
+      out = run([email(), "--org", held, "--role", "member"])
+      assert out.code == 1
+      assert counts() == before
+      assert %{code: 0} = run([email(), "--org", ctx.org.id, "--role", "member"])
+    end
+
     test "with --password-stdin the password is the one read; a weak one is refused and writes nothing", ctx do
       address = email()
       assert %{code: 0} = run([address, "--org", ctx.slug, "--role", "viewer", "--password-stdin"], "a long passphrase here\n")

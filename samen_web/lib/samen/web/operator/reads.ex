@@ -40,6 +40,7 @@ defmodule Samen.Web.Operator.Reads do
 
   require Ash.Query
 
+  alias Samen.Identity.AccountRef
   alias Samen.Web.Mount
   alias Samen.Web.Operator.HealthScore
   alias Samen.Web.Reads.Guard
@@ -74,7 +75,7 @@ defmodule Samen.Web.Operator.Reads do
       `mrr_cents`), the subscription TO the SaaS;
     * `:__seats__`    — the account's membership count (a minimal-viable seat proxy);
     * `:__open_tickets__` — count of the account's open desk `Support.Ticket`s;
-    * `:tenant_org_id`   — the impersonation back-reference (`Org.slug`, ADR-010 Bridge-B).
+    * `:tenant_org_id`   — the tenant the account stands for (`Samen.Identity.AccountRef`, ADR-010 Bridge-B).
 
   `operator_org_id` is the operator org whose book this is; account rows are the OTHER Org
   rows of the operator's book (`org_id == operator_org_id`, `id != operator_org_id`) and the
@@ -91,7 +92,7 @@ defmodule Samen.Web.Operator.Reads do
   """
   @spec account_names(Mount.t(), String.t()) :: [{String.t(), String.t()}]
   def account_names(mount, operator_org_id) do
-    mount |> account_orgs(operator_org_id, include_unfiled: false) |> Enum.map(&{&1.slug, &1.name})
+    mount |> account_orgs(operator_org_id, include_unfiled: false) |> AccountRef.directory()
   end
 
   @doc """
@@ -142,6 +143,7 @@ defmodule Samen.Web.Operator.Reads do
             Mount.resource(mount, Org)
             |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
             |> Ash.Query.filter(id != ^operator_org_id)
+            |> without_mirrored(mount, operator_org_id)
             |> Samen.Web.Reads.page_operator!(state,
               scope: scope,
               account_scope: operator_org_id,
@@ -178,7 +180,7 @@ defmodule Samen.Web.Operator.Reads do
   # `:unknown` activity factor, AC-G17-7) when the account has no `pae` events yet OR
   # no ProductEvent resource is wired — graceful degradation, never a faked number.
   defp account_row(org, joins) do
-    tenant_org_id = org.slug
+    tenant_org_id = AccountRef.of(org)
     admins = Map.get(joins.admins_by_account, tenant_org_id, [])
     customer = Map.get(joins.customers_by_account, tenant_org_id)
     subscription = customer && Map.get(joins.subs_by_customer, customer.id)
@@ -665,7 +667,7 @@ defmodule Samen.Web.Operator.Reads do
         %{
           account: row,
           movements: movements_for_customer(mount, scope, customer_id),
-          tickets: desk(mount, scope) |> Enum.filter(&(&1.__requester_org_id__ == row.tenant_org_id)),
+          tickets: desk(mount, scope) |> Enum.filter(&(AccountRef.key(&1.__requester_org_id__) == row.tenant_org_id)),
           invoices:
             invoices(mount, scope)
             |> Enum.filter(&(&1.customer_id == customer_id))
@@ -724,10 +726,21 @@ defmodule Samen.Web.Operator.Reads do
       |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
 
     if Keyword.fetch!(opts, :include_unfiled) do
-      Ash.Query.filter(query, (org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
+      query
+      |> Ash.Query.filter((org_id == ^operator_org_id or is_nil(org_id)) and id != ^operator_org_id)
+      |> without_mirrored(mount, operator_org_id)
     else
       Ash.Query.filter(query, org_id == ^operator_org_id and id != ^operator_org_id)
     end
+  end
+
+  # A tenant that signed up and that the operator's book also has a filed row for is ONE account: the filed row stands for
+  # it, so the unfiled one is left out of the list, the drill-down and the metrics (its revenue is counted once).
+  defp without_mirrored(query, mount, operator_org_id) do
+    mirrored =
+      for org <- account_orgs(mount, operator_org_id, include_unfiled: false), ref = AccountRef.of(org), ref != org.id, do: ref
+
+    Ash.Query.filter(query, not (is_nil(org_id) and id in ^mirrored))
   end
 
   # All tenant-admin Users (admin Membership), PII-resolved on the tenant plane (CLEAR),
@@ -753,7 +766,7 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   # A tenant-admin User's handle encodes its account: `"acct:<tenant_org_id>"`.
-  defp account_key("acct:" <> tid), do: tid
+  defp account_key("acct:" <> tid), do: AccountRef.key(tid)
   defp account_key(_), do: nil
 
   defp memberships(mount, scope) do
@@ -809,7 +822,7 @@ defmodule Samen.Web.Operator.Reads do
     |> Enum.reduce(%{}, fn cust, acc ->
       case get_in(cust.custom || %{}, ["tenant_org_id"]) do
         nil -> acc
-        tid -> Map.put(acc, tid, cust)
+        tid -> Map.put(acc, AccountRef.key(tid), cust)
       end
     end)
   end
@@ -867,6 +880,8 @@ defmodule Samen.Web.Operator.Reads do
           acc
 
         tid ->
+          tid = AccountRef.key(tid)
+
           acc
           |> bump_count(tid, :open, t.status in [:open, :pending])
           |> bump_count(tid, :breaching, t.breached == true)
@@ -898,7 +913,7 @@ defmodule Samen.Web.Operator.Reads do
 
           Map.update(
             acc,
-            tid,
+            AccountRef.key(tid),
             %{count: 1, amount_cents: inv.amount_due_cents || 0, max_days_overdue: days},
             fn pd ->
               %{

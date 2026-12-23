@@ -4,8 +4,8 @@ defmodule PawChart.Directory do
   framework workspace switcher + the default-org / name resolution read on a plain tenant/shared
   mount (CRM/Billing/Support/…), which cannot see the operator namespace itself.
 
-  Each row is an operator-side ACCOUNT `Identity.Org` (Bridge-B): its `slug` carries the
-  tenant_org_id back-reference, its `name` is the clinic's display name. This is the SAME book of
+  Each row is an operator-side ACCOUNT `Identity.Org` (Bridge-B): its key is the
+  tenant it stands for (`Samen.Identity.AccountRef`), its `name` is the clinic's display name. This is the SAME book of
   business `Samen.Web.Operator.Reads.accounts/3` assembles, projected to the minimal non-PII
   directory shape the switcher needs. Wired onto the mounts via the
   `org_directory: {PawChart.Directory, :orgs, []}` label in `PawChartWeb.Router`.
@@ -26,13 +26,9 @@ defmodule PawChart.Directory do
   def orgs do
     PawChart.Operator.Org
     |> Ash.Query.filter(org_id == ^@operator_org_id and id != ^@operator_org_id)
+    |> Ash.Query.ensure_selected([:name, :slug, :org_id])
     |> Ash.Query.sort(name: :asc)
     |> Ash.read!(authorize?: false)
-    |> Enum.flat_map(fn org ->
-      case org.slug do
-        slug when is_binary(slug) and slug != "" -> [{slug, org.name}]
-        _ -> []
-      end
-    end)
+    |> Samen.Identity.AccountRef.directory()
   end
 end

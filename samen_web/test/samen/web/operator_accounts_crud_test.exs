@@ -162,10 +162,11 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
     op = seed_operator_org()
     [existing] = seed_accounts(op.id, 1)
 
-    existing
-    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
-    |> Ash.Changeset.force_change_attribute(:slug, "taken-slug")
-    |> Ash.update!()
+    # the slug of a filed account is written when it is opened
+    Op.Org
+    |> Ash.Changeset.for_create(:create, %{name: "Taken Co", slug: "taken-slug"}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:org_id, op.id)
+    |> Ash.create!()
 
     mount = build_operator_mount(op.id, labels: %{plan_labels: {__MODULE__, :offered_plans, []}})
 
@@ -174,10 +175,10 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
       assert socket.assigns.flash["error"] =~ "could not be saved", "slug #{slug} must be refused"
     end
 
-    assert account_count(op.id) == 1
+    assert account_count(op.id) == 2
     socket = save(mount_socket(mount), %{"name" => "Honest Co", "slug" => "fresh-slug"})
     assert socket.assigns.flash["info"] =~ "Honest Co created"
-    assert account_count(op.id) == 2
+    assert account_count(op.id) == 3
   end
 
   test "RED PATH (AC-G1-2): an INVALID submit (missing required name) is refused with a message and persists NOTHING" do

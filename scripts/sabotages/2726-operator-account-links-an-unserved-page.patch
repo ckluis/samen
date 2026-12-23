@@ -1,0 +1,19 @@
+# SABOTAGE: The accounts list links an operator to a page the host does not serve.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_sign_in_test.exs
+# MUST_FAIL: an account links only to a page the router serves
+diff --git a/samen_web/lib/samen/web/operator/accounts_live.ex b/samen_web/lib/samen/web/operator/accounts_live.ex
+index f6e4d69a..aa86ec49 100644
+--- a/samen_web/lib/samen/web/operator/accounts_live.ex
++++ b/samen_web/lib/samen/web/operator/accounts_live.ex
+@@ -276,7 +276,7 @@ defmodule Samen.Web.Operator.AccountsLive do
+                               </button>
+                             </form>
+                             <a
+-                              :if={served?(@samen_mount, impersonate_path(@samen_mount))}
++                              :if={is_binary(impersonate_path(@samen_mount))}
+                               class="impersonate-account"
+                               href={impersonate_href(@samen_mount, a.tenant_org_id)}
+                               style="color:var(--muted)"
