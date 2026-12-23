@@ -221,6 +221,26 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert [%{name: "foreign"}] = notes(stranger.org.id)
   end
 
+  test "one record is found by its own id, archived or not; another organisation's, an unknown and a malformed id are not found" do
+    %{org_id: org_id, stranger: stranger} = context()
+    [first, second] = for name <- ["first", "second"], do: seed_note!(org_id, %{name: name})
+    foreign = seed_note!(stranger.org.id, %{name: "foreign"})
+    scope = Samen.Web.TenantActor.system_scope(mount(), org_id)
+
+    for note <- [first, second] do
+      assert {:ok, %{id: id}} = Samen.Web.Records.find(mount(), scope, note.id)
+      assert id == note.id
+    end
+
+    assert :ok = Samen.Web.Records.set_archived(mount(), scope, :archive, first.id)
+    assert {:ok, %{id: archived}} = Samen.Web.Records.find(mount(), scope, first.id)
+    assert archived == first.id
+
+    for id <- [foreign.id, Ash.UUID.generate(), "not-an-id"] do
+      assert {:error, :not_found} = Samen.Web.Records.find(mount(), scope, id)
+    end
+  end
+
 
   # -- the connected screen (the same governed create, through the LiveView events, as an open page) ---------------
 
