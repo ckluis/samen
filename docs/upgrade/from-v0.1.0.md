@@ -87,6 +87,9 @@ Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and 
 pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.42.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
 
+A `--deploy` app's `Dockerfile` names the toolchain too: take the `BUILDER_IMAGE` and `RUNNER_IMAGE` lines, pinned by digest, and the
+stages that use them from a freshly generated app's `Dockerfile`.
+
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
 
 Why: a lower toolchain does not compile the framework. If skipped: `mix deps.get` or the compile of `samen_core` fails on the
@@ -320,8 +323,71 @@ platform the operations, and their exact requirements, are:
   variables (the endpoint secret and, with `--deploy`, the database, host and key settings);
 - then the release starts with the volume mounted and `SAMEN_KMS_KEY_DIR` set.
 
-The commands depend on the platform, so none are given here. `bin/<app> eval` does not start the application, so it runs while the
-boot check would refuse.
+`bin/<app> eval` does not start the application, so it runs while the boot check would refuse. On another platform do the same
+operations with its own tools. With Docker they are the commands below.
+`<image>` is the image built from the generated `Dockerfile` (its app user `nobody` has the uid 65534), `<volume>` a named volume
+(or an absolute host path), `<key_dir>` the mount point `SAMEN_KMS_KEY_DIR` names, for example `/keys` (outside `/app`, the
+release), and `<env_file>` a file of `NAME=value` lines without quotes that holds the production variables, `SAMEN_KMS_KEY_DIR`
+among them; keep it at mode 0600.
+
+A volume that is new belongs to root. Give it to the app's user, for a new and for an existing deployment:
+
+<!-- drill:kms-container:prepare begin -->
+
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir>
+
+<!-- drill:kms-container:prepare end -->
+
+A NEW deployment with no vaulted data creates its key once, as the app's user. A second run refuses and changes nothing:
+
+<!-- drill:kms-container:create begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
+
+<!-- drill:kms-container:create end -->
+
+An EXISTING deployment copies its keys in instead. `<keys-final>` is the copy made in steps 1 to 3 above: a directory's absolute path, or a
+volume. Set the owner and the modes after every copy:
+
+<!-- drill:kms-container:copy-in begin -->
+
+    docker run --rm --user root -v <keys-final>:/keys-final:ro -v <volume>:<key_dir> <image> cp -a /keys-final/. <key_dir>/
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown -R 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir> <key_dir>/subjects
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 600 <key_dir>/master.key
+
+<!-- drill:kms-container:copy-in end -->
+
+Check the directory before the first start. It prints nothing and exits 0 when the app can use it, and exits non-zero naming the
+cause when it cannot:
+
+<!-- drill:kms-container:check begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<app> eval 'Samen.Kms.assert_prod_adapter_ready!()'
+
+<!-- drill:kms-container:check end -->
+
+Then start the release:
+
+<!-- drill:kms-container:start begin -->
+
+    docker run -d --name <app> --env-file <env_file> -v <volume>:<key_dir> -p <port>:<port> <image>
+
+<!-- drill:kms-container:start end -->
+
+To take a copy from a running container, ask it which directory it uses and have it write the copy, then bring the copy out with
+`docker cp <app>:/app/keys-final <keys-final>` before the container is removed:
+
+<!-- drill:kms-container:export begin -->
+
+    docker exec <app> /app/bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'
+    docker exec <app> /app/bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/app/keys-final")'
+
+<!-- drill:kms-container:export end -->
+
+Any other `bin/<app> eval '...'` line of this guide runs in a container the same way, as the command of
+`docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image>`.
 
 A new deployment with no earlier directory creates the key once, in a prepared empty directory (mode 0700, owned by the app's user):
 `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. The
@@ -860,13 +926,23 @@ What the agent changes:
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
 
-    bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path/to/key_dir")'
+(`<key_dir>` is the directory `SAMEN_KMS_KEY_DIR` names)
+
+<!-- drill:kms-container:new-release begin -->
+
+    bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
     bin/<app> eval '<App>.Release.migrate'
+
+<!-- drill:kms-container:new-release end -->
 
 An app that already stores vaulted data copies its existing key directory in instead (step A9). Then:
 
+<!-- drill:kms-container:accounts begin -->
+
     bin/<app> eval '<App>.Release.operator_create(["ada@example.com"])'
     bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--org", "Acme"])'
+
+<!-- drill:kms-container:accounts end -->
 
 When a key is gone for good, the key store commands of B21 run from the same binary: `bin/<app> eval '<App>.Release.kms_report([])'`, then the `kms_accept_lost_keys` line it prints.
 
@@ -925,7 +1001,15 @@ What the person runs, from the app's checkout (add `MIX_ENV=prod` and the produc
     MIX_ENV=prod mix <app>.kms.report
     MIX_ENV=prod mix <app>.kms.bind
     MIX_ENV=prod mix <app>.kms.bind --count <n>
+
+On a packaged release the bind is:
+
+<!-- drill:kms-container:bind begin -->
+
+    bin/<app> eval '<App>.Release.kms_bind([])'
     bin/<app> eval '<App>.Release.kms_bind(["--count", "<n>"])'
+
+<!-- drill:kms-container:bind end -->
 
 `kms.bind` without arguments is the dry run: it attests the key of EVERY live subject and, when all are present, prints the exact line with the number of live subjects (it exits 1 and binds nothing either way; with a key missing it says how many and names the order above). With `--count` equal to that number it binds, and only when the key store is healthy, the key of every live subject is present, one live value decrypts under the store (otherwise it refuses as another database's key store) and the live subjects at the lock are the ones that were attested: the keys are attested page by page before the command takes its lock, so a large deployment holds neither a long transaction nor the lock for the scan; under the lock the ids of the live subjects are read again (no key store call) and their digest and number must equal the attested ones, else the run stops, changes nothing and says to run it again, and the binding row and its audit event (`key_store_bound`) are written in one transaction. A key destroyed between its attest and the lock is not seen. `--count 0` is refused while any subject is live. With no live subject at all, the bind also requires that the key store holds what the database already depends on: when a registered blind-index column holds a value (or the database cannot say), `sys:bidx` must be present. Run again it says the database is already bound and exits 0; for a database bound to another store it exits 1 and says there is no re-bind.
 
@@ -2201,6 +2285,10 @@ B22 (invitations) comes from the build, not from the upgrade test: `samen_web/te
 B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, an existing deployment's key directory copied in (A9), and the sign-in over HTTP on the packaged release.
 
 B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing, database unreadable), every refusal point (the vault's key creation and its write under a present key, the blind-index and fleet keys, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, the race of two first writes, the writers on a database that is not bound (one lost key recorded, the erasure finished as `key_lost`, then the bind; a foreign store refused without `--store-holds-no-key`; the table missing), `kms.bind` (the count, every live subject checked, the keys attested outside the lock, a changed live set including an equal-count swap, a foreign store with colliding subject ids, no live subject and `sys:bidx`, an unhealthy store, an adapter without identity, already bound), the refresh timer and the writes that consult the cached mismatch (audit chain, erasure, fleet handles) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row and one removed key file the report says `key store not bound` and lists the lost subject, `kms.bind` refuses and names the order, `kms.accept_lost_keys` records the loss, `kms.bind` prints the exact line and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: the migration on an upgraded app with real data, a hosting platform or a mounted volume, a restored database dump, and two nodes writing a first key at the same moment against a real second node (the race is proven with a seam, and the unique row is what serializes real nodes).
+
+The Docker commands of A9, and the release commands of B23 and B24, are run as they are written by the CI step
+`kms_container_drill`, on Linux, against the image of a freshly generated `--deploy` app and a throwaway Postgres: a new volume,
+a copy of existing keys, the running release, the bind, and the refusals the text names. They were not run against an upgraded app.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.

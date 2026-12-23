@@ -1,0 +1,18 @@
+# SABOTAGE: The upgrade guide's container copy-in no longer sets the owner of the copied keys
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the documented create runs as the app's user and the copy-in sets the owner after the copy
+diff --git a/docs/upgrade/from-v0.1.0.md b/docs/upgrade/from-v0.1.0.md
+index a48e2c1e..b76dd706 100644
+--- a/docs/upgrade/from-v0.1.0.md
++++ b/docs/upgrade/from-v0.1.0.md
+@@ -352,7 +352,6 @@ volume. Set the owner and the modes after every copy:
+ <!-- drill:kms-container:copy-in begin -->
+ 
+     docker run --rm --user root -v <keys-final>:/keys-final:ro -v <volume>:<key_dir> <image> cp -a /keys-final/. <key_dir>/
+-    docker run --rm --user root -v <volume>:<key_dir> <image> chown -R 65534 <key_dir>
+     docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir> <key_dir>/subjects
+     docker run --rm --user root -v <volume>:<key_dir> <image> chmod 600 <key_dir>/master.key
+ 

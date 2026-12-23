@@ -414,7 +414,7 @@ defmodule Samen.Gen.Templates do
       # loads the app + runs Ash/Ecto migrations via Ecto.Migrator.
       {"lib/<%= otp_app %>/release.ex", release_ex()},
       # The container image — a two-stage `mix release` build (elixir builder → slim
-      # runtime). Structurally correct; not `docker build`-proven in CI (ADR-024 proof bound).
+      # runtime). Built, and its key store commands run, by scripts/kms_container_drill.sh.
       {"Dockerfile", dockerfile()},
       # The release env shim `mix release` sources — sets node name/cookie from env.
       {"rel/env.sh.eex", rel_env_sh_eex()},
@@ -818,10 +818,8 @@ defmodule Samen.Gen.Templates do
   defp fly_toml, do: @fly_toml
 
   # ------------------------------------------------------------------ Dockerfile
-  # A two-stage `mix release` build (elixir builder → slim debian runtime). Structurally
-  # correct per Elixir/Phoenix release conventions; NOT `docker build`-proven in CI
-  # (ADR-024 proof bound: compiles/parses + runtime raises + runbook names TODOs; no live
-  # deploy assertion). The generated app is a SIBLING of samen_core/samen_web via `path:`
+  # A `mix release` build (elixir builder, with the hex dependencies in a stage of their own, → slim
+  # debian runtime), built by scripts/kms_container_drill.sh. No live deploy is asserted (ADR-024). The generated app is a SIBLING of samen_core/samen_web via `path:`
   # deps, so the build context note in the runbook explains the monorepo-root build.
   defp dockerfile, do: @dockerfile
 
