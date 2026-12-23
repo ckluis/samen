@@ -1,0 +1,19 @@
+# SABOTAGE: a second request for a record with one pending is filed
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: a second request for a record that has one pending files nothing; after the decision a new one is filed
+diff --git a/samen_web/lib/samen/web/operator/record_reveal.ex b/samen_web/lib/samen/web/operator/record_reveal.ex
+index 2ca3bd2b..5a7a0d1f 100644
+--- a/samen_web/lib/samen/web/operator/record_reveal.ex
++++ b/samen_web/lib/samen/web/operator/record_reveal.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Web.Operator.RecordReveal do
+ 
+     :operator_reveal_request
+     |> Guard.write(attrs.org_id, fn ->
+-      :global.trans(lock, fn -> if pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs) end, [node()])
++      :global.trans(lock, fn -> if attrs.reason == "" and pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs) end, [node()])
+     end)
+     |> case do
+       {:ok, request} -> {:ok, request}

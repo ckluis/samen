@@ -18,7 +18,7 @@ defmodule Samen.Web.RevealApproveCallSiteScanTest do
   }
 
   # Every `{module, function}` of `@deciders` the source calls, captures or imports.
-  defp sites(source) do
+  defp sites(source, deciders \\ @deciders) do
     ast = Code.string_to_quoted!(source)
     aliases = aliases(ast)
 
@@ -26,11 +26,11 @@ defmodule Samen.Web.RevealApproveCallSiteScanTest do
       Macro.prewalk(ast, [], fn
         {{:., _, [{:__aliases__, _, parts}, fun]}, _, _} = node, acc when is_atom(fun) ->
           module = resolve(parts, aliases)
-          if fun in Map.get(@deciders, module, []), do: {node, [{module, fun} | acc]}, else: {node, acc}
+          if fun in Map.get(deciders, module, []), do: {node, [{module, fun} | acc]}, else: {node, acc}
 
         {name, _, [{:__aliases__, _, parts} | _]} = node, acc when name in [:import, :defdelegate, :apply] ->
           module = resolve(parts, aliases)
-          if Map.has_key?(@deciders, module), do: {node, [{module, name} | acc]}, else: {node, acc}
+          if Map.has_key?(deciders, module), do: {node, [{module, name} | acc]}, else: {node, acc}
 
         node, acc ->
           {node, acc}
@@ -73,6 +73,18 @@ defmodule Samen.Web.RevealApproveCallSiteScanTest do
           do: {Path.relative_to(path, @lib), sites}
 
     assert found == @known
+  end
+
+  test "only RecordReveal files a reveal request in samen_web" do
+    filing = %{Samen.Reveal.Grants => [:request]}
+
+    found =
+      for path <- Path.wildcard(Path.join(@lib, "**/*.ex")),
+          sites(File.read!(path), filing) != [],
+          do: Path.relative_to(path, @lib)
+
+    assert found == ["samen/web/operator/record_reveal.ex"]
+    assert sites("alias Samen.Reveal.Grants\nGrants.request(%{})", filing) == [{Samen.Reveal.Grants, :request}]
   end
 
   test "the scan sees every way to name a decision function (it can fail)" do

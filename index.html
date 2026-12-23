@@ -454,12 +454,12 @@ end</pre></div>
   </div>
   <div class="ratio">
     <div role="img" aria-label="Driftwood is about 4 percent of the combined code"><i></i></div>
-    <dl><div><dt>5,451</dt><dd>lines of code in the freight app</dd></div><div><dt>121,389</dt><dd>lines of framework it didn’t have to write</dd></div></dl>
+    <dl><div><dt>5,451</dt><dd>lines of code in the freight app</dd></div><div><dt>121,652</dt><dd>lines of framework it didn’t have to write</dd></div></dl>
   </div>
 </div></section>
 
 <section class="band proof" id="proof"><div class="in">
-  <p class="big" aria-label="2,468">2,468</p>
+  <p class="big" aria-label="2,483">2,483</p>
   <div class="two">
     <div><h2>ways we break it on purpose.</h2>
       <p class="lead" style="margin-top:22px">Each one is a small patch that removes a guarantee. The named test has to fail, then the code is restored byte for byte. Pull requests replay the ones a change touches, and the full set runs nightly. A test that can’t fail doesn’t count.</p></div>
@@ -473,9 +473,9 @@ end</pre></div>
     </div>
   </div>
   <dl class="nums">
-    <div><dt>1,014</dt><dd>test files</dd></div>
+    <div><dt>1,016</dt><dd>test files</dd></div>
     <div><dt>32</dt><dd>verifiers, for rules a test can’t express</dd></div>
-    <div><dt>9,903</dt><dd>small automatic code changes for the tests to catch, across 559 targets</dd></div>
+    <div><dt>9,928</dt><dd>small automatic code changes for the tests to catch, across 561 targets</dd></div>
     <div><dt>57</dt><dd>decision records, with the options that were rejected</dd></div>
   </dl>
 </div></section>
@@ -487,7 +487,7 @@ end</pre></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
     <div><dt>Keys live in a protected folder</dt><dd>That is the working production store. The AWS KMS version is only a skeleton.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
-    <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. The approval page is in the framework; the request button exists only in the freight app so far.</dd></div>
+    <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
     <div><dt>Payments aren’t connected</dt><dd>Stripe ships as a separate package, tested against fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
@@ -509,7 +509,7 @@ MIX_ENV=test bash ci.sh</pre><p class="done">Then all 19 checks pass, before you
     <ul class="go">
       <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/getting-started.md"><span>From zero to a first feature</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/tree/main/docs/adr"><span>The decisions and what they rejected</span><span aria-hidden="true">↗</span></a></li>
-      <li><a href="https://github.com/ckluis/samen/tree/main/scripts/sabotages"><span>All 2,468 sabotage patches</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/tree/main/scripts/sabotages"><span>All 2,483 sabotage patches</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/generators.md"><span>What the generators write</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/blob/main/SECURITY.md"><span>Report a security problem</span><span aria-hidden="true">↗</span></a></li>
     </ul>

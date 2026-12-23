@@ -76,6 +76,15 @@ defmodule Samen.Web.Records do
       Samen.Info.keyset_sort(module) == :inserted_at
   end
 
+  @doc """
+  The records mount an operator mount names (`records:` of `Samen.Web.Router.samen_operator_routes/2`); a request names nothing.
+  """
+  @spec operator_mount(Mount.t()) :: Mount.t()
+  def operator_mount(%Mount{} = mount) do
+    domain = Mount.label(mount, :records_domain, mount.domain)
+    Mount.new(:records, domain, mount.repo, labels: %{records_resource: Mount.label(mount, :records_resource, nil)})
+  end
+
   @doc "The columns of `resource`, in declaration order."
   @spec columns(module()) :: [column()]
   def columns(resource) do
@@ -134,6 +143,32 @@ defmodule Samen.Web.Records do
 
       %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, actor_of(scope), repo: mount.repo)}
     end)
+  end
+
+  @doc """
+  The record `id` of the acting organisation, archived or not: `{:ok, record}` (its id only, no field is read),
+  `{:error, :not_found}` (the same for another organisation's record, an unknown id and a malformed one) or
+  `{:error, :unavailable}`.
+  """
+  @spec find(Mount.t(), Samen.Scope.t(), term()) :: {:ok, term()} | {:error, :not_found | :unavailable | :unknown_resource}
+  def find(%Mount{} = mount, scope, id) do
+    with {:ok, resource} <- resource(mount), {:ok, uuid} <- Guard.cast_id(id) do
+      archived = if archivable?(resource), do: [Ash.Query.for_read(resource, :archived)], else: []
+
+      found =
+        Guard.run(:records_find, scope, fn ->
+          Enum.find_value([Ash.Query.new(resource) | archived], fn query ->
+            query |> in_org(scope) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.select([:id]) |> Ash.Query.limit(1) |> Ash.read_one!(scope: scope)
+          end)
+        end)
+
+      case found do
+        {:ok, nil} -> {:error, :not_found}
+        {:ok, record} -> {:ok, record}
+        {:error, :forbidden} -> {:error, :not_found}
+        {:error, _} -> {:error, :unavailable}
+      end
+    end
   end
 
   @doc """
