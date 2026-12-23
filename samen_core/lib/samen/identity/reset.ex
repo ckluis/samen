@@ -19,7 +19,8 @@ defmodule Samen.Identity.Reset do
   single-use/expiring consumes it, rehashes the credential, and revokes EVERY
   session belonging to the credential (`Samen.Auth.SessionRevoke` — c3: reset
   revokes ALL sessions, including the one that requested it; the user
-  re-authenticates). Audits BOTH the request and the completion
+  re-authenticates), and ends the credential's other unused reset links and
+  pending two-factor sign-ins in the same transaction. Audits BOTH the request and the completion
   (`auth.password_reset_requested` / `auth.password_reset`) AND (T09,
   ADR-035 §5 A10) dispatches the `auth.password_reset` security-notice
   notification through `Samen.Scopes.Identity.Notify` on completion — the
@@ -152,7 +153,7 @@ defmodule Samen.Identity.Reset do
   @doc false
   # The password change a completed reset ends in, for `credential_id`: the password rule (`PasswordPolicy`, the one
   # sign-up applies), the new hash, the proof of the address when it was not proved yet, every session revoked (with
-  # the socket notice), the `password_reset` audit row and the notice. `Samen.Identity.AccountCommand` calls it too
+  # the socket notice), the account's other unused reset links and pending two-factor sign-ins ended, the `password_reset` audit row and the notice. `Samen.Identity.AccountCommand` calls it too
   # (`opts[:detail]`, e.g. `"by=server_command"`, is appended to the audit row; the mail reset passes none), so there
   # is one way to change a password. `{:error, :weak_password}` changes nothing; `{:error, :invalid_token}` when no
   # credential has that id. No web page, API route, MCP tool or automation calls it (`Samen.AccountCreateReachTest`;
@@ -199,7 +200,9 @@ defmodule Samen.Identity.Reset do
            # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
            # the digests are read in this transaction, immediately before the revoke
            digests = SessionRevoke.live_token_digests(mods.session, credential.id),
-           :ok <- SessionRevoke.revoke_all(mods.session, credential.id) do
+           :ok <- SessionRevoke.revoke_all(mods.session, credential.id),
+           # what was issued before the new password ends with the old one: other reset links, half-done sign-ins
+           {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending]) do
         {:ok, %{credential: updated, proof: proof, digests: digests}}
       end
     else

@@ -163,9 +163,16 @@ echo "--- step 17/19: mix samen.verify.ai_prompt_masking (INV-7 no-PII-egress st
 mix samen.verify.ai_prompt_masking
 echo "    PASSED"
 
+# The MCP tools generated from this app's API: the actor is the key's own (no tool argument names one), and the tool
+# registry agrees with the routes.
+echo "--- step 17b/19: mix samen.verify.tool_actor_identity / tool_surface (generated MCP tools)"
+mix samen.verify.tool_actor_identity
+mix samen.verify.tool_surface
+echo "    PASSED"
+
 # agent_install: an app that has an agent (`mix samen.gen.agent`) also has the domain, the repo settings and the
 # tables it runs on. An app without an agent passes, and the output says so.
-echo "--- step 17b/19: mix samen.verify.agent_install"
+echo "--- step 17c/19: mix samen.verify.agent_install"
 mix samen.verify.agent_install
 echo "    PASSED"
 

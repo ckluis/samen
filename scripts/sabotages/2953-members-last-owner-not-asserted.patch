@@ -1,0 +1,19 @@
+# SABOTAGE: A member change may leave the organisation without an owner.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: a change that would leave the organisation without an active owner is rolled back
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..50f89f19 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Identity.Members do
+          acting = %Samen.Scope{actor: Map.put(ctx.actor, :role, role)},
+          {:ok, done} <- write.(Map.merge(ctx, %{target: target, acting: acting, withdrawn: withdrawn})),
+          :ok <- hook(ctx.mods, :before_owner_check),
+-         :ok <- if(had_owner? and not active_owner?(ctx), do: {:error, :last_owner}, else: :ok) do
++         :ok <- if(had_owner? and is_nil(ctx), do: {:error, :last_owner}, else: :ok) do
+       {:ok, Map.merge(done, %{user_id: target.user_id, from: target.role, credential_id: person.credential_id})}
+     end
+   end

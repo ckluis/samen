@@ -106,6 +106,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         priv/anti_tautology_probe.exs
         test/{test_helper,<resource>_vault_test}.exs + test/support/data_case.ex
         test/record_api_test.exs + test/support/api_case.ex                     # --api
+        test/{api_key_scope_guard,mcp_parity}_test.exs                          # --api
         schema.dict.json        # committed drift baseline (dumped from the compiled app)
         api_contract.v1.json    # --api: committed structural-break snapshot (post-compile)
         ci.sh                   # the full verifier gate, wired to the app

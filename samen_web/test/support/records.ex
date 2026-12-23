@@ -35,8 +35,8 @@ defmodule Samen.WebTest.Records.Item do
   end
 
   pii do
-    vault(:pii_secret)
-    pii_attribute(:secret, :string, vault: :pii_secret)
+    vault(:pii_sensitive)
+    pii_attribute(:secret, :string, vault: :pii_sensitive)
     reveal(:reveal_wrr)
   end
 
@@ -96,8 +96,8 @@ defmodule Samen.WebTest.Records.Loose do
   end
 
   pii do
-    vault(:pii_secret)
-    pii_attribute(:secret, :string, vault: :pii_secret)
+    vault(:pii_sensitive)
+    pii_attribute(:secret, :string, vault: :pii_sensitive)
     reveal(:reveal_wrl)
   end
 

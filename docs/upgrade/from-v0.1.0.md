@@ -49,6 +49,7 @@ steps, in order:
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
+- **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
@@ -526,7 +527,7 @@ period.
 - `config :samen_web, Samen.Web.Csv, max_export_rows: n` sets the CSV export limit (default 100,000; a larger export is refused
   with 413 before any row is read).
 - `config :samen_core, :secret_vaults, [...]` lists a host vault that holds authentication secrets, so a data-subject export
-  never decrypts it.
+  names it under `withheld` and never decrypts it.
 
 Find it: `rg -n 'vault' config lib | rg -i 'secret'`
 
@@ -1601,7 +1602,7 @@ forbidden errors on writes.
   `state_result/3`.
 - Erasure checks blind-index coverage before it destroys a key (an unregistered `_bidx` column returns
   `{:error, {:blind_index_uncovered, ...}}`); `Samen.Erasure.pending/1` lists unfinished erasures; a subject export never decrypts
-  secret-class vaults.
+  secret-class vaults and names what they hold (step D26).
 
 Find it: `rg -n 'Tagging|SearchIndex|Calendar.Event|SavedViews|vt_|materialize|Webhook.deliver|over_threshold|Consent.state|Erasure|Dsar' lib test priv`
 
@@ -1788,6 +1789,8 @@ parameter answers 200.
 **Operator part.** The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 
 This applies to an app that mounts `samen_mcp_route` or `Samen.Web.AI.McpPlug`. An app that mounts neither may add the line of sub-step 1.
+A new app generated with `--api` has the mount and the `id` of sub-step 2. An app generated earlier with `--api` has neither: to serve MCP, put the line
+of sub-step 1 in `lib/<app>_web/router.ex` below the `/api/help` forward, and do sub-step 2 in `lib/<app>_web/api/key_auth_plug.ex`.
 
 1. In your router, replace the mount. It takes the JSON:API router and the key plug your `/api/v1` uses, and stands outside a scope
    that pipes through `:browser`:
@@ -1824,6 +1827,74 @@ the same types from `GET /api/help`. `mix samen.verify.tool_actor_identity` and 
 Why: the MCP server now serves exactly the read half of your API for the same keys. If skipped: the router does not compile with
 the old options.
 (CHANGELOG: "Changed: the MCP server serves the read routes of the JSON:API as tools")
+
+### D25. The members page, the change-password page, and a confirmation for two-factor
+
+**When this applies.** Your router calls `samen_settings_routes`. The pages come with the macro; no migration is needed.
+
+1. If your router has a route of its own at `<settings>/members`, `<settings>/members/:id/role`, `<settings>/members/:id/remove` or
+   `<settings>/security/password`, move it or remove it: the first match wins.
+2. The change-password page is mounted only with `spine_sessions: true`, the option of an app whose sign-in is the framework's.
+   Without it the Security page keeps saying that the identity provider manages the password.
+3. A membership's `status` can now be `"removed"`. Code of yours that lists or counts memberships asks for `status == "active"`;
+   code that reads every other status as "suspended" asks `Samen.Identity.Members.standing/1`, which answers `:active`,
+   `:removed` or `:suspended`.
+4. If you schedule a mailbox sync yourself, skip the connections of a person without an active membership: a removal keeps the
+   connection row.
+5. A test or a script of yours that posts to `<settings>/security/2fa`, `.../2fa/recovery_codes` or `.../2fa/disable` adds the field
+   `confirmation`: a current authenticator or recovery code when two-factor is on, else the current password. The page's
+   LiveView events `confirm`, `regenerate_recovery_codes` and `disable` are gone; post the form instead.
+
+Find it: `rg -n 'settings/members|security/password|security/2fa|TotpEnrollLive' lib test` and `rg -n 'suspended|Membership' lib`
+
+**Check.** Signed in as an owner, `/settings/members` lists the people of the organisation; signed in as a member it names nobody. On
+an app with `spine_sessions: true`, `/settings/security` links to "Change your password".
+
+### D26. A subject export names what it leaves out, and a sensitive business field can be exported
+
+**Operator part.** The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+
+**When this applies.** Your app calls `Samen.Dsar.export_subject/2`, or a resource has a field routed to `:pii_secret`
+(`rg -n 'export_subject|pii_secret' lib`). An app generated before this step has one on `Vertical.Record` and on every resource
+from `mix samen.gen.resource`: the field named `secret`.
+
+1. Code that reads the export:
+   - `:org_id` must be the organisation that owns the record. Another one answers `{:error, :subject_not_in_org}`.
+   - When the organisation cannot be told (no record with this id in the registered domains, or a record without one),
+     `organization.checked` is `false` with the reason, and the tenant plane gets every value masked. To export the vaulted
+     fields of a record that was deleted, use the operator plane with a reveal grant for that id.
+   - `withheld` names every field in a secret-class vault and never carries its value. `not_included` names what the export does
+     not hold: clear columns, custom fields, files, other records. Hand both over with the export.
+   - `current` is `false` on an earlier value that is still stored. `"[unreadable]"` is a value the key store could not open now:
+     fix the key store and export again.
+2. `:pii_secret` is for sign-in and signing secrets. A field that holds a person's or a customer's data belongs in a personal-data
+   vault, or the export only names it. To move one, change the vault in the resource, in both places:
+
+   ```elixir
+   vault(:pii_sensitive)
+   pii_attribute(:secret, :string, vault: :pii_sensitive, description: "...")
+   ```
+
+   Leave `Identity.Credential` and `Primitives.Webhook` as they are.
+3. The stored values still name the old vault, and a value is read only when the vault matches. Between the deploy and this
+   statement the field reads masked on every plane; nothing is lost. Run it once per moved field, with the resource's table and
+   its id column in place of `abc_widget` and `abc_id`, and the field's name in place of `secret`:
+
+   ```sql
+   UPDATE pii_vault
+      SET vault_name = 'pii_sensitive', label = 'pii_sensitive/secret'
+    WHERE vault_name = 'pii_secret'
+      AND field_name = 'secret'
+      AND subject_id IN (SELECT abc_id::text FROM abc_widget);
+   ```
+
+   It changes no key, no encrypted value, no token and no row of the app's own tables, so blind indexes and erasure work as
+   before. To undo it, swap the two vault names and deploy the previous resource.
+
+If you do not move the field, nothing breaks: it reads as before, and an export names it under `withheld`.
+
+**Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
+`organization.checked: true` and the moved field in `personal_data`.
 
 ### D27. An app with an agent has everything the agent runs on
 
@@ -2115,6 +2186,7 @@ already had scopes was left alone, and a key with no minter role stayed empty.
 **Not run by the upgrade test:** B16 (real mail in production) comes from the build, not from the upgrade test: the recipient and adapter tests in `samen_core`, `samen_web` and `samen_postmark`, the runtime-config tests of every generated web shape, the flagship probe (the seven refused mail settings and the two accepted ones on a generated app in production; a production sign-up reaching the adapter's transport with the registered address, subject, code and link), and one request to Postmark under its test token. The `Find it:` command of B16 was not run against an upgraded app, and delivery to a real inbox was not tested. B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 
 **Not run by the upgrade test:** B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
+D25 (the members page, the change-password page and the confirmation for two-factor) comes from the build, not from the upgrade test: the `samen_web` tests (`members_core_test.exs`, `members_page_test.exs`, `password_change_test.exs`, `two_factor_confirmation_test.exs`) over a real router with the CSRF pipeline, and the `people` steps of the flagship probe's signed-in journey on a freshly generated app. The `Find it:` commands of D25 were not run against an upgraded app.
 B17 (the account footer, Sign out and router-derived navigation) comes from the build, not from the upgrade test: the `samen_web` tests (`account_footer_test.exs`, `no_dead_links_test.exs`) over a real router with the CSRF pipeline, the generator's golden files, and the flagship probe's signed-in journey on a freshly generated app (the Sign out form on the landing and the wizard, a `POST` without the token refused with 403, the old cookie refused afterwards, the crawl of the owner and the teammate from `/home`). The `Find it:` command of B17 was run on the rendered files of a generated web and API app with `--modules` (the generator's golden files). An app with its own sidebars was not run.
 B18 (the key directory's backup retention) comes from the build, not from the upgrade test: the `samen_core` tests of the store's health, of the retention verdict across its date and of both oracle checks, and the readiness test in `samen_web`. The `Find it:` command of B18 was run in the golden fixture of the generated deploy app (`samen_core/test/fixtures/templates_golden/web_api_deploy`) and printed nothing, as it does for an app that has not declared a retention; it was not run against an upgraded app.
 
@@ -2134,11 +2206,13 @@ B12 (sign-up mail, the local sink, the mailbox pages and the production check) c
 B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
-D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. A generated app was not run through it.
+D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. An app generated earlier was not run through it; the flagship probe checks `/mcp` over HTTP on a freshly generated app.
 
 D27 (what an agent runs on) comes from the build, not from the upgrade test: the `samen_core` tests of the verifier and the generator, the `driftwood` test that compares `Samen.AI.Migration` with a host's separate migrations, and the post-app generator probe, which adds an agent to a freshly generated app and runs it. The step was not run against an upgraded app.
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
+
+D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

@@ -89,19 +89,31 @@ defmodule Acme.ApiCase do
     raw = "sk_" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
     digest = AcmeWeb.Api.KeyAuthPlug.digest(raw)
 
-    {:ok, key} =
-      Acme.Operator.ApiKey
-      |> Ash.Changeset.for_create(:create, %{
-        plane: plane,
-        scopes: scopes,
-        minter_role: minter_role,
-        org_id: org_id,
-        membership_id: mbr.id
-      })
-      # token_digest is public?: false (a credential digest, not tenant input), so it
-      # is not accepted by `create: :*`. Force-change it as the mint step would.
-      |> Ash.Changeset.force_change_attribute(:token_digest, digest)
-      |> Ash.create(authorize?: false)
+    attrs = %{
+      plane: plane,
+      scopes: scopes,
+      minter_role: minter_role,
+      org_id: org_id,
+      membership_id: mbr.id
+    }
+
+    key =
+      if Samen.Scope.ApiKey.Grammar.validate(scopes) == :ok do
+        {:ok, key} =
+          Acme.Operator.ApiKey
+          |> Ash.Changeset.for_create(:create, attrs)
+          # token_digest is public?: false (a credential digest, not tenant input), so it
+          # is not accepted by `create: :*`. Force-change it as the mint step would.
+          |> Ash.Changeset.force_change_attribute(:token_digest, digest)
+          |> Ash.create(authorize?: false)
+
+        key
+      else
+        # The resource's own create refuses scopes that are empty or outside the grammar, so a key that holds such
+        # scopes is seeded: it bypasses the action, as a stored row does.
+        expires_at = DateTime.add(DateTime.utc_now(), 3600, :second)
+        Ash.Seed.seed!(Acme.Operator.ApiKey, Map.merge(attrs, %{token_digest: digest, expires_at: expires_at}))
+      end
 
     {raw, key}
   end

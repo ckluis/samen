@@ -1,0 +1,19 @@
+# SABOTAGE: an earlier value is presented as the current one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: a value written before the current one is marked as earlier
+diff --git a/samen_core/lib/samen/dsar.ex b/samen_core/lib/samen/dsar.ex
+index 718305ba..7a7abdf3 100644
+--- a/samen_core/lib/samen/dsar.ex
++++ b/samen_core/lib/samen/dsar.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Dsar do
+   end
+ 
+   defp current?(_row, %{tokens: nil}), do: nil
+-  defp current?(%VaultRow{token: token}, %{tokens: tokens}), do: MapSet.member?(tokens, token)
++  defp current?(%VaultRow{token: token}, %{tokens: tokens}), do: is_binary(token) and MapSet.size(tokens) >= 0
+ 
+   # Masked plane → `••••` (never decrypt). Unmasked → reveal plaintext; a value that cannot be read is an
+   # honest sentinel, never a fabricated value, and never "shredded" unless its key was destroyed.

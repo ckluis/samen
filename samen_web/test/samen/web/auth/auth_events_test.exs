@@ -17,7 +17,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   | 3 | reset     | `auth.password_reset`                | `ResetLive` "reset" (`PUT /reset/:token`) |
   | 4 | invite    | `auth.invite_accepted`               | `Samen.Identity.Invite.accept/3` (notifies org admins — see below) |
   | 5 | SSO link  | `auth.sso_linked`                    | `OidcController.callback/2` |
-  | 6 | 2FA change | `auth.totp_enrolled` / `auth.totp_disabled` / `auth.recovery_codes_regenerated` / `auth.recovery_code_used` | `TotpEnrollLive` (confirm/disable/regenerate) + `SessionController.verify_totp/2` (recovery-code login) |
+  | 6 | 2FA change | `auth.totp_enrolled` / `auth.totp_disabled` / `auth.recovery_codes_regenerated` / `auth.recovery_code_used` | `TotpEnrollController` (confirm/disable/regenerate) + `SessionController.verify_totp/2` (recovery-code login) |
 
   Category 6 (2FA change) has FOUR sub-kinds — the exact four T07's status.json
   named as explicitly deferred ("auth.totp_enrolled/disabled/recovery_code_used/
@@ -76,7 +76,6 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   alias Samen.Web.Auth.OidcController
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Auth.Totp
-  alias Samen.Web.Auth.TotpEnrollLive
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator.AuthToken
   alias Samen.WebTest.Operator.Credential
@@ -86,6 +85,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   alias Samen.WebTest.Operator.User
   alias Samen.WebTest.Operator.UserIdentity
   alias Samen.WebTest.Primitives.Notification
+  alias Samen.WebTest.TwoFactorPost
 
   # A deterministic stub IdP strategy (the `oidc_test.exs` `OidcStubStrategy`
   # shape, reproduced here rather than shared — that one is private to its own
@@ -266,15 +266,14 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     |> put_private(:samen_totp_path, "/2fa")
   end
 
-  # Drive TotpEnrollLive through a REAL enrollment (secret -> confirm with a
-  # genuinely valid code -> atomic persist), returning the post-confirm socket.
-  defp enrolled_live!(result) do
-    session = mount_session(mount())
-    {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => result.credential.id}, session, %Phoenix.LiveView.Socket{})
-    code = NimbleTOTP.verification_code(socket.assigns.raw_secret)
-    {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, socket)
-    assert socket.assigns.enrolled?
-    socket
+  # A REAL enrollment through the page's POST (secret -> a genuinely valid code and the password -> atomic persist);
+  # the one-time recovery codes.
+  defp enrolled!(result) do
+    # nobody is signed in before the address is confirmed
+    Samen.WebTest.SpineAccounts.confirm!(result)
+    conn = TwoFactorPost.enroll(mount(), result.credential.id, result.password)
+    assert TwoFactorPost.query(conn) == %{"enrolled" => "1"}
+    TwoFactorPost.codes(conn)
   end
 
   # -- table-driven assertion helpers -------------------------------------------
@@ -469,7 +468,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   end
 
   # ===========================================================================
-  # 1-3. TOTP enrollment-surface kinds (TotpEnrollLive) — T07's 3 of 4
+  # 1-3. TOTP enrollment-surface kinds (TotpEnrollController) — T07's 3 of 4
   # ===========================================================================
 
   describe "ADR-035 A10 — TOTP enrollment-surface kinds" do
@@ -477,7 +476,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       result = register!()
       user = user_for!(result.credential.id)
 
-      _socket = enrolled_live!(result)
+      _codes = enrolled!(result)
 
       assert_notified!(user.id, "auth.totp_enrolled")
       assert_audited!(result.credential.id, "identity.auth.totp_enrolled")
@@ -486,10 +485,10 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     test "auth.totp_disabled — notified + audited on a real disable" do
       result = register!()
       user = user_for!(result.credential.id)
-      socket = enrolled_live!(result)
+      codes = enrolled!(result)
 
-      {:noreply, socket} = TotpEnrollLive.handle_event("disable", %{}, socket)
-      refute socket.assigns.enrolled?
+      conn = TwoFactorPost.post(mount(), result.credential.id, :disable, %{"confirmation" => hd(codes)})
+      assert TwoFactorPost.query(conn) == %{"disabled" => "1"}
 
       assert_notified!(user.id, "auth.totp_disabled")
       assert_audited!(result.credential.id, "identity.auth.totp_disabled")
@@ -498,9 +497,10 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     test "auth.recovery_codes_regenerated — notified + audited on a real regenerate" do
       result = register!()
       user = user_for!(result.credential.id)
-      socket = enrolled_live!(result)
+      codes = enrolled!(result)
 
-      {:noreply, _socket} = TotpEnrollLive.handle_event("regenerate_recovery_codes", %{}, socket)
+      conn = TwoFactorPost.post(mount(), result.credential.id, :regenerate, %{"confirmation" => hd(codes)})
+      assert TwoFactorPost.query(conn) == %{"enrolled" => "1", "regenerated" => "1"}
 
       assert_notified!(user.id, "auth.recovery_codes_regenerated")
       assert_audited!(result.credential.id, "identity.auth.recovery_codes_regenerated")
@@ -509,16 +509,21 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     test "RED path (anti-tautology): a WRONG code neither enrolls nor notifies/audits" do
       result = register!()
       user = user_for!(result.credential.id)
-      session = mount_session(mount())
-      {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => result.credential.id}, session, %Phoenix.LiveView.Socket{})
+      Samen.WebTest.SpineAccounts.confirm!(result)
+      conn = TwoFactorPost.enroll(mount(), result.credential.id, result.password, %{"totp_enroll" => %{"code" => "000000"}})
+      assert TwoFactorPost.query(conn) == %{"error" => "1"}
 
-      {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => "000000"}}, socket)
-      refute socket.assigns.enrolled?
+      enrolled_notices = fn ->
+        Notification
+        |> Ash.Query.filter(recipient_id == ^user.id and event_type == "auth.totp_enrolled")
+        |> Ash.read!(authorize?: false)
+      end
 
-      assert [] ==
-               Notification
-               |> Ash.Query.filter(recipient_id == ^user.id and event_type == "auth.totp_enrolled")
-               |> Ash.read!(authorize?: false)
+      assert [] == enrolled_notices.()
+      # the same person, the right code
+      conn = TwoFactorPost.enroll(mount(), result.credential.id, result.password)
+      assert TwoFactorPost.query(conn) == %{"enrolled" => "1"}
+      assert [_] = enrolled_notices.()
     end
   end
 

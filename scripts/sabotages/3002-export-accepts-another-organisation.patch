@@ -1,0 +1,19 @@
+# SABOTAGE: the export does not refuse a record of another organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_completeness_test.exs
+# MUST_FAIL: RED: a record of another organisation is refused on every plane
+diff --git a/samen_core/lib/samen/dsar/records.ex b/samen_core/lib/samen/dsar/records.ex
+index 7ce76bb7..15903e1d 100644
+--- a/samen_core/lib/samen/dsar/records.ex
++++ b/samen_core/lib/samen/dsar/records.ex
+@@ -61,7 +61,7 @@ defmodule Samen.Dsar.Records do
+     orgs = Enum.map(found, & &1.org_id)
+ 
+     cond do
+-      Enum.any?(orgs, &(&1 != nil and &1 != org_id)) -> {:error, :subject_not_in_org}
++      Enum.any?(orgs, &(&1 != nil and &1 != org_id)) -> {:ok, located(found, nil)}
+       org_id in orgs -> {:ok, located(found, nil)}
+       holders == [] -> {:ok, located(found, :no_registered_resources)}
+       found == [] -> {:ok, located(found, :no_record)}

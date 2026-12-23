@@ -111,4 +111,50 @@ defmodule Samen.WebTest.SpineAccounts do
     [m] = Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{role: role}, authorize?: false) |> Ash.update!()
   end
+
+  @doc """
+  Delete the committed accounts of a test that ran with `Samen.TestSandbox.auto!/1`: `[{org id, credential id}]`, with
+  their users, memberships, notifications, invitations, tokens and sessions.
+  """
+  def purge!(made) do
+    {orgs, credentials} = Enum.unzip(made)
+    orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
+    credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
+    table = &AshPostgres.DataLayer.Info.table/1
+    col = fn mod, name -> Ash.Resource.Info.attribute(mod, name).source end
+    users = "SELECT #{col.(Op.User, :id)} FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)"
+
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Membership)} WHERE #{col.(Op.Membership, :org_id)} = ANY($1) OR #{col.(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Samen.WebTest.Primitives.Notification)} WHERE #{col.(Samen.WebTest.Primitives.Notification, :org_id)} = ANY($1)", [orgs])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Invitation)} WHERE #{col.(Op.Invitation, :org_id)} = ANY($1)", [orgs])
+    for mod <- [Op.AuthToken, Op.UserIdentity, Op.Session], do: Samen.WebTest.Repo.query!("DELETE FROM #{table.(mod)} WHERE #{col.(mod, :credential_id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Credential)} WHERE #{col.(Op.Credential, :id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Org)} WHERE #{col.(Op.Org, :id)} = ANY($1)", [orgs])
+  end
+
+  @doc """
+  `Task.async/1` for a test with committed rows (`Samen.TestSandbox.auto!/1`): the task takes a database connection of
+  its own. A plain task looks up the connection of the process that started it first, and two tasks that wait for one
+  connection prove nothing about each other's locks.
+  """
+  def own_connection(fun) do
+    Task.async(fn ->
+      Process.delete(:"$callers")
+      fun.()
+    end)
+  end
+
+  @doc "Whether `task` is held up by a lock in the database: it has not ended, and a backend waits for a lock."
+  def waits_for_lock?(task, tries \\ 50) do
+    %{rows: [[waiting]]} =
+      Samen.WebTest.Repo.query!("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+
+    cond do
+      not Process.alive?(task.pid) -> false
+      waiting > 0 -> true
+      tries == 0 -> false
+      true -> Process.sleep(50) && waits_for_lock?(task, tries - 1)
+    end
+  end
 end

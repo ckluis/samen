@@ -1,0 +1,19 @@
+# SABOTAGE: The members page lists the people for a member.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_page_test.exs
+# MUST_FAIL: a member and a viewer are told the page is an admin's: no name, no address, no count
+diff --git a/samen_web/lib/samen/web/settings/members_live.ex b/samen_web/lib/samen/web/settings/members_live.ex
+index fb42dad9..7e1ed227 100644
+--- a/samen_web/lib/samen/web/settings/members_live.ex
++++ b/samen_web/lib/samen/web/settings/members_live.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Web.Settings.MembersLive do
+     end
+   end
+ 
+-  defp shown?(mount, can_admin), do: can_admin or operator_plane?(mount)
++  defp shown?(mount, can_admin), do: can_admin or is_struct(mount)
+ 
+   # Acting again with no URL to patch to (the "Check again" button): the same load a navigation does.
+   @doc false

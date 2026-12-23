@@ -99,7 +99,8 @@ defmodule Samen.Auth.SessionCreate do
       user_ids ->
         org_ids =
           mods.membership
-          |> Ash.Query.filter(user_id in ^user_ids)
+          # an organisation the person was removed from sets no cap for them
+          |> Ash.Query.filter(user_id in ^user_ids and (is_nil(status) or status != "removed"))
           |> Ash.Query.select([:org_id])
           # authz-scope: authorization-boundary read — the memberships of THIS credential's
           # own users (user_id pin, derived one read up); org-less BY DESIGN (resolves which

@@ -55,14 +55,19 @@ absent from every payload (the vault field `secret` and `org_id` are deliberatel
 allowlisted). The committed `api_contract.v1.json` pins the contract; the gate's
 `samen.verify.api_contract` step fails on un-versioned structural breaks.
 
+`POST /mcp` serves the same read routes as MCP tools (`record_index`, `record_get`), for the same key: a tool is
+listed only when the key's scopes and role allow its route. It is read-only, and a protected field is always `••••`.
+`GET /api/help` lists what a key may do.
+
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh
 
 Runs the FULL samen_core verifier gate (catalog parity, prefixes, pii_reads, pii_classify,
 no_plaintext_pii, migrations, sink_schema, metric_labels, vault_declared_parity,
-tnt_catalog, tnt_boundary, same_org_fk, no_pii_columns, aggregate_privacy, api_contract)
-+ the default test suite (incl. the gen'd API bounded/clamp/allowlist red paths) + the
+tnt_catalog, tnt_boundary, same_org_fk, no_pii_columns, aggregate_privacy, api_contract, tool_actor_identity,
+tool_surface)
++ the default test suite (incl. the gen'd API bounded/clamp/allowlist red paths and the MCP parity test) + the
 anti-tautology probe on the vault path.
 
 This app is **correct-by-construction**: it passes its own gate on first run.

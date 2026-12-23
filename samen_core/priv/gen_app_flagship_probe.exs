@@ -714,7 +714,7 @@ try do
       [Ecto.UUID.dump!(flagship_record.id)]
     )
 
-  real_masked = Samen.Masked.new(real_token, :pii_secret)
+  real_masked = Samen.Masked.new(real_token, :pii_sensitive)
 
   real_reveal = fn ->
     Samen.Reveal.reveal(real_operator, real_masked, :reveal_#{spec.abbrev}, #{module}.Vertical.Record, subject_id: real_subject)
@@ -826,6 +826,29 @@ try do
   IO.puts("FLAGSHIP: ADR-055 a REAL reveal in the generated app returns the seeded plaintext after approve " <>
             "(denied before the grant and after revoke), the audit chain verifies and lists the grant")
 
+  # A subject export of the record this app generated, with nothing configured by hand: the organisation is established
+  # from the record, the scaffolded sensitive field is personal data and comes back in clear, and another organisation
+  # is refused.
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: api_org) do
+    {:ok, %{organization: %{checked: true}, records: [%{archived_at: nil}], withheld: [], personal_data: [%{field: "secret", value: ^api_secret, current: true}]}} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: the subject export of the generated record is not complete: \#{inspect(other, limit: 20)}")
+      System.halt(1)
+  end
+
+  case Samen.Dsar.export_subject(real_subject, plane: :tenant, org_id: Ecto.UUID.generate()) do
+    {:error, :subject_not_in_org} ->
+      :ok
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: a subject export for another organisation was not refused: \#{inspect(other, limit: 5)}")
+      System.halt(1)
+  end
+
+  IO.puts("FLAGSHIP: a subject export of the generated record returns its sensitive field in clear to its own organisation and refuses another one")
+
   {:ok, api_user} =
     #{module}.Operator.User
     |> Ash.Changeset.for_create(:create, %{
@@ -932,6 +955,15 @@ try do
   end
 
   IO.puts("FLAGSHIP: /api/v1/records payload omits the un-allowlisted secret/org_id (deny-by-default)")
+
+  # 2c. The same key over MCP: the read routes are its tools, and the row comes back without the un-allowlisted values.
+  Code.require_file(#{inspect(Path.join(samen_core_root, "priv/probe_support/mcp_http.exs"))})
+
+  Samen.Probe.McpHttp.run!("http://127.0.0.1:#{http_port}", raw_api_key,
+    tag: "FLAGSHIP",
+    row: "FlagshipRecord",
+    hidden: [api_secret, api_org]
+  )
 
   # 2c. `/api/help` (Samen.Api.Help) over real HTTP, mounted by the generator with ZERO hand-edits: no key is 401, the
   # tenant key is described its one resource, an unknown type is a 404, a key with no scopes is described nothing, and
@@ -1192,6 +1224,10 @@ try do
   # Settings/Security (mounted via --modules settings, spine_totp on) + the 2FA-enroll
   # route that had NO HTTP mount before Addendum 2 (2FA was unreachable in prod).
   check.("/settings/security?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
+
+  # The members page, and the change-password page (`spine_sessions`), which requires a signed-in person.
+  check.("/settings/members?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
+  refuses.("/settings/security/password", "the change-password page must only serve a signed-in person")
 
   # B-SEC / S3 (luminary pre-merge BLOCKER) — the 2FA-ENROLL route is MOUNTED (Addendum 2: it
   # had no HTTP mount at all before), but it is now AUTHENTICATED: it rides its own
