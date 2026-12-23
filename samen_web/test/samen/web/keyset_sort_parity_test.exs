@@ -34,7 +34,10 @@ defmodule Samen.Web.KeysetSortParityTest do
     # the resource is named by the MOUNT at runtime (`samen_records_routes(..., resource: R)`), not by the view, so no
     # namespace resolves it here; the page sorts `inserted_at` DESC, and `Samen.Web.Records.resource/1` serves a mounted
     # resource only when it declares `keyset_sort: :inserted_at` (`records_surface_test.exs` proves the refusal)
-    Samen.Web.Records.IndexLive => "the mounted resource is named at runtime"
+    Samen.Web.Records.IndexLive => "the mounted resource is named at runtime",
+    # the same resource, named by `samen_operator_routes(..., records: [...])` and served through the same
+    # `Samen.Web.Records.resource/1` (`operator_records_live_test.exs` proves the refusal on this screen)
+    Samen.Web.Operator.RecordsLive => "the mounted resource is named at runtime"
   }
 
   defp views do
@@ -86,6 +89,18 @@ defmodule Samen.Web.KeysetSortParityTest do
         assert mismatch(view, config, resource, Samen.Info.keyset_sort(resource)) == nil
       end
     end
+  end
+
+  test "the views whose resource is named at runtime page by the one sort `Samen.Web.Records.resource/1` requires" do
+    for view <- [Samen.Web.Records.IndexLive, Samen.Web.Operator.RecordsLive] do
+      assert view in views()
+      assert expected_sort(view.__list_config__().default_sort) == :inserted_at
+    end
+
+    mount = &Samen.Web.Mount.new(:records, &1, Samen.WebTest.Repo, labels: %{records_resource: &2})
+    assert {:ok, _} = Samen.Web.Records.resource(mount.(Samen.WebTest.Records, Samen.WebTest.Records.Item))
+    refute Samen.Info.keyset_sort(Samen.WebTest.Docs.Note) == :inserted_at
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(mount.(Samen.WebTest.Docs, Samen.WebTest.Docs.Note))
   end
 
   test "the comparison is refutable: a wrong declaration is caught, the right one is not" do

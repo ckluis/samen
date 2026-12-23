@@ -135,8 +135,6 @@ defmodule Samen.Web.OperatorRecordsMaskingTest do
 
   defp stored_token(record) do
     %{rows: [[token]]} = Repo.query!("SELECT pii_wrr_secret FROM wrr_item WHERE wrr_id = $1", [Ecto.UUID.dump!(record.id)])
-    token = Regex.run(~r/vt_[A-Za-z0-9_\-]+/, token) |> hd()
-    assert String.starts_with?(token, "vt_")
-    token
+    token |> Samen.VaultTokenAssert.assert_vault_token() |> hd()
   end
 end

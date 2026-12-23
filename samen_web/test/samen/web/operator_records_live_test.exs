@@ -302,6 +302,15 @@ defmodule Samen.Web.OperatorRecordsLiveTest do
     unserved = socket |> Phoenix.Component.assign(:samen_mount, broken) |> O.patch(ctx.a_id)
     assert names(unserved) == []
     assert O.html(unserved) =~ "Records unavailable"
+
+    # an organisation-scoped resource without the inserted_at keyset sort, in its own domain
+    unsorted = %{mount | labels: Map.merge(mount.labels, %{records_domain: Samen.WebTest.Docs, records_resource: Samen.WebTest.Docs.Note})}
+    unserved = socket |> Phoenix.Component.assign(:samen_mount, unsorted) |> O.patch(ctx.a_id)
+    assert names(unserved) == []
+    assert O.html(unserved) =~ "Records unavailable"
+
+    # control: the console's own mount serves on the same socket
+    refute socket |> O.patch(ctx.a_id) |> O.html() =~ "Records unavailable"
     assert names(socket) == ["alpha-record"]
   end
 
