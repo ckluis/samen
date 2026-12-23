@@ -1,0 +1,20 @@
+# SABOTAGE: the decision does not look up which credential a user id belongs to, so a request filed under 
+#   another user of the same person passes
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: a request filed under another id of the same person
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..3970bc8f 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+       case credentials(mount, [requestor_id | mine]) do
+         {:ok, by_user} ->
+           my_credentials = mine ++ (by_user |> Map.take(mine) |> Map.values())
+-          if requestor_id in my_credentials or by_user[requestor_id] in my_credentials, do: {:error, :same_person}, else: :ok
++          if requestor_id in my_credentials or is_nil(principal), do: {:error, :same_person}, else: :ok
+ 
+         {:error, _} ->
+           {:error, :unavailable}

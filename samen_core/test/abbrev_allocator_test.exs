@@ -264,11 +264,13 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +1 plan O1 — samen_core host's `sam` (Samen.AI.ModelCall), 21_199 bytes.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), 21_298 bytes.
       # +3 ADR-056 record-screen fixtures: samen_web host's `wrr`/`wrl`/`wro` (Samen.WebTest.Records.{Item,Loose,Open}), 21_428 bytes.
-      assert byte_size(committed) == 21428
+      # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval), 21_477 bytes.
+      assert byte_size(committed) == 21477
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject) = 456.
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
-      assert map_size(R.load()) == 459
+      # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
+      assert map_size(R.load()) == 460
     end
   end
 

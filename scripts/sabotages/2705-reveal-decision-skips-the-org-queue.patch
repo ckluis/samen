@@ -1,0 +1,19 @@
+# SABOTAGE: the decision accepts a request that is not in the organisation's own pending queue
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: a POST for another org's request is refused; it stays pending
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..2d70e6ea 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+   defp queued(mount, org_id, request_id) do
+     with {:ok, {rows, _unrecovered}} <- pending(mount, org_id) do
+       case Enum.find(rows, &(&1.request_id == request_id)) do
+-        nil -> closed(mount, org_id, request_id)
++        nil -> with({:error, _} <- closed(mount, org_id, request_id), do: {:ok, %{request_id: request_id, requestor_id: ""}})
+         row -> {:ok, row}
+       end
+     else

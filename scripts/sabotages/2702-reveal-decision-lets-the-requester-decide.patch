@@ -1,0 +1,38 @@
+# SABOTAGE: the decision neither compares nor records the signed-in person, so the requester decides their 
+#   own request
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: an operator who is also an admin of the org cannot approve their own request
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..082c9cfa 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -70,8 +70,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+     with {:ok, user_id} <- admin(mount, org_id, party.ref),
+          {:ok, row} <- queued(mount, org_id, to_string(request_id)),
+          :ok <- different_person(mount, party, user_id, row.requestor_id) do
+-      {_kind, principal} = party.ref
+-      run(mount, org_id, principal, row, action)
++      run(mount, org_id, user_id, row, action)
+     end
+   end
+ 
+@@ -128,13 +127,13 @@ defmodule Samen.Web.Settings.RevealDecision do
+   defp different_person(mount, %{ref: {_kind, principal}, session_ids: session_ids}, user_id, requestor_id) do
+     mine = Enum.uniq([principal, user_id | session_ids])
+ 
+-    if requestor_id in mine do
++    if requestor_id == user_id do
+       {:error, :same_person}
+     else
+-      case credentials(mount, [requestor_id | mine]) do
++      case {:ok, Map.take(%{}, [mount | mine])} do
+         {:ok, by_user} ->
+           my_credentials = mine ++ (by_user |> Map.take(mine) |> Map.values())
+-          if requestor_id in my_credentials or by_user[requestor_id] in my_credentials, do: {:error, :same_person}, else: :ok
++          if by_user[requestor_id] in (my_credentials -- [nil]), do: {:error, :same_person}, else: :ok
+ 
+         {:error, _} ->
+           {:error, :unavailable}

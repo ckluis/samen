@@ -1,0 +1,18 @@
+# SABOTAGE: the decision has no operator-plane rule of its own
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: an operator-plane POST is refused
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..cecf71c7 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -63,7 +63,6 @@ defmodule Samen.Web.Settings.RevealDecision do
+   both. A refusal writes no grant and leaves the request as it was.
+   """
+   @spec decide(Mount.t(), String.t() | nil, Reads.party(), term(), action()) :: {:ok, struct()} | {:error, refusal()}
+-  def decide(%Mount{plane: %{kind: :operator}}, _org_id, _party, _request_id, _action), do: {:error, :operator_plane}
+   def decide(_mount, nil, _party, _request_id, _action), do: {:error, :admin_required}
+ 
+   def decide(%Mount{} = mount, org_id, party, request_id, action) when action in [:approve, :deny] do

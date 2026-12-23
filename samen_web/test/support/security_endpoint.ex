@@ -134,6 +134,27 @@ defmodule Samen.WebTest.SecurityRouter do
   end
 
   scope "/" do
+    pipe_through(:browser_csrf)
+
+    # The settings surface behind the CSRF-protected pipeline a generated host's `:browser` carries, and the same surface
+    # on the operator plane (`reveal_decision_test.exs` posts reveal decisions to both).
+    samen_settings_routes(:settings, Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      path: "/protected-settings",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+
+    samen_settings_routes(:settings, Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      path: "/operator-settings",
+      plane: :operator,
+      operator_id: "op-settings",
+      target_org_id: "0b7a1c52-6f0e-4c1f-9d0a-51f1c2f6a001",
+      labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
+    )
+  end
+
+  scope "/" do
     pipe_through(:browser)
 
     # `:identity_namespace` wired like a real host (driftwood's router), so a REAL spine login

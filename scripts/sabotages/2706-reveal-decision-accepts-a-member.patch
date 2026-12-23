@@ -1,0 +1,19 @@
+# SABOTAGE: the decision accepts any member role, not owner or admin
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: a member's POST is refused
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..86f96590 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+   defp admin_role(mount, org_id, ref) do
+     case Reads.actor_in_org(mount, org_id, ref) do
+       {:ok, %{id: user_id, role: role}} ->
+-        if Samen.Scope.Role.at_least?(role, :admin), do: {:ok, user_id}, else: {:error, :admin_required}
++        if Samen.Scope.Role.at_least?(role, :member), do: {:ok, user_id}, else: {:error, :admin_required}
+ 
+       {:error, :unavailable} ->
+         {:error, :unavailable}

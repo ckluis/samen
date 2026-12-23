@@ -1,0 +1,19 @@
+# SABOTAGE: the decision does not map the engine's answer that the request already holds a grant
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reveal_decision_test.exs
+# MUST_FAIL: a request that already holds a grant is given no second one
+diff --git a/samen_web/lib/samen/web/settings/reveal_decision.ex b/samen_web/lib/samen/web/settings/reveal_decision.ex
+index df54f940..84d05ffa 100644
+--- a/samen_web/lib/samen/web/settings/reveal_decision.ex
++++ b/samen_web/lib/samen/web/settings/reveal_decision.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Web.Settings.RevealDecision do
+           :operator_plane | :admin_required | :not_in_queue | :already_decided | :same_person | :unavailable | :not_decided
+ 
+   # what the engine answers when the request was decided before this decision got the lock
+-  @already_decided [:not_pending, :already_granted]
++  @already_decided [:not_pending]
+ 
+   @doc """
+   The organisation's pending reveal requests: `{:ok, {rows, n}}`, `n` the pending requests the list could not surface, or
