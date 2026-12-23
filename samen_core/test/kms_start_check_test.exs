@@ -112,7 +112,10 @@ defmodule Samen.KmsStartCheckTest do
       assert started?()
       stop_supervised!(FakeWrapper)
       start_supervised!({FakeWrapper, ["k1"]})
-      assert refusal() =~ "the master key k1 is not the one this database recorded under that name"
+      text = refusal()
+      assert text =~ "the master key k1 is not the one this database recorded under that name"
+      # a key service has no variable to name
+      refute text =~ "SAMEN_KMS_MASTER_KEYS"
       assert {:error, :master_key_mismatch} = DatabaseBacked.store_status()
     end
 
@@ -137,6 +140,8 @@ defmodule Samen.KmsStartCheckTest do
       key!("a")
       FakeWrapper.drop("k1")
       assert refusal() =~ "the master key k1 is not among the master keys of this app, and 2 keys of the app itself are wrapped under it"
+      {:ok, _} = DatabaseBacked.shred("sys:bidx")
+      assert refusal() =~ "and 1 key of the app itself is wrapped under it"
     end
 
     test "with a retired master key still among its master keys; taken away, the app starts" do
@@ -251,6 +256,28 @@ defmodule Samen.KmsStartCheckTest do
       # a good keyring passes this step: what is left is that the store is not released
       System.put_env(variable, entry)
       capture_log(fn -> assert_raise RuntimeError, ~r/is not released for production/, fn -> Kms.assert_prod_adapter_ready!(fn -> :prod end) end end)
+    end
+
+    test "that lacks the recorded key, or holds another under its name, is named with the variable to put right", %{variable: variable} do
+      first = Keyring.generate_entry("k1")
+      System.put_env(variable, first)
+      key!("a")
+      assert started?()
+
+      for {value, words} <- [
+            {Keyring.generate_entry("k1"), "Put the right key back under k1 (SAMEN_KMS_MASTER_KEYS)"},
+            {Keyring.generate_entry("k2"), "the keys of 1 person are wrapped under it. No other key opens them. Put k1 back from the copy you keep outside the database (SAMEN_KMS_MASTER_KEYS)"}
+          ] do
+        Keyring.forget()
+        System.put_env(variable, value)
+        text = refusal()
+        assert text =~ words
+        refute text =~ value |> String.split(":") |> List.last()
+      end
+
+      Keyring.forget()
+      System.put_env(variable, first)
+      assert started?()
     end
 
     test "that cannot be read refuses the start outside production too; a good one starts", %{variable: variable} do

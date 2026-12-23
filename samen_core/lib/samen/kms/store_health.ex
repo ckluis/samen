@@ -123,7 +123,7 @@ defmodule Samen.Kms.StoreHealth do
     end
   end
 
-  defp wrapped_under(%{people: 0, own: own}), do: "#{own} #{if own == 1, do: "key", else: "keys"} of the app itself are"
+  defp wrapped_under(%{people: 0, own: own}), do: "#{own} #{if own == 1, do: "key of the app itself is", else: "keys of the app itself are"}"
   defp wrapped_under(%{people: 1}), do: "the keys of 1 person are"
   defp wrapped_under(%{people: people}), do: "the keys of #{people} people are"
 

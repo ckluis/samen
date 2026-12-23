@@ -51,7 +51,7 @@ defmodule Samen.Kms.Fingerprint do
   end
 
   defp value(repo, name) do
-    case repo.query(@queries[name], [], log: false) do
+    case repo.query(@queries[name]) do
       {:ok, %{rows: [[value]]}} -> {:ok, value}
       # the role may not call the function, or this server does not have it
       {:error, %Postgrex.Error{}} -> {:error, :unavailable}
