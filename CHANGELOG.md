@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: activity counts for the person's own organisation, and a customer's contact is not a console operator
+
+- The product event `session.signed_in` is recorded at a sign-in (password, second factor, OIDC) of a person with one organisation, and at a switch to an organisation the person belongs to (`Samen.Web.SignedInEvent`). An operator who acts in a customer's account does not count as that customer's activity.
+- `samen_session_routes` takes `namespace:`, `repo:` and `labels:` (the generated router passes them); without them the switch works the same and records nothing.
+- `Samen.Web.Operator.Authz.operator_org_member_role/3` gives no console role to a user row that stands for a customer's contact (an `acct:` handle), whatever role its membership has. The accounts list finds contacts by that handle and a membership of any role, and the reference apps seed them as `viewer`.
+
+Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: an account's records in the operator console, masked and read-only
 
 `/operator/records/:org_id` (`Samen.Web.Operator.RecordsLive`, ADR-056 D4) lists one organisation's records for an operator who holds an active impersonation session for it, opened with a reason and shown on the organisation's Security page.

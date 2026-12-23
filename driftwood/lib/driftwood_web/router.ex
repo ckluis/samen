@@ -189,7 +189,7 @@ defmodule DriftwoodWeb.Router do
     # + the operator "Open account →". Sets the session current org so tenant/shared navigation
     # is sticky without a hand-typed UUID. CSRF-protected by this pipeline's
     # `protect_from_forgery`; inherited from the macro at 0 authored LOC.
-    samen_session_routes()
+    samen_session_routes(namespace: Driftwood.Operator, repo: Driftwood.Repo, labels: @current_org_labels)
 
     # T148 / ADR-035 §5 A1–A5/A7 — the framework IDENTITY-SPINE pre-actor auth surfaces
     # (signup → verify → reset → login → 2fa → invite), mounted over Driftwood's sole Identity

@@ -189,7 +189,8 @@ defmodule Samen.Web.OperatorRecordsLiveTest do
   test "an operator's filter is not counted as the organisation's own search", ctx do
     Application.put_env(:samen_core, Samen.Analytics, product_event_resource: ProductEvent)
     on_exit(fn -> Application.delete_env(:samen_core, Samen.Analytics) end)
-    count = fn -> ProductEvent |> Ash.read!(authorize?: false) |> length() end
+    # the organisation's own events: the operator's sign-in counts for the operator's organisation
+    count = fn -> ProductEvent |> Ash.Query.ensure_selected([:org_id]) |> Ash.read!(authorize?: false) |> Enum.count(&(&1.org_id == ctx.a_id)) end
     socket = ctx.operator |> O.log_in() |> O.open(ctx.a_id) |> O.start_session() |> O.event("filter", %{"filter" => "alpha"})
     assert names(socket) == ["alpha-record"]
     assert count.() == 0
