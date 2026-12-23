@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_after_restore_test.exs
 # MUST_FAIL: a run in which every erasure is refused does not say that there was nothing to do
 diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
-index b6d916e4..a48d804d 100644
+index cd8ee25..4f525db 100644
 --- a/samen_core/lib/samen/kms/after_restore.ex
 +++ b/samen_core/lib/samen/kms/after_restore.ex
-@@ -325,8 +325,7 @@ defmodule Samen.Kms.AfterRestore do
+@@ -330,8 +330,7 @@ defmodule Samen.Kms.AfterRestore do
    defp shred(id, opts) do
      Erasure.shred(id, opts)
    rescue
@@ -17,4 +17,4 @@ index b6d916e4..a48d804d 100644
 +    e in ArgumentError -> {:error, {:raised, e.__struct__, place(__STACKTRACE__)}}
    end
  
-   defp place(stack) do
+   @doc false
