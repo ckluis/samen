@@ -1,0 +1,19 @@
+# SABOTAGE: the record read is no longer narrowed to the acting organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: a resource whose policy lets reads through shows only the session's organisation
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 94f6a4ca..0cc69240 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -218,7 +218,7 @@ defmodule Samen.Web.Records do
+   # page is the honest "unavailable").
+   defp in_org(query, scope) do
+     case actor_of(scope) do
+-      %{org_id: org_id} when is_binary(org_id) -> Ash.Query.filter(query, org_id == ^org_id)
++      %{org_id: org_id} when is_binary(org_id) -> query
+       _ -> raise ArgumentError, "the record screen reads only for an acting organisation"
+     end
+   end

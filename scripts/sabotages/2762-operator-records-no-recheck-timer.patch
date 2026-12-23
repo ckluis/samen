@@ -1,0 +1,19 @@
+# SABOTAGE: an open page never asks again by itself
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_expiry_test.exs
+# MUST_FAIL: the open page asks again by itself: within ten seconds while a value is clear, else when the session ends
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..794bc7d3 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -181,7 +181,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+   # One timer at a time, on the open page only (the first, dead render has nobody to send a message to).
+   defp schedule(socket, wait) do
+     if ref = socket.assigns[:recheck_timer], do: Process.cancel_timer(ref)
+-    assign(socket, recheck_timer: if(wait != nil and connected?(socket), do: Process.send_after(self(), :recheck, wait)))
++    assign(socket, recheck_timer: if(wait == :never and connected?(socket), do: Process.send_after(self(), :recheck, wait)))
+   end
+ 
+   @impl true

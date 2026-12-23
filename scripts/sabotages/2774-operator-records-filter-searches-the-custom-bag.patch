@@ -1,0 +1,19 @@
+# SABOTAGE: the filter box searches the custom bag as text
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: the filter matches what the operator reads in clear and never a protected value
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 94f6a4ca..f5454941 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -240,7 +240,7 @@ defmodule Samen.Web.Records do
+   end
+ 
+   defp string_attribute?(resource, name) do
+-    match?(Ash.Type.String, attribute_type(resource, name)) or match?(Ash.Type.CiString, attribute_type(resource, name))
++    match?(Ash.Type.String, attribute_type(resource, name)) or match?(Ash.Type.CiString, attribute_type(resource, name)) or name == :custom
+   end
+ 
+   defp attribute_type(resource, name) do

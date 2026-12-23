@@ -1,0 +1,19 @@
+# SABOTAGE: a read that failed leaves the page before it on the screen
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_expiry_test.exs
+# MUST_FAIL: a recheck that cannot read drops the value instead of keeping it
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..af6931f7 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -136,7 +136,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+     # why the read brought nothing back: the gate's own answer, else the read failed
+     case Impersonation.gate_socket(socket, socket.assigns[:samen_operator_id], socket.assigns.org_id) do
+       refused when refused in [:denied, :out_of_scope] -> withhold(socket, refused)
+-      _ -> withhold(socket, :unavailable)
++      _ -> assign(socket, list_error: nil)
+     end
+   end
+ 

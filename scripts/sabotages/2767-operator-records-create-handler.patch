@@ -1,0 +1,24 @@
+# SABOTAGE: the operator screen handles the create event
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_records_live_test.exs
+# MUST_FAIL: crafted write events change no row
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index 8553d4b0..1826ec41 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -214,6 +214,13 @@ defmodule Samen.Web.Operator.RecordsLive do
+     end
+   end
+ 
++  def handle_event("create", %{"record" => params}, socket) do
++    %{samen_operator_id: operator_id, org_id: org_id} = socket.assigns
++    {:ok, actor, _} = Impersonation.gate(operator_id, org_id)
++    _ = Records.create(records_mount(socket.assigns.samen_mount), org_id, Impersonation.read_scope(actor), params)
++    {:noreply, socket}
++  end
++
+   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
+   def handle_event(event, params, socket) when event in @list_events, do: {:noreply, list_event(event, params, socket)}
+   def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, @read_only)}
