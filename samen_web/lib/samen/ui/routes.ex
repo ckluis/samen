@@ -10,6 +10,9 @@ defmodule Samen.UI.Routes do
       in and NO form (never a form that posts to a path the router does not serve). With two such routes the first in
       route order is the one used.
 
+    * a RECORD SCREEN (`record_screens/1`) is every route of `samen_records_routes/3`, with the mount it was declared with; a
+      host may have several.
+
   The table is built ONCE per router module and kept in `:persistent_term`, keyed by the module and its
   `module_info(:md5)`, so a router recompiled in development is rebuilt. Each build emits the telemetry event
   `[:samen, :ui, :routes, :build]` (metadata `%{router: router}`).
@@ -20,7 +23,8 @@ defmodule Samen.UI.Routes do
   """
 
   @type surface :: %{key: atom(), label: String.t(), path: String.t(), nav?: boolean()}
-  @type t :: %{surfaces: [surface()], logout: String.t() | nil}
+  @type record_screen :: %{path: String.t(), mount: map()}
+  @type t :: %{surfaces: [surface()], logout: String.t() | nil, records: [record_screen()]}
 
   # `{key, label, page module, nav?}`: `nav?` marks the eight groups of `Samen.UI.module_nav/1`; the rest are listed on the
   # home page only. `csv` is not here: its only page takes a resource name in its path, so there is no page to link to.
@@ -73,6 +77,11 @@ defmodule Samen.UI.Routes do
 
   def path(_, _), do: nil
 
+  @doc "The record screens in `table`: each route's path and its mount in session form (`Samen.Web.Mount.from_session/1`)."
+  @spec record_screens(t() | nil) :: [record_screen()]
+  def record_screens(%{records: records}), do: records
+  def record_screens(_), do: []
+
   defp build(router) do
     :telemetry.execute([:samen, :ui, :routes, :build], %{count: 1}, %{router: router})
     routes = Phoenix.Router.routes(router)
@@ -93,6 +102,12 @@ defmodule Samen.UI.Routes do
         _ -> nil
       end)
 
-    %{surfaces: surfaces, logout: logout}
+    records =
+      for %{verb: :get, path: path, metadata: %{phoenix_live_view: {Samen.Web.Records.IndexLive, _, _, live_session}}} <- routes,
+          not String.contains?(path, [":", "*"]),
+          %{extra: %{session: %{"samen_mount" => mount}}} <- [live_session],
+          do: %{path: path, mount: mount}
+
+    %{surfaces: surfaces, logout: logout, records: records}
   end
 end

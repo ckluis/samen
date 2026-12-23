@@ -1,6 +1,6 @@
 # The generated app's signed-in journey, walked over HTTP with sign-in ENFORCED.
 #
-# `gen_app_flagship_probe.exs` copies this file (and `gen_journey_frontier.exs`) into the freshly generated web + API
+# `gen_app_flagship_probe.exs` copies this file (and `gen_journey_frontier.exs`, when there is one) into the freshly generated web + API
 # app and runs it in a SECOND boot of that app: `MIX_ENV=test mix run --no-start gen_app_journey.exs`. The server is
 # on a scratch port with a real database pool and the tenant-auth gate ARMED, as production runs it. Every request is
 # real HTTP (`:httpc`, `autoredirect: false`), one hand-rolled cookie jar per person (anonymous, owner, teammate,
@@ -12,7 +12,8 @@
 # directory, `start_repo?`, and the gate (`auth_required?: true`). A mail-delivery override
 # (`config :samen_core, :delivery_env`, or a delivery variable in the environment) stops the run.
 #
-# THE FRONTIER. A step that cannot pass today is declared in `gen_journey_frontier.exs`: per strand, the first step
+# THE FRONTIER. Every strand is complete, so there is no frontier file and every step must pass. While a strand was not
+# complete, the step that could not pass was declared in `gen_journey_frontier.exs`: per strand, the first step
 # that fails and the text its failure must contain (or the step of another strand that blocks the whole strand).
 #   * every step before a strand's frontier must pass;
 #   * the frontier step must FAIL, and its failure message must contain the declared reason;
@@ -22,8 +23,7 @@
 #   * a step that cannot run (crashes, needs something an earlier step did not produce, returns no context) FAILS: there
 #     is no skip;
 #   * `JOURNEY_STRICT=1` ignores the frontier and requires every step to pass.
-# With no frontier file every step must pass. The ratchet test (`samen_core/test/meta/gen_journey_ratchet_test.exs`)
-# refuses a frontier that moves backwards against the merge base.
+# The ratchet test (`samen_core/test/meta/gen_journey_ratchet_test.exs`) refuses a frontier that moves backwards against the merge base, and a frontier file that comes back.
 #
 # The step order lives in ONE place: `Journey.Steps.order/0` below. The probe, the ratchet test and the self-tests read
 # it from here. Loading this file with `JOURNEY_LIB_ONLY=1` defines the modules and runs nothing.
@@ -1116,6 +1116,8 @@ defmodule Journey.Steps do
       Enum.find(Html.forms(page.body), fn f -> f.method == "post" and String.contains?(f.action || "", "reveal") end) ||
         fail!("no operator screen requests a reveal: GET #{records} as the operator has no reveal-request form")
 
+    # the record the request names: what the owner's Security page must show in r5
+    id = elem(List.keyfind(request_form.fields, "record_id", 0) || fail!("the reveal-request form names no record"), 1)
     submit(:operator, request_form, %{}, request_form.action) |> redirect!(records)
 
     # asking shows nothing
@@ -1129,15 +1131,26 @@ defmodule Journey.Steps do
 
     submit(:owner, approve, %{}, approve.action) |> redirect!(&is_binary/1)
     Http.get(:operator, records) |> status!(200) |> has_text!(rec.secret)
-    ctx
+    Map.put(ctx, :revealed_id, id)
   end
 
   def r5(ctx) do
     rec = need!(ctx, [:record], "r1")
+    id = need!(ctx, [:revealed_id], "r4")
     page = Http.get(:owner, "/settings/security") |> status!(200)
     has_text!(page, "Reveal requested", "the Security page must list the reveal request")
     has_text!(page, "Reveal granted", "the Security page must list the reveal grant")
-    has_text!(page, rec.name, "the Security page must name the revealed record")
+    has_text!(page, id, "the Security page must name the revealed record")
+    has_text!(page, "all protected fields of this record", "the Security page must say what the grant covers")
+    lacks_text!(page, rec.name)
+    lacks_text!(page, rec.secret)
+
+    # the link leads to the record on the owner's own screen
+    link =
+      Enum.find(Html.hrefs(page.body), &(String.starts_with?(&1, "/records?") and String.contains?(&1, id))) ||
+        fail!("GET /settings/security: the revealed record is not a link to the record screen")
+
+    Http.get(:owner, link) |> status!(200) |> has_text!("Record " <> id) |> has_text!(rec.secret)
     ctx
   end
 end
