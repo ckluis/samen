@@ -1,0 +1,22 @@
+# SABOTAGE: a sabotage whose place cannot be found waits for the merge
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..f2cd0606 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -345,8 +345,10 @@ def regions(path, old, new, hunks):
+ 
+ def overlap(region, lines):
+     """Does a set of lines meet a region? Either side unknown: yes."""
+-    if region is WHOLE or lines is None:
++    if region is WHOLE:
+         return True
++    if lines is None:
++        return False
+     return any(s <= l <= e for s, e in region for l in lines)
+ 
+ 

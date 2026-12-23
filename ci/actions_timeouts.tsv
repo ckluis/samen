@@ -20,26 +20,15 @@
 # `runs` = that many successful jobs). A row is only ever raised here, never lowered, because the PR runs of the first
 # window are not re-read. The slice counts (ci/steps.conf actions_slices) were raised in the same change so the expected
 # time of a slice is about half the limit.
+# 2026-12-23: long steps were divided and short ones merged (docs/ci.md §10), so the rows of job names that no longer exist are gone.
+# The jobs that replaced them have never run under their new names; each has the 60 min default until a run gives it a row.
 # job	observed_max_min	timeout_min	runs
-adapters	9.8	20	21
-app_demo	4.9	15	60
 app_driftwood	8.9	20	60
-app_pawchart	4.1	15	60
-app_samen_web	12.5	25	59
-dialyzer_adapters_a	19.9	40	21
-dialyzer_adapters_b	13.7	30	21
-dialyzer_core	17.4	35	21
-dialyzer_verticals	25.0	50	21
-gen_flagship	13.2	30	60
 kms_container_drill	5.9	15	1
 gen_probes	13.1	30	20
 multinode	2.9	15	5
-mutation	2.0	15	60
 mutation_changed	0.9	15	16
 mutation_watchlist*	29.8	60	260
 preflight	5.5	15	52
-sabotage	6.3	15	60
 sabotage_changed	29.8	60	13
 sabotage_corpus_*	34.9	70	1353
-samen_core	10.7	25	58
-spikes	7.0	15	21

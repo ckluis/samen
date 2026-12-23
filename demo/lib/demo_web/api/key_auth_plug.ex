@@ -147,6 +147,7 @@ defmodule DemoWeb.Api.KeyAuthPlug do
     |> Ash.Changeset.for_update(:mark_used, %{
       last_used_at: DateTime.utc_now() |> DateTime.truncate(:second)
     })
+    # authz-scope: stamps the key row this request was just authenticated with; no actor exists yet
     |> Ash.update(authorize?: false)
 
     :ok

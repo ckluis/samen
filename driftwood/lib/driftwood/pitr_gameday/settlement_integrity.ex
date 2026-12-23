@@ -1,3 +1,4 @@
+# authz-scope-file: the restore drill checks the arithmetic of every settlement in the restored database, so it reads all orgs
 defmodule Driftwood.PitrGameday.SettlementIntegrity do
   @moduledoc """
   The load-bearing post-restore / post-reverse VALIDATION for the T5.5 PITR

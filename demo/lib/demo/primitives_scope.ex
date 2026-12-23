@@ -1,3 +1,4 @@
+# authz-scope-file: the seed and smoke helpers below create sample rows for the one org they are given, before any user exists
 defmodule Demo.PrimitivesScope do
   @moduledoc """
   The Demo host's Primitives domain — mounted from the `samen_core` Primitives scope

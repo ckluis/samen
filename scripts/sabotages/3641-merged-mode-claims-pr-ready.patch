@@ -1,0 +1,19 @@
+# SABOTAGE: an after-merge run says PR-READY
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index dad7a402..0b8a287d 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -1556,7 +1556,7 @@ def final_line(mode, opts, plan, status, elapsed, first_fail):
+         line, verdict = "CI(%s): PASS %d/%d in %s" % (tag, n, m, fmt_s(elapsed)), "PASS"
+         if mode in ("pr", "full") and not opts.get("only"):
+             line += " — PR-READY"
+-    if mode in ("quick", "fast", "merged") or (opts.get("only") and verdict == "PASS"):
++    if mode in ("quick", "fast") or (opts.get("only") and verdict == "PASS"):
+         line += " — " + NOT_PR_READY  # C4
+     return line, verdict, n, m
+ 

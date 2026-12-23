@@ -20,7 +20,7 @@
 # MUST_FAIL: org B's portal read shows its OWN article, not org A's (both sides proven live)
 --- a/samen_core/lib/samen/scopes/cms/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
-@@ -449,6 +449,10 @@
+@@ -436,6 +436,10 @@ defmodule Samen.Scopes.Cms.Blueprint do
          end
  
          policies do
@@ -31,14 +31,14 @@
            # T78 (spec §I5) — `:read_public` has NO actor (the unauthenticated
            # portal). A `bypass` (not a `policy`) is REQUIRED, and MUST be
            # declared BEFORE the generic `policy action_type(:read)` block below
-@@ -469,10 +473,6 @@
-           # nothing beyond what that filter allows.
-           bypass action(:read_public) do
+@@ -459,10 +463,6 @@ defmodule Samen.Scopes.Cms.Blueprint do
              authorize_if(always())
--          end
--
--          policy action_type(:read) do
--            authorize_if(Samen.Policy.OrgScope)
            end
  
+-          policy action_type(:read) do
+-            authorize_if(Samen.Policy.OrgScope)
+-          end
+-
            policy action_type([:create, :destroy]) do
+             forbid_unless(Samen.Policy.OrgScope)
+             authorize_if(always())

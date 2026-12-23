@@ -1,3 +1,4 @@
+# authz-scope-file: rebuilds the cross-tenant aggregate tables from tenant rollups; it writes counts and sums, never a person's data
 defmodule Demo.Aggregate.Rebuild do
   @moduledoc """
   Materialize the token-blind aggregate-plane projections (T4.2 clause (c)) from the

@@ -234,6 +234,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         # update/destroy require the actor be scoped to THIS org.
         policies do
           policy action_type(:create) do
+            description("open: signing up creates the organisation before there is an actor in it")
             authorize_if(always())
           end
 

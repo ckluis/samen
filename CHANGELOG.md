@@ -23,6 +23,36 @@ A second key store beside the file store is being built (ADR-057): each person's
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
+### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
+
+- `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
+  change can alter, and every sabotage it adds or edits. What cannot be decided counts as the whole file. The other checks of the
+  changed files are printed and recorded as deferred.
+- `.github/workflows/after-merge.yml` replays every six hours, on `main`, everything selected by what was merged since the last
+  green run (`scripts/ci merged`). The nightly still runs the whole corpus and the whole watch-list.
+- `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
+  request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
+
+### Added: the gate refuses five more wrong moves
+
+Five things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
+
+- An Ecto query on a tenant table (`Repo.all(Invoice)`), and a write with `authorize?: false`: `mix samen.verify.read_scope` judges both when it is given `--max-sanctioned-writes N` and `--max-sanctioned-raw N`. Each such call needs a written reason, `# authz-scope: <why>` above it or `# authz-scope-file: <why>` once in a file made of them. A reason that covers no call fails too.
+- A read whose `authorize?: false` sits on the query it is built from (`Ash.Query.for_read(…, authorize?: false)`) is judged like one with the option on the read.
+- A clear-text or date column with an identifier's name (`email`, `phone`, `ssn`, …): `mix samen.verify.pii_classify` refuses it whatever `schema.dict.json` holds. The vault, or a clearance reviewed by two people, settles it. The task also starts the app's repo, so a clearance registered in `priv/ci_bootstrap.exs` is read.
+- A plain Ash resource, one outside `:ash_domains`, one without policies or without an organisation scope, and one served without the API-key scope check: the new `mix samen.verify.resources`. An action open on purpose says why in its policy (`description "open: <why>"`); any other exception is a reason in `config :samen_core, :ungoverned_resources`. The gate prints both, and fails on one that excuses nothing.
+
+A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the checks of a pull request are divided over jobs of similar length
+
+- The flagship probe runs as four steps (`gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_release`, `gen_flagship_sabotage`), one part of
+  its phases each. `scripts/ci pr --only gen_flagship_probe` runs all four.
+- On GitHub Actions the `samen_core` and `samen_web` suites are each divided by test file over two jobs (`scripts/suite_shard.sh`), and
+  `ci-pr` proves that every file ran once. On a machine they run whole, as before.
+- `sabotage_changed` and `mutation_changed` are cut into jobs of about eight minutes of planned work, at most four each; short steps share
+  jobs. An ordinary pull request uses at most 18 matrix jobs and runs the same checks (ADR-053 §8, `docs/ci.md` §10).
+
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 
 - `mix <app>.kms.after_restore` (on a packaged release `<App>.Release.kms_after_restore/1`) finds the people who were erased after the backup was taken and runs their erasure again on the restored database. Their vaulted fields stay unreadable without it; columns registered `non_pii!`, declared custom fields, sign-in blind indexes and file records are cleared again by it. Run it after every restore, before the app serves people.

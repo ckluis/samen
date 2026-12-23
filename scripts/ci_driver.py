@@ -9,6 +9,8 @@ ONE driver, three modes, over ONE manifest (ci/steps.conf):
   full    nightly / milestone — pr + the whole sabotage corpus + the whole mutation watch-list +
           the multinode tier.
   fast    the ./ci-fast.sh subset (spikes · samen_core · samen_web). Never claims PR-ready.
+  merged  after a merge (ADR-053 section 9) — every sabotage and tier-1 mutant selected by what was merged since --base,
+          the ones a pull request deferred among them. Never claims PR-ready.
 
 THE CONTRACTS (each has a red-path test in scripts/ci_test.sh; do not weaken any of them):
   C1  a run is PASS only when EVERY planned step is PASS or CACHED — a step the budget deferred,
@@ -49,12 +51,12 @@ REPO = os.path.abspath(os.environ.get("SAMEN_CI_REPO") or os.path.join(SELF_DIR,
 MANIFEST = os.path.abspath(os.environ.get("SAMEN_CI_MANIFEST") or os.path.join(REPO, "ci", "steps.conf"))
 HOME = os.path.abspath(os.environ.get("SAMEN_CI_HOME") or os.path.join(REPO, "_ci"))
 
-MODES = ("quick", "fast", "pr", "full")
+MODES = ("quick", "fast", "pr", "full", "merged")
 NOT_PR_READY = "NOT PR-READY — run: scripts/ci pr"
 DONE = ("PASS", "CACHED")
 
 USAGE = """\
-usage: scripts/ci quick|fast|pr|full [--budget S] [-j N] [--only STEP|GROUP[,…] | --only-steps STEP[,…]] [--also STEP|GROUP]
+usage: scripts/ci quick|fast|pr|full|merged [--budget S] [-j N] [--only STEP|GROUP[,…] | --only-steps STEP[,…]] [--also STEP|GROUP]
                                      [--no-cache] [--base REF] [--keep-going] [--markers] [--plan]
                                      [--slice i/n] [--require-base]
        scripts/ci resume [--budget S] [-j N] [--markers]
@@ -224,7 +226,9 @@ STEP_KEYS = {"cmd", "cwd", "modes", "inputs", "reads", "always", "serial", "lock
              "marker", "marker_if", "skip_marker", "echo_log", "exunit_dir", "superseded_by",
              "shard_list", "shard_kind", "shard_item", "shard_total", "shard_each_s", "shard_target_s",
              "shard_check", "shard_cost", "unsharded_cmd", "desc", "actions_job", "actions_skip", "actions_dirs", "actions_slices",
-             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind", "shard_slice_cost"}
+             "shard_rates", "shard_rate_item", "actions_slice_max_s", "shard_overhead_s", "shard_item_kind", "shard_slice_cost",
+             "defer_total", "defer_item",
+             "shards_on_actions_only", "actions_slice_target_s", "actions_slice_target_jobs"}
 
 
 class Step(object):
@@ -277,6 +281,13 @@ class Step(object):
         self.slice_max = float(d["actions_slice_max_s"]) if d.get("actions_slice_max_s", "").strip() else None
         if bool(self.shard_rates) != bool(self.shard_rate_item) or (self.slice_max and not self.shard_rates):
             raise UsageError("manifest: step %s: shard_rates and shard_rate_item go together, and actions_slice_max_s needs them" % sid)
+        # `actions_slice_target_s` (with `actions_slice_target_jobs`): the wall-clock a PR job should take. A selection that fits one job
+        # under actions_slice_max_s is still cut into slices of about this much work, into at most that many jobs; past
+        # them only actions_slice_max_s adds slices (runners are shared by every open pull request).
+        self.slice_target = float(d["actions_slice_target_s"]) if d.get("actions_slice_target_s", "").strip() else None
+        self.slice_target_jobs = int(d["actions_slice_target_jobs"]) if d.get("actions_slice_target_jobs", "").strip() else None
+        if bool(self.slice_target) != bool(self.slice_target_jobs) or (self.slice_target and not self.slice_max):
+            raise UsageError("manifest: step %s: actions_slice_target_s and actions_slice_target_jobs go together, with actions_slice_max_s" % sid)
         # (ranges) `shard_item_kind`: a regex over the lister's output with two groups (item, kind) - the kind whose rate in
         # `shard_rates` prices that item. A SLICED step then balances its slices by that cost, not by item count
         self.shard_item_kind = d.get("shard_item_kind", "").strip() or None
@@ -300,6 +311,11 @@ class Step(object):
             if self.shard_kind != "ranges":
                 raise UsageError("manifest: step %s: shard_cost needs shard_kind = ranges" % sid)
         self.unsharded_cmd = d.get("unsharded_cmd") or None
+        # what this step's lister left to the after-merge run: its own count and each item (ADR-053 section 9)
+        self.defer_total = d.get("defer_total", "").strip() or None
+        self.defer_item = d.get("defer_item", "").strip() or None
+        if bool(self.defer_total) != bool(self.defer_item) or (self.defer_total and not self.shard_list):
+            raise UsageError("manifest: step %s: defer_total and defer_item go together, on a sharded step" % sid)
         # GitHub Actions placement (ADR-053 §2.8): the job this step runs in (default: its group), or
         # an explicit exclusion with its reason. None = key absent (an EMPTY actions_skip is "").
         self.actions_job = d["actions_job"].strip() if "actions_job" in d else None
@@ -310,6 +326,11 @@ class Step(object):
         self.actions_slices = int(d["actions_slices"]) if d.get("actions_slices", "").strip() else None
         if self.actions_slices is not None and (not d.get("shard_list") or self.actions_slices < 2):
             raise UsageError("manifest: step %s: actions_slices needs a sharded step (shard_list) and N >= 2" % sid)
+        # a step that only GitHub Actions divides (a test suite over several jobs): without --slice it runs `unsharded_cmd` whole,
+        # budget or not, under its own id
+        self.actions_only = d.get("shards_on_actions_only", "").strip() == "1"
+        if self.actions_only and not (self.actions_slices and self.unsharded_cmd):
+            raise UsageError("manifest: step %s: shards_on_actions_only needs actions_slices and unsharded_cmd" % sid)
         if self.shard_list and self.shard_kind not in ("ranges", "modulo"):
             raise UsageError("manifest: step %s: shard_kind must be ranges|modulo" % sid)
         # the lister's OWN count is required: an item regex that stops matching (the lister's
@@ -571,6 +592,7 @@ class Context(object):
         self.toolchain = toolchain_fingerprint()
         self.env_fp = env_fingerprint()
         self._changed = None
+        self.deferred = {}  # step id -> {"count", "items"}: what the step's lister left to the after-merge run
 
     def changed(self):
         """Paths changed vs the merge-base: tracked diff (both sides of renames, deletions too) ∪
@@ -763,10 +785,22 @@ def slice_plan(step, n, env):
     return [int(x) for x in m.group(1).split()]
 
 
+def parse_deferred(step, text):
+    """-> {"count", "items"} of what the lister left to the after-merge run; ValueError unless its own count is there once and
+    the items it names add up to it. A check that is not run here is named, never inferred to be nothing."""
+    totals = re.findall(step.defer_total, text, re.M)
+    if len(totals) != 1 or not totals[0].isdigit():
+        raise ValueError("%s: defer_total /%s/ matched %d time(s)" % (step.id, step.defer_total, len(totals)))
+    rows = [(m.group(1), int(m.group(2)) if m.re.groups > 1 else 1) for m in re.finditer(step.defer_item, text, re.M)]
+    if sum(n for _i, n in rows) != int(totals[0]):
+        raise ValueError("%s: the lister left %s out, the items it names add up to %d" % (step.id, totals[0], sum(n for _i, n in rows)))
+    return {"count": int(totals[0]), "items": [i for i, _n in rows]}
+
+
 def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, done_keys=frozenset(), no_plan_write=False):
     """A long internal loop → budget-sized sub-steps. Unbudgeted (budget 0) a step with an
-    unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command."""
-    if budget == 0 and step.unsharded_cmd and not slice_:
+    unsharded_cmd runs it as ONE step, exactly the pre-ADR-053 command; so does a `shards_on_actions_only` step."""
+    if (budget == 0 or step.actions_only) and step.unsharded_cmd and not slice_:
         s = clone_step(step, step.id)
         s.parent = None
         s.cmd = step.unsharded_cmd
@@ -799,6 +833,11 @@ def expand_shards(step, ctx, mode, budget, apps, no_cache=False, slice_=None, do
         return listing_fail("shard listing unparseable: shard_total /%s/ matched %d time(s) %r — refusing to "
                             "guess the selection:\n%s" % (step.shard_total, len(totals), totals[:3], text[-2000:]))
     total = int(totals[0])
+    if step.defer_total:
+        try:
+            ctx.deferred[step.id] = parse_deferred(step, text)
+        except ValueError as e:
+            return listing_fail("%s — refusing to run a selection whose left-out part is unknown:\n%s" % (e, text[-2000:]))
     # per-item cost = max(manifest shard_each_s, the per-item rate this machine last OBSERVED): a
     # chunk sized on an optimistic estimate could outgrow a whole tool call, and a sub-step that can
     # never finish inside one is a sub-step `resume` can never complete
@@ -1530,7 +1569,7 @@ def final_line(mode, opts, plan, status, elapsed, first_fail):
         line, verdict = "CI(%s): PASS %d/%d in %s" % (tag, n, m, fmt_s(elapsed)), "PASS"
         if mode in ("pr", "full") and not opts.get("only"):
             line += " — PR-READY"
-    if mode in ("quick", "fast") or (opts.get("only") and verdict == "PASS"):
+    if mode in ("quick", "fast", "merged") or (opts.get("only") and verdict == "PASS"):
         line += " — " + NOT_PR_READY  # C4
     return line, verdict, n, m
 
@@ -1625,6 +1664,9 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
         out("SKIP %s (%s)" % (s.id, why))
         if run.markers and s.skip_marker and why.startswith("opt-in"):
             out(s.skip_marker)
+    for sid, d in sorted(ctx.deferred.items()):
+        if d["count"]:
+            out("DEFERRED %s: %d run after the merge — not run here, not passed: %s" % (sid, d["count"], ", ".join(d["items"])))
     if opts.get("plan"):
         prior = state.get("steps", {}) if resume else {}
         for s in plan:
@@ -1665,9 +1707,12 @@ def _cmd_run_locked(mode, opts, resume, t_start, old, holder):
             "cumulative_s": state["cumulative_s"], "invocations": state["invocations"],
             "interrupted": run.interrupted, "stop_reason": stop_reason,
             "steps": [dict(run.results.get(s.id) or {"id": s.id, "status": "NOT_RUN"}, est_s=s.est) for s in plan],
-            "not_run": unrun,
+            "not_run": unrun, "deferred": ctx.deferred,
             "skipped": [{"id": s.id, "reason": why} for s, why in skipped]}
     atomic_write_json(os.path.join(HOME, "last.json"), last)
+    left = sum(d["count"] for d in ctx.deferred.values())
+    if left:
+        out("CI(%s): DEFERRED %d break-the-code check(s) to the after-merge run on main (named above; not part of the verdict below)" % (mode, left))
     out(line)
     if run.interrupted:
         return 130
@@ -1902,6 +1947,11 @@ def selection_counts(man, mode, base):
             raise UsageError("actions plan --selection: cannot size %s: its lister exited %d and matched shard_total /%s/ "
                              "%d time(s):\n%s" % (s.id, rc, s.shard_total, len(totals), text[-1500:]))
         n = int(totals[0])
+        if s.defer_total:
+            try:
+                counts[s.id + "#deferred"] = parse_deferred(s, text)
+            except ValueError as e:
+                raise UsageError("actions plan --selection: %s:\n%s" % (e, text[-1500:]))
         est = n * s.shard_each
         if s.shard_rates:
             rates = load_rates(s.shard_rates)
@@ -1918,8 +1968,8 @@ def selection_counts(man, mode, base):
             env = ctx.env(mode, s)
             if s.actions_slices:
                 counts[s.id + "#slices"] = slice_plan(s, s.actions_slices, env)
-            elif s.slice_max and est > s.slice_max:
-                k = min(n, int(math.ceil(est / s.slice_max)))
+            elif s.slice_max and wanted_slices(s, n, est) >= 2:
+                k = wanted_slices(s, n, est)
                 while True:
                     plan = slice_plan(s, k, env)
                     if max(plan) <= s.slice_max or k >= n:
@@ -1927,6 +1977,15 @@ def selection_counts(man, mode, base):
                     k += 1
                 counts[s.id + "#slices"] = plan
     return counts
+
+
+def wanted_slices(step, n, est):
+    """How many Actions jobs a selection of `n` items and `est` seconds of work asks for: enough that none passes
+    actions_slice_max_s, and, up to actions_slice_target_jobs, enough that each takes about actions_slice_target_s."""
+    k = int(math.ceil(est / step.slice_max))
+    if step.slice_target:
+        k = max(k, min(step.slice_target_jobs, int(math.ceil(est / step.slice_target))))
+    return min(n, k)
 
 
 def job_entry(man, name, steps, slice_, cache=None, timeouts=(), selection=None, history_name=None):
@@ -1997,7 +2056,7 @@ def actions_plan(man, mode, selection=None):
         dyn = []  # a rated step whose selection outgrows one job: the selection's own slices (never a fixed N)
         for x in v:
             if selection and x.id in selection and x.slice_max and not x.actions_slices:
-                k = min(selection[x.id][0], int(math.ceil(selection[x.id][1] / x.slice_max)))
+                k = wanted_slices(x, *selection[x.id])
                 if k >= 2:
                     if len(v) > 1:
                         raise UsageError("actions plan: %s needs %d slices but shares job %s with other steps" % (x.id, k, n))
@@ -2018,7 +2077,10 @@ def actions_plan(man, mode, selection=None):
     names = [j["name"] for j in out_jobs]
     if len(set(names)) != len(names):
         raise UsageError("actions plan (%s): duplicate job name(s): %s" % (mode, ", ".join(sorted({x for x in names if names.count(x) > 1}))))
-    return {"mode": mode, "steps": [s.id for s in steps], "jobs": out_jobs, "excluded": excluded}
+    plan = {"mode": mode, "steps": [s.id for s in steps], "jobs": out_jobs, "excluded": excluded}
+    if selection is not None:  # what the listers left to the after-merge run: every job must report the same (actions_verify)
+        plan["deferred"] = {s.id: selection[s.id + "#deferred"] for s in steps if s.id + "#deferred" in selection}
+    return plan
 
 
 def cmd_actions(pos, opts):
@@ -2051,6 +2113,8 @@ def cmd_actions(pos, opts):
                 out("      timeout: %s" % j["timeout_basis"])
         for e in plan["excluded"]:
             out("  EXCLUDED %-22s %s" % (e["id"], e["reason"]))
+        for sid, d in sorted((plan.get("deferred") or {}).items()):
+            out("  DEFERRED %-22s %d run after the merge%s" % (sid, d["count"], ": " + ", ".join(d["items"]) if d["items"] else ""))
         return 0
     if sub == "verify":
         if not opts.get("results"):
@@ -2101,6 +2165,7 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
         errors.append("a result for job %r which the plan does not have" % n)
         for st in (found[n] or {}).get("steps") or []:  # still counted: a step run in two places ran twice
             ran_by.setdefault(SHARD_SUFFIX.sub("", st["id"]), []).append(n)
+    planned_deferred = plan.get("deferred")
     slices = {}  # parent -> [(i, n, job, processed, expected, selected_total)]
     lines.append("| job | verdict | steps | wall |")
     lines.append("|---|---|---|---|")
@@ -2115,6 +2180,15 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
             errors.append("job %s verdict is %s, not PASS" % (n, last.get("verdict")))
         if last.get("mode") != plan["mode"]:
             errors.append("job %s ran mode %s, expected %s" % (n, last.get("mode"), plan["mode"]))
+        # what a job left to the after-merge run is what the plan announced, step by step: a job that says nothing, or says
+        # something else, left out checks nobody was told about
+        if planned_deferred is not None:
+            for sid in spec[n]["steps"]:
+                got = (last.get("deferred") or {}).get(sid)
+                if got != planned_deferred.get(sid):
+                    errors.append("job %s: %s deferred %s, the plan said %s" % (
+                        n, sid, "nothing it reported" if got is None else got.get("count"),
+                        "none" if planned_deferred.get(sid) is None else planned_deferred[sid]["count"]))
         # every job must have tested THE commit under verification, as committed: a job that checked out another
         # ref (a re-pointed `ref:`, a moved PR head) or ran over a tree with extra/changed files at start
         # (`tree` is the driver's content snapshot, untracked-not-ignored files included) vouches for other code
@@ -2199,6 +2273,12 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
         out("**Sharded accounting (sum over slices must equal the selected total):**")
         for l in slice_lines:
             out(l)
+    if any(d["count"] for d in (planned_deferred or {}).values()):
+        out("")
+        out("**Deferred to the after-merge run on main (selected by this change, not run, not passed):**")
+        for sid, d in sorted(planned_deferred.items()):
+            if d["count"]:
+                out("- `%s`: %d (%s)" % (sid, d["count"], ", ".join(d["items"])))
     if plan["excluded"]:
         out("")
         out("**Excluded from Actions (declared in `ci/steps.conf`, never silent):**")
@@ -2249,6 +2329,10 @@ def actions_summary(last_path):
             out(l)
         out("log: %s" % st.get("log"))
         out("```")
+    for sid, d in sorted((last.get("deferred") or {}).items()):
+        if d.get("count"):
+            out("")
+            out("deferred to the after-merge run (not run, not passed): %s, %d: %s" % (sid, d["count"], ", ".join(d.get("items") or [])))
     if last.get("not_run"):
         out("")
         out("not run: " + ", ".join(last["not_run"]))

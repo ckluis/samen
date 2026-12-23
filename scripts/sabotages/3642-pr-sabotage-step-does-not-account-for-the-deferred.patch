@@ -1,0 +1,19 @@
+# SABOTAGE: the pull-request step says nothing about what it left out
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/ci/steps.conf b/ci/steps.conf
+index f0b4d987..5ad9bd74 100644
+--- a/ci/steps.conf
++++ b/ci/steps.conf
+@@ -893,8 +893,6 @@ modes = quick pr
+ serial = 1
+ inputs = ** @base
+ shard_list = bash scripts/sabotage.sh --changed "$CI_MERGE_BASE" --tier before-merge --list
+-defer_total = ^SABOTAGE DEFERRED: ([0-9]+) patches
+-defer_item = ^  deferred to after the merge: (\S+\.patch) \(
+ shard_kind = ranges
+ shard_item = ^  ([0-9]+-\S+\.patch)\s
+ shard_total = ^SABOTAGE SELECTION: ([0-9]+) of [0-9]+ patches selected

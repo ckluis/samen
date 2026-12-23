@@ -1,0 +1,19 @@
+# SABOTAGE: An exception stays in the config after it excuses nothing.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an empty reason, a module that is no resource, and a resource without a problem each fail
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..dae7462d 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -88,7 +88,7 @@ defmodule Samen.ResourceGovernance do
+     {valid, bad} =
+       exceptions
+       |> Enum.sort()
+-      |> Enum.split_with(fn {r, why} -> reason?(why) and Map.get(found, r, []) != [] end)
++      |> Enum.split_with(fn {_r, why} -> reason?(why) end)
+ 
+     %{
+       checked: length(resources),

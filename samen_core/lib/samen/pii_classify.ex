@@ -36,6 +36,11 @@ defmodule Samen.PiiClassify do
   baseline. If no baseline file is found, ALL plain-typed columns on the resource
   are considered new (pre-existing reviewed columns do not re-flag).
 
+  **The baseline does not cover an identifier-shaped name.** `schema.dict.json` is regenerated whenever the schema
+  changes, so a clear-text `:email` would be in it one command later. A text or date column (or a list of them) whose
+  name is one (`identifier_name?/1`) flags until it is vaulted or cleared, whatever the baseline says. The one exception
+  is a registered blind index (`Samen.DerivedLinkable`), which holds a keyed hash.
+
   The verifier (`Mix.Tasks.Samen.Verify.PiiClassify`) loads the baseline; this
   module is pure: it receives the baseline set as a parameter.
 
@@ -165,9 +170,10 @@ defmodule Samen.PiiClassify do
     resource
     |> plain_string_or_date_attributes()
     |> Enum.reject(fn attr ->
-      # Already in baseline → pre-existing reviewed column, skip.
+      # Already in baseline → pre-existing reviewed column, skip — unless its name is an identifier's: regenerating the
+      # baseline is not a review.
       col = to_string(attr.source || attr.name)
-      MapSet.member?(baseline, {table, col})
+      MapSet.member?(baseline, {table, col}) and not identifier_name?(attr.name)
     end)
     |> Enum.reject(fn attr ->
       # Vault-routed (declared in pii do block) → cleared.
@@ -190,7 +196,7 @@ defmodule Samen.PiiClassify do
         column_name: col,
         logical_name: attr.name,
         type: attr.type,
-        reasons: flag_reasons(attr)
+        reasons: flag_reasons(attr, MapSet.member?(baseline, {table, col}))
       }
     end)
   end
@@ -214,6 +220,23 @@ defmodule Samen.PiiClassify do
   def pii_name?(name) do
     str = name |> to_string() |> String.downcase()
     Enum.any?(@pii_name_tokens, fn token -> String.contains?(str, token) end)
+  end
+
+  # In these a short token is met by chance ("ein" in "reinstated", "itin" in "waiting"), so it must be a whole word.
+  @short_tokens Enum.filter(@pii_name_tokens, &(String.length(&1) <= 4))
+  @long_tokens @pii_name_tokens -- @short_tokens
+
+  @doc """
+  Is this the name of an identifier, strictly enough to overrule the baseline? Like `pii_name?/1`, but a token of up to four
+  letters (`ssn`, `dob`, `ein`) must be a whole word of the name, and a registered blind index is not one.
+  """
+  @spec identifier_name?(atom() | String.t()) :: boolean()
+  def identifier_name?(name) do
+    str = name |> to_string() |> String.downcase()
+    words = String.split(str, "_")
+
+    not Samen.DerivedLinkable.registered?(str) and
+      (Enum.any?(@long_tokens, &String.contains?(str, &1)) or Enum.any?(@short_tokens, &(&1 in words)))
   end
 
   @doc """
@@ -264,15 +287,21 @@ defmodule Samen.PiiClassify do
     resource
     |> Ash.Resource.Info.attributes()
     |> Enum.filter(fn attr ->
-      type = resolve_type(attr.type)
-      type in [Ash.Type.String, Ash.Type.CiString, Ash.Type.Date] or
-        attr.type in [:string, :ci_string, :date]
+      # A list of texts or dates is scanned for its name only (`emails: {:array, :string}`).
+      case attr.type do
+        {:array, inner} -> text_or_date?(inner) and identifier_name?(attr.name)
+        type -> text_or_date?(type)
+      end
     end)
     # Exclude the injected id/org_id/timestamps (they are non-PII by nature and
     # already in the baseline if the resource existed before). We do not
     # explicitly exclude them — the baseline check handles pre-existing columns;
     # name-pattern check does not match "id", "org_id", "inserted_at", or
     # "updated_at", so they never flag. Keeping the filter simple is safer.
+  end
+
+  defp text_or_date?(type) do
+    resolve_type(type) in [Ash.Type.String, Ash.Type.CiString, Ash.Type.Date] or type in [:string, :ci_string, :date]
   end
 
   # Compute the set of logical attribute names that are vault-routed.
@@ -298,7 +327,7 @@ defmodule Samen.PiiClassify do
   # the base reason ALWAYS applies (the column is freeform + uncleared); the
   # heuristic axes are appended as advisory enrichment when they hit, so the error
   # message distinguishes "likely genuine PII by name/value" from "merely freeform".
-  defp flag_reasons(attr) do
+  defp flag_reasons(attr, in_baseline?) do
     default_deny_reason =
       "freeform content column :#{attr.name} (type #{inspect(attr.type)}) is " <>
         "default-denied: excluded from the CDC/aggregate projection unless " <>
@@ -311,9 +340,19 @@ defmodule Samen.PiiClassify do
         []
       end
 
+    baseline_reasons =
+      if in_baseline? do
+        [
+          "it is in schema.dict.json, which does not clear a column with an identifier's name: route it through the vault " <>
+            "(pii_attribute, a pii_<abbrev>_ column) or have two people clear it with Samen.NonPii.register/1"
+        ]
+      else
+        []
+      end
+
     value_reasons = value_shape_reasons(attr)
 
-    [default_deny_reason] ++ name_reasons ++ value_reasons
+    [default_deny_reason] ++ name_reasons ++ baseline_reasons ++ value_reasons
   end
 
   # Inspect default values / constraints for PII-shaped sample values.

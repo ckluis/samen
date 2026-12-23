@@ -108,6 +108,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
   defp touch_last_used(key_row) do
     key_row
     |> Ash.Changeset.for_update(:mark_used, %{last_used_at: DateTime.utc_now() |> DateTime.truncate(:second)})
+    # authz-scope: stamps the key row this request was just authenticated with; no actor exists yet
     |> Ash.update(authorize?: false)
     |> case do
       {:ok, _} -> :ok

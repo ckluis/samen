@@ -1,0 +1,19 @@
+# SABOTAGE: an Actions job may leave checks out without reporting it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERDEFER a deferred check is recorded as deferred
+diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
+index dad7a402..791e46f1 100755
+--- a/scripts/ci_driver.py
++++ b/scripts/ci_driver.py
+@@ -2173,7 +2173,7 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
+         if planned_deferred is not None:
+             for sid in spec[n]["steps"]:
+                 got = (last.get("deferred") or {}).get(sid)
+-                if got != planned_deferred.get(sid):
++                if got and got != planned_deferred.get(sid):
+                     errors.append("job %s: %s deferred %s, the plan said %s" % (
+                         n, sid, "nothing it reported" if got is None else got.get("count"),
+                         "none" if planned_deferred.get(sid) is None else planned_deferred[sid]["count"]))

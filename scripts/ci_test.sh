@@ -105,6 +105,13 @@
 #          overhead + n x each and the rate it learns is (duration - overhead) / n, so a small selection is not ratcheted
 #          into single-item chunks that each pay the overhead again.
 #
+#   FLAGPARTS  the parts of the flagship probe divide its phases (each guarded once, in one part, no code outside a phase) and each part
+#          has exactly one step in pr and in full; doctored copies show every refusal.
+#   SUITESPLIT  the shares of a divided test suite (scripts/suite_shard.sh) hold every test file once; a failing, empty or short share
+#          never passes; a `shards_on_actions_only` step runs whole without --slice and as one job per share on Actions.
+#   SLICETGT  a selection is cut into jobs of about actions_slice_target_s, at most actions_slice_target_jobs; an ordinary pull request
+#          uses at most 18 jobs.
+#
 #   GENDEPSKEY / GENDEPSSTORE / GENDEPSCORRUPT / GENDEPSCORRUPT2 / GENDEPSRACE  (P6) the rest of the cache's contract: the key's
 #          sensitivity to compile-time config; what is stored and seeded; a corrupt entry is deleted and never used; live and dead
 #          locks, a lock edited between seed and store, the wiring.
@@ -146,6 +153,12 @@
 #   KILLWAITLOUD    the KILLWAIT bound hit loudly: a group that outlives SIGKILL, and a leader that does (KILLWAIT: step and rerun).
 #   GROUPKILL  an interrupted driver stops the WHOLE process group (a member that handles SIGTERM outlives its leader): a step
 #          and a flaky rerun, each with a SIGTERM-ignoring member, are gone when the driver exits 130, within its one 20 s deadline.
+#   TIERREGION which part of a file a change reaches (ADR-053 section 9): a function, a block, or all of it when that cannot be decided.
+#   TIERSEL    before the merge: the patches and mutants the change meets, and its own patches; the rest is named; --merged-since runs all.
+#   TIERTEST   a change that alters the test a sabotage names runs that sabotage before the merge; an added test selects nothing.
+#   TIERDEFER  the driver records what a lister deferred, never as passed; an Actions job that hides it fails the coverage check.
+#   MAINGATE   a red, overdue, disabled or unreadable after-merge or nightly run on main stops merges; the label is a visible exception.
+#   MERGEDRANGE the after-merge run starts at the newest commit a green run covered; "nothing to do" only for a covered head.
 #
 # Usage: scripts/ci_test.sh [CASE…]      (default: every case)
 # Exit:  0 all assertions pass · 1 otherwise. Residue: none (temp dirs, trap on EXIT/INT/TERM).
@@ -1015,19 +1028,23 @@ apps = {sec.split(" ", 1)[1]: cp[sec]["path"].strip().rstrip("/") for sec in cp.
 WAE = re.compile(r"^(MIX_ENV=test\s+)?mix compile (--force )?--warnings-as-errors(\s|$)")
 bad = []
 for app, path in sorted(apps.items()):
-    lines = []
+    compiled = False
     for sec in cp.sections():
         if not sec.startswith("step "):
             continue
         st = cp[sec]
         if st.get("cwd", ".").strip().rstrip("/") != path or "pr" not in st.get("modes", "").split():
             continue
-        cmd = st.get("cmd", "")
-        lines += [seg.strip() for ln in cmd.splitlines() for seg in ln.split("&&")]
-        if re.search(r"(^|[;&|\s])bash ci\.sh\b", cmd):
-            with open(os.path.join(root, path, "ci.sh")) as f:
-                lines += [l.strip() for l in f if not l.lstrip().startswith("#")]
-    if not apps or not any(WAE.match(l) for l in lines):
+        # a step with an unsharded_cmd runs one of two commands (its shares on Actions, the whole suite elsewhere): both must compile
+        ok = []
+        for cmd in [st.get("cmd", "")] + ([st["unsharded_cmd"]] if "unsharded_cmd" in st else []):
+            lines = [seg.strip() for ln in cmd.splitlines() for seg in ln.split("&&")]
+            if re.search(r"(^|[;&|\s])bash ci\.sh\b", cmd):
+                with open(os.path.join(root, path, "ci.sh")) as f:
+                    lines += [l.strip() for l in f if not l.lstrip().startswith("#")]
+            ok.append(any(WAE.match(l) for l in lines))
+        compiled = compiled or all(ok)
+    if not compiled:
         bad.append(app)
 if not apps:
     print("WAE: the manifest declares no [app] — nothing checked"); sys.exit(1)
@@ -1047,6 +1064,10 @@ case_WAE() {
   wae_lint "$T/wae.conf" "$ROOT" > "$T/wae2" 2>&1
   eq "$?" 1 "WAE: a project whose step only runs mix test --warnings-as-errors fails the lint (control)"
   has "$T/wae2" 'lib/ of .*samen_core' "WAE: ... naming the project"
+  sed 's/^unsharded_cmd = mix deps.get --quiet \&\& MIX_ENV=test mix compile --force --warnings-as-errors \&\& /unsharded_cmd = mix deps.get --quiet \&\& /' "$ROOT/ci/steps.conf" > "$T/wae4.conf"
+  diff -q "$ROOT/ci/steps.conf" "$T/wae4.conf" >/dev/null && bad "WAE: the second control edit changed nothing" || ok
+  wae_lint "$T/wae4.conf" "$ROOT" > "$T/wae4" 2>&1
+  eq "$?" 1 "WAE: ... and so does one that compiles with the flag in its shares only (control)"
   # an echo of the command (the verticals' ci.sh print it) is not the command
   printf '[app x]\npath = x/\n[step x]\ncmd = echo "mix compile --warnings-as-errors" && mix test --warnings-as-errors\ncwd = x\nmodes = pr\n' > "$T/wae3.conf"
   wae_lint "$T/wae3.conf" "$ROOT" > "$T/wae3" 2>&1
@@ -1921,6 +1942,15 @@ STUB
   has "$T/gp.log" 'gen_post_probe.exs scratch alive' "GENPROBE: ... and the fast probe's own"
   eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: no scratch residue once both finished"
   eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: ... and the committed registry is untouched by the pair"
+  # 3b. two PARTS of the flagship probe at once (GEN_FLAGSHIP_PART): one file, but each part sweeps only its own dirs
+  : > "$T/gp.log"
+  ( gp priv/gen_app_flagship_probe.exs GEN_FLAGSHIP_PART=app GP_MODE=scratch GP_STEM=_gen_flagship_app_scratch GP_SLEEP=3 > "$T/gp3c" 2>&1; echo $? > "$T/gp3c.rc" ) &
+  sleep 0.5
+  ( gp priv/gen_app_flagship_probe.exs GEN_FLAGSHIP_PART=prod GP_MODE=scratch GP_STEM=_gen_flagship_prod_scratch GP_SLEEP=0.2 > "$T/gp3d" 2>&1; echo $? > "$T/gp3d.rc" ) &
+  wait
+  eq "$(cat "$T/gp3c.rc"),$(cat "$T/gp3d.rc")" "0,0" "GENPROBE: two concurrent parts of the flagship probe both pass"
+  eq "$(grep -c 'gen_app_flagship_probe.exs scratch alive' "$T/gp.log")" 2 "GENPROBE: ... and neither part's sweep deleted the other's scratch dir"
+  eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and both swept their own"
   # 4. the legacy shared mode (the T107 interrupt harness) is the red twin: its sweep DOES delete a concurrent probe's dir
   : > "$T/gp.log"
   ( gp priv/gen_app_flagship_probe.exs GEN_PROBE_SHARED_REGISTRY=1 GP_MODE=scratch GP_STEM=_gen_flagship_scratch GP_SLEEP=3 > "$T/gp4a" 2>&1 ) &
@@ -1942,13 +1972,13 @@ STUB
   pb_probes="$(grep -lE 'ProbeAbbrev\.app_identity\(' "$pf"/gen_*_probe.exs)"
   for f in $pb_probes; do
     pb_n=$((pb_n + 1))
-    awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"\),$' || pb_bare="$pb_bare $(basename "$f")"
+    awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"( <> part_tag)?\),$' || pb_bare="$pb_bare $(basename "$f")"
   done
   eq "$pb_n" 4 "GENPROBE: positive control — the four probes that derive an app identity were found"
   eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
-  for id in gen_flagship_probe gen_post_probe gen_deploy_probe; do
+  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe; do
     eq "$(awk -v s="[step $id]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *=/' "$m")" "" "GENPROBE: $id is not serial"
   done
   eq "$(awk -v s="[step gen_agent_probe]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *= *1/' "$m")" "serial = 1" "GENPROBE: gen_agent_probe stays serial (it mutates samen_core/lib and test)"
@@ -2093,7 +2123,7 @@ STUB
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_probe gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys
@@ -2456,7 +2486,7 @@ for name, obs, tmo, runs in rows:
     if not any(fnmatch.fnmatchcase(n, name) for n in names): print("STALE %s matches no job" % name); bad += 1
 print("rows=%d bad=%d" % (len(rows), bad))
 PY
-  has "$T/to.rows" '^rows=2[0-9] bad=0$' "TIMEOUT: every row of ci/actions_timeouts.tsv is max(15, 5*ceil(2*observed/5)) and names a real job"
+  has "$T/to.rows" '^rows=(9|[12][0-9]) bad=0$' "TIMEOUT: every row of ci/actions_timeouts.tsv is max(15, 5*ceil(2*observed/5)) and names a real job"
   # FIT: a sliced nightly step is sized from MEASURED cost, not from a number nobody re-derived (the nightly was red from
   # 2026-11-25: 90-patch corpus slices took up to 34.9 min under a 35 min limit, 78-mutant watch-list slices 29.8 min under 30,
   # and the corpus/watch-list then grew past both). The measurement is the slowest successful nightly slice of the old layout
@@ -2991,7 +3021,7 @@ case_GENDEPSRACE() {
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "seed"\)' "GENDEPS: the generator seeds after deps.get"
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "store"\)' "GENDEPS: ... and stores only after the compile"
   local n; n="$(grep -c 'scripts/gen_deps_cache.py' "$ROOT/ci/steps.conf")"
-  eq "$n" 4 "GENDEPS: the four gen_* probe steps declare the helper as an input"
+  eq "$n" 7 "GENDEPS: the seven gen_* probe steps (four of them parts of the flagship probe) declare the helper as an input"
 }
 
 # ESCAPE: the self-test can never write to the repository it is testing. Every scenario runs a COPY of the harness
@@ -3715,7 +3745,515 @@ SH
   has "$T/wlc.o3" 'empty slice 3/3' "WLCOST: ... and says so"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST)
+# ── the break-the-code tiers (ADR-053 section 9) ──────────────────────────────────────────────────────────────────────────────
+# tierfix <name>: a throwaway repo with the REAL sabotage.sh, mutate.sh, break_tiers.py and break_regions.py over a small corpus.
+tierfix() {
+  R="$T/$1"; TC="$R/samen_core"; TL=samen_core/lib/samen
+  mkdir -p "$R/scripts/sabotages" "$R/scripts/mutation" "$R/ci" "$TC/lib/samen" "$TC/test" || { echo "ci_test: $1: cannot build the fixture" >&2; exit 1; }
+  cp "$ROOT"/scripts/{sabotage.sh,sabotage_lint.sh,mutate.sh,mutation_lint.sh,break_tiers.py,break_regions.py} "$R/scripts/"
+  cp "$ROOT/scripts/mutation/mutate.exs" "$R/scripts/mutation/"
+  cat > "$TC/lib/samen/a.ex" <<'EX'
+defmodule A do
+  @moduledoc "What it is."
+  use B
+  alias C.D
+  @limit 5
+
+  @doc "First."
+  def one(0), do: true
+
+  def one(x) do
+    # a remark
+    y = x
+    z = y
+    x = z
+    x == helper(1)
+  end
+
+  def two(x) do
+    x == @limit and D.ok?(x)
+  end
+
+  defp helper(x), do: x
+
+  defmacro three(x) do
+    quote do
+      unquote(x) == 3
+    end
+  end
+
+  actions do
+    create :a do
+      accept([:x])
+    end
+
+    create :b do
+      accept([:y])
+    end
+  end
+end
+EX
+  sed 's/defmodule A/defmodule Z/' "$TC/lib/samen/a.ex" > "$TC/lib/samen/z.ex"
+  printf 'LIMIT = 1\n\n\ndef first():\n    return 1\n\n\ndef second():\n    return 2\n%s\n\nlast = 3\n' "$(printf '\n# filler%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14)" > "$R/scripts/tool.py"
+  printf '#!/usr/bin/env bash\nfirst() {\n  echo 1\n}\n#\n#\n#\n#\nsecond() {\n  echo 2\n}\n' > "$R/scripts/tool.sh"
+  cat > "$TC/test/a_test.exs" <<'EX'
+defmodule ATest do
+  use ExUnit.Case
+
+  @value 1
+
+  setup do
+    {:ok, n: 1}
+  end
+
+  defp made(x), do: x
+  defp twice(x), do: made(x) + made(x)
+
+  describe "group" do
+    test "sees one" do
+      assert A.one(1)
+    end
+
+    test "sees two" do
+      assert A.two(twice(@value))
+    end
+  end
+
+  test "sees three" do
+    assert A.three(3)
+  end
+end
+EX
+  tpatch 1-one $TL/a.ex 'x == helper(1)' 'x != helper(1)' 'sees one'
+  tpatch 2-two $TL/a.ex 'x == @limit and' 'x == @limit or' 'sees two'
+  tpatch 3-three $TL/a.ex 'unquote(x) == 3' 'unquote(x) != 3' 'sees three'
+  tpatch 4-block-a $TL/a.ex 'accept([:x])' 'accept([])' 'sees three'
+  tpatch 5-block-b $TL/a.ex 'accept([:y])' 'accept([])' 'sees three'
+  tpatch 6-other-file $TL/z.ex 'x == helper(1)' 'x != helper(1)' 'sees three'
+  tpatch 7-py-first scripts/tool.py 'return 1' 'return 0' 'sees three'
+  tpatch 8-py-second scripts/tool.py 'return 2' 'return 0' 'sees three'
+  tpatch 9-sh-first scripts/tool.sh 'echo 1' 'echo 0' 'sees three'
+  tpatch 10-sh-second scripts/tool.sh 'echo 2' 'echo 0' 'sees three'
+  printf '%s/a.ex\tsamen_core\ttest/a_test.exs\n%s/z.ex\tsamen_core\ttest/a_test.exs\n' $TL $TL > "$R/scripts/mutation/targets.tsv"
+  printf '# none\n' > "$R/scripts/mutation/ledger.tsv"
+  printf '[step m]\ncmd = bash scripts/mutate.sh\nactions_dirs = samen_core\n' > "$R/ci/steps.conf"
+  ( set -e; fixture_cd "$R"; git init -q -b main . && git config user.email t@t && git config user.name t; printf '_ci/\n' > .gitignore
+    git add -A && git commit -qm base && git tag base ) || { echo "ci_test: $1: building the fixture repo failed" >&2; exit 1; }
+}
+tpatch() { # tpatch <n-slug> <file> <old> <new> <must fail> — a real diff of <file>, with a sabotage header
+  python3 -I -c 'import difflib, sys
+out, root, path, a, b, must = sys.argv[1:]; s = open(root + "/" + path).read(); assert a in s, "fixture text not found: " + a
+d = difflib.unified_diff(s.splitlines(True), s.replace(a, b, 1).splitlines(True), "a/" + path, "b/" + path)
+open(out, "w").write("# SABOTAGE: fixture\n# APP: samen_core\n# TEST_FILES: test/a_test.exs\n# MUST_FAIL: %s\ndiff --git a/%s b/%s\n%s" % (must, path, path, "".join(d)))' \
+    "$R/scripts/sabotages/$1.patch" "$R" "$2" "$3" "$4" "$5" || { echo "ci_test: fixture patch $1 failed" >&2; exit 1; }
+}
+tedit() { # tedit <repo file> <old> <new> — replace text that must be there
+  python3 -I -c 'import sys
+p, a, b = sys.argv[1:]; s = open(p).read(); assert a in s, "fixture text not found: " + a
+open(p, "w").write(s.replace(a, b, 1))' "$R/$1" "$2" "$3" || bad "fixture edit of $1 failed"
+}
+tcommit() { ( set -e; fixture_cd "$R"; git add -A && git commit -qm "$1" && git tag -f "$1" >/dev/null ) || bad "fixture commit $1 failed"; }
+treset() { ( set -e; fixture_cd "$R"; git reset -q --hard base && git clean -fdq ) || bad "fixture reset failed"; }
+tsel() { python3 -I "$R/scripts/break_tiers.py" sabotages "$@" 2>&1 | cut -f1,2 | sed 's/-.*//' | sort -t"$(printf '\t')" -k2,2n | awk '{ a[$1] = a[$1] " " $2 } END { print "before" a["before"] " after" a["after"] }'; }
+# tcase <file> <old> <new> <want> <what>: one edit of the base, the numbers of the patches before and after the merge
+tcase() { treset; tedit "$1" "$2" "$3"; eq "$(tsel --changed base)" "$4" "$TCASE: $5"; }
+
+# TIERREGION: which part of a file a change reaches: a function, a DSL block, or, when that cannot be decided, all of it.
+case_TIERREGION() {
+  tierfix tierregion; local A=$TL/a.ex TCASE=TIERREGION ALLA='before 1 2 3 4 5 after'
+  tcase $A 'x == helper(1)' 'x === helper(1)' 'before 1 after 2 3 4 5' "a line of a function: the sabotages of that function (this one no longer applies as written, so its place is unknown)"
+  tcase $A 'def one(0), do: true' 'def one(0), do: false' 'before 1 after 2 3 4 5' "another clause of the same function reaches it"
+  tcase $A 'D.ok?(x)' 'D.ok?(x + 1)' 'before 2 after 1 3 4 5' "another function"
+  tcase $A 'accept([:y])' 'accept([:y, :z])' 'before 5 after 1 2 3 4' "the innermost DSL block"
+  tcase $A '    create :b do' '    defaults([:read])
+
+    create :b do' 'before 4 5 after 1 2 3' "a line directly in a block reaches the whole block"
+  tcase $A '  defp helper(x), do: x' '  defp helper(x), do: x
+
+  def added(x), do: x' 'before after 1 2 3 4 5' "a function that is only added reaches none of the others"
+  tcase $A '# a remark' '# another remark' 'before after 1 2 3 4 5' "a comment reaches its own line"
+  tcase $A '"What it is."' '"What it is now."' 'before after 1 2 3 4 5' "the module documentation too"
+  tcase $A '@limit 5' '@limit 6' "$ALLA" "a changed module attribute reaches the whole file"
+  tcase $A 'use B' 'use B, x: 1' "$ALLA" "a use line too"
+  tcase $A 'alias C.D' 'alias C.E, as: D' "$ALLA" "an alias that changes what a name means too"
+  tcase $A 'alias C.D' 'alias C.D
+  import E' "$ALLA" "an added import too"
+  tcase $A 'unquote(x) == 3' 'unquote(x) === 3' "$ALLA" "a macro too"
+  tcase $A '  actions do' '  resource_wide(true)
+
+  actions do' "$ALLA" "a statement directly in the module too"
+  tcase $A 'defmodule A do' 'defmodule AA do' "$ALLA" "the module's own line too"
+  tcase $A '  defp helper(x), do: x
+' '  defp helpers(x), do: x
+' "$ALLA" "a function that is gone while the file still names it too"
+  tcase $A '  def two(x) do' ' def two(x) do' "$ALLA" "a layout that cannot be followed too"
+  tcase $A 'alias C.D' 'alias C.D
+  alias C.Fresh' 'before after 1 2 3 4 5' "an added alias whose name the old code does not use reaches its own line"
+  tcase $A '@limit 5' '@limit 5
+  @fresh 6' 'before after 1 2 3 4 5' "an added attribute with a new name too"
+  tcase $A '@limit 5' '@limit 5
+  @before_compile E' "$ALLA" "but not an attribute that means something to the compiler"
+  treset; ( cd "$R" && git mv $A $TL/moved.ex ); eq "$(tsel --changed base)" "$ALLA" "TIERREGION: a renamed or deleted file: all of it"
+  tcase scripts/tool.py 'return 1' 'return 1 + 0' 'before 7 after 8' "Python: the function"
+  tcase scripts/tool.py 'last = 3' 'last = 4' 'before after 7 8' "Python: a line outside the functions reaches the lines near it"
+  tcase scripts/tool.py 'LIMIT = 1' 'LIMIT = 2' 'before 7 8 after' "Python: ... which can hold a function"
+  tcase scripts/tool.sh 'echo 2' 'echo 2 2' 'before 10 after 9' "shell: the function"
+  # a sabotage whose text is no longer found has no known place: it runs
+  treset; tedit $A 'accept([:x])' 'accept([:x, :q])'; tedit scripts/sabotages/1-one.patch 'x == helper(1)' 'x == nowhere(1)'; tcommit moved; echo '# x' >> "$R/$A"; tedit $A 'accept([:y])' 'accept([:y, :z])'
+  eq "$(tsel --changed moved)" 'before 1 4 5 after 2 3' "TIERREGION: a sabotage whose place cannot be found counts as met"
+}
+
+# TIERSEL: before + after is the whole selection; a change's own patches run before; mutants go by their line; --merged-since runs all.
+case_TIERSEL() {
+  tierfix tiersel; local A=$TL/a.ex
+  tedit $A 'D.ok?(x)' 'D.ok?(x + 1)'
+  ( cd "$R" && bash scripts/sabotage.sh --changed base --list ) > "$T/ts.all" 2>&1
+  has "$T/ts.all" '^SABOTAGE SELECTION: 5 of 10 patches' "TIERSEL: --changed alone keeps selecting every patch of the file"
+  ( cd "$R" && bash scripts/sabotage.sh --changed base --tier before-merge --list ) > "$T/ts.o" 2>&1; eq "$?" 0 "TIERSEL: the tiered listing exits 0"
+  has "$T/ts.o" '^SABOTAGE SELECTION: 1 of 10 patches' "TIERSEL: --tier before-merge lists the one that meets the change"
+  has "$T/ts.o" '^SABOTAGE DEFERRED: 4 patches of this change run after the merge \(not run here, not passed\)$' "TIERSEL: ... and counts what it left out"
+  eq "$(grep -cE '^  deferred to after the merge: (1-one|3-three|4-block-a|5-block-b)\.patch \(' "$T/ts.o")" 4 "TIERSEL: ... each one by name"
+  ( cd "$R" && bash scripts/mutate.sh --changed base --list ) > "$T/ts.m0" 2>&1; ( cd "$R" && bash scripts/mutate.sh --changed base --tier before-merge --list ) > "$T/ts.m" 2>&1; eq "$?" 0 "TIERSEL: the tiered mutant listing exits 0"
+  local all kept left; all="$(sed -n 's/^MUTATION SELECTION: \([0-9]*\) of.*/\1/p' "$T/ts.m0")"; kept="$(sed -n 's/^MUTATION SELECTION: \([0-9]*\) of.*/\1/p' "$T/ts.m")"; left="$(sed -n 's/^MUTATION DEFERRED: \([0-9]*\) .*/\1/p' "$T/ts.m")"
+  eq "$kept" 2 "TIERSEL: the two mutants of the edited function (its == and its and) run before the merge"
+  eq "$((kept + left))" "$all" "TIERSEL: ... and with the deferred ones they are all mutants of the file"
+  has "$T/ts.m" "^  deferred to after the merge: $A \($left mutants\)\$" "TIERSEL: ... which are named with their count"
+  ( cd "$R" && mv scripts/break_regions.py x.py && bash scripts/sabotage.sh --changed base --tier before-merge --list; echo "rc=$?"; mv x.py scripts/break_regions.py ) > "$T/ts.bad" 2>&1
+  has "$T/ts.bad" 'the tiers could not be read' "TIERSEL: tiers that cannot be read stop the run"; hasnt "$T/ts.bad" '^rc=0$' "TIERSEL: ... with a non-zero exit, never an empty selection"
+  treset; echo '# note' >> "$R/scripts/sabotages/2-two.patch"; cp "$R/scripts/sabotages/5-block-b.patch" "$R/scripts/sabotages/11-new.patch"
+  eq "$(tsel --changed base)" "before 2 11 after" "TIERSEL: an edited and an added (untracked) sabotage run before the merge"
+  treset; printf 'defmodule N do\n  def f(x), do: x == 1\nend\n' > "$R/$TL/new.ex"
+  eq "$(printf '%s\n' $TL/new.ex $TL/z.ex | python3 -I "$R/scripts/break_tiers.py" targets --changed base | tr '\t' ' ')" "$TL/new.ex all" "TIERSEL: every mutant of a file the change adds runs before the merge, an untouched target is not selected"
+  # after the merge: everything, also for a path one merge changed and the next changed back
+  treset; tedit $A 'D.ok?(x)' 'D.ok?(x + 1)'; tcommit one; tedit $A 'D.ok?(x + 1)' 'D.ok?(x)'; tedit $TL/z.ex 'D.ok?(x)' 'D.ok?(x + 1)'; tcommit two
+  eq "$(tsel --changed base)" "before after 6" "TIERSEL: (the net change no longer shows the first merge)"
+  ( cd "$R" && bash scripts/sabotage.sh --merged-since base --list ) > "$T/ts.ms" 2>&1
+  has "$T/ts.ms" '^SABOTAGE SELECTION: 6 of 10 patches' "TIERSEL: --merged-since replays every patch of every path a merge touched"
+  hasnt "$T/ts.ms" 'DEFERRED|deferred to' "TIERSEL: ... and defers nothing"
+  ( cd "$R" && bash scripts/mutate.sh --merged-since base --list ) > "$T/ts.mm" 2>&1
+  has "$T/ts.mm" "^MUTATION SELECTION: $((2 * all)) of" "TIERSEL: ... and every mutant of both targets"
+  ( cd "$R" && bash scripts/sabotage.sh --tier before-merge --list ) > "$T/ts.e1" 2>&1; has "$T/ts.e1" 'tier needs --changed' "TIERSEL: --tier without a change is refused"
+  ( cd "$R" && bash scripts/sabotage.sh --merged-since base --tier before-merge --changed base --list ) > "$T/ts.e2" 2>&1; has "$T/ts.e2" 'merged-since is a selection of its own' "TIERSEL: --merged-since takes no tier"
+}
+
+# TIERTEST: a change that alters the test a sabotage names runs that sabotage before the merge; an added test selects nothing.
+case_TIERTEST() {
+  tierfix tiertest; local F=samen_core/test/a_test.exs TCASE=TIERTEST ALL='before 1 2 3 4 5 6 7 8 9 10 after'
+  tcase $F 'assert A.one(1)' 'assert true' 'before 1 after' "weakening the test a sabotage names runs that sabotage"
+  tcase $F '    test "sees one" do' '    @tag :skip
+    test "sees one" do' 'before 1 after' "a tag above the test is part of it"
+  tcase $F '"sees one"' '"sees 1"' 'before 1 after' "a renamed test too"
+  tcase $F '    test "sees one" do
+      assert A.one(1)
+    end
+
+' '' 'before 1 after' "a removed test too"
+  tcase $F '{:ok, n: 1}' '{:ok, n: 2}' "$ALL" "an edit of a setup reaches every test"
+  tcase $F '  setup do' '  @moduletag :skip
+
+  setup do' "$ALL" "a tag of the module too"
+  tcase $F 'defp made(x), do: x' 'defp made(x), do: x + 0' 'before 2 after' "a helper reaches the tests that use it, also through another helper"
+  tcase $F '@value 1' '@value 2' 'before 2 after' "an attribute reaches the tests that read it"
+  tcase $F '  test "sees three" do' '  test "sees more" do
+    assert true
+  end
+
+  test "sees three" do' 'before after' "an added test selects nothing"
+  tcase $F '  describe "group" do' '  defp fresh(x), do: x
+
+  describe "group" do' 'before after' "an added helper too"
+  tcase $F 'use ExUnit.Case' 'use ExUnit.Case, async: true' "$ALL" "an edit of the use line reaches every test"
+  treset; printf '\ndefmodule ThirdTest do\n  use ExUnit.Case\n  test "third" do\n    assert 3\n  end\nend\n' >> "$R/$F"
+  eq "$(tsel --changed base)" "before after" "TIERTEST: an added module selects nothing"
+  treset; mv "$R/$F" "$T/tt.gone"; eq "$(tsel --changed base)" "$ALL" "TIERTEST: a deleted test file selects every sabotage that names it"
+  treset; tedit scripts/sabotages/1-one.patch 'MUST_FAIL: sees one' 'MUST_FAIL: a generated name'; tcommit gen; tedit $F 'assert A.three(3)' 'assert true'
+  eq "$(tsel --changed gen)" "before 1 3 4 5 6 7 8 9 10 after" "TIERTEST: a named test that cannot be found in the file counts as altered"
+}
+
+# TIERDEFER: the driver prints, records and passes on what a lister deferred; it is never part of a PASS.
+case_TIERDEFER() {
+  mkrepo tierdefer
+  { echo "$APPS"
+    printf '[step sab]\ncmd = echo "PROCESSED 1"\nshard_list = bash %s\nshard_kind = ranges\nshard_each_s = 1\nshard_target_s = 9\n' "$T/td.list.sh"
+    printf 'shard_item = ^  ([0-9]+-\\S+\\.patch)\\s\nshard_total = ^SELECTED ([0-9]+)$\nshard_check = ^PROCESSED ([0-9]+)$\n'
+    printf 'defer_total = ^DEFERRED: ([0-9]+)$\ndefer_item = ^  later (\\S+) \\((\\d+)\\)$\nmodes = pr merged\ninputs = core/ @base\nest_s = 3\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  printf 'echo "  1-a.patch x"\n[[ -n "${CI_TEST_NOD:-}" ]] || { echo "  later 2-b.patch (1)"; echo "  later core/x.ex (3)"; echo "DEFERRED: ${CI_TEST_D:-4}"; }\necho "SELECTED 1"\n' > "$T/td.list.sh"
+  drive "$T/td1" pr --budget 0 --no-cache
+  eq "$RC" 0 "TIERDEFER: positive control - the selected check runs and passes"
+  has "$T/td1" '^DEFERRED sab: 4 run after the merge — not run here, not passed: 2-b\.patch, core/x\.ex$' "TIERDEFER: what is left out is printed by count and name"
+  has "$T/td1" '^CI\(pr\): DEFERRED 4 break-the-code check' "TIERDEFER: ... and again beside the verdict"
+  has "$T/td1" '^CI\(pr\): PASS 1/1' "TIERDEFER: the verdict counts only what ran"
+  eq "$(jsonget "$SAMEN_CI_HOME/last.json" 'd["deferred"]')" "{'sab': {'count': 4, 'items': ['2-b.patch', 'core/x.ex']}}" "TIERDEFER: last.json records it as deferred"
+  eq "$(jsonget "$SAMEN_CI_HOME/last.json" '"2-b" in str(d["steps"])')" "False" "TIERDEFER: ... and no step result names it"
+  CI_TEST_D=5 drive "$T/td2" pr --budget 0 --no-cache
+  eq "$RC" 1 "TIERDEFER: a count that the named items do not add up to FAILS the step"
+  has "$T/td2" 'the lister left 5 out, the items it names add up to 4' "TIERDEFER: ... saying so"
+  CI_TEST_NOD=1 drive "$T/td3" pr --budget 0 --no-cache
+  eq "$RC" 1 "TIERDEFER: a lister that says nothing about what it left out FAILS the step"
+  # Actions: the plan announces it, every job must report the same, the summary names it
+  local head RES="$T/td.res"; head="$(git -C "$R" rev-parse HEAD)"; mkdir -p "$RES/ci-result-g"
+  drive "$T/td.plan" actions plan pr --json --selection
+  eq "$(jsonget "$T/td.plan" 'd["deferred"]["sab"]["count"]')" "4" "TIERDEFER: the Actions plan carries the count"
+  drive "$T/td4" pr --only-steps sab --budget 0 --no-cache --require-base; cp "$SAMEN_CI_HOME/last.json" "$RES/ci-result-g/last.json"
+  drive "$T/td5" actions verify pr --results "$RES" --expect-head "$head" --from-plan "$T/td.plan"
+  eq "$RC" 0 "TIERDEFER: a job that reports the planned deferral verifies"
+  has "$T/td5" '^- `sab`: 4 \(2-b\.patch, core/x\.ex\)$' "TIERDEFER: ... and the summary names what waits"
+  python3 -I -c 'import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d["deferred"] = {}; json.dump(d, open(p, "w"))' "$RES/ci-result-g/last.json"
+  drive "$T/td6" actions verify pr --results "$RES" --expect-head "$head" --from-plan "$T/td.plan"
+  eq "$RC" 1 "TIERDEFER: a job that hides its deferral fails the coverage check"
+  has "$T/td6" 'sab deferred nothing it reported, the plan said 4' "TIERDEFER: ... naming the step"
+  drive "$T/td7" merged --budget 0 --no-cache
+  eq "$RC" 0 "TIERDEFER: mode merged runs its steps"; has "$T/td7" '^CI\(merged\): PASS 1/1 .*NOT PR-READY' "TIERDEFER: ... says NOT PR-READY"; hasnt "$T/td7" '— PR-READY' "TIERDEFER: ... and never says PR-READY"
+  # a step that defers a part AND is cut into jobs of the target size: every job reports the whole deferral, the shares add up to the rest
+  mkrepo tierslice; mkdir -p "$SAMEN_CI_REPO/ci" "$T/ts.res"; printf '# measured\ncore/slow\t10\tmeasured: 100 s for 10 items = 10 s each\n' > "$SAMEN_CI_REPO/ci/rates.tsv"
+  { for n in $(seq 1 97); do echo "  $n-a.patch x"; done; echo "  core/slow   97 items"; echo "  later 98-b.patch (1)"; echo "DEFERRED: 1"; echo "SELECTED 97"; } > "$T/tl.list"
+  { echo "$APPS"
+    printf '[step sab]\ncmd = r="${CI_SHARD_ARGS#--range }"; echo "PROCESSED $(( ${r#*-} - ${r%%%%-*} + 1 ))"\nshard_list = cat %s\nshard_kind = ranges\nshard_each_s = 10\n' "$T/tl.list"
+    printf 'shard_item = ^  ([0-9]+-\\S+\\.patch) x\nshard_total = ^SELECTED ([0-9]+)$\nshard_check = ^PROCESSED ([0-9]+)$\nshard_rates = ci/rates.tsv\nshard_rate_item = ^  (\\S+)\\s+(\\d+) items$\n'
+    printf 'actions_slice_max_s = 1800\nactions_slice_target_s = 480\nactions_slice_target_jobs = 4\ndefer_total = ^DEFERRED: ([0-9]+)$\ndefer_item = ^  later (\\S+) \\((\\d+)\\)$\nmodes = pr\ninputs = core/ @base\nest_s = 3\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  ( cd "$R" && git add -A && git commit -qm rates ) >/dev/null 2>&1; head="$(git -C "$R" rev-parse HEAD)"
+  drive "$T/tl.plan" actions plan pr --json --selection
+  eq "$(jsonget "$T/tl.plan" '" ".join(j["name"] + "=" + j["slice"] for j in d["jobs"])')" "sab_01=1/3 sab_02=2/3 sab_03=3/3" "TIERDEFER: only what runs before the merge is cut into jobs (970 s of work: three)"
+  local i; for i in 1 2 3; do
+    drive "$T/tl.$i" pr --only-steps sab --slice "$i/3" --budget 0 --no-cache --require-base; mkdir -p "$T/ts.res/ci-result-sab_0$i"; cp "$SAMEN_CI_HOME/last.json" "$T/ts.res/ci-result-sab_0$i/"
+  done
+  drive "$T/tl.v" actions verify pr --results "$T/ts.res" --expect-head "$head" --from-plan "$T/tl.plan"
+  eq "$RC" 0 "TIERDEFER: the jobs of a divided step each report the deferral and verify together"
+  has "$T/tl.v" '^- `sab`: 1 \(98-b\.patch\)$' "TIERDEFER: ... and the summary counts it once"
+  # the committed manifest: the pull-request steps are tiered and accounted for, the merged steps defer nothing
+  python3 -I - "$ROOT/ci/steps.conf" > "$T/td.man" 2>&1 <<'PY'
+import re, sys
+t = open(sys.argv[1]).read()
+sec = lambda s: re.search(r"^\[step %s\]\n(.*?)(?=^\[step |\Z)" % s, t, re.M | re.S).group(1)
+for s in ("sabotage_changed", "mutation_changed"):
+    x = sec(s); runs = re.findall(r"^.*--changed .*$", x, re.M)
+    print(s, "OK" if runs and all("--tier before-merge" in r for r in runs) and "\ndefer_total" in x and "\ndefer_item" in x else "BAD")
+for s in ("sabotage_merged", "mutation_merged"):
+    x = sec(s); print(s, "OK" if "modes = merged\n" in x and x.count('--merged-since "$CI_MERGE_BASE"') >= 2 and "--tier" not in x else "BAD")
+PY
+  eq "$(grep -c 'OK$' "$T/td.man")" 4 "TIERDEFER: the committed steps are wired so ($(tr '\n' ' ' < "$T/td.man"))"
+}
+
+# ghfix <name>: a fake `gh` that answers `gh api <path>` from files in $GH (no file, or one that says DOWN: exit 1), and a repo
+# whose main has the commits c1..c4 and whose branch `side` left it at c2.
+ghfix() {
+  R="$T/$1"; GH="$T/$1.gh"; mkdir -p "$R/scripts" "$GH/bin" || { echo "ci_test: $1: cannot build the fixture" >&2; exit 1; }
+  cp "$ROOT/scripts/ci_main_state.py" "$R/scripts/"
+  cat > "$GH/bin/gh" <<'SH'
+#!/bin/bash
+p="${!#}"; f="$GH_FIX/$(printf '%s' "$p" | tr '/?&=' '____')"
+[[ -f "$f" && "$(cat "$f")" != DOWN ]] && { cat "$f"; exit 0; }
+echo "gh: Not Found (HTTP 404): $p" >&2; exit 1
+SH
+  chmod +x "$GH/bin/gh"
+  ( set -e; fixture_cd "$R"; git init -q -b main . && git config user.email t@t && git config user.name t
+    for i in 1 2 3 4; do echo $i > f; git add -A; git commit -qm $i; git tag c$i; done
+    git checkout -qb side c2; echo s > s; git add -A; git commit -qm side; git tag s1; git checkout -q main ) || { echo "ci_test: $1: building the fixture repo failed" >&2; exit 1; }
+}
+ghput() { printf '%s' "$2" > "$GH/$(printf 'repos/o/r/%s' "$1" | tr '/?&=' '____')"; }
+ago() { python3 -c 'import sys,time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time()-3600*float(sys.argv[1]))))' "$1"; }
+ghrun() { # ghrun <number> <sha> <conclusion|running> <hours ago> [event] [branch] [head repo]
+  local st=completed c="\"$3\""; [[ "$3" == running ]] && { st=in_progress; c=null; }
+  printf '{"run_number":%s,"head_sha":"%s","status":"%s","conclusion":%s,"created_at":"%s","event":"%s","head_branch":"%s","head_repository":{"full_name":"%s"},"html_url":"https://x/%s"}' \
+    "$1" "$2" "$st" "$c" "$(ago "$4")" "${5:-schedule}" "${6:-main}" "${7:-o/r}" "$1"
+}
+RUNSQ='runs?branch=main&per_page=50'
+ghruns() { local w="$1" q="$2"; shift 2; local IFS=,; ghput "actions/workflows/$w/$RUNSQ$q" "{\"workflow_runs\":[$*]}"; }
+gstate() { env -u GITHUB_OUTPUT GITHUB_REPOSITORY=o/r GH_FIX="$GH" PATH="$GH/bin:$PATH" python3 -I "$R/scripts/ci_main_state.py" "$@" > "$T/gs.o" 2>&1; RC=$?; }
+
+# MAINGATE: a pull request merges only over a green, recent, readable main; the label is the one, visible exception.
+case_MAINGATE() {
+  ghfix maingate; local s w; s="$(git -C "$R" rev-parse c4)"
+  greenmain() {
+    ghput 'contents/.github/workflows?ref=main' '[{"name":"pr.yml"},{"name":"nightly.yml"},{"name":"after-merge.yml"}]'; ghput 'contents/scripts?ref=main' '[{"name":"ci"},{"name":"break_tiers.py"}]'
+    local w; for w in after-merge.yml nightly.yml; do ghput "actions/workflows/$w" "{\"state\":\"active\",\"created_at\":\"$(ago 500)\"}"; done
+    ghruns after-merge.yml '' "$(ghrun 7 "$s" running 0)" "$(ghrun 6 "$s" success 2)" "$(ghrun 5 "$s" failure 5)"
+    ghruns nightly.yml '' "$(ghrun 9 "$s" success 20)"; ghput pulls/12 '{"labels":[{"name":"docs"}]}'
+  }
+  red() { gstate gate --pr 12; eq "$RC" 1 "MAINGATE: $1 -> no merge"; has "$T/gs.o" "$2" "MAINGATE: ... saying which"; }
+  greenmain; gstate gate --pr 12; eq "$RC" 0 "MAINGATE: positive control - both last completed runs green: merge"; has "$T/gs.o" '^MAIN STATE: PASS$' "MAINGATE: ... said plainly"
+  ghruns after-merge.yml '' "$(ghrun 7 "$s" failure 1)" "$(ghrun 6 "$s" success 2)"; red "a red after-merge run" 'after-merge\.yml is RED: .*failure.*https://x/7'
+  ghput pulls/12 '{"labels":[{"name":"repairs-main"}]}'; gstate gate --pr 12
+  eq "$RC" 0 "MAINGATE: the label repairs-main lets the repair merge"; has "$T/gs.o" '^MAIN STATE: EXCEPTION .*repairs-main' "MAINGATE: ... visibly, as an exception"; hasnt "$T/gs.o" 'MAIN STATE: PASS' "MAINGATE: ... never as a pass"
+  ghput "actions/workflows/nightly.yml/$RUNSQ" DOWN; gstate gate --pr 12; eq "$RC" 1 "MAINGATE: the label does not cover a state that cannot be read"; has "$T/gs.o" 'UNREADABLE' "MAINGATE: ... which is named so"
+  greenmain; ghruns nightly.yml '' "$(ghrun 9 "$s" cancelled 20)" "$(ghrun 8 "$s" success 44)"; red "a cancelled nightly" 'nightly\.yml is RED: .*cancelled'
+  greenmain; ghruns after-merge.yml '' "$(ghrun 6 "$s" success 30)"; red "an after-merge run that stopped running" 'after-merge\.yml is OVERDUE'
+  greenmain; ghput actions/workflows/after-merge.yml "{\"state\":\"disabled_manually\",\"created_at\":\"$(ago 500)\"}"; red "a disabled workflow" 'disabled_manually'
+  greenmain; ghruns after-merge.yml '' "$(ghrun 9 "$s" success 1 push)" "$(ghrun 8 "$s" success 1 schedule main other/r)" "$(ghrun 7 "$s" failure 2)"; red "a green run of another event or repository does not hide main's red one" 'RED: .*https://x/7'
+  greenmain; ghput pulls/12 'not json'; gstate gate --pr 12; eq "$RC" 1 "MAINGATE: an answer that is not JSON is a failure"
+  greenmain; ghput "actions/workflows/after-merge.yml/$RUNSQ" '{"message":"rate limited"}'; gstate gate --pr 12; eq "$RC" 1 "MAINGATE: an answer without the runs is a failure"
+  # never run yet
+  greenmain; ghruns after-merge.yml '' "$(ghrun 1 "$s" running 0)"; red "a workflow that never completed a run and is old" 'never completed a run'
+  ghput actions/workflows/after-merge.yml "{\"state\":\"active\",\"created_at\":\"$(ago 3)\"}"; gstate gate --pr 12
+  eq "$RC" 0 "MAINGATE: a workflow three hours old may still be waiting for its first run"; has "$T/gs.o" 'NEVER COMPLETED A RUN YET' "MAINGATE: ... and that is said"
+  greenmain; ghput 'contents/.github/workflows?ref=main' '[{"name":"pr.yml"},{"name":"nightly.yml"}]'; red "the after-merge workflow gone from main while main defers" 'after-merge\.yml is not on main'
+  ghput 'contents/scripts?ref=main' '[{"name":"ci"}]'; gstate gate --pr 12; eq "$RC" 0 "MAINGATE: before main defers anything there is nothing to wait for"; has "$T/gs.o" 'not on main yet' "MAINGATE: ... and that is said"
+  # the workflows run it, with read permissions only
+  has "$ROOT/.github/workflows/pr.yml" 'ci_main_state\.py gate --pr' "MAINGATE: the required check ci-pr reads the state"
+  for w in after-merge pr; do hasnt "$ROOT/.github/workflows/$w.yml" '^ +[a-z-]+: write|write-all' "MAINGATE: $w.yml asks for no write permission"; done
+  hasnt "$ROOT/.github/workflows/after-merge.yml" 'uses: [^.][^@]*@(v|main|master)' "MAINGATE: ... and its actions are pinned by commit"
+}
+
+# MERGEDRANGE: the after-merge run starts from the newest commit a green run covered; "nothing to do" only for a covered head.
+case_MERGEDRANGE() {
+  ghfix mergedrange; local c1 c2 c3 c4 s1 G='&status=success'
+  c1="$(git -C "$R" rev-parse c1)"; c2="$(git -C "$R" rev-parse c2)"; c3="$(git -C "$R" rev-parse c3)"; c4="$(git -C "$R" rev-parse c4)"; s1="$(git -C "$R" rev-parse s1)"
+  from() { gstate covered --head "$c4"; }
+  ghruns after-merge.yml "$G" "$(ghrun 5 "$c2" success 9)" "$(ghrun 4 "$c1" success 12)"; ghruns nightly.yml "$G" "$(ghrun 3 "$c1" success 30)"
+  from; has "$T/gs.o" "^base=$c2\$" "MERGEDRANGE: positive control - the last green run's commit is the base"; has "$T/gs.o" '^moved=true$' "MERGEDRANGE: ... and main has moved"
+  ghruns nightly.yml "$G" "$(ghrun 3 "$c3" success 3)"; from; has "$T/gs.o" "^base=$c3\$" "MERGEDRANGE: a newer green nightly covers more"
+  ghruns after-merge.yml "$G" "$(ghrun 9 "$c4" failure 1)" "$(ghrun 8 "$c4" success 1 push)" "$(ghrun 7 "$c4" success 1 schedule main other/r)" "$(ghrun 6 "$s1" success 1)"
+  from; has "$T/gs.o" "^base=$c3\$" "MERGEDRANGE: a red run, another event, another repository and a commit off main cover nothing"; has "$T/gs.o" '^moved=true$' "MERGEDRANGE: ... so a red head is run again"
+  ghruns after-merge.yml "$G" "$(ghrun 9 "$c4" success 1)"; from; has "$T/gs.o" '^moved=false$' "MERGEDRANGE: a covered head has nothing to replay"
+  ghruns after-merge.yml "$G"; ghruns nightly.yml "$G"; from; eq "$RC" 1 "MERGEDRANGE: no green run at all is a failure, not an empty range"; hasnt "$T/gs.o" '^moved=' "MERGEDRANGE: ... with no answer for the workflow to act on"
+  has "$T/gs.o" 'run the nightly once' "MERGEDRANGE: ... saying what to do"
+  ghruns after-merge.yml "$G" "$(ghrun 9 "$c4" success 1)"; ghput "actions/workflows/nightly.yml/$RUNSQ$G" DOWN; from; eq "$RC" 1 "MERGEDRANGE: an unreadable state is a failure"
+  verdict() { gstate conclude --plan "$1" --moved "$2" --ci "$3" --verified "$4"; eq "$RC" "$5" "MERGEDRANGE: plan=$1 moved=$2 ci=$3 verified=$4 -> exit $5"; }
+  verdict success false skipped '' 0; verdict success true success true 0; verdict success true failure true 1; verdict success true skipped true 1
+  verdict success true success '' 1; verdict failure '' skipped '' 1; verdict success '' skipped '' 1; verdict success true cancelled true 1; verdict cancelled false skipped '' 1
+}
+
+
+# FLAGPARTS: the flagship probe runs as parts, one manifest step each. The parts must divide its phases: every phase is guarded
+# once and declared by exactly one part, no code between the first and the last phase stands outside a guard, and every part has
+# exactly one step in pr and in full. The checker is run on doctored copies too, so each of its refusals is seen.
+case_FLAGPARTS() {
+  cat > "$T/flagparts.py" <<'PY'
+import os, re, sys
+probe, conf, action, root = sys.argv[1:5]
+sys.path.insert(0, os.path.join(root, "scripts"))
+import ci_driver as d
+src = open(probe).read()
+bad = []
+block = re.search(r"^parts = \[\n(.*?)^\]\n", src, re.M | re.S)
+parts = [(m.group(1), re.findall(r":(\w+)", m.group(2))) for m in re.finditer(r'^  \{"(\w+)", \[([^\]]*)\]\},?$', block.group(1) if block else "", re.M)]
+if not parts or len(parts) != len([l for l in (block.group(1).splitlines() if block else []) if l.strip()]):
+    bad.append("UNREADABLE the parts list")
+declared = [p for _n, ps in parts for p in ps]
+guards = re.findall(r"^  if phase\?\.\(:(\w+)\) do$", src, re.M)
+if len(re.findall(r"^(?!\s*#).*phase\?\.\(", src, re.M)) != len(guards):
+    bad.append("UNREADABLE a phase guard that is not a top-level block")
+for p in sorted(set(declared + guards)):
+    if declared.count(p) != 1: bad.append("DECLARED %s by %d part(s)" % (p, declared.count(p)))
+    if guards.count(p) != 1: bad.append("GUARDED %s by %d block(s)" % (p, guards.count(p)))
+if declared != guards: bad.append("ORDER the parts declare %s, the probe runs %s" % (declared, guards))
+# phase blocks are adjacent: a statement between two of them would run in every part, or prove something in none
+starts = [m.start() for m in re.finditer(r"^  if phase\?\.\(:", src, re.M)]
+for a in starts[1:] + [src.find("  # Exactly the declared phases ran")]:
+    if a < 0 or not src[:a].endswith("\n  end\n\n"): bad.append("OUTSIDE code before %r is in no phase" % src[a:a + 40])
+man = d.Manifest(conf)
+steps = [s for s in man.steps if "gen_app_flagship_probe.exs" in s.cmd]
+runs = {}
+for s in steps:
+    m = re.findall(r"^\s*export GEN_FLAGSHIP_PART=(\w+)$", s.cmd, re.M)
+    if len(m) != 1: bad.append("STEP %s names %d part(s)" % (s.id, len(m)))
+    for x in m: runs.setdefault(x, []).append(s)
+    if s.group != "gen_flagship_probe": bad.append("STEP %s is outside the group whose marker says the whole probe passed" % s.id)
+for n, _ in parts:
+    if len(runs.get(n, [])) != 1: bad.append("PART %s has %d step(s)" % (n, len(runs.get(n, []))))
+for n in sorted(set(runs) - {n for n, _ in parts}): bad.append("PART %s of the manifest is not in the probe" % n)
+for mode in ("pr", "full"):
+    ids = {s.id for s in d.mode_steps(man, mode)}
+    for s in steps:
+        if s.id not in ids: bad.append("MODE %s does not run %s" % (mode, s.id))
+rel = [s.id for n, ps in parts if "release" in ps for s in runs.get(n, [])]
+if "contains(inputs.only, '%s')" % "".join(rel) not in open(action).read(): bad.append("ACTION the release part's job gets no Postgres server programs")
+if len(parts) * 18 > 90: bad.append("PORTS %d parts of 18 ports do not fit the probe's range of 90" % len(parts))
+for b in bad: print(b)
+print("parts=%d phases=%d bad=%d" % (len(parts), len(declared), len(bad)))
+PY
+  local P="$ROOT/samen_core/priv/gen_app_flagship_probe.exs" M="$ROOT/ci/steps.conf" A="$ROOT/.github/actions/ci-job/action.yml"
+  fp() { SAMEN_CI_REPO="$ROOT" SAMEN_CI_MANIFEST="$2" python3 -B "$T/flagparts.py" "$1" "$2" "$3" "$ROOT" > "$T/fp.out" 2>&1; }
+  fp "$P" "$M" "$A"
+  has "$T/fp.out" '^parts=4 phases=8 bad=0$' "FLAGPARTS: the four parts divide the eight phases and each part has one step in pr and full"
+  grep -q 'bad=0$' "$T/fp.out" || sed 's/^/      | /' "$T/fp.out"
+  sed 's/^  {"prod", \[:prod\]},$/  {"prod", [:prod, :gate]},/' "$P" > "$T/fp1.exs"; fp "$T/fp1.exs" "$M" "$A"
+  has "$T/fp.out" '^DECLARED gate by 2 part' "FLAGPARTS: a phase in two parts is refused"
+  sed 's/^  {"app", \[:gate, :boot, /  {"app", [:gate, /' "$P" > "$T/fp2.exs"; fp "$T/fp2.exs" "$M" "$A"
+  has "$T/fp.out" '^DECLARED boot by 0 part' "FLAGPARTS: a phase in no part is refused"
+  sed 's/^  if phase?\.(:journey) do$/  if true do/' "$P" > "$T/fp3.exs"; fp "$T/fp3.exs" "$M" "$A"
+  has "$T/fp.out" '^GUARDED journey by 0 block' "FLAGPARTS: a declared phase without a block is refused"
+  awk '/^  if phase\?\.\(:prod\) do$/{print "  IO.puts(\"stray\")\n"} {print}' "$P" > "$T/fp4.exs"; fp "$T/fp4.exs" "$M" "$A"
+  has "$T/fp.out" '^OUTSIDE code before' "FLAGPARTS: code between two phases is refused"
+  sed 's/^    export GEN_FLAGSHIP_PART=sabotage$/    export GEN_FLAGSHIP_PART=prod/' "$M" > "$T/fp5.conf"; fp "$P" "$T/fp5.conf" "$A"
+  has "$T/fp.out" '^PART sabotage has 0 step' "FLAGPARTS: a part no step runs is refused"
+  has "$T/fp.out" '^PART prod has 2 step' "FLAGPARTS: ... and so is a part two steps run"
+  sed '/^    export GEN_FLAGSHIP_PART=release$/d' "$M" > "$T/fp6.conf"; fp "$P" "$T/fp6.conf" "$A"
+  has "$T/fp.out" '^STEP gen_flagship_release names 0 part' "FLAGPARTS: a step that names no part is refused"
+  sed "s/'gen_flagship_release'/'gen_flagship_probe'/" "$A" > "$T/fp7.yml"; fp "$P" "$M" "$T/fp7.yml"
+  has "$T/fp.out" '^ACTION the release part' "FLAGPARTS: a release job without the Postgres server programs is refused"
+}
+
+# SUITESPLIT: on Actions the samen_core and samen_web suites run as shares of their test files (scripts/suite_shard.sh). The shares
+# hold every file once, a failing or empty share never reports a count, and a `shards_on_actions_only` step runs whole without --slice.
+case_SUITESPLIT() {
+  local SS="$ROOT/scripts/suite_shard.sh" P="$T/ss/app" B="$T/ss/bin" i app
+  rm -rf "$T/ss"; mkdir -p "$P/test/sub" "$B"; : > "$P/mix.exs"
+  for i in a b c d sub/e; do : > "$P/test/${i}_test.exs"; done; : > "$P/test/test_helper.exs"; : > "$P/test/helper.ex"
+  printf '#!/bin/bash\necho "$@" >> "%s"\necho "LC_ALL=$LC_ALL" >> "%s"\nexit "${SS_RC:-0}"\n' "$T/ss/mix.log" "$T/ss/mix.log" > "$B/mix"; chmod +x "$B/mix"
+  ss() { ( cd "$P" && LC_ALL=xx_YY.UTF-8 PATH="$B:$PATH" bash "$SS" "$@" ) > "$T/ss/out" 2>&1; RC=$?; }
+  ss --list; eq "$RC" 0 "SUITESPLIT: --list lists"
+  has "$T/ss/out" '^SUITE SELECTION: 5 of 5 test files selected$' "SUITESPLIT: ... the five test files (not test_helper.exs, not a .ex)"
+  : > "$T/ss/mix.log"
+  ss --shard 1/2; eq "$RC" 0 "SUITESPLIT: share 1/2 runs"; has "$T/ss/out" '^SUITE: PROCESSED 3 test files$' "SUITESPLIT: ... three files"
+  ss --shard 2/2; has "$T/ss/out" '^SUITE: PROCESSED 2 test files$' "SUITESPLIT: ... and share 2/2 the other two"
+  eq "$(tr ' ' '\n' < "$T/ss/mix.log" | grep '^test/' | sort | tr '\n' ' ')" "test/a_test.exs test/b_test.exs test/c_test.exs test/d_test.exs test/sub/e_test.exs " "SUITESPLIT: the two shares hold every file once"
+  eq "$(grep -c '^test --warnings-as-errors test/' "$T/ss/mix.log")" 2 "SUITESPLIT: ... under --warnings-as-errors"
+  has "$T/ss/mix.log" '^LC_ALL=xx_YY.UTF-8$' "SUITESPLIT: ... in the caller's locale (under C the VM escapes every non-ASCII character it prints)"
+  SS_RC=2 ss --shard 1/2; eq "$RC" 2 "SUITESPLIT: a failing test run fails the share"
+  hasnt "$T/ss/out" 'PROCESSED' "SUITESPLIT: ... and reports no processed count"
+  for i in "0/2" "3/2" "x" "6/6"; do ss --shard "$i"; eq "$RC" 2 "SUITESPLIT: share $i is refused"; done
+  # the real manifest: both suites are divided, list and run through the script, and run whole everywhere else
+  for app in samen_core samen_web; do
+    eq "$(python3 - "$ROOT/ci/steps.conf" "$app" <<'PY'
+import configparser, re, sys
+cp = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",), strict=True)
+cp.read(sys.argv[1]); st = cp["step " + sys.argv[2]]
+run = "$CI_SHARD_ARGS" in st["cmd"] and ("suite_shard.sh" in st["cmd"] or st["cmd"].startswith("bash ci.sh "))
+print(int(st["actions_slices"]) >= 2, run, st["shard_list"].endswith('scripts/suite_shard.sh" --list'), st["shards_on_actions_only"], "SHARD" in st["unsharded_cmd"])
+PY
+)" "True True True 1 False" "SUITESPLIT: the real $app step runs its shares through suite_shard.sh on Actions and whole elsewhere"
+  done
+  bash "$ROOT/samen_web/ci.sh" --shard > "$T/ss/out" 2>&1; eq "$?" 2 "SUITESPLIT: samen_web/ci.sh refuses a --shard without a share"
+  # the driver
+  mkrepo suitesplit
+  { echo "$APPS"
+    printf '[step suite]\ncmd = echo "share $CI_SHARD_ARGS" >> "$CI_TEST_RUNS"; echo "SUITE: PROCESSED ${SS_GOT:-2} test files"\nunsharded_cmd = echo whole >> "$CI_TEST_RUNS"\n'
+    printf 'shards_on_actions_only = 1\nactions_slices = 2\nshard_list = echo "SUITE SELECTION: 5 of 5 test files selected"\nshard_kind = modulo\n'
+    printf 'shard_total = ^SUITE SELECTION: ([0-9]+) of [0-9]+ test files selected\nshard_check = ^SUITE: PROCESSED ([0-9]+) test files\n'
+    printf 'modes = pr\ninputs = core/\nest_s = 1\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  drive "$T/ss1" pr --no-cache; eq "$RC,$(cat "$CI_TEST_RUNS")" "0,whole" "SUITESPLIT: a budgeted run without --slice runs the suite whole, once"
+  : > "$CI_TEST_RUNS"
+  drive "$T/ss2" pr --only-steps suite --slice 2/2 --budget 0 --no-cache; eq "$RC,$(cat "$CI_TEST_RUNS")" "0,share --shard 2/2" "SUITESPLIT: --slice 2/2 runs the second share"
+  SS_GOT=1 drive "$T/ss3" pr --only-steps suite --slice 2/2 --budget 0 --no-cache; [[ $RC -ne 0 ]] && ok || bad "SUITESPLIT: a share that processed one file too few passed"
+  drive "$T/ss4" actions plan pr --json
+  eq "$(jsonget "$T/ss4" '[(j["name"], j["slice"], j["cache"]) for j in d["jobs"]]')" "[('suite_01', '1/2', 'suite'), ('suite_02', '2/2', 'suite')]" "SUITESPLIT: the plan gives each share a job"
+  sed -i.bak '/^unsharded_cmd/d' "$SAMEN_CI_MANIFEST"; drive "$T/ss5" actions plan pr
+  eq "$RC" 2 "SUITESPLIT: shards_on_actions_only without a whole command is refused"
+}
+
+# SLICETGT: a selection is cut into jobs of about actions_slice_target_s of work, at most actions_slice_target_jobs of them; past that only
+# actions_slice_max_s adds jobs.
+case_SLICETGT() {
+  mkrepo slicetgt
+  mkdir -p "$SAMEN_CI_REPO/ci"; printf '# measured\ncore/slow\t10\tmeasured: 100 s for 10 items = 10 s each\n' > "$SAMEN_CI_REPO/ci/rates.tsv"
+  { echo "$APPS"; step sel core/ 'actions_job=alpha' 'shard_list = echo "SELECTED ${CI_TEST_N:-1}"; echo "  core/slow   ${CI_TEST_N:-1} items"' 'shard_rates = ci/rates.tsv' 'shard_rate_item = ^  (\S+)\s+(\d+) items$' 'shard_kind = ranges' 'shard_total = ^SELECTED ([0-9]+)' \
+      'shard_check = ^DONE ([0-9]+)' 'shard_item = ^x([0-9]+)' 'shard_each_s = 10' 'actions_slice_max_s = 1800' 'actions_slice_target_s = 480' 'actions_slice_target_jobs = 4'; } > "$SAMEN_CI_MANIFEST"
+  local row n want
+  for row in "48 1" "49 2" "97 3" "500 4" "720 4" "721 5" "1801 11"; do
+    read -r n want <<< "$row"
+    CI_TEST_N=$n drive "$T/sg" actions plan pr --json --selection
+    eq "$(jsonget "$T/sg" 'len(d["jobs"])')" "$want" "SLICETGT: $n items of 10 s ask for $want job(s)"
+  done
+  sed -i.bak '/^actions_slice_target_jobs/d' "$SAMEN_CI_MANIFEST"; drive "$T/sg2" actions plan pr
+  eq "$RC" 2 "SLICETGT: a target without its job limit is refused"
+  # the real plan: with a selection that fits one job each, an ordinary pull request uses at most 18 jobs
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan pr --json > "$T/sg3" 2>&1
+  [[ "$(jsonget "$T/sg3" 'len(d["jobs"])')" -le 18 ]] && ok || bad "SLICETGT: the pr plan has more than 18 jobs"
+}
+
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

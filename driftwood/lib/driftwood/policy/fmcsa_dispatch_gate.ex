@@ -69,6 +69,7 @@ defmodule Driftwood.Policy.FmcsaDispatchGate do
         }
       )
 
+    # authz-scope: one driver by id, compliance dates only; a row the policy hides must refuse the dispatch, not vanish
     repo.one(query)
   end
 
@@ -136,6 +137,7 @@ defmodule Driftwood.Policy.FmcsaDispatchGate do
         select: v.state
       )
 
+    # authz-scope: the vault rows of one driver, their state only; nothing is decrypted
     case repo.all(query) do
       [] ->
         ["dispatch refused: {:cdl_missing}" | errors]

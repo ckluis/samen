@@ -1,0 +1,19 @@
+# SABOTAGE: the mutants left out are not named or counted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERSEL before a merge every check the change meets runs
+diff --git a/scripts/mutate.sh b/scripts/mutate.sh
+index 36fce677..7218790c 100755
+--- a/scripts/mutate.sh
++++ b/scripts/mutate.sh
+@@ -537,7 +537,7 @@ if [[ -n "$TIER" ]]; then
+     FILENAME == ARGV[1] { spec[$1] = $2; next }
+     { keep = (spec[$1] !~ /^(none|[0-9]+-[0-9]+(,[0-9]+-[0-9]+)*)$/); m = split(spec[$1], part, ",")
+       for (i = 1; !keep && i <= m; i++) if (split(part[i], e, "-") == 2 && $2 + 0 >= e[1] + 0 && $2 + 0 <= e[2] + 0) keep = 1
+-      print > (keep ? before : after) }' "$WORK/tiers" "$WORK/mutants_all"
++      if (keep) print > before }' "$WORK/tiers" "$WORK/mutants_all"
+   [[ $(( $(grep -c '' "$MUTANTS") + $(grep -c '' "$WORK/mutants_deferred") )) -eq $(grep -c '' "$WORK/mutants_all") ]] \
+     || fail "the mutants before and after the merge do not add up to the selection"
+   awk -F'\t' 'FILENAME == ARGV[1] { have[$1] = 1; next } $1 in have' "$MUTANTS" "$FILTERED_ROWS" > "$WORK/rows_before"
