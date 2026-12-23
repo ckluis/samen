@@ -1241,6 +1241,27 @@ defmodule Samen.KmsBindingTest do
       assert @repo.aggregate(from(r in Samen.Erasure.Report, where: r.subject_id == ^s), :count) == 0
     end
 
+    test "a key is destroyed in no store of another database; control: in the store of this one it is", %{subject: s, a: a, b: b} do
+      assert {:error, :key_store_mismatch} = Kms.shred(s)
+      assert File.exists?(dek(b, s))
+
+      use_store(a)
+      Binding.reset(@repo)
+      assert {:ok, _} = Kms.shred(s)
+      refute File.exists?(dek(a, s))
+    end
+
+    test "a fleet handle is refused with a key of the other store present; control: the store of this database derives one", %{a: a, b: b} do
+      {:ok, _} = FileBacked.generate_subject_key("flt:subject:flt-app-10")
+      assert File.exists?(dek(b, "flt:subject:flt-app-10"))
+      assert {:error, :key_store_mismatch} = Samen.Fleet.SubjectKey.hmac("flt-app-10", "org")
+
+      use_store(a)
+      Binding.reset(@repo)
+      assert {:ok, handle} = Samen.Fleet.SubjectKey.hmac("flt-app-10", "org")
+      assert handle =~ ~r/\A[0-9a-f]{32}\z/
+    end
+
     test "the fleet handle is derived from no key of it", %{b: b} do
       {:ok, _} = FileBacked.generate_subject_key("flt:subject:flt-app-9")
       assert File.exists?(dek(b, "flt:subject:flt-app-9"))
@@ -1263,6 +1284,16 @@ defmodule Samen.KmsBindingTest do
       Samen.Kms.Binding.Refresher.watch(@repo)
       assert_receive {:binding_refreshed, @repo}, 5_000
       assert Binding.cached_mismatch?(@repo)
+    end
+
+    test "a process that asked to be told and ended is forgotten; control: a live one is kept" do
+      :ok = Samen.Kms.Binding.Refresher.notify(self())
+      {pid, ref} = spawn_monitor(fn -> Samen.Kms.Binding.Refresher.notify(self()) end)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5_000
+      # the refresher's own monitor message is ahead of this call only once it was delivered: wait for the state, bounded
+      told = fn -> :sys.get_state(Samen.Kms.Binding.Refresher).notify end
+      assert Enum.any?(1..200, fn _ -> pid not in told.() || (Process.sleep(5) && false) end)
+      assert self() in told.()
     end
 
     test "a reset ends the watch: no later pass reads the state of the repo again", %{a: a} do

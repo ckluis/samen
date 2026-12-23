@@ -22,6 +22,10 @@ A pending reveal request (`/settings/reveal-approvals`) is approved or denied on
 
 No upgrade step: the routes come with the macro.
 
+### Added: `member.add` on a packaged release
+
+`<App>.Release.member_add/1` is the release form of `mix <app>.member.add`: `bin/<app> eval '<App>.Release.member_add(["linus@example.com", "--org", "<id or slug>", "--role", "member"])'`. An existing `--deploy` app copies the function from a freshly generated `lib/<app>/release.ex` (step B23 of `docs/upgrade/from-v0.1.0.md`).
+
 ### Changed: a module on the operator plane carries its own gate
 
 On an armed host, a framework module mounted with `plane: :operator` asks for the operator role of the signed-in person and

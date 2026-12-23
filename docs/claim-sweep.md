@@ -7,9 +7,12 @@ maps every *internal* guarantee to a proof. This document applies that same disc
 and the two compliance docs ([`compliance-story.md`](compliance-story.md), this file).
 
 **The rule.** Every externally-facing claim must trace to real evidence — a test, a verifier, an
-ADR, a game-day, or an independent verdict under [`_orch/verify/`](../_orch/verify/). Where a
+ADR, a game-day, or an independent verdict under `_orch/verify/`. Where a
 claim was unsupported, stale, or overclaimed, the claim was **fixed** (corrected or softened) —
 never papered over with invented evidence.
+
+> **A dated record.** This is the sweep of 2026-08-17, kept as it was written; the surfaces it checked have changed since.
+> `_orch/` was the working folder of that phase and is not part of the repository; a reference to it names a record a reader cannot open, and the test or verifier named beside it is the evidence.
 
 **Sweep date:** 2026-08-17 · branch `saas-readiness-phase-1` (pre-merge) · tree over `68034a4`.
 

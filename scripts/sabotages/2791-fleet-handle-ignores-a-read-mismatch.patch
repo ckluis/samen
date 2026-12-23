@@ -1,0 +1,20 @@
+# SABOTAGE: the fleet handle is derived without asking whether this node read the database bound to another 
+#   key store
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_binding_test.exs
+# MUST_FAIL: a fleet handle is refused with a key of the other store present
+diff --git a/samen_core/lib/samen/fleet/subject_key.ex b/samen_core/lib/samen/fleet/subject_key.ex
+index 7d28f465..95d03333 100644
+--- a/samen_core/lib/samen/fleet/subject_key.ex
++++ b/samen_core/lib/samen/fleet/subject_key.ex
+@@ -86,7 +86,7 @@ defmodule Samen.Fleet.SubjectKey do
+     end
+   end
+ 
+-  defp not_mismatched, do: if(Samen.Kms.Binding.cached_mismatch_configured?(), do: {:error, :key_store_mismatch}, else: :ok)
++  defp not_mismatched, do: if(Samen.Kms.Binding.cached_mismatch_configured?() and node() == :never, do: {:error, :key_store_mismatch}, else: :ok)
+ 
+   defp fetch_key(kms, subject) do
+     case kms.unwrap(subject) do
