@@ -217,6 +217,12 @@ defmodule Samen.Kms.InMemory do
     {:ok, subjects}
   end
 
+  @impl true
+  def list_shredded_subjects do
+    ensure_started()
+    {:ok, Agent.get(__MODULE__, fn state -> for {id, %{state: :shredded}} <- state.store, do: id end)}
+  end
+
   defp ensure_started do
     case Process.whereis(__MODULE__) do
       nil -> start_link()

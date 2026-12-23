@@ -27,11 +27,10 @@ defmodule PawChart.AgentPlaneUnwiredTest do
 
   @org_id "0f000000-0000-4000-8000-0000000000c9"
 
-  # A start asks the app's own database whether the kill table exists, so the test needs a connection of its own: without one the
-  # answer is "could not ask", which refuses as `:killed`.
+  # The agent resources compile against the app's one repo (`:repo`), so the reads below reach PawChart's database and find
+  # no agent table there. Without a connection they could only report an outage.
   setup do
-    Samen.TestSandbox.shared!(PawChart.Repo)
-    :ok
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(PawChart.Repo)
   end
 
   test "pawchart INHERITS the operator agent-health route (this is why the fold matters here)" do

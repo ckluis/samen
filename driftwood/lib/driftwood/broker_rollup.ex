@@ -1,3 +1,4 @@
+# authz-scope-file: recomputes one org's summary; every statement below is bound to the org_id it is given
 defmodule Driftwood.BrokerRollup do
   @moduledoc """
   Refresh the TENANT-plane, per-org **broker summary rollup** (`dbs_broker_summary`,

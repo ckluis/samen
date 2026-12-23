@@ -1,0 +1,19 @@
+# SABOTAGE: A resource whose policies never narrow to the organisation passes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: each way to miss it fails, and names the actions left open
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..f22e7a8a 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -139,7 +139,7 @@ defmodule Samen.ResourceGovernance do
+         nil
+ 
+       true ->
+-        case for(a <- judged(resource), not narrowed?(resource, a), not opened?(resource, a), do: a.name) do
++        case for(a <- judged(resource), not narrowed?(resource, a), not opened?(resource, a), a.type == :none, do: a.name) do
+           [] ->
+             nil
+ 

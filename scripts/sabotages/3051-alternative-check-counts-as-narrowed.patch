@@ -1,0 +1,19 @@
+# SABOTAGE: OrgScope with an alternative beside it in one policy counts as narrowed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: each way to miss it fails, and names the actions left open
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..d789641f 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -230,7 +230,7 @@ defmodule Samen.ResourceGovernance do
+       :forbid_if when check.check_module == Static -> if check.check_opts[:result], do: true, else: admits_only_tenant?(rest, tenant)
+       :authorize_if when tenant? -> admits_only_tenant?(rest, tenant)
+       :authorize_if when check.check_module == Static -> if check.check_opts[:result], do: false, else: admits_only_tenant?(rest, tenant)
+-      type when type in [:authorize_if, :authorize_unless] -> false
++      type when type in [:authorize_if, :authorize_unless] -> tenant != [] and rest == []
+       _ -> admits_only_tenant?(rest, tenant)
+     end
+   end

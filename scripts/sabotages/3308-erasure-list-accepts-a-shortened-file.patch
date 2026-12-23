@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure list with an entry taken out is read as whole
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: a list that is not whole is refused
+diff --git a/samen_core/lib/samen/kms/erasure_list.ex b/samen_core/lib/samen/kms/erasure_list.ex
+index 9a346327..8cdcec3f 100644
+--- a/samen_core/lib/samen/kms/erasure_list.ex
++++ b/samen_core/lib/samen/kms/erasure_list.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Kms.ErasureList do
+          {:end, [last | lines]} <- {:end, rest |> Enum.reverse() |> drop_final_newline()},
+          {:end, ["end", count, digest]} <- {:end, String.split(last, "\t")},
+          {:ok, entries} <- decode_lines(lines, []),
+-         {:whole, true} <- {:whole, count == to_string(length(entries)) and digest == digest(entries)} do
++         {:whole, true} <- {:whole, is_binary(count) and is_binary(digest) and is_list(entries)} do
+       {:ok, %{store_id: if(store_id == "-", do: nil, else: store_id), entries: entries}}
+     else
+       {:header, _} -> invalid("its first line is not that of an erasure list")

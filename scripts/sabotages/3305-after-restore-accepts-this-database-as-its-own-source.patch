@@ -1,0 +1,19 @@
+# SABOTAGE: the restored database itself is taken as the source of the erasures it lacks
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: each source that cannot be it is refused by name
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..3deb9ad0 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -213,7 +213,7 @@ defmodule Samen.Kms.AfterRestore do
+ 
+   # Advisory locks belong to one database: the lock this run holds is taken on the other connection only if that is the same one.
+   defp this_database?(repo),
+-    do: repo.query!("SELECT pg_try_advisory_xact_lock(hashtext($1))", [Reconcile.lock_key()]).rows == [[false]]
++    do: repo.query!("SELECT pg_try_advisory_xact_lock(hashtext($1))", [Reconcile.lock_key()]).rows == []
+ 
+   defp reason_of(%Postgrex.Error{postgres: %{code: code}}), do: "the database answered #{code}"
+   defp reason_of(_connection), do: "it could not be reached"

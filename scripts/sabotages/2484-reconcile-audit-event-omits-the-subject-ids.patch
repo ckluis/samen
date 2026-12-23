@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: marks exactly the lost subjects' live rows
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index 3554b7ff..eb870546 100644
+index ce3c6aeb..39a5971f 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -175,7 +175,7 @@ defmodule Samen.Kms.Reconcile do
-   defp audit(repo, event, ids) do
+@@ -544,7 +544,7 @@ defmodule Samen.Kms.Reconcile do
+   def audit(repo, event, ids, extra \\ "") do
      Grants.write_audit(
        repo,
--      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)} subjects=#{Enum.join(ids, ",")} #{@by}"},
-+      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)} #{@by}"},
+-      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)} subjects=#{Enum.join(ids, ",")}#{extra} #{@by}"},
++      %{event: event, subject_id: @audit_subject, actor_id: "server_command", detail: "count=#{length(ids)}#{extra} #{@by}"},
        strict: true
      )
    end

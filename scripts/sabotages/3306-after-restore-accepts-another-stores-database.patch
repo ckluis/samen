@@ -1,0 +1,19 @@
+# SABOTAGE: the erasures of a database bound to another key store are applied
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: each source that cannot be it is refused by name
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..7d336fe2 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -223,7 +223,7 @@ defmodule Samen.Kms.AfterRestore do
+     case ErasureList.store_id(repo) do
+       ^theirs -> {:ok, :same}
+       nil -> {:ok, :unknown}
+-      _other -> {:error, :source_of_another_store}
++      _other -> {:ok, :unknown}
+     end
+   end
+ 

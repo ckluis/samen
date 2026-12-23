@@ -1,3 +1,4 @@
+# authz-scope-file: seeds create the operator org's sample rows before any user exists
 defmodule Driftwood.OperatorSeeds do
   @moduledoc """
   Stand up the OPERATOR org's book of business (ADR-010) OVER Driftwood's EXISTING tenant orgs.

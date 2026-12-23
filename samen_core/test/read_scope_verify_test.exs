@@ -190,6 +190,8 @@ defmodule SamenCore.ReadScopeVerifyTest do
   end
 
   @hosts [demo: 1, driftwood: 1, pawchart: 2]
+  # {writes with `authorize?: false`, raw repo calls}, each with a written reason
+  @direct_calls [demo: {22, 6}, driftwood: {56, 15}, pawchart: {39, 0}]
 
   describe "the reference hosts run it (D3 phase 1)" do
     test "every host's lib/ passes, and its ci.sh pins EXACTLY the measured sanction count" do
@@ -206,6 +208,21 @@ defmodule SamenCore.ReadScopeVerifyTest do
         # `|| true` must not satisfy it
         assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned #{sanctioned}$/m,
                "#{host}/ci.sh must run the read-scope lint (a whole, uncommented line) with the exact measured ceiling"
+      end
+    end
+
+    test "every write with authorize?: false and raw repo call of a host carries a reason, at EXACTLY the ceilings of its ci.sh" do
+      for {host, {writes, raw}} <- @direct_calls do
+        lib = Path.join([@repo_root, to_string(host), "lib"])
+        assert %{violations: [], direct_calls: calls} = Task.scan([lib], nil, writes: writes, raw: raw)
+        assert {Enum.count(calls, &(&1.kind == :write)), Enum.count(calls, &(&1.kind == :raw))} == {writes, raw}, "#{host}"
+
+        ci = File.read!(Path.join([@repo_root, to_string(host), "ci.sh"]))
+
+        assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned-writes #{writes} --max-sanctioned-raw #{raw}$/m,
+               "#{host}/ci.sh must judge writes and raw repo calls (a whole, uncommented line) at the exact measured ceilings"
+
+        assert ci =~ ~r/^mix samen\.verify\.resources$/m, "#{host}/ci.sh must run samen.verify.resources"
       end
     end
 

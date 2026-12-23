@@ -48,6 +48,7 @@ mix samen.catalog.dump --output "$FRESH_DICT"
 
 if ! diff -q "$COMMITTED_DICT" "$FRESH_DICT" > /dev/null 2>&1; then
   echo "    FAILED: schema.dict.json is stale — run 'mix samen.catalog.dump --output schema.dict.json' and commit."
+  echo "    If you added a column, run 'mix samen.verify.pii_classify --baseline schema.dict.json' first: it names one that belongs in the vault."
   diff "$COMMITTED_DICT" "$FRESH_DICT" || true
   exit 1
 fi
@@ -161,6 +162,19 @@ echo "    PASSED"
 #      empty discovery (non-vacuous: email_bidx + storage_key exist).
 echo "--- step 14b/20: mix samen.verify.erasure_completeness (ADR-046 §6)"
 mix samen.verify.erasure_completeness
+echo "    PASSED"
+
+# 14c. The same lint over the two other calls that pass by the tenant policy: a write with `authorize?: false`, and a raw
+#      repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
+#      `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
+echo "--- step 14c/20: mix samen.verify.read_scope (writes and raw repo calls)"
+mix samen.verify.read_scope --max-sanctioned-writes 56 --max-sanctioned-raw 15
+echo "    PASSED"
+
+# 14d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
+#      and bounded by API-key scopes when it is served. An exception is a reason in `config :samen_core, :ungoverned_resources`.
+echo "--- step 14d/20: mix samen.verify.resources (no ungoverned resource)"
+mix samen.verify.resources
 echo "    PASSED"
 
 # 15. C7 no_pii_columns (token-blind aggregate plane).

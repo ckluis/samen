@@ -455,6 +455,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
           # above) already does 100% of the scoping — `always()` here grants
           # nothing beyond what that filter allows.
           bypass action(:read_public) do
+            description("open: the public portal has no actor; the action itself returns only published, public posts of one org")
             authorize_if(always())
           end
 
