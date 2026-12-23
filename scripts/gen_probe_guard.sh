@@ -51,6 +51,7 @@ GEN_PROBE_RESTORED=1 # 1 = nothing pending (guards double-fire + spurious no-op 
 GEN_PROBE_PRIVATE="" # the probe's private registry copy ("" = shared mode)
 GEN_PROBE_SCRATCH="" # this probe's scratch-dir stem (_gen_<x>_scratch)
 GEN_PROBE_HEX_HOME="" # this probe's private HEX_HOME ("" = none made)
+GEN_PROBE_TMP="" # this probe's private temporary directory ("" = none made)
 
 # gen_probe_scratch_stem <probe-relative-path> — the `_gen_<x>_scratch` stem the probe mktemp's under REPO_ROOT.
 gen_probe_scratch_stem() {
@@ -126,6 +127,12 @@ gen_probe_restore() {
     GEN_PROBE_HEX_HOME=""
   fi
 
+  if [[ -n "$GEN_PROBE_TMP" ]]; then
+    rm -rf "$GEN_PROBE_TMP" 2>/dev/null || { chmod -R u+w "$GEN_PROBE_TMP" 2>/dev/null; rm -rf "$GEN_PROBE_TMP"; } ||
+      echo "==> warn: could not remove the private temporary directory $GEN_PROBE_TMP (left behind)" >&2
+    GEN_PROBE_TMP=""
+  fi
+
   if [[ "$post_sha" != "$GEN_PROBE_PRISTINE_SHA" ]]; then
     echo "==> FATAL: ${GEN_PROBE_LABEL:-gen_app probe} left $GEN_PROBE_REGISTRY changed" \
       "(pristine=$GEN_PROBE_PRISTINE_SHA now=$post_sha; private mode repairs it from the snapshot, shared mode could not)." \
@@ -167,6 +174,11 @@ run_gen_probe() {
   if [[ "${GEN_PROBE_SHARED_HEX:-0}" != 1 ]]; then
     GEN_PROBE_HEX_HOME="$(gen_probe_make_hex_home)" || { echo "==> $label: cannot make a private HEX_HOME" >&2; return 1; }
   fi
+  # A private temporary directory: the development key store of a generated app defaults to a directory under the system
+  # temp directory that every checkout of this machine shares, so a probe would read (and depend on) whatever another run
+  # left there. The probe gets its own, removed with it. The path is resolved: the key directory rules refuse a symlink.
+  GEN_PROBE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/samen_ci_probe_tmp.XXXXXX")" && GEN_PROBE_TMP="$(cd "$GEN_PROBE_TMP" && pwd -P)" ||
+    { echo "==> $label: cannot make a private temporary directory" >&2; return 1; }
   GEN_PROBE_RESTORED=0
 
   # GEN_PROBE_GUARD_DISABLE_TRAP=1 skips installing the interrupt trap while keeping
@@ -182,6 +194,7 @@ run_gen_probe() {
   local code=0
   # HEX_HOME is exported to the probe (and its generated app's `mix deps.get`) only when a private one was made
   if [[ -n "$GEN_PROBE_HEX_HOME" ]]; then local -x HEX_HOME="$GEN_PROBE_HEX_HOME"; fi
+  local -x TMPDIR="$GEN_PROBE_TMP"
   if [[ -n "$GEN_PROBE_PRIVATE" ]]; then
     (cd "$REPO_ROOT/samen_core" && SAMEN_ABBREV_REGISTRY="$GEN_PROBE_PRIVATE" mix run "$probe_rel") || code=$?
   else
