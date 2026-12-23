@@ -69,8 +69,9 @@ defmodule Samen.Web.Operator.Reads do
   Assemble the operator's ACCOUNTS (ADR-010 §4a). Each account IS a tenant org
   (`Identity.Org` in the operator namespace), joined to:
 
-    * `:__admins__`   — the account's admin `Identity.User`s (PII CLEAR — the tenant-admins,
-      the SaaS's own signup contacts), via `Identity.Membership` where `role == :admin`;
+    * `:__admins__`   — the account's contact `Identity.User`s (PII CLEAR — the tenant-admins,
+      the SaaS's own signup contacts): the users whose handle names the account and who hold a membership. The
+      membership's role is not read: a contact works in the TENANT, so it needs none in the operator's own organisation;
     * `:__subscription__` — the tenant's `Billing.Subscription` (+ Plan + monthly Price →
       `mrr_cents`), the subscription TO the SaaS;
     * `:__seats__`    — the account's membership count (a minimal-viable seat proxy);
@@ -743,20 +744,17 @@ defmodule Samen.Web.Operator.Reads do
     Ash.Query.filter(query, not (is_nil(org_id) and id in ^mirrored))
   end
 
-  # All tenant-admin Users (admin Membership), PII-resolved on the tenant plane (CLEAR),
+  # All tenant contacts (an `acct:` handle and a Membership of any role), PII-resolved on the tenant plane (CLEAR),
   # grouped by their account's tenant_org_id. The account linkage rides the User's non-PII
-  # `handle` (seeded to `"acct:<tenant_org_id>"`) — every admin User in the operator namespace
+  # `handle` (seeded to `"acct:<tenant_org_id>"`) — every contact in the operator namespace
   # carries `org_id == operator_org_id`, so the per-ACCOUNT grouping cannot come from `org_id`;
   # the handle is the account back-reference (non-PII, an existing column, no tnt_field).
   defp admins_by_account(mount, scope) do
-    admin_user_ids =
-      memberships(mount, scope)
-      |> Enum.filter(&(&1.role == :admin))
-      |> MapSet.new(& &1.user_id)
+    member_ids = mount |> memberships(scope) |> MapSet.new(& &1.user_id)
 
     users_by_id(mount, scope)
     |> Map.values()
-    |> Enum.filter(&MapSet.member?(admin_user_ids, &1.id))
+    |> Enum.filter(&MapSet.member?(member_ids, &1.id))
     |> Enum.reduce(%{}, fn user, acc ->
       case account_key(user.handle) do
         nil -> acc
@@ -765,7 +763,11 @@ defmodule Samen.Web.Operator.Reads do
     end)
   end
 
-  # A tenant-admin User's handle encodes its account: `"acct:<tenant_org_id>"`.
+  @doc "Whether a user's `handle` marks a customer's contact (`\"acct:<tenant_org_id>\"`), not a person of the operator's own team."
+  @spec contact_handle?(String.t() | nil) :: boolean()
+  def contact_handle?(handle), do: is_binary(handle) and String.starts_with?(handle, "acct:")
+
+  # A contact's handle encodes its account: `"acct:<tenant_org_id>"`.
   defp account_key("acct:" <> tid), do: AccountRef.key(tid)
   defp account_key(_), do: nil
 

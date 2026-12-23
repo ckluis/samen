@@ -48,6 +48,8 @@ defmodule Samen.Web.Operator.Authz do
   """
   use Phoenix.Component
 
+  require Ash.Query
+
   alias Samen.OperatorPlane.Actor
   alias Samen.Web.{Auth, Mount}
   alias Samen.Web.Reads.Guard
@@ -208,7 +210,8 @@ defmodule Samen.Web.Operator.Authz do
   Armed (`auth_required?`), the role is `:operator_admin` for a principal whose ACTIVE membership in EXACTLY the
   organisation `config otp_app, :operator_org_id` names has the `:owner` or `:admin` role; for everyone else it is `nil`
   (fail closed): a membership in any other organisation, with any role, gives none; an operator organisation that is not
-  configured gives none to anybody; a role below admin gives none. The answer is read at every request, and again before each event and patch of an open page, so a membership that
+  configured gives none to anybody; a role below admin gives none; a row that stands for a customer's contact (an
+  `acct:` handle) gives none with any role. The answer is read at every request, and again before each event and patch of an open page, so a membership that
   is removed stops the next request or action. Not armed (development and test), it is the dev grant of
   `dev_operator_role/2`.
   """
@@ -225,7 +228,7 @@ defmodule Samen.Web.Operator.Authz do
         mods = %{user: Module.concat(namespace, User), membership: Module.concat(namespace, Membership)}
 
         case Samen.Auth.OrgActor.resolve(mods, principal_id, org_id) do
-          {:ok, %{role: role}} -> operator_role(role)
+          {:ok, %{role: role, user_id: user_id}} -> if team_member?(mods.user, user_id), do: operator_role(role)
           :error -> nil
         end
 
@@ -235,6 +238,20 @@ defmodule Samen.Web.Operator.Authz do
   end
 
   defp membership_role(_otp_app, _namespace, _principal_id), do: nil
+
+  # The operator's organisation also holds a user row for each customer's contact (the accounts list shows them): such a
+  # row is never one of the operator's own people. A failed read is "no".
+  defp team_member?(user, user_id) do
+    user
+    |> Ash.Query.filter(id == ^user_id)
+    |> Ash.Query.ensure_selected([:handle])
+    |> Ash.Query.limit(1)
+    |> Ash.read(authorize?: false)
+    |> case do
+      {:ok, [row]} -> not Samen.Web.Operator.Reads.contact_handle?(row.handle)
+      _ -> false
+    end
+  end
 
   defp operator_role(role) do
     if role in Samen.Scope.Role.operator_console_roles(), do: :operator_admin, else: nil

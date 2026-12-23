@@ -242,10 +242,11 @@ defmodule Driftwood.OperatorSeeds do
         authorize?: false
       )
 
+    # The contact works in the TENANT's organisation: here the row only links them to the account, with the lowest role.
     Op.Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{org_id: @operator_org_id, user_id: admin.id, role: :admin, status: "active"},
+      %{org_id: @operator_org_id, user_id: admin.id, role: :viewer, status: "active"},
       authorize?: false
     )
     |> Ash.create!()
