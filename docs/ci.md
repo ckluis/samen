@@ -520,7 +520,8 @@ when its last run is older than 24 hours (`after-merge`) or 60 hours (`nightly`)
 - A workflow that has never completed a run passes for its first 24 hours, and the check says so. After that it counts as red.
 
 **Limits.** The state is read when `ci-pr` runs, so a pull request whose check passed before `main` turned red can still
-merge. Whoever merges reads the state of `main` first: `python3 -I scripts/ci_main_state.py gate`. The schedule only exists once the file is on `main`. A pull request runs its own copy of the scripts and the
+merge. Whoever merges reads the state of `main` first:
+`GITHUB_REPOSITORY=<owner>/<repo> python3 -I scripts/ci_main_state.py gate --pr <number>`. The schedule only exists once the file is on `main`. A pull request runs its own copy of the scripts and the
 workflow (section 10, Limits); the after-merge run on `main` does not depend on that copy.
 
 ## 8. Generated counts
