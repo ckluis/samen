@@ -2867,6 +2867,24 @@ try do
 
   IO.puts("FLAGSHIP: release — operator_create and account_create each print one generated password; a second run says the address exists (exit 0 / 1) and prints none; the stdin form prints none")
 
+  # a person joins the organisation the account command made, by its id (the command gives it no slug); again; and an
+  # organisation nobody has
+  rel_sql = fn sql -> rel_run.(rel_psql, rel_pgargs ++ ["-d", rel_db, "-Atc", sql], []) |> elem(0) |> String.trim() end
+  [rel_org_table] = rel_sql.("select table_name from information_schema.tables where table_schema = 'public' and table_name ~ '^[a-z]+_org$'") |> String.split("\n")
+  rel_org_col = String.replace_suffix(rel_org_table, "_org", "")
+  acme = rel_sql.("select #{rel_org_col}_id from #{rel_org_table} where #{rel_org_col}_name = 'Acme'")
+  {m1, f1} = rel_eval.(rel_cmd.("member_add", ["rel-member@example.test", "--org", acme, "--role", "member"]), [])
+  {m2, f2} = rel_eval.(rel_cmd.("member_add", ["rel-member@example.test", "--org", acme, "--role", "member"]), [])
+  {m3, f3} = rel_eval.(rel_cmd.("member_add", ["rel-other@example.test", "--org", "no-such-org", "--role", "member"]), [])
+
+  if f1 != 0 or length(rel_pw.(m1)) != 1 or f2 != 0 or not (m2 =~ "is already a member") or rel_pw.(m2) != [] or f3 != 1 or
+       not (m3 =~ "no organisation has that slug or id") do
+    show.(m1 <> m2 <> m3, rel_secrets ++ rel_pw.(m1))
+    halt.(1, "FAIL (release): member_add did not add one member, say so the second time and refuse an unknown organisation (exits #{f1}, #{f2}, #{f3}).")
+  end
+
+  IO.puts("FLAGSHIP: release — member_add adds a person to an organisation by its id, says so the second time, and refuses an organisation nobody has")
+
   {op_pw, ac_pw} = :persistent_term.get({:flagship_probe, :rel_pws})
   :persistent_term.erase({:flagship_probe, :rel_pws})
 

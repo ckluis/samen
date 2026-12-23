@@ -1265,6 +1265,16 @@ defmodule Samen.KmsBindingTest do
       assert Binding.cached_mismatch?(@repo)
     end
 
+    test "a process that asked to be told and ended is forgotten; control: a live one is kept" do
+      :ok = Samen.Kms.Binding.Refresher.notify(self())
+      {pid, ref} = spawn_monitor(fn -> Samen.Kms.Binding.Refresher.notify(self()) end)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5_000
+      # the refresher's own monitor message is ahead of this call only once it was delivered: wait for the state, bounded
+      told = fn -> :sys.get_state(Samen.Kms.Binding.Refresher).notify end
+      assert Enum.any?(1..200, fn _ -> pid not in told.() || (Process.sleep(5) && false) end)
+      assert self() in told.()
+    end
+
     test "a reset ends the watch: no later pass reads the state of the repo again", %{a: a} do
       {_s, _} = unbound_with_rows(a)
       Application.put_env(:samen_core, :kms_binding_ttl_ms, 20)
