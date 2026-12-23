@@ -1,0 +1,19 @@
+# SABOTAGE: the POST doors are declared on a console that mounts no records
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_impersonation_post_test.exs
+# MUST_FAIL: the POST doors exist only on a console that mounts the records
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 64e37136..4154566b 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -319,7 +319,7 @@ defmodule Samen.Web.Router do
+ 
+       # The no-JavaScript doors of the record screen (ADR-056 D4): open an audited session with a reason, and ask for one
+       # record's protected fields. Declared with the screen. See `Samen.Web.Operator.RecordsController`.
+-      if Keyword.get(opts, :records) do
++      if is_list(opts) do
+         post("#{path}/impersonation/:org_id", Samen.Web.Operator.RecordsController, :open_session, private: %{samen_mount: mount})
+         post("#{path}/records/:org_id/reveal", Samen.Web.Operator.RecordsController, :request_reveal, private: %{samen_mount: mount})
+       end

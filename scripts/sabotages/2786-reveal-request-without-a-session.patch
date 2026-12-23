@@ -1,0 +1,20 @@
+# SABOTAGE: the request is filed for an actor built without a session
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_record_reveal_test.exs
+# MUST_FAIL: without an active session for that organisation nothing is filed
+diff --git a/samen_web/lib/samen/web/operator/record_reveal.ex b/samen_web/lib/samen/web/operator/record_reveal.ex
+index 2ca3bd2b..3fd47d31 100644
+--- a/samen_web/lib/samen/web/operator/record_reveal.ex
++++ b/samen_web/lib/samen/web/operator/record_reveal.ex
+@@ -55,7 +55,8 @@ defmodule Samen.Web.Operator.RecordReveal do
+     with :ok <- may_write(role),
+          :ok <- has_reason(reason),
+          :ok <- RateLimit.check(:operator_reveal_request, :operator_id, to_string(operator_id)),
+-         {:ok, actor, _session} <- Impersonation.gate(operator_id, org_id, Operator.otp_app(mount)),
++         _ <- Impersonation.gate(operator_id, org_id, Operator.otp_app(mount)),
++         actor = %{id: operator_id, org_id: org_id, role: :member, plane: :operator, impersonation: nil},
+          :ok <- RateLimit.check(:operator_reveal_request_org, :org_id, actor.org_id),
+          {:ok, record} <- Records.find(records, Impersonation.read_scope(actor), record_id),
+          {:ok, resource, action} <- revealable(records) do

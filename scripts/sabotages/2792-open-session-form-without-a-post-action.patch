@@ -1,0 +1,19 @@
+# SABOTAGE: the open-session form is submitted by script only
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_impersonation_post_test.exs
+# MUST_FAIL: without JavaScript the page's own form opens a session with a reason and leads to the masked records
+diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
+index fbd55355..a0cb4e95 100644
+--- a/samen_web/lib/samen/web/operator/records_live.ex
++++ b/samen_web/lib/samen/web/operator/records_live.ex
+@@ -298,7 +298,7 @@ defmodule Samen.Web.Operator.RecordsLive do
+                   reason and recorded in the tenant's ledger. Protected fields stay masked.
+                 </p>
+                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">{@open_error}</div>
+-                <form method="post" action={RecordsController.session_path(@samen_mount, @org_id)} phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
++                <form phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
+                   <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(RecordsController.session_path(@samen_mount, @org_id))} />
+                   <input type="text" name="reason" id="session-reason-input" aria-label="Reason for access"
+                     placeholder="Reason (e.g. ticket #1234)"

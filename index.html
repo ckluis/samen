@@ -487,7 +487,7 @@ end</pre></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
     <div><dt>Keys live in a protected folder</dt><dd>That is the working production store. The AWS KMS version is only a skeleton.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
-    <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. The approval page is in the framework; the request button exists only in the freight app so far.</dd></div>
+    <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
     <div><dt>Payments aren’t connected</dt><dd>Stripe ships as a separate package, tested against fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>

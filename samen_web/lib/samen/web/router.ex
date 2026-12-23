@@ -318,6 +318,13 @@ defmodule Samen.Web.Router do
       # from the session by the action itself. See `Samen.Web.Operator.AccountController`.
       post("#{path}/accounts", Samen.Web.Operator.AccountController, :create, private: %{samen_mount: mount})
       post("#{path}/accounts/:id/owner", Samen.Web.Operator.AccountController, :invite_owner, private: %{samen_mount: mount})
+
+      # The no-JavaScript doors of the record screen (ADR-056 D4): open an audited session with a reason, and ask for one
+      # record's protected fields. Declared with the screen. See `Samen.Web.Operator.RecordsController`.
+      if Keyword.get(opts, :records) do
+        post("#{path}/impersonation/:org_id", Samen.Web.Operator.RecordsController, :open_session, private: %{samen_mount: mount})
+        post("#{path}/records/:org_id/reveal", Samen.Web.Operator.RecordsController, :request_reveal, private: %{samen_mount: mount})
+      end
     end
   end
 

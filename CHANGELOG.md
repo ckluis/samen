@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an operator asks for a record's protected fields from the console, with or without JavaScript
+
+The operator's record screen (`/operator/records/:org_id`, ADR-056 D4) has a "Request reveal" form on every masked row. An owner or admin of that organisation decides it under Settings, Reveal approvals; the value is then shown to that operator for the approved window.
+
+- `Samen.Web.Operator.RecordReveal.request/4` is the one function behind the page's event and `POST <operator>/records/:org_id/reveal`. It needs a role that may write through the console, a reason, an active impersonation session for the organisation and a record of that organisation. The requester and the organisation come from the session, never from the form. The request and its event on the organisation's audit chain are one transaction, and it grants nothing.
+- One operator has at most one pending request per record.
+- `POST <operator>/impersonation/:org_id` opens the audited session with a reason, so the whole path works without JavaScript. Both POSTs are CSRF-protected, resolve the operator from the signed-in session, and exist only where `samen_operator_routes/2` names `records:`.
+- Limits (`Samen.Web.RateLimit`, tunable): `operator_session_open` and `operator_reveal_request`, 20 an hour per operator; `operator_session_open_org` and `operator_reveal_request_org`, 50 an hour per organisation. They apply to this screen's forms and events.
+
+No upgrade step: the forms come with the `records:` option.
+
 ### Changed: activity counts for the person's own organisation, and a customer's contact is not a console operator
 
 - The product event `session.signed_in` is recorded at a sign-in (password, second factor, OIDC) of a person with one organisation, and at a switch to an organisation the person belongs to (`Samen.Web.SignedInEvent`). An operator who acts in a customer's account does not count as that customer's activity.
@@ -38,7 +49,7 @@ Upgrading an app: step D22 of `docs/upgrade/from-v0.1.0.md`.
 
 - A protected field is `••••` unless a live reveal grant, approved by a different person, covers the record. A banner then names the record, the approver and when the window ends.
 - Every read asks the session again: the first render, a patch, a filter, a page turn. An open page asks by itself when the session or a window ends, and every ten seconds while a value is shown in clear. A read that is refused or fails leaves no row on the page.
-- Nothing can be changed from the page: it has no form and no row control, and a crafted write event is refused.
+- No record can be changed from the page: it has no create, archive or restore control, and a crafted write event is refused.
 - `samen_operator_routes/2` takes `records: [domain: MyApp.Vertical, resource: MyApp.Vertical.Record]`. Without it the route does not exist. A generated `--web` app names its `Vertical.Record`, and the account page links to the screen.
 - `Samen.Web.Operator.Impersonation.open_checked/5` is the one function behind the drill-ins' "Start session": the operator's account scope, the role, the reason, the audit event in the same transaction.
 

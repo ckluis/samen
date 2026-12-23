@@ -1,0 +1,19 @@
+# SABOTAGE: a session is opened from the record screen by any operator role that may impersonate
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_impersonation_post_test.exs
+# MUST_FAIL: an operator role that may not write opens nothing, by POST or by the page's event
+diff --git a/samen_web/lib/samen/web/operator/impersonation.ex b/samen_web/lib/samen/web/operator/impersonation.ex
+index b08b7ecd..5e52b78d 100644
+--- a/samen_web/lib/samen/web/operator/impersonation.ex
++++ b/samen_web/lib/samen/web/operator/impersonation.ex
+@@ -323,7 +323,7 @@ defmodule Samen.Web.Operator.Impersonation do
+   @spec open_for_records(String.t() | nil, atom() | nil, term(), term(), atom() | nil) ::
+           {:ok, Samen.Impersonation.Session.t()} | {:error, term}
+   def open_for_records(operator_id, role, org_id, reason, otp_app) do
+-    with true <- Operator.Authz.write_role?(role) || {:error, :not_authorized},
++    with true <- is_atom(role) || {:error, :not_authorized},
+          {:ok, org_id} <- known_org(org_id),
+          true <- (is_binary(reason) and String.trim(reason) != "") || {:error, :reason_required},
+          :ok <- RateLimit.check(:operator_session_open, :operator_id, to_string(operator_id)),
