@@ -1,0 +1,19 @@
+# SABOTAGE: An action is accepted as open on purpose although its policy gives no reason.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: each way to miss it fails, and names the actions left open
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index bf3cf23a..4690ae23 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -157,7 +157,7 @@ defmodule Samen.ResourceGovernance do
+   # Each policy with an `open: <why>` description, the actions it leaves open, and the reason.
+   defp open_policies(resource) do
+     if Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil do
+-      for %{description: "open:" <> why} = policy <- policies(resource), String.trim(why) != "" do
++      for %{description: "open:" <> why} = policy <- policies(resource), is_binary(why) do
+         names = for a <- judged(resource), applies(policy, a) == :always, not narrowed?(resource, a), do: a.name
+         {policy, names, String.trim(why)}
+       end

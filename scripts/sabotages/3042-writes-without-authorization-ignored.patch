@@ -1,0 +1,19 @@
+# SABOTAGE: The lint sees no write with authorize?: false.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: a write fails, on the call and on the changeset stage
+diff --git a/samen_core/lib/samen/lint/read_scope.ex b/samen_core/lib/samen/lint/read_scope.ex
+index 49dd4c65..d2eb1e05 100644
+--- a/samen_core/lib/samen/lint/read_scope.ex
++++ b/samen_core/lib/samen/lint/read_scope.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Lint.ReadScope do
+       # — so a read whose `authorize?: false` is smuggled through a name is still SEEN.
+       authz_vars = authorize_false_vars(body)
+       reads = authz_calls(body, authz_vars, @read_funs)
+-      writes = authz_calls(body, authz_vars, @write_funs)
++      writes = Enum.take(authz_calls(body, authz_vars, @write_funs), 0)
+       raws = raw_calls(body, repo_aliases)
+       others = authz_calls(body, authz_vars, @other_funs)
+ 
