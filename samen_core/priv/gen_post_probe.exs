@@ -501,7 +501,7 @@ try do
   ]
 
   moves_sql = fn sql ->
-    {out, code} = mix.(app_dir, ["run", "--no-compile", "-e", "#{module}.Repo.query!(#{inspect(sql)})"])
+    {out, code} = mix.(app_dir, ["run", "--no-compile", "-e", "{:ok, _, _} = Ecto.Migrator.with_repo(#{module}.Repo, & &1.query!(#{inspect(sql)}))"])
 
     if code != 0 do
       IO.puts(out)

@@ -71,6 +71,18 @@ config :samen_core, :catalog_parity_allow_list, [
   {"pat_patient", "pat_subject_id"}
 ]
 
+# The tables of fixtures whose domain is not in `:host_domains`, so the catalog does not hold them.
+config :samen_core, :uncatalogued_tables, %{
+  "arv_widget" => "a test fixture (test/support/archivable_fixture.ex); its domain is not registered",
+  "avf_person" => "a test fixture (test/support/archivable_fixture.ex); its domain is not registered",
+  "emb_article" => "a test fixture (test/support/embeddings_fixture.ex); its domain is not registered",
+  "oea_org_metric" => "a test fixture (test/support/org_analytics_fixture.ex); its domain is not registered",
+  "svc_contact" => "a test fixture (test/support/versioning_fixture.ex); its domain is not registered",
+  "svc_contact_versions" => "the change log of the svc_contact fixture",
+  "svs_snapshot" => "a test fixture (test/support/versioning_fixture.ex); its domain is not registered",
+  "svs_snapshot_versions" => "the change log of the svs_snapshot fixture"
+}
+
 # ADR-014 RP-D3 suppression fixture (test/support/suppression_fixture.ex) mounts the
 # Marketing scope under `sx*` abbrevs to prove the kernel suppression check is portable.
 # Its Subscriber declares the standard vault-routed `email` (column `pii_sxs_email`), so
