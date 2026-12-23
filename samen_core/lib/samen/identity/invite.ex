@@ -20,7 +20,8 @@ defmodule Samen.Identity.Invite do
   `create/3` runs through the resource's REAL actor-gated `:create` action (OrgScope + Verified + the rank-ceiling
   `RoleAtLeast(:admin)`/`ManageRole` pair, `Samen.Scopes.Identity.Blueprint.define_invitation/5`), in one transaction
   with the refusals that read the address: a person already in the organisation (`:already_member`), a suspended member
-  (`:suspended_member`: reactivate the membership instead; nothing reactivates by invitation) and an address already
+  (`:suspended_member`: reactivate the membership instead; nothing reactivates a suspended one by invitation; a removed
+  person, `Samen.Identity.Members`, is invited like anybody else and the accept reactivates the membership) and an address already
   invited (`:already_invited`). The policy answers first, so a person who may not invite learns nothing of the address,
   and a refused create leaves no row. The causes of a send that did not happen are `:mail_declared_none` (the
   deployment declares that it sends no mail, `Samen.Delivery.MailDeclaredNone`), `:no_mail_service` (no provider
@@ -65,6 +66,8 @@ defmodule Samen.Identity.Invite do
   alias Samen.Delivery.AuthMailer
   alias Samen.Delivery.MailDeclaredNone
   alias Samen.Identity.Confirm
+  alias Samen.Identity.MailRecipient
+  alias Samen.Identity.Members
   alias Samen.Identity.Reset
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
@@ -294,7 +297,8 @@ defmodule Samen.Identity.Invite do
     end
   end
 
-  # What the credential of `bidx` holds in `org_id`: `:none`, `:active`, or `:suspended` (a membership that is not active).
+  # What the credential of `bidx` holds in `org_id`: `:none` (a removed membership included: the person may be invited
+  # again), `:active`, or `:suspended` (a membership with any other status).
   defp membership_state(mods, bidx, org_id) do
     case find_credential(mods, bidx) do
       [%{id: credential_id}] -> user_state(mods, credential_id, org_id)
@@ -309,9 +313,14 @@ defmodule Samen.Identity.Invite do
     end
   end
 
-  defp membership_status([%{status: "active"} | _]), do: :active
-  defp membership_status([_inactive | _]), do: :suspended
   defp membership_status([]), do: :none
+
+  defp membership_status([%{status: status} | _]) do
+    case Members.standing(status) do
+      :removed -> :none
+      standing -> standing
+    end
+  end
 
   defp live_invitation?(mods, org_id, bidx, except_id) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -482,6 +491,57 @@ defmodule Samen.Identity.Invite do
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
+  end
+
+  @doc """
+  Withdraw every invitation of `org_id` for the addresses `bidxs` (blind indexes) that could still be accepted or sent
+  again, and audit each (`opts[:actor_id]`, `opts[:detail]`). Call it inside a transaction: it takes the address lock of
+  each address, as a create and a settle do, then the rows. `{:ok, count}`.
+  """
+  @spec withdraw(map(), String.t(), [String.t()], keyword()) :: {:ok, non_neg_integer()} | {:error, term()}
+  def withdraw(mods, org_id, bidxs, opts) when is_binary(org_id) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    bidxs = bidxs |> Enum.uniq() |> Enum.sort()
+    Enum.each(bidxs, &lock_invite(mods, org_id, &1))
+
+    mods.invitation
+    |> Ash.Query.filter(org_id == ^org_id and email_bidx in ^bidxs and status in ^@resendable)
+    |> Ash.Query.sort(id: :asc)
+    |> Ash.Query.ensure_selected([:id, :status])
+    # authz-scope: the invitations of one organisation, keyed on the address blind index
+    |> Ash.read!(authorize?: false)
+    |> Enum.reduce_while({:ok, 0}, fn row, {:ok, n} ->
+      with :revoked <- set_older_revoked(mods, row, now),
+           {:ok, _audit} <-
+             Audit.auth_event(mods.repo,
+               event: "invite_revoked",
+               subject_id: row.id,
+               actor_id: Keyword.get(opts, :actor_id),
+               detail: Keyword.get(opts, :detail)
+             ) do
+        {:cont, {:ok, n + 1}}
+      else
+        :left -> {:cont, {:ok, n}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  @doc """
+  The blind indexes of the addresses the user row `user` holds, resolved on the tenant plane of its own organisation. For
+  a person without a framework credential; `[]` when none can be read.
+  """
+  @spec address_indexes(map(), map()) :: [String.t()]
+  def address_indexes(mods, %{org_id: org_id} = user) do
+    actor = %{id: "members:#{user.id}", org_id: org_id, role: :member, kind: :tenant, plane: :tenant}
+
+    case Samen.Api.PiiResolution.resolve([user], mods.user, actor, repo: mods.repo) do
+      [%{emails: emails}] ->
+        for address <- MailRecipient.addresses(emails), {:ok, bidx} <- [BlindIndex.compute(address)], do: bidx
+
+      _ ->
+        []
+    end
   end
 
   # The older row is read again under `FOR UPDATE` and revoked only while it is still resendable: a row an accept made
@@ -827,7 +887,8 @@ defmodule Samen.Identity.Invite do
     |> Ash.create()
   end
 
-  # `{:error, :suspended_member}` for a person whose membership in the organisation is not active; nothing reactivates it.
+  # `{:error, :suspended_member}` for a person whose membership in the organisation is neither active nor removed; nothing
+  # reactivates it.
   defp not_suspended(mods, invitation, credential) do
     if user_state(mods, credential.id, invitation.org_id) == :suspended, do: {:error, :suspended_member}, else: :ok
   end
@@ -859,7 +920,8 @@ defmodule Samen.Identity.Invite do
   # appears in the body (token-blind — INV-1).
   defp notify_accept(mods, invitation, user) do
     mods.membership
-    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin])
+    # a removed person is no longer an admin of the organisation
+    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin] and (is_nil(status) or status != "removed"))
     |> Ash.Query.ensure_selected([:id, :user_id])
     |> Ash.read!(authorize?: false)
     |> Enum.each(fn membership ->
@@ -899,8 +961,13 @@ defmodule Samen.Identity.Invite do
 
   defp ensure_membership(mods, user, invitation) do
     case find_membership(mods, user.id, invitation.org_id) do
-      [membership] -> {:ok, membership}
-      [] -> create_membership(mods, invitation.org_id, user.id, invitation.role)
+      [%{status: status} = membership] ->
+        if Members.standing(status) == :removed,
+          do: Members.reactivate(membership, invitation.role),
+          else: {:ok, membership}
+
+      [] ->
+        create_membership(mods, invitation.org_id, user.id, invitation.role)
     end
   end
 

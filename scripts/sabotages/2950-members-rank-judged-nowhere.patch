@@ -1,0 +1,28 @@
+# SABOTAGE: A member change judges no rank, neither itself nor through the governed update.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: the whole table: an owner manages admin, member and viewer; an admin member and viewer; nobody else anybody
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..fe0ab871 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Identity.Members do
+ 
+     with {:ok, role} <- actor_role(ctx),
+          {:ok, target} <- target(ctx),
+-         :ok <- if(Role.may_manage?(role, target.role), do: :ok, else: {:error, :forbidden}) do
++         _ = Role.may_manage?(role, target.role) do
+       {:ok, role, target}
+     end
+   end
+@@ -296,7 +296,7 @@ defmodule Samen.Identity.Members do
+     end
+   end
+ 
+-  defp update(row, attrs, scope), do: row |> Ash.Changeset.for_update(:update, attrs, scope: scope) |> Ash.update(scope: scope)
++  defp update(row, attrs, scope), do: row |> Ash.Changeset.for_update(:update, attrs, scope: scope, authorize?: false) |> Ash.update(scope: scope, authorize?: false)
+ 
+   defp each(rows, fun) do
+     Enum.reduce_while(rows, :ok, fn row, :ok ->

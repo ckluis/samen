@@ -176,7 +176,7 @@ defmodule Samen.Meta.GenJourneyTest do
       ids = order |> Enum.flat_map(&elem(&1, 1))
 
       assert ids == Enum.uniq(ids)
-      assert Keyword.keys(order) == [:tenant, :operator, :crawl, :record]
+      assert Keyword.keys(order) == [:tenant, :operator, :crawl, :record, :people]
 
       for id <- ids do
         assert function_exported?(Module.concat(Journey, :Steps), id, 1), "step #{id} has no implementation"

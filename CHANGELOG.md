@@ -21,6 +21,40 @@ All notable changes to Samen are recorded here. The format follows
   and compiles the hex dependencies in a stage of their own, which a rebuild reuses. An app generated earlier takes the new file
   by comparing with a freshly generated app (step A5).
 
+### Added: a generated app serves its API over MCP
+
+`mix samen.gen.app` (with the API, the default) mounts `POST /mcp` beside `/api/v1` and `/api/help`: the app's read routes are MCP tools (`record_index`, `record_get`) for the same API keys. A resource you route later is a tool without another change.
+
+- The generated key plug puts the key's id on the key map, so the rate limit and telemetry count a key by its id.
+- The app gets two more tests. `test/mcp_parity_test.exs` checks that a tool is listed exactly when help lists its route and the API serves it. `test/api_key_scope_guard_test.exs` checks that every exposed resource has the key-scope policy first and that no two domains share a scope family.
+- Its `ci.sh` also runs `mix samen.verify.tool_actor_identity` and `mix samen.verify.tool_surface`.
+
+An app generated earlier changes nothing unless it wants the mount: step D24 of `docs/upgrade/from-v0.1.0.md` says how to add it.
+
+### Added: a members page, and a page to change one's own password
+
+`samen_settings_routes` mounts both; the settings sidebar links to the first and the Security page to the second.
+
+- `<settings>/members` (`Samen.Web.Settings.MembersLive`): an owner or an admin sees everyone in the organisation with their role, gives a role below their own to a person below it, and removes a person after a confirm step. Nobody changes or removes an owner here, or themselves. A member and a viewer are told that the page is an admin's. On the operator plane the page is read-only and names and addresses are `••••`.
+- `Samen.Identity.Members.change_role/5` and `remove/4` are the core functions behind it: one transaction under the organisation's lock, which judges the stored roles of both people again, writes the governed update and its audit row, and keeps at least one active owner.
+- A removal keeps the person's user row and records and sets the membership's `status` to `"removed"`. It revokes the API keys of the membership, withdraws the open invitations to their address, and disconnects their open pages. Their sessions stay, because the account can belong to other organisations. A removed person can be invited again and gets the same membership back with the invited role; the old keys stay revoked. Any other status that is not `"active"` refuses an invitation, as before.
+- `<settings>/security/password` (`Samen.Web.Settings.PasswordLive`), mounted with `spine_sessions: true`: it asks for the current password, and for an authenticator or recovery code when two-factor is on. The change keeps the session it was made in, ends the others, and ends unused reset links. A person who signs in through an identity provider only is pointed to the emailed reset link. `Samen.Identity.PasswordChange.run/4` is the core function.
+- Five attempts a minute with the current password per account (`:password_change_credential` in `Samen.Web.RateLimit`); codes count against the limit of the sign-in.
+
+Every write is a plain form POST, the same with and without JavaScript. Upgrading an app: step D25 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: a change to two-factor asks for a current code or the password
+
+- Turning two-factor off, asking for new recovery codes and enrolling another authenticator ask for a current authenticator or recovery code. Turning two-factor on asks for the current password. The attempts are limited as a sign-in is, and a change that is refused spends no recovery code.
+- `Samen.Web.Auth.TotpEnrollLive` has no events: its three forms post to `Samen.Web.Auth.TotpEnrollController` with a `confirmation` field. The page shows what the account's state is, also when it is opened again later.
+- A person without a password sets one through the emailed reset link before turning two-factor on.
+
+Upgrading an app: step D25 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: a completed password reset ends the account's other reset links
+
+Storing a new password through a reset link, an accepted invitation or the server command also ends the account's other unused reset links and its pending two-factor sign-ins, in the same transaction.
+
 ### Changed: a subject export names everything it leaves out and belongs to one organisation
 
 `Samen.Dsar.export_subject/2` returns one record's vaulted fields with a statement of its own limits.

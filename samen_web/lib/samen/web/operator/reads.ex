@@ -771,8 +771,10 @@ defmodule Samen.Web.Operator.Reads do
   defp account_key("acct:" <> tid), do: AccountRef.key(tid)
   defp account_key(_), do: nil
 
+  # A person removed from the operator's organisation is no contact of an account any more.
   defp memberships(mount, scope) do
     Mount.resource(mount, Membership)
+    |> Ash.Query.filter(is_nil(status) or status != "removed")
     |> Ash.Query.ensure_selected([:role, :status, :user_id, :org_id])
     |> read_all!(scope: scope)
   end

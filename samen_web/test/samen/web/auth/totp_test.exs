@@ -51,6 +51,7 @@ defmodule Samen.Web.Auth.TotpTest do
   alias Samen.WebTest.Operator.Org
   alias Samen.WebTest.Operator.Session
   alias Samen.WebTest.Operator.User
+  alias Samen.WebTest.TwoFactorPost
 
   @secret_key_base String.duplicate("a", 64)
 
@@ -600,12 +601,13 @@ defmodule Samen.Web.Auth.TotpTest do
       # reconnect BEFORE the user types the code
       {:ok, reconnected} = TotpEnrollLive.mount(params, session, %Phoenix.LiveView.Socket{})
 
-      code = NimbleTOTP.verification_code(scanned.assigns.raw_secret)
-      {:noreply, done} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, reconnected)
-      assert done.assigns.enrolled?
+      assert reconnected.assigns.raw_secret == scanned.assigns.raw_secret
+      conn = TwoFactorPost.enroll(mount, result.credential.id, result.password)
+      assert TwoFactorPost.query(conn) == %{"enrolled" => "1"}
 
       # The pending secret is gone: the next attempt (after a disable) is a new secret.
-      {:noreply, _} = TotpEnrollLive.handle_event("disable", %{}, done)
+      off = TwoFactorPost.post(mount, result.credential.id, :disable, %{"confirmation" => hd(TwoFactorPost.codes(conn))})
+      assert TwoFactorPost.query(off) == %{"disabled" => "1"}
       {:ok, next} = TotpEnrollLive.mount(params, session, %Phoenix.LiveView.Socket{})
       refute next.assigns.raw_secret == scanned.assigns.raw_secret
     end
@@ -639,45 +641,50 @@ defmodule Samen.Web.Auth.TotpTest do
     test "confirming with the CORRECT code enrolls and shows recovery codes once" do
       result = register!()
       mount = build_mount(:auth)
-      session = mount_session(mount)
-      {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => result.credential.id}, session, %Phoenix.LiveView.Socket{})
+      conn = TwoFactorPost.enroll(mount, result.credential.id, result.password)
 
-      code = NimbleTOTP.verification_code(socket.assigns.raw_secret)
-      {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, socket)
-
-      assert socket.assigns.enrolled?
-      assert length(socket.assigns.recovery_codes) == 10
+      assert TwoFactorPost.query(conn) == %{"enrolled" => "1"}
+      codes = TwoFactorPost.codes(conn)
+      assert length(codes) == 10
       refute is_nil(reread_credential(result.credential.id).totp_enabled_at)
+
+      # the landing shows them; the page opened again does not
+      flash = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, flash: conn.assigns.flash}}
+      params = %{"credential_id" => result.credential.id, "enrolled" => "1"}
+      {:ok, landing} = TotpEnrollLive.mount(params, mount_session(mount), flash)
+      assert landing.assigns.recovery_codes == codes
+      assert render_html(TotpEnrollLive, landing.assigns) =~ hd(codes)
+      {:ok, again} = TotpEnrollLive.mount(params, mount_session(mount), %Phoenix.LiveView.Socket{})
+      assert again.assigns.enrolled?
+      refute render_html(TotpEnrollLive, again.assigns) =~ hd(codes)
     end
 
     test "RED: a WRONG code does not enroll — POSITIVE control: retry with the right code does" do
       result = register!()
       mount = build_mount(:auth)
-      session = mount_session(mount)
-      {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => result.credential.id}, session, %Phoenix.LiveView.Socket{})
 
-      {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => "000000"}}, socket)
-      refute socket.assigns.enrolled?
+      wrong = TwoFactorPost.enroll(mount, result.credential.id, result.password, %{"totp_enroll" => %{"code" => "000000"}})
+      assert TwoFactorPost.query(wrong) == %{"error" => "1"}
       assert is_nil(reread_credential(result.credential.id).totp_enabled_at)
 
-      code = NimbleTOTP.verification_code(socket.assigns.raw_secret)
-      {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, socket)
-      assert socket.assigns.enrolled?
+      assert TwoFactorPost.query(TwoFactorPost.enroll(mount, result.credential.id, result.password)) == %{"enrolled" => "1"}
     end
 
     test "disable clears enrollment" do
       result = register!()
       mount = build_mount(:auth)
-      session = mount_session(mount)
-      {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => result.credential.id}, session, %Phoenix.LiveView.Socket{})
+      codes = mount |> TwoFactorPost.enroll(result.credential.id, result.password) |> TwoFactorPost.codes()
+      refute is_nil(reread_credential(result.credential.id).totp_enabled_at)
 
-      code = NimbleTOTP.verification_code(socket.assigns.raw_secret)
-      {:noreply, socket} = TotpEnrollLive.handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, socket)
-      assert socket.assigns.enrolled?
-
-      {:noreply, socket} = TotpEnrollLive.handle_event("disable", %{}, socket)
-      refute socket.assigns.enrolled?
+      off = TwoFactorPost.post(mount, result.credential.id, :disable, %{"confirmation" => hd(codes)})
+      assert TwoFactorPost.query(off) == %{"disabled" => "1"}
       assert is_nil(reread_credential(result.credential.id).totp_enabled_at)
+    end
+
+    test "the page has no events: a socket changes no factor" do
+      refute function_exported?(TotpEnrollLive, :handle_event, 3)
+      {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => Ash.UUID.generate()}, mount_session(build_mount(:auth)), %Phoenix.LiveView.Socket{})
+      refute render_html(TotpEnrollLive, socket.assigns) =~ "phx-submit"
     end
   end
 end

@@ -1,0 +1,19 @@
+# SABOTAGE: A removal leaves the open invitations to the address.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: an invitation of the address that was still open is withdrawn; one of another address stays
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..2448b6ec 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Identity.Members do
+ 
+     with {:ok, _role, target} <- judge(ctx, nil),
+          {:ok, person} <- person(ctx, target.user_id),
+-         {:ok, withdrawn} <- withdraw_invitations(ctx, person),
++         {:ok, withdrawn} <- withdraw_invitations(%{ctx | removal?: false}, person),
+          :ok <- lock_claim(ctx, person),
+          # what was read before the rows were locked is judged again on the locked rows
+          {:ok, role, target} <- judge(ctx, "FOR NO KEY UPDATE"),

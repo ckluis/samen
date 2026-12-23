@@ -246,6 +246,35 @@ defmodule Samen.Web.Auth.ResetTest do
       assert is_nil(reread_session(unrelated_session.id).revoked_at)
     end
 
+    for confirmed? <- [true, false] do
+      test "the account's other unused reset links and pending two-factor sign-ins end with the reset (address confirmed: #{confirmed?})" do
+        result = register!()
+        bystander = register!()
+        if unquote(confirmed?), do: Samen.WebTest.SpineAccounts.confirm!(result)
+
+        used = mint!(result, :password_reset)
+        others = for context <- [:password_reset, :password_reset, :totp_pending], do: {context, mint!(result, context)}
+        theirs = for context <- [:password_reset, :totp_pending], do: {context, mint!(bystander, context)}
+        assert Enum.all?(others ++ theirs, &live?/1)
+
+        # a refused reset ends nothing
+        assert {:error, :weak_password} = Reset.consume(used, "short", reset_mods())
+        assert Enum.all?(others, &live?/1)
+
+        assert {:ok, _} = Reset.consume(used, "a brand new passphrase", reset_mods())
+        refute Enum.any?(others, &live?/1)
+        assert {:error, :invalid_token} = Reset.consume(others |> hd() |> elem(1), "yet another passphrase", reset_mods())
+        assert Enum.all?(theirs, &live?/1)
+      end
+    end
+
+    defp mint!(account, context) do
+      {:ok, _row, raw} = TokenMint.mint(AuthToken, account.credential.id, context, "x", 3600)
+      raw
+    end
+
+    defp live?({context, raw}), do: Samen.Auth.TokenConsume.live_rows(AuthToken, context, {:digest, TokenMint.digest(raw)}) != []
+
     test "an ALREADY-revoked session for the same credential stays revoked (idempotent, no crash)" do
       result = register!()
       raw_token = raw_reset_token!(result)

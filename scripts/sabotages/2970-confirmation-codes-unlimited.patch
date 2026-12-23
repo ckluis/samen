@@ -1,0 +1,20 @@
+# SABOTAGE: A confirmation code is not counted against the sign-in's limit.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/two_factor_confirmation_test.exs
+# MUST_FAIL: the sixth code in a minute is refused, whichever form it is typed into, and it is the budget of the sign-in
+diff --git a/samen_web/lib/samen/web/auth/reauth.ex b/samen_web/lib/samen/web/auth/reauth.ex
+index 1ebce4bc..7054e229 100644
+--- a/samen_web/lib/samen/web/auth/reauth.ex
++++ b/samen_web/lib/samen/web/auth/reauth.ex
+@@ -69,8 +69,7 @@ defmodule Samen.Web.Auth.Reauth do
+       auth_token: Mount.resource(mount, AuthToken),
+       on_sessions_revoked: &SessionSockets.disconnect(conn, &1),
+       check_code: fn code ->
+-        with :ok <- RateLimit.check(:totp_verify_credential, :credential, to_string(credential_id)),
+-             do: Totp.verify_factor(totp, credential_id, code)
++        Totp.verify_factor(totp, credential_id, code)
+       end
+     })
+   end

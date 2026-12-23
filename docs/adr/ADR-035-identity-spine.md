@@ -585,6 +585,12 @@ GET `<.link patch>` — navigation, no write). A7 enrollment pairs
 `POST /settings/security/2fa{,/recovery_codes,/disable}` → `Samen.Web.Auth.TotpEnrollController`
 under `samen_settings_routes/3`'s existing `spine_totp` gate.
 
+**Amended 2026-12-22.** The three A7 writes are the controller POSTs only, with and without JavaScript
+(`TotpEnrollLive` has no events), and each asks for a confirmation in the transaction of the change
+(`Samen.Identity.Reauth`): a current authenticator or recovery code when two-factor is on, else the current
+password, under the sign-in's limits. `GET`/`POST /settings/security/password` (`Samen.Web.Settings.PasswordLive`,
+under `spine_sessions`) changes one's own password the same way.
+
 ### 11.3 Mechanism (reuse, not duplication)
 
 The controller — never the LiveView — is the AUTHORITATIVE mutation + rate-limit site (a

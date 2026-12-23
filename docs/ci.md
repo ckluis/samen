@@ -275,11 +275,12 @@ applies are the endpoint's server flag and port, the repo pool, the key director
 refuses to run when a mail-delivery override is present. A journey that cannot start, exits non-zero or ends without its
 verdict line fails the probe.
 
-The steps are four strands, each an ordered list defined once in `Journey.Steps.order/0` (the script, the probe, the ratchet
+The steps are five strands, each an ordered list defined once in `Journey.Steps.order/0` (the script, the probe, the ratchet
 test and the self-tests all read it from there): `tenant` (t0 to t14: anonymous sign-in redirect, sign-up, verification mail,
 resend, verify, sign-in, landing, onboarding wizard, invite, teammate, org isolation, operator console refused, sign-out),
-`operator` (o0 to o4), `crawl` (c1 to c2: every link and form action of every signed-in page, the websocket upgrade) and
-`record` (r1 to r5: the generated record screen, masking, reveal). Every request asserts its status, its `location` and
+`operator` (o0 to o4), `crawl` (c1 to c2: every link and form action of every signed-in page, the websocket upgrade),
+`record` (r1 to r5: the generated record screen, masking, reveal) and `people` (p1 to p3: a role changed and a person removed on
+the members page, the owner's own password changed). Every request asserts its status, its `location` and
 text that proves the page. A step that cannot run (it crashes, returns no context, or needs something an earlier step did not
 produce) is a failure, never a skip.
 
