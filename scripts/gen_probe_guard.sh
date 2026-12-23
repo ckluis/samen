@@ -189,6 +189,18 @@ run_gen_probe() {
     trap gen_probe_restore SIGINT SIGTERM ERR EXIT
   fi
 
+  # samen_core is compiled BEFORE the probe gets its own temporary directory: Mix keeps its build lock under the system temp
+  # directory, so two probes with private ones would not see each other's lock and could write one `_build` at the same time.
+  # Once it is compiled, the probes only read it.
+  local compiled
+  if ! compiled="$(cd "$REPO_ROOT/samen_core" && mix compile 2>&1)"; then
+    printf '%s\n' "$compiled"
+    gen_probe_restore
+    trap - SIGINT SIGTERM ERR EXIT
+    echo "==> $label: FAILED (samen_core does not compile)"
+    return 1
+  fi
+
   local -x TMPDIR="$GEN_PROBE_TMP"
 
   echo ""

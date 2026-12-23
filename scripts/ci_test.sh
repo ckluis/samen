@@ -1848,7 +1848,10 @@ case_GENPROBE() {
   printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
   cat > "$B/mix" <<'STUB'
 #!/usr/bin/env bash
-# stub for `mix run <probe>`: reserve into the registry the probe was GIVEN, then behave per GP_MODE
+# stub for `mix compile` (samen_core, before the probe) and `mix run <probe>`: reserve into the registry the probe was
+# GIVEN, then behave per GP_MODE
+echo "$1 tmp ${TMPDIR:-<unset>}" >> "$GP_LOG"
+if [[ "$1" == compile ]]; then echo "compile output"; exit "${GP_COMPILE_RC:-0}"; fi
 probe="$2"
 reg="${SAMEN_ABBREV_REGISTRY:-$REPO_ROOT/samen_core/priv/abbrev_registry.json}"
 echo "reserved-by-$probe" >> "$reg"
@@ -1878,6 +1881,14 @@ STUB
   has "$T/gp.log" 'gen_post_probe.exs saw /.*samen_ci_registry_private\.' "GENPROBE: the probe was pointed at a private registry copy"
   eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: the committed registry is byte-identical afterwards (the reservation went to the copy)"
   eq "$(ls "$T/gp.tmp"/samen_ci_registry_private.* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and the private copy is removed"
+  # 1b. samen_core is compiled under the SHARED temporary directory (Mix's build lock lives there), then the probe gets its own
+  eq "$(grep -E '^(compile|run) tmp ' "$T/gp.log" | head -1)" "compile tmp $T/gp.tmp" "GENPROBE: samen_core is compiled first, under the temporary directory all probes share"
+  has "$T/gp.log" '^run tmp /.*samen_ci_probe_tmp\.' "GENPROBE: ... and the probe then runs under its own"
+  : > "$T/gp.log"
+  gp priv/gen_post_probe.exs GP_COMPILE_RC=1 > "$T/gp1b" 2>&1; eq "$?" 1 "GENPROBE: a samen_core that does not compile fails the probe"
+  has "$T/gp1b" 'compile output' "GENPROBE: ... and shows what the compiler said"
+  hasnt "$T/gp.log" '^run ' "GENPROBE: ... without running it"
+  eq "$(ls "$T/gp.tmp" | wc -l | tr -d ' ')" "0" "GENPROBE: ... and leaves nothing behind"
   # 2. a probe that writes the committed file anyway is caught, the file repaired, the run fails
   gp priv/gen_post_probe.exs GP_MODE=committed > "$T/gp2" 2>&1; eq "$?" 2 "GENPROBE: a probe that writes the committed registry FAILS (exit 2)"
   has "$T/gp2" 'FATAL: .* left .*abbrev_registry.json changed' "GENPROBE: ... saying what it left changed"
@@ -1954,6 +1965,7 @@ case_GENHEX() {
   : > "$hx/packages/hexpm/seed.tar"; : > "$hx/hex.config"; echo stale-registry-cache > "$hx/cache.ets"
   cat > "$B/mix" <<'STUB'
 #!/usr/bin/env bash
+if [[ "$1" == compile ]]; then exit 0; fi
 probe="$2"
 # the Hex home the probe was given: where it is, what it was seeded with (packages yes, the raced cache.ets no)
 echo "$probe hex ${HEX_HOME:-<unset>} packages=$([[ -f "${HEX_HOME:-/nonexistent}/packages/hexpm/seed.tar" ]] && echo seeded || echo missing) cache_ets=$([[ -e "${HEX_HOME:-/nonexistent}/cache.ets" ]] && echo copied || echo absent) config=$([[ -f "${HEX_HOME:-/nonexistent}/hex.config" ]] && echo seeded || echo missing)" >> "$GH_LOG"
