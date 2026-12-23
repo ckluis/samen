@@ -86,12 +86,12 @@ defmodule Samen.Web.Settings.Reads do
   @type actor_result :: {:ok, %{id: String.t(), role: atom()}} | :none | :denied | {:error, :unavailable}
 
   @typedoc "The principal a session carries, independent of any org (a credential is org-less; its user is per org)."
-  @type principal_ref :: {:credential, String.t()} | {:user, String.t()} | {:dev, String.t()} | :none | {:error, :unavailable}
+  @type principal_ref :: {:credential, String.t()} | {:user, String.t()} | {:dev, String.t()} | {:operator, String.t()} | :none | {:error, :unavailable}
 
   @doc """
   The session's PRINCIPAL, org-less: `{:credential, id}` (the spine session token resolved to a live session),
   `{:user, id}` (the legacy BYO `samen_current_user` key), `{:dev, id}` (the DISARMED-ONLY `:current_user_id`
-  label / `?user=` legs), `:none`, or `{:error, :unavailable}` when the session lookup failed.
+  label / `?user=` legs), `:none` (`{:operator, id}` is built only by the operator-plane gate, `Samen.Web.TenantAuthz`), or `{:error, :unavailable}` when the session lookup failed.
   """
   @spec principal_ref(Mount.t() | nil, map(), map()) :: principal_ref()
   def principal_ref(%Mount{plane: %{kind: :operator}}, _params, _session), do: :none

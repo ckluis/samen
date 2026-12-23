@@ -233,10 +233,13 @@ defmodule Samen.Web.Operator.Live do
 
   # The Portfolio page is mounted only by a host that asks for it (`include_aggregate: true`, or its own route): a render
   # that knows its router links it only when the router serves it, so the console never links a page it does not mount.
-  defp aggregate_mounted?(mount) do
+  defp aggregate_mounted?(mount), do: served?(mount, "/operator/aggregate")
+
+  @doc "Whether the host's router serves `path`. `true` on a mount that does not know its router (a unit render)."
+  def served?(mount, path, method \\ "GET") do
     case label(mount, Samen.UI.Nav.router_label(), nil) do
       nil -> true
-      router -> Phoenix.Router.route_info(router, "GET", "/operator/aggregate", "localhost") != :error
+      router -> Phoenix.Router.route_info(router, method, path, "localhost") != :error
     end
   end
 

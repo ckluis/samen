@@ -1,0 +1,19 @@
+# SABOTAGE: The organisation of an operator-plane page is given without an open session.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: a page that takes its organisation from the session of the request asks for the same
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 7fcb9b12..58426690 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -355,7 +355,7 @@ defmodule Samen.Web.CurrentOrg do
+   defp operator_session_org(mount, operator_id, org_id) do
+     case Samen.Web.Operator.Impersonation.gate(operator_id, org_id, Samen.Web.Operator.otp_app(mount)) do
+       {:ok, _actor, _session} -> org_id
+-      _ -> nil
++      _ -> org_id
+     end
+   end
+ 

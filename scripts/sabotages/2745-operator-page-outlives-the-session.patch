@@ -1,0 +1,19 @@
+# SABOTAGE: An open page keeps reading after the impersonation session is closed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: an open inbox is read-only and ends with the session
+diff --git a/samen_web/lib/samen/web/tenant_actor.ex b/samen_web/lib/samen/web/tenant_actor.ex
+index 324b8f2d..db33c1c3 100644
+--- a/samen_web/lib/samen/web/tenant_actor.ex
++++ b/samen_web/lib/samen/web/tenant_actor.ex
+@@ -436,7 +436,7 @@ defmodule Samen.Web.TenantActor do
+ 
+   @doc false
+   def operator_page_message(_message, socket) do
+-    if not unresolved_page?(socket) or match?({:ok, _}, socket_scope(socket, socket.assigns.org_id)),
++    if not unresolved_page?(socket) or is_binary(socket.assigns.org_id),
+       do: {:cont, socket},
+       else: {:halt, Phoenix.LiveView.redirect(socket, to: Mount.label(socket.assigns.samen_mount, :login_path, "/login"))}
+   end

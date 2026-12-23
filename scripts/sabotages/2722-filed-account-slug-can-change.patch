@@ -1,0 +1,19 @@
+# SABOTAGE: a filed account may change the slug that names its tenant
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_account_reference_test.exs
+# MUST_FAIL: a filed account keeps the slug it was opened with
+diff --git a/samen_core/lib/samen/identity/slug_free.ex b/samen_core/lib/samen/identity/slug_free.ex
+index a312f9e8..1bff2a9c 100644
+--- a/samen_core/lib/samen/identity/slug_free.ex
++++ b/samen_core/lib/samen/identity/slug_free.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Identity.SlugFree do
+ 
+     case stored(changeset) do
+       {:ok, %{slug: ^slug}} -> changeset
+-      {:ok, %{id: id, org_id: org_id}} when org_id in [nil, id] -> check_own_uuid(changeset, slug, id)
++      {:ok, %{id: id, org_id: org_id}} when org_id in [nil, id] or is_binary(org_id) -> check_own_uuid(changeset, slug, id)
+       {:ok, _filed} -> Ash.Changeset.add_error(changeset, field: :slug, message: "is set when the account is opened and does not change")
+       :error -> Ash.Changeset.add_error(changeset, field: :slug, message: "could not be checked")
+     end

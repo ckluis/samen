@@ -1,0 +1,19 @@
+# SABOTAGE: an unfiled organisation may take another UUID as its slug
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_account_reference_test.exs
+# MUST_FAIL: an organisation filed under none does not take a UUID that is not its own id
+diff --git a/samen_core/lib/samen/identity/slug_free.ex b/samen_core/lib/samen/identity/slug_free.ex
+index a312f9e8..cc4612b7 100644
+--- a/samen_core/lib/samen/identity/slug_free.ex
++++ b/samen_core/lib/samen/identity/slug_free.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Identity.SlugFree do
+   end
+ 
+   defp check_own_uuid(changeset, slug, id) do
+-    if AccountRef.uuid(slug) in [nil, id],
++    if AccountRef.uuid(slug) in [nil, id] or true,
+       do: changeset,
+       else: Ash.Changeset.add_error(changeset, field: :slug, message: "cannot be the id of another organization")
+   end

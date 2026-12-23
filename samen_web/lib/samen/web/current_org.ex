@@ -110,6 +110,11 @@ defmodule Samen.Web.CurrentOrg do
   @spec resolve(Mount.t() | nil, map(), map()) :: String.t() | nil
   def resolve(mount, params, session) do
     cond do
+      # 0. The OPERATOR plane of an armed host: an organisation the signed-in operator holds an open
+      #    impersonation session for, or none. No tenant membership is consulted.
+      armed_operator_plane?(mount) ->
+        operator_session_org(mount, conn_operator_id(mount, session), selected_org(mount, params, session))
+
       # 1. The mount ADOPTED the `:authn` seam AND its host is armed → the fail-closed
       #    prod path: an authenticated principal, constrained to its authorized orgs
       #    (driftwood-prod; the positive control). A `?org=` is NEVER trusted as identity.
@@ -274,6 +279,8 @@ defmodule Samen.Web.CurrentOrg do
     * `:unconstrained` (the explicitly DISARMED dev/dogfood posture, or an operator-plane mount
       whose authorization is the T146/T150 gate) — the historical `?org=` convenience,
       byte-for-byte unchanged.
+    * `{:operator, id}` (a module on the operator plane of an armed host) — the requested or current org while that
+      operator holds an open impersonation session for it, else `nil`.
     * no pin at all (a LiveView mounted outside the framework tenant macros) — the posture is
       re-derived from the mount: DISARMED keeps the convenience; ARMED refuses the param and
       keeps `mount/3`'s fail-closed answer. So the fix holds even where the hook does not run.
@@ -288,6 +295,10 @@ defmodule Samen.Web.CurrentOrg do
       :unconstrained ->
         requested || current
 
+      {:operator, operator_id} ->
+        mount = Map.get(assigns, :samen_mount)
+        operator_session_org(mount, operator_id, plane_org(mount) || requested || current)
+
       list when is_list(list) ->
         if is_binary(requested) and requested in list, do: requested, else: current
 
@@ -295,6 +306,56 @@ defmodule Samen.Web.CurrentOrg do
         if tenant_gate_armed?(Map.get(assigns, :samen_mount)),
           do: current,
           else: requested || current
+    end
+  end
+
+  @doc """
+  The organisation a page of the operator plane was ASKED for (the mount's own, else `?org=`, else the one it holds), before any
+  impersonation session is asked. Only for a page with its own gate that must name the organisation to open a session for it
+  (the desk chat); every other page takes `reresolve/2`.
+  """
+  @spec requested_org(Phoenix.LiveView.Socket.t() | map(), map()) :: String.t() | nil
+  def requested_org(socket, params) do
+    assigns = socket_assigns(socket)
+
+    case Map.get(assigns, :samen_authorized_orgs) do
+      {:operator, _id} -> plane_org(Map.get(assigns, :samen_mount)) || param_org(params) || Map.get(assigns, :org_id)
+      _ -> reresolve(socket, params)
+    end
+  end
+
+  @doc """
+  The organisation of a controller's request, for one that asks `Samen.Web.TenantActor.scope/3` who acts in it: `resolve/3`,
+  and on the operator plane of an armed host the organisation ASKED for, so a missing session is that scope's refusal.
+  """
+  @spec conn_org(Mount.t() | nil, map(), map()) :: String.t() | nil
+  def conn_org(mount, params, session) do
+    if armed_operator_plane?(mount), do: selected_org(mount, params, session), else: resolve(mount, params, session)
+  end
+
+  @doc "Whether `mount` is a module mounted on the operator plane of an armed host: its organisation needs an open session."
+  @spec armed_operator_plane?(Mount.t() | nil) :: boolean()
+  def armed_operator_plane?(%Mount{plane: %{kind: :operator}} = mount), do: tenant_gate_armed?(mount)
+  def armed_operator_plane?(_mount), do: false
+
+  # The operator id of a request, only for a principal that holds an operator role on this mount.
+  defp conn_operator_id(mount, session) do
+    if Samen.Web.Operator.Authz.resolve_role(mount, session),
+      do: Samen.Web.Operator.Authz.principal_id(mount, session)
+  end
+
+  # An organisation the mount names (`target_org_id`) is the only one it shows, whatever the request asks: the plane's own
+  # scope reads that one.
+  defp selected_org(mount, params, session), do: plane_org(mount) || param_org(params) || session_org(session)
+
+  defp plane_org(%Mount{plane: %{target_org_id: org_id}}) when is_binary(org_id), do: org_id
+  defp plane_org(_mount), do: nil
+
+  # `org_id` while the operator's session for it is open, else `nil` (no organisation: nothing is read).
+  defp operator_session_org(mount, operator_id, org_id) do
+    case Samen.Web.Operator.Impersonation.gate(operator_id, org_id, Samen.Web.Operator.otp_app(mount)) do
+      {:ok, _actor, _session} -> org_id
+      _ -> nil
     end
   end
 

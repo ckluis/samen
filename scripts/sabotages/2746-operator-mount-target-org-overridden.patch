@@ -1,0 +1,19 @@
+# SABOTAGE: A mount that names its organisation shows the one the request asks for.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: a mount that names its organisation shows no other
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 7fcb9b12..93b3ba59 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -346,7 +346,7 @@ defmodule Samen.Web.CurrentOrg do
+ 
+   # An organisation the mount names (`target_org_id`) is the only one it shows, whatever the request asks: the plane's own
+   # scope reads that one.
+-  defp selected_org(mount, params, session), do: plane_org(mount) || param_org(params) || session_org(session)
++  defp selected_org(mount, params, session), do: param_org(params) || session_org(session) || plane_org(mount)
+ 
+   defp plane_org(%Mount{plane: %{target_org_id: org_id}}) when is_binary(org_id), do: org_id
+   defp plane_org(_mount), do: nil

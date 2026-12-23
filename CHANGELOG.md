@@ -34,6 +34,32 @@ A pending reveal request (`/settings/reveal-approvals`) is approved or denied on
 
 No upgrade step: the routes come with the macro.
 
+### Changed: a module on the operator plane carries its own gate
+
+On an armed host, a framework module mounted with `plane: :operator` asks for the operator role of the signed-in person and
+for that operator's open impersonation session for the organisation it shows, whatever the router around it lists.
+
+- `Samen.Web.TenantAuthz` runs `Samen.Web.Operator.Authz`'s `:require_operator` on such a mount; one with no
+  `:operator_authority` label admits nobody.
+- `Samen.Web.TenantActor.scope/3` answers there with the session's own actor (the operator's id and the session marker, so a
+  read carries both), `:denied` without a session, and an error when the lookup failed. CSV, ICS and file routes ask the same.
+- `Samen.Web.CurrentOrg.resolve/3` and `reresolve/2` give an organisation only while the session is open. A mount that names
+  `target_org_id` shows that organisation and no other.
+- The notification and AI pages are read-only there, and an open page is left at its next event or message once the session ends.
+- The disarmed development posture is unchanged.
+
+Upgrading an app: step D21 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: an account row stands for a tenant by id
+
+- `Samen.Identity.AccountRef.of/1` is the one rule for which tenant an account in the operator console stands for: an organisation filed under none is its own tenant (its id); a filed one whose slug is a UUID stands for that tenant (the back-reference the operator's book writes); any other filed one is its own tenant. The console's billing, admin contact, ticket and activity joins, its act-as and impersonation links and the workspace directories (`Samen.Web.Operator.Reads.account_names/2`, driftwood's and pawchart's `Directory.orgs/0`) use it. A slug that is not a UUID is a display name.
+- The slug of a filed organisation is written when the account is opened; `Org :update` refuses to change it, and refuses an unfiled organisation a UUID other than its own id.
+- A tenant that signed up and that the book also has a filed row for is one account in the list, the page and the header tiles.
+- `member.add --org` with a UUID names the organisation with that id only.
+- "Open account" and "Impersonate" are offered on an account only when the host's router serves the page they lead to.
+
+Upgrading an app: step F6 of `docs/upgrade/from-v0.1.0.md` (two read-only checks, and customers, handles or tickets that name a tenant by a text slug).
+
 ### Security: plug 1.21.0
 
 Every lockfile that locks `plug` moves it from 1.20.6 to 1.21.0, the release the registry's advisory names as fixed
