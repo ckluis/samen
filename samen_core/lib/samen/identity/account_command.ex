@@ -277,7 +277,7 @@ defmodule Samen.Identity.AccountCommand do
     end
   end
 
-  # The organisation by id or by slug (the slug rule keeps the two apart: no slug equals another organisation's id).
+  # The organisation by id or by slug. A UUID names an id only: a slug that holds one is a reference to another tenant.
   defp find_org(_mods, ref) when ref in [nil, ""], do: {:error, :org_required}
 
   defp find_org(mods, ref) do
@@ -285,9 +285,9 @@ defmodule Samen.Identity.AccountCommand do
     ref = String.trim(ref)
 
     query =
-      case Ecto.UUID.cast(ref) do
-        {:ok, id} -> Ash.Query.filter(mods.org, id == ^id or slug == ^ref)
-        :error -> Ash.Query.filter(mods.org, slug == ^ref)
+      case Samen.Identity.AccountRef.uuid(ref) do
+        nil -> Ash.Query.filter(mods.org, slug == ^ref)
+        id -> Ash.Query.filter(mods.org, id == ^id)
       end
 
     # authz-scope: server command, keyed on the one organisation the operator names (<=1 row)

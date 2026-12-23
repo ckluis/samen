@@ -27,6 +27,16 @@ for that operator's open impersonation session for the organisation it shows, wh
 
 Upgrading an app: step D21 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: an account row stands for a tenant by id
+
+- `Samen.Identity.AccountRef.of/1` is the one rule for which tenant an account in the operator console stands for: an organisation filed under none is its own tenant (its id); a filed one whose slug is a UUID stands for that tenant (the back-reference the operator's book writes); any other filed one is its own tenant. The console's billing, admin contact, ticket and activity joins, its act-as and impersonation links and the workspace directories (`Samen.Web.Operator.Reads.account_names/2`, driftwood's and pawchart's `Directory.orgs/0`) use it. A slug that is not a UUID is a display name.
+- The slug of a filed organisation is written when the account is opened; `Org :update` refuses to change it, and refuses an unfiled organisation a UUID other than its own id.
+- A tenant that signed up and that the book also has a filed row for is one account in the list, the page and the header tiles.
+- `member.add --org` with a UUID names the organisation with that id only.
+- "Open account" and "Impersonate" are offered on an account only when the host's router serves the page they lead to.
+
+Upgrading an app: step F6 of `docs/upgrade/from-v0.1.0.md` (two read-only checks, and customers, handles or tickets that name a tenant by a text slug).
+
 ### Security: plug 1.21.0
 
 Every lockfile that locks `plug` moves it from 1.20.6 to 1.21.0, the release the registry's advisory names as fixed
