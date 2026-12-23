@@ -2158,6 +2158,15 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
             errors.append("job %s verdict is %s, not PASS" % (n, last.get("verdict")))
         if last.get("mode") != plan["mode"]:
             errors.append("job %s ran mode %s, expected %s" % (n, last.get("mode"), plan["mode"]))
+        # what a job left to the after-merge run is what the plan announced, step by step: a job that says nothing, or says
+        # something else, left out checks nobody was told about
+        if planned_deferred is not None:
+            for sid in spec[n]["steps"]:
+                got = (last.get("deferred") or {}).get(sid)
+                if got != planned_deferred.get(sid):
+                    errors.append("job %s: %s deferred %s, the plan said %s" % (
+                        n, sid, "nothing it reported" if got is None else got.get("count"),
+                        "none" if planned_deferred.get(sid) is None else planned_deferred[sid]["count"]))
         # every job must have tested THE commit under verification, as committed: a job that checked out another
         # ref (a re-pointed `ref:`, a moved PR head) or ran over a tree with extra/changed files at start
         # (`tree` is the driver's content snapshot, untracked-not-ignored files included) vouches for other code
@@ -2168,15 +2177,6 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
                           % (n, (last.get("tree") or "none")[:12], expect_head[0][:12], expect_head[1][:12]))
         if expect_base and last.get("base_sha") != expect_base:
             errors.append("job %s ran against base %s, expected %s (the PR's base)" % (n, (last.get("base_sha") or "none")[:10], expect_base[:10]))
-        # what a job left to the after-merge run is what the plan announced, step by step: a job that says nothing, or says
-        # something else, left out checks nobody was told about
-        if planned_deferred is not None:
-            for sid in spec[n]["steps"]:
-                got = (last.get("deferred") or {}).get(sid)
-                if got != planned_deferred.get(sid):
-                    errors.append("job %s: %s deferred %s, the plan said %s" % (
-                        n, sid, "nothing it reported" if got is None else got.get("count"),
-                        "none" if planned_deferred.get(sid) is None else planned_deferred[sid]["count"]))
         subs = {}
         for st in last.get("steps") or []:
             m = SHARD_SUFFIX.search(st["id"])
@@ -2251,17 +2251,17 @@ def actions_verify(plan, results_dir, expect_base, expect_totals=None, expect_he
         out("**Sharded accounting (sum over slices must equal the selected total):**")
         for l in slice_lines:
             out(l)
-    if plan["excluded"]:
-        out("")
-        out("**Excluded from Actions (declared in `ci/steps.conf`, never silent):**")
-        for e in plan["excluded"]:
-            out("- `%s` — %s" % (e["id"], e["reason"]))
     if any(d["count"] for d in (planned_deferred or {}).values()):
         out("")
         out("**Deferred to the after-merge run on main (selected by this change, not run, not passed):**")
         for sid, d in sorted(planned_deferred.items()):
             if d["count"]:
                 out("- `%s`: %d (%s)" % (sid, d["count"], ", ".join(d["items"])))
+    if plan["excluded"]:
+        out("")
+        out("**Excluded from Actions (declared in `ci/steps.conf`, never silent):**")
+        for e in plan["excluded"]:
+            out("- `%s` — %s" % (e["id"], e["reason"]))
     if total == 0:
         errors.append("the plan has 0 runnable steps — an empty matrix verifies nothing and is not a pass")
     if covered != total and not errors:
