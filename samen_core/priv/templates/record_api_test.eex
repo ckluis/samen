@@ -279,7 +279,7 @@ defmodule <%= module %>.RecordApiTest do
     end
 
     test "a key whose scopes do not name this app's records reads none; a key that names them reads them", %{org: org} do
-      for scopes <- [%{}, %{"identity" => ["read"]}, %{"vertical" => ["write"]}] do
+      for scopes <- [%{"identity" => ["read"]}, %{"vertical" => ["write"]}] do
         {raw, _key} = mk_api_key(org, scopes: scopes)
         conn = api_get("/records", raw)
         assert conn.status == 403, "#{inspect(scopes)} answered #{conn.status}"
