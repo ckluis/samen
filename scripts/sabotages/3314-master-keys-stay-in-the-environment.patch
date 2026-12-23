@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_keyring_test.exs
 # MUST_FAIL: the variable leaves the environment when it has been read, and the keyring stays
 diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
-index 32ebcc84..b26e9f1c 100644
+index 5397428..53ea99c 100644
 --- a/samen_core/lib/samen/kms/keyring.ex
 +++ b/samen_core/lib/samen/kms/keyring.ex
-@@ -78,7 +78,7 @@ defmodule Samen.Kms.Keyring do
-     with {:ok, keyring} <- found_or_read(found, text, prod?),
+@@ -76,7 +76,7 @@ defmodule Samen.Kms.Keyring do
+     with {:ok, keyring} <- found_or_read(held(), text, prod?),
           {:ok, keyring} <- allowed(keyring, prod?) do
        :persistent_term.put(@held, keyring)
 -      System.delete_env(@variable)

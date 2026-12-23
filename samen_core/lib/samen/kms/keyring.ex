@@ -71,11 +71,9 @@ defmodule Samen.Kms.Keyring do
   end
 
   # Two first readers may meet here. The one that empties the variable has put the keyring in place before it does, so a
-  # reader that finds the variable empty looks for that keyring again before it reads "not set".
+  # reader that comes after it, and may have found the variable empty, takes that keyring and never reads "not set".
   defp read(text, prod?) do
-    found = if text == "", do: held()
-
-    with {:ok, keyring} <- found_or_read(found, text, prod?),
+    with {:ok, keyring} <- found_or_read(held(), text, prod?),
          {:ok, keyring} <- allowed(keyring, prod?) do
       :persistent_term.put(@held, keyring)
       System.delete_env(@variable)

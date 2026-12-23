@@ -166,7 +166,8 @@ defmodule Samen.KmsKeyringTest do
       [one, two] = for _ <- 1..2, do: capture_io(fn -> GenerateMasterKey.run([]) end) |> String.trim()
       assert one != two
       for text <- [one, two], do: assert({:ok, _} = Keyring.parse(text, prod()))
-      assert "k1:" <> _ = one
+      # 32 bytes in URL-safe base64 without padding, as the guide shows the variable
+      assert one =~ ~r/\Ak1:[A-Za-z0-9_-]{43}\z/
     end
 
     test "--name names the version, and a name the keyring refuses is refused" do
