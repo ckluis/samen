@@ -171,14 +171,7 @@ defmodule Samen.Files.Erasure do
   # the `:archived` read is archived-only (`Samen.Archival.OnlyArchived`), so for an
   # archivable resource we union both — a row is either live or archived, never both, so
   # the two sets are disjoint.
-  #
-  # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
-  # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
   defp find_subject_files(file_mod, subject_field, subject_id) do
-    if holdable?(file_mod, subject_field, subject_id), do: live_and_archived(file_mod, subject_field, subject_id), else: []
-  end
-
-  defp live_and_archived(file_mod, subject_field, subject_id) do
     live = read_subject_files(file_mod, file_mod, subject_field, subject_id)
 
     archived =
@@ -191,12 +184,18 @@ defmodule Samen.Files.Erasure do
     live ++ archived
   end
 
+  # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
+  # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
+  defp read_subject_files(queryable, resource, subject_field, subject_id) do
+    if holdable?(resource, subject_field, subject_id), do: read_rows(queryable, resource, subject_field, subject_id), else: []
+  end
+
   # Select EVERY attribute of the resource so the spec's `:hold?` predicate can read
   # whatever field encodes the host's retention policy (a `legal_hold` flag / a
   # `retained_until` timestamp / …) — the minimal retention-hold mechanism needs no
   # dedicated schema column. `storage_key`/`org_id`/`id` (needed by `delete_file/3` and the
   # report) are in that set. Vault-routed columns select as opaque tokens, never plaintext.
-  defp read_subject_files(queryable, resource, subject_field, subject_id) do
+  defp read_rows(queryable, resource, subject_field, subject_id) do
     select = resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
 
     queryable
