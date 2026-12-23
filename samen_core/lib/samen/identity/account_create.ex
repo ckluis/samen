@@ -26,6 +26,7 @@ defmodule Samen.Identity.AccountCreate do
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
   alias Samen.Identity.Confirm
+  alias Samen.Identity.Members
   alias Samen.Identity.Register
   alias Samen.Scopes.Identity.Audit
 
@@ -143,7 +144,8 @@ defmodule Samen.Identity.AccountCreate do
   `{:error, :no_account | :unconfirmed | :suspended_member | :other_role | reason}`. An address nobody proved (a credential
   with no `verified_at`, whether it has a password or was made by an identity provider) is refused (`:unconfirmed`):
   authority is never attached to an address nobody proved. A suspended
-  membership is refused (`:suspended_member`) and not reactivated.
+  membership is refused (`:suspended_member`) and not reactivated; a removed one (`Samen.Identity.Members`) is reactivated
+  with `role`.
 
   The join is one transaction under the credential's claim lock (`Samen.Identity.Confirm.lock_claim/2`, the lock a proof and
   an accepted invitation take): what was read before the lock is judged again under it, so two joins of one credential into
@@ -207,7 +209,7 @@ defmodule Samen.Identity.AccountCreate do
     |> Enum.any?(&is_nil(&1.verified_at))
   end
 
-  # A membership of the person in the organisation that is not active (the active ones were answered before this).
+  # A membership of the person in the organisation that is neither active (those were answered before this) nor removed.
   defp suspended_in?(credential_id, org_id, mods) do
     require Ash.Query
 
@@ -220,10 +222,10 @@ defmodule Samen.Identity.AccountCreate do
       [user] ->
         mods.membership
         |> Ash.Query.filter(user_id == ^user.id and org_id == ^org_id)
-        |> Ash.Query.ensure_selected([:id])
+        |> Ash.Query.ensure_selected([:id, :status])
         # authz-scope: server command, the same user in the same organisation (<=1 row)
         |> Ash.read!(authorize?: false)
-        |> Kernel.!=([])
+        |> Enum.any?(&(Members.standing(&1.status) != :removed))
 
       [] ->
         false
@@ -307,10 +309,25 @@ defmodule Samen.Identity.AccountCreate do
     end
   end
 
+  # The person's membership: a removed one is reactivated with `role`, otherwise one is written.
   defp membership_in(mods, org_id, user_id, role) do
+    require Ash.Query
+
     mods.membership
-    |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user_id, role: role}, authorize?: false)
-    |> Ash.create()
+    |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id and status == "removed")
+    |> Ash.Query.ensure_selected([:id, :role, :status, :org_id, :user_id])
+    |> Ash.Query.limit(1)
+    # authz-scope: server command, the same user in the same organisation (<=1 row)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [removed] ->
+        Members.reactivate(removed, role)
+
+      [] ->
+        mods.membership
+        |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user_id, role: role}, authorize?: false)
+        |> Ash.create()
+    end
   end
 
   defp check_email(email) when is_binary(email),

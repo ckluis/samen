@@ -130,6 +130,23 @@ defmodule Samen.Web.Auth.Totp do
     CoreTotp.consume_recovery_code(mods, credential_id, raw_code)
   end
 
+  @doc """
+  Check the second factor in one call: a 6-digit code is an authenticator code, anything else a recovery code (which
+  this consumes). One `{:error, :wrong_code}` for a wrong, used or unknown code and for a credential without a factor.
+  """
+  @spec verify_factor(mods, String.t(), String.t()) :: {:ok, :totp | :recovery} | {:error, :wrong_code}
+  def verify_factor(mods, credential_id, code) do
+    {method, result} =
+      if totp_shaped?(code),
+        do: {:totp, verify_login_code(mods, credential_id, String.trim(code))},
+        else: {:recovery, verify_recovery_code(mods, credential_id, code)}
+
+    case result do
+      {:ok, _credential} -> {:ok, method}
+      {:error, _reason} -> {:error, :wrong_code}
+    end
+  end
+
   @doc "Whether `input` is shaped like a 6-digit TOTP code (vs. a recovery code) — dispatch helper for the /2fa endpoint."
   @spec totp_shaped?(String.t()) :: boolean()
   def totp_shaped?(input) when is_binary(input), do: Regex.match?(@totp_code_pattern, String.trim(input))

@@ -11,11 +11,10 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   secret exists on the row but 2FA isn't really live ("no half-enrolled
   lockouts").
 
-  Pure LiveView (no cookie write needed — enrollment does not change WHO is
-  signed in, unlike `SessionController`'s login/2fa-verify endpoints), so
-  every event is handled entirely in `handle_event/3`, mirroring
-  `Samen.Web.Auth.ResetLive`'s shape rather than `LoginLive`'s
-  `phx-trigger-action` pattern.
+  The page only reads. Its three forms (enroll, new recovery codes, turn off) are plain POSTs to
+  `Samen.Web.Auth.TotpEnrollController`, the same with and without JavaScript, and each asks for a confirmation: a
+  current authenticator or recovery code when two-factor is on, else the current password. The page has no events, so
+  nothing on the LiveView socket changes a factor.
 
   ## B-SEC / S3 — `credential_id` is the AUTHENTICATED principal, never a param
 
@@ -33,27 +32,12 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   explicitly DISARMED dev posture, exactly like `?org=`/`?user=`, and a mount
   that resolves NO credential renders the honest "no credential" card instead of
   acting on a client-named one.
-
-  ## A10 fan-out (T09, ADR-035 §5 A10)
-
-  Every state-changing event here (confirm/enroll, regenerate recovery
-  codes, disable) audits its `auth.totp_*` event kind
-  (`Samen.Scopes.Identity.Audit.auth_event/2`, the `api_key_event`
-  precedent) AND dispatches a token-blind security-notice notification
-  (`Samen.Scopes.Identity.Notify`) — closing the gap T07 explicitly deferred
-  (`_orch/tasks/T07/status.json` caveats: "auth.totp_enrolled/disabled/
-  recovery_code_used/recovery_codes_regenerated audit+notification events...
-  are not wired"). `auth.recovery_code_used` (the fourth named kind) is
-  wired at its OWN real call site — `Samen.Web.Auth.SessionController.
-  verify_totp/2`, the `/2fa` recovery-code login path — not here (enrollment
-  never consumes a recovery code).
   """
   use Phoenix.LiveView
 
   import Samen.UI
 
-  alias Samen.Scopes.Identity.Audit
-  alias Samen.Scopes.Identity.Notify
+  alias Samen.Web.Auth.Reauth
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Auth.TotpPending
   alias Samen.Web.Mount
@@ -69,43 +53,38 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
     credential_id = credential_id(socket, params)
     mount = socket.assigns.samen_mount
 
-    cond do
-      # T110 — the no-JS POST confirm/regenerate redirected back here after
-      # enrolling; render the "enabled" state and the ONE-TIME recovery codes
-      # (handed over via flash — never a URL). `?error=1` re-shows the setup form
-      # with the generic failure copy; `?disabled=1` (and the default) show setup.
-      params["enrolled"] == "1" ->
-        assign(socket,
-          credential_id: credential_id,
-          raw_secret: nil,
-          provisioning_uri: nil,
-          confirm_form: to_form(%{}, as: :totp_enroll),
-          error: nil,
-          enrolled?: true,
-          recovery_codes: flash_recovery_codes(socket)
-        )
-
-      true ->
-        error = if params["error"] == "1", do: "That code didn't verify — try the current code from your app.", else: nil
-        setup(socket, credential_id, mount, error)
-    end
-  end
-
-  defp setup(socket, credential_id, mount, error) do
+    # What the account really is, never what the URL says.
+    status = Reauth.status(mount, credential_id)
+    enrolled? = match?({:ok, %{two_factor?: true}}, status)
+    # the landing after an enrollment or new codes: the ONE-TIME codes (handed over via flash — never a URL)
+    codes = if enrolled? and params["enrolled"] == "1", do: flash_recovery_codes(socket)
     # Stable for this enrolment attempt: the dead render, the connected render and every
     # reconnect must show the SAME secret the user may already have scanned.
     raw_secret = TotpPending.fetch_or_create(credential_id)
 
     assign(socket,
       credential_id: credential_id,
+      asks: asks(status),
       raw_secret: raw_secret,
       provisioning_uri: Totp.provisioning_uri(raw_secret, enroll_label(credential_id), issuer(mount)),
       confirm_form: to_form(%{}, as: :totp_enroll),
-      error: error,
-      enrolled?: false,
-      recovery_codes: nil
+      error: error(params["error"]),
+      notice: if(not enrolled? and params["disabled"] == "1", do: "Two-factor authentication is off."),
+      enrolled?: enrolled?,
+      recovery_codes: codes
     )
   end
+
+  defp asks({:ok, %{asks: asks}}), do: asks
+  # no such account (a dev page): the POST decides, by its own session
+  defp asks({:error, :not_found}), do: :password
+  defp asks({:error, :unavailable}), do: :unavailable
+
+  defp error(nil), do: nil
+  defp error("confirmation"), do: "That confirmation was not accepted, so nothing was changed. A code works once: wait for the next one."
+  defp error("no_password"), do: "This account has no password yet, so nothing was changed."
+  defp error("rate_limited"), do: "Too many attempts. Wait a minute and try again."
+  defp error(_code), do: "That code didn't verify — try the current code from your app."
 
   # One-time recovery codes handed over by `TotpEnrollController` via flash (a
   # signed, same-user, single-use channel — never a URL). Read defensively: a
@@ -131,78 +110,6 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
     end
   end
 
-  @impl true
-  def handle_event("confirm", %{"totp_enroll" => %{"code" => code}}, socket) do
-    mount = socket.assigns.samen_mount
-
-    case Totp.confirm_enrollment(mods(mount), socket.assigns.credential_id, socket.assigns.raw_secret, code) do
-      {:ok, _credential, recovery_codes} ->
-        TotpPending.drop(socket.assigns.credential_id)
-        fan_out(mount, socket.assigns.credential_id, "totp_enrolled", "Two-factor authentication was enabled on your account.")
-        {:noreply, assign(socket, enrolled?: true, recovery_codes: recovery_codes, error: nil)}
-
-      {:error, _reason} ->
-        {:noreply, assign(socket, error: "That code didn't verify — try the current code from your app.")}
-    end
-  end
-
-  @impl true
-  def handle_event("regenerate_recovery_codes", _params, socket) do
-    mount = socket.assigns.samen_mount
-
-    case Totp.regenerate_recovery_codes(mods(mount), socket.assigns.credential_id) do
-      {:ok, _credential, recovery_codes} ->
-        fan_out(
-          mount,
-          socket.assigns.credential_id,
-          "recovery_codes_regenerated",
-          "Your two-factor recovery codes were regenerated — the old codes no longer work."
-        )
-
-        {:noreply, assign(socket, recovery_codes: recovery_codes, error: nil)}
-
-      {:error, _reason} ->
-        {:noreply, assign(socket, error: "Could not regenerate recovery codes.")}
-    end
-  end
-
-  @impl true
-  def handle_event("disable", _params, socket) do
-    mount = socket.assigns.samen_mount
-
-    case Totp.disable(mods(mount), socket.assigns.credential_id) do
-      {:ok, _credential} ->
-        TotpPending.drop(socket.assigns.credential_id)
-        fan_out(mount, socket.assigns.credential_id, "totp_disabled", "Two-factor authentication was disabled on your account.")
-
-      _ ->
-        :ok
-    end
-
-    {:noreply, load(socket, %{"credential_id" => socket.assigns.credential_id})}
-  end
-
-  defp mods(%Mount{} = mount) do
-    %{
-      credential: Mount.resource(mount, Credential),
-      # ADR-035 §5 A10 (T09) — notify seam: resolves the credential's
-      # {org_id, user_id} for the security-notice notification.
-      user: Mount.resource(mount, User),
-      repo: mount.repo
-    }
-  end
-
-  # ADR-035 §5 A10 (T09) — audit + notify, co-located exactly as
-  # `Samen.Web.Auth.OidcController.audit_link/2` already does for
-  # `auth.sso_linked`: the audit write is unconditional (token-only, cannot
-  # fail this surface's success path); the notify half is best-effort
-  # (`Samen.Scopes.Identity.Notify` never raises).
-  defp fan_out(%Mount{} = mount, credential_id, event, body) do
-    Audit.auth_event(mount.repo, event: "auth.#{event}", subject_id: credential_id, actor_id: credential_id)
-    Notify.notify_credential(Mount.resource(mount, User), credential_id, event, body)
-    :ok
-  end
-
   # T110 — the real `<form action=>` for the no-JS enroll POST, built off the
   # settings mount path (host-overridable) so it matches the paired POST route.
   defp enroll_action(%Mount{} = mount), do: "#{Mount.label(mount, :settings_path, "/settings")}/security/2fa"
@@ -221,32 +128,8 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
       <div class="card" style="padding:28px 24px">
         <h2 style="margin:0 0 4px">Two-factor authentication</h2>
 
-        <p :if={@error} id="totp-enroll-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
-
-        <div :if={not @enrolled?} id="totp-enroll-setup">
-          <p style="color:var(--muted)">
-            Scan this in your authenticator app, or enter the secret manually.
-          </p>
-          <p id="totp-enroll-uri" style="word-break:break-all;font-family:monospace;font-size:12px">
-            {@provisioning_uri}
-          </p>
-          <p id="totp-enroll-secret" style="font-family:monospace">{@raw_secret |> Base.encode32(padding: false)}</p>
-
-          <.simple_form
-            for={@confirm_form}
-            id="totp-enroll-confirm-form"
-            action={enroll_action(@samen_mount)}
-            method="post"
-            phx-submit="confirm"
-          >
-            <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-            <input type="hidden" name="totp_secret" value={Base.encode32(@raw_secret, padding: false)} />
-            <.form_field field={@confirm_form[:code]} label="Enter the current code to confirm" type="text" required />
-            <:actions>
-              <.button type="submit" variant="primary" id="totp-enroll-confirm">Confirm and enable</.button>
-            </:actions>
-          </.simple_form>
-        </div>
+        <p :if={@error} id="totp-enroll-error" role="alert" style="color:#B91C1C;margin:8px 0">{@error}</p>
+        <p :if={@notice} id="totp-notice" role="status" style="margin:8px 0">{@notice}</p>
 
         <div :if={@enrolled?} id="totp-enroll-done">
           <p id="totp-enroll-success">Two-factor authentication is enabled.</p>
@@ -263,16 +146,64 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
             </ul>
           </div>
 
-          <form action={"#{enroll_action(@samen_mount)}/recovery_codes"} method="post" phx-submit="regenerate_recovery_codes" style="display:inline">
-            <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <form id="totp-regenerate-form" action={"#{enroll_action(@samen_mount)}/recovery_codes"} method="post" style="margin-top:16px">
+            <.confirmation id="totp-regenerate-confirmation" asks={@asks} />
             <button type="submit" id="totp-regenerate-codes" class="btn">Regenerate recovery codes</button>
           </form>
-          <form action={"#{enroll_action(@samen_mount)}/disable"} method="post" phx-submit="disable" style="display:inline">
-            <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <form id="totp-disable-form" action={"#{enroll_action(@samen_mount)}/disable"} method="post" style="margin-top:16px">
+            <.confirmation id="totp-disable-confirmation" asks={@asks} />
             <button type="submit" id="totp-disable" class="btn">Disable two-factor authentication</button>
           </form>
         </div>
+
+        <p :if={@asks == :nothing_to_ask} id="totp-enroll-no-password" style="color:var(--muted)">
+          You sign in through an identity provider and have no password here. To turn two-factor on, set a password first:
+          ask for a reset link on the sign-in page.
+        </p>
+        <p :if={@asks == :unavailable} id="totp-enroll-unavailable" role="alert">
+          Your account could not be read right now. Reload the page to try again.
+        </p>
+
+        <div :if={@asks in [:password, :code] and is_nil(@recovery_codes)} id="totp-enroll-setup">
+          <h3 :if={@enrolled?} style="margin:24px 0 4px">Use another authenticator</h3>
+          <p style="color:var(--muted)">
+            Scan this in your authenticator app, or enter the secret manually.
+          </p>
+          <p id="totp-enroll-uri" style="word-break:break-all;font-family:monospace;font-size:12px">
+            {@provisioning_uri}
+          </p>
+          <p id="totp-enroll-secret" style="font-family:monospace">{@raw_secret |> Base.encode32(padding: false)}</p>
+
+          <.simple_form for={@confirm_form} id="totp-enroll-confirm-form" action={enroll_action(@samen_mount)} method="post">
+            <input type="hidden" name="totp_secret" value={Base.encode32(@raw_secret, padding: false)} />
+            <.form_field field={@confirm_form[:code]} label="Enter the code this secret shows now" type="text" required />
+            <.confirmation id="totp-enroll-confirmation" asks={@asks} />
+            <:actions>
+              <.button type="submit" variant="primary" id="totp-enroll-confirm">Confirm and enable</.button>
+            </:actions>
+          </.simple_form>
+        </div>
       </div>
+    </div>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:asks, :atom, required: true)
+
+  # What the person is asked for before a change, and the CSRF token of the form it stands in.
+  defp confirmation(assigns) do
+    ~H"""
+    <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+    <div class="field">
+      <label for={@id}>{if @asks == :code, do: "Current authenticator code, or a recovery code", else: "Current password"}</label>
+      <input
+        type={if @asks == :code, do: "text", else: "password"}
+        id={@id}
+        name="confirmation"
+        autocomplete={if @asks == :code, do: "one-time-code", else: "current-password"}
+        required
+      />
     </div>
     """
   end

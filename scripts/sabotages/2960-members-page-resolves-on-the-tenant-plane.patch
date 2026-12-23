@@ -1,0 +1,19 @@
+# SABOTAGE: The members page resolves names on the tenant plane for everybody.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_page_test.exs
+# MUST_FAIL: names and addresses: clear for the organisation, masked for an operator, and the scan sees a leak
+diff --git a/samen_web/lib/samen/web/settings/members.ex b/samen_web/lib/samen/web/settings/members.ex
+index 88192fd2..3d45d9b8 100644
+--- a/samen_web/lib/samen/web/settings/members.ex
++++ b/samen_web/lib/samen/web/settings/members.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Web.Settings.Members do
+       |> Ash.Query.ensure_selected([:id, :org_id, :handle, :full_name, :emails])
+       |> Ash.Query.limit(max(length(ids), 1))
+       |> Ash.read!(scope: scope)
+-      |> Samen.Api.PiiResolution.resolve(Mount.resource(mount, User), scope.actor, repo: mount.repo)
++      |> Samen.Api.PiiResolution.resolve(Mount.resource(mount, User), %{plane: :tenant}, repo: mount.repo)
+       |> Map.new(&{&1.id, &1})
+ 
+     Enum.map(memberships, &%{membership: &1, user: users[&1.user_id]})

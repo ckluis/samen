@@ -151,11 +151,12 @@ defmodule Samen.Identity.MailRecipient do
   defp resolve_plaintext(records, resource, repo),
     do: PiiResolution.resolve(records, resource, %{plane: :tenant}, repo: repo)
 
+  @doc false
   # A revealed composite arrives as `%Samen.Type.Emails{}` or as its JSON plaintext; anything else (a still masked
   # value, nil) holds no address.
-  defp addresses(%Samen.Type.Emails{entries: entries}) when is_list(entries), do: entry_addresses(entries)
+  def addresses(%Samen.Type.Emails{entries: entries}) when is_list(entries), do: entry_addresses(entries)
 
-  defp addresses(json) when is_binary(json) do
+  def addresses(json) when is_binary(json) do
     case Jason.decode(json) do
       {:ok, %{"entries" => entries}} when is_list(entries) -> entry_addresses(entries)
       {:ok, entries} when is_list(entries) -> entry_addresses(entries)
@@ -163,7 +164,7 @@ defmodule Samen.Identity.MailRecipient do
     end
   end
 
-  defp addresses(_other), do: []
+  def addresses(_other), do: []
 
   defp entry_addresses(entries) do
     for entry <- entries, address = entry_address(entry), is_binary(address), address != "", do: address

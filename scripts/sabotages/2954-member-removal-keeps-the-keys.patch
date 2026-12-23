@@ -1,0 +1,19 @@
+# SABOTAGE: A removed member's API keys are not revoked.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: access, keys and open invitations end here; the person, the session and the other organisation stay
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..39bbf55d 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -258,7 +258,7 @@ defmodule Samen.Identity.Members do
+     rows = memberships_of(ctx)
+ 
+     with :ok <- each(rows, &update(&1, %{status: @removed}, ctx.acting)),
+-         {:ok, keys} <- revoke_keys(ctx, Enum.map(rows, & &1.id)),
++         {:ok, keys} <- revoke_keys(ctx, []),
+          {:ok, _audit} <-
+            Audit.auth_event(ctx.mods.repo,
+              event: "auth.member_removed",

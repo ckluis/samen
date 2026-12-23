@@ -1,0 +1,19 @@
+# SABOTAGE: A change to two-factor accepts any code.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/two_factor_confirmation_test.exs
+# MUST_FAIL: turning it off: no code, a wrong code and the password change nothing; a recovery code does
+diff --git a/samen_core/lib/samen/identity/reauth.ex b/samen_core/lib/samen/identity/reauth.ex
+index 1c18ba70..a2352127 100644
+--- a/samen_core/lib/samen/identity/reauth.ex
++++ b/samen_core/lib/samen/identity/reauth.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Identity.Reauth do
+   def code(mods, code) do
+     case String.trim(code) do
+       "" -> {:error, :wrong_code}
+-      code -> mods.check_code.(code)
++      code -> if(is_nil(mods), do: {:error, code}, else: {:ok, :totp})
+     end
+   end
+ end

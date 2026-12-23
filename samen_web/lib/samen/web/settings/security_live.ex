@@ -65,9 +65,9 @@ defmodule Samen.Web.Settings.SecurityLive do
     {"Active login sessions", "Session revocation is handled by your identity provider."}
   ]
 
-  # With the spine wired, password/2FA stay host-owned (A4 is sessions only) — only
-  # the "Active login sessions" row's placeholder is dropped, replaced by the real
-  # session-sessions-table block below.
+  # With the spine wired, the "Active login sessions" row's placeholder is replaced by the real
+  # session-sessions-table block below, and the "Password" row links to the change-password page
+  # (`Samen.Web.Settings.PasswordLive`, which owns the write).
   @host_managed_spine [
     {"Password", "Set or reset through your identity provider."},
     {"Two-factor authentication", "Managed by your identity provider."}
@@ -462,7 +462,7 @@ defmodule Samen.Web.Settings.SecurityLive do
 
               <div class="gtitle" style="margin-top:24px">
                 <h3>Account security</h3>
-                <span class="lane">managed by your identity provider — the framework is honest about this boundary</span>
+                <span class="lane">{if @spine_sessions? or @totp_enroll_path, do: "how you sign in", else: "managed by your identity provider — the framework is honest about this boundary"}</span>
               </div>
 
               <dl id="security-host-managed" style="margin-top:8px">
@@ -474,7 +474,13 @@ defmodule Samen.Web.Settings.SecurityLive do
                         Set up two-factor authentication →
                       </.link>
                     </dd>
-                  <% else %>
+                  <% end %>
+                  <%= if item == "Password" and @spine_sessions? do %>
+                    <dd style="margin:0">
+                      <a href={Samen.Web.Settings.PasswordLive.path(@samen_mount)} id="security-password-link">Change your password →</a>
+                    </dd>
+                  <% end %>
+                  <%= if not linked?(item, @totp_enroll_path, @spine_sessions?) do %>
                     <dd style="color:var(--muted);margin:0">{note} <em>Managed by your identity provider.</em></dd>
                   <% end %>
                 </div>
@@ -486,6 +492,11 @@ defmodule Samen.Web.Settings.SecurityLive do
     </div>
     """
   end
+
+  # The rows this host's opt-ins turned from a note into a link to the page that does it.
+  defp linked?("Password", _totp_path, spine_sessions?), do: spine_sessions?
+  defp linked?("Two-factor authentication", totp_path, _spine_sessions?), do: not is_nil(totp_path)
+  defp linked?(_item, _totp_path, _spine_sessions?), do: false
 
   defp fmt(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
   defp fmt(_), do: "—"

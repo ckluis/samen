@@ -403,7 +403,7 @@ defmodule Samen.Identity.Confirm do
 
   @doc """
   Take the credential's claim lock: read the row under `FOR NO KEY UPDATE` and return it (`{:ok, credential}`, with
-  `:id`, `:verified_at`, `:password_hash`, `:totp_enabled_at`, `:totp_secret`), or `{:error, :invalid_token}` when no
+  `:id`, `:verified_at`, `:password_hash`, `:hash_scheme`, `:totp_enabled_at`, `:totp_secret`), or `{:error, :invalid_token}` when no
   credential has that id. It is the lock a proof takes before it writes `verified_at`; every join of the credential into
   an organisation (`Samen.Identity.Invite.accept/3`, `Samen.Identity.AccountCreate.join/4`) takes it in its own
   transaction, so two joins of one credential run one after the other. Call it inside a transaction.
@@ -413,7 +413,7 @@ defmodule Samen.Identity.Confirm do
     with :ok <- require_transaction(mods) do
       mods.credential
       |> Ash.Query.filter(id == ^credential_id)
-      |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :totp_enabled_at, :totp_secret])
+      |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :hash_scheme, :totp_enabled_at, :totp_secret])
       |> Ash.Query.lock("FOR NO KEY UPDATE")
       |> Ash.read!(authorize?: false)
       |> case do

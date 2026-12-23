@@ -738,25 +738,10 @@ defmodule Samen.Web.Auth.SessionController do
   # path, anything else tries a recovery code. Returns `{:ok, :totp |
   # :recovery}` on success (the method the caller needs to know, ONLY to
   # decide the recovery-triggered "revoke other sessions" c3 rule) or
-  # `:error` — the SAME generic outcome for a wrong TOTP code, an
+  # `{:error, :wrong_code}` — the SAME generic outcome for a wrong TOTP code, an
   # already-used/unknown recovery code, or an unenrolled credential (no
   # oracle on why the second factor failed).
-  defp verify_second_factor(mount, credential_id, code) do
-    mods = totp_mods(mount)
-
-    result =
-      if Totp.totp_shaped?(code) do
-        with {:ok, _} <- Totp.verify_login_code(mods, credential_id, code), do: {:ok, :totp}
-      else
-        with {:ok, _} <- Totp.verify_recovery_code(mods, credential_id, code),
-             do: {:ok, :recovery}
-      end
-
-    case result do
-      {:ok, method} -> {:ok, method}
-      _ -> :error
-    end
-  end
+  defp verify_second_factor(mount, credential_id, code), do: Totp.verify_factor(totp_mods(mount), credential_id, code)
 
   defp totp_mods(%Mount{} = mount),
     do: %{credential: Mount.resource(mount, Credential), repo: mount.repo}

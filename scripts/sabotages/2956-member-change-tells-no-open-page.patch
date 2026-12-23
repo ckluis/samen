@@ -1,0 +1,19 @@
+# SABOTAGE: A member change disconnects no open page.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_page_test.exs
+# MUST_FAIL: an owner changes a role: stored, worded, and that person's open pages are disconnected
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 44496e42..49783a9f 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -364,7 +364,7 @@ defmodule Samen.Identity.Members do
+     # the change is committed: what follows is told, never undone
+     try do
+       if is_binary(done.credential_id) and has?(mods, :session),
+-        do: SessionRevoke.notify_revoked(mods, SessionRevoke.live_token_digests(mods.session, done.credential_id))
++        do: SessionRevoke.notify_revoked(mods, [])
+ 
+       # a removed person can no longer open this organisation's notices, so only a role change writes one
+       unless ctx.removal?,
