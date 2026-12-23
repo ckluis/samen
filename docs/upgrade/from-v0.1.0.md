@@ -50,7 +50,9 @@ steps, in order:
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+- **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
+- **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -86,6 +88,9 @@ old one. (Observed in the upgrade test.)
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
 pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.42.1` since step A6); samen's own `mix.exs` files declare them, so a
 path dependency brings them.
+
+A `--deploy` app's `Dockerfile` names the toolchain too: take the `BUILDER_IMAGE` and `RUNNER_IMAGE` lines, pinned by digest, and the
+stages that use them from a freshly generated app's `Dockerfile`.
 
 Find it: `rg -n 'elixir:|:ash\b|ash_postgres|ash_oban|bandit' mix.exs`
 
@@ -320,8 +325,71 @@ platform the operations, and their exact requirements, are:
   variables (the endpoint secret and, with `--deploy`, the database, host and key settings);
 - then the release starts with the volume mounted and `SAMEN_KMS_KEY_DIR` set.
 
-The commands depend on the platform, so none are given here. `bin/<app> eval` does not start the application, so it runs while the
-boot check would refuse.
+`bin/<app> eval` does not start the application, so it runs while the boot check would refuse. On another platform do the same
+operations with its own tools. With Docker they are the commands below.
+`<image>` is the image built from the generated `Dockerfile` (its app user `nobody` has the uid 65534), `<volume>` a named volume
+(or an absolute host path), `<key_dir>` the mount point `SAMEN_KMS_KEY_DIR` names, for example `/keys` (outside `/app`, the
+release), and `<env_file>` a file of `NAME=value` lines without quotes that holds the production variables, `SAMEN_KMS_KEY_DIR`
+among them; keep it at mode 0600.
+
+A volume that is new belongs to root. Give it to the app's user, for a new and for an existing deployment:
+
+<!-- drill:kms-container:prepare begin -->
+
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir>
+
+<!-- drill:kms-container:prepare end -->
+
+A NEW deployment with no vaulted data creates its key once, as the app's user. A second run refuses and changes nothing:
+
+<!-- drill:kms-container:create begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
+
+<!-- drill:kms-container:create end -->
+
+An EXISTING deployment copies its keys in instead. `<keys-final>` is the copy made in steps 1 to 3 above: a directory's absolute path, or a
+volume. Set the owner and the modes after every copy:
+
+<!-- drill:kms-container:copy-in begin -->
+
+    docker run --rm --user root -v <keys-final>:/keys-final:ro -v <volume>:<key_dir> <image> cp -a /keys-final/. <key_dir>/
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown -R 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir> <key_dir>/subjects
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 600 <key_dir>/master.key
+
+<!-- drill:kms-container:copy-in end -->
+
+Check the directory before the first start. It prints nothing and exits 0 when the app can use it, and exits non-zero naming the
+cause when it cannot:
+
+<!-- drill:kms-container:check begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/<app> eval 'Samen.Kms.assert_prod_adapter_ready!()'
+
+<!-- drill:kms-container:check end -->
+
+Then start the release:
+
+<!-- drill:kms-container:start begin -->
+
+    docker run -d --name <app> --env-file <env_file> -v <volume>:<key_dir> -p <port>:<port> <image>
+
+<!-- drill:kms-container:start end -->
+
+To take a copy from a running container, ask it which directory it uses and have it write the copy, then bring the copy out with
+`docker cp <app>:/app/keys-final <keys-final>` before the container is removed:
+
+<!-- drill:kms-container:export begin -->
+
+    docker exec <app> /app/bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'
+    docker exec <app> /app/bin/<app> rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/app/keys-final")'
+
+<!-- drill:kms-container:export end -->
+
+Any other `bin/<app> eval '...'` line of this guide runs in a container the same way, as the command of
+`docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image>`.
 
 A new deployment with no earlier directory creates the key once, in a prepared empty directory (mode 0700, owned by the app's user):
 `bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` or `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. The
@@ -454,7 +522,8 @@ Why: the CHANGELOG asks for the domain in both registries. If skipped: the repla
 
 ### B6. Hosts that run the AI agent loop
 
-Add `config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo`. Also do D12 (the membership seam).
+Add `config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo`. Also do D12 (the membership seam) and D27 (every setting and table
+an agent needs, with a check).
 
 Find it: `rg -n 'Samen.AI.Agent|gen.agent' lib config`
 
@@ -859,13 +928,23 @@ What the agent changes:
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
 
-    bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("/path/to/key_dir")'
+(`<key_dir>` is the directory `SAMEN_KMS_KEY_DIR` names)
+
+<!-- drill:kms-container:new-release begin -->
+
+    bin/<app> eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
     bin/<app> eval '<App>.Release.migrate'
+
+<!-- drill:kms-container:new-release end -->
 
 An app that already stores vaulted data copies its existing key directory in instead (step A9). Then:
 
+<!-- drill:kms-container:accounts begin -->
+
     bin/<app> eval '<App>.Release.operator_create(["ada@example.com"])'
     bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--org", "Acme"])'
+
+<!-- drill:kms-container:accounts end -->
 
 When a key is gone for good, the key store commands of B21 run from the same binary: `bin/<app> eval '<App>.Release.kms_report([])'`, then the `kms_accept_lost_keys` line it prints.
 
@@ -924,7 +1003,15 @@ What the person runs, from the app's checkout (add `MIX_ENV=prod` and the produc
     MIX_ENV=prod mix <app>.kms.report
     MIX_ENV=prod mix <app>.kms.bind
     MIX_ENV=prod mix <app>.kms.bind --count <n>
+
+On a packaged release the bind is:
+
+<!-- drill:kms-container:bind begin -->
+
+    bin/<app> eval '<App>.Release.kms_bind([])'
     bin/<app> eval '<App>.Release.kms_bind(["--count", "<n>"])'
+
+<!-- drill:kms-container:bind end -->
 
 `kms.bind` without arguments is the dry run: it attests the key of EVERY live subject and, when all are present, prints the exact line with the number of live subjects (it exits 1 and binds nothing either way; with a key missing it says how many and names the order above). With `--count` equal to that number it binds, and only when the key store is healthy, the key of every live subject is present, one live value decrypts under the store (otherwise it refuses as another database's key store) and the live subjects at the lock are the ones that were attested: the keys are attested page by page before the command takes its lock, so a large deployment holds neither a long transaction nor the lock for the scan; under the lock the ids of the live subjects are read again (no key store call) and their digest and number must equal the attested ones, else the run stops, changes nothing and says to run it again, and the binding row and its audit event (`key_store_bound`) are written in one transaction. A key destroyed between its attest and the lock is not seen. `--count 0` is refused while any subject is live. With no live subject at all, the bind also requires that the key store holds what the database already depends on: when a registered blind-index column holds a value (or the database cannot say), `sys:bidx` must be present. Run again it says the database is already bound and exits 0; for a database bound to another store it exits 1 and says there is no re-bind.
 
@@ -1788,6 +1875,8 @@ parameter answers 200.
 **Operator part.** The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 
 This applies to an app that mounts `samen_mcp_route` or `Samen.Web.AI.McpPlug`. An app that mounts neither may add the line of sub-step 1.
+A new app generated with `--api` has the mount and the `id` of sub-step 2. An app generated earlier with `--api` has neither: to serve MCP, put the line
+of sub-step 1 in `lib/<app>_web/router.ex` below the `/api/help` forward, and do sub-step 2 in `lib/<app>_web/api/key_auth_plug.ex`.
 
 1. In your router, replace the mount. It takes the JSON:API router and the key plug your `/api/v1` uses, and stands outside a scope
    that pipes through `:browser`:
@@ -1893,6 +1982,57 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 **Check.** `mix samen.verify.vault_token_binding` reports nothing. An export of one record on the tenant plane has
 `organization.checked: true` and the moved field in `personal_data`.
 
+### D27. An app with an agent has everything the agent runs on
+
+**Operator part.** The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
+
+**When this applies.** Your app has an agent (`rg -n 'use Samen.AI.Agent' lib`). An app without one needs only sub-step 5.
+
+An agent runs on `Samen.AI.Domain`, seven tables and seven repo settings. `mix samen.verify.agent_install` names what an app is missing,
+and a run without them answers an error: `:not_installed` when the repo is not running or the kill table does not exist.
+
+1. Run `MIX_ENV=test mix samen.verify.agent_install`. If it reports no violation, go to sub-step 5.
+2. Add what it names to `config/config.exs`: `Samen.AI.Domain` in your `ash_domains` and in `config :samen_core, :host_domains`, and
+
+       config :samen_core, :samen_ai_prompt_repo, <App>.Repo
+       config :samen_core, :samen_ai_support_reply_draft_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_run_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_turn_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_kill_repo, <App>.Repo
+       config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo
+       config :samen_core, :samen_ai_model_call_repo, <App>.Repo
+
+   An agent with a write tool also needs `"ai_agent_write" => {:tenant, Samen.AI.Agent.WriteProposal}` in the `kinds:` map of
+   `config :samen_core, Samen.Approvals.Registry`, and the approver setting of step D12.
+3. If none of your migrations creates one of these tables, add one, with a version later than your newest:
+
+       defmodule <App>.Repo.Migrations.SamenAi do
+         use Samen.Migration
+
+         def up, do: Samen.AI.Migration.up(__MODULE__)
+         def down, do: Samen.AI.Migration.down()
+       end
+
+   If your migrations already create some of them, as separate files or with step C10, keep those and do not add this one: it creates all
+   seven tables and fails on one that exists. Add a migration for each table or column the verifier names; the types are in
+   `Samen.AI.Migration`.
+4. Run `mix deps.compile samen_core --force` (it reads the repo settings when it compiles), `mix ecto.migrate` and
+   `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary. Do the same with `MIX_ENV=test` for the test build.
+   The AI tables now carry descriptions: if your `catalog_meaning.baseline` lists `ai_` entries, run
+   `mix samen.verify.catalog_meaning --shrink`.
+5. Add the check to your `ci.sh`, before the tests: `mix samen.verify.agent_install`. In an app without an agent it passes and says so.
+6. Code that handles a refused start (`Samen.AI.Agent.run/4`, `start/4`) gets `:not_installed` as one more reason. `:killed` now means
+   that the switch is on or that its table could not be read.
+
+An app that adds its first agent with `mix samen.gen.agent` gets sub-steps 2 and 3 from the command.
+
+Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib config test`
+
+**Check.** `mix samen.verify.agent_install` prints `OK`.
+
+Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
+(CHANGELOG: "Added: the first generated agent sets up what it runs on")
+
 ### D40. After a database restore, apply the erasures made since the backup
 
 **Operator part.** The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
@@ -1934,6 +2074,36 @@ the command says so, and a person reviews them.
 
 **Check.** `mix <app>.kms.report` prints `subjects erased in the key store with no completed erasure in this database: 0`, and a
 second run of the command with the line it prints says that there is nothing to do.
+
+### D50. Workflows: who writes them, and what is checked when one is saved
+
+**Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). There is no migration.
+
+1. Creating, changing and deleting a workflow takes the `:admin` role. The builder page asks for it as well. Code of yours that
+   writes a workflow with a person's scope passes the scope of an admin or an owner. Every active member still reads workflows.
+2. The same code follows the owner rule: `owner_id` is the person themselves or an active member of the organisation with a role
+   no higher than theirs, and an admin does not change the actions, conditions or trigger of a workflow that belongs to an
+   `:owner`. `create` accepts neither `disabled_by_operator_at` nor `disabled_reason`; `operator_kill` sets them.
+3. Each action a save adds is checked by its own `validate/2`. An action already stored stays as it is, and its workflow can be
+   paused and renamed. List the stored ones that a save would refuse, so their authors can repair or remove them:
+
+       mix samen.automation.check
+
+   It changes nothing and prints ids, the action's kind and the reason. On a release without Mix, call
+   `Samen.Automation.SavedCheck.run()` in the running app. An action module of your own must accept in `validate/2` every
+   configuration you want to save.
+4. A user id named as the recipient of `notify`, `send_email` or `enqueue_reminder` must be an active member of the workflow's
+   organisation; otherwise the action fails with `invalid_recipient`. Use `"owner"` or `"org"`, or a member's id.
+5. With `run_module:` configured, each event runs a workflow's actions at most once. A run that stopped part way ends as failed
+   and is not repeated. A test that performs the same job twice and expects two effects now sees one.
+   `Samen.Automation.RunRecord.claim/1` (`{:ok, run}` or `{:error, reason}`) takes the place of `mark_running!/1`.
+
+Find it: `rg -n 'Automation.*Workflow|owner_id|mark_running!|Samen.Automation.Action' lib test`
+
+**Check.** An admin can add a notification to a workflow and a member cannot. `mix samen.automation.check` ends with the number of
+workflows it checked.
 
 ## E. Test changes
 
@@ -2189,18 +2359,26 @@ B22 (invitations) comes from the build, not from the upgrade test: `samen_web/te
 B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, an existing deployment's key directory copied in (A9), and the sign-in over HTTP on the packaged release.
 
 B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing, database unreadable), every refusal point (the vault's key creation and its write under a present key, the blind-index and fleet keys, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, the race of two first writes, the writers on a database that is not bound (one lost key recorded, the erasure finished as `key_lost`, then the bind; a foreign store refused without `--store-holds-no-key`; the table missing), `kms.bind` (the count, every live subject checked, the keys attested outside the lock, a changed live set including an equal-count swap, a foreign store with colliding subject ids, no live subject and `sys:bidx`, an unhealthy store, an adapter without identity, already bound), the refresh timer and the writes that consult the cached mismatch (audit chain, erasure, fleet handles) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row and one removed key file the report says `key store not bound` and lists the lost subject, `kms.bind` refuses and names the order, `kms.accept_lost_keys` records the loss, `kms.bind` prints the exact line and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: the migration on an upgraded app with real data, a hosting platform or a mounted volume, a restored database dump, and two nodes writing a first key at the same moment against a real second node (the race is proven with a seam, and the unique row is what serializes real nodes).
+
+The Docker commands of A9, and the release commands of B23 and B24, are run as they are written by the CI step
+`kms_container_drill`, on Linux, against the image of a freshly generated `--deploy` app and a throwaway Postgres: a new volume,
+a copy of existing keys, the running release, the bind, and the refusals the text names. They were not run against an upgraded app.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
 B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
-D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. A generated app was not run through it.
+D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. An app generated earlier was not run through it; the flagship probe checks `/mcp` over HTTP on a freshly generated app.
+
+D27 (what an agent runs on) comes from the build, not from the upgrade test: the `samen_core` tests of the verifier and the generator, the `driftwood` test that compares `Samen.AI.Migration` with a host's separate migrations, and the post-app generator probe, which adds an agent to a freshly generated app and runs it. The step was not run against an upgraded app.
 
 C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes from the build, not from the upgrade test: the test app mounts neither the AI plane nor `Samen.AI.Domain`, and the step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
+
+D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

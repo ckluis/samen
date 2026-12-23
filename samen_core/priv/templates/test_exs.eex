@@ -30,3 +30,9 @@ config :samen_core, Samen.Delivery.AuthMailer, async: false
 # The Endpoint's secret_key_base is a fixed local value; a production build takes it from SECRET_KEY_BASE (config/runtime.exs).
 config :<%= otp_app %>, <%= module %>Web.Endpoint, secret_key_base: "<%= secret_key_base %>"
 # @@web-end@@
+# @@api-begin@@
+
+# TEST-ONLY: the read of a generated MCP tool under Ash's authorization alone (no help gate), so `test/mcp_parity_test.exs`
+# can prove that Ash and help agree (`Samen.AI.Mcp.Call.run_ash_alone_for_test/5`). Never set it outside this file.
+config :samen_core, :mcp_ash_alone_for_test, true
+# @@api-end@@

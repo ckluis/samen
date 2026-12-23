@@ -109,7 +109,9 @@ defmodule Samen.Gen.AppTest do
     "lib/<%= otp_app %>_web/api/endpoint.ex",
     "lib/<%= otp_app %>_web/api/key_auth_plug.ex",
     "test/support/api_case.ex",
-    "test/record_api_test.exs"
+    "test/record_api_test.exs",
+    "test/api_key_scope_guard_test.exs",
+    "test/mcp_parity_test.exs"
   ]
 
   # WS-D D4 (AC-G4-4): the seed emissions — a Samen.Factory-backed seeds module, the
@@ -668,7 +670,7 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
-    test "full file set = headless + web + the 5 api + the 3 seed emissions, in order (AC-G4-2/4)" do
+    test "full file set = headless + web + the 7 api + the 3 seed emissions, in order (AC-G4-2/4)" do
       assert Enum.map(Samen.Gen.Templates.files(true, true), &elem(&1, 0)) ==
                @headless_paths ++ @web_only_paths ++ @account_paths ++ @api_only_paths ++ @seeds_paths
 
@@ -789,6 +791,48 @@ defmodule Samen.Gen.AppTest do
       # Still zero authored LiveViews (the AC-G4-1 invariant holds under --api).
       assert Regex.scan(~r/defmodule /, router) |> length() == 1
       refute router =~ ~r/^\s+live\(/m
+    end
+
+    test "the host router mounts the MCP server over the API's own router and key plug, ahead of every browser scope" do
+      router = rendered_api_files()["lib/widgetco_web/router.ex"]
+      mount = "samen_mcp_route(router: WidgetcoWeb.Api.Router, key_auth: WidgetcoWeb.Api.KeyAuthPlug)"
+      assert [before_mount, after_mount] = String.split(router, "\n  " <> mount <> "\n")
+      refute before_mount =~ "pipe_through"
+      assert after_mount =~ "pipe_through(:browser)"
+
+      # CONTROL: an app without the API has no key plug to mount it with.
+      {_, web_only} = Enum.find(Samen.Gen.Templates.files(true, false), fn {p, _} -> p =~ "_web/router.ex" end)
+      refute web_only =~ "samen_mcp_route"
+    end
+
+    test "the key map names the key, so the MCP rate limit and telemetry count it by its id" do
+      plug = rendered_api_files()["lib/widgetco_web/api/key_auth_plug.ex"]
+      assert [_, map] = Regex.run(~r/key = %\{\n(.*?)\n\s+\}/s, plug)
+      assert map =~ "id: to_string(key_row.id),"
+    end
+
+    test "the generated MCP and key-scope tests ride with the API, each with a control, and the parity seam is test-only" do
+      files = rendered_api_files()
+
+      for path <- ["test/api_key_scope_guard_test.exs", "test/mcp_parity_test.exs"] do
+        assert files[path] =~ ~s{test "CONTROL: }, path
+        assert {:ok, _} = Code.string_to_quoted(files[path])
+      end
+
+      seam = "config :samen_core, :mcp_ash_alone_for_test, true"
+      assert files["config/test.exs"] =~ seam
+      for path <- ["config/config.exs", "config/dev.exs", "config/prod.exs", "config/runtime.exs"], do: refute(files[path] =~ seam, path)
+
+      # CONTROL: an app without the API gets neither the seam nor a marker line of its region.
+      {_, web_only} = Enum.find(Samen.Gen.Templates.files(true, false), fn {p, _} -> p == "config/test.exs" end)
+      refute web_only =~ "mcp_ash_alone_for_test"
+      for config <- [web_only, files["config/test.exs"]], do: refute(config =~ "@@")
+    end
+
+    test "ci.sh checks the generated MCP tools" do
+      ci = rendered_api_files()["ci.sh"]
+      assert ci =~ "\nmix samen.verify.tool_actor_identity\n"
+      assert ci =~ "\nmix samen.verify.tool_surface\n"
     end
 
     test "the KeyAuthPlug resolves keys off the operator Identity mount, fail closed" do

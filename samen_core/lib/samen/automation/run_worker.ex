@@ -1,8 +1,9 @@
 defmodule Samen.Automation.RunWorker do
   @moduledoc """
   E1 per-run execution (ADR-039 §3.3, §4.4-§4.6). One job = one (workflow, event)
-  pair. Oban-**unique** on `{workflow_id, event_id}` (§4.6 tier 1): a retried dispatch
-  cannot double-run. Queue `:automation`, `max_attempts 3`.
+  pair. Oban-**unique** on `{workflow_id, event_id}` (§4.6 tier 1), and the Run row is
+  claimed before the first action (§4.6 tier 3), so a job delivered again runs
+  nothing. Queue `:automation`, `max_attempts 3`.
 
   Pipeline (ADR-039 §3.3):
 
@@ -17,11 +18,12 @@ defmodule Samen.Automation.RunWorker do
        the write-side `NonPiiPredicates` refusal).
     4. **Condition AND-gate** (§4.4) — `invalid_conditions` (a stored condition failed
        to parse) or unmet conditions ⇒ `:skipped`; else the actions run.
-    5. **Compile → Reactor.run** (§5) — outcomes recorded per action.
+    5. **Claim** (§4.6) — `:queued → :running` under a compare-and-set; one job wins it.
+    6. **Compile → Reactor.run** (§5) — outcomes recorded per action.
 
   ## The definition is PINNED; the guards are LIVE (T162)
 
-  Steps 4 and 5 run the definition **pinned into the job args at enqueue**
+  Steps 4 and 6 run the definition **pinned into the job args at enqueue**
   (`Samen.Automation.Definition`), not a fresh read of the Workflow row. Before
   T162 this worker re-read the rule at perform time and executed whatever it found,
   so a tenant edit landing while the run sat queued — or between retries of this
@@ -36,10 +38,8 @@ defmodule Samen.Automation.RunWorker do
   T39 asserted these outcomes via the action side-effect (the notify record);
   T42 adds the durable `Automation.Run` rows + `dispatch_key` (tier 2) — EVERY
   branch below now finalizes a Run row before returning `:ok` (ADR-039 §8.1
-  "records EVERY dispatch outcome"), via `Samen.Automation.RunRecord`. Recording
-  is deliberately fail-safe (never raises, never blocks the pipeline) — an
-  unwired/broken observability layer must never turn an automation execution
-  failure into a Run row failure or vice versa.
+  "records EVERY dispatch outcome"), via `Samen.Automation.RunRecord`, which never
+  raises.
 
   After every terminal outcome, `Samen.Automation.Breaker` (§4.7 guard 3) checks
   this workflow's run rate and auto-trips the operator kill-switch past the
@@ -74,7 +74,7 @@ defmodule Samen.Automation.RunWorker do
   end
 
   defp run(workflow_mod, args, job) do
-    case load_workflow(workflow_mod, args["workflow_id"]) do
+    case load_workflow(workflow_mod, args["workflow_id"], args["org_id"]) do
       {:ok, wf} ->
         # T162. The workflow row is still loaded — but ONLY for the live checks
         # (kill-switch, owner, org). What this run EXECUTES is the definition
@@ -84,9 +84,12 @@ defmodule Samen.Automation.RunWorker do
 
         run_row = RunRecord.open!(wf, args)
 
-        case execute(wf, definition, args, run_row) do
+        case start_or_leave(wf, definition, args, run_row, job) do
           {:retry, reason} ->
             retry_or_finalize(run_row, reason, job)
+
+          :left ->
+            :ok
 
           result ->
             Breaker.check!(wf)
@@ -108,6 +111,28 @@ defmodule Samen.Automation.RunWorker do
     end
   end
 
+  # One execution for each dispatch (ADR-039 §4.6). The run row decides, not the job: Oban may deliver a dispatch
+  # again (a retry, a duplicate after its unique window), and only a run that is still `:queued` is executed.
+  #
+  #   * no row although the host has a run log: whether this dispatch already ran is unknown, so the job errors and
+  #     is retried. A host without a run log has no row to ask and runs on Oban's uniqueness alone.
+  #   * finished: nothing to do.
+  #   * `:running` on a first attempt: another job is executing it. On a later attempt this job's own earlier attempt
+  #     stopped part way; which actions happened is unknown, so none is repeated and the run ends `:failed`.
+  defp start_or_leave(wf, definition, args, nil, _job) do
+    if Automation.run_module(), do: {:error, :unavailable}, else: execute(wf, definition, args, nil)
+  end
+
+  defp start_or_leave(wf, definition, args, %{state: :queued} = run_row, _job), do: execute(wf, definition, args, run_row)
+
+  defp start_or_leave(wf, _definition, _args, %{state: :running} = run_row, %Oban.Job{attempt: attempt}) when attempt > 1 do
+    Samen.Observability.Failure.report_write(:run_worker_interrupted, wf.org_id, :stopped_part_way)
+    RunRecord.fail!(run_row, [], :internal_error)
+    :left
+  end
+
+  defp start_or_leave(_wf, _definition, _args, _started_or_finished, _job), do: :left
+
   # A subject read that FAILED (`{:error, :unavailable}`) is not a verdict on the run: while Oban still has attempts
   # the job errors (backoff + retry; the Run row stays queued and the retry upserts onto it by `dispatch_key`).
   # Only the LAST attempt finalizes the run, skipped `:internal_error`, so it never stays queued forever.
@@ -127,18 +152,23 @@ defmodule Samen.Automation.RunWorker do
   defp execute(wf, definition, args, run_row) do
     with :ok <- kill_switch(wf),
          {:ok, owner} <- owner_actor(wf),
-         {:ok, subject_map} <- reread_subject(definition, args),
-         :ok <- conditions_gate(definition, subject_map, args) do
+         {:ok, subject_map} <- reread_subject(definition, args, wf.org_id),
+         :ok <- conditions_gate(definition, subject_map, args),
+         {:ok, run_row} <- RunRecord.claim(run_row) do
       fire(wf, definition, subject_map, owner, args, run_row)
     else
+      # Another job claimed the run between this job's read and its claim: the run is that job's.
+      {:error, :already_started} ->
+        :left
+
+      {:error, :unavailable} ->
+        {:retry, :unavailable}
+
       {:retry, _reason} = retry ->
         retry
 
-      # kill_switch/owner_actor/reread_subject/conditions_gate only ever
-      # produce {:skip, reason} — no `{:error, _}` branch here (would be
-      # provably-dead code; the type checker with --warnings-as-errors
-      # correctly refuses it). `RunRecord.skip!/2` degrades any reason not in
-      # Run's bounded `error_kind` set to `:action_failed` defensively.
+      # `RunRecord.skip!/2` degrades any reason not in Run's bounded
+      # `error_kind` set to `:action_failed` defensively.
       {:skip, reason} ->
         RunRecord.skip!(run_row, reason)
         Logger.debug("[Automation.RunWorker] workflow #{args["workflow_id"]} skipped: #{reason}")
@@ -148,11 +178,13 @@ defmodule Samen.Automation.RunWorker do
 
   # ---------------------------------------------------------------------------
 
-  defp load_workflow(_mod, nil), do: {:skip, :no_workflow_id}
+  # The workflow is read in the organisation the job was started for: a job that names another organisation's workflow
+  # finds none.
+  defp load_workflow(_mod, wid, org_id) when is_nil(wid) or is_nil(org_id), do: {:skip, :no_workflow_id}
 
-  defp load_workflow(mod, wid) do
+  defp load_workflow(mod, wid, org_id) do
     mod
-    |> filter(id == ^wid)
+    |> filter(id == ^wid and org_id == ^org_id)
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> case do
@@ -191,7 +223,7 @@ defmodule Samen.Automation.RunWorker do
 
   # Governed re-read, projected to condition-eligible attributes ONLY. A schedule /
   # manual trigger with no subject record yields an empty subject map.
-  defp reread_subject(definition, args) do
+  defp reread_subject(definition, args, org_id) do
     record_id = args["record_id"]
     resource_key = args["resource_key"] || Definition.resource_key(definition)
 
@@ -203,7 +235,7 @@ defmodule Samen.Automation.RunWorker do
         with {:ok, resource} <- resolve_resource(resource_key),
              {:ok, eligible} <- NonPiiPredicates.eligible_names(resource_key) do
           resource
-          |> load_eligible(record_id, eligible)
+          |> load_eligible(record_id, eligible, org_id)
           |> absent_subject(definition, args)
         else
           # An unresolvable resource or an unclassifiable one (`eligible_names/1` answered its default-deny) is not an
@@ -240,9 +272,9 @@ defmodule Samen.Automation.RunWorker do
   defp absent_subject(:gone, _definition, _args), do: {:skip, :no_subject_record}
   defp absent_subject(other, _definition, _args), do: other
 
-  defp load_eligible(resource, record_id, eligible) do
+  defp load_eligible(resource, record_id, eligible, org_id) do
     case Ecto.UUID.cast(record_id) do
-      {:ok, _} -> read_eligible(resource, record_id, eligible)
+      {:ok, _} -> read_eligible(resource, record_id, eligible, org_id)
       # A malformed id can never name a row, however often it is retried: definite, terminal.
       :error ->
         Samen.Observability.Failure.report(:run_worker_load_eligible, nil, :malformed_record_id)
@@ -250,7 +282,8 @@ defmodule Samen.Automation.RunWorker do
     end
   end
 
-  defp read_eligible(resource, record_id, eligible) do
+  # Pinned to the workflow's organisation: a record of another one is not there for this run (`:gone`).
+  defp read_eligible(resource, record_id, eligible, org_id) do
     eligible_atoms =
       eligible
       |> MapSet.to_list()
@@ -258,7 +291,7 @@ defmodule Samen.Automation.RunWorker do
       |> Enum.reject(&is_nil/1)
 
     resource
-    |> filter(id == ^record_id)
+    |> filter(id == ^record_id and org_id == ^org_id)
     |> Ash.Query.ensure_selected(eligible_atoms)
     |> Ash.read!(authorize?: false)
     |> case do
@@ -290,8 +323,6 @@ defmodule Samen.Automation.RunWorker do
   end
 
   defp fire(wf, definition, subject_map, owner, args, run_row) do
-    run_row = RunRecord.mark_running!(run_row)
-
     ctx = %Context{
       org_id: wf.org_id,
       workflow_id: to_string(wf.id),

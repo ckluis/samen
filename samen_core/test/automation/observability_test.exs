@@ -367,7 +367,7 @@ defmodule Samen.Automation.ObservabilityTest do
     wf = create_workflow!(org2, owner, conditions: [], actions: [])
     args = %{"org_id" => org2, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "subject_ref" => "ref"}
     run = RunRecord.open!(wf, args)
-    log2 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(RunRecord.mark_running!(run), []) end)
+    log2 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(started(run), []) end)
     refute log2 =~ "run_record_finalize"
     assert [%{state: :succeeded}] = runs_for(org2, wf.id)
   end
@@ -379,7 +379,7 @@ defmodule Samen.Automation.ObservabilityTest do
     run = RunRecord.open!(wf, args)
 
     # CONTROL: the first finalize is quiet and terminal
-    log1 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(RunRecord.mark_running!(run), []) end)
+    log1 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(started(run), []) end)
     refute log1 =~ "run_record_finalize"
     assert [%{state: :succeeded}] = runs_for(org, wf.id)
 
@@ -1439,6 +1439,11 @@ defmodule Samen.Automation.ObservabilityTest do
       email: Keyword.get(opts, :email, "person@example.com")
     })
     |> Ash.create!(authorize?: false)
+  end
+
+  defp started(run) do
+    {:ok, started} = RunRecord.claim(run)
+    started
   end
 
   defp drain, do: Oban.drain_queue(queue: :automation, with_recursion: true)

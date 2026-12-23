@@ -199,7 +199,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     test "RED PATH — action-interpolation gate also refuses a non-eligible {{subject.<attr>}} reference" do
       org_id = Ash.UUID.generate()
       wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-      scope = %Samen.Scope{actor: %{id: "t", org_id: org_id, role: :member, kind: :tenant, plane: :tenant}}
+      scope = %Samen.Scope{actor: %{id: "t", org_id: org_id, role: :admin, kind: :tenant, plane: :tenant}}
 
       assert {:error, message} =
                Samen.Web.Automation.Reads.add_action(mount(), scope, wf.id, %{
@@ -209,6 +209,19 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
 
       assert message =~ "refused"
       assert reload!(wf.id).actions == []
+    end
+
+    test "an action its own module refuses is not saved and the page says which and why; a complete one is saved" do
+      org_id = Ash.UUID.generate()
+      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
+      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
+
+      refused = event(socket, "add_action", %{"action" => %{"kind" => "webhook"}})
+      assert html(refused) =~ "action 1 (webhook) is refused: invalid_url"
+      assert reload!(wf.id).actions == []
+
+      event(socket, "add_action", %{"action" => %{"kind" => "notify"}})
+      assert [%{"kind" => "notify"}] = reload!(wf.id).actions
     end
 
     test "an UNRESOLVABLE resource_key yields NO eligible attributes (default-deny, never a crash)" do

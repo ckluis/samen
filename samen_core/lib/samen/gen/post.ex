@@ -693,7 +693,8 @@ defmodule Samen.Gen.Post do
   # The next migration timestamp — one second past the LATEST existing migration, so a
   # generated resource migration always sorts AFTER the app's substrate migrations
   # (and after any earlier gen'd resource) regardless of wall-clock.
-  defp next_migration_ts(app_dir) do
+  @doc false
+  def next_migration_ts(app_dir) do
     dir = Path.join(app_dir, "priv/repo/migrations")
 
     latest =

@@ -472,6 +472,7 @@ defmodule Samen.AI.Agent do
       carried into every write of that turn: a write never reads the vault): the run is terminal `:failed`;
     * `{:error, reason}` — the run could not start (`:org_scope_required`,
       `:invalid_goal`, `:invalid_budgets`, A2's breaker refusals — `:killed`,
+      `:not_installed` when the app has no agent tables (`mix samen.verify.agent_install`),
       `:rate_tripped`, `:provider_tripped`, and `:unavailable` when the run log cannot be COUNTED
       (fail-closed) — and A3's tool-resolution refusals:
       `:invalid_tools` for a declared kind that is unregistered or not opted in,
@@ -531,7 +532,8 @@ defmodule Samen.AI.Agent do
   create's own transaction** (the `EventCapture` idiom: the job exists iff the row
   committed; a lost/failed enqueue is recovered by the `:agent_turn_due` watchdog).
   Returns `{:ok, run}` (the `:queued` cursor) or the same start refusals as `run/4`
-  (`{:error, :killed | :rate_tripped | :provider_tripped | :unavailable | …}` — nothing persisted).
+  (`{:error, :killed | :not_installed | :rate_tripped | :provider_tripped | :unavailable | …}` — nothing
+  persisted).
 
   A per-run `:hooks` opt (UXD-08, T21-verdict.json) is persisted on the row (`arn_hooks`)
   and re-resolved by the durable worker at each execution batch — it fires exactly as it

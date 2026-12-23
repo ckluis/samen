@@ -1,0 +1,19 @@
+# SABOTAGE: The container drill exits 0 when no container runtime answers
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_container_drill_test.exs
+# MUST_FAIL: the drill passes on the documented commands and catches every planted defect
+diff --git a/scripts/kms_container_drill.sh b/scripts/kms_container_drill.sh
+index 800bd7f6..32833943 100755
+--- a/scripts/kms_container_drill.sh
++++ b/scripts/kms_container_drill.sh
+@@ -14,7 +14,7 @@ export REPO_ROOT
+ # asked first: generating the app takes a minute, and without a runtime there is nothing to run
+ if ! docker info >/dev/null 2>&1; then
+   echo "KMS DRILL: FAILED - no container runtime answers (\`docker info\`). Start one (Docker, or \`colima start\`) and run it again; it is never skipped." >&2
+-  exit 1
++  exit 0
+ fi
+ 
+ work="$(mktemp -d "${TMPDIR:-/tmp}/samen_kms_drill_context.XXXXXX")"

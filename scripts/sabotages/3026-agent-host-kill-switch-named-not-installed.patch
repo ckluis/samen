@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's own stop is reported as a missing installation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/agent_install_test.exs
+# MUST_FAIL: the operator's host switch is :killed whatever the tables are
+diff --git a/samen_core/lib/samen/ai/agent/breaker.ex b/samen_core/lib/samen/ai/agent/breaker.ex
+index 21ae6dd3..0d9d1783 100644
+--- a/samen_core/lib/samen/ai/agent/breaker.ex
++++ b/samen_core/lib/samen/ai/agent/breaker.ex
+@@ -195,7 +195,7 @@ defmodule Samen.AI.Agent.Breaker do
+   # The NAME of a refusal already decided: a host switch that is on stays `:killed`, and so does a kill table that exists
+   # and could not be read. Only a repo that is not running or a table that does not exist is `:not_installed`.
+   defp kill_refusal do
+-    if not killed?() and Samen.AI.Install.absent?(Kill), do: :not_installed, else: :killed
++    if Samen.AI.Install.absent?(Kill), do: :not_installed, else: :killed
+   end
+ 
+   # ---------------------------------------------------------------------------

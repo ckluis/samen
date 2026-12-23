@@ -73,6 +73,9 @@ defmodule PawChart.AgentPlaneUnwiredTest do
     # CLAIMS, never about what the breaker permits.
     assert Breaker.definition_killed?(@org_id, "anything")
     assert Breaker.killed?(@org_id, "anything")
+
+    # And a start says WHY it is refused: nothing is installed here, nobody pulled a switch.
+    assert Breaker.check_start(@org_id, "anything") == {:error, :not_installed}
   end
 
   test "the page renders the explicit NOT-WIRED state, never the empty-success card" do

@@ -26,8 +26,6 @@ defmodule Samen.Automation.ScheduleAdvance do
   """
   use Ash.Resource.Change
 
-  require Logger
-
   alias Samen.Automation.DispatchWorker
 
   @impl true
@@ -54,8 +52,9 @@ defmodule Samen.Automation.ScheduleAdvance do
           {:error, :org_unresolved}
 
         org_id ->
-          enqueue_dispatch(result, org_id, fire_at)
-          {:ok, result}
+          # The fire time is passed only together with its dispatch: a refused enqueue rolls the update back, the
+          # workflow stays due and the next scan tries again.
+          with :ok <- enqueue_dispatch(result, org_id, fire_at), do: {:ok, result}
       end
     end)
   end
@@ -142,7 +141,11 @@ defmodule Samen.Automation.ScheduleAdvance do
 
     case Oban.insert(DispatchWorker.new(envelope)) do
       {:ok, _job} -> :ok
-      {:error, reason} -> Logger.warning("[Automation.ScheduleAdvance] enqueue failed: #{inspect(reason)}")
+
+      # By name only: the changeset prints the job's arguments.
+      {:error, reason} ->
+        Samen.Observability.Failure.report_write(:schedule_advance_enqueue, org_id, reason)
+        {:error, :enqueue_failed}
     end
   end
 end

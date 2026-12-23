@@ -124,6 +124,7 @@ defmodule AcmeWeb.Api.KeyAuthPlug do
           user_id = fetch(mbr, [:user_id, :aom_user_id])
 
           key = %{
+            id: to_string(key_row.id),
             org_id: org_id,
             plane: key_row.plane,
             scopes: key_row.scopes || %{},

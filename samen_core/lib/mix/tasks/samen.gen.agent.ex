@@ -5,11 +5,15 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
   `mix samen.gen.agent` — the framework-first agent scaffolder (ADR-047 §10 → A7). A new
   vertical adopts a first-party durable multi-step agent at ≈0 authored LOC: this generator
   emits the `use Samen.AI.Agent` definition and its `Samen.AgentCase` proof, and the vertical
-  mounts the surfaces with the ONE `samen_ai_routes` router call it already makes.
+  mounts the surfaces with one `samen_ai_routes` router call.
 
-  SCHEMA: NONE — an agent definition owns no DB resource, reserves no abbrev, writes no
-  migration (the durable `Samen.AI.Agent.Run`/`Turn`/`Kill` substrate is framework, shipped
-  once). The abbrev registry is therefore HANDS-OFF by construction.
+  An agent definition owns no table and reserves no abbrev. The FIRST agent of an app also
+  installs what every agent runs on (`Samen.Gen.AgentInstall`): `Samen.AI.Domain` in both domain
+  lists, the `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and `approver_membership`
+  in `config/config.exs`, and one migration that delegates to `Samen.AI.Migration`. A second agent
+  changes none of that. When `config/config.exs` was edited so far that an item has no place to go,
+  the task names the line to add and writes nothing. It ends by printing the steps that remain;
+  `mix samen.verify.agent_install` checks the result.
 
   ## Usage
 
@@ -31,6 +35,7 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
   use Mix.Task
 
   alias Samen.Gen.Agent
+  alias Samen.Gen.AgentInstall
 
   @switches [scope: :string, name: :string, goal: :string, tools: :string, app_dir: :string]
 
@@ -40,14 +45,41 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
 
     spec = Agent.build_spec(opts)
     Agent.validate!(spec)
+    # Planned before anything is written: a config the installation cannot edit refuses the whole command.
+    plan = AgentInstall.plan!(spec)
     [agent_path, test_path] = Agent.write!(spec)
+    installed = AgentInstall.apply!(plan)
 
     Mix.shell().info(
       "samen.gen.agent: wrote #{spec.agent_module} (#{Path.relative_to_cwd(agent_path)}) and its " <>
-        "AgentCase proof (#{Path.relative_to_cwd(test_path)}). Mount it with your vertical's " <>
-        "existing `samen_ai_routes(...)` call; run `mix test` to gate the scaffold green."
+        "AgentCase proof (#{Path.relative_to_cwd(test_path)})."
     )
 
+    Mix.shell().info(next_steps(installed, plan.notes))
+
     :ok
+  end
+
+  defp next_steps([], notes), do: Enum.join(["The AI plane is already set up in this app; nothing else was changed." | notes], "\n")
+
+  defp next_steps(installed, notes) do
+    Enum.join(
+      [
+        "It is this app's first agent, so the AI plane was set up: #{Enum.map_join(installed, ", ", &Path.relative_to_cwd/1)}."
+        | notes
+      ] ++
+        [
+          """
+          What remains:
+            1. mix deps.compile samen_core --force   (it reads the new repo keys when it compiles; also with MIX_ENV=test)
+            2. mix ecto.migrate
+            3. mix samen.catalog.dump --output schema.dict.json, and commit it
+            4. choose a model provider (`config :samen_core, Samen.AI, provider: ...`); until then a run answers :not_configured
+            5. to show the AI pages, add `samen_ai_routes(...)` to the router
+          Check it with `mix samen.verify.agent_install`.
+          """
+        ],
+      "\n"
+    )
   end
 end

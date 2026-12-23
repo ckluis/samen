@@ -21,6 +21,48 @@ All notable changes to Samen are recorded here. The format follows
 - An erasure of a subject whose id a file column cannot hold (a UUID column, an id that is not a UUID) completes: no stored file can be about that subject.
 - The generated deploy runbook has a section for it. Upgrading an app: step D40 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: what a workflow run and a saved workflow guarantee
+
+- With a run log wired, one event runs a workflow's actions at most once. A job claims the run before its first action; a job delivered again finds the run taken or finished and does nothing. A run that stopped part way ends as failed and is not repeated.
+- A run reads its workflow and its record in the organisation it was started for.
+- Creating, changing and deleting a workflow takes the admin role; every active member reads them. The owner a person names is themselves or a member with a role no higher than theirs, and the same holds for changing what a workflow does. Any admin can pause one.
+- Each action a save adds is checked by its own module, and a refusal says which action and why. Actions already stored are left alone; `mix samen.automation.check` lists the ones a save would refuse and changes nothing.
+- A user named as a recipient is an active member of the organisation. An email action has the same `send_id` whenever the same run performs it, so a provider can recognise it.
+
+Upgrading an app: step D50 of `docs/upgrade/from-v0.1.0.md`. There is no migration.
+
+### Added: the key store commands for Docker, run on Linux in CI
+
+- `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key
+  directory: prepare a volume, create the key, copy existing keys in, check, start, take a copy, bind.
+- The CI step `kms_container_drill` builds the image of a freshly generated `--deploy` app and runs those commands as they are
+  written (`docs/ci.md` 5d). It needs a container runtime and fails without one.
+- The generated `Dockerfile` uses base images pinned by digest, with the toolchain of `.tool-versions` (Elixir 1.20.4, OTP 29.1.1),
+  and compiles the hex dependencies in a stage of their own, which a rebuild reuses. An app generated earlier takes the new file
+  by comparing with a freshly generated app (step A5).
+
+### Added: the first generated agent sets up what it runs on
+
+`mix samen.gen.agent` now leaves an app whose agent can run.
+
+- An app's first agent registers `Samen.AI.Domain`, sets the seven repo keys, the `ai_agent_write` approval kind and `approver_membership`, and adds a two-line migration that delegates to the new `Samen.AI.Migration`. A second agent changes none of it. A config the command cannot edit is refused by the line to add, and nothing is written. The command prints the steps that remain.
+- `mix samen.verify.agent_install` checks the domain, the repos, and every table and column behind an app's agents, and names each missing item with its fix. An app without an agent passes and the output says so. It is a step of both generated `ci.sh` files and of driftwood's.
+- `Samen.AI.Agent.run/4` and `start/4` answer `{:error, :not_installed}` when the agent repo is not running or the kill table does not exist. A kill table that exists and cannot be read still answers `:killed`, and no run starts in either case.
+
+- The tables and fields of `Samen.AI.Domain` have catalog descriptions, so an app that adds its first agent passes `mix samen.verify.catalog_meaning` without new baseline entries.
+
+Upgrade guide: step D27.
+
+### Added: a generated app serves its API over MCP
+
+`mix samen.gen.app` (with the API, the default) mounts `POST /mcp` beside `/api/v1` and `/api/help`: the app's read routes are MCP tools (`record_index`, `record_get`) for the same API keys. A resource you route later is a tool without another change.
+
+- The generated key plug puts the key's id on the key map, so the rate limit and telemetry count a key by its id.
+- The app gets two more tests. `test/mcp_parity_test.exs` checks that a tool is listed exactly when help lists its route and the API serves it. `test/api_key_scope_guard_test.exs` checks that every exposed resource has the key-scope policy first and that no two domains share a scope family.
+- Its `ci.sh` also runs `mix samen.verify.tool_actor_identity` and `mix samen.verify.tool_surface`.
+
+An app generated earlier changes nothing unless it wants the mount: step D24 of `docs/upgrade/from-v0.1.0.md` says how to add it.
+
 ### Added: a members page, and a page to change one's own password
 
 `samen_settings_routes` mounts both; the settings sidebar links to the first and the Security page to the second.

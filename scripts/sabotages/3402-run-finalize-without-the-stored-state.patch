@@ -1,0 +1,17 @@
+# SABOTAGE: a finalize decided on a stale copy overwrites a run that has started
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a job that decided to skip from a stale copy
+diff --git a/samen_core/lib/samen/automation/run_finalize.ex b/samen_core/lib/samen/automation/run_finalize.ex
+index 625e5086..c003cae5 100644
+--- a/samen_core/lib/samen/automation/run_finalize.ex
++++ b/samen_core/lib/samen/automation/run_finalize.ex
+@@ -31,6 +31,5 @@ defmodule Samen.Automation.RunFinalize do
+       DateTime.diff(now, started_at, :millisecond)
+     )
+     |> AshStateMachine.transition_state(target)
+-    |> Samen.Automation.RunStateGuard.guard()
+   end
+ end

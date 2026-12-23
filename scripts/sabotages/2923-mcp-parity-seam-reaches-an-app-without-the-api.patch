@@ -1,0 +1,19 @@
+# SABOTAGE: The parity seam's config line is rendered into an app that has no API
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the generated MCP and key-scope tests ride with the API
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index 572a0929..f9ef5225 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -489,7 +489,7 @@ defmodule Samen.Gen.Templates do
+   # lines; a web app keeps it (marker lines dropped), a headless app drops the region.
+   # The `@@api@@` region (the MCP parity seam) rides only with the API.
+   defp test_exs, do: @test_exs |> region("web", false) |> region("api", false)
+-  defp test_exs_web, do: @test_exs |> region("web", true) |> region("api", false)
++  defp test_exs_web, do: @test_exs |> region("web", true) |> region("api", true)
+   defp test_exs_api, do: @test_exs |> region("web", true) |> region("api", true)
+ 
+   # A marked region of a template: `keep?` drops only the marker lines, otherwise the whole region goes.

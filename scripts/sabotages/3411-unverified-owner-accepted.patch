@@ -1,0 +1,19 @@
+# SABOTAGE: an owner whose membership could not be looked up is accepted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: an owner whose membership cannot be looked up is not accepted
+diff --git a/samen_core/lib/samen/automation/owner_rule.ex b/samen_core/lib/samen/automation/owner_rule.ex
+index 34c16756..4d9d6492 100644
+--- a/samen_core/lib/samen/automation/owner_rule.ex
++++ b/samen_core/lib/samen/automation/owner_rule.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Automation.OwnerRule do
+         refuse("the workflow's owner must be an active member of this organisation")
+ 
+       {:error, _unresolvable} ->
+-        refuse("the owner's membership could not be checked; nothing was saved")
++        :ok
+     end
+   end
+ 

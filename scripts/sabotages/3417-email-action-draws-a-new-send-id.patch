@@ -1,0 +1,19 @@
+# SABOTAGE: an email action has a new send_id each time it runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: an email action keeps its send_id when it is run again
+diff --git a/samen_core/lib/samen/automation/actions/send_email.ex b/samen_core/lib/samen/automation/actions/send_email.ex
+index c20e60dc..9f19e3b3 100644
+--- a/samen_core/lib/samen/automation/actions/send_email.ex
++++ b/samen_core/lib/samen/automation/actions/send_email.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Automation.Actions.SendEmail do
+   # `SHA-256("send_email" <> 0 <> workflow <> 0 <> event <> 0 <> action index)` as an RFC 9562 version-8 UUID. The same
+   # action of the same run always has the same one. A context without an event has nothing to derive it from and gets a
+   # random one.
+-  defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""], do: Ecto.UUID.generate()
++  defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""] or is_binary(event_id), do: Ecto.UUID.generate()
+ 
+   defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index}) do
+     <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> =

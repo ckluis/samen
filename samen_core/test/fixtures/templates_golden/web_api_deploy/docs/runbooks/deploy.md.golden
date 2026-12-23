@@ -25,7 +25,7 @@ Docker build therefore needs the **monorepo root** (the dir containing `samen_co
     fly deploy --dockerfile acme/Dockerfile --config acme/fly.toml .
 
 run from the monorepo root (`.`). Every `path:` dependency of `mix.exs` has its `COPY` in the Dockerfile; the
-templates test checks that by reading both files (an image build is not run in any gate).
+templates test checks that by reading both files, and the Samen repo's container drill builds the image of a freshly generated app.
 
 ## ONE instance per database (ADR-054)
 
@@ -158,11 +158,24 @@ On an address that was not confirmed the password command confirms it and remove
 ## Make the first operator and the first account
 
 On the packaged release, with the production variables of the checklist set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`,
-the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. After the migration
-(`bin/acme eval Acme.Release.migrate`):
+the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. A new deployment with no vaulted data creates its key and migrates, once
+(`<key_dir>` is the directory `SAMEN_KMS_KEY_DIR` names):
+
+<!-- drill:kms-container:new-release begin -->
+
+    bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
+    bin/acme eval 'Acme.Release.migrate'
+
+<!-- drill:kms-container:new-release end -->
+
+Then:
+
+<!-- drill:kms-container:accounts begin -->
 
     bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
     bin/acme eval 'Acme.Release.account_create(["grace@example.com", "--org", "Acme"])'
+
+<!-- drill:kms-container:accounts end -->
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use):
 
@@ -224,7 +237,15 @@ A deployment that was running before the binding existed has no row and compares
     MIX_ENV=prod mix acme.kms.accept_lost_keys --count 3 --set 0123456789ab
     MIX_ENV=prod mix acme.kms.bind
     MIX_ENV=prod mix acme.kms.bind --count 12
-    /app/bin/acme eval 'Acme.Release.kms_bind(["--count", "12"])'
+
+On the packaged release the bind is:
+
+<!-- drill:kms-container:bind begin -->
+
+    bin/acme eval 'Acme.Release.kms_bind([])'
+    bin/acme eval 'Acme.Release.kms_bind(["--count", "<n>"])'
+
+<!-- drill:kms-container:bind end -->
 
 `kms.bind` without arguments is the dry run: it attests the key of every live subject and, when all are present, prints the exact line with the number of live subjects (copy the line it prints: the numbers above are examples); it exits 1 and binds nothing either way. The line binds only when the key store is healthy, the key of EVERY live subject is present, one live value decrypts under the store and the live subjects at the lock are the ones that were attested (otherwise it exits 1, changes nothing and says what to do; with keys missing it names the order above). The keys are checked before the command takes its lock, the live subjects are read again under it, and the row and its audit event (`key_store_bound`) are written together. `--count 0` is refused while any subject is live. With no live subject the key store must also hold `sys:bidx` when a blind-index value exists. The `kms` writers also refuse while the database is bound to another store.
 
@@ -248,6 +269,72 @@ It prints whose erasures the restored database lacks (ids only) and the exact li
 Make such a list regularly and keep it away from the database: `bin/acme eval 'Acme.Release.kms_erasure_list(["--out", "/path/erasures.tsv"])'` (subject ids, outcomes and times; no names or addresses). From a checkout the commands are `MIX_ENV=prod mix acme.kms.after_restore` and `MIX_ENV=prod mix acme.kms.erasure_list`.
 
 An erasure that is not completed is named with the reason and found again by the next run. The app does not notice a restore and starts without the command. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
+
+## The key directory in a container (Docker)
+
+`<image>` is the image built from the generated `Dockerfile` (its app user `nobody` has the uid 65534), `<volume>` a named volume
+(or an absolute host path), `<key_dir>` the mount point `SAMEN_KMS_KEY_DIR` names, for example `/keys` (outside `/app`, the
+release), and `<env_file>` a file of `NAME=value` lines without quotes that holds the production variables, `SAMEN_KMS_KEY_DIR`
+among them; keep it at mode 0600.
+
+A volume that is new belongs to root. Give it to the app's user, for a new and for an existing deployment:
+
+<!-- drill:kms-container:prepare begin -->
+
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir>
+
+<!-- drill:kms-container:prepare end -->
+
+A NEW deployment with no vaulted data creates its key once, as the app's user. A second run refuses and changes nothing:
+
+<!-- drill:kms-container:create begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("<key_dir>")'
+
+<!-- drill:kms-container:create end -->
+
+An EXISTING deployment copies its keys in instead. `<keys-final>` is the copy made in `docs/upgrade/from-v0.1.0.md`, step A9: a directory's absolute path, or a
+volume. Set the owner and the modes after every copy:
+
+<!-- drill:kms-container:copy-in begin -->
+
+    docker run --rm --user root -v <keys-final>:/keys-final:ro -v <volume>:<key_dir> <image> cp -a /keys-final/. <key_dir>/
+    docker run --rm --user root -v <volume>:<key_dir> <image> chown -R 65534 <key_dir>
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 700 <key_dir> <key_dir>/subjects
+    docker run --rm --user root -v <volume>:<key_dir> <image> chmod 600 <key_dir>/master.key
+
+<!-- drill:kms-container:copy-in end -->
+
+Check the directory before the first start. It prints nothing and exits 0 when the app can use it, and exits non-zero naming the
+cause when it cannot:
+
+<!-- drill:kms-container:check begin -->
+
+    docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image> /app/bin/acme eval 'Samen.Kms.assert_prod_adapter_ready!()'
+
+<!-- drill:kms-container:check end -->
+
+Then start the release:
+
+<!-- drill:kms-container:start begin -->
+
+    docker run -d --name acme --env-file <env_file> -v <volume>:<key_dir> -p 4050:4050 <image>
+
+<!-- drill:kms-container:start end -->
+
+To take a copy from a running container, ask it which directory it uses and have it write the copy, then bring the copy out with
+`docker cp acme:/app/keys-final <keys-final>` before the container is removed:
+
+<!-- drill:kms-container:export begin -->
+
+    docker exec acme /app/bin/acme rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'
+    docker exec acme /app/bin/acme rpc 'File.cp_r!(Samen.Kms.FileBacked.key_dir(), "/app/keys-final")'
+
+<!-- drill:kms-container:export end -->
+
+Any other `bin/acme eval '...'` line of this runbook runs in a container the same way, as the command of
+`docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image>`.
 
 ## Verify fail-closed (before you trust the deploy)
 
@@ -325,7 +412,7 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    (`bin/acme eval 'Samen.Kms.KeyDir.create_master_key!("/path")'`) runs as the app user with the
    volume mounted and with the same environment the release needs to evaluate `config/runtime.exs`
    (`eval` evaluates it, so the required production variables must be set); then the release starts.
-   Platform commands are not given here because they depend on the platform. Creating a key is for a new
+   The commands for Docker are in "The key directory in a container" above; on another platform do the same operations with its own tools. Creating a key is for a new
    deployment with no vaulted data; an app that already stores vaulted data copies its existing key
    directory in instead. To use a key store you operate yourself, set `config :samen_core, :kms_adapter, MyKms` in
    `config/runtime.exs`; the in-memory adapter is refused in production.

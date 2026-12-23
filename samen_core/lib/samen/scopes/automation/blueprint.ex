@@ -129,6 +129,13 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # INV-1 write-time refusal: conditions + action interpolations key ONLY off
           # condition-eligible (non-PII, non-vaulted) attributes of the target resource.
           validate({Samen.Automation.NonPiiPredicates, []}, on: [:create, :update])
+
+          # ADR-039 §5.1: an action is judged by its own `validate/2` when it is saved.
+          validate({Samen.Automation.SavedCheck, []}, on: [:create, :update])
+
+          # ADR-039 §4.5: nobody saves a workflow that acts with more rights than they hold. The two actions a person
+          # writes with; the scheduler's and the operator's own actions take no actor.
+          validate({Samen.Automation.OwnerRule, []}, on: [:create, :update], where: [action_is([:create, :update])])
         end
 
         changes do
@@ -136,7 +143,26 @@ defmodule Samen.Scopes.Automation.Blueprint do
         end
 
         actions do
-          defaults([:read, :destroy, create: :*])
+          defaults([:read, :destroy])
+
+          # Tenant-writable create: the operator's stop columns are not among what it accepts, as on the update below.
+          create :create do
+            primary?(true)
+
+            accept([
+              :org_id,
+              :name,
+              :status,
+              :trigger_kind,
+              :resource_key,
+              :event,
+              :schedule_cron,
+              :next_fire_at,
+              :conditions,
+              :actions,
+              :owner_id
+            ])
+          end
 
           # Tenant-writable update — DELIBERATELY excludes disabled_by_operator_at /
           # disabled_reason (ADR-039 §8.4 T42 addition). The kill columns are an
@@ -275,7 +301,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
           policy action_type([:create, :update, :destroy]) do
             forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+            # ADR-039 §4.5: a workflow acts on the organisation's behalf, so an admin writes it.
+            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
             authorize_if(always())
           end
         end
@@ -866,6 +893,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
           update :start do
             accept([])
             require_atomic?(false)
+            # One job starts a run: the claim applies only while the stored row is still `:queued` (ADR-039 §4.6).
+            change(Samen.Automation.RunStateGuard)
             change(set_attribute(:started_at, &DateTime.utc_now/0))
             change(transition_state(:running))
           end

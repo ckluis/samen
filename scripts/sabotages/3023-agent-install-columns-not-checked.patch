@@ -1,0 +1,19 @@
+# SABOTAGE: the verifier sees the table and not its columns
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/agent_install_test.exs
+# MUST_FAIL: a missing column is named
+diff --git a/samen_core/lib/samen/ai/install.ex b/samen_core/lib/samen/ai/install.ex
+index 6b1554c2..e2373694 100644
+--- a/samen_core/lib/samen/ai/install.ex
++++ b/samen_core/lib/samen/ai/install.ex
+@@ -128,7 +128,7 @@ defmodule Samen.AI.Install do
+           ]
+ 
+         present ->
+-          for column <- expected_columns(resource), column not in present do
++          for column <- expected_columns(resource), column == "" and column not in present do
+             "column #{table}.#{column} (#{inspect(resource)}) does not exist in #{inspect(repo)}: add a migration for it, " <>
+               "with the type and default `Samen.AI.Migration` gives it, then run `mix ecto.migrate`."
+           end
