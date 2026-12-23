@@ -72,7 +72,11 @@ defmodule Samen.Kms.AfterRestore do
   def unrecorded_count(repo) do
     case from_store(repo, @page_size) do
       {:ok, ids} -> length(ids)
-      {:error, _} -> :unknown
+      {:error, :unsupported} -> :unknown
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:kms_erased_subjects, nil, reason)
+        :unknown
     end
   end
 
@@ -208,7 +212,8 @@ defmodule Samen.Kms.AfterRestore do
   defp valid_url(url) do
     if is_binary(Ecto.Repo.Supervisor.parse_url(url)[:database]), do: :ok, else: {:error, :source_url_invalid}
   rescue
-    _ -> {:error, :source_url_invalid}
+    # what `parse_url/1` raises for a malformed address or a part of one; its message quotes the address, so it goes nowhere
+    _malformed in [Ecto.InvalidURLError, ArgumentError, URI.Error] -> {:error, :source_url_invalid}
   end
 
   # Advisory locks belong to one database: the lock this run holds is taken on the other connection only if that is the same one.

@@ -46,11 +46,11 @@ defmodule Samen.Kms.ErasureList do
   @doc "The key store `repo` is bound to (`Samen.Kms.Binding`), or `nil`."
   @spec store_id(Ecto.Repo.t()) :: String.t() | nil
   def store_id(repo) do
-    with true <- table?(repo, "kms_store_binding"),
-         %{rows: [[id]]} <- repo.query!("SELECT store_id FROM kms_store_binding WHERE id = 1") do
-      id
-    else
-      _ -> nil
+    if table?(repo, "kms_store_binding") do
+      case repo.query!("SELECT store_id FROM kms_store_binding WHERE id = 1").rows do
+        [[id]] -> id
+        [] -> nil
+      end
     end
   end
 

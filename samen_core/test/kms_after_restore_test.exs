@@ -528,6 +528,7 @@ defmodule Samen.KmsAfterRestoreTest do
 
       for {value, says} <- [
             {"not a url", "is not a database address"},
+            {"postgres://a:b@localhost", "is not a database address"},
             {url(ctx.config, ctx.live <> "_9"), "could not be read"},
             {url(ctx.config, ctx.restored), "names this very database"}
           ] do
@@ -695,6 +696,27 @@ defmodule Samen.KmsAfterRestoreTest do
       assert {0, text} = run(:report, [])
       assert text =~ "with no completed erasure in this database: 0"
       refute text =~ "kms.after_restore"
+    end
+
+    test "a key store whose erased subjects cannot be read is reported, and the command refuses", ctx do
+      %{alice: alice} = world(ctx)
+      subjects = Path.join(ctx.dir, "subjects")
+      File.rename!(subjects, subjects <> ".aside")
+      File.write!(subjects, "")
+
+      log =
+        capture_log(fn ->
+          assert AfterRestore.unrecorded_count(RestoredRepo) == :unknown
+          assert {1, text} = run(:after_restore, ["--no-other-source", "--reason", "gone" | consent([alice])])
+          assert text =~ "refused: the key store is not usable"
+        end)
+
+      assert log =~ "read failed read=kms_erased_subjects"
+      File.rm!(subjects)
+      File.rename!(subjects <> ".aside", subjects)
+      # control: the store answers, and nothing is reported
+      assert capture_log(fn -> assert AfterRestore.unrecorded_count(RestoredRepo) == 1 end) == ""
+      assert holds(RestoredRepo, alice).report == nil
     end
 
     defmodule CannotList do
