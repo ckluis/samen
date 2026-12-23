@@ -2710,8 +2710,9 @@ try do
   max_connections = 40
   """, [:append])
 
-  {out_start, code_start} = rel_run.(rel_pg_ctl, ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], [])
-  if code_start != 0, do: (IO.puts(out_start); halt.(1, "FAIL (release): the throwaway cluster did not start."))
+  # a server started on macOS from an environment with no locale stops at once ("postmaster became multithreaded")
+  {out_start, code_start} = rel_run.(rel_pg_ctl, ["start", "-w", "-D", rel_data, "-l", Path.join(rel_pg, "pg.log")], env: [{"LC_ALL", "C"}])
+  if code_start != 0, do: (IO.puts([out_start, File.read(Path.join(rel_pg, "pg.log")) |> elem(1) |> to_string()]); halt.(1, "FAIL (release): the throwaway cluster did not start."))
 
   rel_db = "#{rel_app}_release"
   rel_pgargs = ["-h", "localhost", "-p", Integer.to_string(rel_port), "-U", rel_user]
