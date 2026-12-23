@@ -140,6 +140,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
         changes do
           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
+          # ADR-039 §4.1: a schedule that is saved gets its next time.
+          change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
         end
 
         actions do
@@ -194,6 +196,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # data crosses a plane. Not exposed on any tenant surface.
           read :scan_due do
             pagination(keyset?: true, required?: false)
+            prepare({Samen.Jobs.OverdueHold, due: :next_fire_at})
           end
 
           # System maintenance action driven by the :schedule_scan AshOban trigger.
@@ -202,6 +205,21 @@ defmodule Samen.Scopes.Automation.Blueprint do
             accept([])
             require_atomic?(false)
             change(Samen.Automation.ScheduleAdvance)
+          end
+
+          # The operator's answer to a schedule held as overdue (`Samen.Jobs.Overdue`): run the missed time now, or go on
+          # with the next one. No actor runs them (forbidden below).
+          update :release_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_fire_at, release: true})
+          end
+
+          update :drop_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_fire_at})
+            change(Samen.Automation.ScheduleArm)
           end
 
           # ADR-039 §8.4 — the OPERATOR half of the two-switch kill (T42). Sets
@@ -291,7 +309,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # `authorize?: false` themselves, after the application-code gate (`Samen.Automation.Health.may_manage?/1`
           # for the console's `Health.kill/4` / `Health.rearm/4`; the rate breaker internally): the
           # `Samen.OperatorPlane` idiom. Nothing reaches them through an actor-checked Ash call.
-          policy action([:dispatch_due, :scan_due, :operator_kill, :operator_rearm]) do
+          policy action([:dispatch_due, :scan_due, :operator_kill, :operator_rearm, :release_held, :drop_held]) do
             forbid_if(always())
           end
 
@@ -397,6 +415,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # org (never cross-plane).
           read :due_scan do
             pagination(keyset?: true, required?: false)
+            prepare({Samen.Jobs.OverdueHold, due: :remind_at})
           end
 
           # System maintenance action driven by the :reminder_due AshOban trigger.
@@ -404,6 +423,20 @@ defmodule Samen.Scopes.Automation.Blueprint do
             accept([])
             require_atomic?(false)
             change(Samen.Automation.ReminderFire)
+          end
+
+          # The operator's answer to a reminder held as overdue (`Samen.Jobs.Overdue`). No actor runs them.
+          update :release_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :remind_at, release: true})
+          end
+
+          update :drop_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :remind_at})
+            change(set_attribute(:state, :cancelled))
           end
 
           action :reveal_reminder, :map do
@@ -443,7 +476,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
             authorize_if(AshOban.Checks.AshObanInteraction)
           end
 
-          policy action([:fire, :due_scan]) do
+          policy action([:fire, :due_scan, :release_held, :drop_held]) do
             forbid_if(always())
           end
 
@@ -511,6 +544,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
             transition(:advance_step, from: [:open, :escalating], to: [:escalating, :exhausted])
             transition(:resolve, from: [:open, :escalating], to: :resolved)
             transition(:cancel, from: [:open, :escalating], to: :cancelled)
+            transition(:drop_held, from: [:open, :escalating], to: :cancelled)
           end
         end
 
@@ -590,6 +624,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # :escalation_due scheduler (bypass-authorized below).
           read :due_scan do
             pagination(keyset?: true, required?: false)
+            prepare({Samen.Jobs.OverdueHold, due: :next_action_at})
           end
 
           # System maintenance action driven by the :escalation_due AshOban
@@ -598,6 +633,22 @@ defmodule Samen.Scopes.Automation.Blueprint do
             accept([])
             require_atomic?(false)
             change(Samen.Automation.EscalationAdvance)
+          end
+
+          # The operator's answer to an escalation held as overdue (`Samen.Jobs.Overdue`). Later steps count from the
+          # deadline, so a release moves it along. No actor runs them (every write below is refused).
+          update :release_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_action_at, release: true, shift: [:deadline_at]})
+          end
+
+          update :drop_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_action_at})
+            change(set_attribute(:resolved_at, &DateTime.utc_now/0))
+            change(transition_state(:cancelled))
           end
 
           update :resolve do

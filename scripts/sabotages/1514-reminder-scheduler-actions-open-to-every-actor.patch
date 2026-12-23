@@ -16,4 +16,4 @@ index ee273027..11974738 100644
 +            authorize_if(always())
            end
  
-           policy action([:fire, :due_scan]) do
+           policy action([:fire, :due_scan, :release_held, :drop_held]) do

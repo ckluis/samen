@@ -26,15 +26,12 @@ defmodule Driftwood.Automation do
 
   ## Engine wiring (host side)
 
-  `config :samen_core, Samen.Automation, workflow_module: Driftwood.Automation.Workflow,
-  repo: Driftwood.Repo` (config/config.exs) — the SAME `Samen.Notifications.Engine`
-  convention every other host-wired kernel seam uses. `Samen.Web.Automation.Reads`
-  never relies on this global config (it always passes explicit
-  `workflow_module:`/`repo:` opts derived from the mount — opts win over config),
-  so the builder LiveView works even before this line is added; it is wired anyway
-  for host-level completeness (a future EventCapture-driven resource_event trigger
-  needs it). The `:automation`/`:automation_timers` Oban queues are registered in
-  the SAME `config :samen_core, Oban, queues: [...]` list every other queue lives in.
+  `config/config.exs` names all four resources: `Samen.Automation` (`workflow_module`, `run_module`), `Samen.Automation.Remind`
+  (`reminder_module`) and `Samen.Automation.Escalate` (`escalation_module`), each with `repo: Driftwood.Repo`. With them every
+  run writes its run log, and the reminder and escalation actions write their rows.
+
+  `Samen.Jobs.install_defaults/1` (`Driftwood.Application`) installs the queues and the scans of these resources, so
+  schedules, reminders and escalations fall due with no list here.
 
   ## Abbrev allocation (fresh abbrevs — the ADR-039 defaults were already claimed)
 

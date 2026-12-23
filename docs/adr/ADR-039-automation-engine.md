@@ -39,7 +39,7 @@ ADR fixes the contracts so T39–T42 build a governed engine, not a footgun.
 |---|---|
 | §5.7 Reactor **ADOPT** | E1 workflow execution = runtime-built reactors via `Reactor.Builder`; steps invoke governed Ash actions; per-action compensation per §5.2 here. Trigger/condition evaluation stays the pure TargetRule-precedent evaluator — Reactor is the execution layer only. Zero new deps (transitive of ash). |
 | §5.8 AshStateMachine **ADOPT (targeted)** | New state-bearing resources only: the E8 `Automation.Run` lifecycle (§8.1) and the E5 `Automation.Escalation` lifecycle (§7.1). Workflow itself uses a plain bounded `status` enum (its transitions are trivial CRUD, not a guarded machine). No retrofit of existing resources. |
-| §5.9 AshOban **ADOPT** | All three periodic scans — E1 schedule-due (§4.3), E4 reminder-due (§6.3), E5 escalation-step-due (§7.3) — are AshOban triggers with **explicit `scheduler_cron`** (no accidental every-minute defaults), queues registered via `AshOban.config/2`, `max_attempts` set per job class, and the **ID-only ActorPersister rule**: job args carry bounded ids/enums only — never actor structs, never attribute values, never `vt_*` tokens (red-tested, §11). |
+| §5.9 AshOban **ADOPT** | All three periodic scans — E1 schedule-due (§4.3), E4 reminder-due (§6.3), E5 escalation-step-due (§7.3) — are AshOban triggers with **explicit `scheduler_cron`** (no accidental every-minute defaults), queues and schedulers installed by `Samen.Jobs.install_defaults/1` (§4.8), `max_attempts` set per job class, and the **ID-only ActorPersister rule**: job args carry bounded ids/enums only — never actor structs, never attribute values, never `vt_*` tokens (red-tested, §11). |
 | §5.5 ash_events **REJECT** | The E8 run log stores *run outcomes* (bounded enums + ids), never action inputs; no replay semantics. |
 | §5.13 ash_admin **REJECT** | The E8 health view is a first-party operator-plane LiveView, token-blind by construction. |
 
@@ -115,7 +115,10 @@ Three kinds, one pipeline:
    `status == :active and trigger_kind == :schedule and next_fire_at <= now`,
    `scheduler_cron "* * * * *"` (explicit), which enqueues per-workflow dispatch and
    advances `next_fire_at` (computed via `Oban.Cron.Expression` — already in the tree, no
-   new dep) under an idempotent `WHERE next_fire_at = $old` guard.
+   new dep) under an idempotent `WHERE next_fire_at = $old` guard. A save computes the first
+   `next_fire_at` (`Samen.Automation.ScheduleArm`): when the workflow has none, when its cron
+   expression or trigger changed, and when it becomes active after its stored time passed. A
+   new or changed expression that cannot be read is refused.
 3. **`manual`** — the builder's "Run now" against a chosen subject record (also the test-run
    affordance). Requires workflow-edit permission; same pipeline, `trigger_kind: :manual`.
 
@@ -140,7 +143,7 @@ query error degrades to "no match" so a broken scan never rolls back the tenant 
 
 ### 4.3 Schedule dispatch
 
-Covered in §4.1(2). Queue: `:automation` (registered via `AshOban.config/2`), scan job
+Covered in §4.1(2). Queue: `:automation` (installed with the scan's scheduler, §4.8), scan job
 `max_attempts 1` (next minute's scan is the retry), per-run jobs `max_attempts 3`.
 
 ### 4.4 Condition model — the TargetRule precedent, generalized (c13)
@@ -235,6 +238,27 @@ Three guards, all recorded as skipped runs (visible in E8, never silent):
    operator kill-switch: `disabled_by_operator_at` set with `disabled_reason: :rate_tripped`,
    operator notification emitted, tenant sees the tripped state in the builder. Re-arming is
    an explicit operator (or, for rate trips, tenant-owner) action — never automatic.
+
+### 4.8 Timers: installation, overdue work, lost jobs
+
+**Installation.** `Samen.Jobs.install_defaults/1` adds the scheduler of every trigger with a
+`scheduler_cron` on the resources of `:host_domains` to the Oban crontab (`Samen.Jobs.Triggers`):
+schedules, reminders, escalations, outreach sequences and the agent run's watchdogs. A scheduler the
+host lists itself stays as the host wrote it and is not added again; `plugins: false` installs nothing.
+
+**Overdue work is held.** A scan leaves alone a row that fell due more than 24 hours ago
+(`Samen.Jobs.OverdueHold`, on the read that both the scheduler and its job use). Nothing old is sent
+by itself after an outage or when the scans run for the first time. A person lists the held rows and
+releases or drops them (`Samen.Jobs.Overdue`, `mix samen.jobs.overdue`); `:release_held` and
+`:drop_held` are kernel-only actions, guarded by the due time the person saw. A released escalation
+moves its deadline along, so its later steps keep their distance. While anything is held, an hourly
+warning and the event `[:samen, :jobs, :overdue_held]` say how much, with counts and names only. An
+agent's lapsed proposal is the exception: the scan ends it however late, because that sends nothing.
+
+**Lost jobs.** `Oban.Plugins.Lifeline` returns the job of a node that died to its queue after an hour
+(`Samen.Jobs.rescue_after/0`). A run that is still `:running` two hours after it started has no job
+that will finish it: `Samen.Automation.RunRecoveryWorker` (every ten minutes) ends it
+`failed / :internal_error` and repeats nothing, as §4.6 does for a retried job.
 
 ## 5 · E2 — Action library (spec §E2; T40)
 

@@ -1,0 +1,19 @@
+# SABOTAGE: a row that is only a minute late can be dropped as overdue
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: an answer to a row that is not held changes nothing and names it
+diff --git a/samen_core/lib/samen/jobs/held_change.ex b/samen_core/lib/samen/jobs/held_change.ex
+index 34dfb77c..77168688 100644
+--- a/samen_core/lib/samen/jobs/held_change.ex
++++ b/samen_core/lib/samen/jobs/held_change.ex
+@@ -17,7 +17,7 @@ defmodule Samen.Jobs.HeldChange do
+ 
+     case Ash.Changeset.get_data(changeset, due) do
+       %DateTime{} = at ->
+-        if DateTime.compare(at, OverdueHold.cutoff()) == :gt,
++        if DateTime.compare(at, OverdueHold.cutoff()) == :gt and opts[:release],
+           do: Ash.Changeset.add_error(changeset, field: due, message: "is not held: it is less than a day late"),
+           else: changeset |> Ash.Changeset.filter([{due, [eq: at]}]) |> release(due, at, opts)
+ 

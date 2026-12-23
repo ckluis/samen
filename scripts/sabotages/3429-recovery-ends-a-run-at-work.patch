@@ -1,0 +1,19 @@
+# SABOTAGE: the recovery sweep ends a run whose job may still be at work
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: is ended as failed and reported by name; one that may still be at work is left alone
+diff --git a/samen_core/lib/samen/automation/run_recovery_worker.ex b/samen_core/lib/samen/automation/run_recovery_worker.ex
+index 0a71ee78..a2661d0f 100644
+--- a/samen_core/lib/samen/automation/run_recovery_worker.ex
++++ b/samen_core/lib/samen/automation/run_recovery_worker.ex
+@@ -25,7 +25,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
+   end
+ 
+   defp lost(run_module) do
+-    cutoff = DateTime.add(DateTime.utc_now(), -2 * Samen.Jobs.rescue_after(), :millisecond)
++    cutoff = DateTime.add(DateTime.utc_now(), -1 * Samen.Jobs.rescue_after(), :millisecond)
+ 
+     run_module
+     |> Ash.Query.filter(state == :running and started_at < ^cutoff)

@@ -1,0 +1,18 @@
+# SABOTAGE: the jobs of a node that died are never picked up again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_triggers_test.exs
+# MUST_FAIL: installs the recovery of jobs whose node died
+diff --git a/samen_core/lib/samen/jobs.ex b/samen_core/lib/samen/jobs.ex
+index dfba8ec9..9ffb3ffc 100644
+--- a/samen_core/lib/samen/jobs.ex
++++ b/samen_core/lib/samen/jobs.ex
+@@ -429,7 +429,6 @@ defmodule Samen.Jobs do
+     |> install_default_queues()
+     |> install_default_cron()
+     |> Samen.Jobs.Triggers.install()
+-    |> install_default_recovery()
+     |> install_default_boot_run()
+   end
+ 
