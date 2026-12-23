@@ -1,0 +1,19 @@
+# SABOTAGE: a function that is gone while the file still names it reaches nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..c3d39884 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -186,7 +186,7 @@ def elixir_regions(old, new, hunks):
+             continue
+         if kind == "stmt":
+             return WHOLE
+-        if key not in n.index and unmentioned(p, n):
++        if key not in n.index:
+             continue  # a function that is gone, and that no code here names: its callers changed too
+         while key not in n.index:  # the innermost block around it that still exists
+             key = key[:-1]
