@@ -10,7 +10,7 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentity do
 
   Tool identity is `ctx[:actor]`-only. Every governed tool call already runs through
   `Samen.Automation.Action` arm 4 as `ctx.actor` (`Samen.AI.Agent.Tools`, ADR-047 §5.1) or
-  through the MCP token's resolved scope (`Samen.AI.Mcp`, ADR-043 §9) — the loop-owned
+  through the MCP key's own actor (`Samen.AI.Mcp.Call`, ADR-043 §9) — the loop-owned
   actor is the ONLY identity that ever reaches a governed Ash call. That convention has
   existed informally (`ctx.actor`, `agent/tools.ex` ~:18) but nothing enforced it
   STRUCTURALLY: a tool author could declare an `actor_id` / `org_id` / `tenant_id` model
@@ -30,8 +30,10 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentity do
       (core + host `extra:` — a generated app's own opted-in tools are included, so a
       host cannot slip an actor param past this gate either), inspecting each module's
       `tool_schema/0` `:params` list.
-    * **`Samen.AI.Mcp`** (ADR-043 §9) — the four `tools/0` MCP tool defs, inspecting each
-      `inputSchema`'s `"properties"` keys.
+    * **the generated MCP tools** (ADR-043 §9) — every tool `Samen.AI.Mcp.Tools` generates from the
+      JSON:API routes of the host's domains, inspecting each input schema's `"properties"` keys. Those
+      are the read action's public arguments, so an argument named `account_id` or `as_of` on a routed
+      read action fails this gate.
 
   A future third tool surface that does not register through one of these two carries no
   proof from this tier — the fix is to route it through the shared registry, not to grow
@@ -109,7 +111,7 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentity do
   @doc """
   Compute the violations (list of human-readable strings), without halting — the
   test-callable seam. Both surfaces this tier scans are RUNTIME registries
-  (`Samen.Automation.Action.tool_kinds/0`, `Samen.AI.Mcp.tools/0`), not a file-tree walk,
+  (`Samen.Automation.Action.tool_kinds/0`, `Samen.AI.Mcp.Tools.vocabulary/1`), not a file-tree walk,
   so unlike the tree-walking tiers this task takes no `--root`: a positive control
   registers a rogue module via `config :samen_core, Samen.Automation.Action, extra: %{...}`
   (in-process unit layer) or the `#{@inject_env}` env var (exit-code layer).
@@ -198,30 +200,28 @@ defmodule Mix.Tasks.Samen.Verify.ToolActorIdentity do
     end
   end
 
-  # --- Samen.AI.Mcp tool catalogue (ADR-043 §9) -------------------------------------------
+  # --- the generated MCP tools (ADR-043 §9) -----------------------------------------------
 
-  @doc "Violations over the MCP `tools/0` inputSchema properties (public for tests)."
-  @spec mcp_tool_violations() :: [String.t()]
-  def mcp_tool_violations do
-    # No `safe/2` here: a catalogue that cannot be listed must FAIL the verifier, not pass it over zero tools.
-    for tool <- Samen.AI.Mcp.tools(),
-        property_name <- mcp_property_names(tool),
-        identity_leak?(property_name) do
-      "MCP tool #{inspect(Map.get(tool, "name"))}: inputSchema declares an actor/org/tenant " <>
-        "identity property #{inspect(property_name)} — tool identity MUST come from the " <>
-        "resolved token scope (ctx[:actor]) only (ADR-043 §6.2/§9); an LLM-supplied " <>
-        "identity property can spoof or widen scope."
+  @doc "Violations over the input properties of the MCP tools generated from `domains` (public for tests)."
+  @spec mcp_tool_violations([module()]) :: [String.t()]
+  def mcp_tool_violations(domains \\ Samen.HostDomains.registry()) do
+    case Samen.AI.Mcp.Tools.vocabulary(domains) do
+      {:ok, tools} ->
+        for tool <- tools, property_name <- Map.keys(tool.input["properties"] || %{}), identity_leak?(property_name) do
+          "MCP tool #{inspect(tool.name)}: inputSchema declares an actor/org/tenant " <>
+            "identity property #{inspect(property_name)} — tool identity MUST come from the " <>
+            "key's actor (ctx[:actor]) only (ADR-043 §6.2/§9); an LLM-supplied " <>
+            "identity property can spoof or widen scope."
+        end
+
+      # A catalogue that cannot be listed must FAIL the verifier, not pass it over zero tools.
+      {:error, :unavailable} ->
+        [
+          "the generated MCP tools cannot be listed (a registered domain's resources cannot be read), so they cannot be " <>
+            "shown to be free of an actor/org/tenant identity property (ADR-043 §6.2/§9)."
+        ]
     end
   end
-
-  defp mcp_property_names(tool) when is_map(tool) do
-    tool
-    |> Map.get("inputSchema", %{})
-    |> Map.get("properties", %{})
-    |> Map.keys()
-  end
-
-  defp mcp_property_names(_), do: []
 
   # --- shared identity-leak predicate ------------------------------------------------------
 

@@ -148,6 +148,13 @@ echo "--- step 14a/20: mix samen.verify.read_scope (read-scope lint)"
 mix samen.verify.read_scope --max-sanctioned 1
 echo "    PASSED"
 
+# 14a2. The MCP tools generated from THIS app's JSON:API: no tool takes an actor/org/tenant identity argument, and the
+#       `:mcp` registry is the generated vocabulary. samen_core has no JSON:API, so only a host can answer this.
+echo "--- step 14a2/20: mix samen.verify.tool_actor_identity / tool_surface (generated MCP tools)"
+mix samen.verify.tool_actor_identity
+mix samen.verify.tool_surface
+echo "    PASSED"
+
 # 14b. ADR-046 §6 erasure_completeness (CAPSTONE): every out-of-DEK-envelope residue
 #      (derived-linkable _bidx columns, storage_key blobs, pii_declared bags) discovered
 #      from the LIVE schema has a registered subject_id-keyed erasure arm. Fail-closed on

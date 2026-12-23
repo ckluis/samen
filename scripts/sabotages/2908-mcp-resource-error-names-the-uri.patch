@@ -1,0 +1,19 @@
+# SABOTAGE: The error for a resource a key may not read repeats the address the client sent
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a hidden type, an unknown one and a foreign address get the identical error
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 67a1f10e..a1f29611 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -184,7 +184,7 @@ defmodule Samen.AI.Mcp do
+          {:ok, _sealed} <- Chokepoint.seal(:mcp, [], meta: %{payload: Scrub.belt(description)}) do
+       {:ok, %{"contents" => [%{"uri" => uri, "mimeType" => @json, "text" => Jason.encode!(description)}]}}
+     else
+-      :not_found -> {:error, -32_002, "resource not found"}
++      :not_found -> {:error, -32_002, "resource not found: #{uri}"}
+       {:error, _refused} -> unavailable(opts)
+     end
+   rescue

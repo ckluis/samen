@@ -31,6 +31,7 @@ defmodule Samen.Api.Help.ErrorHints do
     "no_route_found" => "No such route. GET %{help} lists the routes this key may use.",
     "required" => "A required value is missing. GET %{help} lists the fields and arguments.",
     "service_unavailable" => "The credential could not be checked right now. Retry shortly; GET %{help} describes this key once it can be checked.",
+    "rate_limited" => "Too many requests from this key in one minute. Wait for the seconds in Retry-After, then retry.",
     "key_has_no_scopes" => "This key has no scopes, so it authorizes nothing. Mint a key with at least one scope."
   }
   @invalid_hint "The request was not valid. GET %{help} describes the fields and actions this key may use."

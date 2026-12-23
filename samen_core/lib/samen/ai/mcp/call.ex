@@ -21,7 +21,7 @@ defmodule Samen.AI.Mcp.Call do
   """
 
   alias Samen.AI.Chokepoint
-    alias Samen.AI.Mcp.{Schema, Scrub, Tools}
+  alias Samen.AI.Mcp.{Schema, Scrub, Tools}
   alias Samen.Api.Help
   alias Samen.Api.Help.ErrorHints
   alias Samen.Api.PiiResolution
@@ -64,6 +64,13 @@ defmodule Samen.AI.Mcp.Call do
     e ->
       Failure.report(:mcp_call, nil, e)
       failure(:service_unavailable, actor, Keyword.get(opts, :help, @default_help))
+  end
+
+  @doc "The one refusal of a name `actor` may not call: what an unknown name and a hidden tool answer."
+  @spec refusal(term(), keyword()) :: error()
+  def refusal(actor, opts \\ []) do
+    {:error, error} = failure(:forbidden, actor, Keyword.get(opts, :help, @default_help))
+    error
   end
 
   @doc false

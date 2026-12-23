@@ -72,8 +72,7 @@ defmodule Samen.Info do
 
   @doc """
   Is the resource framework-internal (`use Samen.Resource, internal: true`)? Such a resource is kernel-written and
-  admin-read through its own policies, so the MCP `browse` tool (which reads with authorization off over an org
-  filter) never lists or reads it. `false` for every other resource.
+  admin-read through its own policies, so it is never an MCP tool (`Samen.AI.Mcp.Tools`). `false` for every other resource.
   """
   @spec internal?(Spark.Dsl.t() | module()) :: boolean()
   def internal?(resource) do

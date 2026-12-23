@@ -49,9 +49,13 @@ defmodule SamenCore.Application do
     # boot's own process.
     kms_task_children = [Samen.Kms.RecordedLost, Samen.Kms.Binding, Samen.Kms.Binding.Refresher]
 
+    # The MCP server's per-key counters (ETS owner). A configured limit outside its range stops the boot here.
+    _ = Samen.AI.Mcp.RateLimit.validate!()
+    mcp_children = [Samen.AI.Mcp.RateLimit]
+
     children =
       kms_children ++
-        flag_cache_children ++ mail_ring_children ++ mail_task_children ++ kms_task_children ++ repo_children ++ oban_children
+        flag_cache_children ++ mcp_children ++ mail_ring_children ++ mail_task_children ++ kms_task_children ++ repo_children ++ oban_children
 
     Supervisor.start_link(children, strategy: :one_for_one, name: SamenCore.Supervisor)
   end

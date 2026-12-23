@@ -208,7 +208,7 @@ end
 
 ## 5a · Meaning: describe what each resource and field is
 
-The catalog dump and the AI catalogue (grounding, MCP browse) carry meaning beside structure. Write it once in the
+The catalog dump and the AI catalogue (grounding, and `/api/help`, which MCP serves as `samen://help`) carry meaning beside structure. Write it once in the
 blueprint; every host that mounts the scope gets it with no host code.
 
 ```elixir

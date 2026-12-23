@@ -19,6 +19,9 @@ defmodule DemoWeb.Router do
   # `GET /api/help`: what THIS key can do over the API (`Samen.Api.Help`); the API endpoint's `ErrorHints` link errors to it.
   forward("/api/help", to: Samen.Api.Help.Endpoint, router: DemoWeb.Api.Router, key_auth: DemoWeb.Api.KeyAuthPlug)
 
+  # The MCP server: the same routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
+  forward("/mcp", to: Samen.AI.Mcp.Endpoint, router: DemoWeb.Api.Router, key_auth: DemoWeb.Api.KeyAuthPlug)
+
   match _ do
     send_resp(conn, 404, "not found")
   end

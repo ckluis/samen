@@ -1,33 +1,22 @@
 defmodule PawChart.McpAuthTest do
   @moduledoc """
-  T142 (folded into T157) — the END-TO-END auth test for pawchart's mounted MCP endpoint
-  (`samen_mcp_route`, ADR-043 §9), over the LIVE HTTP path (dispatched through
-  `PawChartWeb.Endpoint` → router → the `/mcp` forward → `Samen.Web.AI.McpPlug` →
-  `PawChartWeb.Api.McpKeyResolver`).
+  The clinic's `/mcp`, end to end through `PawChartWeb.Endpoint`: the bearer key is the one `/api/v1` takes, checked by
+  `PawChartWeb.Api.KeyAuthPlug` in front of `Samen.AI.Mcp.Endpoint`.
 
-  Proves the REAL constant-time, org-scoped resolver:
+    * no key, a forged, revoked or expired one, one with no role and one whose minter is suspended are `401`;
+    * a key lookup or membership read that FAILED is `503`, never `401`;
+    * the role a key acts with is its minter's current one;
+    * an org-A key reads org A's company and an org-B key never does.
 
-    * unauth (no bearer) ⇒ 401;
-    * forged bearer token ⇒ 401 (the enforcing digest lookup returns no row — the refutable
-      forged-credential-REJECTION guarantee this build sabotage-pins);
-    * revoked token ⇒ 401;
-    * a valid per-operator token AUTHENTICATES (200, JSON-RPC ping/initialize);
-    * org-scope: an org-A token can NEVER reach org-B's data — a browse over an org-A token sees
-      org-A's CRM company and NOT org-B's (the MCP engine's hard `org_id ==` filter, keyed on the
-      resolver's per-token org).
-
-  NOTE on constant-time (honest disclosure, per the T84a P9 lesson): the resolver's final gate is
-  `Plug.Crypto.secure_compare/2` over the stored SHA-256 digest. A "constant-time" sabotage is
-  VACUOUS to refute in this harness (a forged token has no matching row, so the secure_compare
-  line is never reached for it, and a timing assertion is not deterministically refutable). So the
-  sabotage patch pins the REFUTABLE forged-credential REJECTION (the digest-equality enforcing
-  filter), NOT the timing — see scripts/sabotages.
+  The digest is confirmed with `Plug.Crypto.secure_compare/2`. Its constant timing is not proven here: a forged key has
+  no row, so the comparison is never reached for it, and a timing assertion would not be deterministic. What is proven
+  is that a forged key is rejected.
   """
   use PawChart.DataCase, async: false
 
   import Phoenix.ConnTest
 
-  alias PawChartWeb.Api.McpKeyResolver
+  alias PawChartWeb.Api.KeyAuthPlug
 
   @endpoint PawChartWeb.Endpoint
 
@@ -37,6 +26,7 @@ defmodule PawChart.McpAuthTest do
   @token_b "pawchart-operator-token-BBB-33334444"
 
   setup do
+    Samen.AI.Mcp.RateLimit.reset()
     start_supervised!(PawChartWeb.Endpoint)
 
     # Mint two per-operator API tokens (stored ONLY as SHA-256 digests), one per org.
@@ -79,7 +69,7 @@ defmodule PawChart.McpAuthTest do
         minter_role: Keyword.get(opts, :minter_role, :admin),
         expires_at: Keyword.get(opts, :expires_at)
       })
-      |> Ash.Changeset.force_change_attribute(:token_digest, McpKeyResolver.digest(raw))
+      |> Ash.Changeset.force_change_attribute(:token_digest, KeyAuthPlug.digest(raw))
       |> Ash.create!(authorize?: false)
 
     # born live and clamped by the resource; the helper then shapes the legacy/expired/revoked rows the tests need
@@ -97,6 +87,14 @@ defmodule PawChart.McpAuthTest do
 
     conn = if token, do: Plug.Conn.put_req_header(conn, "authorization", "Bearer " <> token), else: conn
     post(conn, "/mcp", Jason.encode!(body))
+  end
+
+  # The actor the endpoint's key plug builds for a key.
+  defp actor(token) do
+    build_conn()
+    |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
+    |> KeyAuthPlug.call([])
+    |> Ash.PlugHelpers.get_actor()
   end
 
   test "unauthenticated (no bearer) ⇒ 401" do
@@ -151,8 +149,8 @@ defmodule PawChart.McpAuthTest do
     mint_key(@org_a, "demoted-owner-token", minter_role: :owner, membership_role: :viewer)
     mint_key(@org_a, "owner-token", minter_role: :owner, membership_role: :owner)
 
-    assert {:ok, %Samen.Scope{actor: %{role: :viewer}}} = McpKeyResolver.resolve_scope("demoted-owner-token")
-    assert {:ok, %Samen.Scope{actor: %{role: :owner}}} = McpKeyResolver.resolve_scope("owner-token")
+    assert %{role: :viewer, api_key: %{minter_role: :viewer}} = actor("demoted-owner-token")
+    assert %{role: :owner} = actor("owner-token")
   end
 
   test "RED: a key that RESOLVES but whose membership read FAILS is 503 + Retry-After, reported once, not 401; CONTROL: healthy = 200" do
@@ -164,18 +162,16 @@ defmodule PawChart.McpAuthTest do
 
     log =
       ExUnit.CaptureLog.capture_log(fn ->
-        send(self(), {:resolved, McpKeyResolver.resolve_scope("membership-outage-token")})
         send(self(), {:conn, mcp_post(%{"method" => "ping", "id" => 1}, "membership-outage-token")})
       end)
 
-    assert_received {:resolved, {:error, :unavailable}}
     assert_received {:conn, conn}
     assert conn.status == 503
     assert [retry] = Plug.Conn.get_resp_header(conn, "retry-after")
     assert String.to_integer(retry) > 0
-    # two requests above (resolver + plug) = two reports, each once, under the membership name only
-    assert length(Regex.scan(~r/read=pawchart_mcp_key_membership_load/, log)) == 2
-    refute log =~ "read=pawchart_mcp_key_lookup"
+    # one report, under the membership name only
+    assert length(Regex.scan(~r/read=pawchart_api_key_membership_load/, log)) == 1
+    refute log =~ "read=pawchart_api_key_lookup"
     refute log =~ "membership-outage-token"
   end
 
@@ -189,24 +185,25 @@ defmodule PawChart.McpAuthTest do
   end
 
   test "org-scope: an org-A token sees org-A's data; an org-B token can NEVER reach it" do
-    browse = fn token ->
+    companies = fn token ->
       mcp_post(
         %{
           "method" => "tools/call",
           "id" => 3,
-          "params" => %{"name" => "browse", "arguments" => %{"resource" => "vca_company"}}
+          "params" => %{"name" => "company_index", "arguments" => %{}}
         },
         token
       )
     end
 
-    a = browse.(@token_a)
+    a = companies.(@token_a)
     assert a.status == 200
     assert a.resp_body =~ "Aurora Referral Vets"
 
-    b = browse.(@token_b)
+    b = companies.(@token_b)
     assert b.status == 200
-    # org B's token, org-scoped by the resolver to org B, can NEVER see org A's company.
+    # org B's token acts in org B, so it can NEVER see org A's company.
     refute b.resp_body =~ "Aurora Referral Vets"
+    assert Jason.decode!(b.resp_body)["result"]["structuredContent"]["data"] == []
   end
 end

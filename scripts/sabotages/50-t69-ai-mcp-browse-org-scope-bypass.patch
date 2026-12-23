@@ -1,35 +1,28 @@
-# SABOTAGE: D4 (T69) gate sabotage — defeats the MCP server's org-scope isolation (ADR-043
-# §9: every tool is org-scoped; an MCP session for org A can never reach org B's data). The
-# `browse` tool's records read (`Samen.AI.Mcp.read_records/4`) applies a HARD `org_id == ^org`
-# filter — the "correct filter parameter" mechanism the embeddings plane and custom-object
-# catalog use — so org B's browse never returns org A's rows. This sabotage drops that filter,
-# so `browse` returns records across ALL orgs: an MCP session bound to org B now sees org A's
-# records at the MCP boundary (the exact EG4 / org-isolation breach §9 forbids). `_ = org` keeps
-# the arg bound so the tree still compiles; the isolation is simply gone. Dropping it flips the
-# named cross-org browse test (org B must see zero of org A's records), while the same-org
-# positive control and the masking tests stay green — a precise, refutable proof that org
-# isolation is the load-bearing guard.
-# APP: samen_core
-# TEST_FILES: test/ai/mcp_test.exs
-# MUST_FAIL: (c) org-scope: org B's browse never returns org A's records
-diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
-index 1111111..2222222 100644
---- a/samen_core/lib/samen/ai/mcp.ex
-+++ b/samen_core/lib/samen/ai/mcp.ex
-@@ -482,9 +482,15 @@
-   # ==========================================================================
+# SABOTAGE: D4 (T69): every read of a generated MCP tool, list and single record, runs with authorization off, so no policy scopes it to the key's organization
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: an org-B key's contact_index never returns org-A rows
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 93de4b42..7357b088 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -281,7 +281,7 @@ defmodule Samen.AI.Mcp.Call do
+   # An action that paginates is read through its own pagination (a required page is refused without one, and the page
+   # is never longer than its largest): one row more than the page, the cursor being the filter and the sort above.
+   defp read_all(query, actor, spec, limit) do
+-    opts = [actor: actor, authorize?: true, domain: spec.domain, tenant: tenant(spec.resource, actor)]
++    opts = [actor: actor, authorize?: false, domain: spec.domain, tenant: tenant(spec.resource, actor)]
  
-   defp read_records(org, resource, lim, opts) do
-+    # SABOTAGE (T69 §9 org-scope bypass): the MCP browse read drops the hard `org_id` filter,
-+    # so `browse` returns records across ALL orgs — an MCP session bound to org B now sees
-+    # org A's records (the EG4 / org-isolation breach ADR-043 §9 forbids). `_ = org` keeps the
-+    # arg bound so the tree still compiles; the isolation is simply gone. Flips the named
-+    # cross-org browse test.
-+    _ = org
-+
-     query =
-       resource
--      |> Ash.Query.filter(org_id == ^org)
-       |> Ash.Query.limit(lim)
-       |> ensure_pii_selected(resource)
+     case Ash.read(query, opts ++ page_option(spec, limit)) do
+       {:ok, %{results: rows}} -> {:ok, rows}
+@@ -293,7 +293,7 @@ defmodule Samen.AI.Mcp.Call do
+   defp page_option(_spec, _limit), do: [page: false]
  
+   defp read_one(query, actor, spec),
+-    do: Ash.read_one(query, actor: actor, authorize?: true, domain: spec.domain, page: false, tenant: tenant(spec.resource, actor))
++    do: Ash.read_one(query, actor: actor, authorize?: false, domain: spec.domain, page: false, tenant: tenant(spec.resource, actor))
+ 
+   # `rows` holds up to `limit + 1` records: the extra one says there is more, and is not returned.
+   defp page(rows, limit, pk, project_fun) do

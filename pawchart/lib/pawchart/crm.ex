@@ -31,6 +31,11 @@ defmodule PawChart.Crm do
   registry (`samen_core/priv/abbrev_registry.json`). Scope-default abbrevs
   (`cmp/per/pip/opp/act/att`) are owned by the demo mount; Driftwood owns `fcm/fpr/…`.
   Append-only registry update, no samen_core CODE change.
+
+  ## The public API
+
+  `json_api: true` publishes the five resources read-only under `/api/v1` (`PawChartWeb.Api.Router`), each with its
+  allowlist of fields. The scope family of this domain is `crm`.
   """
   use Ash.Domain, validate_config_inclusion?: false
 
@@ -38,6 +43,7 @@ defmodule PawChart.Crm do
     otp_app: :pawchart,
     repo: PawChart.Repo,
     namespace: PawChart.Crm,
+    json_api: true,
     abbrevs: %{
       company: "vca",
       person: "vcb",
@@ -45,4 +51,10 @@ defmodule PawChart.Crm do
       opportunity: "vcd",
       attachment: "vcf"
     }
+
+  # The JSON:API router asks the domain for a route first and each resource after it. The routes are the resources' own,
+  # so the domain has none (as `Demo.Identity`: the `AshJsonApi.Domain` extension's `json_api/1` macro would collide with
+  # the resource-level one inside the mounted resources).
+  @doc false
+  def json_api_match_route(_method, _path_info), do: :error
 end

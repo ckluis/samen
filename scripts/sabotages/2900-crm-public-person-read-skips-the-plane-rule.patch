@@ -1,0 +1,19 @@
+# SABOTAGE: the CRM scope's public person read does not resolve vault-routed fields on the key's plane
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/api_external_surface_test.exs
+# MUST_FAIL: GREEN: a tenant key reads its own organization's person in clear, no vault token
+diff --git a/samen_core/lib/samen/scopes/crm/blueprint.ex b/samen_core/lib/samen/scopes/crm/blueprint.ex
+index f59b06c5..961332d6 100644
+--- a/samen_core/lib/samen/scopes/crm/blueprint.ex
++++ b/samen_core/lib/samen/scopes/crm/blueprint.ex
+@@ -208,7 +208,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
+       if json_api_block do
+         quote do
+           preparations do
+-            prepare(Samen.Api.PiiResolution)
++            prepare(build(sort: [:id]))
+           end
+         end
+       end

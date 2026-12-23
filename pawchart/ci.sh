@@ -9,7 +9,7 @@
 #   samen.verify.catalog_meaning (ADR-043 §8a: described catalog + shrink-only baseline)
 #   samen.verify.catalog_parity / prefixes / pii_reads / pii_classify / no_plaintext_pii
 #   samen.verify.migrations / sink_schema / metric_labels / vault_declared_parity
-#   samen.verify.tnt_catalog / tnt_boundary
+#   samen.verify.tnt_catalog / tnt_boundary / api_contract --version v1
 #   samen.verify.same_org_fk / no_pii_columns / aggregate_privacy
 #   mix test --warnings-as-errors (the red paths: microchip vault round-trip, owner PII
 #        masked on the operator plane, Tier-2 VaccineLot org-scoped + contained, cross-org
@@ -128,6 +128,12 @@ echo "--- step 12/17: mix samen.verify.tnt_boundary"
 mix samen.verify.tnt_boundary
 echo "    PASSED"
 
+# 12a. C6 api_contract structural-break check over the public JSON:API of the CRM (/api/v1): the committed
+#     api_contract.v1.json pins the routes and fields; a removed field, a narrowed type or a dropped route fails.
+echo "--- step 12a/17: mix samen.verify.api_contract --version v1"
+mix samen.verify.api_contract --version v1 --snapshot "$PC_DIR/api_contract.v1.json"
+echo "    PASSED"
+
 # 13. F3.5 same-org-FK guard.
 echo "--- step 13/17: mix samen.verify.same_org_fk"
 mix samen.verify.same_org_fk
@@ -137,6 +143,13 @@ echo "    PASSED"
 #      ceiling is this app's exact `# authz-scope:` count; a new sanctioned read is a conscious change to it.
 echo "--- step 13a/17: mix samen.verify.read_scope (read-scope lint)"
 mix samen.verify.read_scope --max-sanctioned 2
+echo "    PASSED"
+
+# 13a2. The MCP tools generated from THIS app's JSON:API: no tool takes an actor/org/tenant identity argument, and the
+#       `:mcp` registry is the generated vocabulary. samen_core has no JSON:API, so only a host can answer this.
+echo "--- step 13a2/17: mix samen.verify.tool_actor_identity / tool_surface (generated MCP tools)"
+mix samen.verify.tool_actor_identity
+mix samen.verify.tool_surface
 echo "    PASSED"
 
 # 13b. ADR-046 §6 erasure_completeness (CAPSTONE): every out-of-DEK-envelope residue

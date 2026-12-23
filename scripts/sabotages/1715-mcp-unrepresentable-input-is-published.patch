@@ -5,10 +5,10 @@
 # TEST_FILES: test/mcp_tools_test.exs
 # MUST_FAIL: RED: an unrepresentable input type omits the tool and is reported once
 diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
-index b4777160..c6700212 100644
+index 9097bc2..08b7849 100644
 --- a/samen_core/lib/samen/ai/mcp/tools.ex
 +++ b/samen_core/lib/samen/ai/mcp/tools.ex
-@@ -196,6 +196,10 @@ defmodule Samen.AI.Mcp.Tools do
+@@ -216,6 +216,10 @@ defmodule Samen.AI.Mcp.Tools do
    defp representable(%{name: nil}), do: {:error, :name}
  
    defp representable(cand) do
@@ -17,5 +17,5 @@ index b4777160..c6700212 100644
 +
 +  defp representable_checked(cand) do
      with :ok <- destination(cand),
+          :ok <- exposed(cand),
           :ok <- tenancy(cand),
-          :ok <- page_shape(cand),

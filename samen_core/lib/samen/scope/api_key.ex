@@ -115,7 +115,7 @@ defmodule Samen.Scope.ApiKey do
   @doc """
   THE api-key auth-step lookup query — the one place that knows which rows may authenticate.
 
-  Every host's key check (demo's plug, driftwood's plug, pawchart's MCP resolver, the generated
+  Every host's key check (demo's plug, driftwood's plug, pawchart's plug, the generated
   app's plug) builds its lookup from THIS query, so a host cannot forget a condition:
 
     * `token_digest == digest` (the SHA-256 of the presented key);
@@ -174,7 +174,7 @@ defmodule Samen.Scope.ApiKey do
 
   @doc """
   The role a resolved key row acts with: its `minter_role` if it is a real, in-set role, else
-  `:error`. Every key-check site (demo's and driftwood's plugs, pawchart's MCP resolver, the
+  `:error`. Every key-check site (demo's, driftwood's and pawchart's plugs, the
   generated plug) calls this and REFUSES to authenticate on `:error` — it never substitutes a
   default role, because an actor with `role: nil` would pass OrgScope-only resources. (The pure
   `authorized?/4` predicate would also deny such a key. A key's declared `scopes` are enforced per request by

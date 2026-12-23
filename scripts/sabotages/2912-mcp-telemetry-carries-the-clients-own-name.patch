@@ -1,0 +1,19 @@
+# SABOTAGE: The MCP tool-call event carries a tool name the client made up
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/mcp_endpoint_test.exs
+# MUST_FAIL: RED: a call's event carries only the listed keys
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 67a1f10e..0a4ed769 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -263,7 +263,7 @@ defmodule Samen.AI.Mcp do
+   defp tool_meta(name, opts) do
+     case Tools.lookup(router(opts), name) do
+       {:ok, spec} -> %{tool: spec.name, type: spec.type, route_type: spec.route.type}
+-      _ -> %{tool: "unknown", type: nil, route_type: nil}
++      _ -> %{tool: name, type: nil, route_type: nil}
+     end
+   end
+ 

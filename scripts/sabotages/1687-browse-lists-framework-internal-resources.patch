@@ -1,19 +1,19 @@
-# SABOTAGE: The MCP browse tool lists and reads framework-internal resources
+# SABOTAGE: the MCP vocabulary makes a tool of a framework-internal resource and of a relationship to one
 #
 # Flips the named test(s).
-# APP: samen_core
-# TEST_FILES: test/ai/mcp_test.exs
-# MUST_FAIL: a member token's browse cannot see ai_model_call
-diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
-index 9dcf3919..978a34a1 100644
---- a/samen_core/lib/samen/ai/mcp.ex
-+++ b/samen_core/lib/samen/ai/mcp.ex
-@@ -591,7 +591,7 @@ defmodule Samen.AI.Mcp do
-     end
+# APP: demo
+# TEST_FILES: test/mcp_internal_test.exs
+# MUST_FAIL: RED: an internal resource and a relationship to one are not tools and cannot be called
+diff --git a/samen_core/lib/samen/ai/mcp/tools.ex b/samen_core/lib/samen/ai/mcp/tools.ex
+index 9097bc29..e4ad44e8 100644
+--- a/samen_core/lib/samen/ai/mcp/tools.ex
++++ b/samen_core/lib/samen/ai/mcp/tools.ex
+@@ -242,7 +242,7 @@ defmodule Samen.AI.Mcp.Tools do
+   # one, whatever the host routes.
+   defp exposed(%{resource: resource} = cand) do
+     resources = if cand.route.relationship, do: [resource, destination_resource(cand)], else: [resource]
+-    if Enum.any?(resources, &Samen.Info.internal?/1), do: {:error, :internal}, else: :ok
++    (fn _ -> :ok end).(resources)
    end
  
--  defp browsable(resources), do: Enum.reject(resources, &internal?/1)
-+  defp browsable(resources), do: resources
- 
-   defp internal?(resource), do: Ash.Resource.Info.resource?(resource) and Samen.Info.internal?(resource)
- 
+   # A multitenant resource is read for the caller's organization (Call passes the actor's org as the tenant), so only

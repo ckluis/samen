@@ -1,19 +1,19 @@
-# SABOTAGE: browse hands the model [] custom objects when their lookup failed
+# SABOTAGE: a generated MCP tool hands the model an empty page when its read failed
 #
 # Flips the named test(s).
-# APP: samen_core
-# TEST_FILES: test/ai/mcp_test.exs
-# MUST_FAIL: an unreadable custom-object table answers {:error, :unavailable}
-diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
-index 6b753ba0..00858a70 100644
---- a/samen_core/lib/samen/ai/mcp.ex
-+++ b/samen_core/lib/samen/ai/mcp.ex
-@@ -298,7 +298,7 @@ defmodule Samen.AI.Mcp do
-     # A half of the catalogue that could not be read is an error to the model, never an empty list: `[]` says "this host has
-     # no custom objects" and the model acts on it.
-     with {:ok, schema} <- Catalog.schema_result(catalog_opts),
--         {:ok, custom_objects} <- Catalog.custom_objects_result(org_id_or_nil(scope), catalog_opts) do
-+         {:ok, custom_objects} <- {:ok, Catalog.custom_objects(org_id_or_nil(scope), catalog_opts)} do
-       seal_meta(%{"kind" => "catalog", "schema" => schema, "custom_objects" => custom_objects})
+# APP: demo
+# TEST_FILES: test/mcp_tools_test.exs
+# MUST_FAIL: RED: a read that FAILED answers service_unavailable, never an empty page
+diff --git a/samen_core/lib/samen/ai/mcp/call.ex b/samen_core/lib/samen/ai/mcp/call.ex
+index 93de4b42..1e89c9a0 100644
+--- a/samen_core/lib/samen/ai/mcp/call.ex
++++ b/samen_core/lib/samen/ai/mcp/call.ex
+@@ -121,7 +121,7 @@ defmodule Samen.AI.Mcp.Call do
+     case result do
+       {:ok, data} -> seal(data, actor, help)
+       {:error, :unpageable} -> failure(unpageable(router, spec), actor, help)
+-      {:error, error} -> failure(classify(error, spec), actor, help)
++      {:error, _error} -> {:ok, %{"data" => []}}
      end
    end
+ 

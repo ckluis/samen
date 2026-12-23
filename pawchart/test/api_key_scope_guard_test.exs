@@ -1,19 +1,29 @@
 defmodule PawChart.ApiKeyScopeGuardTest do
   @moduledoc """
-  This host exposes no JSON:API (no `ash_json_api` dependency; its keys authenticate only the MCP endpoint, whose
-  actor carries no `:api_key` map, so key scopes are not enforced there). The scope policy is therefore never
-  injected, and the walk below proves both halves: it saw this host's resources (never vacuous), and none of them
-  declares a JSON:API type, so none needs the policy.
+  Guards for API-key scope enforcement on this host: every resource exposed over JSON:API carries the scope policy
+  FIRST (so a later `bypass` cannot skip it), and no two domains of the JSON:API router share a scope family.
   """
   use ExUnit.Case, async: true
 
-  test "the host compiles without JSON:API: the walk sees its resources and none is exposed" do
-    refute Code.ensure_loaded?(AshJsonApi.Resource)
+  @app :pawchart
+  @router PawChartWeb.Api.Router
 
-    report = Samen.ApiKeyScopeGuard.report(Application.fetch_env!(:pawchart, :ash_domains))
+  test "every JSON:API resource has the key-scope policy as its first policy (and the walk saw them)" do
+    report = Samen.ApiKeyScopeGuard.report(Application.fetch_env!(@app, :ash_domains))
 
     assert report.walked >= 60, "the walk saw only #{report.walked} resources"
-    assert report.exposed == []
+    assert length(report.exposed) == 5, "the walk found #{length(report.exposed)} JSON:API resources"
     assert report.unguarded == []
+  end
+
+  test "the guard is refutable: a resource without the policy is reported" do
+    assert Samen.ApiKeyScopeGuard.guarded?(PawChart.Crm.Person)
+    refute Samen.ApiKeyScopeGuard.guarded?(PawChart.Operator.ApiKey)
+  end
+
+  test "scope families are unique per router" do
+    assert Map.keys(Samen.ApiKeyScopeGuard.families(@router)) == ["crm"]
+    assert Samen.ApiKeyScopeGuard.duplicate_families(@router) == []
+    assert Samen.ApiKeyScopeGuard.dotted_families(@router) == []
   end
 end

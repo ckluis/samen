@@ -1,0 +1,19 @@
+# SABOTAGE: samen_mcp_route compiles without a key plug
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/router_test.exs
+# MUST_FAIL: RED: options without :router or :key_auth are refused
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 9489ef1b..b51fef84 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -2035,7 +2035,7 @@ defmodule Samen.Web.Router do
+                 "host's JSON:API. Mount it with samen_mcp_route(router: MyAppWeb.Api.Router, key_auth: MyAppWeb.Api.KeyAuthPlug) " <>
+                 "(docs/upgrade/from-v0.1.0.md, step D24)."
+ 
+-      :router not in keys or :key_auth not in keys ->
++      :router not in keys ->
+         raise ArgumentError,
+               "samen_mcp_route/1 requires :router (the host's AshJsonApi.Router) and :key_auth (the plug that authenticates its " <>
+                 "API keys). There is no default. Got: #{inspect(opts)}"

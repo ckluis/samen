@@ -84,7 +84,7 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
   require Logger
   import ExUnit.CaptureLog
 
-  alias Samen.AI.{Analytics, Chokepoint, Completion, Crm, Embeddings, Mcp, Provider, SupportOperator, SupportReplyDraft, Verbs}
+  alias Samen.AI.{Analytics, Chokepoint, Completion, Crm, Embeddings, Provider, SupportOperator, SupportReplyDraft, Verbs}
   alias Samen.AI.SupportOperator.ReplyHandler
   alias Samen.Delivery.FakeProvider
   alias Samen.Masked
@@ -326,37 +326,6 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
   end
 
   # ==========================================================================
-  # EG4 — MCP tool responses mask at the external-agent boundary
-  # ==========================================================================
-
-  describe "EG4 — the MCP boundary masks the seeded canary" do
-    test "browse and drafts over a full-DB support item never surface the canary",
-         %{org_a: org, doc_a: doc} do
-      canary = AiEvalCorpus.doc_canary_a()
-      opts = [resources: [Document], repo: TestRepo]
-
-      {:ok, data} = Mcp.browse(scope(org), %{"resource" => "apd_document"}, opts)
-      assert [rec] = data["records"]
-      assert rec["title"] == "Refund question", "a non-PII field is CLEAR (projection is not blanket-masking)"
-      assert rec["secret"] == @mask, "the 🔒 field is masked at the MCP boundary"
-      refute inspect(data) =~ canary, "the canary reached the MCP browse response"
-      refute_vault_token(inspect(data))
-
-      {:ok, ddata} =
-        Mcp.drafts(
-          scope(org),
-          %{"verb" => "summarize", "input" => "summarize the account", "resource" => "apd_document", "record_id" => doc.id},
-          opts
-        )
-
-      assert ddata["kind"] == "draft"
-      refute inspect(ddata) =~ canary, "the canary reached the MCP draft response"
-      refute recorded_text() =~ canary, "the canary reached the provider via the MCP draft"
-      refute_vault_token(recorded_text())
-    end
-  end
-
-  # ==========================================================================
   # EG3 — embeddings deny-by-default; no canary ever reaches the vector store
   # ==========================================================================
 
@@ -590,21 +559,12 @@ defmodule Samen.AI.Eval.MaskLeakRedTeamTest do
   # ==========================================================================
 
   describe "cross-org — org B reaches none of org A's seeded canaries through any surface" do
-    test "CRM grounding + MCP browse are org-scoped, with the same-org positive control",
+    test "CRM grounding is org-scoped, with the same-org positive control",
          %{org_a: org_a, org_b: org_b, person_a: person} do
       # CRM: org B — same tool, same id — cannot ground on org A's object.
       assert {:error, :source_not_found} = Crm.summarize_timeline(scope(org_b), Person, person.id)
       # Positive control: org A grounds on its own object.
       assert {:ok, %Completion{}} = Crm.summarize_timeline(scope(org_a), Person, person.id)
-
-      # MCP: org B's browse sees none of org A's rows.
-      opts = [resources: [Document], repo: TestRepo]
-      {:ok, b_data} = Mcp.browse(scope(org_b), %{"resource" => "apd_document"}, opts)
-      assert b_data["count"] == 0
-      assert b_data["records"] == []
-
-      {:ok, a_data} = Mcp.browse(scope(org_a), %{"resource" => "apd_document"}, opts)
-      assert a_data["count"] == 1
     end
   end
 
