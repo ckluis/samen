@@ -1774,7 +1774,8 @@ plug(MyAppWeb.Api.Router)
 ```
 
 Such a request then answers 400 `invalid_filter`. A route whose action has an argument named `filter` still receives it. Tell the
-people who call your API: a client that sent a filter and got everything now gets an error.
+people who call your API: a client that sent a filter and got everything now gets an error. If your app was generated with
+`--api`, its `test/record_api_test.exs` has a test that expects the unfiltered list: change it to expect the 400.
 
 **Check.** `GET /api/v1/<type>?filter[name]=x` answers 400 with `"code": "invalid_filter"`, and the same address without the
 parameter answers 200.
