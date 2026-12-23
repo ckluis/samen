@@ -1,0 +1,19 @@
+# SABOTAGE: a member creates, changes and deletes workflows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: an admin and an owner write workflows; a member and a viewer read them
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index b6bf6f18..1eb73d7c 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -302,7 +302,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+           policy action_type([:create, :update, :destroy]) do
+             forbid_unless(Samen.Policy.OrgScope)
+             # ADR-039 §4.5: a workflow acts on the organisation's behalf, so an admin writes it.
+-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+             authorize_if(always())
+           end
+         end

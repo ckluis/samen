@@ -101,10 +101,8 @@ config :pawchart, :operator_roster, %{
   "op-pawchart-platform" => :operator_support
 }
 
-# T157 — masked impersonation over PawChart clinic tenants: the repo backing impersonation
-# sessions. An operator opens a bounded, reason-required session over ONE clinic org and sees
-# its REAL patient/pet roster with PII masked (••••).
-config :samen_core, :impersonation_repo, PawChart.Repo
+# T157 — masked impersonation over PawChart clinic tenants. An operator opens a bounded, reason-required
+# session over ONE clinic org and sees its REAL patient/pet roster with PII masked (••••). The sessions live in the app's repo.
 
 # WS-A A4/A5 — the kernel notification ENGINE (`Samen.Notifications.Engine`) wired to
 # PawChart's mounted Primitives resources (the ADR-014 SendWorker config convention:
@@ -232,17 +230,12 @@ config :ash, disable_async?: true
 config :pawchart, PawChart.Repo,
   migration_primary_key: [name: :id, type: :binary_id]
 
-# Reveal-grant + non_pii + verify + vault + tnt_record repos: wire the PawChart repo.
-config :samen_core, :reveal_grant, Samen.Reveal.Grants
-config :samen_core, :reveal_grant_repo, PawChart.Repo
-config :samen_core, :non_pii_repo, PawChart.Repo
-config :samen_core, :verify_repo, PawChart.Repo
+# The one repo key (`Samen.Repo`): every part of the framework reads it, the Tier-2 custom objects (VaccineLot), the reveal
+# grants, impersonation and the query-budget ledger included. PawChart is the host that uses it; demo and driftwood keep the
+# key of each part. The key store's binding reads `:vault_repo` itself.
+config :samen_core, :repo, PawChart.Repo
 config :samen_core, :vault_repo, PawChart.Repo
-
-# T3.9 Tier-2 custom objects (VaccineLot): the repo backing the tnt_object / tnt_field
-# catalog and the tnt_record CRUD. PawChart is the vision doc's canonical Tier-2 case
-# ("a VaccineLot object clinics define themselves"), so it wires the tnt_record repo.
-config :samen_core, :tnt_record_repo, PawChart.Repo
+config :samen_core, :reveal_grant, Samen.Reveal.Grants
 
 # T4.5 aggregate-privacy floors for PawChart's token-blind cross-tenant plane. The
 # samen_core defaults are k=5 / l=2; the dogfood datasets are small, so — exactly as
@@ -251,9 +244,6 @@ config :samen_core, :tnt_record_repo, PawChart.Repo
 # clinic's exact patient volume / MRR is never released). Production hosts keep k=5.
 config :samen_core, :k_anonymity_min_cohort, 2
 config :samen_core, :l_diversity_min_distinct, 2
-
-# The query-budget ledger repo (SCAFFOLD — accounting only, WARN-not-enforce).
-config :samen_core, :query_budget_ledger_repo, PawChart.Repo
 
 config :phoenix, :json_library, Jason
 

@@ -1,0 +1,19 @@
+# SABOTAGE: A build that knows no repo compiles the framework's resources for a repo the app does not have
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/repo_key_test.exs
+# MUST_FAIL: an app without a repo key fails to compile, and the error says what to write
+diff --git a/samen_core/lib/samen/repo.ex b/samen_core/lib/samen/repo.ex
+index 34534bbb..7815ef46 100644
+--- a/samen_core/lib/samen/repo.ex
++++ b/samen_core/lib/samen/repo.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Repo do
+   defmacro compiled!(key) when is_atom(key) do
+     Enum.find_value([key, :repo | @app_wide], fn name ->
+       Application.compile_env(__CALLER__, :samen_core, name, nil)
+-    end) || raise ArgumentError, missing(key)
++    end) || SamenCore.TestRepo
+   end
+ 
+   @doc "The first of `keys` that is set, else the app's `:repo`, else `nil`."

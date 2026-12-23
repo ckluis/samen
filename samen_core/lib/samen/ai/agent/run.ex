@@ -47,13 +47,15 @@ defmodule Samen.AI.Agent.Run do
     extensions: [AshStateMachine, AshOban],
     abbrev: "arn"
 
+  require Samen.Repo
+
   resource do
     description("One run of an agent: its state, its limits, what it has used and where the next turn starts. The conversation itself is in the vault.")
   end
 
   postgres do
     table("ai_agent_run")
-    repo(Application.compile_env(:samen_core, :samen_ai_agent_run_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_agent_run_repo))
   end
 
   state_machine do

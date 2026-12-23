@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: report prints the state, ids only, the digest of the set and the exact command to run
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index b828e4a..23c425c 100644
+index ce3c6ae..3df6ed4 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -762,7 +762,7 @@ defmodule Samen.Kms.Reconcile do
+@@ -847,7 +847,7 @@ defmodule Samen.Kms.Reconcile do
        do: io.out.("  set #{report.lost_digest}; to record them as lost: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts))
      section(io, "subjects whose key the store could not answer for (not counted as lost)", report.unknown)
      io.out.("subject keys recorded lost: #{report.recorded_lost}")
@@ -16,4 +16,4 @@ index b828e4a..23c425c 100644
 +    section(io, "recorded lost, a key is present now (restored from a backup; nothing acts on these)", report.recorded_lost_key_present)
      section(io, "erased subjects whose key is present again (kms.reshred)", report.reshred)
      if report.reshred != [], do: io.out.("  set #{report.reshred_digest}; to shred them again: " <> command_line(:reshred, length(report.reshred), report.reshred_digest, opts))
-     if report.truncated?, do: io.out.("more subjects exist than are listed: act, then run the report again")
+     io.out.("subjects erased in the key store with no completed erasure in this database: #{report.unrecorded}")

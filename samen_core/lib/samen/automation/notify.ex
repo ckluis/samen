@@ -21,6 +21,7 @@ defmodule Samen.Automation.Notify do
 
   @behaviour Samen.Automation.Action
 
+  alias Samen.Automation.Actions.Support
   alias Samen.Automation.Context
 
   @impl true
@@ -53,11 +54,7 @@ defmodule Samen.Automation.Notify do
 
   @impl true
   def run(config, %Context{} = ctx) do
-    recipient_id = resolve_recipient(config["recipient"] || config[:recipient] || "owner", ctx)
-
-    if is_nil(recipient_id) do
-      {:error, :no_recipient}
-    else
+    with {:ok, recipient_id} <- Support.resolve_recipient(config["recipient"] || config[:recipient] || "owner", ctx) do
       request = %{
         org_id: ctx.org_id,
         recipient_id: recipient_id,
@@ -76,18 +73,6 @@ defmodule Samen.Automation.Notify do
       end
     end
   end
-
-  # "owner" → the run's owner-actor id; "org" → the org id (org-level recipient, the
-  # SlaBreach precedent); otherwise a literal user id. All bounded ids.
-  defp resolve_recipient("owner", ctx), do: actor_id(ctx.actor)
-  defp resolve_recipient("org", ctx), do: ctx.org_id
-  defp resolve_recipient(user_id, _ctx) when is_binary(user_id), do: user_id
-  defp resolve_recipient(_, ctx), do: actor_id(ctx.actor)
-
-  defp actor_id(%{actor: %{id: id}}), do: id
-  defp actor_id(%{id: id}), do: id
-  defp actor_id(id) when is_binary(id), do: id
-  defp actor_id(_), do: nil
 
   # Framework copy: names the workflow + subject ref, never a subject attribute value.
   defp framework_copy(_config, %Context{} = ctx) do

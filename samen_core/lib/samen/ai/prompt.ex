@@ -40,13 +40,15 @@ defmodule Samen.AI.Prompt do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "aip"
 
+  require Samen.Repo
+
   resource do
     description("One immutable version of a named prompt template an organization wrote. A change is a new version, never an edit.")
   end
 
   postgres do
     table("ai_prompt")
-    repo(Application.compile_env(:samen_core, :samen_ai_prompt_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_prompt_repo))
   end
 
   attributes do

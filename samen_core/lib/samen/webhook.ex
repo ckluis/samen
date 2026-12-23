@@ -151,8 +151,7 @@ defmodule Samen.Webhook do
     module = Application.get_env(:samen_core, :webhook_endpoint_module)
 
     repo =
-      Keyword.get(opts, :repo) || Application.get_env(:samen_core, :webhook_repo) ||
-        Application.get_env(:samen_core, :verify_repo)
+      Keyword.get(opts, :repo) || Samen.Repo.configured([:webhook_repo, :verify_repo])
 
     org_id = Map.get(record, :org_id)
 

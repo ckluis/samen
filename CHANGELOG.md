@@ -21,6 +21,35 @@ All notable changes to Samen are recorded here. The format follows
   request that repairs `main` carries the label `repairs-main`, and the check names it as an exception.
 - A change that edits the test a sabotage names selects that sabotage. See `docs/ci.md` section 7b.
 
+### Added: after a database restore, the erasures made since the backup are applied again by one command
+
+- `mix <app>.kms.after_restore` (on a packaged release `<App>.Release.kms_after_restore/1`) finds the people who were erased after the backup was taken and runs their erasure again on the restored database. Their vaulted fields stay unreadable without it; columns registered `non_pii!`, declared custom fields, sign-in blind indexes and file records are cleared again by it. Run it after every restore, before the app serves people.
+- It finds them in the key store's tombstones and in a second source, because a person with no vaulted data has no key: the database in use before the restore (`--from-database`, only read, its address in `SAMEN_ERASURES_DATABASE_URL`), a list (`--from-list FILE`), or none with a reason (`--no-other-source --reason TEXT`).
+- It follows the other key store commands: without `--count` and `--set` it prints the set and the exact line and changes nothing; it holds the same lock; one audit event `erasures_reapplied` records who, how many were not completed, and the source. The attestation of the original key destruction is kept.
+- `mix <app>.kms.erasure_list --out FILE` writes the erasures on record (ids, outcomes, times). A list that is not whole is refused.
+- `kms.report` counts the subjects erased in the key store that the database holds no completed erasure of. `Samen.Kms` has the optional callback `list_shredded_subjects/0`; both shipped adapters answer it.
+- An erasure of a subject whose id a file column cannot hold (a UUID column, an id that is not a UUID) completes: no stored file can be about that subject.
+- The generated deploy runbook has a section for it. Upgrading an app: step D40 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: one key for the app's repo
+
+- `config :samen_core, :repo, MyApp.Repo` tells every part of the framework which repo to use, at compile time and at run time (`Samen.Repo`). The key of a part (`:reveal_grant_repo`, `:tnt_record_repo` and the others) stays valid and wins over it, so an existing app changes nothing.
+- The framework's own resources (custom objects, the AI plane, session replay) compile for the app's repo. An app that names no repo at all does not compile, and the error prints the line to add.
+- `:repo` switches nothing on: the model-call store, the retention of recorded sessions, the support drafts and the operator's agent page still wait for their own key. The key store's binding still reads `:vault_repo`.
+- `mix samen.doctor` has a row for the repo and names each key that points at another one. Generated apps set the key.
+
+Upgrading an app: step D30 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: what a workflow run and a saved workflow guarantee
+
+- With a run log wired, one event runs a workflow's actions at most once. A job claims the run before its first action; a job delivered again finds the run taken or finished and does nothing. A run that stopped part way ends as failed and is not repeated.
+- A run reads its workflow and its record in the organisation it was started for.
+- Creating, changing and deleting a workflow takes the admin role; every active member reads them. The owner a person names is themselves or a member with a role no higher than theirs, and the same holds for changing what a workflow does. Any admin can pause one.
+- Each action a save adds is checked by its own module, and a refusal says which action and why. Actions already stored are left alone; `mix samen.automation.check` lists the ones a save would refuse and changes nothing.
+- A user named as a recipient is an active member of the organisation. An email action has the same `send_id` whenever the same run performs it, so a provider can recognise it.
+
+Upgrading an app: step D50 of `docs/upgrade/from-v0.1.0.md`. There is no migration.
+
 ### Added: the key store commands for Docker, run on Linux in CI
 
 - `docs/upgrade/from-v0.1.0.md` (steps A9, B23, B24) and the generated deploy runbook give the exact Docker commands for the key

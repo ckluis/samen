@@ -6,15 +6,15 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: next-step lines name the release functions in the release form and the mix tasks in the mix form
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index d8215f3c..dfef9388
+index ce3c6aeb..11623ea2 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -724,7 +724,7 @@
-     args = (for {flag, value} <- [count: n, set: digest], value != nil, do: "--#{flag} #{value}") ++ extra
+@@ -794,7 +794,7 @@ defmodule Samen.Kms.Reconcile do
+     args = (for {flag, value} <- [count: n, set: digest], value != nil, arg <- ["--#{flag}", to_string(value)], do: arg) ++ extra
  
      case Keyword.get(opts, :form, :mix) do
 -      :release ->
 +      :never_release ->
          release = Keyword.get(opts, :release, Macro.camelize(app) <> ".Release")
-         list = args |> Enum.flat_map(&String.split/1) |> Enum.map_join(", ", &inspect/1)
+         list = args |> Enum.map_join(", ", &inspect/1) |> String.replace("'", "'\\''")
          "bin/#{app} eval '#{release}.kms_#{task}([#{list}])'"

@@ -1739,6 +1739,15 @@ try do
     halt.(1, "FAIL (kms.reshred): a count that is not the computed number was not refused with exit code 1.")
   end
 
+  {kar_out, kar_code} = task.("kms.after_restore --no-other-source --reason 'nothing was lost'", nil)
+  {kar0_out, kar0_code} = task.("kms.after_restore --count 0 --set #{empty_digest} --no-other-source --reason 'nothing was lost'", nil)
+
+  if kar_code != 1 or not (kar_out =~ "--count 0 --set #{empty_digest} --no-other-source --reason 'nothing was lost'") or kar0_code != 0 or
+       not (kar0_out =~ "nothing to do") do
+    show.(kar_out <> kar0_out, [])
+    halt.(1, "FAIL (kms.after_restore): the generated task did not print the exact line, or that line did not say there was nothing to do.")
+  end
+
   IO.puts("FLAGSHIP: kms.report (healthy, none recorded lost), kms.accept_lost_keys (no count and set -> exit 1 with the exact command; another set -> exit 1; --count 0 --set <digest> -> nothing to do) and kms.reshred (wrong count -> exit 1) ran as the generated tasks")
 
   # A deployment that sends no mail adds a person with `member.add`: the literal command, into the operator organisation
@@ -3122,6 +3131,25 @@ try do
   end
 
   IO.puts("FLAGSHIP: release kms — Release.kms_report listed the subject whose key file was removed (ids only) with the release-form line; a wrong count, another set, a missing argument and a reshred of nothing exit 1 and change nothing; `kms_accept_lost_keys --count #{rel_count} --set #{rel_set}` recorded it; the same line then computes 0 and is refused; no key was created")
+
+  # After a database restore: a list names an erasure this database does not hold; the release applies it (the real erasure,
+  # with the application not started), and says so.
+  rel_list = Path.join(rel_dir, "erasures.tsv")
+  {kl, klc} = rel_eval.(rel_cmd.("kms_erasure_list", ["--out", rel_list]), [])
+  list_digest = :crypto.hash(:sha256, rel_lost) |> Base.encode16(case: :lower) |> binary_part(0, 12)
+  rel_named = Path.join(rel_dir, "named.tsv")
+  File.write!(rel_named, "samen-erasures\t1\t-\n#{rel_lost}\tshredded\t2099-01-01T00:00:00.000000Z\t-\nend\t1\t#{list_digest}\n")
+  {kd, kdc} = rel_eval.(rel_cmd.("kms_after_restore", ["--from-list", rel_named]), [])
+  {kd2, kd2c} = rel_eval.(rel_cmd.("kms_after_restore", ["--from-list", rel_named, "--count", "1", "--set", list_digest]), [])
+
+  if klc != 0 or not (kl =~ "erasure(s) on record") or not (File.read!(rel_list) =~ "samen-erasures\t1\t") or kdc != 1 or
+       not (kd =~ ~s|bin/#{rel_app} eval '#{rel_mod}.Release.kms_after_restore(["--count", "1", "--set", "#{list_digest}", "--from-list", "#{rel_named}"])'|) or
+       kd2c != 0 or not (kd2 =~ "applied the erasure of 1 subject(s) again") do
+    show.(kl <> kd <> kd2, rel_all)
+    halt.(1, "FAIL (release after restore): kms_erasure_list did not write a list, or kms_after_restore did not print the exact release-form line and then apply the one erasure the list names.")
+  end
+
+  IO.puts("FLAGSHIP: release after restore — Release.kms_erasure_list wrote the erasures on record; Release.kms_after_restore printed the exact line for the one erasure a list names (exit 1, nothing changed) and applied it with that line")
 
   {_, 0} = :persistent_term.get({:flagship_probe, :stop_release_pg}).()
   :persistent_term.erase({:flagship_probe, :stop_release_pg})

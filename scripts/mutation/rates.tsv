@@ -23,8 +23,10 @@ samen_core/lib/samen/erasure.ex	53	PR #246 mutation_changed[3/5]: 1,006 s for 19
 samen_core/lib/samen/audit_chain.ex	24	PR #246 mutation_changed[3/5]: 895 s for 37 audit_chain.ex mutants on Actions = 24.2 s each
 samen_core/lib/samen/kms.ex	37	PR #246 mutation_changed[4/5]: 731 s for 20 kms.ex mutants on Actions = 36.5 s each
 samen_core/lib/samen/kms/file_backed.ex	61	PR #246 mutation_changed[4/5]: 1,095 s for 18 file_backed.ex mutants on Actions = 60.8 s each
-samen_core/lib/samen/kms/reconcile.ex	21	PR #246 mutation_changed[5/5]: 1,239 s for 60 reconcile.ex mutants on Actions = 20.6 s each (slice [4/5]: 547 s for 47 = 11.6)
+samen_core/lib/samen/kms/reconcile.ex	44	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 1,214 s for 28 reconcile.ex mutants = 43.4 s each (its owning tests now include kms_after_restore_test.exs)
 samen_core/lib/samen/reveal/grants.ex	27	nightly Actions slices of 2026-12: 1,355 s for 51 grants.ex mutants = 26.6 s each (934 s for 40 = 23.4)
 samen_core/lib/samen/reveal.ex	31	nightly Actions slices of 2026-12: 396 s for 13 reveal.ex mutants = 30.5 s each
 samen_core/lib/samen/kms/recorded_lost.ex	31	nightly Actions slices of 2026-12: 374 s for 12 recorded_lost.ex mutants = 31.2 s each
 samen_core/lib/samen/identity/mail_recipient.ex	28	nightly Actions slices of 2026-12: 277 s for 10 mail_recipient.ex mutants = 27.7 s each
+samen_core/lib/samen/kms/after_restore.ex	27	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 1,114 s for 42 after_restore.ex mutants = 26.5 s each
+samen_core/lib/samen/kms/erasure_list.ex	28	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 386 s for 14 erasure_list.ex mutants = 27.6 s each

@@ -229,9 +229,7 @@ defmodule Mix.Tasks.Samen.Verify.NoPlaintextPii do
   end
 
   defp configured_repo do
-    Application.get_env(:samen_core, :verify_repo) ||
-      Application.get_env(:samen_core, :non_pii_repo) ||
-      Application.get_env(:samen_core, :reveal_grant_repo)
+    Samen.Repo.configured([:verify_repo, :non_pii_repo, :reveal_grant_repo])
   end
 
   defp print_exemptions([]), do: :ok

@@ -226,8 +226,7 @@ defmodule Samen.Webhook.DeliveryWorker do
 
   defp resolve_repo(args) do
     case Map.get(args, "repo") do
-      nil -> Application.get_env(:samen_core, :webhook_repo) ||
-               Application.get_env(:samen_core, :verify_repo)
+      nil -> Samen.Repo.configured([:webhook_repo, :verify_repo])
       repo_str when is_binary(repo_str) ->
         String.to_existing_atom("Elixir.#{repo_str}")
     end

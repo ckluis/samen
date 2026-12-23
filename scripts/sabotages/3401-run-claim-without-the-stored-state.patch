@@ -1,0 +1,18 @@
+# SABOTAGE: the claim judges only the copy in memory, so two jobs both start the run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: two jobs that both read the run as queued: one claims it
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index b6bf6f18..24465fda 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -894,7 +894,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
+             accept([])
+             require_atomic?(false)
+             # One job starts a run: the claim applies only while the stored row is still `:queued` (ADR-039 §4.6).
+-            change(Samen.Automation.RunStateGuard)
+             change(set_attribute(:started_at, &DateTime.utc_now/0))
+             change(transition_state(:running))
+           end

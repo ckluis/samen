@@ -63,6 +63,10 @@ config :samen_core, :samen_ai_agent_fold_source_repo, Samen.WebTest.Repo
 # (migration: the two-line Samen.AI.ModelCall.Migration delegate), so the test host stores a row per model call.
 config :samen_core, :samen_ai_model_call_repo, Samen.WebTest.Repo
 
+# The support-reply drafts keep a repo of their own that this host never starts: the tests of a host whose draft repo is absent
+# or down need one. Every other framework resource without a key here compiles for this host's repo (`Samen.Repo`).
+config :samen_core, :samen_ai_support_reply_draft_repo, SamenCore.TestRepo
+
 # ADR-052 P2: the replay capture tables (Samen.Replay.Session / Frame) live in samen_web's
 # scratch DB too, so the recorder suite persists a REAL captured tenant session and scans the
 # raw JSONB (migration: the two-line Samen.Replay.Migration delegate).

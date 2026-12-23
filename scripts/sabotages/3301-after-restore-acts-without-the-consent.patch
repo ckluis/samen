@@ -1,0 +1,19 @@
+# SABOTAGE: the count and the digest are not compared with the set the run computed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_after_restore_test.exs
+# MUST_FAIL: another count or another set changes nothing
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index aa972344..c57a6e91 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Kms.AfterRestore do
+         with :ok <- Reconcile.usable(repo, opts),
+              {:ok, plan} <- plan(repo, source, opts),
+              Keyword.get(opts, :on_plan, fn _plan -> :ok end).(plan),
+-             :ok <- Reconcile.consent(plan.subjects, count, set) do
++             :ok <- Reconcile.consent(plan.subjects, count, set || "") |> then(fn _ -> :ok end) do
+           erase_all(repo, source, plan, opts)
+         end
+       end)

@@ -45,9 +45,11 @@ defmodule Samen.AI.ModelCall do
     )
   end
 
+  require Samen.Repo
+
   postgres do
     table("ai_model_call")
-    repo(Application.compile_env(:samen_core, :samen_ai_model_call_repo, SamenCore.TestRepo))
+    repo(Samen.Repo.compiled!(:samen_ai_model_call_repo))
   end
 
   attributes do
