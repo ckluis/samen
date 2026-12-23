@@ -1,0 +1,19 @@
+# SABOTAGE: A module page on the operator plane no longer asks for the operator role.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: a page asks for the operator role itself
+diff --git a/samen_web/lib/samen/web/tenant_authz.ex b/samen_web/lib/samen/web/tenant_authz.ex
+index 33698f42..20838ce0 100644
+--- a/samen_web/lib/samen/web/tenant_authz.ex
++++ b/samen_web/lib/samen/web/tenant_authz.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Web.TenantAuthz do
+   # open page (attached once, so a host that lists the hook too gets one set). A module page on the operator plane then pins
+   # `{:operator, id}` for `CurrentOrg.reresolve/2` and `TenantActor.scope/3`, which ask the impersonation session.
+   defp operator_leg(mount, params, session, socket) do
+-    with {:cont, socket} <- Operator.Authz.on_mount(:require_operator, params, session, socket) do
++    with {:cont, socket} <- {if(params, do: :cont, else: :halt), socket} do
+       if CurrentOrg.armed_operator_plane?(mount) do
+         ref = {:operator, Operator.Authz.principal_id(mount, session)}
+         socket = assign(socket, samen_authorized_orgs: ref, samen_principal_ref: ref)

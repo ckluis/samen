@@ -1,0 +1,19 @@
+# SABOTAGE: A page without a resolved actor takes a write on the operator plane.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: an open inbox is read-only and ends with the session
+diff --git a/samen_web/lib/samen/web/tenant_actor.ex b/samen_web/lib/samen/web/tenant_actor.ex
+index 324b8f2d..80f3b115 100644
+--- a/samen_web/lib/samen/web/tenant_actor.ex
++++ b/samen_web/lib/samen/web/tenant_actor.ex
+@@ -429,7 +429,7 @@ defmodule Samen.Web.TenantActor do
+   def operator_page_event(event, _params, socket) do
+     cond do
+       not unresolved_page?(socket) -> {:cont, socket}
+-      event == "cancel" or not read_event?(event) -> {:halt, refuse_operator_write(socket)}
++      event == "cancel" -> {:halt, refuse_operator_write(socket)}
+       true -> operator_page_message(event, socket)
+     end
+   end
