@@ -11,6 +11,11 @@ defmodule Samen.Web.Records.IndexLive do
   The create form is a real `method="post"` form to `Samen.Web.Records.RecordsController` carrying the CSRF token; with
   JavaScript the same form is handled by the `create` event. Both run `Samen.Web.Records.create/4`.
 
+  ## The one record a link names
+
+  `?focus=<id>` (the Security page's link from a reveal, `Samen.Web.Settings.RevealTrail.links/4`) shows that record above the
+  table, archived or not, through `Samen.Web.Records.one/3`: the acting organisation's records only, on the same plane as the table.
+
   ## Who acts
 
   The signed-in person's resolved membership role (`Samen.Web.TenantActor`); the organisation is the one the gate pinned,
@@ -38,13 +43,13 @@ defmodule Samen.Web.Records.IndexLive do
   def mount(params, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id, return_to: nil, form_errors: [], notice: nil), org_id)}
+    {:ok, load(assign(socket, org_id: org_id, return_to: nil, form_errors: [], notice: nil, focus_id: focus_id(params)), org_id)}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri)) |> status_notice(params), org_id)}
+    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(params), org_id)}
   end
 
   # The outcome code the POST fallback redirects with (`RecordsController`).
@@ -55,9 +60,19 @@ defmodule Samen.Web.Records.IndexLive do
 
   defp status_notice(socket, _params), do: socket
 
+  defp focus_id(%{"focus" => id}) when is_binary(id) and id != "", do: id
+  defp focus_id(_params), do: nil
+
+  # The record the link names, read again with every load and after a change to a row; nil when no link named one.
+  defp assign_focus(%{assigns: %{samen_mount: mount, acting_scope: %Samen.Scope{} = scope}} = socket) do
+    id = socket.assigns[:focus_id]
+    assign(socket, focus: id && Records.one(mount, scope, id))
+  end
+
   @doc false
   def load(socket, nil) do
     socket
+    |> assign(focus: nil)
     |> Samen.Web.ListLive.refuse()
     |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil)
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
@@ -72,9 +87,9 @@ defmodule Samen.Web.Records.IndexLive do
 
         # a mount that serves no resource reads nothing: no list context, an empty page
         if socket.assigns.resource_ok? do
-          init_list(socket, socket.assigns.samen_mount, socket.assigns.acting_scope)
+          socket |> assign_focus() |> init_list(socket.assigns.samen_mount, socket.assigns.acting_scope)
         else
-          socket |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+          socket |> assign(focus: nil) |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
         end
 
       {:refused, socket} ->
@@ -94,7 +109,7 @@ defmodule Samen.Web.Records.IndexLive do
   defp load_refused(socket, org_id) do
     socket
     |> Samen.Web.ListLive.refuse()
-    |> assign(no_org: false, org_id: org_id)
+    |> assign(no_org: false, org_id: org_id, focus: nil)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
     |> assign_resource()
   end
@@ -141,7 +156,7 @@ defmodule Samen.Web.Records.IndexLive do
     case Records.set_archived(mount, scope, which, id) do
       # The same list again for the same filter, page and archived toggle (`list_retry` re-reads the current state).
       :ok ->
-        Samen.Web.ListLive.handle_list_event("list_retry", %{}, assign(socket, form_errors: [], notice: nil))
+        Samen.Web.ListLive.handle_list_event("list_retry", %{}, assign_focus(assign(socket, form_errors: [], notice: nil)))
 
       {:error, kind} ->
         what = if which == :archive, do: "archive that record", else: "restore that record"
@@ -189,6 +204,26 @@ defmodule Samen.Web.Records.IndexLive do
             <div :if={@form_errors != []} id="records-errors" class="card form-error" role="alert" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
               <p :for={message <- @form_errors}>{message}</p>
             </div>
+
+            <section :if={@focus} id="record-focus" class="card" style="padding:14px 16px;margin-bottom:14px">
+              <%= case @focus do %>
+                <% {:ok, %{record: record, archived?: archived?}} -> %>
+                  <div class="gtitle">
+                    <h3>Record <span class="mono">{record.id}</span></h3>
+                    <span :if={archived?} class="lane">Archived</span>
+                  </div>
+                  <dl>
+                    <div :for={c <- @columns} style="margin-bottom:6px">
+                      <dt style="font-size:12px;color:var(--muted)">{c.label}</dt>
+                      <dd class={"record-#{c.name}"} style="margin:0">{Records.cell(Map.get(record, c.name))}</dd>
+                    </div>
+                  </dl>
+                <% {:error, :not_found} -> %>
+                  <p>The record this link names is not in this organisation.</p>
+                <% {:error, _} -> %>
+                  <p>{Samen.Web.Reads.Guard.message()}</p>
+              <% end %>
+            </section>
 
             <div :if={@can_write} id="records-create" class="card" style="padding:14px 16px;margin-bottom:14px">
               <div class="gtitle"><h3>New record</h3></div>

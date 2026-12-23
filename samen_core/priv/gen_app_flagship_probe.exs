@@ -34,7 +34,7 @@
 #          the un-allowlisted vault secret + org boundary NEVER appear (deny-by-default).
 #   5b. The SIGNED-IN JOURNEY (priv/gen_app_journey.exs): a SECOND boot of the generated app with the tenant-auth
 #      gate ARMED, driven over real HTTP by people (anonymous, owner, teammate, operator) through the app's own pages;
-#      priv/gen_journey_frontier.exs records how far each strand passes today (docs/ci.md, "The journey check").
+#      every step must pass (docs/ci.md, "The journey check").
 #      The probe fails if the journey exits non-zero or prints no verdict; one source flip (the generated router's
 #      sign-in routes removed) must turn the journey red at its first step, and is restored byte-exact.
 #   6. TWO SABOTAGES binding the new surfaces to real correctness (non-vacuity):
@@ -1266,7 +1266,7 @@ try do
   end
 
   {journey_out, journey_code} = run_journey.()
-  IO.puts("\njourney exit: #{journey_code}  (MUST be 0 — every step before a frontier passes, each frontier fails as declared)")
+  IO.puts("\njourney exit: #{journey_code}  (MUST be 0 — every step passes; with a frontier file, each frontier fails as declared)")
   show_journey.(journey_out)
 
   journey_ok? = journey_out =~ ~r/^JOURNEY: (OK \(the frontier is honoured\)|ALL STEPS PASS)$/m

@@ -1,0 +1,19 @@
+# SABOTAGE: the ledger is read from the operators' own chain instead of the organisation's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: the page lists the request and the grant for the record, with the operator, the record and the window
+diff --git a/samen_web/lib/samen/web/settings/security_live.ex b/samen_web/lib/samen/web/settings/security_live.ex
+index 3ac9d722..11317ded 100644
+--- a/samen_web/lib/samen/web/settings/security_live.ex
++++ b/samen_web/lib/samen/web/settings/security_live.ex
+@@ -227,7 +227,7 @@ defmodule Samen.Web.Settings.SecurityLive do
+   defp reveal_events_for(_mount, nil, _scope), do: {[], false}
+ 
+   defp reveal_events_for(mount, org_id, scope) do
+-    case Samen.AuditChain.reveal_events_result(org_id, repo: mount.repo) do
++    case Samen.AuditChain.reveal_events_result(org_id && Samen.AuditChain.global_org(), repo: mount.repo) do
+       {:ok, events} -> {RevealTrail.rows(mount, scope, org_id, events), false}
+       {:error, _} -> {[], true}
+     end

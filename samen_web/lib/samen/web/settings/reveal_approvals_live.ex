@@ -36,8 +36,9 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
 
   ## MASKING — metadata only, the value is NEVER rendered (the whole point)
 
-  Each row shows the requesting OPERATOR, the SUBJECT reference (an opaque UUID token), the
-  FIELD (resource/action), and the operator's REASON. It NEVER renders the plaintext VALUE
+  Each row shows the requesting OPERATOR, the RECORD (its id, linked to the org's own record screen when one is mounted,
+  `Samen.Web.Settings.RevealTrail.links/4`), the reveal ACTION (resource/action), and the operator's REASON. An approval
+  covers all protected fields of that record, and the page says so. It NEVER renders the plaintext VALUE
   being requested — that value is exactly what the approver is deciding whether to unmask;
   showing it would defeat the control. No vault read happens here, and no `vt_*` token is
   ever placed in the DOM (`pending_for_org/2` projects token/id/metadata fields only).
@@ -45,7 +46,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   use Phoenix.LiveView
 
   import Samen.UI
-  import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
+  import Samen.Web.Settings.Live, only: [record_ref: 1, settings_sidebar: 1, operator_plane?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
@@ -53,6 +54,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Reads
   alias Samen.Web.Settings.RevealDecision
+  alias Samen.Web.Settings.RevealTrail
   alias Samen.Web.TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
   require TenantActor
@@ -96,6 +98,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
         org_id: org_id,
         user_id: user_id,
         pending: [],
+        record_paths: %{},
         unrecovered: 0,
         pending_failed: false,
         role_failed: false,
@@ -122,7 +125,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   # The refused state an OPEN page falls into when the guard stops an event: nothing the page loaded is kept.
   @doc false
   def actor_lost(%{assigns: %{org_id: _}} = socket),
-    do: assign(socket, pending: [], unrecovered: 0, pending_failed: false, role_failed: false, can_approve?: false, approver_role: nil, decision_notice: nil)
+    do: assign(socket, pending: [], record_paths: %{}, unrecovered: 0, pending_failed: false, role_failed: false, can_approve?: false, approver_role: nil, decision_notice: nil)
 
   defp load_queue(socket, mount, org_id, user_id) do
     {role, role_failed} = approver_role(mount, socket.assigns.acting_scope, org_id, user_id)
@@ -136,6 +139,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
 
     assign(socket,
       pending: pending,
+      record_paths: RevealTrail.links(mount, socket.assigns.acting_scope, org_id, Enum.map(pending, & &1.subject_id)),
       unrecovered: unrecovered,
       pending_failed: pending_failed,
       role_failed: role_failed,
@@ -236,9 +240,9 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
               <div class="gtitle">
                 <h3>Pending reveal requests</h3>
                 <span class="lane">
-                  an operator has asked to unmask a subject's PII in your org — approve to issue a
-                  time-boxed grant, or deny. You see WHO, WHICH subject, WHICH field, and WHY —
-                  never the value itself (that is what you are deciding to unmask).
+                  an operator has asked to see a record's protected fields. Approving shows that operator
+                  {RevealTrail.coverage()}. You see who asked, which record and why, never a
+                  field's value.
                 </span>
               </div>
 
@@ -262,8 +266,8 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                 <thead>
                   <tr>
                     <th scope="col">Operator</th>
-                    <th scope="col">Subject</th>
-                    <th scope="col">Field</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Reveal action</th>
                     <th scope="col">Reason</th>
                     <th scope="col">Requested</th>
                     <th scope="col"></th>
@@ -272,7 +276,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                 <tbody>
                   <tr :for={p <- @pending} class="reveal-approval-row" id={"reveal-approval-#{p.request_id}"}>
                     <td class="ra-operator">{p.requestor_id}</td>
-                    <td class="ra-subject mono" style="font-size:12px">{p.subject_id}</td>
+                    <td class="ra-subject mono" style="font-size:12px"><.record_ref id={p.subject_id} path={@record_paths[p.subject_id]} /></td>
                     <td class="ra-field" style="font-size:12px">{field_label(p.resource, p.action)}</td>
                     <td class="ra-reason" style="font-size:12px">{p.reason}</td>
                     <td class="ra-requested">{fmt(p.requested_at)}</td>
@@ -329,7 +333,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     """
   end
 
-  # The requested FIELD, human-legible: strip the "Elixir." module prefix from `resource`
+  # The requested reveal ACTION, human-legible: strip the "Elixir." module prefix from `resource`
   # and pair it with the `action`. Both are token/metadata (a module + action name) — never
   # a vault value.
   defp field_label(resource, action) do

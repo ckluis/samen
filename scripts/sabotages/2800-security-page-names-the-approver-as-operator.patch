@@ -1,0 +1,19 @@
+# SABOTAGE: a row names who made the event as the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: the page lists the request and the grant for the record, with the operator, the record and the window
+diff --git a/samen_web/lib/samen/web/settings/reveal_trail.ex b/samen_web/lib/samen/web/settings/reveal_trail.ex
+index 9baa4752..dcffccee 100644
+--- a/samen_web/lib/samen/web/settings/reveal_trail.ex
++++ b/samen_web/lib/samen/web/settings/reveal_trail.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Web.Settings.RevealTrail do
+ 
+   # Who asked is in the request's own event. For the others it is looked up; a failed lookup is said, never left blank.
+   defp operator("Reveal requested", event, _operators), do: event.actor_id
+-  defp operator(_label, event, {:ok, operators}), do: Map.get(operators, event.correlation_id, "not recorded")
++  defp operator(_label, event, {:ok, operators}), do: operators && event.actor_id
+   defp operator(_label, _event, {:error, _}), do: "temporarily unavailable"
+ 
+   # The stored `detail` ("event=requested <reason>") as a label and a sentence.

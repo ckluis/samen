@@ -1,0 +1,19 @@
+# SABOTAGE: the operator behind an event is looked up in every organisation's requests
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/security_page_records_test.exs
+# MUST_FAIL: an event about another organisation's request does not name that organisation's operator
+diff --git a/samen_web/lib/samen/web/settings/reveal_trail.ex b/samen_web/lib/samen/web/settings/reveal_trail.ex
+index 9baa4752..137713cb 100644
+--- a/samen_web/lib/samen/web/settings/reveal_trail.ex
++++ b/samen_web/lib/samen/web/settings/reveal_trail.ex
+@@ -82,7 +82,7 @@ defmodule Samen.Web.Settings.RevealTrail do
+       if ids == [] do
+         %{}
+       else
+-        requests = from(q in RevealRequest, where: q.org_id == ^org_id and q.id in ^ids, select: {q.id, q.requestor_id})
++        requests = from(q in RevealRequest, where: q.id in ^ids, select: {q.id, q.requestor_id})
+ 
+         grants =
+           from(g in RevealGrant,
