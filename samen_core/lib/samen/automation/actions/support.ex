@@ -157,12 +157,36 @@ defmodule Samen.Automation.Actions.Support do
     if is_nil(value), do: "", else: to_string(value)
   end
 
-  @doc "\"owner\" -> the run owner's id; \"org\" -> the org id; else treated as a literal id."
-  @spec resolve_recipient(String.t() | nil, Context.t()) :: String.t() | nil
-  def resolve_recipient("owner", ctx), do: actor_id(ctx.actor)
-  def resolve_recipient("org", ctx), do: ctx.org_id
-  def resolve_recipient(user_id, _ctx) when is_binary(user_id) and user_id != "", do: user_id
-  def resolve_recipient(_, ctx), do: actor_id(ctx.actor)
+  @doc """
+  Who a configured recipient is: `"owner"` (or nothing) is the run's owner, `"org"` the organisation, anything else the
+  id of a user, who must be an active member of the run's organisation at that moment (`Samen.AI.Agent.Approver`, the
+  lookup the run's owner is resolved with).
+
+  `{:error, :invalid_recipient}` for a user who is not a member; `{:error, :no_recipient}` when there is nobody to name
+  or the membership could not be looked up (reported).
+  """
+  @spec resolve_recipient(String.t() | nil, Context.t()) :: {:ok, String.t()} | {:error, :invalid_recipient | :no_recipient}
+  def resolve_recipient("org", ctx), do: present(ctx.org_id)
+  def resolve_recipient(owner, ctx) when owner in [nil, "", "owner"], do: present(actor_id(ctx.actor))
+
+  def resolve_recipient(user_id, ctx) when is_binary(user_id) do
+    case Samen.AI.Agent.Approver.resolve(user_id, to_string(ctx.org_id)) do
+      {:ok, _member} ->
+        {:ok, user_id}
+
+      {:error, :not_authorized} ->
+        {:error, :invalid_recipient}
+
+      {:error, _unresolvable} ->
+        Samen.Observability.Failure.report(:automation_recipient_membership, ctx.org_id, :membership_unresolvable)
+        {:error, :no_recipient}
+    end
+  end
+
+  def resolve_recipient(_not_an_id, _ctx), do: {:error, :invalid_recipient}
+
+  defp present(nil), do: {:error, :no_recipient}
+  defp present(id), do: {:ok, id}
 
   @doc "Extract a bounded id from the run's owner-actor (a `Samen.Scope` struct, a map, or a bare id)."
   @spec actor_id(term()) :: String.t() | nil

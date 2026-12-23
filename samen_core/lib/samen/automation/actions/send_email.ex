@@ -57,13 +57,9 @@ defmodule Samen.Automation.Actions.SendEmail do
 
   @impl true
   def run(config, %Context{} = ctx) do
-    recipient_id = Support.resolve_recipient(config["to"] || "owner", ctx)
-
-    if is_nil(recipient_id) do
-      {:error, :no_recipient}
-    else
+    with {:ok, recipient_id} <- Support.resolve_recipient(config["to"] || "owner", ctx) do
       message = %Message{
-        send_id: Ecto.UUID.generate(),
+        send_id: send_id(ctx),
         org_id: ctx.org_id,
         to_subscriber_id: recipient_id,
         template_id: config["template_key"]
@@ -83,6 +79,20 @@ defmodule Samen.Automation.Actions.SendEmail do
           {:error, error_kind(reason)}
       end
     end
+  end
+
+  # The message's identity, which a provider can deduplicate on: the first 128 bits of
+  # `SHA-256("send_email" <> 0 <> workflow <> 0 <> event <> 0 <> action index)` as an RFC 9562 version-8 UUID. The same
+  # action of the same run always has the same one. A context without an event has nothing to derive it from and gets a
+  # random one.
+  defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""], do: Ecto.UUID.generate()
+
+  defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index}) do
+    <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> =
+      :crypto.hash(:sha256, ["send_email", 0, to_string(workflow_id), 0, to_string(event_id), 0, to_string(index || 0)])
+
+    {:ok, uuid} = Ecto.UUID.load(<<a::48, 8::4, b::12, 2::2, c::62>>)
+    uuid
   end
 
   @impl true

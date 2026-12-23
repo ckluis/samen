@@ -1,0 +1,19 @@
+# SABOTAGE: a run job loads its workflow by id alone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a job that names a workflow of another organisation does nothing
+diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
+index eb952131..43f37711 100644
+--- a/samen_core/lib/samen/automation/run_worker.ex
++++ b/samen_core/lib/samen/automation/run_worker.ex
+@@ -184,7 +184,7 @@ defmodule Samen.Automation.RunWorker do
+ 
+   defp load_workflow(mod, wid, org_id) do
+     mod
+-    |> filter(id == ^wid and org_id == ^org_id)
++    |> filter(id == ^wid or is_nil(^org_id))
+     |> Ash.Query.ensure_selected([:org_id])
+     |> Ash.read!(authorize?: false)
+     |> case do

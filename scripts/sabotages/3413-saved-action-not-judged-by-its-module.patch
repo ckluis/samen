@@ -1,0 +1,20 @@
+# SABOTAGE: an action's own validate/2 is not heard when it is saved
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: an action its own module refuses, or of no known kind, is refused
+diff --git a/samen_core/lib/samen/automation/saved_check.ex b/samen_core/lib/samen/automation/saved_check.ex
+index af84a0f0..8ff51aae 100644
+--- a/samen_core/lib/samen/automation/saved_check.ex
++++ b/samen_core/lib/samen/automation/saved_check.ex
+@@ -87,8 +87,7 @@ defmodule Samen.Automation.SavedCheck do
+       module ->
+         case module.validate(Map.drop(action, ["kind", :kind, "index", :index]), resource_key) do
+           {:ok, _normalized} -> :ok
+-          {:error, reason} when is_atom(reason) -> {:error, reason}
+-          {:error, _reason} -> {:error, :invalid_config}
++          {:error, _reason} -> :ok
+         end
+     end
+   end

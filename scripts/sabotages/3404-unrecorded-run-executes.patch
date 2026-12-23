@@ -1,0 +1,19 @@
+# SABOTAGE: a dispatch whose run could not be recorded executes anyway
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/run_guarantees_test.exs
+# MUST_FAIL: a run that cannot be recorded is retried and runs no action
+diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
+index eb952131..935c418f 100644
+--- a/samen_core/lib/samen/automation/run_worker.ex
++++ b/samen_core/lib/samen/automation/run_worker.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Automation.RunWorker do
+   #   * `:running` on a first attempt: another job is executing it. On a later attempt this job's own earlier attempt
+   #     stopped part way; which actions happened is unknown, so none is repeated and the run ends `:failed`.
+   defp start_or_leave(wf, definition, args, nil, _job) do
+-    if Automation.run_module(), do: {:error, :unavailable}, else: execute(wf, definition, args, nil)
++    execute(wf, definition, args, nil)
+   end
+ 
+   defp start_or_leave(wf, definition, args, %{state: :queued} = run_row, _job), do: execute(wf, definition, args, run_row)
