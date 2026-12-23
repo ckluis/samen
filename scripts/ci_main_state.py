@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci_main_state.py - the state of main's own runs: `after-merge` and `nightly` (ADR-053 section 8). Read-only, through `gh api`.
+"""scripts/ci_main_state.py - the state of main's own runs: `after-merge` and `nightly` (ADR-053 section 9). Read-only, through `gh api`.
 
   ci_main_state.py covered --head SHA            what the after-merge run starts from: the newest commit a green run covered.
                                                  Prints `base=<sha>` and `moved=<true|false>`, also to $GITHUB_OUTPUT when set.

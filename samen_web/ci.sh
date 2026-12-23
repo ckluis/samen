@@ -9,10 +9,14 @@
 #
 # The `mix test` alias runs `samen_web.test_setup` first (drop/create/migrate the scratch
 # DB), so this is a single self-contained gate. Exits non-zero on the first failure.
+#
+# `ci.sh --shard i/n` runs the i-th of n shares of the test files (scripts/suite_shard.sh) and everything else as it is: GitHub
+# Actions divides this gate over jobs. Without arguments the whole suite runs.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_DIR"
+[[ $# -eq 0 || ( $# -eq 2 && "$1" == --shard ) ]] || { echo "usage: samen_web/ci.sh [--shard i/n]" >&2; exit 2; }
 
 echo "==> samen_web: mix deps.get"
 mix deps.get --quiet
@@ -21,7 +25,11 @@ echo "==> samen_web: compile --warnings-as-errors"
 MIX_ENV=test mix compile --force --warnings-as-errors
 
 echo "==> samen_web: test (component + two-plane render/masking suite)"
-MIX_ENV=test mix test --warnings-as-errors
+if [[ $# -eq 0 ]]; then
+  MIX_ENV=test mix test --warnings-as-errors
+else
+  MIX_ENV=test bash ../scripts/suite_shard.sh "$@"
+fi
 
 # T84b / P8 (phase6-punchlist) — mix samen.verify.fleet_wire, beside aggregate_privacy /
 # no_pii_columns in the verticals' own gates: RP-J-4 (wire class discipline), RP-J-4b

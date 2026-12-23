@@ -265,4 +265,4 @@ files). Self-test assertion 17 pins both rules and their negative controls.
 the file. The other mutants of a changed file are printed as `MUTATION DEFERRED: n` with their target and run after the merge on
 `main` (`mutate.sh --merged-since <ref>`, step `mutation_merged`). None is dropped and none is reported as passed; the nightly runs the
 whole watch-list as before, and a red run of either stops new merges. The contracts of §3 hold in both runs. A target can have mutants
-on both sides; the run checks that the two add up. The rules are in ADR-053 §8.
+on both sides; the run checks that the two add up. The rules are in ADR-053 §9.

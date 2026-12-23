@@ -105,6 +105,13 @@
 #          overhead + n x each and the rate it learns is (duration - overhead) / n, so a small selection is not ratcheted
 #          into single-item chunks that each pay the overhead again.
 #
+#   FLAGPARTS  the parts of the flagship probe divide its phases (each guarded once, in one part, no code outside a phase) and each part
+#          has exactly one step in pr and in full; doctored copies show every refusal.
+#   SUITESPLIT  the shares of a divided test suite (scripts/suite_shard.sh) hold every test file once; a failing, empty or short share
+#          never passes; a `shards_on_actions_only` step runs whole without --slice and as one job per share on Actions.
+#   SLICETGT  a selection is cut into jobs of about actions_slice_target_s, at most actions_slice_target_jobs; an ordinary pull request
+#          uses at most 18 jobs.
+#
 #   GENDEPSKEY / GENDEPSSTORE / GENDEPSCORRUPT / GENDEPSCORRUPT2 / GENDEPSRACE  (P6) the rest of the cache's contract: the key's
 #          sensitivity to compile-time config; what is stored and seeded; a corrupt entry is deleted and never used; live and dead
 #          locks, a lock edited between seed and store, the wiring.
@@ -146,7 +153,7 @@
 #   KILLWAITLOUD    the KILLWAIT bound hit loudly: a group that outlives SIGKILL, and a leader that does (KILLWAIT: step and rerun).
 #   GROUPKILL  an interrupted driver stops the WHOLE process group (a member that handles SIGTERM outlives its leader): a step
 #          and a flaky rerun, each with a SIGTERM-ignoring member, are gone when the driver exits 130, within its one 20 s deadline.
-#   TIERREGION which part of a file a change reaches (ADR-053 section 8): a function, a block, or all of it when that cannot be decided.
+#   TIERREGION which part of a file a change reaches (ADR-053 section 9): a function, a block, or all of it when that cannot be decided.
 #   TIERSEL    before the merge: the patches and mutants the change meets, and its own patches; the rest is named; --merged-since runs all.
 #   TIERTEST   a change that alters the test a sabotage names runs that sabotage before the merge; an added test selects nothing.
 #   TIERDEFER  the driver records what a lister deferred, never as passed; an Actions job that hides it fails the coverage check.
@@ -1021,19 +1028,23 @@ apps = {sec.split(" ", 1)[1]: cp[sec]["path"].strip().rstrip("/") for sec in cp.
 WAE = re.compile(r"^(MIX_ENV=test\s+)?mix compile (--force )?--warnings-as-errors(\s|$)")
 bad = []
 for app, path in sorted(apps.items()):
-    lines = []
+    compiled = False
     for sec in cp.sections():
         if not sec.startswith("step "):
             continue
         st = cp[sec]
         if st.get("cwd", ".").strip().rstrip("/") != path or "pr" not in st.get("modes", "").split():
             continue
-        cmd = st.get("cmd", "")
-        lines += [seg.strip() for ln in cmd.splitlines() for seg in ln.split("&&")]
-        if re.search(r"(^|[;&|\s])bash ci\.sh\b", cmd):
-            with open(os.path.join(root, path, "ci.sh")) as f:
-                lines += [l.strip() for l in f if not l.lstrip().startswith("#")]
-    if not apps or not any(WAE.match(l) for l in lines):
+        # a step with an unsharded_cmd runs one of two commands (its shares on Actions, the whole suite elsewhere): both must compile
+        ok = []
+        for cmd in [st.get("cmd", "")] + ([st["unsharded_cmd"]] if "unsharded_cmd" in st else []):
+            lines = [seg.strip() for ln in cmd.splitlines() for seg in ln.split("&&")]
+            if re.search(r"(^|[;&|\s])bash ci\.sh\b", cmd):
+                with open(os.path.join(root, path, "ci.sh")) as f:
+                    lines += [l.strip() for l in f if not l.lstrip().startswith("#")]
+            ok.append(any(WAE.match(l) for l in lines))
+        compiled = compiled or all(ok)
+    if not compiled:
         bad.append(app)
 if not apps:
     print("WAE: the manifest declares no [app] — nothing checked"); sys.exit(1)
@@ -1053,6 +1064,10 @@ case_WAE() {
   wae_lint "$T/wae.conf" "$ROOT" > "$T/wae2" 2>&1
   eq "$?" 1 "WAE: a project whose step only runs mix test --warnings-as-errors fails the lint (control)"
   has "$T/wae2" 'lib/ of .*samen_core' "WAE: ... naming the project"
+  sed 's/^unsharded_cmd = mix deps.get --quiet \&\& MIX_ENV=test mix compile --force --warnings-as-errors \&\& /unsharded_cmd = mix deps.get --quiet \&\& /' "$ROOT/ci/steps.conf" > "$T/wae4.conf"
+  diff -q "$ROOT/ci/steps.conf" "$T/wae4.conf" >/dev/null && bad "WAE: the second control edit changed nothing" || ok
+  wae_lint "$T/wae4.conf" "$ROOT" > "$T/wae4" 2>&1
+  eq "$?" 1 "WAE: ... and so does one that compiles with the flag in its shares only (control)"
   # an echo of the command (the verticals' ci.sh print it) is not the command
   printf '[app x]\npath = x/\n[step x]\ncmd = echo "mix compile --warnings-as-errors" && mix test --warnings-as-errors\ncwd = x\nmodes = pr\n' > "$T/wae3.conf"
   wae_lint "$T/wae3.conf" "$ROOT" > "$T/wae3" 2>&1
@@ -1927,6 +1942,15 @@ STUB
   has "$T/gp.log" 'gen_post_probe.exs scratch alive' "GENPROBE: ... and the fast probe's own"
   eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: no scratch residue once both finished"
   eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: ... and the committed registry is untouched by the pair"
+  # 3b. two PARTS of the flagship probe at once (GEN_FLAGSHIP_PART): one file, but each part sweeps only its own dirs
+  : > "$T/gp.log"
+  ( gp priv/gen_app_flagship_probe.exs GEN_FLAGSHIP_PART=app GP_MODE=scratch GP_STEM=_gen_flagship_app_scratch GP_SLEEP=3 > "$T/gp3c" 2>&1; echo $? > "$T/gp3c.rc" ) &
+  sleep 0.5
+  ( gp priv/gen_app_flagship_probe.exs GEN_FLAGSHIP_PART=prod GP_MODE=scratch GP_STEM=_gen_flagship_prod_scratch GP_SLEEP=0.2 > "$T/gp3d" 2>&1; echo $? > "$T/gp3d.rc" ) &
+  wait
+  eq "$(cat "$T/gp3c.rc"),$(cat "$T/gp3d.rc")" "0,0" "GENPROBE: two concurrent parts of the flagship probe both pass"
+  eq "$(grep -c 'gen_app_flagship_probe.exs scratch alive' "$T/gp.log")" 2 "GENPROBE: ... and neither part's sweep deleted the other's scratch dir"
+  eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and both swept their own"
   # 4. the legacy shared mode (the T107 interrupt harness) is the red twin: its sweep DOES delete a concurrent probe's dir
   : > "$T/gp.log"
   ( gp priv/gen_app_flagship_probe.exs GEN_PROBE_SHARED_REGISTRY=1 GP_MODE=scratch GP_STEM=_gen_flagship_scratch GP_SLEEP=3 > "$T/gp4a" 2>&1 ) &
@@ -1948,13 +1972,13 @@ STUB
   pb_probes="$(grep -lE 'ProbeAbbrev\.app_identity\(' "$pf"/gen_*_probe.exs)"
   for f in $pb_probes; do
     pb_n=$((pb_n + 1))
-    awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"\),$' || pb_bare="$pb_bare $(basename "$f")"
+    awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"( <> part_tag)?\),$' || pb_bare="$pb_bare $(basename "$f")"
   done
   eq "$pb_n" 4 "GENPROBE: positive control — the four probes that derive an app identity were found"
   eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
-  for id in gen_flagship_probe gen_post_probe gen_deploy_probe; do
+  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe; do
     eq "$(awk -v s="[step $id]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *=/' "$m")" "" "GENPROBE: $id is not serial"
   done
   eq "$(awk -v s="[step gen_agent_probe]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *= *1/' "$m")" "serial = 1" "GENPROBE: gen_agent_probe stays serial (it mutates samen_core/lib and test)"
@@ -2099,7 +2123,7 @@ STUB
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_probe gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys
@@ -2462,7 +2486,7 @@ for name, obs, tmo, runs in rows:
     if not any(fnmatch.fnmatchcase(n, name) for n in names): print("STALE %s matches no job" % name); bad += 1
 print("rows=%d bad=%d" % (len(rows), bad))
 PY
-  has "$T/to.rows" '^rows=2[0-9] bad=0$' "TIMEOUT: every row of ci/actions_timeouts.tsv is max(15, 5*ceil(2*observed/5)) and names a real job"
+  has "$T/to.rows" '^rows=(9|[12][0-9]) bad=0$' "TIMEOUT: every row of ci/actions_timeouts.tsv is max(15, 5*ceil(2*observed/5)) and names a real job"
   # FIT: a sliced nightly step is sized from MEASURED cost, not from a number nobody re-derived (the nightly was red from
   # 2026-11-25: 90-patch corpus slices took up to 34.9 min under a 35 min limit, 78-mutant watch-list slices 29.8 min under 30,
   # and the corpus/watch-list then grew past both). The measurement is the slowest successful nightly slice of the old layout
@@ -2997,7 +3021,7 @@ case_GENDEPSRACE() {
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "seed"\)' "GENDEPS: the generator seeds after deps.get"
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "store"\)' "GENDEPS: ... and stores only after the compile"
   local n; n="$(grep -c 'scripts/gen_deps_cache.py' "$ROOT/ci/steps.conf")"
-  eq "$n" 4 "GENDEPS: the four gen_* probe steps declare the helper as an input"
+  eq "$n" 7 "GENDEPS: the seven gen_* probe steps (four of them parts of the flagship probe) declare the helper as an input"
 }
 
 # ESCAPE: the self-test can never write to the repository it is testing. Every scenario runs a COPY of the harness
@@ -3721,7 +3745,7 @@ SH
   has "$T/wlc.o3" 'empty slice 3/3' "WLCOST: ... and says so"
 }
 
-# ── the break-the-code tiers (ADR-053 section 8) ──────────────────────────────────────────────────────────────────────────────
+# ── the break-the-code tiers (ADR-053 section 9) ──────────────────────────────────────────────────────────────────────────────
 # tierfix <name>: a throwaway repo with the REAL sabotage.sh, mutate.sh, break_tiers.py and break_regions.py over a small corpus.
 tierfix() {
   R="$T/$1"; TC="$R/samen_core"; TL=samen_core/lib/samen
@@ -4074,7 +4098,146 @@ case_MERGEDRANGE() {
   verdict success true success '' 1; verdict failure '' skipped '' 1; verdict success '' skipped '' 1; verdict success true cancelled true 1; verdict cancelled false skipped '' 1
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
+
+# FLAGPARTS: the flagship probe runs as parts, one manifest step each. The parts must divide its phases: every phase is guarded
+# once and declared by exactly one part, no code between the first and the last phase stands outside a guard, and every part has
+# exactly one step in pr and in full. The checker is run on doctored copies too, so each of its refusals is seen.
+case_FLAGPARTS() {
+  cat > "$T/flagparts.py" <<'PY'
+import os, re, sys
+probe, conf, action, root = sys.argv[1:5]
+sys.path.insert(0, os.path.join(root, "scripts"))
+import ci_driver as d
+src = open(probe).read()
+bad = []
+block = re.search(r"^parts = \[\n(.*?)^\]\n", src, re.M | re.S)
+parts = [(m.group(1), re.findall(r":(\w+)", m.group(2))) for m in re.finditer(r'^  \{"(\w+)", \[([^\]]*)\]\},?$', block.group(1) if block else "", re.M)]
+if not parts or len(parts) != len([l for l in (block.group(1).splitlines() if block else []) if l.strip()]):
+    bad.append("UNREADABLE the parts list")
+declared = [p for _n, ps in parts for p in ps]
+guards = re.findall(r"^  if phase\?\.\(:(\w+)\) do$", src, re.M)
+if len(re.findall(r"^(?!\s*#).*phase\?\.\(", src, re.M)) != len(guards):
+    bad.append("UNREADABLE a phase guard that is not a top-level block")
+for p in sorted(set(declared + guards)):
+    if declared.count(p) != 1: bad.append("DECLARED %s by %d part(s)" % (p, declared.count(p)))
+    if guards.count(p) != 1: bad.append("GUARDED %s by %d block(s)" % (p, guards.count(p)))
+if declared != guards: bad.append("ORDER the parts declare %s, the probe runs %s" % (declared, guards))
+# phase blocks are adjacent: a statement between two of them would run in every part, or prove something in none
+starts = [m.start() for m in re.finditer(r"^  if phase\?\.\(:", src, re.M)]
+for a in starts[1:] + [src.find("  # Exactly the declared phases ran")]:
+    if a < 0 or not src[:a].endswith("\n  end\n\n"): bad.append("OUTSIDE code before %r is in no phase" % src[a:a + 40])
+man = d.Manifest(conf)
+steps = [s for s in man.steps if "gen_app_flagship_probe.exs" in s.cmd]
+runs = {}
+for s in steps:
+    m = re.findall(r"^\s*export GEN_FLAGSHIP_PART=(\w+)$", s.cmd, re.M)
+    if len(m) != 1: bad.append("STEP %s names %d part(s)" % (s.id, len(m)))
+    for x in m: runs.setdefault(x, []).append(s)
+    if s.group != "gen_flagship_probe": bad.append("STEP %s is outside the group whose marker says the whole probe passed" % s.id)
+for n, _ in parts:
+    if len(runs.get(n, [])) != 1: bad.append("PART %s has %d step(s)" % (n, len(runs.get(n, []))))
+for n in sorted(set(runs) - {n for n, _ in parts}): bad.append("PART %s of the manifest is not in the probe" % n)
+for mode in ("pr", "full"):
+    ids = {s.id for s in d.mode_steps(man, mode)}
+    for s in steps:
+        if s.id not in ids: bad.append("MODE %s does not run %s" % (mode, s.id))
+rel = [s.id for n, ps in parts if "release" in ps for s in runs.get(n, [])]
+if "contains(inputs.only, '%s')" % "".join(rel) not in open(action).read(): bad.append("ACTION the release part's job gets no Postgres server programs")
+if len(parts) * 18 > 90: bad.append("PORTS %d parts of 18 ports do not fit the probe's range of 90" % len(parts))
+for b in bad: print(b)
+print("parts=%d phases=%d bad=%d" % (len(parts), len(declared), len(bad)))
+PY
+  local P="$ROOT/samen_core/priv/gen_app_flagship_probe.exs" M="$ROOT/ci/steps.conf" A="$ROOT/.github/actions/ci-job/action.yml"
+  fp() { SAMEN_CI_REPO="$ROOT" SAMEN_CI_MANIFEST="$2" python3 -B "$T/flagparts.py" "$1" "$2" "$3" "$ROOT" > "$T/fp.out" 2>&1; }
+  fp "$P" "$M" "$A"
+  has "$T/fp.out" '^parts=4 phases=8 bad=0$' "FLAGPARTS: the four parts divide the eight phases and each part has one step in pr and full"
+  grep -q 'bad=0$' "$T/fp.out" || sed 's/^/      | /' "$T/fp.out"
+  sed 's/^  {"prod", \[:prod\]},$/  {"prod", [:prod, :gate]},/' "$P" > "$T/fp1.exs"; fp "$T/fp1.exs" "$M" "$A"
+  has "$T/fp.out" '^DECLARED gate by 2 part' "FLAGPARTS: a phase in two parts is refused"
+  sed 's/^  {"app", \[:gate, :boot, /  {"app", [:gate, /' "$P" > "$T/fp2.exs"; fp "$T/fp2.exs" "$M" "$A"
+  has "$T/fp.out" '^DECLARED boot by 0 part' "FLAGPARTS: a phase in no part is refused"
+  sed 's/^  if phase?\.(:journey) do$/  if true do/' "$P" > "$T/fp3.exs"; fp "$T/fp3.exs" "$M" "$A"
+  has "$T/fp.out" '^GUARDED journey by 0 block' "FLAGPARTS: a declared phase without a block is refused"
+  awk '/^  if phase\?\.\(:prod\) do$/{print "  IO.puts(\"stray\")\n"} {print}' "$P" > "$T/fp4.exs"; fp "$T/fp4.exs" "$M" "$A"
+  has "$T/fp.out" '^OUTSIDE code before' "FLAGPARTS: code between two phases is refused"
+  sed 's/^    export GEN_FLAGSHIP_PART=sabotage$/    export GEN_FLAGSHIP_PART=prod/' "$M" > "$T/fp5.conf"; fp "$P" "$T/fp5.conf" "$A"
+  has "$T/fp.out" '^PART sabotage has 0 step' "FLAGPARTS: a part no step runs is refused"
+  has "$T/fp.out" '^PART prod has 2 step' "FLAGPARTS: ... and so is a part two steps run"
+  sed '/^    export GEN_FLAGSHIP_PART=release$/d' "$M" > "$T/fp6.conf"; fp "$P" "$T/fp6.conf" "$A"
+  has "$T/fp.out" '^STEP gen_flagship_release names 0 part' "FLAGPARTS: a step that names no part is refused"
+  sed "s/'gen_flagship_release'/'gen_flagship_probe'/" "$A" > "$T/fp7.yml"; fp "$P" "$M" "$T/fp7.yml"
+  has "$T/fp.out" '^ACTION the release part' "FLAGPARTS: a release job without the Postgres server programs is refused"
+}
+
+# SUITESPLIT: on Actions the samen_core and samen_web suites run as shares of their test files (scripts/suite_shard.sh). The shares
+# hold every file once, a failing or empty share never reports a count, and a `shards_on_actions_only` step runs whole without --slice.
+case_SUITESPLIT() {
+  local SS="$ROOT/scripts/suite_shard.sh" P="$T/ss/app" B="$T/ss/bin" i app
+  rm -rf "$T/ss"; mkdir -p "$P/test/sub" "$B"; : > "$P/mix.exs"
+  for i in a b c d sub/e; do : > "$P/test/${i}_test.exs"; done; : > "$P/test/test_helper.exs"; : > "$P/test/helper.ex"
+  printf '#!/bin/bash\necho "$@" >> "%s"\necho "LC_ALL=$LC_ALL" >> "%s"\nexit "${SS_RC:-0}"\n' "$T/ss/mix.log" "$T/ss/mix.log" > "$B/mix"; chmod +x "$B/mix"
+  ss() { ( cd "$P" && LC_ALL=xx_YY.UTF-8 PATH="$B:$PATH" bash "$SS" "$@" ) > "$T/ss/out" 2>&1; RC=$?; }
+  ss --list; eq "$RC" 0 "SUITESPLIT: --list lists"
+  has "$T/ss/out" '^SUITE SELECTION: 5 of 5 test files selected$' "SUITESPLIT: ... the five test files (not test_helper.exs, not a .ex)"
+  : > "$T/ss/mix.log"
+  ss --shard 1/2; eq "$RC" 0 "SUITESPLIT: share 1/2 runs"; has "$T/ss/out" '^SUITE: PROCESSED 3 test files$' "SUITESPLIT: ... three files"
+  ss --shard 2/2; has "$T/ss/out" '^SUITE: PROCESSED 2 test files$' "SUITESPLIT: ... and share 2/2 the other two"
+  eq "$(tr ' ' '\n' < "$T/ss/mix.log" | grep '^test/' | sort | tr '\n' ' ')" "test/a_test.exs test/b_test.exs test/c_test.exs test/d_test.exs test/sub/e_test.exs " "SUITESPLIT: the two shares hold every file once"
+  eq "$(grep -c '^test --warnings-as-errors test/' "$T/ss/mix.log")" 2 "SUITESPLIT: ... under --warnings-as-errors"
+  has "$T/ss/mix.log" '^LC_ALL=xx_YY.UTF-8$' "SUITESPLIT: ... in the caller's locale (under C the VM escapes every non-ASCII character it prints)"
+  SS_RC=2 ss --shard 1/2; eq "$RC" 2 "SUITESPLIT: a failing test run fails the share"
+  hasnt "$T/ss/out" 'PROCESSED' "SUITESPLIT: ... and reports no processed count"
+  for i in "0/2" "3/2" "x" "6/6"; do ss --shard "$i"; eq "$RC" 2 "SUITESPLIT: share $i is refused"; done
+  # the real manifest: both suites are divided, list and run through the script, and run whole everywhere else
+  for app in samen_core samen_web; do
+    eq "$(python3 - "$ROOT/ci/steps.conf" "$app" <<'PY'
+import configparser, re, sys
+cp = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",), strict=True)
+cp.read(sys.argv[1]); st = cp["step " + sys.argv[2]]
+run = "$CI_SHARD_ARGS" in st["cmd"] and ("suite_shard.sh" in st["cmd"] or st["cmd"].startswith("bash ci.sh "))
+print(int(st["actions_slices"]) >= 2, run, st["shard_list"].endswith('scripts/suite_shard.sh" --list'), st["shards_on_actions_only"], "SHARD" in st["unsharded_cmd"])
+PY
+)" "True True True 1 False" "SUITESPLIT: the real $app step runs its shares through suite_shard.sh on Actions and whole elsewhere"
+  done
+  bash "$ROOT/samen_web/ci.sh" --shard > "$T/ss/out" 2>&1; eq "$?" 2 "SUITESPLIT: samen_web/ci.sh refuses a --shard without a share"
+  # the driver
+  mkrepo suitesplit
+  { echo "$APPS"
+    printf '[step suite]\ncmd = echo "share $CI_SHARD_ARGS" >> "$CI_TEST_RUNS"; echo "SUITE: PROCESSED ${SS_GOT:-2} test files"\nunsharded_cmd = echo whole >> "$CI_TEST_RUNS"\n'
+    printf 'shards_on_actions_only = 1\nactions_slices = 2\nshard_list = echo "SUITE SELECTION: 5 of 5 test files selected"\nshard_kind = modulo\n'
+    printf 'shard_total = ^SUITE SELECTION: ([0-9]+) of [0-9]+ test files selected\nshard_check = ^SUITE: PROCESSED ([0-9]+) test files\n'
+    printf 'modes = pr\ninputs = core/\nest_s = 1\ngroup = g\n'; } > "$SAMEN_CI_MANIFEST"
+  drive "$T/ss1" pr --no-cache; eq "$RC,$(cat "$CI_TEST_RUNS")" "0,whole" "SUITESPLIT: a budgeted run without --slice runs the suite whole, once"
+  : > "$CI_TEST_RUNS"
+  drive "$T/ss2" pr --only-steps suite --slice 2/2 --budget 0 --no-cache; eq "$RC,$(cat "$CI_TEST_RUNS")" "0,share --shard 2/2" "SUITESPLIT: --slice 2/2 runs the second share"
+  SS_GOT=1 drive "$T/ss3" pr --only-steps suite --slice 2/2 --budget 0 --no-cache; [[ $RC -ne 0 ]] && ok || bad "SUITESPLIT: a share that processed one file too few passed"
+  drive "$T/ss4" actions plan pr --json
+  eq "$(jsonget "$T/ss4" '[(j["name"], j["slice"], j["cache"]) for j in d["jobs"]]')" "[('suite_01', '1/2', 'suite'), ('suite_02', '2/2', 'suite')]" "SUITESPLIT: the plan gives each share a job"
+  sed -i.bak '/^unsharded_cmd/d' "$SAMEN_CI_MANIFEST"; drive "$T/ss5" actions plan pr
+  eq "$RC" 2 "SUITESPLIT: shards_on_actions_only without a whole command is refused"
+}
+
+# SLICETGT: a selection is cut into jobs of about actions_slice_target_s of work, at most actions_slice_target_jobs of them; past that only
+# actions_slice_max_s adds jobs.
+case_SLICETGT() {
+  mkrepo slicetgt
+  mkdir -p "$SAMEN_CI_REPO/ci"; printf '# measured\ncore/slow\t10\tmeasured: 100 s for 10 items = 10 s each\n' > "$SAMEN_CI_REPO/ci/rates.tsv"
+  { echo "$APPS"; step sel core/ 'actions_job=alpha' 'shard_list = echo "SELECTED ${CI_TEST_N:-1}"; echo "  core/slow   ${CI_TEST_N:-1} items"' 'shard_rates = ci/rates.tsv' 'shard_rate_item = ^  (\S+)\s+(\d+) items$' 'shard_kind = ranges' 'shard_total = ^SELECTED ([0-9]+)' \
+      'shard_check = ^DONE ([0-9]+)' 'shard_item = ^x([0-9]+)' 'shard_each_s = 10' 'actions_slice_max_s = 1800' 'actions_slice_target_s = 480' 'actions_slice_target_jobs = 4'; } > "$SAMEN_CI_MANIFEST"
+  local row n want
+  for row in "48 1" "49 2" "97 3" "500 4" "720 4" "721 5" "1801 11"; do
+    read -r n want <<< "$row"
+    CI_TEST_N=$n drive "$T/sg" actions plan pr --json --selection
+    eq "$(jsonget "$T/sg" 'len(d["jobs"])')" "$want" "SLICETGT: $n items of 10 s ask for $want job(s)"
+  done
+  sed -i.bak '/^actions_slice_target_jobs/d' "$SAMEN_CI_MANIFEST"; drive "$T/sg2" actions plan pr
+  eq "$RC" 2 "SLICETGT: a target without its job limit is refused"
+  # the real plan: with a selection that fits one job each, an ordinary pull request uses at most 18 jobs
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan pr --json > "$T/sg3" 2>&1
+  [[ "$(jsonget "$T/sg3" 'len(d["jobs"])')" -le 18 ]] && ok || bad "SLICETGT: the pr plan has more than 18 jobs"
+}
+
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

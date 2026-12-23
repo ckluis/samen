@@ -32,6 +32,15 @@ Five things that compile and work in an app, and leave the framework's guarantee
 
 A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: the checks of a pull request are divided over jobs of similar length
+
+- The flagship probe runs as four steps (`gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_release`, `gen_flagship_sabotage`), one part of
+  its phases each. `scripts/ci pr --only gen_flagship_probe` runs all four.
+- On GitHub Actions the `samen_core` and `samen_web` suites are each divided by test file over two jobs (`scripts/suite_shard.sh`), and
+  `ci-pr` proves that every file ran once. On a machine they run whole, as before.
+- `sabotage_changed` and `mutation_changed` are cut into jobs of about eight minutes of planned work, at most four each; short steps share
+  jobs. An ordinary pull request uses at most 18 matrix jobs and runs the same checks (ADR-053 §8, `docs/ci.md` §10).
+
 ### Added: after a database restore, the erasures made since the backup are applied again by one command
 
 - `mix <app>.kms.after_restore` (on a packaged release `<App>.Release.kms_after_restore/1`) finds the people who were erased after the backup was taken and runs their erasure again on the restored database. Their vaulted fields stay unreadable without it; columns registered `non_pii!`, declared custom fields, sign-in blind indexes and file records are cleared again by it. Run it after every restore, before the app serves people.

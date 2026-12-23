@@ -1,6 +1,6 @@
 defmodule Samen.Meta.BreakTiersGuard do
   @moduledoc """
-  ADR-053 section 8: the cases of `scripts/ci_test.sh` that prove when a break-the-code check runs, as named ExUnit tests
+  ADR-053 section 9: the cases of `scripts/ci_test.sh` that prove when a break-the-code check runs, as named ExUnit tests
   so the sabotage harness can flip them. They have a file of their own because a sabotage replays its whole test file, and
   `ci_driver_guard_test.exs` runs every case of the driver. One module per case, so the cases run concurrently.
   """

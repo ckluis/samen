@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/break_regions.py - what a change reaches inside a file, for scripts/break_tiers.py (ADR-053 section 8). Library only.
+"""scripts/break_regions.py - what a change reaches inside a file, for scripts/break_tiers.py (ADR-053 section 9). Library only.
 
 `regions(path, old, new, hunks)` answers with line ranges of the NEW text, or None for "the whole file":
   Elixir    the function (every clause of its name) or the innermost DSL block around a changed line. The whole file when that line is

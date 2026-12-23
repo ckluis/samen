@@ -139,7 +139,7 @@ jobs:
           echo "plan=$PLAN ci=$CI"
           [ "$PLAN" = success ] && [ "$CI" = success ] || { echo "::error::ci-pr: plan=$PLAN ci=$CI — not every job succeeded"; exit 1; }
       # Last, so it reads the newest state; run this job again after main is green, or after the label `repairs-main` is set.
-      - name: Main is green - the last completed after-merge and nightly runs (ADR-053 section 8)
+      - name: Main is green - the last completed after-merge and nightly runs (ADR-053 section 9)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}

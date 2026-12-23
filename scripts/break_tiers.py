@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/break_tiers.py - which break-the-code checks run before a merge, and which run after it (ADR-053 section 8).
+"""scripts/break_tiers.py - which break-the-code checks run before a merge, and which run after it (ADR-053 section 9).
 
   break_tiers.py sabotages (--changed REF | --merged-since REF)   one line per selected patch: <before|after> TAB <patch> TAB <why>
   break_tiers.py targets   (--changed REF | --merged-since REF)   reads watch-list paths on stdin, prints the selected ones:

@@ -1,4 +1,4 @@
-# ADR-053 section 8 - `scripts/ci merged`: what a pull request deferred, and everything else its change selects, replayed on main.
+# ADR-053 section 9 - `scripts/ci merged`: what a pull request deferred, and everything else its change selects, replayed on main.
 # Every 6 hours; it does nothing when a green run already covered main's head. The base is the newest commit a green run of this
 # workflow or of the nightly covered, so a red run's work is selected again by the next one. The logic is in
 # scripts/ci_main_state.py and scripts/break_tiers.py (cases MERGEDRANGE, TIERSEL, TIERDEFER of scripts/ci_test.sh). At most 6 jobs
