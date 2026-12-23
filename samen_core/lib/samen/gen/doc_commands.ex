@@ -235,6 +235,20 @@ defmodule Samen.Gen.DocCommands do
         evidence: [{:post_probe, ~s|"--live"|}]
       },
       %{
+        # Stated fields: the probe makes a resource with a field of every type, and then adds fields to it.
+        id: :gen_resource_fields,
+        match: fn argv ->
+          match?(["mix", "samen.gen.resource", <<c, _::binary>>, _field | _] when c in ?A..?Z, argv) and
+            Enum.all?(~w(--scope --abbrev), &(&1 in argv)) and description_given?(argv) and fields_parse?(argv)
+        end,
+        evidence: [{:post_probe, "samen.gen.resource Bill number:string:required"}]
+      },
+      %{
+        id: :gen_field,
+        match: fn argv -> match?(["mix", "samen.gen.field", <<c, _::binary>>, _field] when c in ?A..?Z, argv) and fields_parse?(argv) end,
+        evidence: [{:post_probe, ~s(run!.(["samen.gen.field" | args])}]
+      },
+      %{
         id: :ci_sh,
         match: fn argv -> argv == ["bash", "ci.sh"] end,
         evidence: ci_sh_evidence
@@ -362,6 +376,13 @@ defmodule Samen.Gen.DocCommands do
     argv
     |> Enum.chunk_every(2, 1, :discard)
     |> Enum.any?(fn [flag, value] -> flag == "--description" and String.trim(value) != "" end)
+  end
+
+  # The field specs of a documented command are ones the generator accepts.
+  defp fields_parse?(argv) do
+    argv |> Enum.drop(3) |> Enum.take_while(&(not String.starts_with?(&1, "--"))) |> Samen.Gen.FieldSpec.parse_all!() != []
+  rescue
+    ArgumentError -> false
   end
 
   defp parse_flag_pairs([], acc), do: {:ok, acc}
