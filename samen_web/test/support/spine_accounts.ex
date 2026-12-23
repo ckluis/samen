@@ -132,4 +132,29 @@ defmodule Samen.WebTest.SpineAccounts do
     Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Credential)} WHERE #{col.(Op.Credential, :id)} = ANY($1)", [credentials])
     Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Org)} WHERE #{col.(Op.Org, :id)} = ANY($1)", [orgs])
   end
+
+  @doc """
+  `Task.async/1` for a test with committed rows (`Samen.TestSandbox.auto!/1`): the task takes a database connection of
+  its own. A plain task looks up the connection of the process that started it first, and two tasks that wait for one
+  connection prove nothing about each other's locks.
+  """
+  def own_connection(fun) do
+    Task.async(fn ->
+      Process.delete(:"$callers")
+      fun.()
+    end)
+  end
+
+  @doc "Whether `task` is held up by a lock in the database: it has not ended, and a backend waits for a lock."
+  def waits_for_lock?(task, tries \\ 50) do
+    %{rows: [[waiting]]} =
+      Samen.WebTest.Repo.query!("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+
+    cond do
+      not Process.alive?(task.pid) -> false
+      waiting > 0 -> true
+      tries == 0 -> false
+      true -> Process.sleep(50) && waits_for_lock?(task, tries - 1)
+    end
+  end
 end

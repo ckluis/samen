@@ -392,7 +392,7 @@ defmodule Samen.Web.MembersCoreTest do
       parent = self()
 
       task =
-        Task.async(fn ->
+        SpineAccounts.own_connection(fn ->
           fun.(fn ->
             send(parent, {:held, self()})
             receive do: (:go -> :ok)
@@ -402,8 +402,6 @@ defmodule Samen.Web.MembersCoreTest do
       assert_receive {:held, holder}, 10_000
       {task, holder}
     end
-
-    defp waiting?(task), do: is_nil(Task.yield(task, 300))
 
     test "an admin who is being demoted cannot act with the role they had", %{made: made} do
       host = made!(made)
@@ -415,8 +413,8 @@ defmodule Samen.Web.MembersCoreTest do
         hold_inside(fn hold -> Members.change_role(Map.put(mods(), :before_owner_check, hold), scope(host, org), admin.membership_id, :admin, :viewer) end)
 
       admin_scope = scope(admin, org, :admin)
-      removal = Task.async(fn -> Members.remove(mods(), admin_scope, target.membership_id, :member) end)
-      assert waiting?(removal)
+      removal = SpineAccounts.own_connection(fn -> Members.remove(mods(), admin_scope, target.membership_id, :member) end)
+      assert SpineAccounts.waits_for_lock?(removal)
       send(holder, :go)
       assert {:ok, _} = Task.await(demotion, 30_000)
       assert {:error, :forbidden} = Task.await(removal, 30_000)
@@ -432,8 +430,8 @@ defmodule Samen.Web.MembersCoreTest do
 
       results =
         [
-          Task.async(fn -> Members.change_role(mods(), scope(host, org), second.membership_id, :owner, :viewer) end),
-          Task.async(fn -> Members.change_role(mods(), scope(second, org), own.id, :owner, :viewer) end)
+          SpineAccounts.own_connection(fn -> Members.change_role(mods(), scope(host, org), second.membership_id, :owner, :viewer) end),
+          SpineAccounts.own_connection(fn -> Members.change_role(mods(), scope(second, org), own.id, :owner, :viewer) end)
         ]
         |> Task.await_many(30_000)
 
@@ -450,8 +448,8 @@ defmodule Samen.Web.MembersCoreTest do
       {first, holder} =
         hold_inside(fn hold -> Members.change_role(Map.put(mods(), :before_owner_check, hold), scope(host, org), target.membership_id, :member, :viewer) end)
 
-      second = Task.async(fn -> Members.change_role(mods(), scope(host, org), target.membership_id, :member, :admin) end)
-      assert waiting?(second)
+      second = SpineAccounts.own_connection(fn -> Members.change_role(mods(), scope(host, org), target.membership_id, :member, :admin) end)
+      assert SpineAccounts.waits_for_lock?(second)
       send(holder, :go)
       assert {:ok, _} = Task.await(first, 30_000)
       assert {:error, :changed} = Task.await(second, 30_000)
@@ -467,8 +465,8 @@ defmodule Samen.Web.MembersCoreTest do
       row = membership(SpineAccounts.user_id(person, org), org)
 
       {accept, holder} = hold_inside(fn hold -> Invite.accept(Map.put(mods(), :after_lock, hold), raw) end)
-      removal = Task.async(fn -> Members.remove(mods(), scope(host, org), row.id, :member) end)
-      assert waiting?(removal)
+      removal = SpineAccounts.own_connection(fn -> Members.remove(mods(), scope(host, org), row.id, :member) end)
+      assert SpineAccounts.waits_for_lock?(removal)
       send(holder, :go)
       assert {:ok, %{status: :joined}} = Task.await(accept, 30_000)
       assert {:ok, %{invitations: 0}} = Task.await(removal, 30_000)

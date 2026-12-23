@@ -270,7 +270,7 @@ defmodule Samen.Web.PasswordChangeTest do
       run = fn new, extra -> PasswordChange.run(Map.merge(mods, extra), account.credential.id, session, %{current: @current, new: new, code: ""}) end
 
       first =
-        Task.async(fn ->
+        SpineAccounts.own_connection(fn ->
           run.("the first new password", %{
             after_lock: fn ->
               send(test, {:locked, self()})
@@ -280,8 +280,8 @@ defmodule Samen.Web.PasswordChangeTest do
         end)
 
       assert_receive {:locked, pid}, 5_000
-      second = Task.async(fn -> run.("the second new password", %{}) end)
-      refute Task.yield(second, 300)
+      second = SpineAccounts.own_connection(fn -> run.("the second new password", %{}) end)
+      assert SpineAccounts.waits_for_lock?(second)
       send(pid, :go)
 
       assert {:ok, :password} = Task.await(first)
