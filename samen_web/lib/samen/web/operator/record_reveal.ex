@@ -32,9 +32,6 @@ defmodule Samen.Web.Operator.RecordReveal do
   alias Samen.Web.Operator.{Authz, Impersonation}
   alias Samen.Web.Reads.Guard
 
-  # the first key of this module's advisory locks (the second is the operator and record)
-  @lock_space 56_004
-
   @typedoc "Who asks, as the server resolved them, on which operator console."
   @type asks :: %{mount: Mount.t(), operator_id: String.t() | nil, operator_role: atom() | nil}
 
@@ -109,23 +106,16 @@ defmodule Samen.Web.Operator.RecordReveal do
     end
   end
 
-  # Two requests at once for one record by one operator take turns (an advisory lock on the pair, held by this connection),
-  # so the second sees the first. The lock is not a transaction around the engine's own: the engine commits the request
-  # and then opens its approval, and a failure of the second must not take the first back.
+  # Two requests at once for one record by one operator take turns, so the second sees the first. The lock is this node's
+  # own: an app runs as ONE instance per database (ADR-054). It is not a database lock: a session lock does not survive a
+  # transaction pooler, and a transaction around the engine's own would let a failure to open the approval take back the
+  # request the engine has recorded.
   defp file(repo, attrs) do
-    key = :erlang.phash2({attrs.requestor_id, attrs.subject_id}, 2_147_483_647)
+    lock = {{__MODULE__, attrs.requestor_id, attrs.subject_id}, self()}
 
     :operator_reveal_request
     |> Guard.write(attrs.org_id, fn ->
-      repo.checkout(fn ->
-        repo.query!("SELECT pg_advisory_lock($1, $2)", [@lock_space, key])
-
-        try do
-          if pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs)
-        after
-          repo.query!("SELECT pg_advisory_unlock($1, $2)", [@lock_space, key])
-        end
-      end)
+      :global.trans(lock, fn -> if pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs) end, [node()])
     end)
     |> case do
       {:ok, request} -> {:ok, request}

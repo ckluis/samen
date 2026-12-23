@@ -236,6 +236,21 @@ defmodule Samen.Web.OperatorRecordRevealTest do
     assert length(requests()) == 3
   end
 
+  test "several requests at once for one record file one", ctx do
+    session!(ctx)
+    mount = O.open(ctx.login, ctx.a_id).assigns.samen_mount
+    asks = %{mount: mount, operator_id: ctx.operator.credential.id, operator_role: :operator_admin}
+
+    outcomes =
+      1..6
+      |> Enum.map(fn _ -> Task.async(fn -> RecordReveal.request(asks, ctx.a_id, ctx.record.id, "ticket 4242") end) end)
+      |> Task.await_many(30_000)
+
+    assert Enum.count(outcomes, &match?({:ok, _}, &1)) == 1
+    assert Enum.count(outcomes, &(&1 == {:error, :already_requested})) == 5
+    assert [_] = requests()
+  end
+
   test "the page's event and the POST file the same request", ctx do
     socket = ctx.login |> O.open(ctx.a_id) |> O.start_session()
     second = O.seed!(ctx.a_id, %{name: "second-record", secret: "S-2"})
