@@ -64,7 +64,10 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     socket = tenant_socket(ctx, view, path, extra)
     mount = socket.assigns.samen_mount
     op = %{mount | plane: Plane.operator("op-1", ctx.org_id, "sess-1")}
-    socket = Phoenix.Component.assign(socket, :samen_mount, op)
+    # The operator holds an open session for the org, and the ref is the one `Samen.Web.TenantAuthz` pins for them.
+    open_impersonation!("op-1", ctx.org_id)
+    ref = {:operator, "op-1"}
+    socket = Phoenix.Component.assign(socket, samen_mount: op, samen_principal_ref: ref, samen_authorized_orgs: ref)
     socket = H.navigate(view, socket, extra)
     assert socket.assigns.acting_scope.actor.plane == :operator, "the socket is not on the operator plane (vacuous test)"
     socket

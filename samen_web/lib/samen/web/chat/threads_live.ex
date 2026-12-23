@@ -49,7 +49,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
 
   @impl true
   def handle_params(params, uri, socket) do
-    org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
+    org_id = Samen.Web.CurrentOrg.requested_org(socket, params)
     {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri)), org_id)}
   end
 
@@ -114,8 +114,15 @@ defmodule Samen.Web.Chat.ThreadsLive do
   # it offers no write control (`can_write` / `can_admin` false).
   defp acting(socket, mount, org_id) do
     if operator_plane?(mount) do
-      {:ok, scope} = TenantActor.scope(mount, org_id, nil)
-      {:ok, assign(socket, acting_scope: scope, actor_state: :ok, can_write: false, can_admin: false), scope}
+      # The session can close between the gate above and this read: that is a refusal, not a crash.
+      case TenantActor.scope(mount, org_id, {:operator, gate_operator_id(socket)}) do
+        {:ok, scope} ->
+          {:ok, assign(socket, acting_scope: scope, actor_state: :ok, can_write: false, can_admin: false), scope}
+
+        refused ->
+          state = if refused == :denied, do: :denied, else: :unavailable
+          {:refused, assign(socket, acting_scope: nil, actor_state: state, can_write: false, can_admin: false)}
+      end
     else
       case TenantActor.assign_actor(socket, org_id) do
         {:ok, socket} -> {:ok, socket, socket.assigns.acting_scope}
