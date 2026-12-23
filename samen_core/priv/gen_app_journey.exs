@@ -296,6 +296,11 @@ defmodule Journey.Steps do
       r3: "the operator acting in the account sees it masked",
       r4: "the operator asks for a reveal, the owner approves it, the operator sees the value",
       r5: "the owner's Security page lists the grant and the access"
+    ],
+    people: [
+      p1: "the owner's members page lists the teammate and changes their role, which counts at once",
+      p2: "the owner removes the teammate after a confirm step; their session loses the org",
+      p3: "the owner changes their own password: this session stays, the old password is refused and the new one signs in"
     ]
   ]
 
@@ -1121,6 +1126,65 @@ defmodule Journey.Steps do
     has_text!(page, "reveal", "the Security page must list the reveal grant")
     has_text!(page, rec.name, "the Security page must name the revealed record")
     ctx
+  end
+
+  # ---------------------------------------------------------------------------- people
+
+  # The table row of a person on the members page, by the address it shows, and the membership id its row carries.
+  defp member_row(page, email) do
+    Regex.scan(~r|<tr[^>]*id="member-([0-9a-f-]{36})".*?</tr>|s, page.body)
+    |> Enum.find_value(fn [row, id] -> if String.contains?(row, email), do: {row, id} end)
+  end
+
+  def p1(ctx) do
+    mate = person(ctx, :teammate)
+    owner = person(ctx, :owner)
+    login!(ctx, :teammate, mate)
+    Http.get(:teammate, "/settings/members") |> status!(200) |> has_raw!("members-admin-only") |> lacks_text!(owner.email)
+
+    page = Http.get(:owner, "/settings/members") |> status!(200)
+    {_row, id} = member_row(page, mate.email) || fail!("GET /settings/members: the teammate is not listed")
+    form = form!(page, &(&1.id == "member-role-form-#{id}"), "role form of the teammate")
+    submit(:owner, form, %{"role" => "admin"}, form.action) |> redirect!(&(&1 =~ "status=role_changed"))
+
+    # the session the teammate already had is an admin's now
+    Http.get(:teammate, "/settings/members") |> status!(200) |> has_text!(owner.email)
+    put_in(ctx, [:teammate, :membership_id], id)
+  end
+
+  def p2(ctx) do
+    mate = person(ctx, :teammate)
+    owner = person(ctx, :owner)
+    id = need!(ctx, [:teammate, :membership_id], "p1")
+    confirm = Http.get(:owner, "/settings/members?confirm=#{id}") |> status!(200)
+    form = form!(confirm, &(&1.id == "member-remove-form"), "confirm form of the removal")
+    r = submit(:owner, form, %{}, form.action) |> redirect!(&(&1 =~ "status=removed"))
+
+    after_removal = Http.get(:owner, r.location) |> status!(200)
+    if member_row(after_removal, mate.email), do: fail!("#{after_removal.req}: the removed teammate is still listed")
+    gone = follow(:teammate, Http.get(:teammate, "/settings/members"))
+    lacks_text!(gone, owner.email)
+    ctx
+  end
+
+  def p3(ctx) do
+    owner = person(ctx, :owner)
+    new = "a second long journey sentence"
+    path = "/settings/security/password"
+    page = Http.get(:owner, path) |> status!(200)
+    form = form!(page, &(&1.id == "password-form"), "change-password form")
+    typed = %{"password[current]" => owner.password, "password[new]" => new, "password[again]" => new}
+
+    submit(:owner, form, Map.put(typed, "password[current]", "not the password"), path) |> redirect!(&(&1 =~ "status=wrong_password"))
+    submit(:owner, form, typed, path) |> redirect!(&(&1 =~ "status=changed"))
+    Http.get(:owner, path) |> status!(200) |> has_raw!("password-form")
+
+    # a browser with no session: the old password is refused, the new one signs in
+    sign_in = Http.get(:fresh, "/login") |> status!(200) |> form!(&(&1.id == "login-form"), "sign-in form")
+    old = submit(:fresh, sign_in, %{"login[email]" => owner.email, "login[password]" => owner.password}, "/login")
+    redirect!(old, &String.starts_with?(&1, "/login"))
+    login!(ctx, :fresh, %{owner | password: new})
+    put_in(ctx, [:owner, :password], new)
   end
 end
 

@@ -13,5 +13,6 @@
   tenant: :complete,
   operator: :complete,
   crawl: :complete,
-  record: {:r3, "no \"Open account\" link to act in the owner's account"}
+  record: {:r3, "no \"Open account\" link to act in the owner's account"},
+  people: :complete
 }

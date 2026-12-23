@@ -1193,6 +1193,10 @@ try do
   # route that had NO HTTP mount before Addendum 2 (2FA was unreachable in prod).
   check.("/settings/security?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
 
+  # The members page, and the change-password page (`spine_sessions`), which requires a signed-in person.
+  check.("/settings/members?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
+  refuses.("/settings/security/password", "the change-password page must only serve a signed-in person")
+
   # B-SEC / S3 (luminary pre-merge BLOCKER) — the 2FA-ENROLL route is MOUNTED (Addendum 2: it
   # had no HTTP mount at all before), but it is now AUTHENTICATED: it rides its own
   # `live_session` carrying `{Samen.Web.Auth, :ensure_authenticated}`. An UNAUTHENTICATED
