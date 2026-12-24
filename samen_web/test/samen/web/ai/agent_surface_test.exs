@@ -590,8 +590,8 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
 
   describe "Samen.AI.Agent.Approver over a real materialized Membership resource" do
     alias Samen.AI.Agent.Approver
-    alias Samen.WebTest.Operator.Membership
-    alias Samen.WebTest.Operator.User
+    alias Samen.Scopes.Identity.Membership
+    alias Samen.Scopes.Identity.User
 
     test "resolves a REAL member with their REAL role, and refuses everyone else",
          %{org_id: org_id} do

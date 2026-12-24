@@ -43,6 +43,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
   alias Samen.Web.Operator.Reads
   alias Samen.Web.Reads, as: WebReads
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
   # -- harness -------------------------------------------------------------------
@@ -51,7 +52,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
   # these exercise the Ticket list + create/delete, not the PII joins.
   defp seed_operator_org do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "Samen SaaS, Inc."}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:plan, "operator")
       |> Ash.create!()
@@ -303,7 +304,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
     ).actor
 
     result =
-      Op.User
+      Identity.User
       |> Ash.get!(admin.id, authorize?: false)
       |> Ash.Changeset.for_update(
         :update,
@@ -318,7 +319,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
 
     # DB provably unchanged: the raw (resolver-bypassing) record carries no trace of
     # the operator-authored plaintext.
-    raw = Ash.get!(Op.User, admin.id, authorize?: false)
+    raw = Ash.get!(Identity.User, admin.id, authorize?: false)
     refute inspect(raw.full_name) =~ "Authored"
   end
 
@@ -330,7 +331,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
     assert tenant_actor.plane == :tenant
 
     updated =
-      Op.User
+      Identity.User
       |> Ash.get!(admin.id, authorize?: false)
       |> Ash.Changeset.for_update(
         :update,
@@ -344,7 +345,7 @@ defmodule Samen.Web.OperatorDeskCrudTest do
     # never rejected (tautology) the operator red path above would fail instead.
     # MC-2: the accepted write is vault-routed — NOT plaintext at rest.
     refute inspect(updated.full_name) =~ "Renamed"
-    raw = Ash.get!(Op.User, admin.id, authorize?: false)
+    raw = Ash.get!(Identity.User, admin.id, authorize?: false)
     refute inspect(raw.full_name) =~ "Renamed"
   end
 end

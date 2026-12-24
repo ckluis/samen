@@ -32,7 +32,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   alias Samen.Web.Auth
   alias Samen.Web.Auth.OidcController
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -40,7 +40,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   @new_password "a brand new password 123"
   @session_params_key "samen_oidc_session_params"
   @secret_key_base String.duplicate("a", 64)
-  @counted [Op.Org, Op.Credential, Op.User, Op.Membership, Op.UserIdentity]
+  @counted [Identity.Org, Identity.Credential, Identity.User, Identity.Membership, Identity.UserIdentity]
 
   setup do
     prev_env = Application.get_env(:samen_core, :delivery_env)
@@ -66,31 +66,31 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
   defp link_mods,
     do: %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
-      auth_token: Op.AuthToken,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
+      auth_token: Identity.AuthToken,
       repo: Repo
     }
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo}
 
   defp confirm_mods,
     do: %{
-      credential: Op.Credential,
-      auth_token: Op.AuthToken,
-      login_failure: Op.LoginFailure,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      credential: Identity.Credential,
+      auth_token: Identity.AuthToken,
+      login_failure: Identity.LoginFailure,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Repo
     }
 
   defp reset_mods,
-    do: %{credential: Op.Credential, auth_token: Op.AuthToken, session: Op.Session, user_identity: Op.UserIdentity, repo: Repo}
+    do: %{credential: Identity.Credential, auth_token: Identity.AuthToken, session: Identity.Session, user_identity: Identity.UserIdentity, repo: Repo}
 
   defp unique_email, do: "unverified-#{System.unique_integer([:positive])}@example.test"
   defp uid, do: "google-sub-#{System.unique_integer([:positive])}"
@@ -106,13 +106,13 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   end
 
   defp counts, do: Enum.map(@counted, &Ash.count!(&1, authorize?: false))
-  defp sessions, do: Ash.count!(Op.Session, authorize?: false)
+  defp sessions, do: Ash.count!(Identity.Session, authorize?: false)
   defp location(conn), do: conn |> get_resp_header("location") |> List.first()
 
   defp credential_for(email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :hash_scheme])
     |> Ash.read!(authorize?: false)
@@ -120,10 +120,10 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   end
 
   defp identities(credential_id),
-    do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    do: Identity.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
 
   defp session_revoked?(id) do
-    [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
+    [row] = Identity.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
     not is_nil(row.revoked_at)
   end
 
@@ -140,7 +140,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
     {:ok, bidx} = BlindIndex.compute(email)
 
     credential =
-      Op.Credential
+      Identity.Credential
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
       |> Ash.Changeset.force_change_attribute(:password_hash, nil)
@@ -154,7 +154,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   end
 
   defp bind_identity!(credential_id, provider_uid) do
-    Op.UserIdentity
+    Identity.UserIdentity
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
     |> Ash.Changeset.force_change_attribute(:provider, :google)
@@ -164,7 +164,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   end
 
   defp live_session!(credential_id) do
-    Op.Session
+    Identity.Session
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
     |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())
@@ -280,7 +280,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "the confirm link removes the identity and revokes its sessions; the identity then gets no session and links nothing" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
 
@@ -296,7 +296,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "the confirm code removes the identity and revokes its sessions" do
       a = sso_only_account!()
-      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, a.credential.id, a.bidx, 900)
+      {:ok, _row, code} = TokenMint.mint_code(Identity.AuthToken, a.credential.id, a.bidx, 900)
 
       assert {:ok, _} = Confirm.consume_code(a.credential.id, code, confirm_mods())
 
@@ -306,7 +306,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "a completed password reset removes the identity, revokes its sessions, confirms the account and sets the new password" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
 
@@ -322,13 +322,13 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "an identity bound after the address was confirmed survives" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
       {:ok, _} = Confirm.consume(raw, confirm_mods())
 
       assert {:ok, %{status: :linked}} =
                OidcLink.link_or_provision(claims(a.email, uid(), true), link_mods(), signup: true)
 
-      {:ok, _row, reset_raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, reset_raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       assert {:ok, _} = Reset.consume(reset_raw, @new_password, reset_mods())
       assert length(identities(a.credential.id)) == 1
     end
@@ -349,7 +349,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       {:ok, %{status: :linked}} = OidcLink.link_or_provision(claims(account.email, uid(), true), link_mods(), signup: true)
       session = live_session!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
 
@@ -362,7 +362,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   describe "the pages and options a host mounts" do
     test "the confirm link page removes the identity and revokes its sessions" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       conn = get(client(), "/verify/#{raw}")
       assert location(conn) =~ "verified="
@@ -372,7 +372,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "the reset page removes the identity, revokes its sessions and confirms the account" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
 
       done = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => @new_password}})
       assert location(done) == "/reset/#{raw}?reset=1"
@@ -386,7 +386,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       bind_identity!(account.credential.id, uid())
       session = live_session!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+      {:ok, _row, code} = TokenMint.mint_code(Identity.AuthToken, account.credential.id, bidx, 900)
 
       mods = Auth.ConfirmCode.mods(Mount.new(:auth, Samen.WebTest.Operator, Repo))
       assert {:ok, _} = Confirm.consume_code(account.credential.id, code, mods)
@@ -399,7 +399,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   describe "the confirm page" do
     test "says what is left to do after an account with no password is confirmed by link; a password account is not told it" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       page = client() |> get(location(get(client(), "/verify/#{raw}"))) |> html_response(200)
       assert page =~ "Email verified"
@@ -614,33 +614,33 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   # -- the proof of an address is one event -----------------------------------------------
 
   defp enroll_totp!(credential_id) do
-    {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Op.Credential, repo: Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
+    {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Identity.Credential, repo: Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
   end
 
   defp totp_on?(credential_id) do
-    [c] = Op.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id, :totp_enabled_at]) |> Ash.read!(authorize?: false)
+    [c] = Identity.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id, :totp_enabled_at]) |> Ash.read!(authorize?: false)
     not is_nil(c.totp_enabled_at)
   end
 
   defp pending_token!(credential_id) do
-    {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, credential_id, :totp_pending, nil, 300)
+    {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, credential_id, :totp_pending, nil, 300)
     raw
   end
 
-  defp pending_usable?(raw), do: match?({:ok, _}, Samen.Auth.TokenConsume.consume_once(Op.AuthToken, TokenMint.digest(raw), :totp_pending))
+  defp pending_usable?(raw), do: match?({:ok, _}, Samen.Auth.TokenConsume.consume_once(Identity.AuthToken, TokenMint.digest(raw), :totp_pending))
 
   describe "what the proof of an address retires" do
     test "a reset of an account with no password ends its second factor and its pending sign-in" do
       a = sso_only_account!()
       enroll_totp!(a.credential.id)
       pending = pending_token!(a.credential.id)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
 
       refute pending_usable?(pending)
       refute totp_on?(a.credential.id)
-      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Op.Credential, a.credential.id)
+      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Identity.Credential, a.credential.id)
       assert identities(a.credential.id) == []
     end
 
@@ -648,7 +648,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       a = sso_only_account!()
       enroll_totp!(a.credential.id)
       pending = pending_token!(a.credential.id)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
 
@@ -657,16 +657,16 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       assert identities(a.credential.id) == []
 
       # "forgot password" then signs in without a second factor
-      {:ok, _row, reset_raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, reset_raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       assert {:ok, _} = Reset.consume(reset_raw, @new_password, reset_mods())
-      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Op.Credential, a.credential.id)
+      assert %{enrolled?: false} = Samen.Web.Auth.TotpStepUp.sign_in_state(Identity.Credential, a.credential.id)
     end
 
     test "a reset of a password account that was already confirmed keeps its second factor" do
       account = confirmed_account!()
       enroll_totp!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
       assert totp_on?(account.credential.id)
@@ -676,7 +676,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       account = register_only!()
       enroll_totp!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
       refute totp_on?(account.credential.id)
@@ -689,7 +689,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       session = live_session!(account.credential.id)
       pending = pending_token!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+      {:ok, _row, code} = TokenMint.mint_code(Identity.AuthToken, account.credential.id, bidx, 900)
 
       assert {:ok, _} = Confirm.consume_code(account.credential.id, code, confirm_mods())
 
@@ -701,7 +701,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "options without the resources the proof retires through are refused and nothing changes" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       for key <- [:user_identity, :session, :auth_token] do
         assert {:error, :identity_mods_missing} = Confirm.consume(raw, Map.delete(confirm_mods(), key))
@@ -727,7 +727,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       assert length(identities(a.credential.id)) == 1
       refute session_revoked?(a.session.id)
 
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       fail_reset = Map.put(reset_mods(), :after_claim, fn -> {:error, :injected_test_failure} end)
 
       assert {:error, :injected_test_failure} = Reset.consume(raw, @new_password, fail_reset)
@@ -739,7 +739,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     test "the proof is audited once, and a proof that retires nothing writes no retirement row" do
       a = sso_only_account!()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
 
       details = Enum.map(Samen.AuditEvent.for_subject(Repo, a.credential.id), & &1.detail)
@@ -755,7 +755,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       account = confirmed_account!()
       before = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
 
@@ -837,7 +837,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
     test "a reset's notice carries the sessions it revoked, once, after commit" do
       a = sso_only_account!()
       parent = self()
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       hook = fn digests -> send(parent, {:revoked, digests, Repo.in_transaction?()}) end
 
       assert {:ok, _} = Reset.consume(raw, @new_password, Map.put(reset_mods(), :on_sessions_revoked, hook))
@@ -855,7 +855,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{table} WHERE #{table_credential_column(table)} = $1", [Ecto.UUID.dump!(credential.id)])
     end
 
-    Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1", [Ecto.UUID.dump!(credential.id)])
+    Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column(Identity.Credential)} = $1", [Ecto.UUID.dump!(credential.id)])
   end
 
   defp table_credential_column("wot_auth_token"), do: "wot_credential_id"
@@ -929,7 +929,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
       assert {:ok, %{status: :signed_in} = result} = OidcLink.link_or_provision(c, link_mods(), signup: true)
 
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
 
       before = sessions()
@@ -967,7 +967,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       account = register_only!()
       session = live_session!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+      {:ok, _row, code} = TokenMint.mint_code(Identity.AuthToken, account.credential.id, bidx, 900)
 
       topic = Auth.SessionSockets.live_socket_id(session.token_digest)
       Samen.WebTest.HomeEndpoint.subscribe(topic)
@@ -993,7 +993,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   end
 
   defp credential_lock_sql(mode),
-    do: "SELECT #{id_column(Op.Credential)} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1 #{mode} NOWAIT"
+    do: "SELECT #{id_column(Identity.Credential)} FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column(Identity.Credential)} = $1 #{mode} NOWAIT"
 
   # Runs inside a transaction: returns once another backend is blocked on a lock this backend holds. The bound is a
   # failure bound only (the test fails with a message when it is reached); it is never a way to pass.
@@ -1160,7 +1160,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       session = live_session!(account.credential.id)
       parent = self()
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
       hook = fn digests -> send(parent, {:revoked, digests}) end
 
       assert {:ok, _} = Reset.consume(raw, @new_password, Map.put(reset_mods(), :on_sessions_revoked, hook))
@@ -1171,7 +1171,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
   describe "an enrollment that was started and not finished" do
     defp half_enroll!(credential_id) do
-      [c] = Op.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+      [c] = Identity.Credential |> Ash.Query.filter(id == ^credential_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
 
       c
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
@@ -1181,7 +1181,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
     defp secret_stored?(credential_id) do
       %{rows: [[secret]]} =
-        Repo.query!("SELECT #{Ash.Resource.Info.attribute(Op.Credential, :totp_secret).source} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column(Op.Credential)} = $1", [
+        Repo.query!("SELECT #{Ash.Resource.Info.attribute(Identity.Credential, :totp_secret).source} FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column(Identity.Credential)} = $1", [
           Ecto.UUID.dump!(credential_id)
         ])
 
@@ -1192,7 +1192,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       a = sso_only_account!()
       half_enroll!(a.credential.id)
       assert secret_stored?(a.credential.id)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
       refute secret_stored?(a.credential.id)
@@ -1201,14 +1201,14 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
     test "is cleared by a reset, and kept by the code on an account with a password" do
       a = sso_only_account!()
       half_enroll!(a.credential.id)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :password_reset, a.bidx, 3600)
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
       refute secret_stored?(a.credential.id)
 
       account = register_only!()
       half_enroll!(account.credential.id)
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, code} = TokenMint.mint_code(Op.AuthToken, account.credential.id, bidx, 900)
+      {:ok, _row, code} = TokenMint.mint_code(Identity.AuthToken, account.credential.id, bidx, 900)
       assert {:ok, _} = Confirm.consume_code(account.credential.id, code, confirm_mods())
       assert secret_stored?(account.credential.id)
     end

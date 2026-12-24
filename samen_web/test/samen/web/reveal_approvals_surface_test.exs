@@ -15,8 +15,8 @@ defmodule Samen.Web.RevealApprovalsSurfaceTest do
   use Samen.WebTest.DataCase, async: false
 
   alias Samen.Web.Router
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   defp seed!(org_id, role) do
     user =

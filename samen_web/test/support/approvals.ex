@@ -1,29 +1,13 @@
-require Samen.Approvals.Blueprint
-
-Samen.Approvals.Blueprint.define_approval(
-  Samen.WebTest.Approvals.Approval,
-  :samen_web,
-  Samen.WebTest.Approvals,
-  Samen.WebTest.Repo,
-  "wav"
-)
-
 defmodule Samen.WebTest.Approvals do
   @moduledoc """
-  The approvals engine of the samen_web test host, materialized the way a generated app does it
-  (`Samen.Approvals.Blueprint.define_approval/5`). The host stays UNWIRED by default (other suites prove what a page says
-  then); a test that needs the engine calls `wire!/0` from its `setup`, which restores the previous wiring on exit.
-  Fresh `wav` abbrev (`mix samen.abbrev.reserve --host samen_web --abbrev wav --owner Samen.WebTest.Approvals.Approval`).
+  The approvals engine of the samen_web test host, on the framework's `Samen.Scopes.Approvals`. The host stays UNWIRED by default (other
+  suites prove what a page says then); a test that needs the engine calls `wire!/0` from its `setup`, which restores the previous
+  wiring on exit.
   """
-  use Ash.Domain, validate_config_inclusion?: false
-
-  resources do
-    resource(Samen.WebTest.Approvals.Approval)
-  end
 
   @doc "Wire the engine and the `pii_reveal` + `ai_agent_write` kinds (plus `kinds`) for the running test."
   def wire!(kinds \\ %{}) do
-    put(Samen.Approvals, approval_resource: Samen.WebTest.Approvals.Approval, repo: Samen.WebTest.Repo)
+    put(Samen.Approvals, approval_resource: Samen.Scopes.Approvals.Approval, repo: Samen.WebTest.Repo)
 
     put(Samen.Approvals.Registry,
       kinds:

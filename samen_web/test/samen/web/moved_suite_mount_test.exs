@@ -124,13 +124,14 @@ defmodule Samen.Web.MovedSuiteMountTest do
       assert Mount.resource(mount, name) == Module.concat(Some.Host.Operator, name)
     end
 
-    # and one that is listed but was adopted by nobody takes no name of the app either
+    # and one that is listed takes no name of a domain it was not adopted from
     list([Samen.Scopes.Identity])
     assert Mount.resource(mount, Org) == Some.Host.Operator.Org
     assert Mount.resource(Mount.new(:operator, Samen.Scopes.Identity, Some.Host.Repo), Org) == Samen.Scopes.Identity.Org
   end
 
   test "POSITIVE CONTROL: in an app that does not list the suite, every name is derived from the namespace" do
+    list([])
     mount = Mount.new(:files, Some.Host.PrimitivesScope, Some.Host.Repo)
 
     assert Mount.resource(mount, File) == Some.Host.PrimitivesScope.File

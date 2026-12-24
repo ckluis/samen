@@ -35,6 +35,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   alias Samen.Web.Auth.OidcController
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -65,20 +66,20 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   # -- harness ---------------------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo}
 
   defp confirm_mods,
-    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo}
+    do: %{credential: Identity.Credential, auth_token: Identity.AuthToken, login_failure: Identity.LoginFailure, user_identity: Identity.UserIdentity, session: Identity.Session, repo: Repo}
 
   defp invite_mods,
     do: %{
-      invitation: Op.Invitation,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      invitation: Identity.Invitation,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Repo
     }
 
@@ -105,12 +106,12 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
     do: post(conn, "/login", %{"login" => %{"email" => email, "password" => password}})
 
   defp location(conn), do: conn |> get_resp_header("location") |> List.first()
-  defp sessions, do: Ash.count!(Op.Session, authorize?: false)
+  defp sessions, do: Ash.count!(Identity.Session, authorize?: false)
 
   defp credential_for(email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :verified_at])
     |> Ash.read!(authorize?: false)
@@ -118,7 +119,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   end
 
   defp identities(credential_id),
-    do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    do: Identity.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
 
   # -- OIDC (a stubbed IdP, the callback driven as oidc_totp_stepup_test.exs does) ------
 
@@ -188,7 +189,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert identities(unconfirmed.credential.id) == []
 
       # the kernel answer behind it
-      link_mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, user_identity: Op.UserIdentity, session: Op.Session, auth_token: Op.AuthToken, repo: Repo}
+      link_mods = %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, user_identity: Identity.UserIdentity, session: Identity.Session, auth_token: Identity.AuthToken, repo: Repo}
 
       assert {:error, :email_unconfirmed} =
                OidcLink.link_or_provision(%{provider: "google", provider_uid: "u-1", email: unconfirmed.email, email_verified: true}, link_mods)
@@ -205,7 +206,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       account = register!()
       c = claims(account.email, true)
 
-      Op.UserIdentity
+      Identity.UserIdentity
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:credential_id, account.credential.id)
       |> Ash.Changeset.force_change_attribute(:provider, :google)
@@ -230,7 +231,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       {:ok, bidx} = BlindIndex.compute(email)
 
       credential =
-        Op.Credential
+        Identity.Credential
         |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
         |> Ash.Changeset.force_change_attribute(:password_hash, nil)
@@ -240,7 +241,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
 
       c = claims(email, false)
 
-      Op.UserIdentity
+      Identity.UserIdentity
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
       |> Ash.Changeset.force_change_attribute(:provider, :google)
@@ -254,7 +255,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       assert is_binary(get_session(conn, Auth.session_token_key()))
       assert sessions() == before + 1
       assert is_nil(credential_for(email).verified_at)
-      assert is_nil(Ash.get!(Op.Credential, credential.id, authorize?: false).password_hash)
+      assert is_nil(Ash.get!(Identity.Credential, credential.id, authorize?: false).password_hash)
     end
 
     test "an IdP claim without a verified email provisions nothing and starts no session" do
@@ -334,7 +335,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
     test "resetting the password of an unconfirmed account starts no session and confirms the address; the next sign-in goes straight in" do
       account = register!()
       {:ok, bidx} = BlindIndex.compute(account.email)
-      {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
       before = sessions()
 
       done = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
@@ -348,7 +349,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       # positive control: a confirmed account that resets signs in directly with the new password
       confirmed = confirmed!()
       {:ok, cbidx} = BlindIndex.compute(confirmed.email)
-      {:ok, _row, craw} = TokenMint.mint(Op.AuthToken, confirmed.credential.id, :password_reset, cbidx, 3600)
+      {:ok, _row, craw} = TokenMint.mint(Identity.AuthToken, confirmed.credential.id, :password_reset, cbidx, 3600)
       post(client(), "/reset/#{craw}", %{"reset" => %{"password" => "a brand new password 123"}})
       assert location(login(client(), confirmed.email, "a brand new password 123")) == "/home"
     end
@@ -357,7 +358,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
   describe "sessions that already exist" do
     defp session_row_for!(credential_id) do
       {:ok, _row, raw} =
-        Samen.Auth.SessionCreate.create(%{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}, credential_id)
+        Samen.Auth.SessionCreate.create(%{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}, credential_id)
 
       raw
     end
@@ -418,9 +419,9 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       totp = fn account ->
         secret = Samen.Web.Auth.Totp.generate_secret()
         code = NimbleTOTP.verification_code(secret)
-        {:ok, _c, _recovery} = Samen.Web.Auth.Totp.confirm_enrollment(%{credential: Op.Credential, repo: Repo}, account.credential.id, secret, code)
+        {:ok, _c, _recovery} = Samen.Web.Auth.Totp.confirm_enrollment(%{credential: Identity.Credential, repo: Repo}, account.credential.id, secret, code)
         {:ok, bidx} = BlindIndex.compute(account.email)
-        {:ok, _row, pending} = TokenMint.mint(Op.AuthToken, account.credential.id, :totp_pending, bidx, 300)
+        {:ok, _row, pending} = TokenMint.mint(Identity.AuthToken, account.credential.id, :totp_pending, bidx, 300)
         NimbleTOTP.verification_code(secret) |> then(&{pending, &1})
       end
 
@@ -453,7 +454,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
 
       digest = :crypto.hash(:sha256, raw) |> Base.encode16(case: :lower)
       assert is_nil(credential_for(account.email).verified_at)
-      assert %{id: _} = Samen.Scope.ApiKey.active_query(Op.ApiKey, digest) |> Ash.read_one!(authorize?: false)
+      assert %{id: _} = Samen.Scope.ApiKey.active_query(Identity.ApiKey, digest) |> Ash.read_one!(authorize?: false)
     end
   end
 

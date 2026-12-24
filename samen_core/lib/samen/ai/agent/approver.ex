@@ -34,7 +34,7 @@ defmodule Samen.AI.Agent.Approver do
 
       # the ≈0-LOC vertical path — point at the host's materialized Membership resource
       config :samen_core, Samen.AI.Agent,
-        approver_membership: Driftwood.Operator.Membership
+        approver_membership: Samen.Scopes.Identity.Membership
 
       # or an explicit {module, function} of arity 2 for a host with a different shape
       config :samen_core, Samen.AI.Agent,

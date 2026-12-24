@@ -11,13 +11,13 @@ defmodule Samen.Web.IdentityAuthzTest do
 
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator.ApiKey
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.ApiKey
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   setup do
     prev = Application.get_env(:samen_core, :delivery_env)
@@ -801,12 +801,12 @@ defmodule Samen.Web.IdentityAuthzTest do
       assert {:ok, %{handle: "renamed-e"}} = user |> Ash.Changeset.for_update(:update, %{handle: "renamed-e"}, scope: s) |> Ash.update(scope: s)
 
       role =
-        Samen.WebTest.Operator.Role
+        Samen.Scopes.Identity.Role
         |> Ash.Changeset.for_create(:create, %{org_id: r.org.id, name: :member, rank: 1, label: "M"}, authorize?: false)
         |> Ash.create!()
 
       assert_not_accepted(role |> Ash.Changeset.for_update(:update, %{org_id: other.org.id}, scope: s) |> Ash.update(scope: s), :org_id)
-      assert org_of(Samen.WebTest.Operator.Role, role.id) == r.org.id
+      assert org_of(Samen.Scopes.Identity.Role, role.id) == r.org.id
       assert {:ok, %{label: "Renamed"}} = role |> Ash.Changeset.for_update(:update, %{label: "Renamed"}, scope: s) |> Ash.update(scope: s)
     end
   end
@@ -952,7 +952,7 @@ defmodule Samen.Web.IdentityAuthzTest do
 
       assert {:error, _} = Ash.destroy(mbr, scope: as_user(r, viewer, :viewer))
       assert {:error, _} =
-               Samen.WebTest.Operator.Role
+               Samen.Scopes.Identity.Role
                |> Ash.Changeset.for_create(:create, %{org_id: r.org.id, name: :member, rank: 1, label: "M"}, scope: as_user(r, viewer, :viewer))
                |> Ash.create(scope: as_user(r, viewer, :viewer))
 
@@ -1047,7 +1047,7 @@ defmodule Samen.Web.IdentityAuthzTest do
     alias Samen.Web.CurrentOrg
     alias Samen.Web.Mount
     alias Samen.Web.Plane
-    alias Samen.WebTest.Operator.Session
+    alias Samen.Scopes.Identity.Session
 
     defp i_mount, do: Mount.new(:settings, Samen.WebTest.Operator, Repo, plane: Plane.tenant(), labels: %{authn: :required})
 
@@ -1121,7 +1121,7 @@ defmodule Samen.Web.IdentityAuthzTest do
 
   describe "J. The session cap counts only LIVE sessions" do
     alias Samen.Auth.SessionCreate
-    alias Samen.WebTest.Operator.Session
+    alias Samen.Scopes.Identity.Session
 
     defp j_mods, do: %{session: Session, org: Org, membership: Membership, user: User}
 

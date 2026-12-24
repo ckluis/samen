@@ -38,7 +38,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
   alias Samen.Scopes.Support.SlaBreachWorker
   alias Samen.Web.Chat
   alias Samen.Web.Mount
-  alias Samen.WebTest.Primitives.{Notification, NotificationPreference}
+  alias Samen.Scopes.Primitives.{Notification, NotificationPreference}
 
   # An adapter that IS configured but fails delivery — the "marketing.send.failed"
   # trigger (fail-honest path 3, ADR-014).

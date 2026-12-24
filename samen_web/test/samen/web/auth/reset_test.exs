@@ -34,12 +34,12 @@ defmodule Samen.Web.Auth.ResetTest do
   alias Samen.Identity.Reset
   alias Samen.Web.Auth.ResetLive
   alias Samen.Web.Auth.ResetRequestLive
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
 
   # See confirm_test.exs — `Samen.Delivery.AuthMailer` resolves its env the
   # SAME way `Samen.Delivery.Lifecycle.EmailWorker` does; the house
@@ -63,7 +63,7 @@ defmodule Samen.Web.Auth.ResetTest do
   end
 
   defp reset_mods do
-    %{credential: Credential, auth_token: AuthToken, session: Session, user_identity: Samen.WebTest.Operator.UserIdentity, repo: Repo}
+    %{credential: Credential, auth_token: AuthToken, session: Session, user_identity: Samen.Scopes.Identity.UserIdentity, repo: Repo}
   end
 
   defp unique_email, do: "reset-#{System.unique_integer([:positive])}@example.test"

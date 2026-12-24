@@ -10,7 +10,7 @@ defmodule Samen.Web.OrgActorOrderTest do
   alias Samen.Auth.OrgActor
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @password "correct horse battery staple"
 
@@ -22,7 +22,7 @@ defmodule Samen.Web.OrgActorOrderTest do
   end
 
   defp mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, invitation: Op.Invitation, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, invitation: Identity.Invitation, repo: Samen.WebTest.Repo}
 
   defp register! do
     n = System.unique_integer([:positive])

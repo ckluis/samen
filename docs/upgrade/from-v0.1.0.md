@@ -2345,6 +2345,11 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
 
    In an app that skipped step D33, `down` says `version: 1`. If a migration of yours already says `version: 3` and you move
    Identity later, add one more like this one.
+
+   If the dry run of point 7 lists columns without the NOT NULL or the default that the framework's table has, because you wrote that
+   migration by hand, bring the columns to it in a migration of your own. Give it a timestamp before your first migration that says
+   `version: 3`: on a new database that one moves Identity already. `pawchart/priv/repo/migrations/20261225090000_identity_columns_as_the_resource_says.exs`
+   is an example; it stops at a NULL and fills none.
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
    changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
@@ -2966,7 +2971,7 @@ D32 (fields of your own) comes from the build, not from the upgrade test: the `s
 
 D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
 
-D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, the demo, which moved its Identity and publishes it over JSON:API, and the migration of the three reference apps for the status of a file. The step was not run against an upgraded app.
+D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the three reference apps, which moved: the demo publishes its Identity over JSON:API, driftwood and pawchart keep Billing and Support in the domain that had it, and both had run version 3 before they listed Identity. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

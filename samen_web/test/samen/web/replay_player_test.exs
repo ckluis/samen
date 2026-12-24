@@ -27,7 +27,7 @@ defmodule Samen.Web.ReplayPlayerTest do
   alias Samen.Replay.Capture
   alias Samen.Reveal.Grants
   alias Samen.Web.Replay.{Access, IndexLive, PlayerLive, Renderer}
-  alias Samen.WebTest.Operator.{Membership, User}
+  alias Samen.Scopes.Identity.{Membership, User}
   alias Samen.WebTest.ReplayRecording
 
   @operator_org "0f000000-0000-4000-8000-0000000000ee"

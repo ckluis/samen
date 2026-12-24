@@ -23,7 +23,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
   alias Samen.AuditEvent
   alias Samen.Identity.AccountCommand
   alias Samen.Identity.AccountCreate
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -51,13 +51,13 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
   defp mods do
     %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Samen.WebTest.Repo
     }
   end
@@ -90,7 +90,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
     do: post(build_conn(), "/login", %{"login" => %{"email" => address, "password" => password}})
 
   defp counts do
-    for {k, mod} <- [org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership], into: %{} do
+    for {k, mod} <- [org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership], into: %{} do
       {k, Ash.count!(mod, authorize?: false)}
     end
   end
@@ -98,7 +98,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
   defp credential_for(address) do
     {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :email_bidx, :password_hash, :verified_at])
     |> Ash.read_one!(authorize?: false)
@@ -394,11 +394,11 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
   describe "account.password and the second factor (the administrator vouches for the address, as a completed reset does)" do
     defp enroll_totp!(credential_id),
-      do: {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Op.Credential, repo: Samen.WebTest.Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
+      do: {:ok, _} = Samen.Identity.Totp.enroll(%{credential: Identity.Credential, repo: Samen.WebTest.Repo}, credential_id, Base.encode64("secret-bytes"), ["recovery-1"])
 
     defp totp_on?(address) do
       [c] =
-        Op.Credential
+        Identity.Credential
         |> Ash.Query.filter(id == ^credential_for(address).id)
         |> Ash.Query.ensure_selected([:id, :totp_enabled_at])
         |> Ash.read!(authorize?: false)

@@ -30,7 +30,7 @@ defmodule Samen.Web.ProfileMaskingTest do
   alias Samen.Web.Settings.Profile
   alias Samen.Web.Settings.Reads
 
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.User
 
   @secret_first "VaultedProfileFirst"
   @secret_last "Profile-Self-Edit-Secret"

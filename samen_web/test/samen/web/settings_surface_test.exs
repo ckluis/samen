@@ -18,8 +18,8 @@ defmodule Samen.Web.SettingsSurfaceTest do
   alias Samen.Web.Settings.ApiKeys
   alias Samen.Web.Router
 
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   @secret_first "SurfaceSecretFirst"
   @secret_last "SurfaceSecretLast"

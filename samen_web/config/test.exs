@@ -60,7 +60,9 @@ config :samen_web,
     Samen.WebTest.Calendar,
     Samen.WebTest.Marketing,
     Samen.WebTest.Operator,
-    Samen.WebTest.Primitives,
+    Samen.Scopes.Identity,
+    Samen.Scopes.Primitives,
+    Samen.Scopes.Approvals,
     Samen.WebTest.RichTypes,
     Samen.WebTest.Automation,
     # Every other domain the test host mounts, so `mix samen.verify.indexes` (which reads
@@ -79,6 +81,23 @@ config :samen_web,
     Samen.AI.Domain,
     Samen.Replay.Domain
   ]
+
+# ADR-058: the tables of Identity, Primitives and Approvals came from mounts of this test host, and keep their names. A mount that names
+# `Samen.WebTest.Operator` or `Samen.WebTest.Primitives` serves the framework's resources.
+config :samen_core, :host_domains, [Samen.WebTest.Operator, Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Approvals]
+
+config :samen_core, Samen.Scopes.Identity,
+  adopted_from: Samen.WebTest.Operator,
+  prefixes: [
+    org: "woo", user: "wou", membership: "wom", role: "wor", api_key: "wok", invitation: "won",
+    credential: "woc", auth_token: "wot", session: "wos", user_identity: "woi", login_failure: "wol"
+  ]
+
+config :samen_core, Samen.Scopes.Primitives,
+  adopted_from: Samen.WebTest.Primitives,
+  prefixes: [notification: "wnn", notification_preference: "wnp", file: "wnf", search_index: "wns", webhook: "wnw", feature_flag: "wng"]
+
+config :samen_core, Samen.Scopes.Approvals, adopted_from: Samen.WebTest.Approvals, prefixes: [approval: "wav"]
 
 # The test host mounts `Samen.AI.Domain` for the agent-loop tables (`ai_agent_*`) but deliberately
 # migrates neither the Prompt nor the support-draft table. `mix samen.verify.indexes` prints these
@@ -176,7 +195,7 @@ config :samen_web, Samen.WebTest.AccountFooterSubsetEndpoint,
 # Ash-RESOURCE path is exercised against a genuine `use Samen.Scopes.Identity` Membership
 # table (samen_core exercises the {module, function} path against a fixture). Test-env only:
 # `Samen.WebTest.Operator` is test-support, and an unwired env must stay fail-closed.
-config :samen_core, Samen.AI.Agent, approver_membership: Samen.WebTest.Operator.Membership
+config :samen_core, Samen.AI.Agent, approver_membership: Samen.Scopes.Identity.Membership
 
 # The read-failure injection seam (Samen.Web.Reads.Guard): compiled in for THIS app's own test
 # env only, so a test can make one named read fail through the real failure path. Every other
