@@ -128,7 +128,7 @@ defmodule Samen.Web.GeneratedScreens do
     view = Keyword.fetch!(opts, view)
     org_id = Ash.UUID.generate()
     form = opts[:resource] |> Samen.Factory.attrs(org_id) |> Map.delete(:org_id) |> Map.new(fn {k, v} -> {to_string(k), v} end)
-    count = fn -> opts[:resource] |> Ash.read!(authorize?: false) |> Enum.count(&(&1.org_id == org_id)) end
+    count = fn -> opts[:resource] |> Ash.Query.ensure_selected([:org_id]) |> Ash.read!(authorize?: false) |> Enum.count(&(&1.org_id == org_id)) end
 
     open = fn ->
       {socket, membership} = opts |> person!(org_id) |> then(fn {ref, m} -> {Phoenix.Component.assign(mount!(view, %{"org" => org_id}), samen_principal_ref: ref), m} end)

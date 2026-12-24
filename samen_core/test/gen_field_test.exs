@@ -62,6 +62,11 @@ defmodule Samen.Gen.FieldTest do
       refute read(dir, rel) =~ ~r/:(label|secret)\b|status_variant|render_secret/, rel
     end
 
+    # A reference stays inside its organisation, and a list never holds a vault value.
+    assert source =~ "change({Samen.Policy.SameOrgFk, relationships: [:client]})"
+    refute read(dir, @index) =~ "r.mail"
+    assert read(dir, @show) =~ "@record.mail"
+
     # No vault field: no vault block, and no vault test.
     refute read(dir, "lib/widgetco/crm/client.ex") =~ "pii do"
     refute File.exists?(Path.join(dir, "test/crm_client_vault_routing_test.exs"))
