@@ -1,0 +1,18 @@
+# SABOTAGE: The lookup of an API key reads a revoked row
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: answers after the move with the rights its stored scopes name; a revoked one is refused
+diff --git a/samen_core/lib/samen/scope/api_key.ex b/samen_core/lib/samen/scope/api_key.ex
+index 0abae73e..b9937a3d 100644
+--- a/samen_core/lib/samen/scope/api_key.ex
++++ b/samen_core/lib/samen/scope/api_key.ex
+@@ -136,7 +136,6 @@ defmodule Samen.Scope.ApiKey do
+     query =
+       resource
+       |> Ash.Query.filter(token_digest == ^digest)
+-      |> Ash.Query.filter(is_nil(revoked_at))
+ 
+     if expiry? do
+       Ash.Query.filter(query, is_nil(expires_at) or expires_at > ^now)

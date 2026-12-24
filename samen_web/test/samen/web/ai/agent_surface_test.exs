@@ -574,6 +574,7 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
         summary: Keyword.get(opts, :summary, []),
         runs: Keyword.get(opts, :runs, []),
         turns: Keyword.get(opts, :turns, []),
+        costs: Keyword.get(opts, :costs, {:error, :not_recorded}),
         read_errors: Keyword.get(opts, :read_errors, []),
         selected_run: Keyword.get(opts, :selected_run),
         action_error: nil,
@@ -590,8 +591,8 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
 
   describe "Samen.Identity.ActiveMember over a real materialized Membership resource" do
     alias Samen.Identity.ActiveMember
-    alias Samen.WebTest.Operator.Membership
-    alias Samen.WebTest.Operator.User
+    alias Samen.Scopes.Identity.Membership
+    alias Samen.Scopes.Identity.User
 
     test "resolves a REAL member with their REAL role, and refuses everyone else",
          %{org_id: org_id} do

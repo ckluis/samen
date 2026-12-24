@@ -287,9 +287,9 @@ defmodule Samen.AI.Trace do
   The validated trace configuration: `%{retention_days: n}`. `opts` override
   `config :samen_core, Samen.AI.Trace` (`retention_days:`, default 30). Raises `ArgumentError`
   unless the window is an integer in 1..365: an unbounded or zero window is a configuration
-  mistake to refuse at boot, not to guess at.
+  mistake to refuse at boot, not to guess at. A price table `Samen.AI.Cost.table/1` cannot read is refused too.
   """
-  @spec config!(keyword()) :: %{retention_days: pos_integer(), prices: map()}
+  @spec config!(keyword()) :: %{retention_days: pos_integer(), prices: map() | [map()]}
   def config!(opts \\ []) do
     configured = Application.get_env(:samen_core, __MODULE__, [])
     days = Keyword.get(opts, :retention_days) || Keyword.get(configured, :retention_days) || @default_retention_days
@@ -301,7 +301,12 @@ defmodule Samen.AI.Trace do
     end
 
     prices = Keyword.get(opts, :prices, Keyword.get(configured, :prices, %{}))
-    validate_prices!(prices)
+    unless is_list(prices), do: validate_prices!(prices)
+
+    case Samen.AI.Cost.table(prices: prices, currency: Keyword.get(opts, :currency, Keyword.get(configured, :currency))) do
+      {:ok, _table} -> :ok
+      {:error, why} -> raise ArgumentError, "Samen.AI.Trace: #{why}."
+    end
 
     %{retention_days: days, prices: prices}
   end
@@ -338,11 +343,36 @@ defmodule Samen.AI.Trace do
   rate cannot be multiplied. `{:error, :invalid_tokens}`: a priced call whose three counts are not all
   non-negative integers (a row with a nil count). Only the `prices` key of the configuration is read, so an
   unrelated bad value there (a retention window outside 1..365) never reaches the cost.
+
+  A list of dated entries (`Samen.AI.Cost`) also needs the call's `:provider` and `:inserted_at`; a call without them is `:unpriced`.
   """
-  @spec cost(term(), map() | nil) :: {:ok, Decimal.t()} | :unpriced | {:error, :invalid_prices | :invalid_tokens}
+  @spec cost(term(), map() | [map()] | nil) :: {:ok, Decimal.t()} | :unpriced | {:error, :invalid_prices | :invalid_tokens}
   def cost(call, prices \\ nil) do
     prices = if is_nil(prices), do: configured_prices(), else: prices
+    if is_list(prices), do: dated_cost(call, prices), else: map_cost(call, prices)
+  end
 
+  # The currency plays no part in the cost of one call; the table asks for one with a list.
+  defp dated_cost(call, prices) do
+    case {Samen.AI.Cost.table(prices: prices, currency: "XXX"), call} do
+      {{:error, _why}, _call} -> {:error, :invalid_prices}
+      {{:ok, table}, %{provider: provider, model: model, inserted_at: %DateTime{} = at}} -> dated_cost(table, provider, model, at, call)
+      {{:ok, _table}, _call} -> :unpriced
+    end
+  end
+
+  defp dated_cost(table, provider, model, at, call) do
+    counts = {Map.get(call, :input_tokens), Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens)}
+    counted? = counts |> Tuple.to_list() |> Enum.all?(&(is_integer(&1) and &1 >= 0))
+
+    case Samen.AI.Cost.price(table, provider, model, DateTime.to_date(at), if(counted?, do: counts, else: {0, 0, 0})) do
+      {:ok, amount} when counted? -> {:ok, Decimal.new(1, amount, -12)}
+      {:ok, _amount} -> {:error, :invalid_tokens}
+      :unpriced -> :unpriced
+    end
+  end
+
+  defp map_cost(call, prices) do
     with {:ok, prices} <- checked_prices(prices) do
       case priced_entry(prices, call) do
         nil -> :unpriced

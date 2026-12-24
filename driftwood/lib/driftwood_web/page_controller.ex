@@ -62,8 +62,8 @@ defmodule DriftwoodWeb.PageController do
     lookup =
       Guard.run(:driftwood_tenant_landing, nil, fn ->
         with {:ok, %{credential_id: credential_id}} <-
-               WebAuth.resolve_principal(session, %{session: Driftwood.Operator.Session}) do
-          mods = %{user: Driftwood.Operator.User, membership: Driftwood.Operator.Membership}
+               WebAuth.resolve_principal(session, %{session: Samen.Scopes.Identity.Session}) do
+          mods = %{user: Samen.Scopes.Identity.User, membership: Samen.Scopes.Identity.Membership}
 
           case OrgActor.authorized_org_ids_result(mods, credential_id) do
             {:ok, [org_id | _]} -> {:ok, "/broker?org=#{org_id}"}

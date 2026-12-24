@@ -2,7 +2,7 @@ defmodule Samen.Web.FlagsSettingsCrudTest do
   @moduledoc """
   WS-B B6 UNIT 1 (tenant plane) — `Samen.Web.Flags.SettingsLive` on the A2 kit
   contract (`ListLive` + `list_view` + `simple_form`/`modal`), over the org's OWN
-  `FeatureFlag` rows (`Samen.WebTest.Primitives.FeatureFlag`, non-PII Tier-0 config;
+  `FeatureFlag` rows (`Samen.Scopes.Primitives.FeatureFlag`, non-PII Tier-0 config;
   ADR-020; design G6 §3.5):
 
     * **Toggle + ramp (AC-G6-7)** — the enable/disable toggle and the rollout ramp
@@ -27,7 +27,7 @@ defmodule Samen.Web.FlagsSettingsCrudTest do
   alias Samen.Web.Flags.SettingsLive
   alias Samen.Web.Mount
   alias Samen.Web.Reads, as: WebReads
-  alias Samen.WebTest.Primitives.FeatureFlag
+  alias Samen.Scopes.Primitives.FeatureFlag
 
   # -- harness -------------------------------------------------------------------
 

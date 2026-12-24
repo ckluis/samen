@@ -44,8 +44,8 @@ defmodule Samen.WebTest.RoleHarness do
     prev = Application.get_env(:samen_core, Samen.Notifications.Engine)
 
     Application.put_env(:samen_core, Samen.Notifications.Engine,
-      notification_module: Samen.WebTest.Primitives.Notification,
-      preference_module: Samen.WebTest.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: Samen.WebTest.Repo,
       broadcaster: Samen.Notifications.LogBroadcaster
     )

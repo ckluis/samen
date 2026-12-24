@@ -578,19 +578,19 @@ defmodule Samen.Web.Router do
   Mount the framework NOTIFICATIONS INBOX (WS-A design §2.4; ADR-016 §4) — the
   `/notifications` inbox every vertical inherits — in ONE line, on either plane.
 
-  `namespace` is the host's mounted PRIMITIVES namespace (the domain that `use`d
-  `Samen.Scopes.Primitives` — it materializes `Notification` + `NotificationPreference`,
-  e.g. `Demo.PrimitivesScope`).
+  `namespace` is the app's name for its PRIMITIVES: the domain that `use`d `Samen.Scopes.Primitives`, or, once the
+  app lists the framework's own domain, the `adopted_from` of its config (`Samen.Suite`) — it materializes `Notification` + `NotificationPreference`,
+  e.g. `Driftwood.Primitives`).
 
       import Samen.Web.Router
 
       # TENANT plane — the org's own inbox (rendered_body clear).
-      samen_notifications_routes :notifications, Demo.PrimitivesScope, repo: Demo.Repo
+      samen_notifications_routes :notifications, Driftwood.Primitives, repo: Driftwood.Repo
 
       # OPERATOR / impersonation plane — the SAME LiveView, masked (••••), reached
       # through the impersonation bridge carrying the tenant org_id.
-      samen_notifications_routes :notifications, Demo.PrimitivesScope,
-        repo: Demo.Repo,
+      samen_notifications_routes :notifications, Driftwood.Primitives,
+        repo: Driftwood.Repo,
         plane: :operator,
         target_org_id: tenant_org_id,
         path: "/operator/notifications"
@@ -652,9 +652,9 @@ defmodule Samen.Web.Router do
   `/flags` settings page where a tenant ADMIN toggles/ramps/targets their org's own
   feature flags — in ONE line, on either plane.
 
-  `namespace` is the host's mounted PRIMITIVES namespace (the domain that `use`d
-  `Samen.Scopes.Primitives` — it materializes `FeatureFlag`, e.g.
-  `Demo.PrimitivesScope`, `Driftwood.Primitives`).
+  `namespace` is the app's name for its PRIMITIVES: the domain that `use`d `Samen.Scopes.Primitives`, or, once the
+  app lists the framework's own domain, the `adopted_from` of its config (`Samen.Suite`) — it materializes `FeatureFlag`, e.g.
+  `Driftwood.Primitives`).
 
       import Samen.Web.Router
 
@@ -723,7 +723,7 @@ defmodule Samen.Web.Router do
       import Samen.Web.Router
 
       # TENANT plane — the org's own floored analytics (`/analytics`).
-      samen_tenant_analytics_routes Demo.PrimitivesScope, repo: Demo.Repo
+      samen_tenant_analytics_routes Driftwood.Primitives, repo: Driftwood.Repo
 
   This is the SEPARATE org-scoped path (ADR-045 §3), NOT the cross-tenant operator
   analytics (`samen_operator_routes`'s `/operator/analytics`, T144-gated) and NOT a
@@ -771,20 +771,20 @@ defmodule Samen.Web.Router do
   Mount the framework FILES surface (WS-E E2.1; ADR-026) — the upload + preview LiveViews
   and the plane-gated `/files/:id` byte-serve route — in ONE line, on either plane.
 
-  `namespace` is the host's mounted PRIMITIVES namespace (the domain that `use`d
-  `Samen.Scopes.Primitives` — it materializes the `File` resource, e.g.
-  `Demo.PrimitivesScope`, `Driftwood.Primitives`).
+  `namespace` is the app's name for its PRIMITIVES: the domain that `use`d `Samen.Scopes.Primitives`, or, once the
+  app lists the framework's own domain, the `adopted_from` of its config (`Samen.Suite`) — it materializes the `File` resource, e.g.
+  `Driftwood.Primitives`).
 
       import Samen.Web.Router
 
       # TENANT plane — the org's own file surface (filenames in the clear; bytes serveable).
-      samen_files_routes :files, Demo.PrimitivesScope, repo: Demo.Repo
+      samen_files_routes :files, Driftwood.Primitives, repo: Driftwood.Repo
 
       # OPERATOR / impersonation plane — the SAME LiveViews, filenames masked (••••),
       # byte download refused (no partial-reveal for raw bytes). Reached through the
       # impersonation bridge carrying the tenant org_id.
-      samen_files_routes :files, Demo.PrimitivesScope,
-        repo: Demo.Repo,
+      samen_files_routes :files, Driftwood.Primitives,
+        repo: Driftwood.Repo,
         plane: :operator,
         target_org_id: tenant_org_id,
         path: "/operator/files"
@@ -863,12 +863,12 @@ defmodule Samen.Web.Router do
       import Samen.Web.Router
 
       # TENANT plane — export in the clear (own org), import via governed creates.
-      samen_csv_routes :csv, Demo.Crm, repo: Demo.Repo
+      samen_csv_routes :csv, Driftwood.Crm, repo: Driftwood.Repo
 
       # OPERATOR plane — the SAME routes; export cells render `••••` per
       # PiiResolution (AC-G15-2), import is refused row-by-row by the kernel guards.
-      samen_csv_routes :csv, Demo.Crm,
-        repo: Demo.Repo,
+      samen_csv_routes :csv, Driftwood.Crm,
+        repo: Driftwood.Repo,
         plane: :operator,
         target_org_id: tenant_org_id,
         path: "/operator/csv"
@@ -1290,9 +1290,9 @@ defmodule Samen.Web.Router do
   API keys, and a read-only Security view — in ONE line, on either plane. Zero
   authored settings LiveViews per vertical.
 
-  `namespace` is the host's mounted IDENTITY namespace (the domain that `use`d
-  `Samen.Scopes.Identity` — it materializes `User` + `ApiKey` + `Membership`, e.g.
-  `Driftwood.Operator`, `Demo.Identity`).
+  `namespace` is the app's name for its IDENTITY: the domain that `use`d `Samen.Scopes.Identity`, or, once the
+  app lists the framework's own domain, the `adopted_from` of its config (`Samen.Suite`) — it materializes `User` + `ApiKey` + `Membership`, e.g.
+  `Driftwood.Operator`).
 
       import Samen.Web.Router
 
@@ -1317,6 +1317,8 @@ defmodule Samen.Web.Router do
     * `GET /<path>/security`    → `Samen.Web.Settings.SecurityLive`
     * `GET /<path>/members`     → `Samen.Web.Settings.MembersLive`, and `POST /<path>/members/:id/role` /
       `.../remove` → `Samen.Web.Settings.MembersController`
+    * `GET /<path>/privacy`, `/privacy/:id` and `/privacy/erasures` → `Samen.Web.Settings.PrivacyLive` and its two siblings, and
+      `POST /<path>/privacy/:id/export` / `.../erase` → `Samen.Web.Settings.PrivacyController`
     * `GET /<path>/invitations` → `Samen.Web.Settings.InvitationsLive` (ADR-035 §5 A5)
     * `GET /<path>/reveal-approvals` → `Samen.Web.Settings.RevealApprovalsLive`, and
       `POST /<path>/reveal-approvals/:request_id/approve` / `.../deny` → `Samen.Web.Settings.RevealApprovalsController`
@@ -1470,6 +1472,12 @@ defmodule Samen.Web.Router do
       post("#{path}/members/:id/role", Samen.Web.Settings.MembersController, :role, assigns: %{samen_mount: mount})
       post("#{path}/members/:id/remove", Samen.Web.Settings.MembersController, :remove, assigns: %{samen_mount: mount})
 
+      # The privacy pages: the export (the answer is the file) and the erasure. `search` serves a browser without JavaScript; its
+      # request carries a name, so it is not logged.
+      post("#{path}/privacy/search", Samen.Web.Settings.PrivacyController, :search, assigns: %{samen_mount: mount}, log: false)
+      post("#{path}/privacy/:id/export", Samen.Web.Settings.PrivacyController, :export, assigns: %{samen_mount: mount})
+      post("#{path}/privacy/:id/erase", Samen.Web.Settings.PrivacyController, :erase, assigns: %{samen_mount: mount})
+
       # ADR-035 §5 A7 + T110 — the no-JS POST fallbacks for TOTP enrollment,
       # emitted ONLY under `spine_totp` (paired with the GET enroll LiveView
       # above). Samen ships no client JS, so the enroll confirm form's native
@@ -1501,7 +1509,7 @@ defmodule Samen.Web.Router do
 
       scope "/" do
         pipe_through :browser
-        samen_auth_routes namespace: Demo.Identity, repo: Demo.Repo
+        samen_auth_routes namespace: Driftwood.Operator, repo: Driftwood.Repo
       end
 
   Declares:
@@ -1793,7 +1801,7 @@ defmodule Samen.Web.Router do
 
       scope "/" do
         pipe_through :browser
-        samen_onboarding_routes Demo.Identity, repo: Demo.Repo
+        samen_onboarding_routes Driftwood.Operator, repo: Driftwood.Repo
       end
 
   `namespace`/`:repo` are the SAME Identity mount `samen_auth_routes`/
@@ -1878,7 +1886,7 @@ defmodule Samen.Web.Router do
 
       scope "/" do
         pipe_through :browser
-        samen_home_routes Demo.Identity, repo: Demo.Repo, labels: @current_org_labels
+        samen_home_routes Driftwood.Operator, repo: Driftwood.Repo, labels: @current_org_labels
       end
 
   The page names the signed-in person's own organisation, their name and their role, and sends an administrator of
@@ -1932,7 +1940,7 @@ defmodule Samen.Web.Router do
   Mount the page where an organisation sees and starts its plan with the app's own company (`GET /plan` →
   `Samen.Web.Billing.PlanLive`) in ONE line:
 
-      samen_plan_routes Demo.Operator, repo: Demo.Repo, labels: @current_org_labels
+      samen_plan_routes Driftwood.Operator, repo: Driftwood.Repo, labels: @current_org_labels
 
   `namespace` is the OPERATOR namespace: the plans on sale and the subscriptions are its rows (`Samen.Billing.Platform`), in
   the organisation `config otp_app, :operator_org_id` names. It is not the Billing suite (`samen_module_routes(:billing, ...)`),
@@ -2353,6 +2361,11 @@ defmodule Samen.Web.Router do
       # The people of the organisation, their roles, and removing one (writes are plain POSTs: `MembersController`).
       {"#{path}/members", Samen.Web.Settings.MembersLive},
       {"#{path}/invitations", Samen.Web.Settings.InvitationsLive},
+      # Export and erasure of what the organisation holds about a person (writes are plain POSTs: `PrivacyController`). The
+      # static path stands before its `:id` sibling.
+      {"#{path}/privacy", Samen.Web.Settings.PrivacyLive},
+      {"#{path}/privacy/erasures", Samen.Web.Settings.PrivacyErasuresLive},
+      {"#{path}/privacy/:id", Samen.Web.Settings.PrivacyRecordLive},
       # PP-13 — the tenant reveal-APPROVER surface (its OWN LiveView, NOT SecurityLive —
       # SecurityLive is pinned read-only by RP-ST-4). An org admin approves/denies the
       # PENDING operator reveal-requests for their org, completing the

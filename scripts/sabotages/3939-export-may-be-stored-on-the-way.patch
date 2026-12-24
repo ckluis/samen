@@ -1,0 +1,19 @@
+# SABOTAGE: The answer with the export may be kept by the browser
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: an admin downloads the export: the file itself, kept nowhere, and on the audit trail
+diff --git a/samen_web/lib/samen/web/settings/privacy_controller.ex b/samen_web/lib/samen/web/settings/privacy_controller.ex
+index 7e3618b6..e4a9528e 100644
+--- a/samen_web/lib/samen/web/settings/privacy_controller.ex
++++ b/samen_web/lib/samen/web/settings/privacy_controller.ex
+@@ -20,7 +20,7 @@ defmodule Samen.Web.Settings.PrivacyController do
+           conn
+           |> put_resp_content_type("application/json")
+           |> put_resp_header("content-disposition", ~s(attachment; filename="personal-data-#{id}.json"))
+-          |> put_resp_header("cache-control", "no-store")
++          |> put_resp_header("cache-control", "private")
+           |> send_resp(200, json)
+ 
+         {:error, reason} ->

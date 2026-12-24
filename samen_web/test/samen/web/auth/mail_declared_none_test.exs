@@ -17,7 +17,7 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.LocalSink
   alias Samen.Identity.AccountCreate
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -47,19 +47,19 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
 
   defp mods do
     %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Samen.WebTest.Repo
     }
   end
 
   defp counts do
-    for {k, m} <- [org: Op.Org, credential: Op.Credential, token: Op.AuthToken], into: %{} do
+    for {k, m} <- [org: Identity.Org, credential: Identity.Credential, token: Identity.AuthToken], into: %{} do
       {k, Ash.count!(m, authorize?: false)}
     end
   end
@@ -69,7 +69,7 @@ defmodule Samen.Web.Auth.MailDeclaredNoneTest do
     {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
     require Ash.Query
 
-    case Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.read!(authorize?: false) do
+    case Identity.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.read!(authorize?: false) do
       [credential] -> for m <- LocalSink.messages(), m.to_subscriber_id == credential.id, do: m.template
       [] -> []
     end

@@ -260,7 +260,7 @@ defmodule Samen.Web.ReadsGuardTest do
       # Control: the healthy write succeeds, so the failure below is the table, not the call.
       assert {:ok, _invitation, _raw} = Samen.Web.Settings.Invitations.create(mount, scope, "ok-#{org_id}@example.com", "member")
 
-      table = AshPostgres.DataLayer.Info.table(Samen.WebTest.Operator.Invitation)
+      table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Invitation)
       # Postgres DDL is transactional: the rename is undone with the sandbox transaction.
       Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
 

@@ -1,40 +1,13 @@
 defmodule Acme.Operator do
   @moduledoc """
-  Acme's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Identity +
-  Billing + Support blueprints, alongside the vertical's own tenant mounts. Its rows
-  describe the SaaS company's OWN book of business as a vendor: its tenant-org ACCOUNTS
-  (`Identity.Org`), those accounts' tenant-ADMINS (`Identity.User` — PII the SaaS OWNS,
-  CLEAR to the operator on its own tenant plane), each tenant's subscription-to-the-SaaS
-  (`Billing`), and the tickets tenants file WITH the SaaS (`Support`). Mirrors
-  `Driftwood.Operator` — the shipped reference.
+  What Acme's own company sells and answers for (ADR-010 §8.1), beside the vertical's own mounts: each customer
+  organisation's subscription (`Billing`) and the tickets they file (`Support`). The organisations and their people are the
+  framework's (`Samen.Scopes.Identity`). A mount in the router that names this module means those too (`Samen.Suite.Names.resource/2`).
 
-  The operator workspace is mounted in the router by ONE `samen_operator_routes` line;
-  the well-known operator org id lives in config (`:operator_org_id`).
-
-  Fresh `aoo*`-family abbrevs (Identity `ac→o`, Billing `→p`,
-  Support `→q` — the driftwood per-plane convention), reserved append-only in the
-  GLOBAL registry by the generator. No samen_core code changed — only data-file rows
-  (ADR-006).
+  The operator workspace is mounted in the router by ONE `samen_operator_routes` line; the well-known operator org id lives in
+  config (`:operator_org_id`).
   """
   use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Identity,
-    otp_app: :acme,
-    repo: Acme.Repo,
-    namespace: Acme.Operator,
-    abbrevs: %{
-      org: "aoo",
-      user: "aou",
-      membership: "aom",
-      role: "aor",
-      api_key: "aok",
-      invitation: "aon",
-      credential: "aoc",
-      auth_token: "aot",
-      session: "aos",
-      user_identity: "aoi",
-      login_failure: "aol"
-    }
 
   use Samen.Scopes.Billing,
     otp_app: :acme,

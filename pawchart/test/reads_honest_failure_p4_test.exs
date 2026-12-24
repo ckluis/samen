@@ -435,11 +435,11 @@ defmodule PawChart.ReadsHonestFailureP4Test do
 
     defp seed_member!(org_id) do
       user =
-        PawChart.Operator.User
+        Samen.Scopes.Identity.User
         |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "clinic-p4-#{System.unique_integer([:positive])}"})
         |> Ash.create!(authorize?: false)
 
-      PawChart.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: :admin})
       |> Ash.create!(authorize?: false)
 
@@ -476,7 +476,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
       uid = user.id
 
       set_status = fn status ->
-        PawChart.Operator.Membership
+        Samen.Scopes.Identity.Membership
         |> Ash.Query.filter(user_id == ^uid)
         |> Ash.read_one!(authorize?: false)
         |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false)
@@ -505,11 +505,11 @@ defmodule PawChart.ReadsHonestFailureP4Test do
   describe "operator seeds" do
     test "seed/0 is re-runnable: a second run on a seeded database adds nothing" do
       assert :ok = PawChart.OperatorSeeds.seed()
-      before = PawChart.Repo.aggregate(PawChart.Operator.Org, :count)
+      before = PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count)
       assert before > 1
 
       assert :ok = PawChart.OperatorSeeds.seed()
-      assert PawChart.Repo.aggregate(PawChart.Operator.Org, :count) == before
+      assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == before
     end
 
     test "a failing 'operator org already seeded?' probe raises instead of answering 'no, seed it again'" do
@@ -533,7 +533,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
     @last_tenant "c1112d00-0000-4000-8000-000000000003"
 
     test "a seed that fails on its LAST step leaves nothing behind (no marker without its rows), and the re-run completes it" do
-      orgs = PawChart.Repo.aggregate(PawChart.Operator.Org, :count)
+      orgs = PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count)
 
       ddl!(
         "ALTER TABLE pqk_ticket ADD CONSTRAINT zz_seed_fault CHECK ((pqk_custom->>'requester_org_id') IS DISTINCT FROM '#{@last_tenant}') NOT VALID"
@@ -542,12 +542,12 @@ defmodule PawChart.ReadsHonestFailureP4Test do
       {error, _stack} = quiet(fn -> raised_with_stack(fn -> PawChart.OperatorSeeds.seed() end) end)
       assert is_exception(error)
       # Old behaviour: the operator org and two whole accounts stayed, and every later run answered :ok "seeded".
-      assert PawChart.Repo.aggregate(PawChart.Operator.Org, :count) == orgs
+      assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == orgs
 
       # POSITIVE CONTROL: with the fault lifted the same call completes the whole book.
       ddl!("ALTER TABLE pqk_ticket DROP CONSTRAINT zz_seed_fault")
       assert :ok = PawChart.OperatorSeeds.seed()
-      assert PawChart.Repo.aggregate(PawChart.Operator.Org, :count) == orgs + 4
+      assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == orgs + 4
 
       %{rows: [[tickets]]} =
         Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT count(*) FROM pqk_ticket WHERE pqk_custom->>'requester_org_id' = '#{@last_tenant}'", [])

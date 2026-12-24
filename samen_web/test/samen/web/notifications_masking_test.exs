@@ -41,8 +41,8 @@ defmodule Samen.Web.NotificationsMaskingTest do
           rendered_body: @body,
           subject_ref: "samen:crm.person:#{seeded.crm.person.id}"
         },
-        notification_module: Samen.WebTest.Primitives.Notification,
-        preference_module: Samen.WebTest.Primitives.NotificationPreference,
+        notification_module: Samen.Scopes.Primitives.Notification,
+        preference_module: Samen.Scopes.Primitives.NotificationPreference,
         repo: Samen.WebTest.Repo
       )
 
@@ -164,7 +164,7 @@ defmodule Samen.Web.NotificationsMaskingTest do
           rendered_body: "cross-org ref below",
           subject_ref: "samen:crm.person:#{foreign_person.id}"
         },
-        notification_module: Samen.WebTest.Primitives.Notification,
+        notification_module: Samen.Scopes.Primitives.Notification,
         repo: Samen.WebTest.Repo
       )
 
@@ -186,7 +186,7 @@ defmodule Samen.Web.NotificationsMaskingTest do
           channel: :in_app,
           rendered_body: "no ref here"
         },
-        notification_module: Samen.WebTest.Primitives.Notification,
+        notification_module: Samen.Scopes.Primitives.Notification,
         repo: Samen.WebTest.Repo
       )
 

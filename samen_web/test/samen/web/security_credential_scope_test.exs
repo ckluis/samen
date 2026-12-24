@@ -34,7 +34,7 @@ defmodule Samen.Web.SecurityCredentialScopeTest do
   alias Samen.Identity.Register
   alias Samen.Web.Mount
   alias Samen.Web.Settings.SecurityLive
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   setup do
     # Registration dispatches through the fail-honest Delivery chokepoint; `:test` no-ops it.
@@ -123,16 +123,16 @@ defmodule Samen.Web.SecurityCredentialScopeTest do
 
   defp register_mods,
     do: %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
       repo: Samen.WebTest.Repo
     }
 
   defp session_create_mods,
-    do: %{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}
+    do: %{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}
 
   defp register_owner! do
     attrs = %{

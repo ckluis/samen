@@ -53,7 +53,7 @@ defmodule PawChart.Crm do
     }
 
   # The JSON:API router asks the domain for a route first and each resource after it. The routes are the resources' own,
-  # so the domain has none (as `Demo.Identity`: the `AshJsonApi.Domain` extension's `json_api/1` macro would collide with
+  # so the domain has none (the `AshJsonApi.Domain` extension's `json_api/1` macro would collide with
   # the resource-level one inside the mounted resources).
   @doc false
   def json_api_match_route(_method, _path_info), do: :error

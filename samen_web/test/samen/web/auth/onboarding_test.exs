@@ -30,12 +30,12 @@ defmodule Samen.Web.Auth.OnboardingTest do
   alias Samen.Web.Mount
   alias Samen.Web.Onboarding
   alias Samen.Web.Onboarding.WizardLive
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   # A real host router mounting `/onboarding` via the macro — if the macro is
   # broken, THIS MODULE FAILS TO COMPILE (the `Samen.Web.RouterTest` proof).

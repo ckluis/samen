@@ -29,8 +29,8 @@ defmodule Samen.Web.NotificationsInboxTest do
 
   defp engine_opts do
     [
-      notification_module: Samen.WebTest.Primitives.Notification,
-      preference_module: Samen.WebTest.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: Samen.WebTest.Repo
     ]
   end
@@ -142,7 +142,7 @@ defmodule Samen.Web.NotificationsInboxTest do
     assert socket.assigns.unread_count == 1
     assert html(socket) =~ ~s(id="notifications-unread">1<)
 
-    raw = Ash.get!(Samen.WebTest.Primitives.Notification, n1.id, authorize?: false)
+    raw = Ash.get!(Samen.Scopes.Primitives.Notification, n1.id, authorize?: false)
     assert %DateTime{} = raw.read_at
     assert raw.status == :read
 
@@ -164,7 +164,7 @@ defmodule Samen.Web.NotificationsInboxTest do
     socket = event(socket, "mark_read", %{"id" => foreign.id})
 
     # No crash, no write: the foreign notification is still unread.
-    raw = Ash.get!(Samen.WebTest.Primitives.Notification, foreign.id, authorize?: false)
+    raw = Ash.get!(Samen.Scopes.Primitives.Notification, foreign.id, authorize?: false)
     assert raw.read_at == nil
     assert socket.assigns.unread_count == 0
   end
@@ -185,9 +185,9 @@ defmodule Samen.Web.NotificationsInboxTest do
     socket = event(socket, "mark_read", %{"id" => theirs.id})
     socket = event(socket, "mark_all_read", %{})
 
-    assert Ash.get!(Samen.WebTest.Primitives.Notification, theirs.id, authorize?: false).read_at == nil
+    assert Ash.get!(Samen.Scopes.Primitives.Notification, theirs.id, authorize?: false).read_at == nil
     # positive control: the same calls DID mark the user's own
-    assert %DateTime{} = Ash.get!(Samen.WebTest.Primitives.Notification, mine.id, authorize?: false).read_at
+    assert %DateTime{} = Ash.get!(Samen.Scopes.Primitives.Notification, mine.id, authorize?: false).read_at
     assert socket.assigns.unread_count == 0
   end
 
@@ -225,7 +225,7 @@ defmodule Samen.Web.NotificationsInboxTest do
 
     socket = event(socket, "mark_read", %{"id" => row.id})
     event(socket, "mark_all_read", %{})
-    assert Ash.get!(Samen.WebTest.Primitives.Notification, row.id, authorize?: false).read_at == nil
+    assert Ash.get!(Samen.Scopes.Primitives.Notification, row.id, authorize?: false).read_at == nil
 
     # positive control: the same row, with the actor resolved, is shown
     assert html(mount_socket(org_id)) =~ "DENIED-SENTINEL"
@@ -293,7 +293,7 @@ defmodule Samen.Web.NotificationsInboxTest do
     org_id = Ash.UUID.generate()
     recipient_id = Ash.UUID.generate()
 
-    Samen.WebTest.Primitives.NotificationPreference
+    Samen.Scopes.Primitives.NotificationPreference
     |> Ash.Changeset.for_create(:create, %{
       org_id: org_id,
       recipient_id: recipient_id,

@@ -12,13 +12,13 @@ defmodule Samen.Web.IdentityErasureTest do
 
   alias Samen.Auth.BlindIndex
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.LoginFailure
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.LoginFailure
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   setup do
     prev = Application.get_env(:samen_core, :delivery_env)
@@ -94,7 +94,7 @@ defmodule Samen.Web.IdentityErasureTest do
     {result, _email} = register!()
     {other, _} = register!()
     cid = result.credential.id
-    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, user_identity: Samen.WebTest.Operator.UserIdentity, session: Samen.WebTest.Operator.Session, repo: Repo}
+    mods = %{credential: Credential, auth_token: AuthToken, login_failure: LoginFailure, user_identity: Samen.Scopes.Identity.UserIdentity, session: Samen.Scopes.Identity.Session, repo: Repo}
 
     # a compare at the sign-up's code row (counters "credential:row" and "credential:fingerprint"), the counters a
     # marker whose password changed keeps ("credential:fingerprint:fingerprint"), and the one an id with no live row gets
@@ -223,13 +223,13 @@ defmodule Samen.Web.IdentityErasureTest do
     end
   end
 
-  test "guard: every blind-index column of the identity mount is covered by a derived spec; LoginFailure is purged" do
-    resources = Samen.Erasure.Completeness.resources(domains: [Samen.WebTest.Operator])
+  test "guard: every blind-index column of Identity is covered by a derived spec; LoginFailure is purged" do
+    resources = Samen.Erasure.Completeness.resources(domains: [Samen.Scopes.Identity])
 
     assert Samen.Auth.BlindIndexErasure.uncovered(resources) == []
 
     covered = for s <- Samen.Auth.BlindIndexErasure.derived_specs(resources), do: {s.table_name, s.bidx_column}
-    assert length(covered) >= 3, "the identity mount must derive Credential.email_bidx, Invitation.email_bidx and AuthToken.sent_to_bidx"
+    assert length(covered) >= 3, "Identity must derive Credential.email_bidx, Invitation.email_bidx and AuthToken.sent_to_bidx"
     assert [%{table_name: _}] = Samen.Auth.BlindIndexErasure.login_failure_tables(resources)
   end
 end

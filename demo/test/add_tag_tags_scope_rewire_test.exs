@@ -26,7 +26,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
   require Ash.Query
 
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
   alias Demo.SupportScope.Ticket
   alias Demo.Tags.Tagging
   alias Samen.Automation.Actions.AddTag

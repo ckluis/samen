@@ -19,7 +19,7 @@ defmodule Demo.IdentityPolicyMatrixTest do
   use Demo.DataCase, async: false
   use Samen.RedPath, repo: Demo.Repo
 
-  alias Demo.Identity.{Org, User, Invitation}
+  alias Samen.Scopes.Identity.{Org, User, Invitation}
 
   policy_matrix(
     resource: User,

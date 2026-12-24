@@ -1,0 +1,19 @@
+# SABOTAGE: The operator domain of pawchart, which keeps Billing and Support, is taken for the suite
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: a mount that names the operator domain serves the framework's Identity and the app's own Billing and Support
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f6120929..f8e8a544 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -167,7 +167,7 @@ defmodule Samen.Suite.Names do
+     Enum.find_value(suites(), module, fn suite ->
+       case suite.__samen_suite__() do
+         %{adopted_from: nil} -> nil
+-        %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
++        %{adopted_from: ^module} -> if module == Samen.HostDomains, do: module, else: suite
+         %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
+       end
+     end)

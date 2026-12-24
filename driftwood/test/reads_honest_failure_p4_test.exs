@@ -742,7 +742,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
   # ===========================================================================
 
   describe "landing" do
-    alias Driftwood.Operator.{AuthToken, Credential, Membership, Org, Session, User}
+    alias Samen.Scopes.Identity.{AuthToken, Credential, Membership, Org, Session, User}
     alias Samen.Auth.SessionCreate
     alias Samen.Identity.Register
 
@@ -788,7 +788,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
         )
 
       {:ok, _} =
-        Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Driftwood.Operator.UserIdentity, session: Session, repo: Driftwood.Repo})
+        Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Samen.Scopes.Identity.UserIdentity, session: Session, repo: Driftwood.Repo})
 
       {:ok, _session, raw} =
         SessionCreate.create(
@@ -906,11 +906,11 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
   describe "seeds" do
     test "OperatorSeeds.seed/0 is re-runnable: a second run on a seeded database adds nothing" do
       assert :ok = Driftwood.OperatorSeeds.seed()
-      before = Driftwood.Repo.aggregate(Driftwood.Operator.Org, :count)
+      before = Driftwood.Repo.aggregate(Samen.Scopes.Identity.Org, :count)
       assert before > 1
 
       assert :ok = Driftwood.OperatorSeeds.seed()
-      assert Driftwood.Repo.aggregate(Driftwood.Operator.Org, :count) == before
+      assert Driftwood.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == before
     end
 
     # Real DDL fault that ONLY the seed's last per-account step hits: the support ticket carries the tenant org id in its

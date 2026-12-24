@@ -60,7 +60,7 @@ This app is **correct-by-construction**: it passes its own gate on first run.
 This app's storage abbrevs are permanently reserved in
 `../samen_core/priv/abbrev_registry.json` (the global registry): Billing scope
 (`acc/acs/acl/acp/aci/acy/acu/ace`), the
-authored resource (`acm`), the aggregate plane (`aca`), the
-Primitives mount (`ant/anp/afl/ash/awh/aff`)
-and the operator namespace (`aoo…/apc…/aqk…` — the
-per-plane first-letter convention).
+authored resource (`acm`), the aggregate plane (`aca`)
+and the operator namespace (`apc…/aqk…`, the per-plane first-letter
+convention). The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`,
+`.Approvals`) bring theirs.

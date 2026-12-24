@@ -23,7 +23,7 @@ defmodule Demo.TntObjectScopeTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.CustomFields
   alias Samen.CustomObjects
 

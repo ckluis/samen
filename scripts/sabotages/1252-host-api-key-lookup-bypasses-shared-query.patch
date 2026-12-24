@@ -12,8 +12,8 @@ index f02305f3..878946c8 100644
    end
  
    defp find_key(digest) do
--    Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, digest)
-+    PawChart.Operator.ApiKey
+-    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest)
++    Samen.Scopes.Identity.ApiKey
 +    |> Ash.Query.filter(token_digest == ^digest)
 +    |> Ash.Query.filter(is_nil(revoked_at))
      |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :token_digest, :expires_at])

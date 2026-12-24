@@ -1,17 +1,19 @@
 import Config
 
 # Acme — a Samen vertical scaffolded by `mix samen.gen.app`. Mounts the
-# samen_core Billing scope AS-IS, authors the vertical resource, defines a
-# token-blind aggregate projection, and (WS-D D2 / ADR-022) mounts the Primitives
-# scope + the ADR-010 operator namespace behind the samen_web framework UI.
+# samen_core Billing scope AS-IS, authors the vertical resource, defines a token-blind
+# aggregate projection, and (WS-D D2 / ADR-022) runs the framework's domains and the ADR-010
+# operator namespace behind the samen_web framework UI.
 config :acme,
   ecto_repos: [Acme.Repo],
   ash_domains: [
     Acme.Billing,
     Acme.Vertical,
     Acme.Aggregate,
-    Acme.Primitives,
     Acme.Operator,
+    Samen.Scopes.Identity,
+    Samen.Scopes.Primitives,
+    Samen.Scopes.Approvals,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
   ]
@@ -19,13 +21,16 @@ config :acme,
 # The samen_core verifiers discover domains from :samen_core :host_domains (NOT :ash_domains: that is
 # Ash's own key for samen_core and makes host builds print "is not a Spark DSL module"). Register
 # this app's domains so the gate scans the mounted Billing scope + the vertical
-# resource + the token-blind aggregate + the Primitives mount + the operator plane.
+# resource + the token-blind aggregate + the operator plane + the framework's own domains
+# (ADR-058: people and sign-in, shared parts, approvals; an upgrade of the framework upgrades them).
 config :samen_core, :host_domains, [
   Acme.Billing,
   Acme.Vertical,
   Acme.Aggregate,
-  Acme.Primitives,
   Acme.Operator,
+  Samen.Scopes.Identity,
+  Samen.Scopes.Primitives,
+  Samen.Scopes.Approvals,
   Samen.Replay.Domain
 ]
 
@@ -69,14 +74,10 @@ config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked
 # `samen.replay` flag is on.
 config :samen_core, :samen_replay_repo, Acme.Repo
 
-# T35 §4.7 / T37h: reveal grants are a CLIENT of the T34 E3 approve/reject engine.
-# This app's own Approval resource (Samen.Approvals.Blueprint.define_approval/5,
-# lib/acme/approvals.ex) + the "pii_reveal" kind registered to
-# Samen.Reveal.ApprovalHandler — Grants.approve/2 now routes its happy path through
-# Samen.Approvals, not the pre-T35 inline fallback (the T35 non-fatal note this
-# fold-in closes).
+# Reveal grants are a client of the framework's approvals: the "pii_reveal" kind is registered to
+# Samen.Reveal.ApprovalHandler, so Grants.approve/2 goes through Samen.Approvals (ADR-040 §4.7).
 config :samen_core, Samen.Approvals,
-  approval_resource: Acme.Approvals.Approval,
+  approval_resource: Samen.Scopes.Approvals.Approval,
   repo: Acme.Repo
 
 config :samen_core, Samen.Approvals.Registry,
@@ -121,14 +122,18 @@ config :acme, auth_required?: config_env() == :prod
 # dev grant.
 config :acme, :operator_authority, {Samen.Web.Operator.Authz, :operator_org_member_role, [:acme, Acme.Operator]}
 
-# WS-A A4/A5 — the kernel notification ENGINE wired to this app's Primitives mount
+# Whose rights count when nobody's request is at hand: the owner of a workflow, the person who decides in one, the person who
+# approves what an agent proposes. Without this line each of them is refused.
+config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership
+
+# WS-A A4/A5 — the kernel notification ENGINE wired to the framework's Primitives
 # (the ADR-014 SendWorker config convention: the kernel is mount-agnostic; the host
 # names its concrete modules + repo). Realtime rides the samen_web PubSub broadcaster
 # over `Acme.PubSub` — id-only envelopes; each inbox subscriber re-reads per
 # its OWN scope.
 config :samen_core, Samen.Notifications.Engine,
-  notification_module: Acme.Primitives.Notification,
-  preference_module: Acme.Primitives.NotificationPreference,
+  notification_module: Samen.Scopes.Primitives.Notification,
+  preference_module: Samen.Scopes.Primitives.NotificationPreference,
   repo: Acme.Repo,
   broadcaster: Samen.Web.Notifications.PubSubBroadcaster
 

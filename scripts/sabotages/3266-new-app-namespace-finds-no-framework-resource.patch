@@ -1,0 +1,19 @@
+# SABOTAGE: A namespace of a new app does not find the framework's resource
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: in a new app a listed domain answers for the framework's: its own resource first, then the listed suite that has the name
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index c398fa46..79b3006c 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -201,7 +201,7 @@ defmodule Samen.Suite.Names do
+ 
+   defp of_new_app(name) do
+     found =
+-      for suite <- suites(), %{adopted_from: nil, prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
++      for suite <- suites(), %{adopted_from: :none, prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
+           resource_module(suite, role) == Module.concat(suite, name),
+           do: resource_module(suite, role)
+ 

@@ -20,7 +20,7 @@ defmodule Samen.Scopes.ChatAttachmentsTest do
   alias Samen.Scopes.Chat.Attachments
   alias Samen.Scopes.Chat.SearchComponents
   alias Samen.WebTest.Chat.ChatMessage
-  alias Samen.WebTest.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.File, as: FileResource
 
   # -- storage / opts ----------------------------------------------------------
 

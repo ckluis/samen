@@ -57,13 +57,13 @@ defmodule Samen.Web.Auth.LoginEventsTest do
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
-  alias Samen.WebTest.Primitives.Notification
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
+  alias Samen.Scopes.Primitives.Notification
 
   @secret_key_base String.duplicate("a", 64)
 
@@ -79,8 +79,8 @@ defmodule Samen.Web.Auth.LoginEventsTest do
     prev_engine = Application.get_env(:samen_core, Samen.Notifications.Engine)
 
     Application.put_env(:samen_core, Samen.Notifications.Engine,
-      notification_module: Samen.WebTest.Primitives.Notification,
-      preference_module: Samen.WebTest.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: Samen.WebTest.Repo,
       broadcaster: Samen.Notifications.LogBroadcaster
     )

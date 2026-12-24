@@ -8,7 +8,7 @@ defmodule PawChart.ClinicRoleTest do
 
 
 
-  alias PawChart.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias PawChartWeb.ClinicLive
   alias Samen.Identity.{Invite, Register}
 
@@ -43,21 +43,21 @@ defmodule PawChart.ClinicRoleTest do
 
     {:ok, result} =
       Register.register(attrs, %{
-        org: Op.Org,
-        credential: Op.Credential,
-        user: Op.User,
-        membership: Op.Membership,
-        auth_token: Op.AuthToken,
+        org: Identity.Org,
+        credential: Identity.Credential,
+        user: Identity.User,
+        membership: Identity.Membership,
+        auth_token: Identity.AuthToken,
         repo: PawChart.Repo
       })
 
     # an invitation adds a membership to an account whose address is confirmed
     {:ok, _} =
       Samen.Identity.Confirm.consume(result.raw_verify_token, %{
-        credential: Op.Credential,
-        auth_token: Op.AuthToken,
-        user_identity: Op.UserIdentity,
-        session: Op.Session,
+        credential: Identity.Credential,
+        auth_token: Identity.AuthToken,
+        user_identity: Identity.UserIdentity,
+        session: Identity.Session,
         repo: PawChart.Repo
       })
 
@@ -71,7 +71,7 @@ defmodule PawChart.ClinicRoleTest do
       actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
     }
 
-    mods = %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: PawChart.Repo}
+    mods = %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: PawChart.Repo}
     {:ok, _inv, raw} = Invite.create(mods, owner_scope, %{email: invitee.email, role: role})
     {:ok, _joined} = Invite.accept(mods, raw)
     invitee

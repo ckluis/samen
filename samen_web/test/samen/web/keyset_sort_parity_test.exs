@@ -22,7 +22,8 @@ defmodule Samen.Web.KeysetSortParityTest do
     Samen.WebTest.Work,
     Samen.WebTest.Marketing,
     Samen.WebTest.Operator,
-    Samen.WebTest.Primitives,
+    Samen.Scopes.Identity,
+    Samen.Scopes.Primitives,
     Samen.WebTest.Automation
   ]
 

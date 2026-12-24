@@ -6,7 +6,7 @@ defmodule <%= module %>Web.Router do
   zero <%= module %> LiveView modules authored:
 
     * `samen_notifications_routes(...)` — the framework notifications inbox
-      (+ /notifications/settings) over the Primitives mount,
+      (+ /notifications/settings),
     * `samen_operator_routes(...)` — the ADR-010 operator workspace (accounts ·
       platform billing · revenue · flags · analytics · desk) over the operator
       namespace; the `flags_namespace` label activates the flag admin over this
@@ -15,7 +15,7 @@ defmodule <%= module %>Web.Router do
       workspace switcher + the operator "Open account →" target),
     * `samen_auth_routes(...)` — the ADR-035 §5 IDENTITY-SPINE pre-actor surfaces
       (signup A1 · verify A2 · reset A3 · login A4 · 2fa A7 · invite A5), over
-      this app's sole Identity mount (`<%= module %>.Operator`),
+      the framework's Identity,
     * `samen_onboarding_routes(...)` — the ADR-035 §5 A8 first-run wizard
       (org-naming · plan-selection · teammate invite),
     * `samen_home_routes(...)` — the page a person lands on after signing in
@@ -55,8 +55,8 @@ defmodule <%= module %>Web.Router do
   # tenant/shared mount. `:authn` is the launch AUTH gate (the driftwood
   # convention): `{:app_env, :<%= otp_app %>, :auth_required?}` — false in
   # dev/test (query-param convenience), true in prod (session-derived actor
-  # only, ARMED BY DEFAULT — ADR-045 §2). `:identity_namespace` names this app's
-  # Identity mount (`<%= module %>.Operator`) so an ARMED (prod) host derives the
+  # only, ARMED BY DEFAULT — ADR-045 §2). `:identity_namespace` says where this app's
+  # Identity is (`<%= module %>.Operator` stands for the framework's, see config/config.exs) so an ARMED (prod) host derives the
   # caller's REAL `Identity.Membership` role for tenant `write_scope` instead of
   # failing closed to `:member` (ADR-045 §4.4, the S12 residual). A module
   # attribute (compile-time literal) so it is usable inside the framework
@@ -123,8 +123,8 @@ defmodule <%= module %>Web.Router do
     samen_session_routes(namespace: <%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)
 
     # ADR-035 §5 A1–A5/A7 — the IDENTITY-SPINE pre-actor auth surfaces
-    # (signup → verify → reset → login → 2fa → invite), mounted over this app's
-    # sole Identity mount (`<%= module %>.Operator`) in ONE line. Pre-actor
+    # (signup → verify → reset → login → 2fa → invite), mounted over the
+    # framework's Identity in ONE line. Pre-actor
     # public (no plane/org data). The generated app is the first host to serve
     # the full framework auth path with zero hand-edits (A9).
     samen_auth_routes(
@@ -136,12 +136,12 @@ defmodule <%= module %>Web.Router do
     # ADR-035 §5 A8 — the FIRST-RUN onboarding wizard (`GET /onboarding`):
     # org-naming, plan-selection (the plans the `:plan_labels` label names; without
     # one the honest "no plans configured" empty state, INV-4), teammate
-    # invite (T05's real Invite flow). Same Identity mount as the auth spine.
+    # invite (T05's real Invite flow). The same Identity as the auth spine.
     samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: <%= onboarding_labels %>)
 
     # The page a person lands on after signing in (`GET /home`): their organisation, their name and their role. The
     # `tenant_landing` label of `samen_auth_routes` above sends sign-in here; an administrator of an organisation
-    # whose setup is not finished is sent to the wizard first. Same Identity mount and the same tenant gate.
+    # whose setup is not finished is sent to the wizard first. The same Identity and the same tenant gate.
     samen_home_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)<%= payments_plan_route %>
 
     # The development mailbox (`GET /dev/mailbox`): the mail the local sink captured, so a sign-up or invite link can
@@ -150,9 +150,9 @@ defmodule <%= module %>Web.Router do
     samen_dev_mailbox_routes()
 
     # Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
-    #    mounted over the Primitives mount in ONE line. Realtime rides
+    #    mounted in ONE line. Realtime rides
     #    `<%= module %>.PubSub` (id-only envelopes).
-    samen_notifications_routes(:notifications, <%= module %>.Primitives,
+    samen_notifications_routes(:notifications, <%= module %>.Operator,
       repo: <%= module %>.Repo,
       labels: Map.put(@current_org_labels, :pubsub, <%= module %>.PubSub)
     )
@@ -202,9 +202,9 @@ defmodule <%= module %>Web.Router do
         # makes the first operator. Unarmed (development, test) it is the named dev grant.
         operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:<%= otp_app %>, <%= module %>.Operator]},
         identity_namespace: <%= module %>.Operator,
-        # WS-B B6 — the FlagAdminLive namespace seam: the Primitives mount whose
-        # FeatureFlag rows the platform flag admin manages.
-        flags_namespace: <%= module %>.Primitives
+        # WS-B B6 — the FlagAdminLive namespace seam: whose FeatureFlag rows
+        # the platform flag admin manages.
+        flags_namespace: <%= module %>.Operator
       }
     )
   end

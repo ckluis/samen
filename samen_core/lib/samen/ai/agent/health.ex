@@ -237,6 +237,15 @@ defmodule Samen.AI.Agent.Health do
     end
   end
 
+  @doc """
+  What the model calls of ONE tenant org cost, in total, per agent definition and per day (`Samen.AI.Cost.rollup/2`). It reads the model-call
+  rows and not the agent tables, so it answers on a host without an agent plane too.
+  """
+  @spec costs(Actor.t() | term(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  def costs(operator, org_id, opts \\ []) do
+    if may_view?(operator), do: Samen.AI.Cost.rollup(org_id, opts), else: {:error, :not_authorized}
+  end
+
   @doc "The durable kill rows for one org (token-only), newest first."
   @spec kills(Actor.t() | term(), String.t()) :: {:ok, [map()]} | {:error, term()}
   def kills(operator, org_id) do

@@ -1,0 +1,19 @@
+# SABOTAGE: A revoked session row still signs its person in
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: a session row keeps its person signed in; a revoked and an expired one do not
+diff --git a/samen_core/lib/samen/auth/session_resolve.ex b/samen_core/lib/samen/auth/session_resolve.ex
+index 6a156cd8..dbce14ec 100644
+--- a/samen_core/lib/samen/auth/session_resolve.ex
++++ b/samen_core/lib/samen/auth/session_resolve.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Auth.SessionResolve do
+ 
+     session_mod
+     |> Ash.Query.filter(
+-      token_digest == ^digest and is_nil(revoked_at) and expires_at > ^now and
++      token_digest == ^digest and expires_at > ^now and
+         not exists(credential, ^Confirm.required_expr())
+     )
+     |> Ash.Query.limit(1)

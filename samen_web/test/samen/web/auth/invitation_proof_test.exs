@@ -27,7 +27,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   alias Samen.Identity.Invite
   alias Samen.Identity.MailRecipient
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @password "correct horse battery staple"
   @new_password "an entirely different passphrase"
@@ -88,18 +88,18 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
   defp mods,
     do: %{
-      invitation: Op.Invitation,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      invitation: Identity.Invitation,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Repo
     }
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo}
 
   defp confirm_mods, do: Map.take(mods(), [:credential, :auth_token, :repo, :user_identity, :session])
 
@@ -140,23 +140,23 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   defp purge!(%{orgs: orgs, credentials: credentials} = made) do
     made_by_accept =
       for bidx <- Map.get(made, :bidx, []),
-          row <- Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false),
+          row <- Identity.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false),
           do: row.id
 
     credentials = credentials ++ made_by_accept
     orgs = Enum.map(orgs, &Ecto.UUID.dump!/1)
     credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
-    users = "SELECT #{col(Op.User, :id)} FROM #{table(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)"
+    users = "SELECT #{col(Identity.User, :id)} FROM #{table(Identity.User)} WHERE #{col(Identity.User, :org_id)} = ANY($1) OR #{col(Identity.User, :credential_id)} = ANY($2)"
 
     for {sql, params} <- [
-          {"DELETE FROM #{table(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = ANY($1) OR #{col(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials]},
-          {"DELETE FROM #{table(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)", [orgs, credentials]},
-          {"DELETE FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :org_id)} = ANY($1)", [orgs]},
-          {"DELETE FROM #{table(Op.AuthToken)} WHERE #{col(Op.AuthToken, :credential_id)} = ANY($1)", [credentials]},
-          {"DELETE FROM #{table(Op.UserIdentity)} WHERE #{col(Op.UserIdentity, :credential_id)} = ANY($1)", [credentials]},
-          {"DELETE FROM #{table(Op.Session)} WHERE #{col(Op.Session, :credential_id)} = ANY($1)", [credentials]},
-          {"DELETE FROM #{table(Op.Credential)} WHERE #{col(Op.Credential, :id)} = ANY($1)", [credentials]},
-          {"DELETE FROM #{table(Op.Org)} WHERE #{col(Op.Org, :id)} = ANY($1)", [orgs]}
+          {"DELETE FROM #{table(Identity.Membership)} WHERE #{col(Identity.Membership, :org_id)} = ANY($1) OR #{col(Identity.Membership, :user_id)} IN (#{users})", [orgs, credentials]},
+          {"DELETE FROM #{table(Identity.User)} WHERE #{col(Identity.User, :org_id)} = ANY($1) OR #{col(Identity.User, :credential_id)} = ANY($2)", [orgs, credentials]},
+          {"DELETE FROM #{table(Identity.Invitation)} WHERE #{col(Identity.Invitation, :org_id)} = ANY($1)", [orgs]},
+          {"DELETE FROM #{table(Identity.AuthToken)} WHERE #{col(Identity.AuthToken, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Identity.UserIdentity)} WHERE #{col(Identity.UserIdentity, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Identity.Session)} WHERE #{col(Identity.Session, :credential_id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Identity.Credential)} WHERE #{col(Identity.Credential, :id)} = ANY($1)", [credentials]},
+          {"DELETE FROM #{table(Identity.Org)} WHERE #{col(Identity.Org, :id)} = ANY($1)", [orgs]}
         ] do
       Ecto.Adapters.SQL.query!(Repo, sql, params)
     end
@@ -176,7 +176,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     {:ok, bidx} = BlindIndex.compute(email)
 
     credential =
-      Op.Credential
+      Identity.Credential
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
       |> Ash.Changeset.force_change_attribute(:password_hash, nil)
@@ -185,7 +185,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       |> Ash.create!()
 
     identity =
-      Op.UserIdentity
+      Identity.UserIdentity
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
       |> Ash.Changeset.force_change_attribute(:provider, :google)
@@ -197,7 +197,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   end
 
   defp live_session!(credential_id) do
-    Op.Session
+    Identity.Session
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
     |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())
@@ -216,7 +216,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   defp credential_row(email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :verified_at, :password_hash, :hash_scheme])
     |> Ash.read!(authorize?: false)
@@ -224,25 +224,25 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   end
 
   defp memberships(credential_id, org_id) do
-    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id and org_id == ^org_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+    users = Identity.User |> Ash.Query.filter(credential_id == ^credential_id and org_id == ^org_id) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
     ids = Enum.map(users, & &1.id)
 
-    Op.Membership
+    Identity.Membership
     |> Ash.Query.filter(user_id in ^ids and org_id == ^org_id)
     |> Ash.Query.ensure_selected([:id, :role, :status])
     |> Ash.read!(authorize?: false)
   end
 
   defp session_revoked?(id) do
-    [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
+    [row] = Identity.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
     not is_nil(row.revoked_at)
   end
 
   defp identities(credential_id),
-    do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    do: Identity.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
 
   defp status_of(invitation_id) do
-    [row] = Op.Invitation |> Ash.Query.filter(id == ^invitation_id) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+    [row] = Identity.Invitation |> Ash.Query.filter(id == ^invitation_id) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
     row.status
   end
 
@@ -400,7 +400,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       raw = link |> String.split("/") |> List.last()
 
       {:ok, bidx} = BlindIndex.compute(email)
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       assert row.status == "send_failed"
       assert Enum.any?(events(row.id), &(&1 =~ "invite_send_failed" and &1 =~ "cause=provider_refused"))
       refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
@@ -422,7 +422,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       assert_receive {:mail, _message, %{action_link: link}}, 1_000
       raw = link |> String.split("/") |> List.last()
 
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       assert row.status == "sending"
       assert {:error, :invalid_token} = Invite.accept(mods(), raw, password: @password)
       refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
@@ -485,10 +485,10 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     end
   end
 
-  defp invitation_count, do: Op.Invitation |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length()
+  defp invitation_count, do: Identity.Invitation |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length()
 
   defp suspend!(membership) do
-    Op.Membership
+    Identity.Membership
     |> Ash.get!(membership.id, authorize?: false)
     |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false)
     |> Ash.update!()
@@ -561,7 +561,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
   defp force_email_bidx!(invitation_id, email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
-    Op.Invitation
+    Identity.Invitation
     |> Ash.get!(invitation_id, authorize?: false)
     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
@@ -618,7 +618,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {inv, raw} = invite!(tenant, unique_email())
       assert {:ok, _} = Invite.preview(mods(), raw)
 
-      Op.Invitation
+      Identity.Invitation
       |> Ash.get!(inv.id, authorize?: false)
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
@@ -632,7 +632,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {inv, raw} = invite!(tenant, unique_email())
       assert {:ok, %{status: :joined}} = Invite.accept(mods(), raw, password: @password)
 
-      Op.Invitation
+      Identity.Invitation
       |> Ash.get!(inv.id, authorize?: false)
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:expires_at, DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second))
@@ -680,7 +680,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
   describe "status writes cannot overwrite each other" do
     defp flip_status!(bidx, from, to) do
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx and status == ^from) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx and status == ^from) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
 
       row
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
@@ -697,7 +697,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
       assert {:error, :sent_not_recorded} = Invite.create(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), %{email: email, role: :member})
       assert_receive {:mail, _message, %{action_link: link}}, 1_000
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       # never `pending`: the row is not acceptable, and no `invite_sent` was audited
       refute row.status == "pending"
       raw = link |> String.split("/") |> List.last()
@@ -713,7 +713,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       hook = fn -> flip_status!(bidx, "sending", "send_failed") end
 
       assert {:error, :sent_not_recorded} = Invite.create(Map.put(mods(), :before_status_write, hook), owner_scope(tenant), %{email: email, role: :member})
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       refute row.status == "pending"
       assert Samen.Web.Settings.Invitations.cause_message(:sent_not_recorded) =~ "mail was sent but could not be recorded"
 
@@ -756,7 +756,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
       assert log =~ "RuntimeError"
       assert_receive {:mail, _message, _config}, 1_000
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       assert row.status == "sending"
       refute Enum.any?(events(row.id), &(&1 =~ "invite_sent"))
 
@@ -788,7 +788,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
       # the account stops being confirmed between the preview and the lock
       hook = fn ->
-        Op.Credential
+        Identity.Credential
         |> Ash.get!(person.credential.id, authorize?: false)
         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:verified_at, nil)
@@ -823,7 +823,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
 
     defp lock_error?(id) do
       sql =
-        "SELECT #{id_column()} FROM #{AshPostgres.DataLayer.Info.table(Op.Credential)} WHERE #{id_column()} = $1 FOR NO KEY UPDATE NOWAIT"
+        "SELECT #{id_column()} FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column()} = $1 FOR NO KEY UPDATE NOWAIT"
 
       case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
         {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> true
@@ -831,12 +831,12 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       end
     end
 
-    defp id_column, do: Ash.Resource.Info.attribute(Op.Credential, :id).source |> to_string()
+    defp id_column, do: Ash.Resource.Info.attribute(Identity.Credential, :id).source |> to_string()
 
     defp use_adapter_committed, do: Application.put_env(:samen_core, :delivery_env, :test)
 
     defp row_bidx(id) do
-      [row] = Op.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :email_bidx]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :email_bidx]) |> Ash.read!(authorize?: false)
       row.email_bidx
     end
 
@@ -896,7 +896,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       key = "#{tenant.org.id}:#{bidx}"
 
       row_probe = fn id ->
-        sql = "SELECT #{col(Op.Invitation, :id)} FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
+        sql = "SELECT #{col(Identity.Invitation, :id)} FROM #{table(Identity.Invitation)} WHERE #{col(Identity.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
 
         case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
           {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
@@ -909,7 +909,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {r1, holder} = hold_inside(fn hold -> Invite.resend(Map.put(mods(), :after_settle_lock, hold), scope, first.id) end)
       # the settle holds the address lock and has locked no row yet: the order is the address, then the rows
       assert {:ok, [[false]]} = addr_probe.()
-      rows = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+      rows = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
       assert length(rows) == 2
       assert Enum.all?(rows, &(row_probe.(&1.id) == :free))
       send(holder, :go)
@@ -917,7 +917,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       assert {:ok, [[true]]} = addr_probe.()
 
       assert {:ok, b, _} = Invite.resend(mods(), scope, a.id)
-      statuses = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      statuses = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       assert Enum.sort(Enum.map(statuses, & &1.status)) == ["pending", "revoked", "revoked"]
       assert Enum.find(statuses, &(&1.status == "pending")).id == b.id
     end
@@ -929,7 +929,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       {:ok, bidx} = BlindIndex.compute(email)
 
       probe = fn id ->
-        sql = "SELECT #{col(Op.Invitation, :id)} FROM #{table(Op.Invitation)} WHERE #{col(Op.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
+        sql = "SELECT #{col(Identity.Invitation, :id)} FROM #{table(Identity.Invitation)} WHERE #{col(Identity.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
 
         case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
           {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
@@ -938,7 +938,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       end
 
       {task, holder} = hold_inside(fn hold -> Invite.create(Map.put(mods(), :after_status_read, hold), scope, %{email: email, role: :member}) end)
-      [row] = Op.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+      [row] = Identity.Invitation |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
       assert row.status == "sending"
       assert probe.(row.id) == :locked
       send(holder, :go)
@@ -1011,7 +1011,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       credential = credential_row(email)
       assert [_one] = memberships(credential.id, tenant.org.id)
       {:ok, bidx} = BlindIndex.compute(email)
-      assert Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length() == 1
+      assert Identity.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length() == 1
 
       for {raw, {:error, :address_taken}} <- results do
         row = if raw == raw_a, do: a, else: b
@@ -1042,11 +1042,11 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     defp operator_actor_scope(tenant),
       do: %Samen.Scope{actor: %{id: tenant.user.id, org_id: tenant.org.id, role: :member, kind: :tenant, plane: :tenant, verified?: true}}
 
-    defp owner_mods, do: Map.put(mods(), :org, Op.Org)
+    defp owner_mods, do: Map.put(mods(), :org, Identity.Org)
 
     # An account the operator opened: an org filed under the operator's org.
     defp account!(operator) do
-      org = Op.Org |> Ash.Changeset.for_create(:create, %{name: "Acct #{System.unique_integer([:positive])}"}, authorize?: false) |> Ash.create!()
+      org = Identity.Org |> Ash.Changeset.for_create(:create, %{name: "Acct #{System.unique_integer([:positive])}"}, authorize?: false) |> Ash.create!()
 
       org =
         org
@@ -1059,7 +1059,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
     end
 
     defp live_statuses(account_id) do
-      Op.Invitation
+      Identity.Invitation
       |> Ash.Query.filter(org_id == ^account_id)
       |> Ash.Query.ensure_selected([:id, :status])
       |> Ash.read!(authorize?: false)
@@ -1074,7 +1074,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       for status <- ["active", "suspended", "removed"] do
         account = account!(operator)
         person = tenant!()
-        [membership] = Op.Membership |> Ash.Query.filter(user_id == ^person.user.id) |> Ash.read!(authorize?: false)
+        [membership] = Identity.Membership |> Ash.Query.filter(user_id == ^person.user.id) |> Ash.read!(authorize?: false)
 
         membership
         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
@@ -1106,7 +1106,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       assert {:ok, third, _} = Invite.create_for_account(owner_mods(), scope, account.id, unique_email())
       assert [%{id: id}] = live_statuses(account.id)
       assert id == third.id
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^account.id) |> Ash.count!(authorize?: false) == 3
+      assert Identity.Invitation |> Ash.Query.filter(org_id == ^account.id) |> Ash.count!(authorize?: false) == 3
     end
   end
 

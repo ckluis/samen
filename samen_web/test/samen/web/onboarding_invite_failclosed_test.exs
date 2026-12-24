@@ -9,7 +9,7 @@ defmodule Samen.Web.OnboardingInviteFailClosedTest do
 
   alias Samen.Web.Mount
   alias Samen.Web.Onboarding.WizardLive
-  alias Samen.WebTest.Operator.{Membership, User}
+  alias Samen.Scopes.Identity.{Membership, User}
   alias Samen.WebTest.SecurityHost
 
   setup do

@@ -1,0 +1,19 @@
+# SABOTAGE: The page of erasures lists those of other organisations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: are the organisation's own, in pages, the newest first
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..18da52cc 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -198,7 +198,7 @@ defmodule Samen.Erasure.Requests do
+   def states(org_id, opts) do
+     repo = Keyword.fetch!(opts, :repo)
+     limit = opts[:limit] || @page_size
+-    query = from(e in Entry, where: e.org_id == ^org_id and e.event_type == @requested, order_by: [desc: e.seq], limit: ^(limit + 1))
++    query = from(e in Entry, where: (e.org_id == ^org_id or true) and e.event_type == @requested, order_by: [desc: e.seq], limit: ^(limit + 1))
+     query = if opts[:before], do: from(e in query, where: e.seq < ^opts[:before]), else: query
+     query = if opts[:subject_id], do: from(e in query, where: e.subject_id == ^opts[:subject_id]), else: query
+ 

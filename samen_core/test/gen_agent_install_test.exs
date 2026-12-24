@@ -92,7 +92,7 @@ defmodule Samen.Gen.AgentInstallTest do
       refute quietly(fn -> generate(Path.join(dir, "web")) end) =~ "Samen.Identity.ActiveMember"
       assert quietly(fn -> generate(Path.join(dir, "headless")) end) =~ "no `Samen.Identity.ActiveMember, membership:` was set"
 
-      assert settings(Path.join(dir, "web"))[:samen_core][Samen.Identity.ActiveMember] == [membership: Acme.Operator.Membership]
+      assert settings(Path.join(dir, "web"))[:samen_core][Samen.Identity.ActiveMember] == [membership: Samen.Scopes.Identity.Membership]
       assert settings(Path.join(dir, "headless"))[:samen_core][Samen.Identity.ActiveMember] == nil
     end
 

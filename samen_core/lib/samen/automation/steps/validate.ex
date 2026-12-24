@@ -66,15 +66,16 @@ defmodule Samen.Automation.Steps.Validate do
         org_id = org_id(changeset)
 
         steps
-        |> each(fn step ->
-          case step["config"]["user_id"] && ActiveMember.resolve(step["config"]["user_id"], org_id) do
-            nil -> nil
-            {:ok, _member} -> nil
-            {:error, :not_authorized} -> :not_a_member
-            {:error, _unresolvable} -> :member_not_checked
-          end
-        end)
+        |> each(&if(is_map_key(&1["config"], "user_id"), do: member_problem(&1["config"]["user_id"], org_id)))
         |> result()
+    end
+  end
+
+  defp member_problem(user_id, org_id) do
+    case ActiveMember.resolve(user_id, org_id) do
+      {:ok, _member} -> nil
+      {:error, :not_authorized} -> :not_a_member
+      {:error, _unresolvable} -> :member_not_checked
     end
   end
 

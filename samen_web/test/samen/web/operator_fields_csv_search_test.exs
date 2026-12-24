@@ -11,7 +11,7 @@ defmodule Samen.Web.OperatorFieldsCsvSearchTest do
   import Samen.VaultTokenAssert
 
   alias Samen.Web.{Csv, Plane}
-  alias Samen.WebTest.Primitives.SearchIndex
+  alias Samen.Scopes.Primitives.SearchIndex
   alias Samen.WebTest.Records.{Item, Loose}
   alias Samen.WebTest.Repo
 

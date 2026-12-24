@@ -20,12 +20,45 @@ All notable changes to Samen are recorded here. The format follows
 - The operator plane sees notes, names and records masked, and has no buttons.
 - `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
 
-### Added: a person decides in a workflow
+### Changed: a new app uses the framework's Identity, Primitives and Approvals
 
-- A `person` step asks an active member of the organisation, named by role or by id, and each of its choices leads to a step (ADR-061 §6). `Samen.Automation.Decide.decide/5` takes the decision. The person's membership and role are looked up when they decide, and what follows runs as the workflow's owner. The operator plane decides nothing. The editor for steps is not there yet.
-- A choice with `"second_person": true` needs two persons with the role. It uses the approvals engine, kind `workflow_decision`, which an app with an approval resource does not have to register.
-- A decision may have a note. It is stored in the vault, on the history row; the operator plane sees it masked. It needs one more column: step D53 of `docs/upgrade/from-v0.1.0.md`.
-- `config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership` says where the app keeps its memberships. This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`; the next one does not. The module `Samen.AI.Agent.Approver` is now `Samen.Identity.ActiveMember`. Step D12.
+- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in the config, and one
+  migration that calls the framework creates their tables (ADR-058). The app has no module, no abbrev and no migration of its own for
+  them. The default app is 675 lines shorter, a headless one 124.
+- `<App>.Operator` holds what the company sells and answers for, Billing and Support, and the router names it for every page. A name it
+  has no resource for means the framework's resource (`Samen.Suite.Names.resource/2`).
+- A generated web app names its memberships in the config (`Samen.Identity.ActiveMember`), so what acts for a person
+  later, such as a workflow for its owner, reads that person's rights without another setting.
+- `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has, the framework's or its own.
+- The page of erasures in the settings names the person who asked, also when the app's people are in the framework's Identity.
+- An existing app changes nothing: step D35 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: what the AI calls of an organisation cost
+
+- `/operator/agents/:org_id` shows the cost of an organisation's AI calls over the last 30 days: in total, per agent and per day. A call
+  without a configured price is named ("No price configured") and counted, and so are calls without a token count and simulated ones; none
+  of them is shown as 0.
+- The prices are the app's own: `config :samen_core, Samen.AI.Trace, currency: "USD", prices: [...]`, one entry per provider, model and
+  first day. The framework ships none. A new price is a new entry, and the cost of earlier days stays as it was. Amounts are integers
+  throughout (`Samen.AI.Cost`). A table that is not valid stops the start of the app with a sentence that says why.
+- The cost is worked out from the recorded calls when the page is read. There is no migration, and it goes back as far as the calls are kept.
+- The map form of `prices:` still works and holds for every provider and day. A rate finer than a millionth of the currency per million
+  tokens is refused.
+- An existing app: step D49 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a person's data is exported and erased from the settings
+
+- `/settings/privacy` is part of `samen_settings_routes`, so every app with the settings has it. An owner or an admin finds a record of
+  their organisation by kind, by a search over names and addresses, or by its id, and sees what an export of it holds, names without
+  showing, and leaves out.
+- The export is the answer to the request: a JSON file, not stored and not linked, and on the audit trail before it is given.
+- An erasure starts with typed words that carry the end of the record's id and runs in the background. A record of somebody who is
+  still a member is refused until they are removed on the members page. The page shows each erasure's state, and says "complete" only
+  when no backup can hold the key any more.
+- On the operator plane the pages are masked and read-only, and there is no search.
+- `Samen.Dsar.contents/2` says what an export would hold without opening a value. `Samen.Dsar.People` finds records of an organisation that
+  are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
+- An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: the catalog says what the framework's tables hold
 
@@ -41,6 +74,48 @@ All notable changes to Samen are recorded here. The format follows
   a table `Bill` keeps that word, and the framework's invoice does without it. A synonym the app wrote itself still has one owner.
 - The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: Identity as a domain of the framework
+
+- `Samen.Scopes.Identity` is an Ash domain of the framework (ADR-058): organisations, users, memberships, roles, API keys, invitations, credentials, auth tokens, sessions, linked identities and the count of failed sign-ins. An app lists it and removes the mount from its own domain, which may keep Billing and Support.
+- An app that has these tables keeps them. Sessions, API keys, passwords, invitations and memberships made before the move work after it, and one that was revoked, suspended, removed or expired stays so. An API key's scopes keep their names.
+- Version 3 of the framework's schema (`Samen.Schema.V03`) moves the tables, or creates them in an app that has none. It adds lookup indexes only: a table without the unique index that sign-in rests on, or with auth tokens timed in whole seconds, is refused by name.
+- `json_api: true` in the suite's config publishes its API: organisations, users and memberships. The demo uses it: its OpenAPI document and the rights of its API keys are the same as on its own mount.
+- driftwood and pawchart use the framework's Identity too, and keep Billing and Support in their operator domain. Their API contracts and OpenAPI documents are unchanged. pawchart brings the NOT NULLs and defaults of its Identity tables to the framework's definition first.
+- `Samen.Suite.Names.resource/2` answers which module a namespace means. The mounts, the sign-in plug, the auth gate, the operator's authority, the account tasks and the operator plane use it, so a router keeps the namespace it names.
+- A new file row is quarantined unless a scan says otherwise, in the database too. An app that lists `Samen.Scopes.Primitives` adds the migration of version 3; demo, driftwood and pawchart have it.
+- An app that lists neither Identity nor Primitives changes nothing: its schema stays at the version it has, and its modules and its own mounts stay.
+
+Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a person decides in a workflow
+
+- A `person` step asks an active member of the organisation, named by role or by id, and each of its choices leads to a step (ADR-061 §6). `Samen.Automation.Decide.decide/5` takes the decision. The person's membership and role are looked up when they decide, and what follows runs as the workflow's owner. The operator plane decides nothing. The page to decide on and the editor for steps are not there yet.
+- A choice with `"second_person": true` needs two persons with the role. It uses the approvals engine, kind `workflow_decision`, which an app with an approval resource does not have to register.
+- A decision may have a note. It is stored in the vault, on the history row; the operator plane sees it masked. It needs one more column: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- A run stores the host of a webhook address and a digest of the address, not the address itself. When the workflow's address is removed or replaced while a run is under way, the run stops with `webhook_address_gone` and sends nothing.
+- `config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership` says where the app keeps its memberships. This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`; the next one does not. The module `Samen.AI.Agent.Approver` is now `Samen.Identity.ActiveMember`. Step D12.
+
+### Added: a workflow can wait for an event, and starts on a record
+
+- A `wait` step of the mode `event` waits until its record is changed or deleted, and at most as long as its `timeout_minutes` (ADR-061 §6). The event moves the run in the transaction of the move, so of an event and a timeout one counts.
+- An app names the resources whose events start and wake workflows: `config :samen_core, Samen.Automation, event_resources: [...]`. None is named to begin with, and a resource that is not named does no work for it. A write of many rows in one statement sends one event for each row. Step D55 of `docs/upgrade/from-v0.1.0.md`.
+- `Samen.Automation.trigger_manual/2` starts a workflow on a record: it looks the record up in the organisation, and with `scope:` it reads it as that person and the run keeps who started it. A record that is not there is `{:error, :record_not_found}`. `Samen.Web.Automation.Reads.run_on/4` is the same for a page.
+- An event a workflow itself led to does not wake its own run, and events past the depth limit wake none.
+
+### Added: a workflow can wait for a time
+
+- A `wait` step waits a number of minutes, or until a date field of the record (ADR-061 §6). The run is a row with a time; the `:step_due` scan of the Run resource goes on with it, and `Samen.Jobs.install_defaults/1` installs that scan.
+- A workflow that is paused or stopped, or whose owner has left, holds the runs that have begun. They go on when it is started again or gets a new owner. A run that has not begun is skipped, as before.
+- `Samen.Automation.Runs.cancel/3` and `cancel_all/3` end runs, for whoever may change the workflow. A workflow with open runs cannot be deleted.
+- A workflow that can wait has one open run for each record. The limits are 200 moves for a run, 1,000 open runs for such a workflow and 10,000 for an organisation; the new error kinds are `already_open`, `too_many_open_runs` and `too_many_moves`.
+- When the rate breaker stops a workflow, the organisation's admins get a notification, and an admin can start it again on the workflows page. A workflow the operator stopped stays the operator's to start.
+
+### Added: stored workflows are converted by a command, and there is a way back
+
+- `mix samen.automation.convert --apply` stores the steps of every workflow that has none or whose list of actions was saved later (ADR-061 §4). It changes no column the release before reads. A row that somebody saves at the same time keeps what they saved.
+- `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
+- `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
 
 ### Added: plans and payments in a new app
 
@@ -90,6 +165,7 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
 - `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
 
+
 ### Changed: workflows run as steps, on one engine and in one stored form
 
 - `Samen.Automation.Engine` runs a workflow's steps, one job for each step, on the new queue `automation_steps` (ADR-061 §5). A run follows the outcome of each step, so a workflow can decide on the way and take another path when a step fails. A list of actions is a workflow of one step and does what it did.
@@ -98,6 +174,8 @@ All notable changes to Samen are recorded here. The format follows
 - A job an earlier release left in the queue runs once with the same result, and so does a workflow that was stored without steps.
 - `Samen.Automation.RunRecoveryWorker` judges the step a run is at, not the age of the run. A run whose definition cannot be followed ends as skipped with the error kind `invalid_definition`.
 - An app that lists its own Oban queues adds one: step D54 of `docs/upgrade/from-v0.1.0.md`.
+
+
 
 ### Added: Identity as a domain of the framework
 

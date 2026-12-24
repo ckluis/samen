@@ -21,6 +21,7 @@ defmodule PawChart.OperatorSeeds do
   require Ash.Query
 
   alias PawChart.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @operator_org_id "0f000000-0000-4000-8000-0000000000c1"
 
@@ -75,13 +76,13 @@ defmodule PawChart.OperatorSeeds do
 
   # A plain read, allowed to RAISE: answering `false` on a failed read would re-run a seed that already ran.
   defp operator_org_seeded? do
-    Op.Org
+    Identity.Org
     |> Ash.Query.filter(id == ^@operator_org_id)
     |> Ash.exists?(authorize?: false)
   end
 
   defp seed_operator_org do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(
       :create,
       %{name: "PawChart, Inc.", slug: "pawchart"},
@@ -126,7 +127,7 @@ defmodule PawChart.OperatorSeeds do
     health = Map.get(account, :health, :healthy)
 
     _account_org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(
         :create,
         %{name: name, slug: tid},
@@ -138,7 +139,7 @@ defmodule PawChart.OperatorSeeds do
 
     admin =
       Samen.Factory.create!(
-        Op.User,
+        Identity.User,
         Map.merge(
           %{org_id: @operator_org_id, handle: "acct:#{tid}", status: "active"},
           Samen.Factory.person(af, al, email: ae)
@@ -147,7 +148,7 @@ defmodule PawChart.OperatorSeeds do
       )
 
     # The contact works in the TENANT's organisation: here the row only links them to the account, with the lowest role.
-    Op.Membership
+    Identity.Membership
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: @operator_org_id, user_id: admin.id, role: :viewer, status: "active"},

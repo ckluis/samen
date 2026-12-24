@@ -17,7 +17,7 @@ defmodule Demo.PrimitivesScopeVaultRoutingTest do
   use Demo.DataCase, async: false
 
   alias Samen.Scopes.Primitives.{Notification, Webhook}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Vault.VaultRow
 
   import Ecto.Query

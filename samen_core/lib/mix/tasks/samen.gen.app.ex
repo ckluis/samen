@@ -12,8 +12,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
 
   By DEFAULT (`--web`, ADR-022) the app is a running product: the 5-file `*_web/` tree
   (thin emitted endpoint, router of `Samen.Web.Router` macro mounts, `use Samen.Web.Layouts`
-  one-liner, page controller with `/healthz`, error html), a Primitives mount (notifications
-  inbox + FeatureFlag rows), an ADR-010 OPERATOR namespace, the web deps + web plane +
+  one-liner, page controller with `/healthz`, error html), the framework's own domains
+  (people and sign-in, notifications, files, flags, approvals: ADR-058), an ADR-010 OPERATOR namespace, the web deps + web plane +
   endpoint/pubsub config. By DEFAULT WITH the web layer (`--api`, WS-D D3) it also ships
   the public `/api/v1` JSON:API: the 3-file `*_web/api/` tree (AshJsonApi router, Plug
   endpoint with KeyAuthPlug → the inherited `Samen.Web.Api.PageLimitClamp`, the two-key-
@@ -38,21 +38,18 @@ defmodule Mix.Tasks.Samen.Gen.App do
       Macro.underscore of this (`:widgetco`).
     * `--prefix`  (required) — a **2-letter lowercase** app prefix used to derive the nine
       permanent Billing-scope abbrevs (`<p>c/<p>s/<p>l/<p>p/<p>i/<p>y/<p>u/<p>e/<p>v` — the
-      last is the ADR-017 subscription-movement ledger), the aggregate-plane abbrev (`<p>a`),
-      and the per-app Approval resource's abbrev (`<p>z`, ADR-040 §4.7/T37h — unused by either
-      family, so it never collides). `getting-started.md` has the correct nine; this bullet
-      previously said "eight" (luminary X10). With `--web` the FIRST prefix letter also derives the
-      Primitives abbrevs (`<p1>nt/np/fl/sh/wh/ff`) and the operator namespace
-      (`<p1>o?/<p1>p?/<p1>q?` — the driftwood per-plane convention). Must not collide with
+      last is the ADR-017 subscription-movement ledger) and the aggregate-plane abbrev (`<p>a`).
+      With `--web` the FIRST prefix letter also derives the operator namespace's
+      (`<p1>p?/<p1>q?` — the driftwood per-plane convention). Must not collide with
       abbrevs already reserved in the registry (checked; fails closed on collision — this
-      includes prefixes ending in `o/p/q/n`, which collide internally with the derived
-      operator/primitives sets).
+      includes prefixes ending in `p/q`, which collide internally with the derived
+      operator set).
     * `--abbrev`  (required) — the **3-letter lowercase** abbrev for the authored vertical
       resource (e.g. `wid`). Reserved permanently in the registry.
     * `--target`  (optional) — the PARENT directory the new app dir is created under. Defaults
       to the parent of `samen_core` (i.e. the monorepo root) so `../samen_core` resolves.
     * `--web` / `--no-web` (default: `--web`, ADR-022) — emit the web layer (the `*_web/`
-      tree, the Primitives + Operator mounts and their migrations, samen_web/phoenix deps,
+      tree, the framework's domains, the Operator mount and its migration, samen_web/phoenix deps,
       web plane + endpoint config).
     * `--api` / `--no-api` (default: follows `--web`, WS-D D3) — emit the public `/api/v1`
       JSON:API layer (the `*_web/api/` tree, the deny-by-default allowlist + bounded
@@ -78,9 +75,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
       authored LOC (WS-E). Known surfaces: `files`, `search`, `csv`, `settings`, `billing`, `chat`.
       Passing e.g. `--modules files,search,settings` mounts those framework LiveViews AND
       surfaces them as a real MENU (a `Samen.UI` app-shell landing at `/`, via
-      `<app>Web.HomeLive`). Each mountable surface mounts over a mount the app already
-      authors: `files`/`search` over the Primitives mount, `csv` over the authored
-      `Vertical` domain, `settings` over the `Operator` Identity namespace, `billing` (the suite in which
+      `<app>Web.HomeLive`). Each mountable surface mounts over what the app already
+      has: `files`/`search`/`settings` over the framework's domains, `csv` over the authored
+      `Vertical` domain, `billing` (the suite in which
       an organisation bills its OWN customers) over the authored `Billing` scope. `chat` is
       RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
@@ -94,8 +91,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `/plan`, the setup wizard's choices, `POST /webhooks/:provider`, the configuration that writes the provider's events to
       the operator organisation's book, and `test/plans_test.exs`. The two keys are read in `config/runtime.exs`: with neither
       set the app runs and `/plan` says that payments are not set up; one without the other refuses the start.
-    * `--headless` — the escape hatch: all product layers off; reproduces the original
-      26-file data-only output exactly (AC-G4-10). Conflicts with an explicit
+    * `--headless` — the escape hatch: all product layers off; emits the
+      data-only app (AC-G4-10). Conflicts with an explicit
       `--web`/`--api`/`--deploy`.
     * `--port` (optional, default 4050) — the dev HTTP port wired into the endpoint config.
     * `--no-reserve-abbrevs` — do NOT append the reserved abbrevs to
@@ -110,7 +107,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
                                 # + ash_json_api under --api) deps
         config/{config,dev,test}.exs
         lib/<app>/{application,repo,billing,<resource_domain>,aggregate}.ex
-        lib/<app>/{primitives,operator}.ex          # --web: framework-surface mounts
+        lib/<app>/operator.ex                       # --web: the operator namespace
         lib/<app>_web/{endpoint,router,layouts,page_controller,error_html}.ex   # --web
         lib/<app>_web/api/{router,endpoint,key_auth_plug}.ex                    # --api
         priv/repo/migrations/…  # the substrate tables + catalog-in-tx resource migrations

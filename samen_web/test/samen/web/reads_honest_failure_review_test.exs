@@ -42,8 +42,8 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
       {:ok, notification} =
         Samen.Notifications.Engine.notify(
           %{org_id: org_id, recipient_id: org_id, event_type: "crm.person.flagged", channel: :in_app, rendered_body: "n1"},
-          notification_module: Samen.WebTest.Primitives.Notification,
-          preference_module: Samen.WebTest.Primitives.NotificationPreference,
+          notification_module: Samen.Scopes.Primitives.Notification,
+          preference_module: Samen.Scopes.Primitives.NotificationPreference,
           repo: Samen.WebTest.Repo
         )
 
@@ -86,7 +86,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
   describe "N2 — flags write copy" do
     alias Samen.Web.Flags.Reads
-    alias Samen.WebTest.Primitives.FeatureFlag
+    alias Samen.Scopes.Primitives.FeatureFlag
 
     defp seed_flag!(org_id) do
       FeatureFlag
@@ -130,7 +130,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
   describe "S3/S4 — onboarding wizard" do
     alias Samen.Web.Onboarding.{WizardController, WizardLive}
-    alias Samen.WebTest.Operator.{Invitation, Membership, Org, User}
+    alias Samen.Scopes.Identity.{Invitation, Membership, Org, User}
 
     setup do
       prev = Application.get_env(:samen_core, :delivery_env)
@@ -265,7 +265,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
             email: "review-#{System.unique_integer([:positive])}@example.test",
             password: "correct horse battery staple"
           },
-          %{org: Org, credential: Samen.WebTest.Operator.Credential, user: User, membership: Membership, auth_token: Samen.WebTest.Operator.AuthToken, repo: Samen.WebTest.Repo}
+          %{org: Org, credential: Samen.Scopes.Identity.Credential, user: User, membership: Membership, auth_token: Samen.Scopes.Identity.AuthToken, repo: Samen.WebTest.Repo}
         )
 
       org_id = reg.org.id
@@ -404,12 +404,12 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
     test "Adoption.probe decides from facts: ready / missing table / down repo / never configured" do
       repo = Samen.WebTest.Repo
-      table = AshPostgres.DataLayer.Info.table(Samen.WebTest.Operator.Invitation)
+      table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Invitation)
 
       # POSITIVE CONTROL: a started repo with the table is ready.
       assert Adoption.probe(repo, table) == :ready
 
-      break_table!(Samen.WebTest.Operator.Invitation)
+      break_table!(Samen.Scopes.Identity.Invitation)
       assert Adoption.probe(repo, table) == :table_missing
 
       assert Adoption.probe(SamenCore.TestRepo, "anything") == :not_adopted
@@ -425,7 +425,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
   describe "N4 — security settings, impersonation sessions" do
     alias Samen.Web.Settings.SecurityLive
-    alias Samen.WebTest.Operator.{Membership, User}
+    alias Samen.Scopes.Identity.{Membership, User}
 
     defp security_render(org_id, user_id) do
       socket =

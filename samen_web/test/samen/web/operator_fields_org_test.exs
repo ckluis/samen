@@ -9,8 +9,8 @@ defmodule Samen.Web.OperatorFieldsOrgTest do
   require Ash.Query
 
   alias Samen.Auth.OrgActor
-  alias Samen.WebTest.Operator
-  alias Samen.WebTest.Operator.Org
+  alias Samen.Scopes.Identity
+  alias Samen.Scopes.Identity.Org
   alias Samen.WebTest.RoleHarness
 
   setup do
@@ -20,7 +20,7 @@ defmodule Samen.Web.OperatorFieldsOrgTest do
 
   # the acting scope a page has for this person, from the real membership row
   defp scope(people, role) do
-    {:ok, actor} = OrgActor.resolve(%{user: Operator.User, membership: Operator.Membership}, people[role].credential.id, people.org_id)
+    {:ok, actor} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, people[role].credential.id, people.org_id)
     assert actor.role == role
     %Samen.Scope{actor: Map.put(actor, :plane, :tenant)}
   end

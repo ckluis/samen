@@ -20,11 +20,11 @@ defmodule Samen.OperatorPlane do
 
   ## Host wiring (samen_core is host-agnostic)
 
-  samen_core does not know the host's resource module names (`Demo.Identity.Org`,
+  samen_core does not know the host's resource module names (`Samen.Scopes.Identity.Org`,
   `Demo.BillingScope.Subscription`, …). The host passes them in a config map:
 
       config :samen_core, :operator_plane,
-        org: Demo.Identity.Org,
+        org: Samen.Scopes.Identity.Org,
         subscription: Demo.BillingScope.Subscription,
         plan: Demo.BillingScope.Plan,
         ticket: Demo.SupportScope.Ticket

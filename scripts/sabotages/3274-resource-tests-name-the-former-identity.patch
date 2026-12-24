@@ -1,0 +1,19 @@
+# SABOTAGE: The tests of a generated resource do not name the framework's Identity
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: the tests of a resource name the people the app has: the framework's, the app's own mount, or its operator namespace
+diff --git a/samen_core/lib/samen/gen/app_source.ex b/samen_core/lib/samen/gen/app_source.ex
+index 7be93fb2..9ac204fe 100644
+--- a/samen_core/lib/samen/gen/app_source.ex
++++ b/samen_core/lib/samen/gen/app_source.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Gen.AppSource do
+     operator = Path.join(app_dir, "lib/#{Macro.underscore(app_module)}/operator.ex")
+ 
+     cond do
+-      lists_identity?(Path.join(app_dir, "config/config.exs")) -> "Samen.Scopes.Identity"
++      lists_identity?(Path.join(app_dir, "config/config.exs")) -> "#{app_module}.Operator"
+       File.exists?(operator) and File.read!(operator) =~ "use Samen.Scopes.Identity" -> "#{app_module}.Operator"
+       true -> nil
+     end

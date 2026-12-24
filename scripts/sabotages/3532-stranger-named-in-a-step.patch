@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/decide_test.exs
 # MUST_FAIL: takes a named person who is an active member of the organisation
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index 04f7aa58..b192d93a 100644
+index e00be089..ddc3eec3 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -70,7 +70,7 @@ defmodule Samen.Automation.Steps.Validate do
-           case step["config"]["user_id"] && ActiveMember.resolve(step["config"]["user_id"], org_id) do
-             nil -> nil
-             {:ok, _member} -> nil
--            {:error, :not_authorized} -> :not_a_member
-+            {:error, :not_authorized} -> nil
-             {:error, _unresolvable} -> :member_not_checked
-           end
-         end)
+@@ -74,7 +74,7 @@ defmodule Samen.Automation.Steps.Validate do
+   defp member_problem(user_id, org_id) do
+     case ActiveMember.resolve(user_id, org_id) do
+       {:ok, _member} -> nil
+-      {:error, :not_authorized} -> :not_a_member
++      {:error, :not_authorized} -> nil
+       {:error, _unresolvable} -> :member_not_checked
+     end
+   end

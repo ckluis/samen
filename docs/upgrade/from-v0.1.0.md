@@ -59,6 +59,8 @@ steps, in order:
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
 - **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
+- **D45** The settings have pages to export and erase a person's data — The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
+- **D49** The agent-health page shows what the AI calls cost — The agent adds the price list and the config; the person gives the prices the provider charges and, on the running deployment, compares the shown cost with the provider's bill.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2348,6 +2350,11 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
 
    In an app that skipped step D33, `down` says `version: 1`. If a migration of yours already says `version: 3` and you move
    Identity later, add one more like this one.
+
+   If the dry run of point 7 lists columns without the NOT NULL or the default that the framework's table has, because you wrote that
+   migration by hand, bring the columns to it in a migration of your own. Give it a timestamp before your first migration that says
+   `version: 3`: on a new database that one moves Identity already. `pawchart/priv/repo/migrations/20261225090000_identity_columns_as_the_resource_says.exs`
+   is an example; it stops at a NULL and fills none.
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
    changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
@@ -2366,6 +2373,28 @@ Find it: `rg -n 'Scopes.Identity|Operator\.(Org|User|Membership|Role|ApiKey|Invi
 Why: a fix of sign-in, of sessions or of memberships then reaches the app with the release, with no module of its own to compare. If
 skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitives` needs the migration.
 (CHANGELOG: "Added: Identity as a domain of the framework")
+
+### D35. New apps have no Identity, Primitives or Approvals module
+
+**When this applies.** Nothing has to change in an app that exists: it keeps the modules and the migrations it has, and steps D33 and
+D34 move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
+
+- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in `config/config.exs`, and
+  its `samen_kernel` migration says `version: 3`. There is no `primitives.ex`, no `approvals.ex` and no Identity in `operator.ex`, and
+  no migration of the app for their tables. A headless app lists Approvals only.
+- The router of a new app names `MyApp.Operator` for the settings, sign-in, notifications, files, search and flags. In a domain your app
+  lists, a name that the domain has no resource for means the framework's resource, when the app lists that suite and has no
+  `adopted_from:` for it. Your own resource always comes first.
+- `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` look at your app: the tests and the config they write name
+  `Samen.Scopes.Identity` when your config lists it, and `MyApp.Operator` when that module mounts Identity.
+
+Do not copy the config, the `samen_kernel` migration or the `operator.ex` of a new app over yours: without the map of steps D33 and D34,
+the framework's modules would look for tables with the abbrevs of a new app.
+
+**Check.** `mix samen.schema.status` answers as it did before the upgrade.
+
+Why: a new app gets fixes of these parts with a release. If skipped: nothing changes.
+(CHANGELOG: "Changed: a new app uses the framework's Identity, Primitives and Approvals")
 
 ### D40. After a database restore, apply the erasures made since the backup
 
@@ -2541,6 +2570,67 @@ key of the managed key store. Every other app changes nothing: two people who ke
 Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
+
+### D45. The settings have pages to export and erase a person's data
+
+**Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
+
+**When this applies.** Your app mounts `samen_settings_routes`. The pages are there without a change to your code:
+`/settings/privacy` (find a record), `/settings/privacy/:id` (its export and its erasure) and `/settings/privacy/erasures` (the
+state of every erasure asked for).
+
+1. The new routes start with `/privacy` under the path of your settings. If your app has a route of its own there, move it, or one of
+   the two never answers: `rg -n 'settings/privacy' lib test`.
+2. The erasures run in the queue `:erasure`. An app without a `queues:` list of its own has it. If yours has a list, look for it:
+   `rg -n 'queues:' config`. `mix samen.verify.oban_queues` names a queue that is missing.
+3. The pages list the records of the domains your app registers under `config :samen_core, :host_domains`. A kind of record appears
+   when it has a name or an address in the vault; any other record with protected fields opens by its id.
+4. An owner or an admin of an organisation can use the pages, each for their own organisation. An erasure takes typed words and
+   cannot be undone. The person looks at who holds the two roles before the deploy.
+5. "Complete" is said of an erasure when no backup can hold the key any more. That needs the declared retention of step B18; until
+   it is declared the page says that the end is not known.
+
+**Check.** Signed in as an admin, `/settings/privacy` lists people; signed in as a member it names nobody. Create a record you do not
+need, download its export and erase it: `/settings/privacy/erasures` shows it as erased within a minute.
+
+Why: exporting and erasing a person's data was a server command. If skipped: there is nothing to skip in the code, but the owners
+and admins have the pages without having been told. (CHANGELOG: "Added: a person's data is exported and erased from the settings")
+
+### D49. The agent-health page shows what the AI calls cost
+
+**Operator part.** The agent adds the price list and the config; the person gives the prices the provider charges and, on the running deployment, compares the shown cost with the provider's bill.
+
+**When this applies.** Your app mounts `samen_operator_routes` and makes AI calls. The section is on `/operator/agents/:org_id` without a
+change to your code. Without prices it says "No price configured" and names the models; without the model-call store (step C10) it
+says that the calls are not recorded.
+
+1. Add the prices to the config. The framework ships none. One entry per provider, model and first day:
+
+       config :samen_core, Samen.AI.Trace,
+         currency: "USD",
+         prices: [
+           %{provider: SamenAnthropic.Provider, model: "<model id>", from: ~D[2026-01-01],
+             input: 3_000_000, cached_input: 300_000, output: 15_000_000}
+         ]
+
+   A rate is a whole number: millionths of the currency per million tokens, so 3.00 per million tokens is `3_000_000`. The numbers above show
+   the form only; take yours from the provider's price list or your contract. If your app already has a `config :samen_core, Samen.AI.Trace`
+   (`retention_days:`), add the two keys to it.
+2. `provider:` and `model:` are matched exactly against the recorded call. A provider may answer with a dated name of a model; the page
+   names each model without a price, and that is the name to use.
+3. When a price changes, add an entry with the new first day (UTC) and leave the old one. Changing or removing an entry changes the shown
+   cost of the days it covered.
+4. The map form (`prices: %{"<model id>" => %{input_per_mtok: ...}}`) still works, for every provider and day. The app does not start with a
+   rate that has more than six decimals, with an entry of another shape, or with two entries for the same provider, model and day.
+
+The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost. Tokens written to the provider's prompt cache are recorded as
+fresh input and priced as such; where the provider charges more for them, its bill is higher than the page.
+
+**Check.** Open `/operator/agents/:org_id` for an organisation with AI calls: a cost per agent and per day, and no model under "No price
+configured". The person compares a day with the provider's bill.
+
+Why: the token counts were recorded and nothing said what they cost. If skipped: the page shows the calls and says that no price is configured.
+(CHANGELOG: "Added: what the AI calls of an organisation cost")
 
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
@@ -3070,11 +3160,13 @@ D32 (fields of your own) comes from the build, not from the upgrade test: the `s
 
 D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
 
-D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the migration of the three reference apps for the status of a file. The step was not run against an upgraded app.
+D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the three reference apps, which moved: the demo publishes its Identity over JSON:API, driftwood and pawchart keep Billing and Support in the domain that had it, and both had run version 3 before they listed Identity. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
+
+D35 (new apps) comes from the build, not from the upgrade test: `samen_core/test/gen_app_test.exs`, `samen_core/test/gen_field_test.exs` and `samen_core/test/suite/names_test.exs`, and the generator probes, which generate apps, run their gates and sign in to them.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
@@ -3083,6 +3175,10 @@ D41 (changing the master key) comes from the build: `samen_core/test/kms_rotatio
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
 D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
+
+D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
+
+D49 (the cost of AI calls) comes from the build, not from the upgrade test: `samen_core/test/ai/cost_test.exs` and `samen_web/test/samen/web/ai/agent_cost_test.exs`. It was not compared with a provider's bill.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 

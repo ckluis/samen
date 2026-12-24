@@ -12,7 +12,7 @@ defmodule PawChart.AuthSpineSessionGateTest do
   alias Samen.Auth.SessionCreate
   alias Samen.Identity.Register
   alias Samen.Web.Auth
-  alias PawChart.Operator.{AuthToken, Credential, Membership, Org, Session, User}
+  alias Samen.Scopes.Identity.{AuthToken, Credential, Membership, Org, Session, User}
 
   setup do
     prev = Application.get_env(:pawchart, :auth_required?)
@@ -63,7 +63,7 @@ defmodule PawChart.AuthSpineSessionGateTest do
       Samen.Identity.Confirm.consume(tenant.raw_verify_token, %{
         credential: Credential,
         auth_token: AuthToken,
-        user_identity: PawChart.Operator.UserIdentity,
+        user_identity: Samen.Scopes.Identity.UserIdentity,
         session: Session,
         repo: PawChart.Repo
       })

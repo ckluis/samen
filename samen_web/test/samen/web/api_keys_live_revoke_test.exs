@@ -21,8 +21,8 @@ defmodule Samen.Web.ApiKeysLiveRevokeTest do
   alias Samen.Web.Settings.ApiKeys
   alias Samen.Web.Settings.ApiKeysLive
 
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   defp mount, do: Mount.new(:settings, Samen.WebTest.Operator, Samen.WebTest.Repo, plane: Plane.tenant())
 

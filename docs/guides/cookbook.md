@@ -100,12 +100,12 @@ resource: `enabled` · `rollout_pct` · `target_rules` · `variants`), and the i
 admin `Samen.Web.Operator.FlagAdminLive` mounted at `/operator/flags` by
 `samen_operator_routes` (`samen_web/lib/samen/web/router.ex`).
 
-Create the flag as a config row (generated apps have the Primitives mount; the flag admin UI
+Create the flag as a config row (generated apps list `Samen.Scopes.Primitives`; the flag admin UI
 does this too), then gate your code path:
 
 ```elixir
 # 1. The flag row (Tier-0 config; admin-gated writes; NonPiiTargeting enforced at write)
-Samen.Factory.create!(Harbor.Primitives.FeatureFlag, %{
+Samen.Factory.create!(Samen.Scopes.Primitives.FeatureFlag, %{
   org_id: org_id,
   name: "billing.invoice_pdf",
   enabled: true,
@@ -158,7 +158,7 @@ scope "/" do
       operator_glyph: "H",
       tenant_landing: "/home",                 # where clear act-as lands
       impersonate_path: "/operator/impersonate",
-      flags_namespace: Harbor.Primitives       # activates /operator/flags (Recipe 3)
+      flags_namespace: Harbor.Operator         # activates /operator/flags (Recipe 3)
     }
   )
 end

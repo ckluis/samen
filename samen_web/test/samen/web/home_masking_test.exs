@@ -16,6 +16,7 @@ defmodule Samen.Web.HomeMaskingTest do
   alias Samen.Web.Home.HomeLive
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @plaintext "Ada Lovelace"
 
@@ -31,7 +32,7 @@ defmodule Samen.Web.HomeMaskingTest do
           email: "home-mask-#{n}@example.test",
           password: "correct horse battery staple"
         },
-        %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+        %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
       )
 
     %{org_id: account.org.id, user_id: account.user.id}

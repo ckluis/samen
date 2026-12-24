@@ -56,9 +56,9 @@ defmodule Samen.Web.WsEFlagshipProbeTest do
   alias Samen.Web.Settings.Profile
 
   alias Samen.WebTest.Crm.Person
-  alias Samen.WebTest.Operator.User
-  alias Samen.WebTest.Primitives.File, as: FileResource
-  alias Samen.WebTest.Primitives.SearchIndex
+  alias Samen.Scopes.Identity.User
+  alias Samen.Scopes.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.SearchIndex
 
   # ONE secret, vaulted into every surface. If it EVER surfaces on the operator plane, a
   # mask-by-omission channel has failed.

@@ -18,7 +18,7 @@ defmodule Demo.IdentityRevealActionTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.{Org, User, Invitation}
+  alias Samen.Scopes.Identity.{Org, User, Invitation}
 
   # An approving grant checker (the positive-control seam). Implements the
   # Samen.Reveal.Grant behaviour.

@@ -43,12 +43,12 @@ defmodule Samen.Web.SchemaAdoptionTest do
     previous = Code.get_compiler_option(:ignore_module_conflict)
     Code.put_compiler_option(:ignore_module_conflict, true)
     on_exit(fn -> Code.put_compiler_option(:ignore_module_conflict, previous || false) end)
-    # this host's OWN migrations only: the kernel delegate it now carries is the thing under test
+    # this host's OWN migrations only: the delegates of the framework's schema are left out, the first is the thing under test
     dir = Path.join(System.tmp_dir!(), "web_adopt_migrations_#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 
-    for file <- File.ls!(@migrations), not String.ends_with?(file, "_samen_kernel.exs"), do: File.cp!(Path.join(@migrations, file), Path.join(dir, file))
+    for file <- File.ls!(@migrations), not String.ends_with?(file, ["_samen_kernel.exs", "_samen_suites.exs"]), do: File.cp!(Path.join(@migrations, file), Path.join(dir, file))
     Ecto.Migrator.run(ScratchRepo, dir, :up, all: true, log: false, migration_lock: false)
     :ok
   end

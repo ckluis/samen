@@ -1,0 +1,19 @@
+# SABOTAGE: A call without a configured price costs 0
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: a call without a price is named and never costs 0
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index 6ec5241a..60332470 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -132,7 +132,7 @@ defmodule Samen.AI.Cost do
+ 
+     case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :gt)) do
+       [] ->
+-        :unpriced
++        {:ok, 0}
+ 
+       held ->
+         entry = Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))

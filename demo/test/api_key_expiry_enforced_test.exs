@@ -6,8 +6,8 @@ defmodule Demo.ApiKeyExpiryEnforcedTest do
   """
   use ExUnit.Case, async: true
 
-  test "Demo.Identity.ApiKey enforces expiry and its lookup builds" do
-    assert Samen.Scope.ApiKey.expiry_enforced?(Demo.Identity.ApiKey)
-    assert %Ash.Query{} = Samen.Scope.ApiKey.active_query(Demo.Identity.ApiKey, "digest")
+  test "Samen.Scopes.Identity.ApiKey enforces expiry and its lookup builds" do
+    assert Samen.Scope.ApiKey.expiry_enforced?(Samen.Scopes.Identity.ApiKey)
+    assert %Ash.Query{} = Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, "digest")
   end
 end

@@ -17,7 +17,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
   use ExUnitProperties
 
   alias Demo.BillingScope.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

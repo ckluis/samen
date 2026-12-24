@@ -6,7 +6,7 @@ defmodule Driftwood.BrokerRoleTest do
   """
   use Driftwood.DataCase, async: false
 
-  alias Driftwood.Operator.{AuthToken, Credential, Invitation, Membership, Org, User}
+  alias Samen.Scopes.Identity.{AuthToken, Credential, Invitation, Membership, Org, User}
   alias DriftwoodWeb.BrokerLive
   alias Samen.Identity.{Invite, Register}
 
@@ -54,8 +54,8 @@ defmodule Driftwood.BrokerRoleTest do
       Samen.Identity.Confirm.consume(result.raw_verify_token, %{
         credential: Credential,
         auth_token: AuthToken,
-        user_identity: Driftwood.Operator.UserIdentity,
-        session: Driftwood.Operator.Session,
+        user_identity: Samen.Scopes.Identity.UserIdentity,
+        session: Samen.Scopes.Identity.Session,
         repo: Driftwood.Repo
       })
 

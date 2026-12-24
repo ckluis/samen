@@ -9,9 +9,10 @@ defmodule Samen.Web.OperatorAccountsSignupTest do
   alias Samen.Web.Operator.AccountsLive
   alias Samen.Web.Operator.Reads
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   defp make_org(name, org_id) do
-    org = Op.Org |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false) |> Ash.create!()
+    org = Identity.Org |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false) |> Ash.create!()
     slug = "slug-#{System.unique_integer([:positive])}"
 
     org

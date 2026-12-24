@@ -1,0 +1,20 @@
+# SABOTAGE: The erasure job does not look again whether the record may be erased
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: asks the rules again, unless the erasure has started
+diff --git a/samen_core/lib/samen/erasure/request_worker.ex b/samen_core/lib/samen/erasure/request_worker.ex
+index 5f6d47a5..47f75b22 100644
+--- a/samen_core/lib/samen/erasure/request_worker.ex
++++ b/samen_core/lib/samen/erasure/request_worker.ex
+@@ -31,8 +31,7 @@ defmodule Samen.Erasure.RequestWorker do
+ 
+   defp erase_if_eligible(subject_id, org_id, actor_id, opts) do
+     case Requests.eligible(subject_id, org_id, opts) do
+-      :ok -> shred(subject_id, org_id, actor_id, opts)
+-      {:error, refusal} -> {:final, refusal}
++      _any -> shred(subject_id, org_id, actor_id, opts)
+     end
+   end
+ 

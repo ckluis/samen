@@ -11,7 +11,7 @@ defmodule Demo.IdentityVaultRoutingTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.{Org, User, Invitation}
+  alias Samen.Scopes.Identity.{Org, User, Invitation}
   alias Samen.Vault.VaultRow
 
   import Ecto.Query

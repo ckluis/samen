@@ -11,7 +11,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Demo.Analytics`,
-  `Demo.BillingScope`, `Demo.CmsScope`, `Demo.CrmScope`, `Demo.Identity`,
+  `Demo.BillingScope`, `Demo.CmsScope`, `Demo.CrmScope`, `Samen.Scopes.Identity`,
   `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Demo.WorkScope`, `Demo.CalendarScope`,
   `Demo.DocsScope`, `Demo.Tags`, `Demo.LocationsScope`, `Demo.SalesOps`,
@@ -88,22 +88,22 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Demo.CrmScope, Demo.CrmScope.Pipeline, :archivable},
     {Demo.CrmScope, Demo.CrmScope.Opportunity, :archivable},
     {Demo.CrmScope, Demo.CrmScope.Attachment, :archivable},
-    {Demo.Identity, Demo.Identity.Org, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.User, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.Membership, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.Role, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.ApiKey, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.Invitation, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.Credential, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.AuthToken, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.Session, {:excluded, :auth}},
-    {Demo.Identity, Demo.Identity.UserIdentity, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Org, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.User, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Membership, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Role, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.ApiKey, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Invitation, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Credential, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.AuthToken, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.Session, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.UserIdentity, {:excluded, :auth}},
     # ADR-038 §6.4 (T109) — the durable brute-force failure counter. Not
     # user-facing archivable data: rows are hard-deleted (retention prune,
     # `Samen.Retention` :delete) or reset (`Samen.Identity.LoginFailure.reset!/3`
     # on a successful login), never soft-deleted — same `:auth` exclusion class
     # as Credential/AuthToken/Session/UserIdentity above.
-    {Demo.Identity, Demo.Identity.LoginFailure, {:excluded, :auth}},
+    {Samen.Scopes.Identity, Samen.Scopes.Identity.LoginFailure, {:excluded, :auth}},
     {Demo.MarketingScope, Demo.MarketingScope.Campaign, :archivable},
     {Demo.MarketingScope, Demo.MarketingScope.Segment, :archivable},
     {Demo.MarketingScope, Demo.MarketingScope.Template, :archivable},
@@ -139,7 +139,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     Demo.BillingScope,
     Demo.CmsScope,
     Demo.CrmScope,
-    Demo.Identity,
+    Samen.Scopes.Identity,
     Demo.MarketingScope,
     Samen.Scopes.Primitives,
     Demo.SupportScope

@@ -26,7 +26,7 @@ defmodule Samen.Web.DeliverabilityMaskingTest do
 
   alias Samen.Delivery.{EmailEvent, Suppression}
   alias Samen.Web.Operator.DeliverabilityLive
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.Repo
 
   # A distinctive sentinel — if it EVER appears in an operator-without-grant DOM,
@@ -56,13 +56,13 @@ defmodule Samen.Web.DeliverabilityMaskingTest do
 
   setup do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "T114 Deliverability Test Org"}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:plan, "growth")
       |> Ash.create!()
 
     user =
-      Op.User
+      Identity.User
       |> Ash.Changeset.for_create(
         :create,
         %{

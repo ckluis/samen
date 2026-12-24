@@ -77,14 +77,14 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
-  alias Samen.WebTest.Operator.UserIdentity
-  alias Samen.WebTest.Primitives.Notification
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
+  alias Samen.Scopes.Identity.UserIdentity
+  alias Samen.Scopes.Primitives.Notification
   alias Samen.WebTest.TwoFactorPost
 
   # A deterministic stub IdP strategy (the `oidc_test.exs` `OidcStubStrategy`
@@ -123,8 +123,8 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     prev_engine = Application.get_env(:samen_core, Samen.Notifications.Engine)
 
     Application.put_env(:samen_core, Samen.Notifications.Engine,
-      notification_module: Samen.WebTest.Primitives.Notification,
-      preference_module: Samen.WebTest.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: Samen.WebTest.Repo,
       broadcaster: Samen.Notifications.LogBroadcaster
     )
