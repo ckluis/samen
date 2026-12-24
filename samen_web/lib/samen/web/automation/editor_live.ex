@@ -295,16 +295,20 @@ defmodule Samen.Web.Automation.EditorLive do
         <% @draft == nil -> %>
           <div class="wrap"><.empty_state title="Workflow not found" body="There is no such workflow in this organisation." /></div>
         <% true -> %>
-          <.said said={@said} />
+          <%!-- What a save answers stands here, and the form moves the focus here as it is sent. --%>
+          <div id="workflow-answer" class="wf-answer" tabindex="-1">
+            <.said said={@said} />
+            <div :if={@problems != [] or @theirs} class="wrap wf-editor">
+              <.refused :if={@problems != []} problems={@problems} draft={@draft} focus={match?({_, :problems, _}, @said) && elem(@said, 0)} />
+              <.theirs :if={@theirs} theirs={@theirs} focus={match?({_, :changed, _}, @said) && elem(@said, 0)} />
+            </div>
+          </div>
 
           <div class="wrap wf-editor">
-            <.refused :if={@problems != []} problems={@problems} draft={@draft} focus={match?({_, :problems, _}, @said) && elem(@said, 0)} />
-            <.theirs :if={@theirs} theirs={@theirs} focus={match?({_, :changed, _}, @said) && elem(@said, 0)} />
-
             <p :if={note(@opened.state)} class="card wf-note" id="workflow-note">{note(@opened.state)}</p>
             <p :if={runs(@open_runs)} class="card wf-note" id="workflow-open-runs">{runs(@open_runs)}</p>
 
-            <form id="workflow-form" phx-change="change" phx-submit="save" novalidate>
+            <form id="workflow-form" phx-change="change" phx-submit={JS.focus(to: "#workflow-answer") |> JS.push("save")} novalidate>
               <input type="hidden" name="w[base]" value={@based_on} />
 
               <section class="card wf-step" aria-labelledby="workflow-start-h">
@@ -420,7 +424,7 @@ defmodule Samen.Web.Automation.EditorLive do
         <.button type="button" phx-click="load_theirs" id="load-theirs">Load the stored version</.button>
         <.button type="button" phx-click="save_over" id="save-over" busy_text="Saving…">Save mine over it</.button>
       </div>
-      <p class="wf-hint">Loading the stored version drops what you typed. Saving yours replaces what you changed, and leaves the rest as it is stored now.</p>
+      <p class="wf-hint">Loading the stored version drops what you typed. Saving yours replaces what you changed, and leaves the rest as it is stored now. The steps go together: when you changed one of them, all of them become yours.</p>
     </section>
     """
   end

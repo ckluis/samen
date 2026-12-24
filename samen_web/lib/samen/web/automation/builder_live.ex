@@ -220,13 +220,13 @@ defmodule Samen.Web.Automation.BuilderLive do
                 empty_body="Make a workflow: say what starts it, and what happens then, step by step."
               >
                 <:head>
-                  <.sort_header field={:name} label="Workflow" sort={@list_state.sort} width="24%" />
-                  <.sort_header field={:trigger_kind} label="Trigger" sort={@list_state.sort} width="14%" />
-                  <th scope="col" style="width:20%">Resource</th>
+                  <.sort_header field={:name} label="Workflow" sort={@list_state.sort} width="22%" />
+                  <.sort_header field={:trigger_kind} label="Trigger" sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:24%">Resource</th>
                   <.sort_header field={:status} label="Status" sort={@list_state.sort} width="10%" />
                   <th scope="col" style="width:8%">Conditions</th>
                   <th scope="col" style="width:8%">Steps</th>
-                  <th :if={@can_admin} scope="col" style="width:16%">
+                  <th :if={@can_admin} scope="col" style="width:24%">
                     <span class="sr-only">Actions</span>
                   </th>
                 </:head>
@@ -245,7 +245,7 @@ defmodule Samen.Web.Automation.BuilderLive do
                   <td class="wf-conditions-count">{length(wf.conditions || [])}</td>
                   <td class="wf-steps-count">{steps_count(wf)}</td>
                   <td :if={@can_admin} class="wf-row-actions">
-                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <div style="display:flex;gap:6px;align-items:center;white-space:nowrap">
                       <a href={editor_path(@samen_mount, @org_id, wf.id)} class="btn" id={"edit-#{wf.id}"} style="text-decoration:none" aria-label={"Edit #{wf.name}"}>Edit</a>
                       <.button phx-click="toggle_pause" phx-value-id={wf.id} id={"pause-#{wf.id}"}>
                         {switch_label(wf.status)}

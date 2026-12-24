@@ -36,39 +36,39 @@ defmodule Samen.Web.Automation.ActionForm do
     ],
     "send_email" => [
       {"to", "Recipient", :text, "owner", @recipient_hint},
-      {"template_key", "Template key", :text, "", "welcome"}
+      {"template_key", "Template key", :text, "", "For example welcome"}
     ],
     "webhook" => [
-      {"url", "Address", :text, "", "https://hooks.example.com/incoming"},
-      {"include", "Fields to send (comma-separated)", :list, "", "status, stage"}
+      {"url", "Address", :text, "", "For example https://hooks.example.com/incoming"},
+      {"include", "Fields to send (comma-separated)", :list, "", "For example status, stage"}
     ],
-    "add_tag" => [{"tag", "Tag", :text, "", "follow-up"}],
+    "add_tag" => [{"tag", "Tag", :text, "", "For example follow-up"}],
     "assign_owner" => [
       {"user_id", "New owner", :text, "", "owner or a member's id"},
       {"attribute", "Owner field", :text, "owner_id", nil}
     ],
     "enqueue_reminder" => [
       {"recipient", "Recipient", :text, "owner", @recipient_hint},
-      {"offset_minutes", "Minutes from now", :integer, "", "60"},
-      {"at_attribute", "Or at the time in this field", :text, "", "due_at"},
+      {"offset_minutes", "Minutes from now", :integer, "", "For example 60"},
+      {"at_attribute", "Or at the time in this field", :text, "", "For example due_at"},
       {"note", "Note", :text, "", nil}
     ],
-    "escalate" => [{"deadline_minutes", "Minutes until it escalates", :integer, "", "120"}],
+    "escalate" => [{"deadline_minutes", "Minutes until it escalates", :integer, "", "For example 120"}],
     "mutate_record" => [
       {"mode", "What to do", {:choice, ["update", "create"]}, "update", nil},
-      {"resource_key", "Resource (when creating)", :text, "", "MyApp.Work.Task"},
+      {"resource_key", "Resource (when creating)", :text, "", "For example MyApp.Work.Task"},
       {"attrs", "Values", :map, "", @lines_hint}
     ],
     "search_records" => [
       {"query", "Search for", :text, "", nil},
-      {"limit", "Results at most", :integer, "", "5"}
+      {"limit", "Results at most", :integer, "", "For example 5"}
     ],
     "fetch_record" => [
-      {"resource", "Resource", :text, "", "MyApp.Crm.Company"},
+      {"resource", "Resource", :text, "", "For example MyApp.Crm.Company"},
       {"id", "Record id", :text, "", nil}
     ],
     "assign_record_owner" => [
-      {"resource", "Resource", :text, "", "MyApp.Crm.Company"},
+      {"resource", "Resource", :text, "", "For example MyApp.Crm.Company"},
       {"id", "Record id", :text, "", nil},
       {"user_id", "New owner (a member's id)", :text, "", nil}
     ]

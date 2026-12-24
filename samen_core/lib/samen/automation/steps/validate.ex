@@ -218,7 +218,7 @@ defmodule Samen.Automation.Steps.Validate do
 
   defp paths(steps) do
     keys = Enum.map(steps, & &1["key"])
-    leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), do: outcome["to"])})
+    leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), uniq: true, do: outcome["to"])})
 
     cond do
       Enum.uniq(keys) != keys ->

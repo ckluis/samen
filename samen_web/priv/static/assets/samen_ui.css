@@ -1262,9 +1262,15 @@ form.\70 hx-submit-loading { cursor: progress; }
 .wf-editor > *, .wf-editor form > * { margin: 0 0 14px; }
 .wf-step, .wf-note, .wf-problems-all, .wf-theirs { padding: 14px 16px; overflow-wrap: anywhere; }
 .wf-refused, .wf-problems-all, .wf-theirs { border-color: var(--bad, #b91c1c); }
+.wf-answer:focus { outline: none; }
+.wf-answer .wf-editor { margin-bottom: 0; padding-bottom: 0; }
+.wf-step { scroll-margin-top: 60px; }
 .wf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .wf-head h3, .wf-problems-all h3, .wf-theirs h3, .wf-steps-h { margin: 0; }
 .wf-steps-h { font-size: 15px; }
+.wf-problems-all ul { margin: 6px 0 0; padding-left: 18px; }
+.wf-problems-all p, .wf-theirs p { margin: 6px 0 0; }
+.wf-theirs .wf-tools { margin: 10px 0; }
 .wf-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .wf-from, .wf-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .wf-field .wf-hint { margin: 0; }
@@ -1281,10 +1287,10 @@ form.\70 hx-submit-loading { cursor: progress; }
 }
 .wf-field [aria-invalid="true"] { border-color: var(--bad, #b91c1c); }
 .wf-row {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px 14px; align-items: end;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px 14px; align-items: start;
   margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line, #E7E9EE); border-radius: 8px; min-width: 0;
 }
-.wf-row > .btn { justify-self: start; }
+.wf-row > .btn { justify-self: start; align-self: end; }
 .wf-row > .wf-hint, .wf-check { grid-column: 1 / -1; margin: 0; }
 .wf-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .wf-length { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }

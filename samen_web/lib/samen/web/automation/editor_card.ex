@@ -200,8 +200,10 @@ defmodule Samen.Web.Automation.EditorCard do
   defp targets(draft), do: for({card, at} <- Enum.with_index(draft["steps"], 1), do: {called(card, at), card["key"]}) ++ @ends
 
   defp comes_from(draft, key) do
-    for {card, at} <- Enum.with_index(draft["steps"], 1), {outcome, ^key} <- Draft.outcomes(card), do: "step #{at} (#{card |> way(outcome) |> String.downcase()})"
+    for {card, at} <- Enum.with_index(draft["steps"], 1), {outcome, ^key} <- Draft.outcomes(card), do: "step #{at} (#{lower(way(card, outcome))})"
   end
+
+  defp lower(<<first::utf8, rest::binary>>), do: String.downcase(<<first::utf8>>) <> rest
 
   # The target of a choice is posted with the choice.
   defp to_name(name, %{"kind" => "person"} = card, outcome) when outcome != "timeout", do: "#{name}[choices][#{Enum.find_index(card["choices"], &(&1["key"] == outcome))}][to]"

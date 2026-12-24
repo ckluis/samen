@@ -178,6 +178,11 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       page = html(socket)
       assert page =~ "2 things have to be put right first."
       assert page =~ ~s(href="#step-s1")
+      # The answer of a save stands where the form moves the focus to.
+      [_, answer] = Regex.run(~r{<div id="workflow-answer"[^>]* tabindex="-1">(.*?)<form id="workflow-form"}s, page)
+      assert answer =~ "2 things have to be put right first."
+      assert [_, focus, "save"] = Regex.run(~r{<form id="workflow-form"[^>]*phx-submit="\[\[&quot;focus&quot;,\{&quot;to&quot;:&quot;#([a-z-]+)&quot;\}\],\[&quot;push&quot;,\{&quot;event&quot;:&quot;(\w+)&quot;}, page)
+      assert focus == "workflow-answer"
       assert card(page, "s1") =~ "Say how long, as a whole number greater than 0."
       refute card(page, "a") =~ "wf-problems"
       assert stored(wf).steps == wf.steps
@@ -251,6 +256,7 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       page = html(ctx.second)
       assert page =~ "Somebody else changed this workflow"
       assert page =~ "What was changed: the name, the step &quot;Theirs&quot; was changed."
+      assert page =~ "when you changed one of them, all of them become yours"
       assert page =~ ~s(value="Mine")
       assert [%{"title" => "Theirs"}, %{"title" => nil}] = stored(ctx.wf).steps
     end
