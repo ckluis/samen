@@ -1,0 +1,18 @@
+# SABOTAGE: The framework's step creates the API key table without the unique index on the digest
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: the database refuses a second API key with the digest of another: the lookup of a key finds one row or none
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..0037711c 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -186,7 +186,6 @@ defmodule Samen.Schema.V03 do
+       {:user, ~w(org_id id), "org_id_idx", late: true},
+       {:membership, ~w(org_id id), "org_id_idx", late: true},
+       {:role, ~w(org_id id), "org_id_idx", late: true},
+-      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true},
+       {:api_key, ~w(org_id id), "org_id_idx", late: true},
+       {:invitation, ~w(token_digest), "{invitation}_token_digest_index", unique: true},
+       {:invitation, ~w(org_id id), "org_id_idx", late: true},
