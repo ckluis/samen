@@ -68,7 +68,7 @@ defmodule Samen.Automation.Runs do
   @spec cancel_all(term(), String.t(), keyword()) :: {:ok, non_neg_integer()} | {:error, refusal() | {non_neg_integer(), pos_integer()}}
   def cancel_all(scope, workflow_id, opts \\ []) do
     with {:ok, workflow} <- may_change(workflow_id, scope, opts) do
-      results = for run <- of_workflow(workflow.id, opts, &Ash.Query.filter(&1, state in ^@open)), do: end_run(run, scope, opts, 5)
+      results = for run <- of_workflow(workflow, opts, &Ash.Query.filter(&1, state in ^@open)), do: end_run(run, scope, opts, 5)
       left = Enum.count(results, &(not match?({:ok, _}, &1) and &1 != {:error, :finished}))
       cancelled = Enum.count(results, &match?({:ok, _}, &1))
       if left == 0, do: {:ok, cancelled}, else: {:error, {cancelled, left}}
@@ -88,14 +88,14 @@ defmodule Samen.Automation.Runs do
   @doc "Let the held runs of a workflow go on. A run whose workflow is still stopped is held again when its turn comes."
   @spec release(term(), String.t(), keyword()) :: {:ok, non_neg_integer()} | {:error, refusal()}
   def release(scope, workflow_id, opts \\ []) do
-    with {:ok, workflow} <- may_change(workflow_id, scope, opts), do: release_all(workflow.id, opts)
+    with {:ok, workflow} <- may_change(workflow_id, scope, opts), do: release_all(workflow, opts)
   end
 
   @doc false
   # The engine's own release, in the transaction that starts the workflow again (`Samen.Automation.ReleaseHeld`).
-  @spec release_all(term(), keyword()) :: {:ok, non_neg_integer()} | {:error, :unavailable}
-  def release_all(workflow_id, opts \\ []) do
-    workflow_id
+  @spec release_all(struct(), keyword()) :: {:ok, non_neg_integer()} | {:error, :unavailable}
+  def release_all(workflow, opts \\ []) do
+    workflow
     |> of_workflow(opts, &Ash.Query.filter(&1, not is_nil(held_at) and state in [:running, :waiting]))
     |> Enum.reduce_while({:ok, 0}, fn run, {:ok, released} ->
       case go_on(run) do
@@ -127,17 +127,16 @@ defmodule Samen.Automation.Runs do
   defp job(%{state: :running} = run), do: run |> Envelope.of_run() |> StepWorker.new(unique: nil) |> Oban.insert()
   defp job(_waiting), do: {:ok, nil}
 
-  defp of_workflow(workflow_id, opts, narrow) do
+  defp of_workflow(workflow, opts, narrow) do
     case Automation.run_module(opts) do
       nil ->
         []
 
       run_module ->
         run_module
-        |> Ash.Query.filter(workflow_id == ^workflow_id)
+        |> Ash.Query.filter(org_id == ^workflow.org_id and workflow_id == ^workflow.id)
         |> narrow.()
         |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
-        # authz-scope: the runs of one workflow, which the caller may change or has just written
         |> Ash.read!(authorize?: false)
     end
   end
