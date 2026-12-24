@@ -421,6 +421,8 @@ try do
 
   # A required field without a default. The table is empty, so the command writes it; an entry that arrives before the
   # migration runs stops the migration, with the reason.
+  # An earlier run in this checkout may have had the same app name (names differ between checkouts): start without its tables.
+  run!.(["ecto.drop", "--quiet"], "could not drop the app's database of an earlier run.")
   run!.(["ecto.create", "--quiet"], "could not create the app's database.")
   run!.(["ecto.migrate", "--quiet"], "the app did not migrate with the two resources.")
   run!.(~w(samen.gen.field Client since:date:required), "a required field on an empty table was refused.")
