@@ -30,8 +30,8 @@ import tempfile
 import time
 
 BLOCKS = ("prepare", "create", "copy-in", "check", "start", "export", "new-release", "accounts", "bind")
-# pgvector/pgvector:0.8.0-pg16, the image of the CI service container
-POSTGRES = "pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9"
+# the image of the CI service container, from the same mirror
+POSTGRES = "mirror.gcr.io/pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9"
 BUILDKIT = "moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 KEY_DIR = "/keys"
 APP_UID = 65534

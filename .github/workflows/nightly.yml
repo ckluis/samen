@@ -63,7 +63,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-pg16
+        # Google's mirror of the Docker Hub image: Docker Hub refuses the shared runners now and then
+        image: mirror.gcr.io/pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9
         env:
           POSTGRES_USER: samen_ci
           POSTGRES_HOST_AUTH_METHOD: trust
