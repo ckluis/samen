@@ -174,10 +174,11 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   # Only for a key store that is restored with the database: whether this one is the one on record (`Samen.Kms.Fingerprint`).
   defp restore_rows(repo) do
-    case Samen.Kms.ask(Samen.Kms.adapter(), :restore_state, [], nil) do
-      nil -> []
-      state -> [%{plane: "kms_restore", adapter: inspect(repo), status: Samen.Kms.Fingerprint.describe(state)}]
-    end
+    adapter = Samen.Kms.adapter()
+
+    if Samen.Kms.answers?(adapter, :restore_state, 0),
+      do: [%{plane: "kms_restore", adapter: inspect(repo), status: Samen.Kms.Fingerprint.describe(adapter.restore_state())}],
+      else: []
   end
 
   # Only when an operator has recorded keys lost: the number, as a row (not a failure: a recorded loss is not an outage).
@@ -255,10 +256,11 @@ defmodule Mix.Tasks.Samen.Doctor do
     %{plane: "kms", adapter: inspect(adapter), status: status}
   end
 
-  # What the start of the app would say, in full, for a store that has a start check; else the adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
+  # What the start of the app would say, in full, for a store that has a start check; else the adapter's own read-only health check
+  # (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
   # of the key directory on this machine, never a network call, a key read or a write.
   defp kms_store_status(adapter) do
-    case Samen.Kms.ask(adapter, :start_check, [[]], nil) || Samen.Kms.store_status(adapter) do
+    case if(Samen.Kms.answers?(adapter, :start_check, 1), do: adapter.start_check([]), else: Samen.Kms.store_status(adapter)) do
       :ok -> "ready"
       {:error, _cause, text} -> "NOT READY: " <> text
       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)

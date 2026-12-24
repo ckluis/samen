@@ -146,8 +146,8 @@ defmodule Samen.KmsDatabaseCopyTest do
     end
 
     test "a key store that keeps no key in the database is not asked about a copy" do
-      assert Kms.ask(Samen.Kms.FileBacked, :key_in_copy, [LiveRepo, "a"], :not_asked) == :not_asked
-      refute Kms.ask(DatabaseBacked, :key_in_copy, [LiveRepo, "a"], :not_asked) == :not_asked
+      refute Kms.answers?(Samen.Kms.FileBacked, :key_in_copy, 2)
+      assert Kms.answers?(DatabaseBacked, :key_in_copy, 2)
     end
   end
 
@@ -406,7 +406,7 @@ defmodule Samen.KmsDatabaseCopyTest do
       Application.put_env(:samen_core, :kms_adapter, Samen.Kms.FileBacked)
       assert Fingerprint.refresh() == nil
       assert Fingerprint.read() == nil
-      assert Kms.ask(Samen.Kms.FileBacked, :restore_state, [], :not_asked) == :not_asked
+      refute Kms.answers?(Samen.Kms.FileBacked, :restore_state, 0)
     end
   end
 end

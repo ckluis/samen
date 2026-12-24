@@ -326,7 +326,8 @@ defmodule Samen.Kms.AfterRestore do
 
   defp on_record(true, source, n) do
     [kind | _reason] = source |> source_name() |> String.split(" ")
-    Kms.ask(Kms.adapter(), :restore_settled, [%{source: kind, reapplied: n}], :none)
+    adapter = Kms.adapter()
+    if Kms.answers?(adapter, :restore_settled, 1), do: adapter.restore_settled(%{source: kind, reapplied: n}), else: :none
   end
 
   # Which stored files belong to a subject: what the app configures, and what an application's start derives from its resources

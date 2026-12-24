@@ -241,7 +241,9 @@ defmodule Samen.Kms do
   """
   @spec start_check!(keyword()) :: :ok
   def start_check!(opts \\ []) do
-    case ask(adapter(), :start_check, [opts], :ok) do
+    adapter = adapter()
+
+    case if(answers?(adapter, :start_check, 1), do: adapter.start_check(opts), else: :ok) do
       :ok ->
         :ok
 
@@ -253,13 +255,7 @@ defmodule Samen.Kms do
   end
 
   @doc false
-  # what `adapter` answers to an optional callback, or `default` when it does not have it
-  @spec ask(term(), atom(), [term()], default) :: term() | default when default: term()
-  def ask(adapter, callback, args, default) do
-    if answers?(adapter, callback, length(args)), do: apply(adapter, callback, args), else: default
-  end
-
-  @doc false
+  # whether `adapter` has an optional callback; each caller names the callback it then calls
   @spec answers?(term(), atom(), arity()) :: boolean()
   def answers?(adapter, callback, arity), do: is_atom(adapter) and Code.ensure_loaded?(adapter) and function_exported?(adapter, callback, arity)
 
@@ -415,7 +411,7 @@ defmodule Samen.Kms do
 
   # advice about a key directory is for a store that has one
   defp refusal(adapter, rule, message) do
-    advice = if ask(adapter, :store_words, [], nil), do: [], else: [@key_dir_instructions | earlier_directory_hint(rule)]
+    advice = if answers?(adapter, :store_words, 0), do: [], else: [@key_dir_instructions | earlier_directory_hint(rule)]
     Enum.join(["Samen.Kms refuses to boot: " <> message | advice], "\n\n")
   end
 

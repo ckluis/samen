@@ -36,5 +36,5 @@ defmodule Samen.Kms.StoreWords do
 
   @doc "The words for `adapter`."
   @spec of(term()) :: t()
-  def of(adapter \\ Samen.Kms.adapter()), do: Map.merge(@directory, Samen.Kms.ask(adapter, :store_words, [], %{}))
+  def of(adapter \\ Samen.Kms.adapter()), do: if(Samen.Kms.answers?(adapter, :store_words, 0), do: Map.merge(@directory, adapter.store_words()), else: @directory)
 end

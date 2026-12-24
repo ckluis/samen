@@ -681,7 +681,9 @@ defmodule Samen.Vault do
   end
 
   defp key_in_copy_leaks(subject_id, repo) do
-    case Kms.ask(Kms.adapter(), :key_in_copy, [repo, subject_id], {:ok, false}) do
+    adapter = Kms.adapter()
+
+    case if(Kms.answers?(adapter, :key_in_copy, 2), do: adapter.key_in_copy(repo, subject_id), else: {:ok, false}) do
       {:ok, false} ->
         []
 
