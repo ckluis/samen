@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a person's data is exported and erased from the settings
+
+- `/settings/privacy` is part of `samen_settings_routes`, so every app with the settings has it. An owner or an admin finds a record of
+  their organisation by kind, by a search over names and addresses, or by its id, and sees what an export of it holds, names without
+  showing, and leaves out.
+- The export is the answer to the request: a JSON file, not stored and not linked, and on the audit trail before it is given.
+- An erasure starts with typed words that carry the end of the record's id and runs in the background. A record of somebody who is
+  still a member is refused until they are removed on the members page. The page shows each erasure's state, and says "complete" only
+  when no backup can hold the key any more.
+- On the operator plane the pages are masked and read-only, and there is no search.
+- `Samen.Dsar.contents/2` says what an export would hold without opening a value. `Samen.Dsar.People` finds records of an organisation that
+  are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
+- An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,

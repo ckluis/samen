@@ -300,7 +300,8 @@ defmodule Journey.Steps do
     people: [
       p1: "the owner's members page lists the teammate and changes their role, which counts at once",
       p2: "the owner removes the teammate after a confirm step; their session loses the org",
-      p3: "the owner changes their own password: this session stays, the old password is refused and the new one signs in"
+      p3: "the owner changes their own password: this session stays, the old password is refused and the new one signs in",
+      p4: "the owner finds the removed teammate under Personal data, downloads the export, and erases the record with typed words; the page says when it is done"
     ]
   ]
 
@@ -1195,6 +1196,42 @@ defmodule Journey.Steps do
     if member_row(after_removal, mate.email), do: fail!("#{after_removal.req}: the removed teammate is still listed")
     gone = follow(:teammate, Http.get(:teammate, "/settings/members"))
     lacks_text!(gone, owner.email)
+    ctx
+  end
+
+  def p4(ctx) do
+    mate = person(ctx, :teammate)
+    _ = need!(ctx, [:teammate, :membership_id], "p1")
+    start = Http.get(:owner, "/settings/privacy") |> status!(200)
+
+    page =
+      Html.hrefs(start.body)
+      |> Enum.filter(&(&1 =~ "kind="))
+      |> Enum.map(&(Http.get(:owner, &1) |> status!(200)))
+      |> Enum.find(&String.contains?(&1.body, mate.email)) || fail!("GET /settings/privacy: no kind of record lists the teammate")
+
+    [_, id] =
+      Regex.scan(~r|<tr id="privacy-row-([0-9a-f-]{36})".*?</tr>|s, page.body)
+      |> Enum.find(fn [row, _id] -> String.contains?(row, mate.email) end)
+
+    path = "/settings/privacy/#{id}"
+    record = Http.get(:owner, path) |> status!(200) |> has_text!(mate.email)
+    form = form!(record, &(&1.id == "privacy-export-form"), "export form")
+    submit(:owner, form, %{}, form.action) |> status!(200) |> has_raw!(mate.email) |> has_raw!("not_included")
+
+    form = form!(record, &(&1.id == "privacy-erase-form"), "erasure form")
+    submit(:owner, form, %{"typed" => "ERASE"}, form.action) |> redirect!(&(&1 =~ "status=wrong_words"))
+    submit(:owner, form, %{"typed" => "ERASE " <> String.slice(id, -8, 8)}, form.action) |> redirect!(&(&1 =~ "status=asked"))
+
+    # the app's own background queue does it; "complete" is what a development key directory, which nothing backs up, says
+    done =
+      Enum.find_value(1..60, fn _ ->
+        r = Http.get(:owner, "/settings/privacy/erasures") |> status!(200) |> has_raw!(id)
+        if r.body =~ "<strong>complete</strong>", do: r, else: Process.sleep(500) && nil
+      end)
+
+    done || fail!("GET /settings/privacy/erasures: the erasure of the teammate was not done within 30 seconds")
+    Http.get(:owner, path) |> status!(200) |> lacks_text!(mate.email)
     ctx
   end
 

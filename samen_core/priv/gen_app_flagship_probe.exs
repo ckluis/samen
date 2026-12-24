@@ -1306,6 +1306,7 @@ try do
 
   # The members page, and the change-password page (`spine_sessions`), which requires a signed-in person.
   check.("/settings/members?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
+  check.("/settings/privacy?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
   refuses.("/settings/security/password", "the change-password page must only serve a signed-in person")
 
   # B-SEC / S3 (luminary pre-merge BLOCKER) — the 2FA-ENROLL route is MOUNTED (Addendum 2: it
