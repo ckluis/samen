@@ -1,0 +1,19 @@
+# SABOTAGE: The page of erasures looks for the person who asked in the domain of the mount
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: who asked for an erasure is masked for an operator
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 943eb120..81a023c7 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Web.Settings.Privacy do
+   end
+ 
+   defp name_of(mount, scope, id) do
+-    with %{name: name} <- People.find(id, scope.actor.org_id, scope.actor, repo: mount.repo, domains: [people_domain(mount)]), do: name
++    with %{name: name} <- People.find(id, scope.actor.org_id, scope.actor, repo: mount.repo, domains: [if(people_domain(mount), do: mount.domain)]), do: name
+   end
+ 
+   # the domain the people of the app are in, which is the framework's when the app uses its Identity

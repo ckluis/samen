@@ -398,15 +398,17 @@ defmodule Samen.Web.PrivacyPageTest do
     end
 
     test "who asked for an erasure is masked for an operator", ctx do
+      # an app whose settings name the domain that keeps Billing and Support: its people are in the framework's Identity
+      Application.put_env(:samen_core, :host_domains, [Samen.WebTest.Crm, Samen.WebTest.Operator, Identity])
       login = H.log_in(ctx.admin)
       user = SpineAccounts.user_id(ctx.admin, ctx.org_id)
       Identity.User |> Ash.get!(user, authorize?: false) |> Ash.Changeset.for_update(:update, %{full_name: %{first: "Adelheid", last: "Admiral"}}) |> Ash.update!(authorize?: false)
       crafted(login, "#{@path}/#{ctx.zoe.id}/erase", %{"org" => ctx.org_id, "typed" => Privacy.words(ctx.zoe.id)})
       socket = open(login, PrivacyErasuresLive, "/erasures", ctx)
-      assert dom(PrivacyErasuresLive, socket) =~ "Adelheid Admiral"
-      # the table only: the sidebar of this built socket still names the person who logged in
-      page = dom(PrivacyErasuresLive, on_operator_plane(PrivacyErasuresLive, socket, ctx))
-      [masked] = Regex.run(~r/<table id="privacy-erasures".*?<\/table>/s, page)
+      # the table only: the sidebar of this built socket names the person who logged in
+      table = &hd(Regex.run(~r/<table id="privacy-erasures".*?<\/table>/s, dom(PrivacyErasuresLive, &1)))
+      assert table.(socket) =~ "Adelheid Admiral"
+      masked = table.(on_operator_plane(PrivacyErasuresLive, socket, ctx))
       assert_masked_dom!(masked, ["Adelheid", "Admiral"])
       assert masked =~ ctx.zoe.id
       assert_leak_detected!(String.replace(masked, mask(), "Adelheid Admiral"), "Adelheid")
