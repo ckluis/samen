@@ -302,6 +302,25 @@ defmodule Samen.Automation.DecideTest do
       refused_then_decided!(run, :ok, someone(:admin, ctx.org))
     end
 
+    test "is confirmed only in the organisation of the approval", ctx do
+      run = waiting!(ctx, by_two())
+      kinds = [kinds: %{Decide.kind() => {:tenant, Decide}}]
+      ref = "samen:workflow_run:#{run.id}:1:yes"
+
+      # Two admins elsewhere, with an approval of their own that names this run.
+      first = someone(:admin)
+      second = someone(:admin, first.org)
+      {:ok, foreign} = Approvals.request(%{org_id: first.org, kind: Decide.kind(), subject_ref: ref, requested_by: first.id}, kinds)
+      assert {:error, :not_found} = Approvals.approve(foreign.id, second.id, kinds)
+      assert %{state: :waiting} = now(run)
+
+      admin = someone(:admin, ctx.org)
+      {:ok, own} = Approvals.request(%{org_id: ctx.org, kind: Decide.kind(), subject_ref: ref, requested_by: ctx.id}, kinds)
+      assert {:ok, _approved, %{run_id: id, seq: 1}} = Approvals.approve(own.id, admin.id, kinds)
+      assert id == run.id
+      assert %{state: :running, current_step: "go"} = now(run)
+    end
+
     test "starts anew when the first one may not decide any more", ctx do
       run = waiting!(ctx, by_two())
       first = someone(:admin, ctx.org)
