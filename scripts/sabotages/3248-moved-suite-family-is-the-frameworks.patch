@@ -1,0 +1,19 @@
+# SABOTAGE: The scopes of a stored API key are read against the name of the framework
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: the scope family is still `identity`: one type of it, another family, and a family named after the framework
+diff --git a/samen_core/lib/samen/suite.ex b/samen_core/lib/samen/suite.ex
+index cada9cea..1c1fefe2 100644
+--- a/samen_core/lib/samen/suite.ex
++++ b/samen_core/lib/samen/suite.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Suite do
+   defp family(from) do
+     quote do
+       @doc false
+-      def samen_api_family, do: unquote(from |> Module.split() |> List.last() |> Macro.underscore())
++      def samen_api_family, do: unquote(from |> Module.split() |> then(fn _ -> "scopes" end))
+     end
+   end
+ 
