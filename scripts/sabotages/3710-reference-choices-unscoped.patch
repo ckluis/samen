@@ -1,0 +1,19 @@
+# SABOTAGE: The choices of a reference hold other organisations' entries.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/references_test.exs
+# MUST_FAIL: red: another organisation's entry is no choice, and as the present value it is not named
+diff --git a/samen_web/lib/samen/web/references.ex b/samen_web/lib/samen/web/references.ex
+index 27c80efa..cc8017ad 100644
+--- a/samen_web/lib/samen/web/references.ex
++++ b/samen_web/lib/samen/web/references.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Web.References do
+   end
+ 
+   defp read(query, scope) do
+-    case Ash.read(query, scope: scope) do
++    case scope && Ash.read(query, authorize?: false) do
+       {:ok, records} ->
+         records
+ 

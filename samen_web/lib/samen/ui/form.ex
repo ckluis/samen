@@ -112,6 +112,7 @@ defmodule Samen.UI.Form do
     assigns =
       assigns
       |> assign(:errors, errors)
+      |> assign(:field, %{field | value: Samen.UI.Value.input(field.value)})
       |> assign(:error_id, if(errors != [], do: "#{field.id}-errors"))
 
     ~H"""
