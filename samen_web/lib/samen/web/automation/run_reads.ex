@@ -172,7 +172,7 @@ defmodule Samen.Web.Automation.RunReads do
   def card(mount, scope, run) do
     with %{"record_id" => id, "resource_key" => key} when is_binary(id) <- Envelope.of_run(run) do
       case Names.resolve(key) do
-        {:ok, resource} -> with {:ok, card} <- ObjectRef.resolve(mount, scope, %ObjectRef{key: ObjectRef.Catalog.key_for(resource), id: id}), do: card
+        {:ok, resource} -> with {:ok, card} <- ObjectRef.resolve_string(mount, scope, ObjectRef.ref_for(resource, id)), do: card
         :error -> {:error, :unknown_key}
       end
     else
