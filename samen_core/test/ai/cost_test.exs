@@ -111,6 +111,7 @@ defmodule Samen.AI.CostTest do
         [%{@entry | model: "not a model id"}],
         [%{@entry | provider: "not a provider"}],
         [%{@entry | provider: 7}],
+        [%{@entry | provider: nil}],
         [Map.delete(@entry, :cached_input)],
         [Map.put(@entry, :extra, 1)],
         [@entry, @entry],

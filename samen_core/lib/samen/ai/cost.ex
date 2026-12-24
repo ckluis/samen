@@ -85,7 +85,7 @@ defmodule Samen.AI.Cost do
   end
 
   defp entry(%{provider: provider, model: model, from: %Date{}} = entry) do
-    provider = if is_atom(provider), do: inspect(provider), else: provider
+    provider = if is_atom(provider) and provider != nil, do: inspect(provider), else: provider
 
     if Enum.sort(Map.keys(entry)) == @entry_keys and Trace.identifier?(provider) and Trace.model_identifier?(model) and
          Enum.all?(@rates, &rate?(entry[&1])),
