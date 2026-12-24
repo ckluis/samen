@@ -21,7 +21,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
   |---|---|---|
   | `body` | freeform authored content, default-deny-CDC-excluded, NOT vaulted — but
     write-guarded: `Samen.Pii.FreeTextScan` (the F3 Unit 6 tenant free-text chokepoint,
-    already shipped on `Marketing.Suppression.notes`) refuses a bare email/SSN/phone
+    already shipped on `Marketing.Suppression.notes`) refuses a text with an email/SSN/phone
     -shaped value at the write boundary (fail-closed, DB unchanged) | no (guarded) |
   | `secure_body` | PII-classified rich text — the caller who KNOWS a body carries subject
     PII writes it here instead of `body` | **yes** — `vault: :pii_doc_body` (Doc) /
@@ -70,7 +70,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
         (`Samen.Web.ObjectRef`, `samen:<key>:<uuid>` pattern — never a FK).
 
         `body` is plain freeform content, write-guarded by `Samen.Pii.FreeTextScan`
-        (refuses a bare email/SSN/phone-shaped value). `secure_body` is the vaulted
+        (refuses a text that holds an email address or a phone number). `secure_body` is the vaulted
         alternative (`vault: :pii_doc_body`) for content the caller has classified as
         carrying subject PII — masked per plane like any other 🔒 field (INV-1).
 
@@ -107,22 +107,21 @@ defmodule Samen.Scopes.Docs.Blueprint do
           )
           # Plain freeform content — FreeTextScan-guarded (see moduledoc).
           attribute(:body, :string, public?: true,
-            description: "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body."
+            description: "Text of the document. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body."
           )
           # The generic object-ref anchor (mirrors Samen.Scopes.Work.Task) —
-          # CRM/host-agnostic, never a belongs_to. Org-scope enforced at the
-          # samen_web ObjectRef.resolve write boundary, not here.
+          # CRM/host-agnostic, never a belongs_to; `Samen.Policy.SubjectInOrg` checks it.
           attribute(:subject_key, :string, public?: true,
             description: "Kind of object the document is attached to, as its object-reference key such as crm.person; empty for one that stands alone."
           )
           attribute(:subject_id, :uuid, public?: true,
-            description: "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first."
+            description: "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived."
           )
           attribute(:custom, :map, public?: true)
           # Plain uuid — mirrors Samen.Scopes.Work.Task.owner_id (no cross-scope
           # coupling to a specific Identity module shape at mount time).
           attribute(:owner_id, :uuid, public?: true,
-            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+            description: "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization."
           )
         end
 
@@ -137,6 +136,8 @@ defmodule Samen.Scopes.Docs.Blueprint do
           # F3 Unit 6 tenant free-text write chokepoint (already shipped on
           # Marketing.Suppression.notes) — adopted here at 0 new framework LOC.
           change({Samen.Pii.FreeTextScan, fields: [:body]})
+          change({Samen.Policy.SubjectInOrg, optional: true})
+          change(Samen.Policy.OwnerInOrg)
         end
 
         actions do
@@ -204,17 +205,17 @@ defmodule Samen.Scopes.Docs.Blueprint do
         attributes do
           # Plain freeform content — FreeTextScan-guarded (see moduledoc).
           attribute(:body, :string, public?: true,
-            description: "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body."
+            description: "Text of the note. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body."
           )
           attribute(:subject_key, :string, public?: true,
             description: "Kind of object the note is attached to, as its object-reference key such as crm.person; empty for one that stands alone."
           )
           attribute(:subject_id, :uuid, public?: true,
-            description: "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first."
+            description: "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived."
           )
           attribute(:custom, :map, public?: true)
           attribute(:owner_id, :uuid, public?: true,
-            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+            description: "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization."
           )
         end
 
@@ -227,6 +228,8 @@ defmodule Samen.Scopes.Docs.Blueprint do
 
         changes do
           change({Samen.Pii.FreeTextScan, fields: [:body]})
+          change({Samen.Policy.SubjectInOrg, optional: true})
+          change(Samen.Policy.OwnerInOrg)
         end
 
         actions do

@@ -210,7 +210,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization."
+            "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 
@@ -292,9 +292,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
           end
 
           policy action_type([:create, :update, :destroy]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: the billing engines do (authorize?: false), and an admin through Samen.Billing.ManualEntry")
+            forbid_if(always())
           end
         end
       end
@@ -515,7 +514,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization."
+            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 
@@ -647,9 +646,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
           end
 
           policy action_type([:create, :update, :destroy]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: the billing engines do (authorize?: false), and an admin through Samen.Billing.ManualEntry")
+            forbid_if(always())
           end
         end
       end
@@ -680,7 +678,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization."
+            "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization."
           )
         end
 
@@ -762,9 +760,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
           end
 
           policy action_type([:create, :update, :destroy]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: the billing engines do (authorize?: false)")
+            forbid_if(always())
           end
         end
       end
@@ -937,7 +934,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         vault-excluded CDC projection and feed cross-tenant revenue tiers under the
         k-anon floors without a masking fork (ADR-017 §3).
 
-        Org-scoped: `OrgScope` read + admin-gated create (the change writes with
+        Org-scoped: `OrgScope` read; no actor creates a row (the change writes with
         `authorize?: false` as a framework emit, like the notifications engine).
         """
         use Samen.Resource,
@@ -950,7 +947,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role."
+            "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row."
           )
         end
 
@@ -1078,13 +1075,9 @@ defmodule Samen.Scopes.Billing.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # Append is admin-gated on the tenant plane; the framework change writes
-          # with authorize?: false (a system-emitted row, like the notifications
-          # engine), so this gate governs any DIRECT caller.
           policy action_type(:create) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: the change on Subscription appends it (authorize?: false)")
+            forbid_if(always())
           end
         end
       end
@@ -1269,7 +1262,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization."
+            "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 
@@ -1356,9 +1349,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
           end
 
           policy action_type([:create, :update, :destroy]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: the billing engines do (authorize?: false), and an admin through Samen.Billing.ManualEntry")
+            forbid_if(always())
           end
         end
       end

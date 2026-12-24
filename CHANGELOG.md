@@ -98,6 +98,31 @@ All notable changes to Samen are recorded here. The format follows
   are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
 - An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
 
+
+
+### Changed: what a record of the framework may name, and which records only the framework writes
+
+- A document, a note and a task name an object of their own organisation, or none (`Samen.Policy.SubjectInOrg` with `optional: true`); their
+  owner, and a project's, is the person who writes or an active member of the organisation (`Samen.Policy.OwnerInOrg`). Both rules look at
+  a write that sets the field, so a record whose owner has left stays editable.
+- A text that is not vault-routed refuses an e-mail address and a phone number with its country code anywhere in it, and a national
+  phone number or a US social security number as the whole text (`Samen.PiiValueShape.classify_text/1`). Amounts, order numbers, dates and
+  file names pass; `Samen.PiiTextShapeTest` holds both lists. The reason an operator writes is checked the same way.
+- Invoices, subscriptions, payments, entitlements and the movements of a subscription are written by the billing engines, and a consent
+  event by the write of its subscriber. What an admin enters on a billing page goes through `Samen.Billing.ManualEntry`: the admin role,
+  the person's own organisation, and an audit event `billing_manual_entry` in the same transaction.
+- A request for approval is decided through `Samen.Approvals` only, which keeps the two parties apart and runs the handler.
+- `:destroy_permanently` of a framework resource belongs to the retention and erasure engines. `archived_at` is no input of an app's
+  own archivable resource either: archiving and restoring set it.
+- `completed_at` of a task and `closed_at` of a ticket follow the status. The deadline of a ticket (`sla_breach_at`) is filled from its
+  service level. A date the write gives is kept.
+- The breach worker flags a late ticket and writes its audit event in an app without escalations too. Archived tickets and tickets resolved
+  in time are left alone. A satisfaction score is 1 to 5, and the minutes of a service level are at least 1.
+- A delete writes a last version that holds the record as it was, so the retention sweep removes archived pages, posts and blocks and
+  keeps their history.
+- The page that writes a campaign offers the templates that are in use.
+- What an app does: step D48 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: who may write the framework's own records, and what a write may say
 
 - A create, update or destroy of a resource the framework declares needs at least the `:member` role, whatever the policies of the resource

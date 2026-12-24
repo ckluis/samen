@@ -165,7 +165,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
   end
 
   # =========================================================================
-  # Subscription — admin-gated writes.
+  # Subscription — the billing engines write it.
   # =========================================================================
 
   test "member cannot create a subscription (admin-gate)" do
@@ -187,11 +187,21 @@ defmodule Demo.BillingScopeRbacRedPathTest do
     assert {:error, %Ash.Error.Forbidden{}} = result
   end
 
-  test "admin CAN create a subscription (positive control)" do
+  test "an admin cannot create a subscription either; the billing engine does (positive control)" do
     org = mk_org("rbac-sub-admin")
     admin = mk_actor(org.id, :admin)
     customer = mk_customer(org.id)
     plan = mk_plan(org.id)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Subscription
+             |> Ash.Changeset.for_create(:create, %{
+               org_id: org.id,
+               customer_id: customer.id,
+               plan_id: plan.id,
+               status: :active
+             })
+             |> Ash.create(actor: admin.actor, authorize?: true)
 
     assert {:ok, sub} =
              Subscription
@@ -201,7 +211,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
                plan_id: plan.id,
                status: :active
              })
-             |> Ash.create(actor: admin.actor, authorize?: true)
+             |> Ash.create(authorize?: false)
 
     assert sub.status == :active
   end
@@ -303,12 +313,22 @@ defmodule Demo.BillingScopeRbacRedPathTest do
     assert {:error, %Ash.Error.Forbidden{}} = result
   end
 
-  test "admin CAN create an entitlement (positive control)" do
+  test "an admin cannot create an entitlement either; the billing engine does (positive control)" do
     org = mk_org("rbac-ent-admin")
     admin = mk_actor(org.id, :admin)
     customer = mk_customer(org.id)
     plan = mk_plan(org.id)
     sub = mk_subscription(org.id, customer.id, plan.id)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Entitlement
+             |> Ash.Changeset.for_create(:create, %{
+               org_id: org.id,
+               subscription_id: sub.id,
+               feature: :sso,
+               granted: true
+             })
+             |> Ash.create(actor: admin.actor, authorize?: true)
 
     assert {:ok, ent} =
              Entitlement
@@ -318,7 +338,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
                feature: :sso,
                granted: true
              })
-             |> Ash.create(actor: admin.actor, authorize?: true)
+             |> Ash.create(authorize?: false)
 
     assert ent.feature == :sso
     assert ent.granted == true

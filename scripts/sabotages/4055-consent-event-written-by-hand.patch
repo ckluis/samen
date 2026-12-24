@@ -1,0 +1,19 @@
+# SABOTAGE: An admin writes a consent event by hand.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Subscriber and ConsentEvent: each change of consent is one row, the latest decides, and nobody changes a row
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index f3cbb705..fe6254b2 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -1138,7 +1138,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+           policy action_type(:create) do
+             description("no actor writes this row: Samen.Marketing.ConsentChange appends it with the write of the subscriber (authorize?: false)")
+-            forbid_if(always())
++            authorize_if(always())
+           end
+         end
+       end

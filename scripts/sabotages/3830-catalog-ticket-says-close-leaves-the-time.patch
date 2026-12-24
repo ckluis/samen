@@ -1,19 +1,19 @@
-# SABOTAGE: The text of a ticket says that a change of the status fills the closing time.
+# SABOTAGE: The text of a ticket says that a change of the status leaves the closing time alone.
 #
 # Flips the named test(s).
 # APP: demo
 # TEST_FILES: test/support_catalog_behaviour_test.exs
-# MUST_FAIL: Ticket: resolved_at follows the status, closed_at and the deadline are the app's, and the outside id is unique in the organization
+# MUST_FAIL: Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization
 diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
-index f8bfc542..e4997e61 100644
+index ae03156b..9eb17f56 100644
 --- a/samen_core/lib/samen/scopes/support/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/support/blueprint.ex
-@@ -238,7 +238,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+@@ -244,7 +244,7 @@ defmodule Samen.Scopes.Support.Blueprint do
              description: "When the ticket was resolved. Filled when the status becomes resolved and it is still empty."
            )
            attribute(:closed_at, :utc_datetime, public?: true,
--            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
-+            description: "When the ticket was closed, set by the app; a change of the status fills it."
+-            description: "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again."
++            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
            )
            attribute(:custom, :map, public?: true)
            # Opaque external ID (Zendesk-style integration reference). Not PII.

@@ -146,6 +146,7 @@ defmodule Samen.Web.Marketing.Reads do
     Guard.run(:marketing_templates, scope, fn ->
       Mount.resource(mount, Template)
       |> Ash.Query.ensure_selected([:name, :subject_line, :body_html, :body_text, :from_name, :from_address, :enabled])
+      |> Ash.Query.filter(enabled == true)
       |> Ash.Query.sort(name: :asc)
       |> Ash.Query.limit(@detail_limit)
       |> Ash.read!(scope: scope)

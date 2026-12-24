@@ -3181,7 +3181,7 @@
       "table_name": "dpc_customer"
     },
     {
-      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpe_custom",
@@ -3326,7 +3326,7 @@
       "table_name": "dpe_entitlement"
     },
     {
-      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpi_amount_due_cents",
@@ -3784,7 +3784,7 @@
       "table_name": "dpr_price"
     },
     {
-      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dps_cancel_at",
@@ -4054,7 +4054,7 @@
       "table_name": "dpu_usage"
     },
     {
-      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row.",
       "fields": [
         {
           "column_name": "dpv_customer_id",
@@ -4319,7 +4319,7 @@
       "table_name": "dpx_usage_event"
     },
     {
-      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpy_amount_cents",
@@ -4738,7 +4738,7 @@
         },
         {
           "column_name": "dqk_breached",
-          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -4746,7 +4746,7 @@
         },
         {
           "column_name": "dqk_closed_at",
-          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
+          "description": "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -4816,7 +4816,7 @@
         },
         {
           "column_name": "dqk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -4913,7 +4913,7 @@
         },
         {
           "column_name": "dql_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
+          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
@@ -4976,7 +4976,7 @@
         },
         {
           "column_name": "dql_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
+          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
@@ -5323,7 +5323,7 @@
         },
         {
           "column_name": "dqs_score",
-          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
+          "description": "The rating given, a whole number from 1 to 5; required. The support page shows the average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,
@@ -6678,7 +6678,7 @@
         },
         {
           "column_name": "dwp_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6733,7 +6733,7 @@
         },
         {
           "column_name": "dwt_completed_at",
-          "description": "When the task was done, set by whoever records it; the timeline shows it instead of the creation date.",
+          "description": "When the task was done: filled when the status becomes completed, unless the write says when, and emptied when the task is open again. The timeline shows it instead of the creation date.",
           "label": "Completed at",
           "logical_name": "completed_at",
           "pii": false,
@@ -6796,7 +6796,7 @@
         },
         {
           "column_name": "dwt_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6834,7 +6834,7 @@
             "cancelled"
           ],
           "column_name": "dwt_status",
-          "description": "Where the task stands, pending by default. A change to completed does not fill completed_at.",
+          "description": "Where the task stands, pending by default. A change to completed fills completed_at.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6842,7 +6842,7 @@
         },
         {
           "column_name": "dwt_subject_id",
-          "description": "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key.",
+          "description": "Id of the object the task is about, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -7377,7 +7377,7 @@
       "table_name": "fbc_customer"
     },
     {
-      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbe_custom",
@@ -7522,7 +7522,7 @@
       "table_name": "fbe_entitlement"
     },
     {
-      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbi_amount_due_cents",
@@ -7980,7 +7980,7 @@
       "table_name": "fbr_price"
     },
     {
-      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbs_cancel_at",
@@ -8250,7 +8250,7 @@
       "table_name": "fbu_usage"
     },
     {
-      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row.",
       "fields": [
         {
           "column_name": "fbv_customer_id",
@@ -8515,7 +8515,7 @@
       "table_name": "fbx_usage_event"
     },
     {
-      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fby_amount_cents",
@@ -8951,7 +8951,7 @@
         },
         {
           "column_name": "fdd_body",
-          "description": "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
+          "description": "Text of the document. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -8991,7 +8991,7 @@
         },
         {
           "column_name": "fdd_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -8999,7 +8999,7 @@
         },
         {
           "column_name": "fdd_subject_id",
-          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
+          "description": "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -9059,7 +9059,7 @@
         },
         {
           "column_name": "fdn_body",
-          "description": "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
+          "description": "Text of the note. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -9099,7 +9099,7 @@
         },
         {
           "column_name": "fdn_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -9107,7 +9107,7 @@
         },
         {
           "column_name": "fdn_subject_id",
-          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
+          "description": "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -10093,7 +10093,7 @@
         },
         {
           "column_name": "fmp_notes",
-          "description": "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused.",
+          "description": "Note on the entry. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -10383,7 +10383,7 @@
       "table_name": "fmt_template"
     },
     {
-      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role.",
+      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one.",
       "fields": [
         {
           "allowed_values": [
@@ -11438,7 +11438,7 @@
         },
         {
           "column_name": "fsk_breached",
-          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -11446,7 +11446,7 @@
         },
         {
           "column_name": "fsk_closed_at",
-          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
+          "description": "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -11516,7 +11516,7 @@
         },
         {
           "column_name": "fsk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -11613,7 +11613,7 @@
         },
         {
           "column_name": "fsl_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
+          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
@@ -11676,7 +11676,7 @@
         },
         {
           "column_name": "fsl_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
+          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
@@ -12023,7 +12023,7 @@
         },
         {
           "column_name": "fss_score",
-          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
+          "description": "The rating given, a whole number from 1 to 5; required. The support page shows the average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,

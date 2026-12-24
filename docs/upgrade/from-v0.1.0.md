@@ -2572,7 +2572,6 @@ key of the managed key store. Every other app changes nothing: two people who ke
 Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
-
 ### D45. The settings have pages to export and erase a person's data
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
@@ -2674,7 +2673,7 @@ keep their own rules; one with `archivable: true` gets step 4.
    and `cancel` (call `Samen.Approvals`), `SupportReplyDraft.mark_sent`, a chat participant's removal. Code of yours that does the
    framework's part passes `authorize?: false`.
 4. `Ash.destroy/2` on an archivable resource does what `Samen.Archival.archive/2` does: it writes a `record_archived` audit event and
-   archives the parts (a ticket's conversations, a page's blocks, a task's subtasks). Use `:destroy_permanently` where you want the row gone.
+   archives the parts (a ticket's conversations, a page's blocks, a task's subtasks). To remove a row for good see step D48.
 5. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`.
 6. `display_name` of a contact is a plain text, so it is not masked and an erasure does not reach it. The framework writes a neutral text
    there. Stored contacts are the person's to decide. On the running deployment, with its key store, count them:
@@ -2693,6 +2692,44 @@ Find it: `rg -n 'status: :published|published_at:|breached:|converted_|archived_
 
 Why: a role, a state and a name each have one place that decides. If skipped: calls that name an owned field fail, and labels stored
 earlier keep the name. (CHANGELOG: "Changed: who may write the framework's own records, and what a write may say")
+
+### D48. What a record may name, and the records only the framework writes
+
+**When this applies.** Your app mounts Docs, Work, Support, Marketing, Billing or Approvals (`rg -n 'use Samen.Scopes|Samen.Approvals' lib`), has a
+resource of its own with `archivable: true`, or uses `Samen.Pii.FreeTextScan`. There is no migration, and stored rows stay as they are.
+
+1. `subject_key` and `subject_id` of a `Doc`, `Note` and `Task` are set together and name a row of the same organisation that is not
+   archived. The key is `<scope>.<resource>` of a resource of your app or of the framework (`crm.person`). A test or seed that made up an id creates the row first.
+2. `owner_id` of a `Doc`, `Note`, `Task` and `Project` is the person who writes, or an active member of the organisation. The members come from
+   `config :samen_core, Samen.Identity.ActiveMember, membership: ...` (step D12), else from the Identity mount
+   beside the scope, else from the framework's Identity. Where none of them exists, only the person's own id is accepted.
+3. No actor writes `Invoice`, `Subscription`, `Payment`, `Entitlement`, `SubscriptionEvent` or `ConsentEvent`, an owner included. A page of yours that
+   lets an admin enter one calls `Samen.Billing.ManualEntry` (`create_invoice/3`, `delete_invoice/3`, `delete_subscription/3`,
+   `set_entitlement/3`) with the person's scope. A job, a webhook or a seed passes `authorize?: false`. A consent event is written by
+   changing the subscriber.
+4. Approve and reject through `Samen.Approvals.approve/3` and `reject/3`; the actions of the resource take no actor.
+5. `:destroy_permanently` of a framework resource takes no actor: archive the row and let `Samen.Retention` remove it, or pass
+   `authorize?: false` where removing it is the app's own work. An app's own resource keeps its policies for that action.
+6. `archived_at` is no input of your own archivable resources: use `Samen.Archival.archive/2` and `restore/2`. An import that states the
+   time uses `Ash.Changeset.force_change_attributes/2`.
+7. A text with `Samen.Pii.FreeTextScan` (the text of a document, a note and a suppression among them) refuses an e-mail address and a phone
+   number with its country code anywhere in it. Text about a person belongs in the vault-routed field (`secure_body`). The `reason` of an
+   impersonation and of a reveal request is checked the same way.
+8. Drop code that filled `completed_at` of a task, `closed_at` of a ticket, or the deadline of a ticket from its service level, unless you
+   want another time: a value your write gives is kept. A changed service level keeps the deadline the ticket has.
+9. With `Samen.Scopes.Support.SlaBreachWorker` in the crontab and no `Samen.Automation.Escalate` configured, tickets that are open past their
+   deadline are flagged at the first run after the deploy, each with an audit event and no notification.
+10. A satisfaction score outside 1 to 5 and service-level minutes below 1 are refused.
+11. Write the dictionary and the API document again: `mix samen.catalog.dump --output schema.dict.json` and, where the app keeps one,
+    `mix samen.verify.openapi ... --update`.
+
+Find it: `rg -n 'subject_id:|owner_id:|Invoice|Entitlement|ConsentEvent|destroy_permanently|archived_at:|completed_at:|closed_at:|sla_breach_at:' lib priv test`
+
+**Check.** `mix test` passes; an owner's direct create of an invoice answers forbidden, and one through `Samen.Billing.ManualEntry` leaves a
+`billing_manual_entry` audit event.
+
+Why: a record names what exists in its own organisation, and what counts money, consent or a decision has one writer. If skipped: the calls
+above are refused at run time. (CHANGELOG: "Changed: what a record of the framework may name, and which records only the framework writes")
 
 ### D49. The agent-health page shows what the AI calls cost
 
@@ -3278,10 +3315,11 @@ D45 (the pages to export and erase) comes from the build, not from the upgrade t
 
 D49 (the cost of AI calls) comes from the build, not from the upgrade test: `samen_core/test/ai/cost_test.exs` and `samen_web/test/samen/web/ai/agent_cost_test.exs`. It was not compared with a provider's bill.
 
-
 D46 (a campaign is sent in the background) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_web/test/samen/web/campaign_send_page_test.exs`, and the migration on the three reference apps, whose tables held no campaigns. The two SQL statements ran on test tables only, no upgraded app was run through it, and no email left through a real provider.
 
 D47 (who writes the framework's records) comes from the build, not from the upgrade test: `samen_core/test/suite_write_rights_test.exs`, `samen_core/test/clear_names_test.exs` and the behaviour tests of demo. The command ran on test databases only, and no upgraded app was run through it.
+
+D48 (what a record may name) comes from the build, not from the upgrade test: `samen_core/test/suite_value_checks_test.exs`, `samen_core/test/pii_text_shape_test.exs`, `samen_web/test/samen/web/billing_manual_entry_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 

@@ -1,0 +1,19 @@
+# SABOTAGE: Completing a task leaves its date empty.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: Task: completed_at is filled on completion, kept when given, and emptied when the task is open again
+diff --git a/samen_core/lib/samen/changes/stamp_status.ex b/samen_core/lib/samen/changes/stamp_status.ex
+index 7483d4e6..a85f9415 100644
+--- a/samen_core/lib/samen/changes/stamp_status.ex
++++ b/samen_core/lib/samen/changes/stamp_status.ex
+@@ -20,7 +20,7 @@ defmodule Samen.Changes.StampStatus do
+   end
+ 
+   defp stamp(changeset, status, field, before, status) when before != status,
+-    do: Ash.Changeset.force_change_attribute(changeset, field, DateTime.utc_now(:second))
++    do: tap(changeset, fn _ -> field end)
+ 
+   defp stamp(changeset, status, field, status, now) when now != status, do: Ash.Changeset.force_change_attribute(changeset, field, nil)
+   defp stamp(changeset, _status, _field, _before, _now), do: changeset

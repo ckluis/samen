@@ -1,0 +1,19 @@
+# SABOTAGE: A member removes a row of the framework for good.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: no actor destroys a row of the framework for good, an owner included; CONTROL: the engine does, and archiving stays
+diff --git a/samen_core/lib/samen/transformers/suite_write_rights.ex b/samen_core/lib/samen/transformers/suite_write_rights.ex
+index 70bddf8c..d1aa4f1c 100644
+--- a/samen_core/lib/samen/transformers/suite_write_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_write_rights.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Transformers.SuiteWriteRights do
+     Transformer.add_entity(dsl_state, [:policies], policy)
+   end
+ 
+-  defp closed(dsl_state), do: if(Info.archivable?(dsl_state), do: [:destroy_permanently], else: [])
++  defp closed(dsl_state), do: if(Info.archivable?(dsl_state), do: [], else: [])
+ 
+   defp own_fields(dsl_state) do
+     owned = Info.owned_fields(dsl_state)

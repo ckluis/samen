@@ -40,7 +40,7 @@ defmodule Samen.AuditChain do
   "who it was about becomes unrecoverable" is TRUE for the vaulted PII and the per-subject
   ciphertext, but does NOT extend to whatever free text an operator typed into a reason
   that flowed into `detail`. This is why `Samen.AuditChain.Writer` runs
-  `Samen.PiiReasonScan.check/2` (email/SSN/phone value-shape scan, fail-closed REJECT) on
+  `Samen.PiiReasonScan.check_composed/2` (email/SSN/phone value-shape scan, fail-closed REJECT) on
   `detail` at the write boundary — a best-effort belt that refuses a bare PII-shaped
   detail before it enters the immutable chain. It is not a taint proof; the load-bearing
   control is the human convention that reasons name the ticket, not the person.

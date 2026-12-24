@@ -67,7 +67,7 @@ defmodule Samen.VersionMeaningTest do
     record = create!(Snapshot, org, actor)
     record = record |> Ash.Changeset.for_update(:update, %{label: "Second"}, actor: actor) |> Ash.update!(actor: actor)
 
-    assert Info.description(Snapshot.Version) =~ "one row for each create, update and archive"
+    assert Info.description(Snapshot.Version) =~ "one row for each create, update, archive and delete"
     assert Enum.map(versions(Snapshot, record, actor), & &1.version_action_type) == [:create, :update]
 
     stranger = %{actor | org_id: Ash.UUID.generate()}

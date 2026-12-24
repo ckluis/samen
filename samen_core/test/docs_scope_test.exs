@@ -169,14 +169,14 @@ defmodule Samen.DocsScopeTest do
 
     test "the object-ref anchor (subject_key/subject_id) is a plain scalar pair, storable and readable",
          %{org: org, scope: scope} do
-      target_id = Ash.UUID.generate()
-      d = new_doc(scope, org, %{title: "Attached", subject_key: "crm.person", subject_id: target_id})
-      assert d.subject_key == "crm.person"
+      target_id = new_note(scope, org, %{body: "subject"}).id
+      d = new_doc(scope, org, %{title: "Attached", subject_key: "docs_fixture.note", subject_id: target_id})
+      assert d.subject_key == "docs_fixture.note"
       assert d.subject_id == target_id
 
-      n = new_note(scope, org, %{subject_key: "work.task", subject_id: target_id})
-      assert n.subject_key == "work.task"
-      assert n.subject_id == target_id
+      n = new_note(scope, org, %{subject_key: "docs_fixture.doc", subject_id: d.id})
+      assert n.subject_key == "docs_fixture.doc"
+      assert n.subject_id == d.id
     end
   end
 

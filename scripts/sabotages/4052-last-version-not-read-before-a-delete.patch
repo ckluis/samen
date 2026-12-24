@@ -1,0 +1,19 @@
+# SABOTAGE: The last version of a deleted record is built from what is left of it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/versioned_change_log_test.exs
+# MUST_FAIL: a destroy writes a last version that holds the record as it was, its vault field as the token
+diff --git a/samen_core/lib/samen/versioning/select_for_version.ex b/samen_core/lib/samen/versioning/select_for_version.ex
+index ac228043..2d90b5a8 100644
+--- a/samen_core/lib/samen/versioning/select_for_version.ex
++++ b/samen_core/lib/samen/versioning/select_for_version.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Versioning.SelectForVersion do
+ 
+   @impl true
+   def change(changeset, _opts, _context) do
+-    if removes_row?(changeset) and not Map.has_key?(changeset.context, @ctx_flag),
++    if removes_row?(changeset) and Map.has_key?(changeset.context, @ctx_flag),
+       do: changeset |> Ash.Changeset.before_action(&read_before/1) |> maybe_attach(),
+       else: maybe_attach(changeset)
+   end

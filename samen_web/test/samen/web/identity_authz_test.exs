@@ -101,13 +101,13 @@ defmodule Samen.Web.IdentityAuthzTest do
 
       row = reread(Invitation, invitation.id)
 
-      result =
-        row
-        |> Ash.Changeset.for_update(:update, %{role: :owner}, scope: scope(inviter, :viewer, verified?: false))
-        |> Ash.update(scope: scope(inviter, :viewer, verified?: false))
+      # a member too: a viewer writes nothing, whatever the invitation's own policy says
+      for role <- [:viewer, :member] do
+        unverified = scope(inviter, role, verified?: false)
 
-      assert {:error, _} = result
-      assert reread(Invitation, invitation.id).role == :member
+        assert {:error, _} = row |> Ash.Changeset.for_update(:update, %{role: :owner}, scope: unverified) |> Ash.update(scope: unverified)
+        assert reread(Invitation, invitation.id).role == :member
+      end
 
       assert {:ok, joined} = Invite.accept(invite_mods(), raw)
       assert joined.membership.role == :member
@@ -923,9 +923,11 @@ defmodule Samen.Web.IdentityAuthzTest do
     test "RED: a viewer or member cannot create a user row (and so cannot link one to a credential); CONTROL: an admin can" do
       r = register!()
       viewer = mk_user(r, :viewer, "g-c-viewer")
+      member = mk_user(r, :member, "g-c-member")
       create = fn s -> User |> Ash.Changeset.for_create(:create, %{org_id: r.org.id, handle: "g-new"}, scope: s) |> Ash.create(scope: s) end
 
       assert {:error, _} = create.(as_user(r, viewer, :viewer))
+      assert {:error, _} = create.(as_user(r, member, :member))
       assert {:ok, _} = create.(scope(r, :admin))
     end
 

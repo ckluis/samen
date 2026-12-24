@@ -1,0 +1,19 @@
+# SABOTAGE: An entry that cannot be recorded takes place.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_manual_entry_test.exs
+# MUST_FAIL: RED: an entry that cannot be recorded does not take place; CONTROL: it does once the record can be written
+diff --git a/samen_core/lib/samen/billing/manual_entry.ex b/samen_core/lib/samen/billing/manual_entry.ex
+index aae10e63..6e38d3d3 100644
+--- a/samen_core/lib/samen/billing/manual_entry.ex
++++ b/samen_core/lib/samen/billing/manual_entry.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Billing.ManualEntry do
+ 
+       {:error, reason} ->
+         Samen.Observability.Failure.report_write(:billing_manual_entry_audit, actor.org_id, reason)
+-        {:error, :audit_unavailable}
++        :ok
+     end
+   end
+ end

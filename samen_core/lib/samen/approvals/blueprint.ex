@@ -180,15 +180,10 @@ defmodule Samen.Approvals.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # Decide actions: the approver must be at least :admin (§4.5 tenant default).
-          policy action([:approve, :reject]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
-          end
-
-          policy action([:open, :cancel]) do
-            description("no actor opens or cancels a request: the approvals engine writes these rows itself (authorize?: false)")
+          # A decision is more than this row: `Samen.Approvals.approve/3` and `reject/3` check the two parties and the deadline,
+          # run the handler of the kind and write the audit event in one transaction.
+          policy action([:open, :approve, :reject, :cancel]) do
+            description("no actor writes a request: the approvals engine opens, decides and cancels it (authorize?: false)")
             forbid_if(always())
           end
         end

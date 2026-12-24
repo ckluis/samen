@@ -5,15 +5,15 @@
 # TEST_FILES: test/support_ticket_breached_not_null_test.exs
 # MUST_FAIL: an explicit nil `breached` is refused by validation
 diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
-index f8bfc542..86c97f5b 100644
+index ae03156b..312b7a61 100644
 --- a/samen_core/lib/samen/scopes/support/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/support/blueprint.ex
-@@ -231,7 +231,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+@@ -237,7 +237,7 @@ defmodule Samen.Scopes.Support.Blueprint do
            attribute(:sla_breach_at, :utc_datetime, public?: true,
-             description: "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched."
+             description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched."
            )
 -          attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
 +          attribute(:breached, :boolean, public?: true, default: false,
-             description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope."
+             description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step."
            )
            attribute(:resolved_at, :utc_datetime, public?: true,

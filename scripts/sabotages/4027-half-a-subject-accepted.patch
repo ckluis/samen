@@ -1,0 +1,19 @@
+# SABOTAGE: A record names the kind of an object without its id.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: a kind without an id, or an id without a kind
+diff --git a/samen_core/lib/samen/policy/subject_in_org.ex b/samen_core/lib/samen/policy/subject_in_org.ex
+index 9b8a9fd0..896a98ad 100644
+--- a/samen_core/lib/samen/policy/subject_in_org.ex
++++ b/samen_core/lib/samen/policy/subject_in_org.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Policy.SubjectInOrg do
+ 
+   # allow_nil?: false on both reports a missing one; an optional pair is set together
+   defp check(changeset, true, {key_attr, nil}, {id_attr, id}) when not is_nil(id), do: refuse(changeset, key_attr, "is set together with #{id_attr}")
+-  defp check(changeset, true, {key_attr, key}, {id_attr, nil}) when not is_nil(key), do: refuse(changeset, id_attr, "is set together with #{key_attr}")
++  defp check(changeset, true, {key_attr, key}, {_id_attr, nil}) when not is_nil(key), do: changeset
+   defp check(changeset, _optional?, {_key_attr, key}, {_id_attr, id}) when is_nil(key) or is_nil(id), do: changeset
+   defp check(changeset, _optional?, {key_attr, key}, {id_attr, id}), do: look_up(changeset, key_attr, key, id_attr, id, StoredRow.value(changeset, :org_id))
+ 

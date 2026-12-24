@@ -1,0 +1,18 @@
+# SABOTAGE: A task names an object of another organization.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: another organization's, an unknown kind, an archived one; CONTROL: one of the own organization, or none
+diff --git a/samen_core/lib/samen/scopes/work/blueprint.ex b/samen_core/lib/samen/scopes/work/blueprint.ex
+index 8272363f..baad5357 100644
+--- a/samen_core/lib/samen/scopes/work/blueprint.ex
++++ b/samen_core/lib/samen/scopes/work/blueprint.ex
+@@ -256,7 +256,6 @@ defmodule Samen.Scopes.Work.Blueprint do
+         changes do
+           change({Samen.Policy.SameOrgFk, relationships: [:parent, :project]})
+           change(Samen.Scopes.Work.CycleGuard)
+-          change({Samen.Policy.SubjectInOrg, optional: true})
+           change(Samen.Policy.OwnerInOrg)
+           change({Samen.Changes.StampStatus, status: :completed, field: :completed_at})
+         end
