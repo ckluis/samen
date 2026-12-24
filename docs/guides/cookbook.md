@@ -156,7 +156,7 @@ scope "/" do
     labels: %{
       operator_workspace: "Harbor Ops",
       operator_glyph: "H",
-      tenant_landing: "/billing",              # where clear act-as lands
+      tenant_landing: "/home",                 # where clear act-as lands
       impersonate_path: "/operator/impersonate",
       flags_namespace: Harbor.Primitives       # activates /operator/flags (Recipe 3)
     }

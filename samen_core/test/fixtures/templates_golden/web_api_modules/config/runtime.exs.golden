@@ -121,3 +121,39 @@ if config_env() == :prod do
               "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
   end
 end
+
+# --- payments (Stripe) -----------------------------------------------------------------
+# Exactly one of two states is accepted, in development and in production:
+#   (a) STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET both set: `/plan` starts a plan on Stripe's hosted page, and the events
+#       Stripe sends to `POST /webhooks/stripe` are checked with the webhook secret.
+#   (b) neither set: the app starts, `/plan` lists the plans and says that payments are not set up, and an event is refused.
+# One without the other would take a payment that never arrives here, so it refuses the start. Values are trimmed; an empty
+# one counts as unset. In test nothing is read: a test configures the provider it needs.
+if config_env() != :test do
+  payment_var = fn var ->
+    case System.get_env(var) do
+      nil -> nil
+      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+    end
+  end
+
+  case {payment_var.("STRIPE_SECRET_KEY"), payment_var.("STRIPE_WEBHOOK_SECRET")} do
+    {nil, nil} ->
+      :ok
+
+    {secret_key, webhook_secret} when is_binary(secret_key) and is_binary(webhook_secret) ->
+      # the adapter refuses both the API and the events when a key of its configuration is missing
+      stripe = {SamenStripe.Provider, %{secret_key: secret_key, webhook_secret: webhook_secret}}
+      config :samen_core, :billing_provider, stripe
+      config :samen_web, Samen.Web.Webhook, providers: %{"stripe" => stripe}
+
+    {secret_key, _webhook_secret} ->
+      {set, missing} =
+        if secret_key,
+          do: {"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"},
+          else: {"STRIPE_WEBHOOK_SECRET", "STRIPE_SECRET_KEY"}
+
+      raise "Acme payments are half set: #{set} is set but #{missing} is missing. " <>
+              "Set both to take payments through Stripe, or neither to run without payments."
+  end
+end

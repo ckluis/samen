@@ -1,0 +1,15 @@
+
+
+  @doc """
+  Release form of `mix <%= otp_app %>.plans.sync`: write the plans of `<%= module %>.Plans` to the operator's book. Run it after the first
+  deployment and after every change of the plans or of a price variable.
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.plans_sync([])'
+  """
+  def plans_sync([]) do
+    load_app()
+
+    Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
+      Samen.Billing.Platform.sync_command(<%= module %>.Plans.platform(), <%= module %>.Plans.all())
+    end)
+  end

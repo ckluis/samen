@@ -32,7 +32,8 @@ defmodule Samen.Billing.Platform do
           optional(:interval) => atom(),
           optional(:features) => [atom()],
           optional(:enabled) => boolean(),
-          optional(:price_ref) => String.t() | nil
+          optional(:price_ref) => String.t() | nil,
+          optional(:price_env) => String.t()
         }
 
   # Subscriptions that give access. `:cancelled` does until its entitlements' end date; `:past_due` while the provider still
@@ -215,7 +216,8 @@ defmodule Samen.Billing.Platform do
 
     * a plan is found by its `:key`; its label, description, interval, features and `:enabled` follow the spec;
     * an amount that changed is a new price; the earlier one is kept, not active, because subscriptions made at it still are;
-    * `:price_ref` (the provider's price id) is written when given, and kept when not;
+    * the provider's price id is `:price_ref`, or what the environment variable `:price_env` names holds; it is written when
+      there is one, and kept when not;
     * a plan the specs do not name is left as it is: to stop selling one, give it `enabled: false`.
 
   A malformed spec writes nothing and answers `{:error, {:plan, key, problem}}`.
@@ -231,6 +233,32 @@ defmodule Samen.Billing.Platform do
       end)
     end
   end
+
+  @doc """
+  `sync_plans/2` as a server command: it says what it wrote and which enabled plans cannot be sold yet, naming the variable
+  that is missing, and answers the exit code (0, or 1 when nothing was written).
+  """
+  @spec sync_command(platform(), [plan_spec()], (String.t() -> term())) :: 0 | 1
+  def sync_command(platform, specs, say \\ &IO.puts/1) do
+    with {:ok, done} <- sync_plans(platform, specs), {:ok, plans} <- plans(platform) do
+      say.("Plans: #{done.created} created, #{done.updated} updated, #{done.unchanged} unchanged.")
+
+      for %{plan: plan} = entry <- plans, not for_sale?(entry) do
+        env = Enum.find_value(specs, &(&1.key == plan.name && &1[:price_env]))
+        say.("#{plan.name}: shown, not on sale: it has no price at the payment provider#{if env, do: " (set #{env} and run this again)"}.")
+      end
+
+      0
+    else
+      {:error, reason} ->
+        say.("error: no plan was written: #{problem(reason)}")
+        1
+    end
+  end
+
+  defp problem({:plan, key, problem}), do: "plan #{inspect(key)}: #{inspect(problem)}"
+  defp problem(:no_operator_org), do: "the configuration names no operator organisation (:operator_org_id)"
+  defp problem(reason), do: reason |> Failure.causes() |> Enum.join(", ")
 
   defp written!({:ok, outcome}, _repo), do: outcome
   defp written!({:error, reason}, repo), do: repo.rollback(reason)
@@ -292,7 +320,7 @@ defmodule Samen.Billing.Platform do
   defp sync_price(platform, operator, plan, spec) do
     interval = spec[:interval] || :monthly
     amount = Samen.Type.Money.from_cents(spec.amount, String.to_existing_atom(spec[:currency] || "USD"))
-    ref = if is_binary(spec[:price_ref]) and spec[:price_ref] != "", do: %{provider_price_ref: spec[:price_ref]}, else: %{}
+    ref = if id = price_ref(spec), do: %{provider_price_ref: id}, else: %{}
 
     with {:ok, prices} <- active_prices(platform, operator) do
       {same, other} = prices |> Enum.filter(&(&1.plan_id == plan.id)) |> Enum.split_with(&(Money.equal?(&1.unit_amount, amount) and &1.interval == interval))
@@ -303,6 +331,11 @@ defmodule Samen.Billing.Platform do
       end
     end
   end
+
+  defp price_ref(spec), do: present(spec[:price_ref]) || (spec[:price_env] && present(System.get_env(spec[:price_env])))
+
+  defp present(value) when is_binary(value), do: if(String.trim(value) == "", do: nil, else: String.trim(value))
+  defp present(_), do: nil
 
   defp retire(prices) do
     Enum.reduce_while(prices, :ok, fn price, :ok ->

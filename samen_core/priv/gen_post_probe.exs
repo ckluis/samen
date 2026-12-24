@@ -524,20 +524,18 @@ try do
   IO.puts("fields: the generated field tests pass on a focused run; an entry that a bill points at cannot be deleted.")
 
   # --- 4a-authn. W4-H2: the emitted authn-coverage guard is FAILING-UNTIL-WIRED ----------
-  # ci.sh above already ran the guard GREEN (billing + notifications tenant mounts carry the
-  # seam). Prove it is NON-VACUOUS: drop `labels: @current_org_labels` from the billing mount
+  # ci.sh above already ran the guard GREEN (home + notifications tenant mounts carry the
+  # seam). Prove it is NON-VACUOUS: drop `labels: @current_org_labels` from the home mount
   # (a bare unlabeled tenant mount — the exact pawchart W4 shape) → the guard MUST flip.
   # Revert byte-exact → green again. This is the runtime proof the guard catches the leak.
   router_file = Path.join(app_dir, "lib/#{spec.otp_app}_web/router.ex")
   router_pristine = File.read!(router_file)
 
-  billing_labeled =
-    "samen_module_routes(:billing, #{module}.Billing, repo: #{module}.Repo, labels: @current_org_labels)"
+  home_labeled = "samen_home_routes(#{module}.Operator, repo: #{module}.Repo, labels: @current_org_labels)"
+  home_bare = "samen_home_routes(#{module}.Operator, repo: #{module}.Repo)"
 
-  billing_bare = "samen_module_routes(:billing, #{module}.Billing, repo: #{module}.Repo)"
-
-  unless String.contains?(router_pristine, billing_labeled) do
-    halt.(1, "FAIL: could not find the authn-labeled billing mount to sabotage in #{router_file}.")
+  unless String.contains?(router_pristine, home_labeled) do
+    halt.(1, "FAIL: could not find the authn-labeled home mount to sabotage in #{router_file}.")
   end
 
   # Green baseline on the clean router.
@@ -548,16 +546,16 @@ try do
     halt.(1, "FAIL: the emitted authn-coverage guard did not pass on the clean generated router.")
   end
 
-  # Sabotage: strip the seam from the billing mount → the guard MUST fail.
-  File.write!(router_file, String.replace(router_pristine, billing_labeled, billing_bare))
+  # Sabotage: strip the seam from the home mount → the guard MUST fail.
+  File.write!(router_file, String.replace(router_pristine, home_labeled, home_bare))
 
   {sab_authn_out, sab_authn_code} = mix.(app_dir, ["test", "test/tenant_authn_coverage_test.exs"])
-  IO.puts("\nW4-H2 sabotage — dropped labels: @current_org_labels from the billing mount:")
+  IO.puts("\nW4-H2 sabotage — dropped labels: @current_org_labels from the home mount:")
   IO.puts("  authn-coverage guard exit: #{sab_authn_code}  (MUST be non-zero — a bare tenant mount)")
 
   if sab_authn_code == 0 do
     IO.puts(sab_authn_out)
-    halt.(1, "FAIL: the authn-coverage guard STILL PASSED with a bare unlabeled billing mount — VACUOUS.")
+    halt.(1, "FAIL: the authn-coverage guard STILL PASSED with a bare unlabeled home mount — VACUOUS.")
   end
 
   # Revert byte-exact → the guard passes again.

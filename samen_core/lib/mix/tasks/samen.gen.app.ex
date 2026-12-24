@@ -70,18 +70,25 @@ defmodule Mix.Tasks.Samen.Gen.App do
       operator work. REQUIRES the web layer (`--no-web --deploy` fails closed).
     * `--modules` (optional, default: none) — a comma-separated selection of the framework
       END-USER surfaces to ALSO mount over the generated app's existing mounts, at ≈0
-      authored LOC (WS-E). Known surfaces: `files`, `search`, `csv`, `settings`, `chat`.
+      authored LOC (WS-E). Known surfaces: `files`, `search`, `csv`, `settings`, `billing`, `chat`.
       Passing e.g. `--modules files,search,settings` mounts those framework LiveViews AND
       surfaces them as a real MENU (a `Samen.UI` app-shell landing at `/`, via
       `<app>Web.HomeLive`). Each mountable surface mounts over a mount the app already
       authors: `files`/`search` over the Primitives mount, `csv` over the authored
-      `Vertical` domain, `settings` over the `Operator` Identity namespace. `chat` is
+      `Vertical` domain, `settings` over the `Operator` Identity namespace, `billing` (the suite in which
+      an organisation bills its OWN customers) over the authored `Billing` scope. `chat` is
       RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
       (see the surface→macro table in `docs/guides/generators.md`) rather than half-mounting.
       Requires the web layer (`--modules` with `--no-web`/`--headless` fails closed). Default
       OFF: an app generated WITHOUT `--modules` is byte-for-byte unchanged.
+    * `--billing <provider>` (optional, default: none) — organisations pay for the app through this provider
+      (each directory of `samen_core/priv/templates/payments/` is one; an unknown name is refused with the known ones). It
+      emits `lib/<app>/plans.ex` (the plans, with example amounts), `mix <app>.plans.sync` (in `mix setup`), the page
+      `/plan`, the setup wizard's choices, `POST /webhooks/:provider`, the configuration that writes the provider's events to
+      the operator organisation's book, and `test/plans_test.exs`. The two keys are read in `config/runtime.exs`: with neither
+      set the app runs and `/plan` says that payments are not set up; one without the other refuses the start.
     * `--headless` — the escape hatch: all product layers off; reproduces the original
       26-file data-only output exactly (AC-G4-10). Conflicts with an explicit
       `--web`/`--api`/`--deploy`.
@@ -145,6 +152,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
     deploy: :boolean,
     headless: :boolean,
     modules: :string,
+    billing: :string,
     port: :integer
   ]
 
@@ -181,6 +189,10 @@ defmodule Mix.Tasks.Samen.Gen.App do
       Mix.raise("mix samen.gen.app: --headless conflicts with --modules (surfaces need the web layer)")
     end
 
+    if headless? and Keyword.get(opts, :billing) not in [nil, ""] do
+      Mix.raise("mix samen.gen.app: --headless conflicts with --billing (it mounts /plan and the webhook endpoint)")
+    end
+
     web? = if headless?, do: false, else: Keyword.get(opts, :web, true)
 
     # WS-D D3: the JSON:API layer follows the web layer by default (`--no-api` opts out;
@@ -201,6 +213,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         api: api?,
         deploy: deploy?,
         modules: Keyword.get(opts, :modules),
+        billing: Keyword.get(opts, :billing),
         port: Keyword.get(opts, :port, 4050)
       )
 

@@ -127,7 +127,7 @@ rest as `vt_*` vault tokens, never plaintext (the gate's `seeds_vault_test` prov
 Open `http://localhost:4050`:
 
 - `/` — the signed-out page (the app's name, Sign in, Create account); `/home` — the signed-in landing; `/healthz` — liveness
-- `/billing?org=<the printed org id>` — the inherited Billing pages
+- `/records?org=<the printed org id>` — the record screen with the seeded rows
 - `/notifications?org=<org id>` — the notifications inbox
 - `/operator/accounts` — the ADR-010 operator plane
 - `/api/v1/records` — the JSON:API: key-less requests fail closed; a tenant API key

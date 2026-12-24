@@ -18,7 +18,7 @@ defmodule Mix.Tasks.<%= task_module %>.Seed do
 
     org_id = <%= module %>.Seeds.run()
     Mix.shell().info("Seeded <%= module %> dev tenant org: #{org_id}")
-    Mix.shell().info("Open: /billing?org=#{org_id}")
+    Mix.shell().info("Open: /records?org=#{org_id}")
     Mix.shell().info("API:  GET /api/v1/records (Bearer <tenant api_key for #{org_id}>)")
     org_id
   end

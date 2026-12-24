@@ -37,8 +37,9 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the Primitives + Operator mounts, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
 | `--api` / `--no-api` | no | emit the public `/api/v1` JSON:API layer — **ON by default, follows `--web`** (WS-D D3): `*_web/api/{router,endpoint,key_auth_plug}.ex`, a deny-by-default allowlist + bounded `:api_read`, the API red-path tests, the `api_contract.v1.json` snapshot + ci.sh step. REQUIRES the web layer. |
 | `--deploy` | no | emit the fail-honest deploy layer — **OFF by default** (WS-D D10 / ADR-024): `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `release.ex`, a fail-closed `runtime.exs`, and a runbook with an explicit operator-TODO. Compiles/parses; does NOT claim a live deploy. REQUIRES the web layer. |
-| `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
-| `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`. |
+| `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings`, `billing` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
+| `--billing` | no | the payment provider organisations pay the app through: `stripe`. Emits the plans (`lib/<app>/plans.ex`), `mix <app>.plans.sync`, the page `/plan`, `POST /webhooks/:provider` and `test/plans_test.exs`. See [Plans and payments](#plans-and-payments--the---billing-option). OFF by default. Requires the web layer. |
+| `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
 | `--port` | no | dev HTTP port wired into the endpoint config (default `4050`) |
 | `--no-reserve-abbrevs` | no | do **not** append the abbrevs to the registry — produces an app that fails compile fail-closed (the red-path fixture) |
 | `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning --init` (so no `catalog_meaning.baseline`) and the API contract snapshot. Such an app's `ci.sh` runs the catalog-meaning verifier strict (no baseline file) until you run `--init`. |
@@ -181,9 +182,9 @@ the byte-exact file list and flag semantics of each layer.
 
 ## Mountable surfaces — the `--modules` menu
 
-By default a generated app mounts Billing, Notifications, Metrics, the ADR-010 Operator
+By default a generated app mounts the home page, the record screen, Notifications, Metrics, the ADR-010 Operator
 workspace, and the session-write endpoint (see the router moduledoc). The framework ALSO
-ships router macros for a set of end-user surfaces (files / search / CSV / settings / chat)
+ships router macros for a set of end-user surfaces (files / search / CSV / settings / the Billing suite / chat)
 that previously "existed but shipped unmounted and undocumented as a menu." `--modules`
 selects which of these to ALSO mount over the generated app's existing mounts, at ≈0
 authored LOC, AND surfaces them as a real navigation **menu** — a `Samen.UI` app-shell
@@ -198,12 +199,12 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 | `search` | `samen_search_routes/3` | a **Primitives** mount (materializes `File` + `SearchIndex`) | ✅ `<App>.Primitives` | **Yes** — over `<App>.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | an **Identity** namespace (materializes `User` / `ApiKey` / `Membership`) | ✅ `<App>.Operator` (an `Samen.Scopes.Identity` mount) | **Yes** — over `<App>.Operator` |
+| `billing` | `samen_module_routes(:billing, …)` | the authored **Billing** scope: an organisation bills its OWN customers | ✅ `<App>.Billing` | **Yes** — over `<App>.Billing`; its links are in the kit's navigation, not in the "Product" group |
 | `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
-| — billing | `samen_module_routes(:billing, …)` | the authored Billing scope | ✅ | mounted by DEFAULT (not via `--modules`) |
 | — operator | `samen_operator_routes/2` | the Operator namespace (Identity + Billing + Support) | ✅ | mounted by DEFAULT (not via `--modules`) |
 
-The four mountable surfaces each mount over a mount the generated app **already authors** —
+The five mountable surfaces each mount over a mount the generated app **already authors** —
 exactly the `samen_notifications_routes` idiom (mount over the Primitives mount). They are
 plain `:browser`-pipe LiveViews (plus files' byte-serve and csv's export controller routes),
 so they render dead HTML and inherit per-plane masking by construction — no per-app code.
@@ -240,6 +241,25 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --modules files,sea
 
 An unknown surface name, or `--modules` with `--no-web`/`--headless`, fails closed in
 `Samen.Gen.App.validate!/1`.
+
+## Plans and payments — the `--billing` option
+
+```bash
+mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --billing stripe
+```
+
+Two different things are called billing. With `--billing` organisations pay for YOUR app: the plans and subscriptions are rows of
+the operator organisation (`Samen.Billing.Platform`), and an organisation sees and starts its plan at `/plan`. The Billing suite
+(`--modules billing`, `/billing`) is for an organisation that bills its own customers, and it is not mounted by default.
+
+The app works from the first start. `mix setup` writes the plans of `lib/<app>/plans.ex` (example names and amounts: change them)
+and `/plan` lists them. Until both keys are set (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) it says that payments are not set up,
+offers no button, and refuses an event; one key without the other refuses the start. A plan is on sale once its price variable
+holds the provider's price id and `mix <app>.plans.sync` ran. The generated `README.md` lists the steps in Stripe.
+
+A completed checkout and every later event of the subscription arrive signed at `POST /webhooks/stripe` and are written by
+`Samen.Billing.PlatformMirror`. Ask for a feature with `<App>.Plans.entitled?(org_id, :api_access)`: it is `false` for an
+organisation that has no subscription, does not pay, or whose paid period ended.
 
 ## The global abbrev registry (the deliberate coupling)
 

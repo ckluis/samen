@@ -152,6 +152,25 @@ MAY revisit only if a real second-granularity collision hazard is demonstrated.
   identity that would (a) require snapshot/golden regen and (b) risk existing multi-row test
   fixtures; the physical fence exists immediately, the Ash-aware behavior is T108's.
 
+## Amendment (2026-12-23) — the platform's own billing, and where its watermark lives
+
+`Samen.Billing.PlatformMirror` implements `:billing_checkout_mirror` and `:billing_mirror` for what an organisation pays the app's
+own company. Decision (b) holds: both ports resolve and write one row, found by `provider_subscription_ref`, in the operator
+organisation's book. The customer names the organisation it stands for in `custom["tenant_org_id"]`.
+
+It departs from decision (a) in one point: there is no `bms_mirror_state` table. The watermark and the last applied event are read
+from `whk_event`, which already holds both: the newest `processed` subscription event whose payload carries the subscription's id. A row
+a checkout made has none, so the first lifecycle event is its baseline (decision (e)). Consequences:
+
+- Events are worked off one at a time (`queues: [webhooks_in: 1]` in a generated app) and each write holds a transaction lock per
+  subscription, so a watermark is never read while the event that sets it is being applied.
+- Deleting processed rows of `whk_event` forgets the watermark of those subscriptions. That is safe on the fetch-on-event path: the next
+  event reads the provider's current object.
+- An event for a subscription the book does not hold is an error, retried and then a dead letter. It never makes a row.
+- Access: `active`, `trialing` and `past_due` give the plan's features until their end; an end the provider did not name is now.
+
+The invoice, dunning and usage mirrors, and per-item refs (decision (c)), remain T108's.
+
 ## What T108 must implement (per this ADR, no re-litigation)
 
 1. `Samen.Billing.Mirror` production Ash-backed subscription mirror + the `bms_mirror_state`

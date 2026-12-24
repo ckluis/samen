@@ -11,6 +11,21 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: plans and payments in a new app
+
+- `mix samen.gen.app --billing stripe` writes an app that sells its own plans: the plan list (`lib/<app>/plans.ex`),
+  `mix <app>.plans.sync`, the page `/plan`, the endpoint `POST /webhooks/:provider` and a test of the whole way from the page to the
+  event. It works from the first start: until both keys are set the page lists the plans and says that payments are not set up, and one
+  key without the other refuses the start.
+- `Samen.Billing.Platform` reads and writes the plans, and answers which subscription an organisation has and whether it may use a
+  feature. `Samen.Billing.PlatformMirror` writes the operator organisation's customer, subscription and entitlements from the provider's
+  events. `samen_plan_routes` mounts the page.
+- The webhook ingress stores the organisation id and plan id of a checkout with the event, as UUIDs only. The Stripe adapter reads the
+  billing period from a subscription's items when the subscription itself does not carry it.
+- A new app no longer mounts the Billing suite, in which an organisation bills its own customers: `--modules billing` mounts it. The
+  tables are there in either case.
+- An existing app has nothing to do, and its routes stay as they are.
+
 ### Added: an OpenAPI document of the JSON:API
 
 - `GET /api/help/openapi.json` serves an OpenAPI 3.1 document of what the calling key may do: its routes, parameters, bodies and

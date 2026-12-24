@@ -275,7 +275,7 @@ defmodule Samen.Gen.DocCommands do
         match: fn argv -> argv == ["mix", "setup"] end,
         evidence: [
           {:flagship_probe, {:code, ~s|System.cmd("mix", ["setup"]|}},
-          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", "<%= otp_app %>.demo.account --setup"]|}
+          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", <%= payments_setup %>"<%= otp_app %>.demo.account --setup"]|}
         ]
       },
       %{

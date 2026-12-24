@@ -262,7 +262,7 @@ defmodule Journey.Steps do
   # THE ONE DEFINITION OF THE STEP ORDER. Each id is a function of this module taking and returning the context.
   @steps [
     tenant: [
-      t0: "anonymous /billing and /billing?org=x are sent to /login",
+      t0: "anonymous /plan and /plan?org=x are sent to /login",
       t1: "GET /signup serves the form",
       t2: "POST /signup sends the person to the code page, which says where the code was sent",
       t3: "exactly one verification message with a six-digit code and a /verify/<token> link can be read",
@@ -411,7 +411,7 @@ defmodule Journey.Steps do
   # ---------------------------------------------------------------------------- tenant
 
   def t0(ctx) do
-    for path <- ["/billing", "/billing?org=x"] do
+    for path <- ["/plan", "/plan?org=x"] do
       Http.get(:anon, path) |> redirect!("/login")
     end
 
@@ -743,9 +743,9 @@ defmodule Journey.Steps do
     if own == other, do: fail!("the owner and the stranger share an org")
 
     # control: the teammate IS served their own org through the same selector
-    Http.get(:teammate, "/billing?org=#{own}") |> status!(200)
+    Http.get(:teammate, "/plan?org=#{own}") |> status!(200)
 
-    r = Http.get(:teammate, "/billing?org=#{other}")
+    r = Http.get(:teammate, "/plan?org=#{other}")
 
     cond do
       r.status in [302, 303, 403, 404] -> :ok

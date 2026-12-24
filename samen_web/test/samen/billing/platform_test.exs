@@ -162,6 +162,28 @@ defmodule Samen.Web.Billing.PlatformTest do
       assert sync!().created == 2
     end
 
+    test "as a command it says what it wrote and which plan has no price at the provider, naming the variable" do
+      env = "SAMEN_TEST_PRICE_#{System.unique_integer([:positive])}"
+      on_exit(fn -> System.delete_env(env) end)
+      specs = [%{key: "starter", label: "Starter", amount: 1900, price_env: env}]
+      say = &send(self(), {:said, &1})
+
+      System.put_env(env, "  ")
+      assert Platform.sync_command(@platform, specs, say) == 0
+      assert_received {:said, "Plans: 1 created, 0 updated, 0 unchanged."}
+      assert_received {:said, "starter: shown, not on sale" <> rest}
+      assert rest =~ env
+
+      System.put_env(env, " price_from_env ")
+      assert Platform.sync_command(@platform, specs, say) == 0
+      assert_received {:said, "Plans: 0 created, 1 updated, 0 unchanged."}
+      refute_received {:said, _}
+      assert {:ok, [%{price: %{provider_price_ref: "price_from_env"}}]} = Platform.plans(@platform)
+
+      assert Platform.sync_command(@platform, specs(%{label: ""}), say) == 1
+      assert_received {:said, "error: no plan was written: plan \"starter\": :label_missing"}
+    end
+
     test "RED: without an operator organisation nothing is written or read" do
       platform = Map.delete(@platform, :operator_org_id)
       assert Platform.sync_plans(platform, specs()) == {:error, :no_operator_org}

@@ -219,4 +219,4 @@ if config_env() == :prod do
       prometheus_name: :<%= otp_app %>_prometheus
   end
   # @@deploy-end@@
-end
+end<%= payments_runtime %>
