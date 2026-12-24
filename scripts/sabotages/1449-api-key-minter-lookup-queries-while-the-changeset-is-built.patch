@@ -16,7 +16,7 @@ index 700bf390..b58d42fd 100644
 +            (fn changeset ->
                org_id = Ash.Changeset.get_attribute(changeset, :org_id)
  
-               case Samen.Scope.ApiKey.membership_for_user(Driftwood.Operator.Membership, org_id, id) do
+               case Samen.Scope.ApiKey.membership_for_user(Samen.Scopes.Identity.Membership, org_id, id) do
 @@ -492,7 +492,7 @@ defmodule Driftwood.Freight.ApiKey do
                      message: "the minting actor must be a user with an active membership in this org"
                    )

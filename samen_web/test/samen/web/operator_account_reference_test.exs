@@ -9,6 +9,7 @@ defmodule Samen.Web.OperatorAccountReferenceTest do
   alias Samen.Web.Operator.AccountsLive
   alias Samen.Web.Operator.Reads
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
   setup do
@@ -18,7 +19,7 @@ defmodule Samen.Web.OperatorAccountReferenceTest do
   end
 
   defp org!(name, force) do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
     |> then(&Enum.reduce(force, &1, fn {k, v}, cs -> Ash.Changeset.force_change_attribute(cs, k, v) end))
     |> Ash.create!()
@@ -82,18 +83,18 @@ defmodule Samen.Web.OperatorAccountReferenceTest do
 
   test "RED: a filed account keeps the slug it was opened with, whatever its admin sends and whatever is loaded; CONTROL: its name changes, and the same slug again is accepted",
        ctx do
-    filed = Ash.get!(Op.Org, ctx.account.account_org.id, authorize?: false)
-    thin = Op.Org |> Ash.Query.select([:id, :name]) |> Ash.read!(authorize?: false) |> Enum.find(&(&1.id == filed.id))
+    filed = Ash.get!(Identity.Org, ctx.account.account_org.id, authorize?: false)
+    thin = Identity.Org |> Ash.Query.select([:id, :name]) |> Ash.read!(authorize?: false) |> Enum.find(&(&1.id == filed.id))
     assert %Ash.NotLoaded{} = thin.org_id
 
     for record <- [filed, thin], slug <- ["plain-text", filed.id, "", nil, Ash.UUID.generate()] do
       result = rename(record, %{slug: slug})
-      stored = Ash.get!(Op.Org, filed.id, authorize?: false).slug
+      stored = Ash.get!(Identity.Org, filed.id, authorize?: false).slug
       assert stored == ctx.account.tenant_org_id, "#{inspect(slug)} was written: #{inspect(stored)}"
       if record == filed, do: assert({:error, _} = result)
     end
 
-    assert Ash.get!(Op.Org, filed.id, authorize?: false).slug == ctx.account.tenant_org_id
+    assert Ash.get!(Identity.Org, filed.id, authorize?: false).slug == ctx.account.tenant_org_id
     assert row(ctx, filed.id).__mrr_cents__ == 49_900
 
     for record <- [filed, thin] do

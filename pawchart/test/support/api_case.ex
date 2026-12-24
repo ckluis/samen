@@ -52,12 +52,12 @@ defmodule PawChart.ApiCase do
     raw = "sk_" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
     user =
-      PawChart.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "minter-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
     membership =
-      PawChart.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         user_id: user.id,
@@ -78,12 +78,12 @@ defmodule PawChart.ApiCase do
 
     row =
       if Samen.Scope.ApiKey.Grammar.validate(scopes) == :ok do
-        PawChart.Operator.ApiKey
+        Samen.Scopes.Identity.ApiKey
         |> Ash.Changeset.for_create(:create, attrs)
         |> Ash.Changeset.force_change_attribute(:token_digest, digest)
         |> Ash.create!(authorize?: false)
       else
-        Ash.Seed.seed!(PawChart.Operator.ApiKey, Map.put(attrs, :token_digest, digest))
+        Ash.Seed.seed!(Samen.Scopes.Identity.ApiKey, Map.put(attrs, :token_digest, digest))
       end
 
     {raw, row}

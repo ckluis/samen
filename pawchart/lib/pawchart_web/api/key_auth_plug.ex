@@ -5,7 +5,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
 
   ## The two key classes
 
-  A `PawChart.Operator.ApiKey` is bound to exactly one of two planes; the same Ash policies and the same
+  A `Samen.Scopes.Identity.ApiKey` is bound to exactly one of two planes; the same Ash policies and the same
   `Samen.Api.PiiResolution` rule gate both:
 
     * `:tenant`: org-bound. It reads its own organization's records, vault-routed fields in clear. The actor carries the
@@ -84,7 +84,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
   end
 
   defp find_key(digest) do
-    Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, digest)
+    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest)
     |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :token_digest, :expires_at])
     # authz-scope: API-key AUTH-STEP lookup keyed on the unique token digest — no actor/org exists until this row
     # resolves (revoked/expired filtered out; unmatched digest => :error, fail closed)
@@ -132,7 +132,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
 
   # The key's minting membership as it is NOW (role and status). A read that FAILED is an outage, not a bad key.
   defp load_membership(key_row) do
-    query = Ash.Query.select(PawChart.Operator.Membership, [:id, :org_id, :user_id, :role, :status])
+    query = Ash.Query.select(Samen.Scopes.Identity.Membership, [:id, :org_id, :user_id, :role, :status])
 
     # authz-scope: API-key AUTH-STEP load of the key's own minting membership — no actor exists yet
     case Ash.load(key_row, [membership: query], authorize?: false) do

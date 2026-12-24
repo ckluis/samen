@@ -17,7 +17,7 @@ samen_core/lib/samen/identity/confirm.ex	84	PR #215 mutation_changed[1/2]: 668.0
 samen_core/lib/samen/identity/account_create.ex	59	PR #229 mutation_changed[1/3]: 469 s for 8 account_create.ex mutants on Actions = 58.6 s each (39.8 s each in [2/3]; the job was cancelled at the 25 min limit the flat rate had sized)
 samen_core/lib/samen/identity/account_command.ex	43	PR #229 mutation_changed[1/3]: 173 s for 4 account_command.ex mutants on Actions = 43.2 s each (39.8 s each in [2/3]; same cancelled job)
 samen_core/lib/samen/identity/invite.ex	204	nightly Actions slices of 2026-12: 204.2 s each over 13 invite.ex mutants in the slowest, 167 s each over all 92 (the earlier 132 was inferred from a cancelled job)
-samen_web/lib/samen/web/records.ex	49	PR #241 mutation_changed[1/2]: 641 s for 13 records.ex mutants on Actions = 49.3 s each (slice [2/2] was cancelled at the 20 min limit the flat rate had sized)
+samen_web/lib/samen/web/records.ex	141	PR #285 mutation_changed[2/3]: 282 s for 2 records.ex mutants on Actions = 141.0 s each (slice [1/3], 8 mutants, was cancelled at the 15 min limit the earlier 49 had sized)
 samen_core/lib/samen/auth/blind_index.ex	103	PR #246 mutation_changed[2/5]: 1,133 s for 11 blind_index.ex mutants on Actions = 103.0 s each
 samen_core/lib/samen/erasure.ex	53	PR #246 mutation_changed[3/5]: 1,006 s for 19 erasure.ex mutants on Actions = 52.9 s each (slice [2/5]: 1,723 s for 56 = 30.8; the higher measurement sizes the job)
 samen_core/lib/samen/audit_chain.ex	24	PR #246 mutation_changed[3/5]: 895 s for 37 audit_chain.ex mutants on Actions = 24.2 s each
@@ -30,3 +30,6 @@ samen_core/lib/samen/kms/recorded_lost.ex	31	nightly Actions slices of 2026-12: 
 samen_core/lib/samen/identity/mail_recipient.ex	28	nightly Actions slices of 2026-12: 277 s for 10 mail_recipient.ex mutants = 27.7 s each
 samen_core/lib/samen/kms/after_restore.ex	27	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 1,114 s for 42 after_restore.ex mutants = 26.5 s each
 samen_core/lib/samen/kms/erasure_list.ex	28	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 386 s for 14 erasure_list.ex mutants = 27.6 s each
+samen_core/lib/samen/suite/names.ex	32	PR #285 mutation_changed[2/3]: 476 s for 15 names.ex mutants on Actions = 31.7 s each (9 of them refused by the compiler)
+samen_core/lib/samen/schema/suite_move.ex	121	PR #285 mutation_changed[3/3]: 241 s for 2 suite_move.ex mutants on Actions = 120.5 s each (the slice was cancelled at its limit)
+samen_core/lib/samen/schema/v03.ex	64	PR #285 mutation_changed[3/3]: at most 320 s for the 5 v03.ex mutants scored before the slice was cancelled at its limit (874 s less the 552 s of the two targets before it) = 64 s each

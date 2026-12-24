@@ -26,12 +26,12 @@ defmodule Samen.Web.Auth.ConfirmTest do
   alias Samen.Identity.Confirm
   alias Samen.Identity.Register
   alias Samen.Web.Auth.ConfirmLive
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   # `Samen.Delivery.AuthMailer` resolves its env exactly like
   # `Samen.Delivery.Lifecycle.EmailWorker` does — `Application.get_env(:samen_core,
@@ -57,7 +57,7 @@ defmodule Samen.Web.Auth.ConfirmTest do
   end
 
   defp confirm_mods do
-    %{credential: Credential, auth_token: AuthToken, user_identity: Samen.WebTest.Operator.UserIdentity, session: Samen.WebTest.Operator.Session, repo: Repo}
+    %{credential: Credential, auth_token: AuthToken, user_identity: Samen.Scopes.Identity.UserIdentity, session: Samen.Scopes.Identity.Session, repo: Repo}
   end
 
   defp unique_email, do: "confirm-#{System.unique_integer([:positive])}@example.test"

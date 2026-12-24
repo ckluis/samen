@@ -51,6 +51,7 @@ defmodule Samen.Web.Operator.Authz do
   require Ash.Query
 
   alias Samen.OperatorPlane.Actor
+  alias Samen.Suite.Names
   alias Samen.Web.{Auth, Mount}
   alias Samen.Web.Reads.Guard
 
@@ -225,7 +226,7 @@ defmodule Samen.Web.Operator.Authz do
   defp membership_role(otp_app, namespace, principal_id) when is_binary(principal_id) do
     case Application.get_env(otp_app, :operator_org_id) do
       org_id when is_binary(org_id) and org_id != "" ->
-        mods = %{user: Module.concat(namespace, User), membership: Module.concat(namespace, Membership)}
+        mods = %{user: Names.resource(namespace, User), membership: Names.resource(namespace, Membership)}
 
         case Samen.Auth.OrgActor.resolve(mods, principal_id, org_id) do
           {:ok, %{role: role, user_id: user_id}} -> if team_member?(mods.user, user_id), do: operator_role(role)

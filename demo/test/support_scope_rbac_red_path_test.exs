@@ -9,7 +9,7 @@ defmodule Demo.SupportScopeRbacRedPathTest do
   use Demo.DataCase, async: false
 
   alias Demo.SupportScope.{Ticket, Sla, Macro, Agent}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org(name) do
     {:ok, org} =

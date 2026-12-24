@@ -23,5 +23,5 @@ index 700bf390..1b85d287 100644
 -              org_id = Ash.Changeset.get_attribute(changeset, :org_id)
 +              org_id = built_org
  
-               case Samen.Scope.ApiKey.membership_for_user(Driftwood.Operator.Membership, org_id, id) do
+               case Samen.Scope.ApiKey.membership_for_user(Samen.Scopes.Identity.Membership, org_id, id) do
                  {:ok, _membership} ->

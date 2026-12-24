@@ -8,7 +8,7 @@ defmodule Samen.Web.AI.AgentDecideKindTest do
 
   alias Samen.Reveal.{Grants, RevealGrant, RevealRequest}
   alias Samen.Web.AI.AgentReads
-  alias Samen.WebTest.Approvals.Approval
+  alias Samen.Scopes.Approvals.Approval
   alias Samen.WebTest.Repo
 
   defmodule Handler do

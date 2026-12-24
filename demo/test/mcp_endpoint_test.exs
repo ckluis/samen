@@ -79,7 +79,7 @@ defmodule Demo.McpEndpointTest do
       raw = key(org)
       assert post(rpc("ping"), raw).status == 200
 
-      table = AshPostgres.DataLayer.Info.table(Demo.Identity.ApiKey)
+      table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.ApiKey)
 
       log =
         capture_log(fn ->

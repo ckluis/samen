@@ -32,7 +32,8 @@ defmodule Samen.Web.OperatorFlagAdminTest do
   alias Samen.Web.Mount
   alias Samen.Web.Operator.FlagAdminLive
   alias Samen.WebTest.Operator, as: Op
-  alias Samen.WebTest.Primitives.FeatureFlag
+  alias Samen.Scopes.Identity
+  alias Samen.Scopes.Primitives.FeatureFlag
 
   setup do
     Cache.invalidate_all()
@@ -66,7 +67,7 @@ defmodule Samen.Web.OperatorFlagAdminTest do
 
   defp seed_operator_org do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "Samen SaaS, Inc."}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:plan, "operator")
       |> Ash.create!()
@@ -78,7 +79,7 @@ defmodule Samen.Web.OperatorFlagAdminTest do
   end
 
   defp seed_account(operator_org_id, name, plan) do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(
       :create,
       %{name: name, slug: Ash.UUID.generate()},

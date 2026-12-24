@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-in plug builds the name of the session module itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: no file builds an Identity module name except the names module
+diff --git a/samen_web/lib/samen/web/auth/plug.ex b/samen_web/lib/samen/web/auth/plug.ex
+index 8ae09c6c..bcc0e9bf 100644
+--- a/samen_web/lib/samen/web/auth/plug.ex
++++ b/samen_web/lib/samen/web/auth/plug.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Web.Auth.Plug do
+   @impl true
+   def init(opts) do
+     namespace = Keyword.fetch!(opts, :namespace)
+-    [session_mod: Names.resource(namespace, Session)]
++    [session_mod: Module.concat(namespace, Session)]
+   end
+ 
+   @impl true

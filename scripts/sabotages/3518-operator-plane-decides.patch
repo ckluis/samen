@@ -1,0 +1,19 @@
+# SABOTAGE: the operator plane, an impersonation or an API key takes a decision
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is no operator, no impersonation, no API key and no read-only page
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..0eab7b15 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -90,7 +90,7 @@ defmodule Samen.Automation.Decide do
+     marked? = Enum.any?([:impersonation, :api_key, :read_only], &Map.get(actor, &1)) or :operator in [Map.get(actor, :kind), Map.get(actor, :plane)]
+ 
+     case Ecto.UUID.cast(Map.get(actor, :id)) do
+-      {:ok, id} when not marked? -> {:ok, id}
++      {:ok, id} when is_boolean(marked?) -> {:ok, id}
+       _no_person -> {:error, :forbidden}
+     end
+   end

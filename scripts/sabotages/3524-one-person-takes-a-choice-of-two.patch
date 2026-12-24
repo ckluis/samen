@@ -1,0 +1,19 @@
+# SABOTAGE: one person takes a choice that needs two
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: waits for the second one, who is somebody else
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..d666efeb 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Automation.Decide do
+          {:ok, run, step} <- open_step(run, seq),
+          :ok <- entitled(step, person, run.org_id),
+          {:ok, outcome} <- choice(step, choice) do
+-      if outcome["second_person"],
++      if outcome["second_person"] == :never,
+         do: with_second(run, step, person, choice, note),
+         else: move(run, choice, person, note)
+     end

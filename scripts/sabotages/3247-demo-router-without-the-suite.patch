@@ -1,0 +1,18 @@
+# SABOTAGE: The API router leaves the moved suite out
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: answers after the move with the rights its stored scopes name; a revoked one is refused
+diff --git a/demo/lib/demo_web/api/router.ex b/demo/lib/demo_web/api/router.ex
+index 1744e836..6a751145 100644
+--- a/demo/lib/demo_web/api/router.ex
++++ b/demo/lib/demo_web/api/router.ex
+@@ -22,6 +22,6 @@ defmodule DemoWeb.Api.Router do
+   blocks (Demo.Crm.Contact, Samen.Scopes.Identity.{Org,User,Membership}).
+   """
+   use AshJsonApi.Router,
+-    domains: [Demo.Crm, Samen.Scopes.Identity],
++    domains: [Demo.Crm],
+     prefix: "/api/v1"
+ end

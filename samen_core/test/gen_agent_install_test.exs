@@ -77,7 +77,7 @@ defmodule Samen.Gen.AgentInstallTest do
           all
           |> update_in([:acme], &Keyword.delete(&1, :ash_domains))
           |> update_in([:samen_core], fn kw ->
-            Keyword.drop(kw, [:host_domains, Samen.Approvals.Registry, Samen.AI.Agent] ++ Enum.map(Install.repo_keys(), &elem(&1, 1)))
+            Keyword.drop(kw, [:host_domains, Samen.Approvals.Registry, Samen.Identity.ActiveMember] ++ Enum.map(Install.repo_keys(), &elem(&1, 1)))
           end)
         end
 
@@ -89,11 +89,11 @@ defmodule Samen.Gen.AgentInstallTest do
       app!(Path.join(dir, "web"), "web_api")
       app!(Path.join(dir, "headless"), "headless")
 
-      refute quietly(fn -> generate(Path.join(dir, "web")) end) =~ "approver_membership"
-      assert quietly(fn -> generate(Path.join(dir, "headless")) end) =~ "no `approver_membership` was set"
+      refute quietly(fn -> generate(Path.join(dir, "web")) end) =~ "Samen.Identity.ActiveMember"
+      assert quietly(fn -> generate(Path.join(dir, "headless")) end) =~ "no `Samen.Identity.ActiveMember, membership:` was set"
 
-      assert settings(Path.join(dir, "web"))[:samen_core][Samen.AI.Agent] == [approver_membership: Acme.Operator.Membership]
-      assert settings(Path.join(dir, "headless"))[:samen_core][Samen.AI.Agent] == nil
+      assert settings(Path.join(dir, "web"))[:samen_core][Samen.Identity.ActiveMember] == [membership: Acme.Operator.Membership]
+      assert settings(Path.join(dir, "headless"))[:samen_core][Samen.Identity.ActiveMember] == nil
     end
 
     test "is not fooled by a comment that names the domain", %{dir: dir} do

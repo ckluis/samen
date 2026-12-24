@@ -44,7 +44,7 @@ defmodule Samen.Web.OperatorIdentityLineTest do
     mount = build_operator_mount(seed.operator_org_id)
 
     set_all = fn status ->
-      Samen.WebTest.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Query.filter(org_id == ^seed.operator_org_id)
       |> Ash.read!(authorize?: false)
       |> Enum.each(&(&1 |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!()))

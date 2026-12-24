@@ -43,8 +43,8 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   alias Samen.Web.Flags.SettingsLive
   alias Samen.Web.Mount
   alias Samen.Web.TenantRole
-  alias Samen.WebTest.Operator, as: Op
-  alias Samen.WebTest.Primitives.FeatureFlag
+  alias Samen.Scopes.Identity
+  alias Samen.Scopes.Primitives.FeatureFlag
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.SecurityEndpoint
@@ -117,11 +117,11 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   # refused. Returns the user id the legacy session carries.
   defp legacy_member!(org_id, role \\ :member) do
     user =
-      Op.User
+      Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id}, authorize?: false)
       |> Ash.create!()
 
-    Op.Membership
+    Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role, status: "active"}, authorize?: false)
     |> Ash.create!()
 
@@ -527,10 +527,10 @@ defmodule Samen.Web.TenantAuthzLiveTest do
       mount = armed_flags_mount()
 
       {:ok, %{user_id: user_id}} =
-        Samen.Auth.OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, admin.credential.id, host.org.id)
+        Samen.Auth.OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, admin.credential.id, host.org.id)
 
       set_status = fn status ->
-        Op.Membership
+        Identity.Membership
         |> Ash.Query.filter(user_id == ^user_id and org_id == ^host.org.id)
         |> Ash.read_one!(authorize?: false)
         |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false)
@@ -619,13 +619,13 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   # -- S1a spine harness --------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
   defp session_create_mods,
-    do: %{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}
+    do: %{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}
 
   defp register_owner! do
     attrs = %{

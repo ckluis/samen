@@ -14,7 +14,7 @@ defmodule Samen.Web.TenantRoleFilesTest do
 
   alias Samen.Web.Files.{PreviewLive, UploadLive}
   alias Samen.WebTest.RoleHarness, as: H
-  alias Samen.WebTest.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.File, as: FileResource
   alias Samen.WebTest.SpineAccounts
 
   setup do

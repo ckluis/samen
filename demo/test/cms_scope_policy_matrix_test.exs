@@ -21,7 +21,7 @@ defmodule Demo.CmsScopePolicyMatrixTest do
   use ExUnitProperties
 
   alias Demo.CmsScope.{Page, Post, Block, Media, Navigation, SeoMeta}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

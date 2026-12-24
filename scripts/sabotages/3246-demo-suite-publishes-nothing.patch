@@ -1,0 +1,19 @@
+# SABOTAGE: The moved suite of the demo publishes no API
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: the API publishes organisations, users and memberships of the suite, and no credential of any kind
+diff --git a/demo/config/config.exs b/demo/config/config.exs
+index bf6f6d3d..62d63fe5 100644
+--- a/demo/config/config.exs
++++ b/demo/config/config.exs
+@@ -33,7 +33,7 @@ config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmSco
+ # `json_api: true` publishes organisations, users and memberships; an API key's scopes keep the family `identity`.
+ config :samen_core, Samen.Scopes.Identity,
+   adopted_from: Demo.Identity,
+-  json_api: true,
++  json_api: false,
+   prefixes: [
+     org: "ido", user: "usr", membership: "mbs", role: "iro", api_key: "key", invitation: "inv",
+     credential: "crd", auth_token: "atk", session: "ses", user_identity: "uid", login_failure: "dil"

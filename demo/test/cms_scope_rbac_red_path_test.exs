@@ -14,7 +14,7 @@ defmodule Demo.CmsScopeRbacRedPathTest do
   use Demo.DataCase, async: false
 
   alias Demo.CmsScope.{Page, Block, Media, Navigation, SeoMeta}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org(name) do
     {:ok, org} =

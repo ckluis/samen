@@ -12,7 +12,7 @@ defmodule Samen.Web.SearchSurfaceTest do
   alias Samen.Web.Mount
   alias Samen.Web.Plane
 
-  alias Samen.WebTest.Primitives.{File, SearchIndex}
+  alias Samen.Scopes.Primitives.{File, SearchIndex}
 
   defp search_mount do
     Mount.new(:search, Samen.WebTest.Primitives, Samen.WebTest.Repo,

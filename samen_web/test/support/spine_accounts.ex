@@ -10,7 +10,7 @@ defmodule Samen.WebTest.SpineAccounts do
   alias Samen.Auth.OrgActor
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @password "correct horse battery staple"
 
@@ -18,10 +18,10 @@ defmodule Samen.WebTest.SpineAccounts do
   def password, do: @password
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
   @doc "Register a tenant (an org and its owner). The result carries the owner's `:email`."
   def register! do
@@ -43,7 +43,7 @@ defmodule Samen.WebTest.SpineAccounts do
   no one signs in before the address is confirmed.
   """
   def confirm!(%{raw_verify_token: raw}) do
-    mods = %{credential: Op.Credential, auth_token: Op.AuthToken, user_identity: Op.UserIdentity, session: Op.Session, repo: Samen.WebTest.Repo}
+    mods = %{credential: Identity.Credential, auth_token: Identity.AuthToken, user_identity: Identity.UserIdentity, session: Identity.Session, repo: Samen.WebTest.Repo}
     {:ok, _} = Samen.Identity.Confirm.consume(raw, mods)
     :ok
   end
@@ -55,10 +55,10 @@ defmodule Samen.WebTest.SpineAccounts do
   relying on the order they happened to be created in within one second.
   """
   def stamp_membership!(account, org_id, seconds_ago) do
-    {:ok, %{user_id: user_id}} = OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+    {:ok, %{user_id: user_id}} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, account.credential.id, org_id)
     at = DateTime.utc_now() |> DateTime.add(-seconds_ago, :second) |> DateTime.truncate(:second)
 
-    Op.Membership
+    Identity.Membership
     |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
     |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :inserted_at])
     |> Ash.read!(authorize?: false)
@@ -94,21 +94,21 @@ defmodule Samen.WebTest.SpineAccounts do
 
   @doc "The per-org `Identity.User` id of `account` in `org_id`."
   def user_id(account, org_id) do
-    {:ok, %{user_id: id}} = OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+    {:ok, %{user_id: id}} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, account.credential.id, org_id)
     id
   end
 
   @doc "Suspend `account`'s membership in `org_id` (an inactive membership gives no access)."
   def suspend!(account, org_id) do
     user_id = user_id(account, org_id)
-    [m] = Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
+    [m] = Identity.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false) |> Ash.update!()
   end
 
   @doc "Change `account`'s membership role in `org_id` (a demotion, or a promotion)."
   def set_role!(account, org_id, role) do
     user_id = user_id(account, org_id)
-    [m] = Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
+    [m] = Identity.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{role: role}, authorize?: false) |> Ash.update!()
   end
 
@@ -122,15 +122,15 @@ defmodule Samen.WebTest.SpineAccounts do
     credentials = Enum.map(credentials, &Ecto.UUID.dump!/1)
     table = &AshPostgres.DataLayer.Info.table/1
     col = fn mod, name -> Ash.Resource.Info.attribute(mod, name).source end
-    users = "SELECT #{col.(Op.User, :id)} FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)"
+    users = "SELECT #{col.(Identity.User, :id)} FROM #{table.(Identity.User)} WHERE #{col.(Identity.User, :org_id)} = ANY($1) OR #{col.(Identity.User, :credential_id)} = ANY($2)"
 
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Membership)} WHERE #{col.(Op.Membership, :org_id)} = ANY($1) OR #{col.(Op.Membership, :user_id)} IN (#{users})", [orgs, credentials])
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.User)} WHERE #{col.(Op.User, :org_id)} = ANY($1) OR #{col.(Op.User, :credential_id)} = ANY($2)", [orgs, credentials])
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Samen.WebTest.Primitives.Notification)} WHERE #{col.(Samen.WebTest.Primitives.Notification, :org_id)} = ANY($1)", [orgs])
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Invitation)} WHERE #{col.(Op.Invitation, :org_id)} = ANY($1)", [orgs])
-    for mod <- [Op.AuthToken, Op.UserIdentity, Op.Session], do: Samen.WebTest.Repo.query!("DELETE FROM #{table.(mod)} WHERE #{col.(mod, :credential_id)} = ANY($1)", [credentials])
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Credential)} WHERE #{col.(Op.Credential, :id)} = ANY($1)", [credentials])
-    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Op.Org)} WHERE #{col.(Op.Org, :id)} = ANY($1)", [orgs])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Identity.Membership)} WHERE #{col.(Identity.Membership, :org_id)} = ANY($1) OR #{col.(Identity.Membership, :user_id)} IN (#{users})", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Identity.User)} WHERE #{col.(Identity.User, :org_id)} = ANY($1) OR #{col.(Identity.User, :credential_id)} = ANY($2)", [orgs, credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Samen.Scopes.Primitives.Notification)} WHERE #{col.(Samen.Scopes.Primitives.Notification, :org_id)} = ANY($1)", [orgs])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Identity.Invitation)} WHERE #{col.(Identity.Invitation, :org_id)} = ANY($1)", [orgs])
+    for mod <- [Identity.AuthToken, Identity.UserIdentity, Identity.Session], do: Samen.WebTest.Repo.query!("DELETE FROM #{table.(mod)} WHERE #{col.(mod, :credential_id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Identity.Credential)} WHERE #{col.(Identity.Credential, :id)} = ANY($1)", [credentials])
+    Samen.WebTest.Repo.query!("DELETE FROM #{table.(Identity.Org)} WHERE #{col.(Identity.Org, :id)} = ANY($1)", [orgs])
   end
 
   @doc """

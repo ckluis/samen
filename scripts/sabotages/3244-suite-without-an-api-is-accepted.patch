@@ -1,0 +1,19 @@
+# SABOTAGE: An app that asks for an API that is not there hears nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: a suite without an API, and a value that is no answer, are refused
+diff --git a/samen_core/lib/samen/suite.ex b/samen_core/lib/samen/suite.ex
+index cada9cea..0798f4ec 100644
+--- a/samen_core/lib/samen/suite.ex
++++ b/samen_core/lib/samen/suite.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Suite do
+   defp json_api!(env, blueprint) do
+     case Keyword.get(Application.compile_env(env, :samen_core, env.module, []), :json_api, false) do
+       false -> false
+-      true -> of(blueprint, :json_api_roles) != [] or raise(ArgumentError, "#{inspect(env.module)} has no API: remove `json_api:` from its config")
++      true -> of(blueprint, :json_api_roles) != []
+       other -> raise ArgumentError, "config :samen_core, #{inspect(env.module)}: `json_api:` is true or false, got: #{inspect(other)}"
+     end
+   end

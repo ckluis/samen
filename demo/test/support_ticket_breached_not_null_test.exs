@@ -7,7 +7,7 @@ defmodule Demo.SupportTicketBreachedNotNullTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Demo.SupportScope.Ticket
 
   defp mk_org do

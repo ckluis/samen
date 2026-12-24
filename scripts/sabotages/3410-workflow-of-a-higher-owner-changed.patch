@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: what a workflow does is changed by someone whose role is at least its owner
 diff --git a/samen_core/lib/samen/automation/owner_rule.ex b/samen_core/lib/samen/automation/owner_rule.ex
-index 34c16756..a1c84d0b 100644
+index 09e0db6f..50083202 100644
 --- a/samen_core/lib/samen/automation/owner_rule.ex
 +++ b/samen_core/lib/samen/automation/owner_rule.ex
 @@ -39,7 +39,7 @@ defmodule Samen.Automation.OwnerRule do
    defp judge(owner_id, actor, act) do
-     case Approver.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
+     case ActiveMember.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
        {:ok, %Samen.Scope{actor: %{role: role}}} ->
 -        if Role.rank(role) <= Role.rank(Map.get(actor, :role)),
 +        if Role.rank(role) <= Role.rank(Map.get(actor, :role)) or act == :changing,

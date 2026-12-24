@@ -1,51 +1,26 @@
-defmodule Samen.AI.Agent.Approver do
+defmodule Samen.Identity.ActiveMember do
   @moduledoc """
-  Resolve the DECIDING party of an agent write proposal to a REAL org member with
-  their REAL role (ADR-047 §5.3; the A4 verifier's R2 finding, closed at A5).
+  Who somebody is in an organisation NOW: an active member with the role their membership holds at this moment, or nobody.
 
-  ## What this replaces, and why it had to
+  The kernel asks here wherever a person's rights count and no request of theirs is at hand, or the request is not enough: the
+  owner of a workflow at every step (ADR-061), the person who takes a decision in one, the person who approves what an agent
+  proposes (ADR-047 §5.3) and the member a notice goes to. The answer is a `Samen.Scope` with the REAL role. A role is never
+  made up: somebody without an active membership is refused, and so is everybody while the app has not said where its
+  memberships are.
 
-  A4 executed an approved write as
-  `%Samen.Scope{id: <the id the engine handed us>, org_id: run.org_id, role: :member}` —
-  a SYNTHESIZED scope. Two defects, both closed here:
+  ## Where the memberships are
 
-    1. **membership was never verified.** The id came from an unvalidated argument
-       (`ctx.actor` on the handler contract), so a wholly foreign actor id executed a
-       governed write in the run's org. The engine's own `decide/4` checks blank /
-       not-pending / distinct-party and nothing else — it never asserts the approver
-       belongs to the approval's org. A4 was mitigated only by there being no approve
-       surface; **A5 ships one**, so A5 owns the fix;
-    2. **the role was hardcoded `:member`.** An approver whose real role is NARROWER
-       than `:member` was silently ELEVATED (the exact direction ADR-040 §4.4's
-       requester/approver rule guards), and an approver whose real role is WIDER was
-       silently refused writes their envelope actually permits.
+      config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership
 
-  So the approver is now resolved from the host's REAL membership store at decision
-  time, and their REAL role rides the scope the governed action executes under. A
-  non-member is refused `{:error, :not_authorized}` — the whole E3 decision rolls back,
-  the approval stays `pending`, nothing executed.
+  The kernel cannot name the resource of an app that mounts Identity itself. An app that moved it into the framework's suite may
+  keep the former name: it means the suite's resource (`Samen.Suite.Names`). An app with another shape names a function of
+  arity 2 instead, `membership: {MyApp.People, :resolve}`, which gets the person's and the organisation's id.
 
-  ## The host seam (fail-CLOSED when unwired)
+  This release also reads the earlier spelling, `config :samen_core, Samen.AI.Agent, approver_membership:`, when the one above is
+  not there.
 
-  `samen_core` cannot name the membership resource: `Identity.Membership` is
-  materialized INTO the host's namespace by `use Samen.Scopes.Identity` (ADR-004
-  library-authored blueprints), so the kernel is handed the module by config —
-  the `Samen.Approvals.Registry` / `:reveal_grant` seam shape:
-
-      # the ≈0-LOC vertical path — point at the host's materialized Membership resource
-      config :samen_core, Samen.AI.Agent,
-        approver_membership: Driftwood.Operator.Membership
-
-      # or an explicit {module, function} of arity 2 for a host with a different shape
-      config :samen_core, Samen.AI.Agent,
-        approver_membership: {MyApp.Approvers, :resolve}
-
-  An UNWIRED host resolves `{:error, :approver_unresolvable}` — fail-closed, and honest
-  in the same direction as `:approval_unavailable` (an unwired approvals engine): the
-  failure mode of a host that has not wired membership is *"the agent's write cannot be
-  approved"*, never *"the write executed under a synthesized member"*. This is the same
-  posture the fail-honest adapter contract takes everywhere else (ADR-014/024/026): a
-  seam that cannot do the work refuses rather than claiming it did.
+  Without either the answer is `{:error, :approver_unresolvable}`: an agent's write cannot be approved and a workflow does not
+  run, and nothing happens under a role nobody verified (ADR-014, ADR-024, ADR-026).
 
   ## The resource path
 
@@ -122,12 +97,12 @@ defmodule Samen.AI.Agent.Approver do
 
   def resolve(_approver_id, _org_id), do: {:error, :not_authorized}
 
-  @doc "The configured membership seam (`nil` when the host has not wired one)."
+  @doc "Where the app keeps its memberships: a resource, under its current name, or a function; `nil` when it has not said."
   @spec seam() :: module() | {module(), atom()} | nil
   def seam do
-    case Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
+    case Application.get_env(:samen_core, __MODULE__, [])[:membership] || Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
       {mod, fun} when is_atom(mod) and is_atom(fun) -> {mod, fun}
-      mod when is_atom(mod) and not is_nil(mod) -> mod
+      mod when is_atom(mod) and not is_nil(mod) -> Samen.Suite.Names.current(mod)
       _ -> nil
     end
   end

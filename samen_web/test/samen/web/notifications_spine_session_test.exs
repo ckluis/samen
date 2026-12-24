@@ -28,9 +28,9 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
   alias Samen.Web.Mount
   alias Samen.Web.Notifications.InboxLive
   alias Samen.Web.Notifications.PreferencesLive
-  alias Samen.WebTest.Operator, as: Op
-  alias Samen.WebTest.Primitives.Notification
-  alias Samen.WebTest.Primitives.NotificationPreference
+  alias Samen.Scopes.Identity
+  alias Samen.Scopes.Primitives.Notification
+  alias Samen.Scopes.Primitives.NotificationPreference
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.SecurityEndpoint
@@ -64,12 +64,12 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
   # -- harness ---------------------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
-  defp identity_mods, do: %{user: Op.User, membership: Op.Membership}
+  defp identity_mods, do: %{user: Identity.User, membership: Identity.Membership}
 
   defp register! do
     attrs = %{
@@ -343,7 +343,7 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
     assert prefs.assigns.access == :ok
 
     {inbox, prefs} =
-      with_unreadable(Op.User, fn ->
+      with_unreadable(Identity.User, fn ->
         {reenter(InboxLive, inbox, ctx.org_id), reenter(PreferencesLive, prefs, ctx.org_id)}
       end)
 
@@ -541,7 +541,7 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
 
   defp suspend!(user_id, org_id) do
     [membership] =
-      Op.Membership
+      Identity.Membership
       |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
       |> Ash.read!(authorize?: false)
 

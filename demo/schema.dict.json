@@ -233,7 +233,7 @@
       "relationships": [
         {
           "description": "The credential the token was issued to; required.",
-          "destination": "Demo.Identity.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "crd_credential",
           "name": "credential",
@@ -242,7 +242,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Identity.AuthToken",
+      "resource": "Samen.Scopes.Identity.AuthToken",
       "table_name": "atk_auth_token"
     },
     {
@@ -2920,7 +2920,7 @@
       ],
       "label": "Credential",
       "relationships": [],
-      "resource": "Demo.Identity.Credential",
+      "resource": "Samen.Scopes.Identity.Credential",
       "table_name": "crd_credential"
     },
     {
@@ -3629,7 +3629,7 @@
       ],
       "label": "Login failure",
       "relationships": [],
-      "resource": "Demo.Identity.LoginFailure",
+      "resource": "Samen.Scopes.Identity.LoginFailure",
       "table_name": "dil_login_failure"
     },
     {
@@ -4275,7 +4275,7 @@
       ],
       "label": "Org",
       "relationships": [],
-      "resource": "Demo.Identity.Org",
+      "resource": "Samen.Scopes.Identity.Org",
       "table_name": "ido_org"
     },
     {
@@ -4386,7 +4386,7 @@
       ],
       "label": "Invitation",
       "relationships": [],
-      "resource": "Demo.Identity.Invitation",
+      "resource": "Samen.Scopes.Identity.Invitation",
       "synonyms": [
         "invite"
       ],
@@ -4468,7 +4468,7 @@
       ],
       "label": "Role",
       "relationships": [],
-      "resource": "Demo.Identity.Role",
+      "resource": "Samen.Scopes.Identity.Role",
       "table_name": "iro_role"
     },
     {
@@ -4585,7 +4585,7 @@
       "relationships": [
         {
           "description": "The membership that minted the key; required, in the same organization, and no action changes it after creation. Creating a key through an actor needs it to be that actor's own active membership.",
-          "destination": "Demo.Identity.Membership",
+          "destination": "Samen.Scopes.Identity.Membership",
           "destination_attribute": "id",
           "destination_table": "mbs_membership",
           "name": "membership",
@@ -4594,7 +4594,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Identity.ApiKey",
+      "resource": "Samen.Scopes.Identity.ApiKey",
       "table_name": "key_api_key"
     },
     {
@@ -4743,7 +4743,7 @@
       "relationships": [
         {
           "description": "The user this membership grants a role to; required, in the same organization, and no action changes it after creation.",
-          "destination": "Demo.Identity.User",
+          "destination": "Samen.Scopes.Identity.User",
           "destination_attribute": "id",
           "destination_table": "usr_user",
           "name": "user",
@@ -4752,7 +4752,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Identity.Membership",
+      "resource": "Samen.Scopes.Identity.Membership",
       "table_name": "mbs_membership"
     },
     {
@@ -7517,7 +7517,7 @@
       "relationships": [
         {
           "description": "The credential this session authenticates; required.",
-          "destination": "Demo.Identity.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "crd_credential",
           "name": "credential",
@@ -7526,7 +7526,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Identity.Session",
+      "resource": "Samen.Scopes.Identity.Session",
       "table_name": "ses_session"
     },
     {
@@ -8215,7 +8215,7 @@
       "relationships": [
         {
           "description": "The credential this SSO identity signs in as; required.",
-          "destination": "Demo.Identity.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "crd_credential",
           "name": "credential",
@@ -8224,7 +8224,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Identity.UserIdentity",
+      "resource": "Samen.Scopes.Identity.UserIdentity",
       "table_name": "uid_user_identity"
     },
     {
@@ -8305,7 +8305,7 @@
       ],
       "label": "User",
       "relationships": [],
-      "resource": "Demo.Identity.User",
+      "resource": "Samen.Scopes.Identity.User",
       "table_name": "usr_user"
     },
     {

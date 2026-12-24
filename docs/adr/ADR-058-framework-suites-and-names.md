@@ -1,8 +1,8 @@
 # ADR-058 — The framework's suites use the tables the app already has
 
-- **Status:** **Accepted (2026-12-23); the names, the operator's fields, and the suites Approvals and Primitives BUILT.** The names map, the
+- **Status:** **Accepted (2026-12-23); the names, the operator's fields, and the suites Approvals, Primitives and Identity BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
-  (section 7); demo, driftwood and pawchart use them. Identity follows with a step of its own.
+  (section 7), Identity by V03. demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
 - **Date:** 2026-12-23
 - **Amends:** ADR-004 (a scope is a blueprint the host instantiates; a suite is instantiated once, by the framework), ADR-023 and
   ADR-006 (one owner per abbrev: the reserved and the adopted abbrev below are the two exceptions), ADR-055 §2 (the version
@@ -11,7 +11,7 @@
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
   `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
   `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`, `Samen.Scopes.Approvals`, `Samen.Scopes.Primitives`,
-  `Samen.Schema.V02`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
+  `Samen.Scopes.Identity`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -138,7 +138,7 @@ the resource (`Samen.OperatorFields`):
 
 `Samen.Schema.SuiteMove` holds the rules, a step such as `Samen.Schema.V02` the tables of its suites.
 
-- **By role.** The DDL, the indexes and the committed shape (`priv/samen/schema/v02.json`) say `{file}_filename`; the app's abbrevs are put in
+- **By role.** The DDL, the indexes and the committed shape (`priv/samen/schema/v02.json`, `v03.json`) say `{file}_filename`; the app's abbrevs are put in
   when the step runs. A test fails on an abbrev written out in any of them.
 - **Only what the app lists.** A step that no listed suite needs is not needed: `Samen.Schema.current_version/0` answers the version
   this app needs, so an app without the suites stays at version 1. A suite listed after its step ran is moved by another
@@ -151,8 +151,27 @@ the resource (`Samen.OperatorFields`):
 - **What the app added** to such a table is refused until it is declared in `:schema_extras`, because an undeclared trigger or column can
   just as well be a mistake. A declaration covers only what no write of the framework can fail on.
 - **A map without its tables is refused.** Creating them would start an empty table beside the rows the map speaks of.
+- **Identity adds lookup indexes only.** A unique index is what makes a session, a key or an invitation belong to one row, so V03 never
+  builds a missing one: it refuses the table, and the upgrade guide's steps C6 and C12 come first. Building it would make the step
+  decide about duplicate credentials.
+- **V03 also sets the database default of a file's status** to `'quarantined'`, the resource's own default, for an app that lists
+  Primitives. It is a new step and not a change of V02, because a step that apps have run is not edited. Existing rows keep their
+  status: a default speaks of new rows only.
 - **`down`** takes the record and the former names back, keeps every adopted table with the indexes that were built, and drops a table
   the step created under the rules of ADR-055 §5.
+
+### 7.1 A scope that leaves part of a domain behind
+
+A generated app has Identity, Billing and Support in one domain, `MyApp.Operator`. When Identity moves, that domain stays listed with
+the rest. A former domain the app still lists is itself (`Samen.Suite.Names.current/1`), its Identity resources are the suite's, and
+a page or CSV route on it serves both (`Samen.Suite.Names.domains/1`). One function builds a resource's name from a namespace,
+`Samen.Suite.Names.resource/2`; a test fails when another file builds the name of an Identity module.
+
+### 7.2 The API of a suite
+
+The blueprint says which of its resources have an API, and the app asks for it with `json_api: true` in the suite's config. An adopted
+suite keeps the scope family of the former domain (`samen_api_family/0`), so the scopes stored in API keys keep their meaning; a new
+app has the framework's name.
 
 ## 8. Consequences
 

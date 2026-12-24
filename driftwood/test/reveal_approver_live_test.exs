@@ -29,8 +29,8 @@ defmodule Driftwood.RevealApproverLiveTest do
   alias Samen.Web.Settings.RevealApprovalsLive
   alias Samen.Web.Settings.SecurityLive
 
-  alias Driftwood.Operator.Membership
-  alias Driftwood.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   defp settings_mount, do: Mount.new(:settings, Driftwood.Operator, Driftwood.Repo, plane: Plane.tenant())
 

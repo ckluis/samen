@@ -1,0 +1,19 @@
+# SABOTAGE: a decision is taken after the time limit
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: takes the timeout when nobody decided, and the decision after it is refused
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..58d2ad39 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -129,7 +129,7 @@ defmodule Samen.Automation.Decide do
+          {:ok, steps} <- steps(run),
+          %{"kind" => "person"} = step <- Enum.find(steps, &(&1["key"] == run.current_step)),
+          :ok <- if(run.held_at, do: {:error, :held}, else: Engine.may_go_on(run)) do
+-      if run.wake_at && DateTime.compare(run.wake_at, DateTime.utc_now()) != :gt, do: {:error, :too_late}, else: {:ok, run, step}
++      if run.wake_at && DateTime.compare(run.wake_at, DateTime.utc_now()) == :never, do: {:error, :too_late}, else: {:ok, run, step}
+     else
+       {:error, reason} -> {:error, reason}
+       _no_person_is_asked -> {:error, :unknown_choice}

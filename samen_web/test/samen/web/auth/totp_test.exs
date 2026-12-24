@@ -45,12 +45,12 @@ defmodule Samen.Web.Auth.TotpTest do
   alias Samen.Web.Auth.TotpChallengeLive
   alias Samen.Web.Auth.TotpEnrollLive
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
   alias Samen.WebTest.TwoFactorPost
 
   @secret_key_base String.duplicate("a", 64)

@@ -1,0 +1,19 @@
+# SABOTAGE: a choice counts although the person who made it first may not decide any more
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: starts anew when the first one may not decide any more
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..1b718a87 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Automation.Decide do
+     end
+   end
+ 
+-  defp first({:error, :forbidden}), do: {:error, :first_person_left}
++  defp first({:error, :forbidden}), do: :ok
+   defp first(answer), do: answer
+ 
+   @doc false

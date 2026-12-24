@@ -27,8 +27,8 @@ defmodule Samen.Web.Auth.SignupMailTest do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.LocalSink
   alias Samen.Identity.Confirm
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
 
   # The router is compiled with the mailbox flag on (the flag is read when the router module compiles; nothing reads it at runtime).
   Application.put_env(:samen_web, :dev_mailbox, true)
@@ -178,7 +178,7 @@ defmodule Samen.Web.Auth.SignupMailTest do
     end
   end
 
-  defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, user_identity: Samen.WebTest.Operator.UserIdentity, session: Samen.WebTest.Operator.Session, repo: Repo}
+  defp confirm_mods, do: %{credential: Credential, auth_token: AuthToken, user_identity: Samen.Scopes.Identity.UserIdentity, session: Samen.Scopes.Identity.Session, repo: Repo}
 
   defp tokens_for(credential_id) do
     AuthToken

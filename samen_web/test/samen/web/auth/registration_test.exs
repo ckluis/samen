@@ -26,11 +26,11 @@ defmodule Samen.Web.Auth.RegistrationTest do
   alias Samen.Auth.PasswordPolicy
   alias Samen.Identity.Register
   alias Samen.Web.Auth.RegistrationLive
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   defp mods do
     %{org: Org, credential: Credential, user: User, membership: Membership, auth_token: AuthToken, repo: Repo}

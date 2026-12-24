@@ -17,7 +17,7 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
   use ExUnitProperties
 
   alias Demo.MarketingScope.{Campaign, Segment, Subscriber, Template, Send, Suppression}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

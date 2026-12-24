@@ -32,9 +32,6 @@ defmodule Samen.Automation.Steps.Save do
       Steps.Validate.shape(steps) != :ok ->
         changeset
 
-      not Steps.runnable?(steps) ->
-        Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits for a person cannot be saved: the engine does not run one yet")
-
       is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->
         Ash.Changeset.add_error(changeset, field: :actions, message: "a save gives the steps or the actions, not both")
 

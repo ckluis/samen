@@ -7,14 +7,14 @@ defmodule Samen.WebTest.TwoFactorPost do
 
   alias Samen.Web.Auth
   alias Samen.Web.Auth.{TotpEnrollController, TotpPending}
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @secret_key_base String.duplicate("a", 64)
 
   @doc "POST `action` (`:confirm`, `:regenerate`, `:disable`) as `credential_id` with `params`; the answer."
   def post(mount, credential_id, action, params) do
     {:ok, _row, raw} =
-      Samen.Auth.SessionCreate.create(%{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}, credential_id)
+      Samen.Auth.SessionCreate.create(%{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}, credential_id)
 
     opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "test", secret_key_base: @secret_key_base)
 

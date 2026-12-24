@@ -107,11 +107,11 @@ defmodule Samen.Web.IdentityNamespaceCoverageTest do
 
   defp seed_member!(org_id, role) do
     user =
-      Samen.WebTest.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "billing-#{role}-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
-    Samen.WebTest.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 

@@ -1,0 +1,18 @@
+# SABOTAGE: an approval is confirmed by somebody who may not take the decision
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is confirmed only by somebody who may take it
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..5a5c0ad7 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -240,7 +240,6 @@ defmodule Samen.Automation.Decide do
+          {:ok, run, step} <- open_step(run, seq),
+          {:ok, second} <- person(%{actor: %{id: second}}),
+          :ok <- if(Ecto.UUID.cast(approval.requested_by) == {:ok, second}, do: {:error, :self_approval}, else: :ok),
+-         :ok <- entitled(step, second, run.org_id),
+          :ok <- first(entitled(step, approval.requested_by, run.org_id)),
+          {:ok, _outcome} <- choice(step, choice),
+          {:ok, note} <- note(opts[:note]),

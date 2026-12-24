@@ -15,7 +15,7 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
   alias Samen.Web.Auth.InviteAcceptLive
   alias Samen.Web.Settings.Invitations
   alias Samen.Web.Settings.InvitationsLive
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
@@ -51,7 +51,7 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
   defp html(socket), do: render_html(InvitationsLive, socket.assigns)
   defp invite_params(email, role \\ "member"), do: %{"invitation" => %{"email" => email, "role" => role}}
   defp unique_email, do: "page-#{System.unique_integer([:positive])}@example.test"
-  defp invitation_count, do: Op.Invitation |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length()
+  defp invitation_count, do: Identity.Invitation |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false) |> length()
 
   describe "the inviter's page" do
     test "a sent invitation is reported without the link, and nothing in the page carries the token", ctx do
@@ -141,7 +141,7 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       count = invitation_count()
 
       # the owner's address stops being confirmed while the page is open (the page's event reads the credential)
-      cred = Op.Credential |> Ash.get!(ctx.owner.credential.id, authorize?: false)
+      cred = Identity.Credential |> Ash.get!(ctx.owner.credential.id, authorize?: false)
 
       cred
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
@@ -229,13 +229,13 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
   describe "the accept page" do
     defp mods,
       do: %{
-        invitation: Op.Invitation,
-        credential: Op.Credential,
-        user: Op.User,
-        membership: Op.Membership,
-        auth_token: Op.AuthToken,
-        user_identity: Op.UserIdentity,
-        session: Op.Session,
+        invitation: Identity.Invitation,
+        credential: Identity.Credential,
+        user: Identity.User,
+        membership: Identity.Membership,
+        auth_token: Identity.AuthToken,
+        user_identity: Identity.UserIdentity,
+        session: Identity.Session,
         repo: Repo
       }
 
@@ -299,7 +299,7 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       {:ok, inv, raw} = Invite.create(mods(), scope(ctx), %{email: unique_email(), role: :member})
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(email)
 
-      Op.Invitation
+      Identity.Invitation
       |> Ash.get!(inv.id, authorize?: false)
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
@@ -314,7 +314,7 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       attrs = %{org_name: "Never Co #{System.unique_integer([:positive])}", first_name: "Ada", last_name: "L", email: email, password: SpineAccounts.password()}
 
       {:ok, result} =
-        Samen.Identity.Register.register(attrs, %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo})
+        Samen.Identity.Register.register(attrs, %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo})
 
       {:ok, Map.put(result, :email, email)}
     end

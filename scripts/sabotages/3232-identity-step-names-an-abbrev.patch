@@ -1,0 +1,19 @@
+# SABOTAGE: The step writes the abbrev of one app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: the step and its snapshot name every table and column by role, never by an app
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..9a2885f1 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Schema.V03 do
+       """
+       CREATE TABLE {org}_org (
+         {org}_name                    TEXT NOT NULL,
+-        {org}_slug                    TEXT,
++        ido_slug                    TEXT,
+         {org}_plan                    TEXT DEFAULT 'free',
+         {org}_max_concurrent_sessions INTEGER,
+         {org}_onboarded_at            TIMESTAMP(0),

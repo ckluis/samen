@@ -22,7 +22,7 @@ defmodule Samen.Automation.ErrorKind do
     no_tag_surface no_webhook_secret not_authorized not_configured not_found not_implemented notify_failed
     notify_unwired nxdomain recipient_unresolved record_not_found reminder_failed reminder_unwired send_failed
     sink_in_production socket_closed_remotely ssrf_blocked suppressed tag_create_failed tagging_create_failed timeout
-    tool_failed unauthorized unavailable unknown_resource write_failed
+    tool_failed unauthorized unavailable unknown_resource webhook_address_gone write_failed
   )a
 
   @all @skipped ++ @engine ++ @actions

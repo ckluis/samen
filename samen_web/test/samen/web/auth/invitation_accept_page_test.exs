@@ -23,7 +23,7 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
   alias Samen.Web.Auth.InviteAcceptLive
   alias Samen.Web.Auth.SessionSockets
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @password "correct horse battery staple"
   @secret_key_base String.duplicate("a", 64)
@@ -56,13 +56,13 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
 
   defp mods,
     do: %{
-      invitation: Op.Invitation,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      invitation: Identity.Invitation,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Repo
     }
 
@@ -72,14 +72,14 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
     attrs = %{org_name: "Accept Co #{System.unique_integer([:positive])}", first_name: "Ada", last_name: "L", email: email, password: @password}
 
     {:ok, result} =
-      Register.register(attrs, %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo})
+      Register.register(attrs, %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo})
 
     Map.put(result, :email, email)
   end
 
   defp confirm!(result) do
     {:ok, _} =
-      Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Op.Credential, auth_token: Op.AuthToken, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo})
+      Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Identity.Credential, auth_token: Identity.AuthToken, user_identity: Identity.UserIdentity, session: Identity.Session, repo: Repo})
 
     result
   end
@@ -93,11 +93,11 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
   end
 
   defp status_of(id) do
-    [row] = Op.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
+    [row] = Identity.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :status]) |> Ash.read!(authorize?: false)
     row.status
   end
 
-  defp memberships_in(org_id), do: Op.Membership |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false) |> length()
+  defp memberships_in(org_id), do: Identity.Membership |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false) |> length()
 
   defp post_conn(path) do
     opts = Plug.Session.init(store: :cookie, key: "_test", signing_salt: "salt", encryption_salt: "esalt")
@@ -179,14 +179,14 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
       {inv2, raw2} = invite!(host, unique_email())
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(guest.email)
 
-      Op.Invitation
+      Identity.Invitation
       |> Ash.get!(inv2.id, authorize?: false)
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
       |> Ash.update!()
 
       [membership] =
-        Op.Membership
+        Identity.Membership
         |> Ash.Query.filter(org_id == ^host.org.id and role == :member)
         |> Ash.read!(authorize?: false)
 
@@ -258,7 +258,7 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
   end
 
   defp live_session!(credential_id) do
-    Op.Session
+    Identity.Session
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
     |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())

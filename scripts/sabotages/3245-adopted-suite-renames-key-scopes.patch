@@ -1,0 +1,19 @@
+# SABOTAGE: The scopes of an API key get another name with the move
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: the scopes of a key keep the name of the app
+diff --git a/samen_core/lib/samen/suite.ex b/samen_core/lib/samen/suite.ex
+index cada9cea..ec974997 100644
+--- a/samen_core/lib/samen/suite.ex
++++ b/samen_core/lib/samen/suite.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Suite do
+   defp family(from) do
+     quote do
+       @doc false
+-      def samen_api_family, do: unquote(from |> Module.split() |> List.last() |> Macro.underscore())
++      def samen_api_family, do: unquote(from |> Module.split() |> List.first() |> Macro.underscore())
+     end
+   end
+ 
