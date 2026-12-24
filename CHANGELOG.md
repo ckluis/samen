@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: generated apps on the managed key store, and the store in production
+
+- `mix samen.gen.app --key-store database` makes an app whose keys are in its database, each encrypted under a master key that is not. The app needs no volume for keys. The default stays `file`, the protected folder outside the database.
+- A production build starts on `Samen.Kms.DatabaseBacked` when `SAMEN_KMS_MASTER_KEYS` holds a usable master key, and refuses by name when it does not.
+- The release of a `--deploy` app has `kms_rotation/1`, `kms_import/1` and `kms_export/1` beside `kms_after_restore/1`. Its deploy runbook says how two people each keep the master key.
+- What the managed store means for a person's erasure: the running app can no longer read their protected fields; database backups made earlier still contain their key in encrypted form until they expire; after restoring a backup, erasures made since that backup must be applied again, and the app does not start in production on a restore it detects until this is done.
+- CI generates such an app, runs its gate, and drills its packaged release: first start, erasure, dump, restore, `kms_after_restore`, a new master key, and the move from a key directory and back.
+
+An app that exists changes nothing. Moving to the managed store is step D42 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
 
 - The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
@@ -53,9 +63,9 @@ This is the groundwork for scopes that become domains of the framework (ADR-058)
 
 Upgrading an app: step D31 of `docs/upgrade/from-v0.1.0.md`.
 
-### Added: a managed key store in the database, not yet for production
+### Added: a managed key store in the database
 
-A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
+A second key store beside the file store (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
 
 - `Samen.Kms.Wrapper` is what holds the master keys. `Samen.Kms.Wrapper.Local` reads them from `SAMEN_KMS_MASTER_KEYS` (`k2:<key>,k1:<key>`, the current one first); `Samen.Kms.WrapperCase` is the contract as tests, for a wrapper of your own.
 - `Samen.Kms.Keyring` refuses a variable that is missing, malformed or holds a name or key twice, and quotes nothing of it. A production build refuses the published development key. The variable is removed from the running system once it is read, and no inspect output shows a key.
@@ -63,7 +73,7 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
 - `mix samen.kms.rotation` changes the master key while the app serves: every live key is opened, wrapped under the new one, opened again and compared before it is saved. A run that stops is run again, and a person erased meanwhile stays erased. Two people each keep a full copy of the master key; both show that they stored the new one before the old one can be retired. Retiring waits for the declared backup retention, asks both to destroy the old copy, and says that the framework cannot check it. The tables have a version 2 for this (upgrade step D41, `docs/runbooks/secrets-rotation.md` section 5).
 - `mix samen.kms.import` moves the keys of an app from its key directory into the managed key store, and `mix samen.kms.export` moves them back until the import is closed (upgrade steps D42 and D43). Both need a stopped app, print a dry run first, compare every key in both stores, and change nothing in the database when one does not match. While the key directory of an import exists, the erasure of a person counts as not complete (`Samen.Vault.backup_exposure/2` answers `:key_folder_open`) and `mix samen.doctor --db` says so. After the way back, database backups made in between still hold the wrapped keys until they expire.
-- `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
+- `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
 - An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
 - The destruction oracle asks a copy of the database for the person's wrapped key, not only the store in use: a copy made before the erasure is a violation.

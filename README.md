@@ -287,7 +287,7 @@ Read this before assuming anything about production-readiness.
 - **Some infrastructure is locally simulated.** Real Neon PITR drills, real AWS KMS /
   DynamoDB / S3 Object-Lock, ClickHouse ClickPipes, live Stripe keys, and Fly deploys are
   **operator TODOs**, tracked honestly as carries in the gate reports — not claimed as done.
-  The local sims (a file-backed KMS, a local PITR harness) exercise the same load-bearing
+  The local runs (the two key stores on a local Postgres, a local PITR harness) exercise the same load-bearing
   invariants, and the numbers they produce (RTO/RPO targets, detection latency) are labeled
   as sims/proxies where they appear.
 - **Fail-honest by design.** An unconfigured or unimplemented adapter never returns success

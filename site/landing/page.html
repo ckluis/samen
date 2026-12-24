@@ -394,10 +394,10 @@ footer p+p{margin-top:12px}
 <section class="band" id="erase"><div class="in">
   <div class="head">
     <h2>“Delete my data” destroys one key.</h2>
-    <p class="lead">Every person’s declared fields are encrypted under a key of their own, kept outside the database. Every copy holds only the encrypted value, so without the key none of them can be read, including the ones nobody remembered.</p>
+    <p class="lead">Every person’s declared fields are encrypted under a key of their own. Every copy holds the value encrypted, so without the key none of them can be read, including the ones nobody remembered.</p>
   </div>
   <ul class="copies" id="copies"></ul>
-  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>One exception: backups of the key folder still hold the key until the retention period you set has passed. A separate check then looks for anything readable that was left behind.</p></div>
+  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>One exception: a backup that holds the key keeps it until the retention period you set has passed. A separate check then looks for anything readable that was left behind.</p></div>
 </div></section>
 
 <section class="band map" id="map"><div class="in">
@@ -485,7 +485,7 @@ end</pre></div>
   <dl class="lims">
     <div><dt>No production customers</dt><dd>Driftwood (freight) and Pawchart (vet clinics) exist to test the base. Neither is a product. There are no certifications.</dd></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
-    <div><dt>Keys live in a protected folder</dt><dd>That is the working production store. The AWS KMS version is only a skeleton.</dd></div>
+    <div><dt>No cloud key service yet</dt><dd>Keys live in a protected folder outside the database or, if you choose it, in the database, encrypted under a master key two people keep. The AWS KMS version is only a skeleton.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>

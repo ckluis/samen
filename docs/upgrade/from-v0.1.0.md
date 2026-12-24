@@ -2262,7 +2262,7 @@ second run of the command with the line it prints says that there is nothing to 
 
        def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
 
-   With Mix on the server, `mix samen.kms.rotation` needs nothing.
+   A newly generated `--deploy` app has it. With Mix on the server, `mix samen.kms.rotation` needs nothing.
 3. Name two people who each keep a full copy of the master key, in two places that are not the database provider. Each shows it once:
    `mix samen.kms.rotation confirm k1 --keeper 1 --stored`, and the same with `--keeper 2`; the copy is read from standard input.
 4. A rotation follows `docs/runbooks/secrets-rotation.md` section 5: the new key goes to both keepers, two deploys, `rotate --to k2`,
@@ -2282,14 +2282,18 @@ without step 1 the app does not start (`the tables of the managed key store are 
 
 **When this applies.** Only an app on the key directory (`Samen.Kms.FileBacked`) that wants its keys in the database instead, wrapped
 under a master key outside it. Staying on the key directory is supported and needs nothing. Read ADR-057 section 2 first: a backup of
-the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire. A production build
-of this version still refuses the managed store, so for now this step is for a rehearsal on a copy.
+the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire.
+
+To see every file the change touches, generate a throwaway app twice outside your repository, once with `--deploy --key-store database`
+and once with `--deploy` (both with `--no-compile --no-reserve-abbrevs`), and compare the two.
 
 1. Before the day: `mix <app>.kms.report` says that the database is bound and that no key is lost (step B24; record lost keys first),
    `config :samen_core, :kms_key_backup_retention_days` is set, and the database and the key directory have a fresh backup.
 2. Write the release that uses the managed store. A migration with `Samen.Kms.StoreSchema.up(__MODULE__, version: 2)` and
-   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked`; and on a
-   `--deploy` app, beside `kms_report/1` in `lib/<app>/release.ex`:
+   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked` in
+   `config/config.exs`, and in place of `Samen.Kms.FileBacked` where `config/runtime.exs` names it (its value wins in production);
+   `mix samen.verify.kms_store` in the app's `ci.sh`; and on a `--deploy` app, unless they are there, beside `kms_report/1` in
+   `lib/<app>/release.ex`:
 
        def kms_import(args) when is_list(args), do: kms_command(:import, args)
        def kms_export(args) when is_list(args), do: kms_command(:export, args)
@@ -2737,9 +2741,9 @@ D28 (the checks of eight more wrong moves) comes from the build, not from the up
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
-D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
+D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. The drill of a generated app's packaged release (`docs/ci.md` §5e) runs `rotate`, `verify` and `confirm` beside the serving app; retiring a key was run in the tests only, because it waits for the backup retention. No app was on this store before.
 
-D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again. No app was moved, no production build ran the store, and no platform's one-off command was tried with a volume and the database at once.
+D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
