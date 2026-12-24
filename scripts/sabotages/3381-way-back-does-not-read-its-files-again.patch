@@ -1,0 +1,19 @@
+# SABOTAGE: the way back ends although a file it wrote is not the key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: that stops after its files leaves the managed store in use, and the next run finishes
+diff --git a/samen_core/lib/samen/kms/export.ex b/samen_core/lib/samen/kms/export.ex
+index 4530f657..70d68a15 100644
+--- a/samen_core/lib/samen/kms/export.ex
++++ b/samen_core/lib/samen/kms/export.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Kms.Export do
+            :ok <- write(repo, folder, rows),
+            _ = Keyword.get(opts, :after_files, fn -> :ok end).(),
+            {:ok, written} <- KeyFolder.open(folder.dir),
+-           :ok <- same_keys(written, rows, MapSet.new()),
++           _ <- same_keys(written, rows, MapSet.new()),
+            [] <- newly_erased(written, rows),
+            {:ok, store_id} <- DatabaseBacked.store_id(),
+            {_n, nil} = repo.update_all(from(k in SubjectKeyRow, where: k.state == "active"), [set: [state: "exported", wrapped_key: nil]], @quiet),

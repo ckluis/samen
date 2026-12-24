@@ -1,0 +1,19 @@
+# SABOTAGE: the way back goes into a key directory that was used after the import
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: is refused into another directory, one that was used since, one whose master key does not open its keys, and on a restored database
+diff --git a/samen_core/lib/samen/kms/export.ex b/samen_core/lib/samen/kms/export.ex
+index 4530f657..97f212cc 100644
+--- a/samen_core/lib/samen/kms/export.ex
++++ b/samen_core/lib/samen/kms/export.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Kms.Export do
+   defp untouched(folder, rows) do
+     strangers = for id <- Enum.concat(folder.keys, Map.keys(folder.erased)), not is_map_key(rows, id), do: id
+     erased_there = for {id, _} <- folder.erased, rows[id] == "active", do: id
+-    if strangers ++ erased_there == [], do: :ok, else: {:error, {:folder_changed, Enum.sort(strangers ++ erased_there)}}
++    if strangers ++ erased_there != nil, do: :ok, else: {:error, {:folder_changed, Enum.sort(strangers ++ erased_there)}}
+   end
+ 
+   # every live key opens here and is, but for `new`, the same key in the directory

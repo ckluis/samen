@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure goes back to the key directory with another attestation id than it had
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: opens every value, those of people who joined included, and keeps those erased in between erased
+diff --git a/samen_core/lib/samen/kms/key_folder.ex b/samen_core/lib/samen/kms/key_folder.ex
+index f7863a4e..9e8a2334 100644
+--- a/samen_core/lib/samen/kms/key_folder.ex
++++ b/samen_core/lib/samen/kms/key_folder.ex
+@@ -92,7 +92,7 @@ defmodule Samen.Kms.KeyFolder do
+   @doc "Record the subject as erased, with the time and the id the erasure has, and remove the key: in that order, as an erasure does."
+   @spec erase(t(), String.t(), DateTime.t(), String.t()) :: :ok | {:error, term()}
+   def erase(folder, id, destroyed_at, attestation_id) do
+-    record = %{subject_id: id, state: :shredded, destroyed_at: DateTime.to_iso8601(destroyed_at), attestation_id: attestation_id, km_version: nil}
++    record = %{subject_id: id, state: :shredded, destroyed_at: DateTime.to_iso8601(destroyed_at), attestation_id: "file-" <> attestation_id, km_version: nil}
+     key = path(folder.dir, id, ".dek")
+ 
+     with :ok <- put(path(folder.dir, id, ".tombstone"), Jason.encode!(record)) do

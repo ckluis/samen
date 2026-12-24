@@ -1,0 +1,19 @@
+# SABOTAGE: the import ends although a key in the table is not the one in the directory
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: writes nothing when a key in the table is not the one in the directory
+diff --git a/samen_core/lib/samen/kms/import.ex b/samen_core/lib/samen/kms/import.ex
+index e2caf522..103137d5 100644
+--- a/samen_core/lib/samen/kms/import.ex
++++ b/samen_core/lib/samen/kms/import.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Kms.Import do
+            :ok <- Move.agreed(consent, changes(folder)),
+            {:ok, version} <- current(repo),
+            :ok <- write(repo, folder, version, opts),
+-           :ok <- compare(repo, folder),
++           _ <- compare(repo, folder),
+            :ok <- Binding.depends_on(DatabaseBacked, opts),
+            {:ok, store_id} <- DatabaseBacked.store_id(),
+            :ok <- Binding.rebind(repo, folder.store_id, store_id),

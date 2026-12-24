@@ -1,0 +1,19 @@
+# SABOTAGE: an import that is closed still counts as open
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: the erasure of a person is not complete; closing it needs the directory gone, and then its backups expire
+diff --git a/samen_core/lib/samen/kms/move.ex b/samen_core/lib/samen/kms/move.ex
+index 7757afe5..2713470e 100644
+--- a/samen_core/lib/samen/kms/move.ex
++++ b/samen_core/lib/samen/kms/move.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Kms.Move do
+   @spec state(import_record() | nil) :: :none | :open | :closed | :returned
+   def state(nil), do: :none
+   def state(%{"returned_at" => _}), do: :returned
+-  def state(%{"closed_at" => _}), do: :closed
++  def state(%{"closed_at" => _}), do: :open
+   def state(_record), do: :open
+ 
+   @doc """
