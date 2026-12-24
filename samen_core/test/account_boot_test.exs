@@ -74,7 +74,7 @@ defmodule Samen.Identity.AccountBootTest do
     end
 
     test "a production environment with an unimplemented key-store adapter: the command refuses, naming it" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
 
       error =
         assert_raise RuntimeError, fn ->
@@ -97,7 +97,7 @@ defmodule Samen.Identity.AccountBootTest do
     end
 
     test "control: outside production the same adapters are not refused" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
       assert :ok = AccountBoot.start!(:samen_core, SamenCore.TestRepo, env_reader: fn -> :test end)
     end
   end

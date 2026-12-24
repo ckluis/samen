@@ -23,7 +23,7 @@ defmodule Samen.VaultTokenBareGuardTest do
   use ExUnit.Case, async: true
 
   @root Path.expand("../../..", __DIR__)
-  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic)
+  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic samen_kms_aws)
   # files that spell the bare check ON PURPOSE: this guard's controls, the helper and its own proof
   @exempt ~w(
     samen_core/test/meta/vault_token_bare_guard_test.exs

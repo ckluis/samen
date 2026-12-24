@@ -1,0 +1,19 @@
+# SABOTAGE: The wrapper for AWS KMS takes an answer that names another key than the one it asked for
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/wrapper_test.exs
+# MUST_FAIL: about another key, or without a whole key in it, is not taken
+diff --git a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+index 8e3c3875..24186623 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+@@ -58,7 +58,7 @@ defmodule SamenKmsAws.Wrapper do
+     params = Map.merge(params, %{"KeyId" => key.arn, "EncryptionContext" => context(subject_id, key.version)})
+ 
+     with {:ok, answer} <- Client.call(key, operation, params) do
+-      with %{"KeyId" => arn, ^wanted => encoded} when arn == key.arn and is_binary(encoded) <- answer,
++      with %{"KeyId" => arn, ^wanted => encoded} when is_binary(arn) and is_binary(encoded) <- answer,
+            {:ok, <<_, _::binary>> = bytes} <- Base.decode64(encoded) do
+         {:ok, bytes}
+       else

@@ -28,7 +28,8 @@ defmodule Samen.AccountCreateReachTest do
   @root Path.expand("../..", __DIR__)
 
   @trees ~w(samen_core/lib samen_core/priv/templates samen_web/lib demo/lib driftwood/lib pawchart/lib
-            samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib)
+            samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib
+            samen_kms_aws/lib)
 
   # name => the files that may use it (the module itself, and the server commands that wire it)
   @command_files ~w(

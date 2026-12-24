@@ -106,6 +106,16 @@ Upgrading an app: step D33 of `docs/upgrade/from-v0.1.0.md`.
   the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
 - An existing app has nothing to do.
 
+### Added: Amazon's key service as an option for the managed key store
+
+- The package `samen_kms_aws` lets AWS KMS hold the master key of the managed key store: `config :samen_core, :kms_wrapper, SamenKmsAws.Wrapper`. The normal path stays the master key that two people keep. **It was not yet run against AWS**: it is tested against a stand-in that checks the signature, the key and the encryption context and answers with the documented errors. `mix samen.smoke.kms_aws` tries it with your own account.
+- `config :samen_core, :kms_wrapper` takes a list. Its members are in use at once, and the first wraps new keys, so an app moves from its keepers to Amazon with a rotation, and back. The two keepers are asked only about the versions people keep.
+- A wrapper can say what its causes mean (`c:Samen.Kms.Wrapper.describe/1`); a refused start prints it. `Samen.Kms.WrapperCase` takes `versions:`.
+- `Samen.Kms.Wrapper.copies_kept?/0` is replaced by `kept_by/2`, which answers for one version.
+- Removed: `Samen.Kms.AwsKmsDynamo`, an unwritten adapter that no production build started on.
+
+An app that names `Samen.Kms.AwsKmsDynamo` in its config names another key store: step D44 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: the erasure check knows an app that has no blind index and no stored file
 
 - `mix samen.verify.erasure_completeness` asks the database when it discovers no `_bidx` or no `storage_key` column. When every table of the app is there and none has such a column, it prints `NOT APPLICABLE` for that class. Otherwise zero fails the gate, and the output says what the database showed.

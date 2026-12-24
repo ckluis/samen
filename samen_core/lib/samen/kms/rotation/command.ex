@@ -204,7 +204,7 @@ defmodule Samen.Kms.Rotation.Command do
 
     io.out.("#{v.version}: #{state}; it wraps the keys of #{v.people} people and #{v.own} of the app's own")
 
-    if Wrapper.copies_kept?() do
+    if v.kept_by == :people do
       for keeper <- [1, 2] do
         copy = Enum.find(v.copies, %{stored_at: nil, destroyed_at: nil}, &(&1.holder == keeper))
 
@@ -234,16 +234,25 @@ defmodule Samen.Kms.Rotation.Command do
 
   defp current_copies(versions, current) do
     shown = for %{version: ^current, copies: copies} <- versions, %{stored_at: %DateTime{}, holder: holder} <- copies, do: holder
-    if Wrapper.copies_kept?() and [1, 2] -- shown != [], do: [{:copies_not_shown, current, [1, 2] -- shown}], else: []
+    if Wrapper.kept_by(current) == :people and [1, 2] -- shown != [], do: [{:copies_not_shown, current, [1, 2] -- shown}], else: []
   end
 
   defp say_obstacles(version, [], io, opts, early) do
-    io.err.("#{version} can be retired. Only when every copy of it is destroyed, the one in the platform's secret store included: " <> line(["retire", version, "--every-copy-destroyed"] ++ early_args(early), opts))
+    destroyed =
+      case kept_by(version, opts) do
+        :people -> "every copy of it is destroyed, the one in the platform's secret store included"
+        :service -> "the key service has deleted it, not while its deletion can still be cancelled"
+      end
+
+    io.err.("#{version} can be retired. Only when #{destroyed}: " <> line(["retire", version, "--every-copy-destroyed"] ++ early_args(early), opts))
   end
 
   defp say_obstacles(version, obstacles, io, opts, early) do
     for obstacle <- obstacles, do: io.err.("before #{version} is retired: " <> say(obstacle, version, opts, early))
   end
+
+  # the app does not hold the version any more, so the store's record says it
+  defp kept_by(version, opts), do: Enum.find_value(Rotation.versions(opts[:repo]), :people, &if(&1.version == version, do: &1.kept_by))
 
   defp say(:unknown_version, version, _opts, _), do: "no key of this database was ever wrapped under #{version}"
   defp say({:retired, at}, _version, _opts, _), do: "it was retired on #{day(at)}"
@@ -266,7 +275,12 @@ defmodule Samen.Kms.Rotation.Command do
   defp say({:backups, until}, version, _opts, _),
     do: "backups made before #{version} was replaced may need it until #{day(until)} (#{DateTime.to_iso8601(DateTime.truncate(until, :second))}): without it nobody in them is readable"
 
-  defp say(:still_held, version, _opts, _), do: "it is among the master keys of this app. Take #{version} out of the variable and out of the platform's secret store, and deploy"
+  defp say(:still_held, version, _opts, _) do
+    case Wrapper.kept_by(version) do
+      :people -> "it is among the master keys of this app. Take #{version} out of the variable and out of the platform's secret store, and deploy"
+      :service -> "it is among the master keys of this app. Take #{version} out of the keys of the key service this app names, and deploy"
+    end
+  end
 
   defp say({:copies_not_destroyed, keepers}, version, opts, early) do
     "keeper #{Enum.join(keepers, " and keeper ")} has not destroyed the copy of #{version}. When this is the only line left, each keeper destroys it and runs: " <>
@@ -300,7 +314,7 @@ defmodule Samen.Kms.Rotation.Command do
   defp why(:another_run_in_progress, _), do: "another key store command is running"
   defp why({:not_current, current}, _), do: "the current master key is #{current}, the first of the list. Put the new one first and deploy, then rotate"
   defp why({:store_not_healthy, cause}, _), do: "the key store is not usable (#{Kms.describe_store_status(cause)})"
-  defp why(:no_copies_kept, _), do: "nobody keeps a copy of the master keys of this key service"
+  defp why(:no_copies_kept, _), do: "nobody keeps a copy of a master key that a key service holds"
   defp why(:not_a_copy, _), do: "what was entered is not one entry of that name (a name, a colon and the key)"
   defp why(:decrypt_failed, _), do: "what was entered is another key than the one this database uses under that name"
   defp why(:unknown_version, _), do: "this database has no key under that name"

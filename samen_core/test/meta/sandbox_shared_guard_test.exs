@@ -62,7 +62,7 @@ defmodule Samen.TestSandboxGuardTest do
   # Every walk and read goes through Samen.SourceScan (:prim_file), not Path.wildcard / File.read!: those are one call each
   # into the node's single `:file_server_2` (~1,400 files here), which queues behind every other test's file I/O -- this
   # scan took 156 ms alone and 2,191 ms behind 40 processes doing file I/O (and outran ExUnit's 60 s on a loaded machine).
-  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic)
+  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic samen_kms_aws)
 
   # the regular files directly in `dir` with one of `exts` (what `dir/*.{ext}` matched: dot-entries skipped)
   defp flat(dir, exts) do
