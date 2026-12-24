@@ -1,0 +1,19 @@
+# SABOTAGE: Rolling back leaves the new default of a file status
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: only the default changes, and rolling back gives it its former value
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..5e167101 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -257,7 +257,7 @@ defmodule Samen.Schema.V03 do
+   @impl true
+   def down(%Ctx{} = ctx) do
+     # by the record, not by the list: an app that stopped listing the suite still rolls back what the step did
+-    for {_group, suite} <- @files -- SuiteMove.unrecorded(@files, ctx.repo, ctx.component), status_default(ctx.repo, suite) == @quarantined, do: set_default(suite, @active)
++    for {_group, suite} <- @files -- SuiteMove.unrecorded(@files, ctx.repo, ctx.component), status_default(ctx.repo, suite) == @quarantined, do: set_default(suite, @quarantined)
+     SuiteMove.down(ctx, @suites)
+   end
+ 

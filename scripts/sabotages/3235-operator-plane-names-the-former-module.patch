@@ -1,0 +1,19 @@
+# SABOTAGE: The operator plane reads the former modules
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: , once the app lists it: in a command, in the operator plane and for every resource of the scope
+diff --git a/samen_core/lib/samen/operator_plane.ex b/samen_core/lib/samen/operator_plane.ex
+index 1f8d6620..f87ac3f7 100644
+--- a/samen_core/lib/samen/operator_plane.ex
++++ b/samen_core/lib/samen/operator_plane.ex
+@@ -144,7 +144,7 @@ defmodule Samen.OperatorPlane do
+   @spec resources(keyword()) :: map()
+   def resources(opts \\ []) do
+     Keyword.get(opts, :resources) ||
+-      Map.new(Application.get_env(:samen_core, :operator_plane, []), fn {role, resource} -> {role, Samen.Suite.Names.current(resource)} end)
++      Map.new(Application.get_env(:samen_core, :operator_plane, []), fn {role, resource} -> {role, resource} end)
+   end
+ 
+   defp read_org(nil, _org_id), do: nil

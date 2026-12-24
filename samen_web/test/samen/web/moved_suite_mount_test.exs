@@ -101,7 +101,7 @@ defmodule Samen.Web.MovedSuiteMountTest do
     end
 
     test "is still the mount's domain, and the mount serves what stayed and what moved" do
-      list([Rest, Taken])
+      list([Rest, Taken, Moved.Primitives])
       mount = Mount.new(:operator, Rest, Some.Host.Repo)
 
       assert mount.domain == Rest

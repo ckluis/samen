@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-in plug builds the name of the session module itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: no file builds an Identity module name except the names module
+diff --git a/samen_web/lib/samen/web/auth/plug.ex b/samen_web/lib/samen/web/auth/plug.ex
+index b18208b2..7ea4dae6 100644
+--- a/samen_web/lib/samen/web/auth/plug.ex
++++ b/samen_web/lib/samen/web/auth/plug.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Web.Auth.Plug do
+         conn
+ 
+       _ ->
+-        resurrect_from_remember_cookie(conn, Names.resource(namespace, Session))
++        resurrect_from_remember_cookie(conn, Names.current(Module.concat(namespace, Session)))
+     end
+   end
+ 

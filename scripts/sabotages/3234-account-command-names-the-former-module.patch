@@ -1,0 +1,19 @@
+# SABOTAGE: The account commands work on the former modules
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: , once the app lists it: in a command, in the operator plane and for every resource of the scope
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index 41be8275..3377e01a 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Identity.AccountCommand do
+           session: Session
+         ],
+         into: %{repo: repo},
+-        do: {key, Samen.Suite.Names.resource(namespace, name)}
++        do: {key, Module.concat(namespace, name)}
+   end
+ 
+   @doc "Standard input, output and error as the commands' `io` map: the password is the first line of standard input."
