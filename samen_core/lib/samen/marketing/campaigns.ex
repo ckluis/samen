@@ -104,20 +104,20 @@ defmodule Samen.Marketing.Campaigns do
 
   `{:error, {:refused, sentence}}` when the state, the template or the segment do not allow it; the sentence is for the person.
   """
-  @spec start(Ash.Resource.record(), String.t(), String.t(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec start(Ash.Resource.Record.t(), String.t(), String.t(), keyword()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def start(campaign, template_id, segment_id, opts),
     do: move(campaign, :start_sending, %{template_id: template_id, segment_id: segment_id}, opts)
 
   @doc "Stop `campaign` before its next email. It can be continued."
-  @spec pause(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec pause(Ash.Resource.Record.t(), keyword()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def pause(campaign, opts), do: move(campaign, :pause, %{}, opts)
 
   @doc "Go on with what is still queued: after a pause, a failure, or when a run got stuck."
-  @spec continue(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec continue(Ash.Resource.Record.t(), keyword()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def continue(campaign, opts), do: move(campaign, :continue, %{}, opts)
 
   @doc "Stop `campaign` before its next email, for good."
-  @spec cancel(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec cancel(Ash.Resource.Record.t(), keyword()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def cancel(campaign, opts), do: move(campaign, :cancel, %{}, opts)
 
   defp move(campaign, action, args, opts) do
@@ -149,7 +149,7 @@ defmodule Samen.Marketing.Campaigns do
     * `waiting_until`: when the job goes on, if it waits: the provider asked for it, or an attempt failed.
     * `continuable`: whether `continue/2` has something to do.
   """
-  @spec progress(Ash.Resource.record(), keyword()) :: progress()
+  @spec progress(Ash.Resource.Record.t(), keyword()) :: progress()
   def progress(campaign, opts \\ []) do
     now = opts[:now] || DateTime.utc_now()
     mount = Mount.of(campaign.__struct__)

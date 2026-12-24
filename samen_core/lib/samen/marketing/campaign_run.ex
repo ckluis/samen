@@ -178,7 +178,7 @@ defmodule Samen.Marketing.CampaignRun do
   end
 
   @doc "The state of the subscribers a segment means: its rule, and `:active` when the rule says nothing known."
-  @spec audience_status(Ash.Resource.record()) :: atom()
+  @spec audience_status(Ash.Resource.Record.t()) :: atom()
   def audience_status(%{filter_criteria: %{"status" => status}}) when status in ["unsubscribed", "bounced", "complained"],
     do: String.to_existing_atom(status)
 
@@ -250,7 +250,7 @@ defmodule Samen.Marketing.CampaignRun do
 
   @doc false
   # Take one email from the queue, or refuse it. Everything that decides is read here, in one transaction.
-  @spec take(ref(), String.t()) :: {:ok, {:send, Ash.Resource.record()} | :refused | :gone} | {:error, :stopped | :lists_unreadable}
+  @spec take(ref(), String.t()) :: {:ok, {:send, Ash.Resource.Record.t()} | :refused | :gone} | {:error, :stopped | :lists_unreadable}
   def take(ref, id) do
     in_transaction(ref, fn ->
       running!(ref, :share)
