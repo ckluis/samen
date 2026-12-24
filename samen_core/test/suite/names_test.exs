@@ -159,11 +159,12 @@ defmodule Samen.Suite.NamesTest do
       assert Names.resolve_key("Fixture", "Article") == :error
 
       # an app with no module of its own for the scope: a tag's subject is the suite's resource
-      key = "suite_fixture.article"
-      id = Ecto.UUID.generate()
       Samen.TestSandbox.shared!(SamenCore.TestRepo)
-      assert Samen.Policy.SubjectInOrg.subject_in_org(SamenCore.Support.TagsFixture.Tagging, key, id, Ecto.UUID.generate()) != {:error, :unknown_subject_key}
-      assert Samen.Policy.SubjectInOrg.subject_in_org(SamenCore.Support.TagsFixture.Tagging, "others.article", id, Ecto.UUID.generate()) == {:error, :unknown_subject_key}
+      check = &Samen.Policy.SubjectInOrg.subject_in_org(Some.App.Tags.Tagging, &1, Ecto.UUID.generate(), Ecto.UUID.generate())
+      refute check.("suite_fixture.article") == {:error, :unknown_subject_key}
+      assert check.("others.article") == {:error, :unknown_subject_key}
+      Application.put_env(:samen_core, :host_domains, [])
+      assert check.("suite_fixture.article") == {:error, :unknown_subject_key}
     end
 
     test "the module of a former domain is the suite" do
