@@ -6,7 +6,7 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: GENPROBE the gen probes run on a private registry copy and sweep only their own scratch dirs
 diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
-index 82400624..078351d6 100755
+index 8382bd76..696ed794 100755
 --- a/scripts/gen_probe_guard.sh
 +++ b/scripts/gen_probe_guard.sh
 @@ -57,7 +57,7 @@ GEN_PROBE_TMP="" # this probe's private temporary directory ("" = none made)
@@ -17,4 +17,4 @@ index 82400624..078351d6 100755
 +    *gen_app_flagship_probe*) echo "_gen_flagship_scratch" ;;
      *gen_post_probe*) echo _gen_post_scratch ;;
      *gen_app_deploy_probe*) echo _gen_deploy_scratch ;;
-     *) echo "" ;; # gen_agent_probe: scratch lives under samen_core/lib + test and cleans itself
+     *gen_app_key_store_probe*) echo "_gen_key_store${GEN_KEY_STORE_PART:+_$GEN_KEY_STORE_PART}_scratch" ;;
