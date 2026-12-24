@@ -2174,7 +2174,7 @@
             "silver"
           ],
           "column_name": "cnt_x_club",
-          "description": "Club card",
+          "description": "Club card, a field of the operator's own",
           "label": "Club card",
           "logical_name": "x_club",
           "pii": false,
@@ -2182,7 +2182,7 @@
         },
         {
           "column_name": "cnt_x_discount",
-          "description": "Discount",
+          "description": "Discount, a field of the operator's own",
           "label": "Discount",
           "logical_name": "x_discount",
           "pii": false,
@@ -2199,7 +2199,7 @@
         },
         {
           "column_name": "pii_cnt_x_passport",
-          "description": "Passport number",
+          "description": "Passport number, a field of the operator's own",
           "label": "Passport number",
           "logical_name": "x_passport",
           "pii": true,

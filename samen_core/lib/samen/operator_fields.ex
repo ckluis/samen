@@ -250,6 +250,10 @@ defmodule Samen.OperatorFields do
   @spec required(module() | map()) :: [atom()]
   def required(resource), do: for(%{required: true, name: name} <- Samen.Info.operator_fields(resource), do: name)
 
+  @doc "What the catalogue, the API's help and MCP say of `field` next to its label."
+  @spec description(field()) :: String.t()
+  def description(%{label: label}), do: "#{label}, a field of the operator's own"
+
   @doc "The context of a write a person makes in a form or an import: a required field has to be filled in (`Samen.OperatorFields.Required`)."
   @spec person_context() :: map()
   def person_context, do: %{samen_person_write: true}

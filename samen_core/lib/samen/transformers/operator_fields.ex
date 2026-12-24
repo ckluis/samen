@@ -73,7 +73,7 @@ defmodule Samen.Transformers.OperatorFields do
       name: field.name,
       type: type,
       constraints: constraints,
-      description: field.label,
+      description: OperatorFields.description(field),
       allow_nil?: true,
       public?: field.api,
       # a read answers it with the public attributes; without this it would have to be asked for by name
@@ -87,7 +87,7 @@ defmodule Samen.Transformers.OperatorFields do
   defp add(field, dsl_state) do
     declared = for %Samen.Pii.Vault{name: name} <- Transformer.get_entities(dsl_state, [:pii]), do: name
     dsl_state = if field.vault in declared, do: dsl_state, else: Transformer.add_entity(dsl_state, [:pii], %Samen.Pii.Vault{name: field.vault})
-    attribute = %Samen.Pii.Attribute{name: field.name, type: OperatorFields.ash_type(field.type), vault: field.vault, description: field.label}
+    attribute = %Samen.Pii.Attribute{name: field.name, type: OperatorFields.ash_type(field.type), vault: field.vault, description: OperatorFields.description(field)}
     Transformer.add_entity(dsl_state, [:pii], attribute, type: :append)
   end
 end

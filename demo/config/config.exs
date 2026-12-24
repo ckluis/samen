@@ -111,7 +111,7 @@ config :samen_core, :impersonation_repo, Demo.Repo
 # priv/repo/migrations/20261223110000_operator_fields.exs.
 config :samen_core, :operator_fields, %{
   "Demo.Crm.Contact" => [
-    club: [type: :choice, values: [:gold, :silver], label: "Club card", not_personal: "a commercial term", written_by: :tenant, api: true],
+    club: [type: :choice, values: [:gold, :silver], label: "Club card", not_personal: "a commercial term", written_by: :tenant, required: true, api: true],
     passport: [type: :text, label: "Passport number", vault: :pii_passport, written_by: :tenant, api: true],
     discount: [type: :percent, label: "Discount", not_personal: "a commercial term"]
   ]

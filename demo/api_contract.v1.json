@@ -34,7 +34,7 @@
         },
         {
           "name": "x_club",
-          "required": false,
+          "required": true,
           "type": "Ash.Type.Atom"
         },
         {

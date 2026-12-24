@@ -56,14 +56,14 @@ defmodule Demo.OperatorFieldsApiTest do
     test "in the help, with the declared label", %{org: org} do
       fields = org |> key(:tenant) |> help()
       assert for("x_" <> _ = name <- Map.keys(fields), do: name) == @served
-      assert %{"label" => "Club card", "allowed_values" => ["gold", "silver"], "pii" => false} = fields["x_club"]
-      assert %{"label" => "Passport number", "pii" => true, "delivery" => "clear"} = fields["x_passport"]
+      assert %{"label" => "Club card", "allowed_values" => ["gold", "silver"], "pii" => false, "required" => true} = fields["x_club"]
+      assert %{"label" => "Passport number", "pii" => true, "delivery" => "clear", "required" => false} = fields["x_passport"]
     end
 
     test "in the contract", %{} do
-      %{"resources" => resources} = "../api_contract.v1.json" |> Path.expand(__DIR__) |> File.read!() |> Jason.decode!()
+      %{"resources" => resources} = [Demo.Crm] |> Samen.ApiContract.snapshot() |> Jason.encode!() |> Jason.decode!()
       %{"fields" => fields} = Enum.find(resources, &(&1["type"] == "contact"))
-      assert for(%{"name" => "x_" <> _ = name} <- fields, do: name) == @served
+      assert for(%{"name" => "x_" <> _ = name, "required" => required} <- fields, do: {name, required}) == [{"x_club", true}, {"x_passport", false}]
     end
 
     test "in the MCP tools", %{org: org} do
