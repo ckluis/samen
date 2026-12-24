@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow that is started again leaves its held runs where they are
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: holds a wait that comes due and fires it once when it is started again, by each switch; an active one fires
+diff --git a/samen_core/lib/samen/automation/release_held.ex b/samen_core/lib/samen/automation/release_held.ex
+index e886e3d4..c1391295 100644
+--- a/samen_core/lib/samen/automation/release_held.ex
++++ b/samen_core/lib/samen/automation/release_held.ex
+@@ -11,7 +11,7 @@ defmodule Samen.Automation.ReleaseHeld do
+   def change(changeset, _opts, _context) do
+     Ash.Changeset.after_action(changeset, fn changeset, workflow ->
+       if workflow.status == :active and is_nil(workflow.disabled_by_operator_at) and Enum.any?(@starts, &Ash.Changeset.changing_attribute?(changeset, &1)) do
+-        with {:ok, _released} <- Samen.Automation.Runs.release_all(workflow.id), do: {:ok, workflow}
++        {:ok, workflow}
+       else
+         {:ok, workflow}
+       end

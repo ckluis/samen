@@ -1,0 +1,19 @@
+# SABOTAGE: whoever can read a workflow can cancel its runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: is for who may change the workflow: not a member, not another organisation, and not twice
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index baf58e3d..c9ea12d4 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -144,7 +144,7 @@ defmodule Samen.Automation.Runs do
+ 
+   defp may_change(workflow_id, scope, opts) do
+     with {:ok, workflow} <- find(Automation.workflow_module(opts), workflow_id, scope) do
+-      if workflow |> Ash.Changeset.for_update(:update, %{}, scope: scope) |> Ash.can?(actor(scope)), do: {:ok, workflow}, else: {:error, :forbidden}
++      if is_map(workflow), do: {:ok, workflow}, else: {:error, :forbidden}
+     end
+   end
+ 

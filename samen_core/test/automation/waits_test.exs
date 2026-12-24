@@ -50,7 +50,8 @@ defmodule Samen.Automation.WaitsTest do
   defp update!(row, attrs), do: row |> reload() |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update!()
   defp target!(ctx), do: Target |> Ash.Changeset.for_create(:create, %{org_id: ctx.org, title: "t", priority: :high}, authorize?: false) |> Ash.create!()
   defp fire!(ctx), do: ctx |> target!() |> tap(fn _ -> AutomationDrain.all() end)
-  defp runs(ctx), do: Run |> Ash.Query.filter(org_id == ^ctx.org) |> Ash.Query.ensure_selected([:org_id]) |> Ash.Query.sort(:inserted_at) |> Ash.read!(authorize?: false)
+  defp runs(ctx), do: Run |> Ash.Query.filter(org_id == ^ctx.org) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read!(authorize?: false)
+  # The one run there is. Times are stored to the second, so no test asks for the newest.
   defp run!(ctx), do: ctx |> runs() |> then(fn [run] -> run end)
   defp ran, do: for({:run, name, _index} <- Trace.all(), do: name)
   defp moves(run), do: Transition |> Ash.Query.filter(run_id == ^run.id) |> Ash.Query.sort(:seq) |> Ash.read!(authorize?: false) |> Enum.map(&{&1.from_step, &1.outcome, &1.to_step, &1.cause})
@@ -76,7 +77,7 @@ defmodule Samen.Automation.WaitsTest do
   defp waiting!(ctx, steps \\ around()) do
     workflow = create!(ctx, %{steps: steps})
     target = fire!(ctx)
-    %{workflow: workflow, target: target, run: ctx |> runs() |> List.last()}
+    %{workflow: workflow, target: target, run: ctx |> runs() |> Enum.find(&(&1.workflow_id == workflow.id))}
   end
 
   describe "a wait for a time" do
