@@ -42,10 +42,10 @@ config :samen_core, SamenCore.Support.SuiteFixture,
 config :samen_core, :operator_fields, %{
   "SamenCore.Support.CrmScopeFixture.Company" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id],
-    tier: [type: :choice, values: [:gold, :silver], not_personal: "how we rank the company"],
+    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
+    tier: [type: :choice, values: [:gold, :silver], not_personal: "how we rank the company", written_by: :tenant, required: true],
     renewal_note: [type: :text, not_personal: "a date we agreed with the company"],
-    head_office: [type: :address, vault: :pii_address]
+    head_office: [type: :address, vault: :pii_address, written_by: :tenant]
   ]
 }
 

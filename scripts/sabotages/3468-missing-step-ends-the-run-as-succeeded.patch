@@ -1,0 +1,19 @@
+# SABOTAGE: an outcome that leads to a missing step ends the run as succeeded
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a step the definition does not have, and a run that has ended
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..ea9543e4 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -145,7 +145,7 @@ defmodule Samen.Automation.Advance do
+ 
+   defp at(%{"key" => key, "kind" => kind}) when kind in ["actions", "condition"], do: {:ok, {:running, key}}
+   defp at(%{"key" => key, "kind" => kind}) when kind in ["wait", "person"], do: {:ok, {:waiting, key}}
+-  defp at(_step), do: {:error, :invalid_definition}
++  defp at(_step), do: {:ok, {:succeeded, nil}}
+ 
+   defp move(%{repo: repo} = wiring, run, move) do
+     repo.transaction(fn ->

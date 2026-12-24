@@ -59,6 +59,7 @@ steps, in order:
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
+- **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2178,13 +2179,24 @@ changes until a scope moves.
        config :samen_core, :operator_fields, %{
          "MyApp.Operator.Org" => [
            credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id]
+           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant]
          ]
        }
 
    Each field says `vault:` or `not_personal:` with the reason. Your code reads and writes it as `x_credit_limit`; the primary
-   create and update accept it. No page, API, help or MCP tool of the framework shows it. A resource that holds sign-in data
-   (credential, session, auth token, API key, invitation, login failure) takes none.
+   create and update accept it. A resource that holds sign-in data (credential, session, auth token, API key, invitation, login
+   failure) takes none. Three more options, each with a safe default:
+
+   - `written_by: :tenant` lets the organisation's own people write it, as far as the resource's policies go. Without it only the
+     operator does: code of yours that writes with `authorize?: false`, or with a scope and
+     `context: %{samen_operator_write: true}` after it checked the operator's own role. Any other write that sets it is refused.
+   - `required: true` (only with `written_by: :tenant`) makes forms, the CSV import and API writes ask for it. A form of your own asks
+     as well when it passes `context: Samen.OperatorFields.person_context()`.
+   - `api: true` puts it in the JSON:API, its help, MCP and webhooks. Commit the changed API contract
+     (`mix samen.verify.api_contract --version v1 --update`) with it.
+
+   The record screen, the CSV export and the CRM's company page show every field, the vaulted ones masked per plane. On a page of
+   your own, `Samen.Web.OperatorFields.more_fields/1` shows them and `inputs/1` has the inputs.
 4. `mix samen.gen.operator_fields`, then `mix ecto.migrate` and `mix samen.catalog.dump`. Register the clearances it prints, signed
    by two people, where your app registers its others.
 5. On the deployment, migrate first and then deploy. The running release ignores the new column; the new release does not start
@@ -2455,6 +2467,51 @@ page with workflows fails until they are there. Workflows run as before.
 Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/migrations`
 
 **Check.** `mix samen.automation.convert` ends without an error, and the workflow page lists the workflows.
+
+### D53. Workflow runs get a history
+
+**Operator part.** The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). The scope has a fifth resource, `Transition`,
+and the run has columns for its step. The new release reads them, so workflows do not run until they are there. A workflow runs its
+actions as before, and the history stays empty until a later release runs steps.
+
+1. Reserve an abbrev for the new resource, in the new tree's `samen_core`, and name it in your domain:
+
+       mix samen.abbrev.reserve --host my_app --owner MyApp.Automation.Transition --propose
+
+       use Samen.Scopes.Automation,
+         # as before
+         abbrevs: %{workflow: "...", reminder: "...", escalation: "...", run: "...", transition: "<abc>"}
+
+2. Name the resource beside the run log in `config/config.exs`:
+
+       config :samen_core, Samen.Automation,
+         workflow_module: MyApp.Automation.Workflow,
+         run_module: MyApp.Automation.Run,
+         transition_module: MyApp.Automation.Transition,
+         repo: MyApp.Repo
+
+3. Add one migration, after the one of D52:
+
+       defmodule MyApp.Repo.Migrations.AutomationRunStates do
+         use Samen.Migration
+
+         def up, do: Samen.Automation.Migration.add_run_states(__MODULE__, MyApp.Automation.Run, MyApp.Automation.Transition)
+         def down, do: Samen.Automation.Migration.remove_run_states(MyApp.Automation.Run, MyApp.Automation.Transition)
+       end
+
+   It adds columns that are empty or have a default, so the release before keeps running on them. Its four indexes on the run table
+   hold no row yet; making them reads the table once and holds back writes to it for that time.
+4. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
+   names the new text columns while the old dictionary is in place. They hold step keys, resource names and ids, never a person's data.
+5. A run that failed now stores the error kind its action answered, for example `delivery_failed` or `escalate_failed`, where it stored
+   `action_failed`. Change a report or a test of your own that counts `action_failed`. Runs that are already stored keep their value.
+
+Find it: `rg -n 'Samen.Scopes.Automation|run_module|action_failed' lib config test`
+
+**Check.** `mix samen.verify.catalog_parity` passes, a workflow you start ends as `succeeded` in the run log, and the table of the new
+resource is there and empty.
 
 ## E. Test changes
 
@@ -2729,7 +2786,7 @@ D30 (one repo key) comes from the build, not from the upgrade test: the `samen_c
 
 D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. No scope of an app was moved, and the `Find it:` command was not run against an upgraded app.
 
-D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, and start an app without one of the columns. The step was not run against an upgraded app.
+D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, start an app without one of the columns, and write each field as the operator, as the tenant and with an API key; the `operator_fields_*` tests of `samen_web` for the pages, CSV and search; and the demo's test of the API, its help, MCP and a webhook. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
@@ -2746,6 +2803,8 @@ D50 (who writes a workflow, and what a save checks) comes from the build, not fr
 D51 (timers and overdue work) comes from the build, not from the upgrade test: `samen_core/test/jobs_triggers_test.exs`, `samen_core/test/jobs_overdue_test.exs` and `samen_core/test/automation/timers_test.exs`, the builder tests in `samen_web`, and `driftwood/test/automation_wiring_test.exs`. The `eval` line of step 3 was not run on a packaged release, and no upgraded app was started with overdue rows.
 
 D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
+
+D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

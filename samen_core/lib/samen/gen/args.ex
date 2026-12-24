@@ -18,16 +18,26 @@ defmodule Samen.Gen.Args do
   switch) or any positional argument is present.
   """
   @spec parse!(String.t(), [String.t()], keyword()) :: keyword()
-  def parse!(task, argv, switches) when is_binary(task) and is_list(argv) and is_list(switches) do
+  def parse!(task, argv, switches) do
+    {opts, []} = parse!(task, argv, switches, fn _ -> false end)
+    opts
+  end
+
+  @doc """
+  As `parse!/3`, for a task that takes positional arguments: returns `{options, arguments}`. An argument that `argument?`
+  does not accept is refused like an unknown flag.
+  """
+  @spec parse!(String.t(), [String.t()], keyword(), (String.t() -> boolean())) :: {keyword(), [String.t()]}
+  def parse!(task, argv, switches, argument?) when is_binary(task) and is_list(argv) and is_list(switches) do
     {opts, rest, invalid} = OptionParser.parse(argv, strict: switches)
 
     problems =
       Enum.map(invalid, &describe_invalid(&1, switches)) ++
-        Enum.map(rest, &"unexpected positional argument #{inspect(&1)}")
+        (rest |> Enum.reject(argument?) |> Enum.map(&"unexpected positional argument #{inspect(&1)}"))
 
     case problems do
       [] ->
-        opts
+        {opts, rest}
 
       _ ->
         Mix.raise(

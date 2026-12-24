@@ -1,0 +1,19 @@
+# SABOTAGE: The CSV export leaves the operator fields out
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_csv_search_test.exs
+# MUST_FAIL: green: the organisation's own export has every field, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index 32493b28..99f54ca2 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Web.Csv do
+     resource
+     |> Ash.Resource.Info.public_attributes()
+     |> Enum.map(& &1.name)
+-    |> Kernel.++(Enum.map(OperatorFields.fields(resource), & &1.name))
++    |> Kernel.++(Enum.map(OperatorFields.fields(resource), & &1.name) |> Enum.take(0))
+     |> Enum.uniq()
+     |> Enum.reject(&(&1 in @forbidden_columns))
+     |> Enum.sort()

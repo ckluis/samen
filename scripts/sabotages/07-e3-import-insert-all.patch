@@ -8,10 +8,10 @@
 # MUST_FAIL: tenant import vault-routes PII
 # MUST_FAIL: operator import is refused ROW-BY-ROW
 diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
-index 5f5713aa..51e77b95 100644
+index 32493b28..02af222e 100644
 --- a/samen_web/lib/samen/web/csv.ex
 +++ b/samen_web/lib/samen/web/csv.ex
-@@ -359,12 +359,12 @@ defmodule Samen.Web.Csv do
+@@ -406,12 +406,12 @@ defmodule Samen.Web.Csv do
        |> Map.new(fn {col, value} -> {col, decode_cell(value)} end)
        |> Map.put(:org_id, scope_org_id(scope))
  
@@ -19,7 +19,7 @@ index 5f5713aa..51e77b95 100644
 -    # Vault.Change) see the acting actor at BUILD time — the same call shape the
 -    # UI forms and Samen.Factory use.
 -    resource
--    |> Ash.Changeset.for_create(action, attrs, scope: scope)
+-    |> Ash.Changeset.for_create(action, attrs, scope: scope, context: Samen.OperatorFields.person_context())
 -    |> Ash.create()
 +    # SABOTAGE (E3.5 gate, RP-CSV-2): the governed create is bypassed with a raw
 +    # insert_all — WriteGuard/Vault.Change never run, plaintext lands in the
@@ -30,7 +30,7 @@ index 5f5713aa..51e77b95 100644
      |> case do
        {:ok, _record} ->
          %Report{report | created: report.created + 1}
-@@ -398,6 +398,43 @@ defmodule Samen.Web.Csv do
+@@ -445,6 +445,43 @@ defmodule Samen.Web.Csv do
    defp outage?(%Postgrex.Error{}), do: true
    defp outage?(_), do: false
  

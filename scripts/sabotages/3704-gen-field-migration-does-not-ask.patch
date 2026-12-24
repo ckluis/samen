@@ -1,0 +1,19 @@
+# SABOTAGE: The migration of a required field does not look for entries.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: red: a required field without a default needs an empty table, here and wherever the migration runs
+diff --git a/samen_core/lib/samen/gen/field.ex b/samen_core/lib/samen/gen/field.ex
+index 3f56b557..edb08f15 100644
+--- a/samen_core/lib/samen/gen/field.ex
++++ b/samen_core/lib/samen/gen/field.ex
+@@ -154,7 +154,7 @@ defmodule Samen.Gen.Field do
+ 
+   defp migration(spec, field, module) do
+     column = FieldSpec.column(field, spec.abbrev)
+-    empty? = field.required? and field.default == nil
++    empty? = field.required? and field.default == ""
+     index? = field.type == "ref"
+ 
+     """

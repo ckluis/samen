@@ -58,10 +58,14 @@ defmodule Samen.AbbrevPropertyTest do
   # because the AI chokepoint refuses any metadata string containing it. The generator's domain asks the SAME predicate the
   # transformer calls (`Samen.AI.VtSentinel.in_string?/1`). The prefix assertions are untouched, and the refusal stays pinned
   # by the meaning-declaration tests.
+  #
+  # The fourth is `x_`, the prefix of an operator's own fields (`:x_8a`, which this property generated): a resource may not
+  # declare such a name itself. The generator asks the predicate the refusal asks (`Samen.OperatorFields.name?/1`).
   defp legal_attr_name?(name) when is_atom(name) do
     name not in @reserved and
       not Samen.Verifiers.NoPanColumns.pan_shaped?(Atom.to_string(name)) and
-      not Samen.AI.VtSentinel.in_string?(Atom.to_string(name))
+      not Samen.AI.VtSentinel.in_string?(Atom.to_string(name)) and
+      not Samen.OperatorFields.name?(name)
   end
 
   defp attr_name do
@@ -287,6 +291,18 @@ defmodule Samen.AbbrevPropertyTest do
 
       for legal <- [:vt, :v_t, :avt, :notes, :event_type] do
         assert legal_attr_name?(legal), "#{inspect(legal)} carries no `vt_` and must stay in the domain"
+      end
+    end
+
+    test "a name with the prefix of an operator's own field is outside the generator's domain; ordinary ones stay" do
+      # `:x_8a` is the name the prefix property generated and the resource refused.
+      for forbidden <- [:x_8a, :x_, :x_region] do
+        assert Samen.OperatorFields.name?(forbidden)
+        refute legal_attr_name?(forbidden), "#{inspect(forbidden)} must be outside the prefix property's generator domain"
+      end
+
+      for legal <- [:x, :xa, :ax_b, :notes] do
+        assert legal_attr_name?(legal), "#{inspect(legal)} does not start with `x_` and must stay in the domain"
       end
     end
   end

@@ -29,6 +29,14 @@ Samen.Scopes.Automation.Blueprint.define_run(
   "war"
 )
 
+Samen.Scopes.Automation.Blueprint.define_transition(
+  Samen.WebTest.Automation.Transition,
+  :samen_web,
+  Samen.WebTest.Automation,
+  Samen.WebTest.Repo,
+  "wtr"
+)
+
 defmodule Samen.WebTest.Automation do
   @moduledoc """
   The samen_web test-support AUTOMATION domain (T41/T42; ADR-039 §7/§8) — mounts
@@ -38,8 +46,8 @@ defmodule Samen.WebTest.Automation do
   host instead of via an intermediate scope macro" — samen_web needs the E5
   escalation primitive for the `notifications_sources_test.exs` SLA-breach source
   proof), plus `Workflow`/`Run` (T42 — the operator health view + kill-switch
-  test target, `automation_health_live_test.exs`). This is a DIRECT mount of
-  the three resources T42 needs, NOT the full `use Samen.Scopes.Automation`
+  test target, `automation_health_live_test.exs`) and `Transition`, the history of the runs. This is a DIRECT mount of
+  these resources, NOT the full `use Samen.Scopes.Automation`
   macro (which would also pull in `Reminder`, unused here) — substrate-first
   stays samen_core-only per T39's INV-5 posture; this fixture exists only to
   exercise the samen_web LiveView layer against real rows.
@@ -53,7 +61,7 @@ defmodule Samen.WebTest.Automation do
   literal alias token) — the same technique isn't available to a bare macro call
   like this one, so top-level placement is the working alternative.
 
-  Fresh `wes`/`wwa`/`war` abbrevs, appended to `samen_core/priv/abbrev_registry.json`
+  Fresh `wes`/`wwa`/`war`/`wtr` abbrevs, appended to `samen_core/priv/abbrev_registry.json`
   (append-only rows for the samen_web test host, allocator-reserved).
   """
   use Ash.Domain, validate_config_inclusion?: false
@@ -62,5 +70,6 @@ defmodule Samen.WebTest.Automation do
     resource(Samen.WebTest.Automation.Escalation)
     resource(Samen.WebTest.Automation.Workflow)
     resource(Samen.WebTest.Automation.Run)
+    resource(Samen.WebTest.Automation.Transition)
   end
 end

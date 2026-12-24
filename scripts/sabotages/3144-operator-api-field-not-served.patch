@@ -1,0 +1,19 @@
+# SABOTAGE: A field declared for the API is not in the payload
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/operator_fields_api_test.exs
+# MUST_FAIL: in the payload
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index e99f3a21..baa89961 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Transformers.OperatorFields do
+   defp show(dsl_state, names) do
+     case Transformer.get_option(dsl_state, [:json_api], :show_fields) do
+       nil -> dsl_state
+-      shown -> Transformer.set_option(dsl_state, [:json_api], :show_fields, shown ++ names)
++      shown -> Transformer.set_option(dsl_state, [:json_api], :show_fields, shown)
+     end
+   end
+ 

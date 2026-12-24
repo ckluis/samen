@@ -56,6 +56,20 @@ defmodule Samen.Automation.Steps do
   end
 
   @doc """
+  The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`, or the one
+  step its list of actions is. `{:error, :invalid_definition}` when it holds neither.
+  """
+  @spec of_definition(map() | nil) :: {:ok, [step(), ...]} | {:error, :invalid_definition}
+  def of_definition(%{"steps" => [_ | _] = steps}), do: if(Enum.all?(steps, &is_map/1), do: {:ok, steps}, else: {:error, :invalid_definition})
+  def of_definition(%{"steps" => steps}) when not is_nil(steps), do: {:error, :invalid_definition}
+
+  def of_definition(%{"actions" => actions}) when is_list(actions) do
+    if Enum.all?(actions, &is_map/1), do: {:ok, [only_step(actions)]}, else: {:error, :invalid_definition}
+  end
+
+  def of_definition(_definition), do: {:error, :invalid_definition}
+
+  @doc """
   The digest of the flat fields a conversion read (`steps_from_digest`). When a workflow's own digest differs from the
   stored one, its flat fields were written after the conversion, and they are the newer ones.
   """

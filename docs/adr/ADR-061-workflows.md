@@ -1,11 +1,13 @@
 # ADR-061 — Workflows: one stored shape, made of steps
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
-  workflows and the two columns. Not built: the engine that runs steps, waiting, decisions by a person, and the editor for steps.
+  workflows, the two columns, and the move of a run from step to step with its history (§6). Not built: the engine that runs
+  steps, waiting, decisions by a person, and the editor for steps.
   Until then a workflow is a list of actions, as ADR-039 describes.
 - **Date:** 2026-12-23
 - **Governs:** `Samen.Automation.Steps`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
-  `Samen.Automation.Migration`, and the columns `steps` and `steps_from_digest` of the Automation scope's Workflow.
+  `Samen.Automation.Advance`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
+  Workflow, the step columns of its Run, and its Transition.
 - **Builds on:** ADR-039 (the automation engine; its triggers, conditions, actions, owner rule and run log stay), ADR-040 §4 (the
   approvals engine), ADR-054 (one application instance per database).
 
@@ -68,15 +70,47 @@ The columns are there and empty. No action of the Workflow resource accepts them
 run; a test holds that. The pinned definition of a run (ADR-039 §8.5) is unchanged. The resource checks steps on every write already,
 so the action that will accept them inherits D4.
 
-## 6. Consequences
+## 6. A run and its moves
+
+**D8. A run is a row, and a move is one transaction.** Between two steps nothing is held in memory, so a deploy or a restart loses no
+run. `Samen.Automation.Advance.take/5` is the one way a run goes from step to step. It writes, together or not at all:
+
+1. the run, only while it is still in the state and at the number of moves (`step_seq`) the caller saw;
+2. a row of `Automation.Transition`: from and to (state and step), the outcome, the cause (`click`, `clock`, `event` or `engine`) and the
+   person, when one moved it;
+3. the audit entry: ids, step keys and closed lists;
+4. the job that goes on with the run.
+
+Of two callers that saw the same run one moves it. The other is told `:stale_step`, and nothing of its move is written. A run that comes
+back to a step is at a higher number, so a click on the first visit does not count for the second.
+
+**D9. The pinned definition decides where a run goes** (ADR-039 §8.5), never the workflow as it is today. A list of actions is followed as
+the one step of D5. An `actions` or `condition` step is `running`, a `wait` or `person` step is `waiting`; `end` is `succeeded` and
+`end_failed` is `failed`. `cancelled` is the state of a run somebody ended.
+
+**D10. What a run waits for belongs to one step.** The time it wakes, the event, the person or the role, and the lease are columns of the
+run. Each move clears them and sets those of the step it goes to; a run that has ended waits for nothing.
+
+**D11. The history is append-only.** The resource has no action that changes or deletes a move, the database refuses an update, and
+`(run, seq)` is unique. Nobody writes it but the engine: the policies refuse every actor. A member reads the history of their
+organisation. It holds no personal data by schema.
+
+**D12. One open run for a record, where the workflow can wait.** `open_key` is unique while it is set, and it is cleared when the run
+ends. A workflow that cannot wait leaves it empty and runs for every event.
+
+The engine that executes a list of actions (ADR-039) does not call `Advance`. It opens, starts and ends its runs as before and leaves the
+step columns as they are.
+
+## 7. Consequences
 
 - An app that mounts Automation adds two columns with one migration (`Samen.Automation.Migration.add_steps/2`, which derives the names
-  from the app's resource). The release before runs on them unchanged.
+  from the app's resource), and the step columns of the run and the table of its moves with a second one
+  (`add_run_states/3`). The release before runs on them unchanged: every new column is empty or has a default.
 - A workflow with more than 10 actions has no step form and is listed by the dry run. Its author splits it or shortens it.
 - One stored form means the list of actions goes away once the conversion has run everywhere. That is a later decision with its own
   upgrade step.
 
-## 7. Rejected
+## 8. Rejected
 
 - **A free canvas with coordinates.** The order of steps and where outcomes lead is the whole definition; a picture can be drawn from it.
 - **Reading both forms for good.** Two forms mean two editors, two validators and two readings of every rule.
