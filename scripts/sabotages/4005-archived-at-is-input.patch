@@ -1,0 +1,19 @@
+# SABOTAGE: A write names the time of archiving itself.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: archived_at is set by archiving, not by a write that names it
+diff --git a/samen_core/lib/samen/info.ex b/samen_core/lib/samen/info.ex
+index 71c7b9fe..9dc5469c 100644
+--- a/samen_core/lib/samen/info.ex
++++ b/samen_core/lib/samen/info.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Info do
+   @spec owned_fields(Spark.Dsl.t() | module()) :: [{atom(), [atom()]}]
+   def owned_fields(resource) do
+     declared = Spark.Dsl.Extension.get_opt(resource, [:samen], :owned_fields, [])
+-    if archivable?(resource), do: Keyword.put_new(declared, :archived_at, []), else: declared
++    if archivable?(resource), do: declared, else: declared
+   end
+ 
+   @doc "The fields the operator's config added to the resource (`Samen.OperatorFields`), in the declared order."

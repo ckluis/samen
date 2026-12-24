@@ -1,0 +1,20 @@
+# SABOTAGE: A resource of the framework is compiled without the role every write needs.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: RED: a bypass of the resource does not skip it; CONTROL: the same bypass lets a member through
+diff --git a/samen_core/lib/samen/transformers/suite_write_rights.ex b/samen_core/lib/samen/transformers/suite_write_rights.ex
+index 141120de..5b1c3ed6 100644
+--- a/samen_core/lib/samen/transformers/suite_write_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_write_rights.ex
+@@ -61,7 +61,8 @@ defmodule Samen.Transformers.SuiteWriteRights do
+         policies: [forbid]
+       )
+ 
+-    Transformer.add_entity(dsl_state, [:policies], policy)
++    _ = policy
++    dsl_state
+   end
+ 
+   defp own_fields(dsl_state) do

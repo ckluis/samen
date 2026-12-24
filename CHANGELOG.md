@@ -51,6 +51,26 @@ All notable changes to Samen are recorded here. The format follows
   are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
 - An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: who may write the framework's own records, and what a write may say
+
+- A create, update or destroy of a resource the framework declares needs at least the `:member` role, whatever the policies of the resource
+  say, and no `bypass` skips it (`Samen.Transformers.SuiteWriteRights`). A resource opens an action to every role with its reason:
+  `samen do open_writes(update: "...") end`. An app's own resources keep their own rules.
+- A field that says how far a record has come changes only through the action that owns the step (`owned_fields`), and no form, API document
+  or agent tool offers it elsewhere: `status` and `published_at` of a page or post (`:publish`, the new `:unpublish`, `:mark_archived`),
+  the recipient, state and times of a marketing send, `breached` of a ticket, the conversion of a lead, `archived_at` of everything that can be
+  archived. A lead becomes `:converted` by `Lead.convert`, once, and stays it. The visibility of a published post is an admin's to change.
+- No person writes history: versions, the turns, stops and folds of an agent, a usage total, the opening of an approval and the sent mark of a
+  reply draft are written by the framework alone (`authorize?: false`).
+- `samen_core/priv/suite_rights.txt` lists every resource of the framework with the lowest role for each action, reads included, and the
+  owners of its state fields. `Samen.SuiteWriteRightsTest` and `Samen.Web.SuiteRightsTest` hold it against the compiled policies
+  (`Samen.Policy.Rights`), so a new resource, action or role is a line in a review.
+- A plain destroy of an archivable resource does what `:archive` does: it writes the audit event and takes the parts of a ticket, page or
+  task along (`Samen.Transformers.SoftDestroy`).
+- A contact made from a lead, from inbound mail or as sample data has a neutral `display_name`; the name is in the vault only.
+  `mix samen.names.clear_copies` counts the stored contacts whose label repeats their name and, with `--apply`, gives them a neutral one.
+- What an app and its operator do: step D47 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,

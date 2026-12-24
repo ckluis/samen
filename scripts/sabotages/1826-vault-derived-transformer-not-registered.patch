@@ -7,11 +7,11 @@
 # TEST_FILES: test/vault_derived_unsortable_test.exs
 # MUST_FAIL: unless it declares both flags
 diff --git a/samen_core/lib/samen/extension.ex b/samen_core/lib/samen/extension.ex
-index 2e98c7ac..7be0b1c1 100644
+index cc23c2a..648cf55 100644
 --- a/samen_core/lib/samen/extension.ex
 +++ b/samen_core/lib/samen/extension.ex
-@@ -195,11 +195,10 @@ defmodule Samen.Extension do
-       Samen.Transformers.OperatorFieldsRules,
+@@ -230,11 +230,10 @@ defmodule Samen.Extension do
+       Samen.Transformers.SuiteWriteRights,
        # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
        # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
 -      Samen.Transformers.ApiKeyScopePolicy,

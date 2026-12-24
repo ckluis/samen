@@ -3083,7 +3083,7 @@
       "table_name": "dou_user"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpc_currency",
@@ -4600,7 +4600,7 @@
       "table_name": "dqc_conversation"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dqg_archived_at",
@@ -4726,7 +4726,7 @@
       "table_name": "dqg_agent"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dqk_archived_at",
@@ -5002,7 +5002,7 @@
       "table_name": "dql_sla"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dqm_agent_id",
@@ -6713,7 +6713,7 @@
       "table_name": "dwp_project"
     },
     {
-      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. Archiving it archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dwt_archived_at",
@@ -7279,7 +7279,7 @@
       "table_name": "fat_attachment"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbc_currency",
@@ -9578,7 +9578,7 @@
       "table_name": "fmc_campaign"
     },
     {
-      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization.",
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -9784,7 +9784,7 @@
       "table_name": "fmg_segment"
     },
     {
-      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization.",
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fmn_campaign_id",
@@ -10043,7 +10043,7 @@
       "table_name": "fmp_suppression"
     },
     {
-      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fms_archived_at",
@@ -10968,7 +10968,7 @@
       "table_name": "fpr_person"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fsa_archived_at",
@@ -11301,7 +11301,7 @@
       "table_name": "fsh_search_index"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fsk_archived_at",
@@ -11577,7 +11577,7 @@
       "table_name": "fsl_sla"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fsm_agent_id",

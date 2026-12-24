@@ -19,7 +19,8 @@ defmodule SamenCore.Support.MeaningFixture do
 
   @doc """
   Compile `body` (resource DSL sections) as an archivable `Samen.Resource` under the `:full` or `:scratch` owner.
-  Returns the module. The caller purges it on exit (`purge/1`). `framework: true` compiles it as a table of the framework.
+  Returns the module. The caller purges it on exit (`purge/1`). `framework: true` compiles it as a table of the framework,
+  with the policy authorizer such a table has; `authorizers:` gives the list as source.
   """
   @spec compile!(String.t(), :full | :scratch, keyword()) :: module()
   def compile!(body, slot \\ :scratch, opts \\ []) do
@@ -35,6 +36,7 @@ defmodule SamenCore.Support.MeaningFixture do
         data_layer: AshPostgres.DataLayer,
         abbrev: "#{abbrev}",
         framework: #{Keyword.get(opts, :framework, false)},
+        authorizers: #{opts[:authorizers] || if(opts[:framework], do: "[Ash.Policy.Authorizer]", else: "[]")},
         archivable: true
 
       postgres do

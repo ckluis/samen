@@ -5,15 +5,15 @@
 # TEST_FILES: test/content_catalog_behaviour_test.exs
 # MUST_FAIL: Page: the archive action takes the blocks along, and restoring brings them back; the search settings stay
 diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
-index 713a960d..b819c6c1 100644
+index d2c6370c..492dbf07 100644
 --- a/samen_core/lib/samen/scopes/cms/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
-@@ -213,7 +213,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
+@@ -220,7 +220,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
  
          resource do
            description(
--            "A page of an organization's website, written as a draft and then published. The archive action archives its blocks too. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
-+            "A page of an organization's website, written as a draft and then published. Its blocks stay when it is archived. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+-            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
++            "A page of an organization's website, written as a draft and then published by an admin. Its blocks stay when it is archived. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
            )
          end
  

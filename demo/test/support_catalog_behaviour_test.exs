@@ -65,13 +65,13 @@ defmodule Demo.SupportCatalogBehaviourTest do
           {Csat, :member, :viewer, %{ticket_id: ticket.id, score: 4}},
           {Sla, :admin, :member, %{name: "standard"}},
           {Macro, :admin, :member, %{name: "Greeting"}},
-          {Message, :viewer, nil, %{conversation_id: thread.id, body: "Hello"}},
-          {Agent, :viewer, nil, %{handle: "ada"}}
+          {Message, :member, :viewer, %{conversation_id: thread.id, body: "Hello"}},
+          {Agent, :member, :viewer, %{handle: "ada"}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
       # RED: the role below, and another organization; CONTROL: the lowest role that may
-      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused))
       assert {:error, _} = create(resource, attrs, actor(b, :admin))
       assert {:ok, row} = create(resource, attrs, actor(a, lowest))
       assert row.id in ids(resource, actor(a, :viewer))
@@ -81,7 +81,6 @@ defmodule Demo.SupportCatalogBehaviourTest do
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
-  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
 
   test "Ticket: resolved_at follows the status, closed_at and the deadline are the app's, and the outside id is unique in the organization" do
     assert described(Ticket, "resolved_at") =~ "Filled when the status becomes resolved and it is still empty"
@@ -128,7 +127,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
   end
 
   test "Ticket: the archive action takes the conversations and messages along, and restoring brings back exactly those" do
-    assert resource_text(Ticket) =~ "The archive action archives its conversations and messages too"
+    assert resource_text(Ticket) =~ "Archiving it archives its conversations and messages too"
     assert related(Ticket, "conversations") =~ "archived and restored with it"
     assert related(Conversation, "messages") =~ "archived with the ticket"
 

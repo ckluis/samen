@@ -1,0 +1,19 @@
+# SABOTAGE: The label of a contact made from mail repeats the sender's name.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_inbound_ingest_test.exs
+# MUST_FAIL: script/onerror in subject, body, and display-name are inert at rest
+diff --git a/samen_core/lib/samen/support/inbound/ingest.ex b/samen_core/lib/samen/support/inbound/ingest.ex
+index fce01b4d..05ec8277 100644
+--- a/samen_core/lib/samen/support/inbound/ingest.ex
++++ b/samen_core/lib/samen/support/inbound/ingest.ex
+@@ -219,7 +219,7 @@ defmodule Samen.Support.Inbound.Ingest do
+     attrs = %{
+       org_id: config.org_id,
+       # plain text, so it says where the contact came from; the name itself is in the vault
+-      display_name: "Email sender",
++      display_name: display,
+       full_name: %Samen.Type.FullName{first: first, last: last}
+     }
+ 
