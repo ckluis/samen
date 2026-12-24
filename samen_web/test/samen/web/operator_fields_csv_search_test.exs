@@ -62,15 +62,22 @@ defmodule Samen.Web.OperatorFieldsCsvSearchTest do
   end
 
   describe "the import" do
-    test "maps the fields the organisation's people write; the operator's field refuses the file", %{org: org} do
-      assert Csv.importable(Item) == Csv.columns(Item) -- [:x_limit]
-
-      assert {:error, {:bad_mapping, ["x_limit"]}} = Csv.import(Item, tenant(org), csv: "name,x_limit\nOne,EUR 9\n")
+    test "maps the fields the organisation's people write; a value in the operator's field refuses the file", %{org: org} do
+      assert {:error, {:bad_mapping, ["x_limit"]}} = Csv.import(Item, tenant(org), csv: "name,x_limit\nOne,\nTwo,EUR 9\n")
       assert Ash.count!(Item, authorize?: false) == 0
 
       assert {:ok, %{created: 1, errors: []}} = Csv.import(Item, tenant(org), csv: "name,x_tax_id,x_remark\nOne,#{@secret},in May\n")
       {row, _} = export!(tenant(org))
       assert %{"x_tax_id" => @secret, "x_remark" => "in May"} = row
+    end
+
+    test "an export without values in the operator's field imports again", %{org: org, other: other} do
+      item!(org, %{name: "one", x_tax_id: @secret, x_remark: "in May"})
+      {:ok, csv} = Csv.export(Item, tenant(org), repo: Repo)
+      assert csv =~ "x_limit"
+      assert {:ok, %{created: 1, errors: []}} = Csv.import(Item, tenant(other), csv: csv)
+      {row, _} = export!(tenant(other))
+      assert %{"name" => "one", "x_tax_id" => @secret, "x_remark" => "in May", "x_limit" => ""} = row
     end
 
     test "a row without a required field is an error of that row", %{org: org} do

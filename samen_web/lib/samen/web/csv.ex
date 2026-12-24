@@ -55,9 +55,10 @@ defmodule Samen.Web.Csv do
   ## Import is fail-closed on bad mapping (AC-G15-5)
 
   A header column that is not an importable public attribute — anything mapped to
-  `id`, `org_id`, timestamps, an operator's field that only the operator writes, or an unknown/private
-  name — rejects the WHOLE file
-  with `{:error, {:bad_mapping, columns}}` before a single row is written.
+  `id`, `org_id`, timestamps, or an unknown/private name — rejects the WHOLE file
+  with `{:error, {:bad_mapping, columns}}` before a single row is written. So does the column of an
+  operator's field that only the operator writes (`Samen.OperatorFields`), when a row has a value in it;
+  an export has that column, and without values it imports again.
 
   ## CSV format (ship note: hand-rolled RFC 4180, no new dependency)
 
@@ -126,9 +127,6 @@ defmodule Samen.Web.Csv do
     |> Enum.reject(&(&1 in @forbidden_columns))
     |> Enum.sort()
   end
-
-  @doc "The columns an import may map: `columns/1` without the fields that only the operator writes."
-  def importable(resource), do: columns(resource) -- Samen.OperatorFields.operator_written(resource)
 
   @doc """
   Export `resource` rows for `scope` as an RFC-4180 CSV binary — `{:ok, csv}`,
@@ -213,7 +211,7 @@ defmodule Samen.Web.Csv do
     action = Keyword.get(opts, :action, :create)
 
     with {:ok, header, rows} <- parse_with_header(csv),
-         {:ok, cols} <- validate_mapping(resource, header) do
+         {:ok, cols} <- validate_mapping(resource, header, rows) do
       %Report{} =
         report =
         rows
@@ -377,8 +375,10 @@ defmodule Samen.Web.Csv do
   # Fail-closed header validation (AC-G15-5): every header name must be an
   # importable public attribute; `id`/`org_id`/timestamps/unknown/private names
   # reject the whole file. String.to_existing_atom never mints atoms.
-  defp validate_mapping(resource, header) do
-    allowed = importable(resource)
+  defp validate_mapping(resource, header, rows) do
+    filled = for row <- rows, {name, value} <- Enum.zip(header, row), value != "", uniq: true, do: name
+    refused = for name <- Samen.OperatorFields.operator_written(resource), Atom.to_string(name) in filled, do: name
+    allowed = columns(resource) -- refused
 
     mapped =
       Enum.map(header, fn name ->
