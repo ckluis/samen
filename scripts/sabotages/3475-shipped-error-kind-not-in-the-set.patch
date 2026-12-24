@@ -5,11 +5,11 @@
 # TEST_FILES: test/automation/error_kinds_test.exs
 # MUST_FAIL: every error kind a shipped action answers is stored as itself
 diff --git a/samen_core/lib/samen/automation/error_kind.ex b/samen_core/lib/samen/automation/error_kind.ex
-index 2b03f857..2edb86fa 100644
+index 0fd3aab..1416465 100644
 --- a/samen_core/lib/samen/automation/error_kind.ex
 +++ b/samen_core/lib/samen/automation/error_kind.ex
-@@ -12,7 +12,7 @@ defmodule Samen.Automation.ErrorKind do
-   @engine ~w(action_failed internal_error raised unknown_action_kind)a
+@@ -13,7 +13,7 @@ defmodule Samen.Automation.ErrorKind do
+   @engine ~w(action_failed internal_error raised unknown_action_kind too_many_moves)a
  
    @actions ~w(
 -    adapter_unconfigured delivery_failed escalate_failed escalate_unwired https_required incomplete_request

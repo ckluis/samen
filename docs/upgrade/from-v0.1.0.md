@@ -2428,7 +2428,7 @@ names `automation_transition_module`.
 
    It pauses the active workflows that release cannot run (those of several steps) and lists them, and it parks the runs that release cannot
    read. A workflow of one step needs no change. Run it again until it says `0 job(s) of runs still to finish`: that release does not take
-   those jobs. Then start the release before. When the new release is back, `--apply` takes the parked runs out again. A run that waited comes back
+   those jobs. Then start the release before. When the new release is back, `--apply` takes the parked runs out again. A run that waited or was held comes back
    held, and the listed workflows stay paused until an admin activates them. On a release without Mix, call
    `Samen.Automation.Convert.back_dry_run()` and `Samen.Automation.Convert.back()`.
 

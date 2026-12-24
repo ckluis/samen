@@ -509,6 +509,24 @@ defmodule Samen.Automation.WaitsTest do
     assert ran() == ["a", "b"]
   end
 
+  test "so is a run that was held between two steps, and the release before finds none that it would end as lost", ctx do
+    workflow = create!(ctx, %{steps: [actions("a", "b"), actions("b", "end")]})
+    target!(ctx)
+    AutomationDrain.once()
+    AutomationDrain.once()
+    update!(workflow, %{status: :paused})
+    AutomationDrain.all()
+
+    assert {:ok, %{parks: 1, at_work: 0}} = Convert.back()
+    assert %{state: :skipped, parked_state: :running, current_step: "b"} = run!(ctx)
+    assert {:ok, 1} = Runs.count_open(workflow.id)
+    assert {:ok, %{restored: 1}} = Convert.convert()
+    assert %{state: :running, held_at: %DateTime{}} = run!(ctx)
+    update!(workflow, %{status: :active})
+    AutomationDrain.all()
+    assert ran() == ["a", "b"]
+  end
+
   describe "the rate breaker" do
     test "tells the admins, and an admin starts the workflow again; a member does not, and nobody undoes the operator's stop", ctx do
       workflow = create!(ctx, %{steps: around()})

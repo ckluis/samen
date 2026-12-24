@@ -174,7 +174,7 @@ defmodule Samen.Automation.Convert do
 
   defp unreadable(query) do
     kinds = RunPark.unreadable_kinds()
-    Ash.Query.filter(query, is_nil(parked_state) and (state == :waiting or error_kind in ^kinds))
+    Ash.Query.filter(query, is_nil(parked_state) and (state == :waiting or (state == :running and not is_nil(held_at)) or error_kind in ^kinds))
   end
 
   @unfinished ~w(available scheduled executing retryable suspended)

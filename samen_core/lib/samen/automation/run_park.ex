@@ -3,9 +3,9 @@ defmodule Samen.Automation.RunPark do
   The body of `Automation.Run`'s `:park` and `:unpark` actions: puts a run into a form the release before reads, and takes
   it out again with nothing lost (ADR-061 §4).
 
-  A waiting run is parked as skipped, `:killed`. A run that ended with an error kind that release has no name for
+  A run that waits, or is held between two steps, is parked as skipped, `:killed`. A run that ended with an error kind that release has no name for
   (`unreadable_kinds/0`) keeps its state and shows `:action_failed`; its own kind stands as the last entry of its outcome.
-  `parked_state` holds the state before. A run that waited comes back held.
+  `parked_state` holds the state before. An open run comes back held.
 
   Both apply only while the stored run is as the caller read it.
   """
@@ -32,14 +32,15 @@ defmodule Samen.Automation.RunPark do
       else: Ash.Changeset.filter(changeset, Ash.Expr.expr(is_nil(parked_state)))
   end
 
-  defp parked(%{state: :waiting}), do: %{parked_state: :waiting, state: :skipped, error_kind: :killed}
+  defp parked(%{state: state}) when state in [:waiting, :running], do: %{parked_state: state, state: :skipped, error_kind: :killed}
 
   defp parked(%{error_kind: kind} = run) when kind in @unreadable do
     entry = %{"status" => "parked", "error_kind" => Atom.to_string(kind)}
     %{parked_state: run.state, error_kind: :action_failed, outcome: List.wrap(run.outcome) ++ [entry]}
   end
 
-  defp restored(%{parked_state: :waiting}), do: %{parked_state: nil, state: :waiting, error_kind: nil, held_at: DateTime.utc_now()}
+  defp restored(%{parked_state: state}) when state in [:waiting, :running],
+    do: %{parked_state: nil, state: state, error_kind: nil, held_at: DateTime.utc_now()}
 
   defp restored(run) do
     {%{"error_kind" => kind}, outcome} = List.pop_at(run.outcome, -1)

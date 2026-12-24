@@ -65,7 +65,7 @@ would not convert and what would be reported. Without `--apply` or `--back` it c
 converted workflow of one step runs there as it did. It writes a row only while its digest is the one it read. No run depends on it (D5, D7).
 
 **D18. The way back is a command too.** `--back` pauses the active workflows whose list of actions only stands for their steps (D15), since the
-release before would fail every run of them. It parks the runs that release cannot read: a waiting run as `skipped / :killed`, and an error
+release before would fail every run of them. It parks the runs that release cannot read: a run that waits or is held as `skipped / :killed`, and an error
 kind it has no name for as `:action_failed`. `parked_state` and the outcome keep what stood there. `--apply` restores both; a run that waited comes back held, because its time may have passed.
 
 **D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
@@ -125,8 +125,8 @@ for every event.
 
 **D19. A wait is a time on the run.** The `:step_due` scan runs every minute over `wake_at` and moves each run whose time has come. A wait is
 for a number of minutes, or until a date field of the record; a day begins at midnight UTC. The date is read when the run comes to the step
-and again when it is due, so one that was moved to later is waited for. No date, or one more than 365 days away, ends the run as
-`failed / :invalid_at_attribute`. A run more than a day past its time is held like all overdue work (ADR-039 §4.8). After a wait the next step
+and again when it is due, so one that was moved to later is waited for. No date, or one more than 365 days away, ends the run,
+`:invalid_at_attribute`. A run more than a day past its time is held like all overdue work (ADR-039 §4.8). After a wait the next step
 has the event, the record, the depth and the chain the run started with; it has no list of changed fields.
 
 **D20. A stopped workflow holds its runs.** A run that comes due, or is between two steps, while its workflow is paused or stopped keeps its
