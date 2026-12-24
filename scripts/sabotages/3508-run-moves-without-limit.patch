@@ -5,10 +5,10 @@
 # TEST_FILES: test/automation/waits_test.exs
 # MUST_FAIL: a run that has made 200 moves and is not at its end fails; move 200 to the end succeeds
 diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
-index 96e93d67..24eb4242 100644
+index be8f8c12..4845c137 100644
 --- a/samen_core/lib/samen/automation/advance.ex
 +++ b/samen_core/lib/samen/automation/advance.ex
-@@ -95,7 +95,7 @@ defmodule Samen.Automation.Advance do
+@@ -97,7 +97,7 @@ defmodule Samen.Automation.Advance do
      end
    end
  
@@ -16,4 +16,4 @@ index 96e93d67..24eb4242 100644
 +  defp within_limit({state, _step}, moves, opts) when state in @open and moves > @max_moves,
      do: {{:failed, nil}, Keyword.put(opts, :error_kind, :too_many_moves)}
  
-   defp within_limit(target, _moves, opts), do: {target, opts}
+   defp within_limit(target, _moves, opts) do
