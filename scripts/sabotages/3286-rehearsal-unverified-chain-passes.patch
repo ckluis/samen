@@ -1,0 +1,19 @@
+# SABOTAGE: An audit chain that nobody verified passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: an audit chain that does not verify is noticed
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..1a7bd465 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -41,7 +41,7 @@ def lost(before, after):
+ def chain_intact(answer):
+     """`Samen.AuditChain.verify_all/0`, printed: it verified at least one organisation and none failed."""
+     n = re.search(r"\bverified: (\d+)", answer)
+-    return bool(n) and int(n.group(1)) > 0 and re.search(r"\bfailed: \[\]", answer) is not None
++    return bool(n) and re.search(r"\bfailed: \[\]", answer) is not None
+ 
+ 
+ def confirmed(text, command):

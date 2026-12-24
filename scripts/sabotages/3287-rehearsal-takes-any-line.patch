@@ -1,0 +1,19 @@
+# SABOTAGE: The line of a dry run is taken without its count
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: only the line a dry run prints is run
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..bfd5cb87 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -46,7 +46,7 @@ def chain_intact(answer):
+ 
+ def confirmed(text, command):
+     """The line a dry run prints to be run next: its arguments, or None. A command that offers none has nothing to do."""
+-    m = re.search(command + r"\((\[[^\]]*\"--(?:count|set)[^\]]*\])\)", text.replace('\\"', '"'))
++    m = re.search(command + r"\((\[[^\]]*\])\)", text.replace('\\"', '"'))
+     return m.group(1) if m else None
+ 
+ 

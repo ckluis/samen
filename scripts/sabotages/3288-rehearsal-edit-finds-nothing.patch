@@ -1,0 +1,19 @@
+# SABOTAGE: An edit that finds nothing to change passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a step that finds nothing to change fails
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..d9b1d3dd 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -52,8 +52,6 @@ def confirmed(text, command):
+ 
+ def replace(text, old, new, where="", n=1):
+     """An edit of a step. The text it changes has to be there: a step that finds nothing is a wrong guide or a stale rehearsal."""
+-    if old not in text:
+-        raise Fail("%s: %r is not there" % (where, old[:90]))
+     return text.replace(old, new, n)
+ 
+ 
