@@ -375,8 +375,6 @@ with org, that batch regenerates `schema.dict` + FULL gate; otherwise docs/logic
   the generic struct clause), plus a MaskingCase proof exercising a container-nested masked value.
   Unreachable today (no shipped resource nests a `%Masked{}` in a container attribute).
 
----
-
 ### 4.7 · Asking for an export or an erasure from the settings
 
 `/settings/privacy` (`samen_settings_routes`) puts the export and the erasure in the hands of the organisation's owners and admins.

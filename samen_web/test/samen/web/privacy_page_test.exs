@@ -279,6 +279,10 @@ defmodule Samen.Web.PrivacyPageTest do
     assert redirected_to(conn) =~ "status=still_member"
     assert jobs(user) == []
 
+    # a member who is suspended is a member
+    set_status(ctx, user, "suspended")
+    assert login |> crafted("#{@path}/#{user}/erase", params) |> redirected_to() =~ "status=still_member"
+
     remove(ctx, user)
     assert login |> crafted("#{@path}/#{user}/erase", params) |> redirected_to() =~ "status=asked"
 
@@ -326,6 +330,21 @@ defmodule Samen.Web.PrivacyPageTest do
     end
 
     assert jobs(ctx.zoe.id) == []
+  end
+
+  test "none of the pages is recorded for a session replay", ctx do
+    login = H.log_in(ctx.admin)
+
+    for {view, sub} <- [{PrivacyLive, ""}, {PrivacyRecordLive, "/:id"}, {PrivacyErasuresLive, "/erasures"}] do
+      socket = open(login, view, sub, ctx, %{"id" => ctx.zoe.id})
+      hook = %{id: :samen_replay, stage: :after_render, function: & &1}
+      lifecycle = %Phoenix.LiveView.Lifecycle{after_render: [hook]}
+      private = Map.merge(socket.private, %{samen_replay: %{state: :pending, tries: 0, keep: nil}, lifecycle: lifecycle})
+      session = Map.put(login.session, "samen_mount", Samen.Web.Mount.to_session(socket.assigns.samen_mount))
+      {:ok, mounted} = view.mount(%{"org" => ctx.org_id, "id" => ctx.zoe.id}, session, %{socket | private: private})
+      assert mounted.private[:samen_replay][:state] == :off
+      assert mounted.private.lifecycle.after_render == []
+    end
   end
 
   # -- the words of the states ------------------------------------------------------------------------------------------
