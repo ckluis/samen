@@ -1,0 +1,19 @@
+# SABOTAGE: A paused campaign is sent to its end
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: a pause comes before the next email, and continuing sends the rest once
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..b062c7b2 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Marketing.CampaignRun do
+       end
+ 
+     case ref.mount.repo.one(query) do
+-      %{status: :sending, run: run, archived_at: nil} = campaign when run == ref.run -> {:ok, campaign}
++      %{run: run, archived_at: nil} = campaign when run == ref.run -> {:ok, campaign}
+       _paused_cancelled_continued_or_archived -> :stopped
+     end
+   end

@@ -367,7 +367,7 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # --- marketing: whom a segment reaches, what stops a send, what the worker writes, and the consent rows
     assert text.(MarketingScope.Segment, "filter_criteria") =~ "the audience is every subscriber in that state"
-    assert_witness!(web <> "marketing_render_test.exs", "the audience is the segment's WHOLE membership, paged by keyset (not capped at one page)")
+    assert_witness!(core <> "marketing/campaign_run_test.exs", "sends the template to every subscriber of the segment once, over several jobs, and ends as sent")
     assert text.(MarketingScope.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
     assert_witness!(web <> "marketing_render_test.exs", "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)")
     assert text.(MarketingScope.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"

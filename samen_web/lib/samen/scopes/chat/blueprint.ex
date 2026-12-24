@@ -336,7 +336,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # No independent archive (§5.4 ¶ footnote): reachable ONLY via the
+          # No independent archive or removal (§5.4 ¶ footnote): reachable ONLY via the
           # thread's `authorize?: false` cascade calls (`Samen.Scopes.Chat.
           # CascadeArchive`/`CascadeRestore`, the listeners above); any actor-based attempt is refused
           # — the same "pre-actor / system transition" posture
@@ -346,7 +346,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
           # requires every matching policy to authorize, so this one alone
           # forbidding is enough to close the actor-driven path regardless of
           # ordering.
-          policy action([:archive, :restore]) do
+          policy action([:archive, :destroy, :destroy_permanently, :restore]) do
             forbid_if(always())
           end
 

@@ -65,13 +65,13 @@ defmodule Demo.MarketingCatalogBehaviourTest do
           {Suppression, :admin, :member, %{subscriber_id: subscriber.id, reason: :unsubscribed}},
           {Vendor, :member, :viewer, %{name: "Acme"}},
           {Lead, :member, :viewer, %{company_name: "Acme"}},
-          {Subscriber, :viewer, nil, %{email: "ada@example.test"}},
-          {EmailEvent, :viewer, nil, %{send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}}
+          {Subscriber, :member, :viewer, %{email: "ada@example.test"}},
+          {EmailEvent, :member, :viewer, %{send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
       # RED: the role below, and another organization; CONTROL: the lowest role that may
-      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused))
       assert {:error, _} = create(resource, attrs, actor(b, :admin))
       assert {:ok, row} = create(resource, attrs, actor(a, lowest))
       assert row.id in ids(resource, actor(a, :viewer))
@@ -81,7 +81,6 @@ defmodule Demo.MarketingCatalogBehaviourTest do
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
-  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
 
   defp mk_send!(org_id, subscriber) do
     assert {:ok, row} = create(Send, %{org_id: org_id, subscriber_id: subscriber.id}, actor(org_id, :admin), :create_checked)
@@ -146,7 +145,8 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     a = org()
     campaign = mk!(Campaign, a, %{name: "Spring", scheduled_at: DateTime.add(DateTime.utc_now(), -60)})
     assert %{status: :draft, sent_at: nil} = campaign
-    assert described(Campaign, "status") =~ "draft by default. People set it"
+    assert described(Campaign, "status") =~ "draft by default. The actions start, pause, continue and cancel change it"
+    assert {:error, %Ash.Error.Invalid{}} = create(Campaign, %{org_id: a, name: "Autumn", status: :sent}, actor(a, :admin))
     assert described(Campaign, "scheduled_at") =~ "nothing is sent by itself at that time"
     assert described(Segment, "subscriber_count") =~ "0 by default. Samen does not count them"
 

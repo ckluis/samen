@@ -105,6 +105,13 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           keyset_sort: :inserted_at,
           abbrev: unquote(abbrev)
 
+        samen do
+          open_writes(
+            update: "a person marks their own notification read, whatever their role",
+            destroy: "a person removes a notification addressed to them, whatever their role"
+          )
+        end
+
         resource do
           description(
             "A notification for one recipient on one channel, with its delivery state. Samen.Notifications.Engine writes it unless the recipient's preference suppresses that event type and channel. Its text is vault-routed. People see their own; members also see the shared ones. No person creates one."

@@ -1,0 +1,19 @@
+# SABOTAGE: The state of the subscriber is not read when the email is about to go
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: stops the email of that person and no other
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..07dcd530 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -298,7 +298,7 @@ defmodule Samen.Marketing.CampaignRun do
+ 
+   defp subscribed(nil), do: {:refused, :subscriber_removed}
+   defp subscribed(%{status: :active} = subscriber), do: {:ok, subscriber}
+-  defp subscribed(%{status: status}), do: {:refused, status}
++  defp subscribed(subscriber), do: {:ok, subscriber}
+ 
+   defp on_list(ref, subscriber_id) do
+     {:ok,

@@ -137,6 +137,24 @@ defmodule Samen.Extension do
                 "synonym of it that names a table of the app's own is left out (`Samen.Catalog.Synonyms`). Set by the " <>
                 "framework's blueprints via `use Samen.Resource, framework: true`; an app never sets it."
           ],
+          open_writes: [
+            type: :keyword_list,
+            required: false,
+            default: [],
+            doc:
+              "The write actions of a framework resource that an actor below the member role may run, each with the reason " <>
+                "(`open_writes(update: \"a person marks their own notification read\")`). Every other create, update and destroy of " <>
+                "such a resource needs at least the member role (`Samen.Transformers.SuiteWriteRights`)."
+          ],
+          owned_fields: [
+            type: :keyword_list,
+            required: false,
+            default: [],
+            doc:
+              "The state fields of a framework resource, each with the actions that may take it as input " <>
+                "(`owned_fields(status: [:publish])`); `[]` when only the framework sets it. No other action accepts the field " <>
+                "(`Samen.Transformers.SuiteWriteRights`)."
+          ],
           keyset_sort: [
             type: :atom,
             required: false,
@@ -187,6 +205,9 @@ defmodule Samen.Extension do
       # BEFORE ash_archival's SetupArchival (whose own `add_new_attribute` then no-ops).
       # The soft-destroy rewrite + default read filter come from ash_archival, not here.
       Samen.Transformers.ArchivableAttribute,
+      # SoftDestroy: every soft destroy of an archivable resource audits and signals as `:archive` does, so a plain
+      # destroy takes the parts of a composition along too.
+      Samen.Transformers.SoftDestroy,
       # ImpersonationAudit adds the P7-F1 impersonation-write audit change
       # (Samen.Audit.ImpersonationWrite) to EVERY resource as a global change (ADR-040
       # §6.6): an in-transaction, bulk-safe, fail-closed audit that fires on any write
@@ -215,6 +236,9 @@ defmodule Samen.Extension do
       Samen.Transformers.NoPanColumns,
       # OperatorFieldsRules: who may write an operator's field, and which one has to be filled in.
       Samen.Transformers.OperatorFieldsRules,
+      # SuiteWriteRights: a write of a framework resource needs at least the member role, and its state fields change
+      # only through the actions that own them.
+      Samen.Transformers.SuiteWriteRights,
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
       Samen.Transformers.ApiKeyScopePolicy,

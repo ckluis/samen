@@ -1,0 +1,19 @@
+# SABOTAGE: A step that raises is taken for done, so nobody tries again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: an unreadable list or ledger mails nobody, and the email stays queued
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..4f705bc1 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Marketing.CampaignRun do
+       # By name and module only: the message of an exception can carry the values of the query.
+       Failure.report_write(:marketing_campaign_step, ref.org_id, e)
+       if ref.last?, do: stop(ref, :gave_up)
+-      {:error, :step_failed}
++      :ok
+   end
+ 
+   defp deadline(ref), do: System.monotonic_time(:second) + Map.get(ref, :budget, @budget)

@@ -145,8 +145,8 @@ defmodule Demo.BillingCatalogBehaviourTest do
 
     # RED: a direct event or total is refused, an admin's included
     direct = %{org_id: a, metric: :api_calls, quantity: 1, subscription_id: sub.id}
-    assert {:error, %Ash.Error.Invalid{}} = create(UsageEvent, Map.merge(direct, %{idempotency_key: Ash.UUID.generate(), occurred_at: DateTime.utc_now()}), actor(a, :admin), :record)
-    assert {:error, %Ash.Error.Invalid{}} = create(Usage, Map.merge(direct, %{period_start: @start, period_end: @stop}), actor(a, :admin), :rebuild_tally)
+    assert {:error, %Ash.Error.Forbidden{}} = create(UsageEvent, Map.merge(direct, %{idempotency_key: Ash.UUID.generate(), occurred_at: DateTime.utc_now()}), actor(a, :admin), :record)
+    assert {:error, %Ash.Error.Forbidden{}} = create(Usage, Map.merge(direct, %{period_start: @start, period_end: @stop}), actor(a, :admin), :rebuild_tally)
 
     rebuild = fn -> UsageTally.rebuild(a, sub.id, @start, @stop, usage: Usage, usage_event: UsageEvent) end
     assert {:ok, %{api_calls: 7}} = rebuild.()
@@ -154,7 +154,8 @@ defmodule Demo.BillingCatalogBehaviourTest do
     assert [%{quantity: 7, reported_quantity: 0} = total] = Ash.read!(Usage, actor: actor(a, :viewer))
 
     # reported: forward and within the quantity, or refused
-    stamp = fn row, n -> upd(row, %{reported_quantity: n}, actor(a, :admin), :mark_reported) end
+    assert {:error, %Ash.Error.Forbidden{}} = upd(total, %{reported_quantity: 5}, actor(a, :admin), :mark_reported)
+    stamp = fn row, n -> row |> Ash.Changeset.for_update(:mark_reported, %{reported_quantity: n}) |> Ash.update(authorize?: false) end
     assert {:ok, total} = stamp.(total, 5)
     assert {:error, _} = stamp.(total, 4)
     assert {:error, _} = stamp.(total, 8)

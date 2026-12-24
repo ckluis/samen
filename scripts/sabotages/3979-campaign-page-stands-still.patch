@@ -1,0 +1,19 @@
+# SABOTAGE: The page of a running campaign is read once
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/campaign_send_page_test.exs
+# MUST_FAIL: the open page reads itself again while the campaign is being sent, with one timer, and stops after
+diff --git a/samen_web/lib/samen/web/marketing/campaign_live.ex b/samen_web/lib/samen/web/marketing/campaign_live.ex
+index f5cdca06..8e80decc 100644
+--- a/samen_web/lib/samen/web/marketing/campaign_live.ex
++++ b/samen_web/lib/samen/web/marketing/campaign_live.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
+   # One timer at a time, on the open page only (the first, dead render has nobody to send a message to).
+   defp schedule_refresh(socket) do
+     if ref = socket.assigns[:refresh_timer], do: Process.cancel_timer(ref)
+-    sending? = match?(%{status: :sending}, socket.assigns.campaign)
++    sending? = match?(%{status: :never}, socket.assigns.campaign)
+     assign(socket, refresh_timer: if(sending? and connected?(socket), do: Process.send_after(self(), :refresh, @refresh_ms)))
+   end
+ 

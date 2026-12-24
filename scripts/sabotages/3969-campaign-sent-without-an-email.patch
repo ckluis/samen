@@ -1,0 +1,19 @@
+# SABOTAGE: A campaign whose emails were all refused ends as sent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: nobody reached, and nobody there, are failures
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..6198fc2c 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -376,7 +376,7 @@ defmodule Samen.Marketing.CampaignRun do
+ 
+       cond do
+         repo.exists?(from(s in sends, where: s.status == ^:sending)) -> :wait
+-        repo.exists?(from(s in sends, where: not is_nil(s.sent_at))) -> close(ref, status: :sent, sent_at: now()) && :sent
++        repo.exists?(from(s in sends, where: is_nil(s.sent_at))) -> close(ref, status: :sent, sent_at: now()) && :sent
+         repo.exists?(sends) -> repo.rollback({:stop, :nobody_reached})
+         true -> repo.rollback({:stop, :no_recipients})
+       end

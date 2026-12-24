@@ -1,0 +1,545 @@
+# Who may do what with the resources of the framework: for each one, the lowest role that may run each action.
+#
+# `Samen.SuiteWriteRightsTest` (samen_core) and `Samen.Web.SuiteRightsTest` (samen_web) compare this list with the compiled policies
+# (`Samen.Policy.Rights`). A new resource, a new action or a changed role fails them until this list says it too, so a change of
+# rights is a line somebody reads in a review.
+#
+#   any      a person of any role; the policies still ask for the right organization, and for the owner where a row has one
+#   viewer, member, admin, owner   that role and the higher ones
+#   nobody   no person: only the framework's own code
+#   <field> by   the actions that may take the field as input
+#
+# A create, update or destroy under `any` is open on purpose; the resource gives the reason (`open_writes`).
+
+== Agent
+  any: archived read reveal_agent
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== ApiKey
+  any: read
+  admin: create destroy revoke update
+  nobody: mark_used
+
+== Approval
+  any: read
+  admin: approve reject
+  nobody: cancel open
+
+== Attachment
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== AuthToken
+  nobody: consume create destroy read update
+
+== Block
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  nobody: cascade_page_archived cascade_page_restored
+  archived_at by: the framework
+
+== Block.Version
+  any: read
+  nobody: create update
+
+== Campaign
+  any: archived read
+  admin: archive cancel continue create destroy destroy_permanently pause restore start_sending update
+  archived_at by: the framework
+  status by: start_sending pause continue cancel
+  sent_at by: the framework
+  template_id by: start_sending
+  segment_id by: start_sending
+  run by: the framework
+  started_at by: the framework
+  audience_after by: the framework
+  audience_read_at by: the framework
+  failure_reason by: the framework
+
+== ChatDisclosureSetting
+  any: read
+  admin: create destroy update
+
+== ChatMessage
+  any: archived read reveal_message
+  member: archive create destroy destroy_permanently restore update
+  nobody: cascade_thread_archived cascade_thread_restored
+  archived_at by: the framework
+
+== ChatParticipant
+  any: archived read reveal_participant
+  member: create update
+  nobody: archive cascade_thread_archived cascade_thread_restored destroy destroy_permanently restore
+  archived_at by: the framework
+
+== ChatThread
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Company
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Connection
+  any: read reveal_connection
+  nobody: create destroy update
+
+== ConsentEvent
+  any: read
+  admin: append
+
+== Conversation
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  nobody: cascade_ticket_archived cascade_ticket_restored
+  archived_at by: the framework
+
+== Credential
+  nobody: create destroy read update
+
+== Csat
+  any: read
+  member: create destroy update
+
+== CsatSurveyToken
+  nobody: consume create destroy mark_sent read update
+
+== Customer
+  any: read reveal_customer
+  member: create destroy update
+
+== Doc
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== EmailEvent
+  any: read
+  member: create update
+
+== Enrollment
+  any: read
+  member: enroll pause resume stop
+  admin: destroy
+  nobody: advance_due drop_held due_scan release_held system_advance
+
+== Entitlement
+  any: read
+  admin: create destroy update
+
+== Escalation
+  any: read
+  nobody: advance_step cancel drop_held due_scan open refresh release_held resolve
+
+== Event
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== FeatureFlag
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== File
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  nobody: promote
+  archived_at by: the framework
+
+== Invitation
+  any: read reveal_invitation
+  admin: create destroy revoke
+  nobody: accept create_for_account expire update
+
+== Invoice
+  any: read
+  admin: create destroy update
+
+== Lead
+  any: archived read
+  member: archive convert create destroy destroy_permanently restore update
+  archived_at by: the framework
+  converted_at by: convert
+  converted_person_id by: convert
+  converted_opportunity_id by: convert
+
+== Location
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== LoginFailure
+  nobody: create destroy read update
+
+== Macro
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== MailMessage
+  any: read reveal_mail_message
+  nobody: create destroy update
+
+== Media
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Membership
+  any: api_read read
+  admin: create destroy update
+
+== Message
+  any: archived read reveal_message
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Navigation
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Note
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Notification
+  any: destroy read reveal_notification update
+  nobody: create
+
+== NotificationPreference
+  any: read
+  member: create destroy update
+
+== Opportunity
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Org
+  any: api_read create read
+  admin: update
+  owner: destroy
+  nobody: open_account
+
+== Page
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  admin: mark_archived publish unpublish
+  archived_at by: the framework
+  status by: publish unpublish mark_archived
+  published_at by: publish unpublish
+
+== Page.Version
+  any: read
+  nobody: create update
+
+== Payment
+  any: read
+  admin: create destroy update
+
+== Person
+  any: archived read reveal_person
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Pipeline
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Plan
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Post
+  any: archived read read_public
+  member: archive create destroy destroy_permanently restore update
+  admin: mark_archived publish unpublish
+  archived_at by: the framework
+  status by: publish unpublish mark_archived
+  published_at by: publish unpublish
+
+== Post.Version
+  any: read
+  nobody: create update
+
+== Price
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== ProductEvent
+  any: read
+  nobody: append
+
+== Project
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Reminder
+  any: read reveal_reminder
+  member: cancel destroy schedule snooze
+  nobody: drop_held due_scan fire release_held
+
+== Role
+  any: read
+  admin: create destroy update
+
+== Run
+  any: read
+  nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
+
+== Samen.AI.Agent.FoldSource
+  any: read
+  nobody: record
+
+== Samen.AI.Agent.Kill
+  any: read
+  nobody: rearm trip
+
+== Samen.AI.Agent.Run
+  any: read reveal_agent_run
+  nobody: advance begin cancel context_exhaust drop_held due_scan exhaust expire_due fail park reject release_held request_cancel resume resume_due start succeed
+
+== Samen.AI.Agent.Turn
+  any: read
+  nobody: decide finalize record
+
+== Samen.AI.ModelCall
+  admin: read
+  nobody: destroy record
+
+== Samen.AI.Prompt
+  any: read
+  member: new_version
+
+== Samen.AI.SupportReplyDraft
+  any: read
+  member: discard draft edit_body
+  nobody: mark_sent
+
+== Samen.CustomObjects.Record
+  any: read
+  member: create destroy update
+
+== Samen.Replay.Frame
+  any: read
+  nobody: destroy record
+
+== Samen.Replay.Session
+  any: read
+  nobody: destroy record
+
+== Samen.Scopes.Approvals.Approval
+  any: read
+  admin: approve reject
+  nobody: cancel open
+
+== Samen.Scopes.Identity.ApiKey
+  any: read
+  admin: create destroy revoke update
+  nobody: mark_used
+
+== Samen.Scopes.Identity.AuthToken
+  nobody: consume create destroy read update
+
+== Samen.Scopes.Identity.Credential
+  nobody: create destroy read update
+
+== Samen.Scopes.Identity.Invitation
+  any: read reveal_invitation
+  admin: create destroy revoke
+  nobody: accept create_for_account expire update
+
+== Samen.Scopes.Identity.LoginFailure
+  nobody: create destroy read update
+
+== Samen.Scopes.Identity.Membership
+  any: api_read read
+  admin: create destroy update
+
+== Samen.Scopes.Identity.Org
+  any: api_read create read
+  admin: update
+  owner: destroy
+  nobody: open_account
+
+== Samen.Scopes.Identity.Role
+  any: read
+  admin: create destroy update
+
+== Samen.Scopes.Identity.Session
+  nobody: create destroy read revoke touch update
+
+== Samen.Scopes.Identity.User
+  any: api_read read reveal_user update
+  member: destroy
+  admin: create
+
+== Samen.Scopes.Identity.UserIdentity
+  nobody: create destroy read update
+
+== Samen.Scopes.Primitives.FeatureFlag
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Samen.Scopes.Primitives.File
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  nobody: promote
+  archived_at by: the framework
+
+== Samen.Scopes.Primitives.Notification
+  any: destroy read reveal_notification update
+  nobody: create
+
+== Samen.Scopes.Primitives.NotificationPreference
+  any: read
+  member: create destroy update
+
+== Samen.Scopes.Primitives.SearchIndex
+  any: read
+  admin: create destroy update
+
+== Samen.Scopes.Primitives.Webhook
+  any: archived read reveal_webhook
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== SavedView
+  any: read
+  member: create destroy update
+
+== SearchIndex
+  any: read
+  admin: create destroy update
+
+== Segment
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Send
+  any: read
+  member: create_checked destroy update
+  subscriber_id by: create_checked
+  campaign_id by: create_checked
+  template_id by: create_checked
+  status by: the framework
+  queued_at by: the framework
+  sent_at by: the framework
+  idempotency_key by: the framework
+  provider_message_id by: the framework
+  run by: the framework
+  taken_at by: the framework
+  reason by: the framework
+
+== SeoMeta
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Sequence
+  any: read
+  admin: create destroy update
+
+== Session
+  nobody: create destroy read revoke touch update
+
+== Sla
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== StepSend
+  any: read
+  admin: destroy
+  nobody: mark queue requeue
+
+== Subscriber
+  any: archived read reveal_subscriber
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Subscription
+  any: read
+  admin: create destroy update
+
+== SubscriptionEvent
+  any: read
+  admin: append
+
+== Suppression
+  any: read
+  admin: create destroy update
+
+== Tag
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Tagging
+  any: read
+  member: create destroy
+
+== Task
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  nobody: cascade_parent_archived cascade_parent_restored
+  archived_at by: the framework
+
+== Template
+  any: archived read
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Ticket
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+  breached by: the framework
+
+== Transition
+  any: read reveal_transition
+  nobody: record
+
+== Usage
+  any: read
+  nobody: mark_reported rebuild_tally
+
+== UsageEvent
+  any: read
+  nobody: record
+
+== User
+  any: api_read read reveal_user update
+  member: destroy
+  admin: create
+
+== UserIdentity
+  nobody: create destroy read update
+
+== Vendor
+  any: archived read
+  member: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Webhook
+  any: archived read reveal_webhook
+  admin: archive create destroy destroy_permanently restore update
+  archived_at by: the framework
+
+== Workflow
+  any: read
+  admin: create destroy rearm update
+  nobody: dispatch_due drop_held operator_kill operator_rearm release_held scan_due

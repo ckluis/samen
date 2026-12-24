@@ -158,6 +158,11 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        # What the conversion made is its own record; `converted` itself is held by Samen.Scopes.SalesOps.ConvertedByConvert.
+        samen do
+          owned_fields(converted_at: [:convert], converted_person_id: [:convert], converted_opportunity_id: [:convert])
+        end
+
         resource do
           description(
             "Somebody who may become a customer, before there is a contact or an opportunity; the convert action makes both from it, once. Name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization."
@@ -248,6 +253,7 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
         # belt, never expected to fire in normal operation).
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:converted_person, :converted_opportunity]})
+          change(Samen.Scopes.SalesOps.ConvertedByConvert, on: [:create, :update])
         end
 
         actions do

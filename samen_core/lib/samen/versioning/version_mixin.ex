@@ -59,16 +59,16 @@ defmodule Samen.Versioning.VersionMixin do
       # a tenant-plane read sees only its org's version rows (via the mirrored org_id),
       # the operator plane sees them masked/token-only. Writes are system-internal (created
       # only by ash_paper_trail's CreateNewVersion inside the source action's transaction,
-      # which already enforced the source resource's own policy), so they are authorized by
-      # construction — the source write is the gate, not a second policy on the version.
+      # which already enforced the source resource's own policy) with `authorize?: false`, so no
+      # actor's write of a version is ever allowed.
       policies do
         policy action_type(:read) do
           authorize_if(Samen.Policy.OrgScope)
         end
 
         policy action_type([:create, :update, :destroy]) do
-          description("open: a version is written inside its source record's action, whose policies have already decided")
-          authorize_if(always())
+          description("no actor writes history: the versioning writes a version itself, inside its source record's action")
+          forbid_if(always())
         end
       end
 

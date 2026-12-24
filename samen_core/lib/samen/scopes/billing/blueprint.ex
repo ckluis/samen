@@ -99,7 +99,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization."
+            "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -895,10 +895,9 @@ defmodule Samen.Scopes.Billing.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
+          # The tally and the reporter write with authorize?: false; no actor writes a total or says what was reported.
           policy action_type([:create, :update, :destroy]) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
-            authorize_if(always())
+            forbid_if(always())
           end
         end
       end
@@ -1215,12 +1214,10 @@ defmodule Samen.Scopes.Billing.Blueprint do
           end
 
           # The Meter writes with authorize?: false (a framework capture, like the
-          # `mov` change); this gate governs any DIRECT caller, which the chokepoint
-          # guard refuses regardless.
+          # `mov` change); no actor records an event, and the chokepoint guard refuses
+          # a direct caller regardless.
           policy action_type(:create) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
-            authorize_if(always())
+            forbid_if(always())
           end
         end
       end

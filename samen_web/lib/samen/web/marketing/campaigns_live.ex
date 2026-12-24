@@ -307,6 +307,8 @@ defmodule Samen.Web.Marketing.CampaignsLive do
   defp status_variant(:scheduled), do: "info"
   defp status_variant(:sending), do: "warn"
   defp status_variant(:sent), do: "ok"
+  defp status_variant(:paused), do: "warn"
+  defp status_variant(:failed), do: "bad"
   defp status_variant(:cancelled), do: "bad"
   defp status_variant(_), do: "mut"
 

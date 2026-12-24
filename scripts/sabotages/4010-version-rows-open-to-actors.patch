@@ -1,0 +1,19 @@
+# SABOTAGE: An actor writes a row of history.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: a version is written for every change of a page, an article and a block, the archive included
+diff --git a/samen_core/lib/samen/versioning/version_mixin.ex b/samen_core/lib/samen/versioning/version_mixin.ex
+index 1b158875..1c4e1d9a 100644
+--- a/samen_core/lib/samen/versioning/version_mixin.ex
++++ b/samen_core/lib/samen/versioning/version_mixin.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Versioning.VersionMixin do
+ 
+         policy action_type([:create, :update, :destroy]) do
+           description("no actor writes history: the versioning writes a version itself, inside its source record's action")
+-          forbid_if(always())
++          authorize_if(always())
+         end
+       end
+ 

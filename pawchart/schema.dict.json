@@ -163,7 +163,7 @@
       "table_name": "pag_patient_volume_by_species"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pbc_currency",
@@ -1989,7 +1989,7 @@
       "table_name": "pll_location"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pmc_billing_email",
@@ -4671,7 +4671,7 @@
       "table_name": "pqc_conversation"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqg_email",
@@ -4797,7 +4797,7 @@
       "table_name": "pqg_agent"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqk_archived_at",
@@ -5073,7 +5073,7 @@
       "table_name": "pql_sla"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqm_body",
@@ -6137,7 +6137,7 @@
       "table_name": "pwp_project"
     },
     {
-      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. Archiving it archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pwt_archived_at",
@@ -7626,7 +7626,7 @@
       "table_name": "vfl_file"
     },
     {
-      "description": "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A mailing to an audience; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmc_archived_at",
@@ -7635,6 +7635,22 @@
           "logical_name": "archived_at",
           "pii": false,
           "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "vmc_audience_after",
+          "description": "The last subscriber of the segment whose email was queued; the job goes on after it.",
+          "label": "Audience after",
+          "logical_name": "audience_after",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "vmc_audience_read_at",
+          "description": "When the whole segment had been queued; empty until then.",
+          "label": "Audience read at",
+          "logical_name": "audience_read_at",
+          "pii": false,
+          "type": "UtcDatetime"
         },
         {
           "column_name": "vmc_custom",
@@ -7651,6 +7667,24 @@
           "logical_name": "description",
           "pii": false,
           "type": "String"
+        },
+        {
+          "allowed_values": [
+            "mail_not_configured",
+            "template_missing",
+            "segment_missing",
+            "no_recipients",
+            "nobody_reached",
+            "provider_failing",
+            "address_unreadable",
+            "gave_up"
+          ],
+          "column_name": "vmc_failure_reason",
+          "description": "Why the sending stopped by itself, empty unless the campaign is failed.",
+          "label": "Failure reason",
+          "logical_name": "failure_reason",
+          "pii": false,
+          "type": "Atom"
         },
         {
           "column_name": "vmc_id",
@@ -7685,6 +7719,14 @@
           "type": "UUID"
         },
         {
+          "column_name": "vmc_run",
+          "description": "How often the sending was started or continued. A background job of an earlier number stops.",
+          "label": "Run",
+          "logical_name": "run",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
           "column_name": "vmc_scheduled_at",
           "description": "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time.",
           "label": "Scheduled at",
@@ -7693,10 +7735,26 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "vmc_segment_id",
+          "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
+          "label": "Segment id",
+          "logical_name": "segment_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
           "column_name": "vmc_sent_at",
-          "description": "When the campaign went out, set by people; sending to a segment does not fill it.",
+          "description": "When the campaign had gone out to its whole audience; empty until then.",
           "label": "Sent at",
           "logical_name": "sent_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "vmc_started_at",
+          "description": "When the sending was last started or continued.",
+          "label": "Started at",
+          "logical_name": "started_at",
           "pii": false,
           "type": "UtcDatetime"
         },
@@ -7705,15 +7763,25 @@
             "draft",
             "scheduled",
             "sending",
+            "paused",
             "sent",
-            "cancelled"
+            "cancelled",
+            "failed"
           ],
           "column_name": "vmc_status",
-          "description": "Where the campaign stands, draft by default. People set it: sending to a segment does not change it.",
+          "description": "Where the campaign stands, draft by default. The actions start, pause, continue and cancel change it, and the background job sets sent or failed at the end; no form sets it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
           "type": "Atom"
+        },
+        {
+          "column_name": "vmc_template_id",
+          "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
+          "label": "Template id",
+          "logical_name": "template_id",
+          "pii": false,
+          "type": "UUID"
         },
         {
           "column_name": "vmc_updated_at",
@@ -7725,7 +7793,28 @@
         }
       ],
       "label": "Campaign",
-      "relationships": [],
+      "relationships": [
+        {
+          "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
+          "destination": "PawChart.Marketing.Segment",
+          "destination_attribute": "id",
+          "destination_table": "vmg_segment",
+          "name": "segment",
+          "source_attribute": "segment_id",
+          "through": null,
+          "type": "belongs_to"
+        },
+        {
+          "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
+          "destination": "PawChart.Marketing.Template",
+          "destination_attribute": "id",
+          "destination_table": "vmt_template",
+          "name": "template",
+          "source_attribute": "template_id",
+          "through": null,
+          "type": "belongs_to"
+        }
+      ],
       "resource": "PawChart.Marketing.Campaign",
       "synonyms": [
         "mailing",
@@ -7734,7 +7823,7 @@
       "table_name": "vmc_campaign"
     },
     {
-      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization.",
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -7940,7 +8029,7 @@
       "table_name": "vmg_segment"
     },
     {
-      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization.",
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmn_campaign_id",
@@ -8007,6 +8096,34 @@
           "type": "UtcDatetime"
         },
         {
+          "allowed_values": [
+            "suppression_list",
+            "unsubscribed",
+            "bounced",
+            "complained",
+            "consent_withdrawn",
+            "no_address",
+            "subscriber_removed",
+            "provider_error",
+            "address_unreadable",
+            "interrupted"
+          ],
+          "column_name": "vmn_reason",
+          "description": "Why a campaign's email was refused or failed; empty otherwise.",
+          "label": "Reason",
+          "logical_name": "reason",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "vmn_run",
+          "description": "The run of the campaign that queued the email; empty for an email that was not queued by a campaign.",
+          "label": "Run",
+          "logical_name": "run",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
           "column_name": "vmn_sent_at",
           "description": "When the mail provider accepted the email; empty until then.",
           "label": "Sent at",
@@ -8025,7 +8142,7 @@
             "suppressed"
           ],
           "column_name": "vmn_status",
-          "description": "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up.",
+          "description": "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, and blocked when no provider is set up for a single email; suppressed says that the person may not be mailed.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8038,6 +8155,14 @@
           "logical_name": "subscriber_id",
           "pii": false,
           "type": "UUID"
+        },
+        {
+          "column_name": "vmn_taken_at",
+          "description": "When the campaign's job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it.",
+          "label": "Taken at",
+          "logical_name": "taken_at",
+          "pii": false,
+          "type": "UtcDatetime"
         },
         {
           "column_name": "vmn_template_id",
@@ -8199,7 +8324,7 @@
       "table_name": "vmp_suppression"
     },
     {
-      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vms_email",
@@ -8750,7 +8875,7 @@
       "table_name": "vnt_notification"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsa_archived_at",
@@ -9032,7 +9157,7 @@
       "table_name": "vsb_conversation"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsc_body",
@@ -9187,7 +9312,7 @@
       "table_name": "vsc_message"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsd_email",

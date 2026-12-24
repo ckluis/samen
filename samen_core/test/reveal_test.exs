@@ -29,7 +29,8 @@ defmodule Samen.RevealTest do
   # is actually consulted, and that the marker gate runs BEFORE it).
   defmodule Recorder do
     @behaviour Samen.Reveal.Grant
-    def start, do: Agent.start_link(fn -> [] end, name: __MODULE__)
+    # Under the test's supervisor, so it has ended, and its name is free, before the next test starts.
+    def start, do: ExUnit.Callbacks.start_supervised(%{id: __MODULE__, start: {Agent, :start_link, [fn -> [] end, [name: __MODULE__]]}})
     def contexts, do: Agent.get(__MODULE__, & &1)
     @impl true
     def granted?(ctx) do

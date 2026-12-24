@@ -22,6 +22,7 @@ defmodule Samen.Jobs do
       automation         |         3          | E1 workflow dispatch/run (ADR-039 §4.1)
       automation_steps   |         3          | the steps of workflow runs (ADR-061 §5)
       automation_timers  |         2          | E4/E5/outreach timer fan-out (ADR-039 §6.3/§7.3)
+      campaigns          |         2          | marketing campaigns, one job per batch (ADR-014 §7)
 
   `default_queue_config/0` is the SINGLE SOURCE OF TRUTH for that taxonomy, and it
   is not advisory: a job enqueued to a queue no producer is configured for sits in
@@ -161,7 +162,9 @@ defmodule Samen.Jobs do
       # ADR-061 §5: the steps of the runs (`Samen.Automation.StepWorker`). Its own queue, so the release before this one,
       # which does not know it, never takes a job whose steps it would not understand.
       automation_steps: 3,
-      automation_timers: 2
+      automation_timers: 2,
+      # ADR-014 §7: a campaign's job runs for minutes at the configured rate, so it does not share a queue with the webhooks.
+      campaigns: 2
     ]
   end
 

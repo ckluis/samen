@@ -1,0 +1,19 @@
+# SABOTAGE: The copy a caller loaded says whether an article is published.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Post: who a published article is for is an admin's decision; a draft's is its writer's
+diff --git a/samen_core/lib/samen/scopes/cms/published_visibility.ex b/samen_core/lib/samen/scopes/cms/published_visibility.ex
+index c1c161d1..f146dd22 100644
+--- a/samen_core/lib/samen/scopes/cms/published_visibility.ex
++++ b/samen_core/lib/samen/scopes/cms/published_visibility.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Scopes.Cms.PublishedVisibility do
+   defp decides?(actor), do: Role.at_least?(Map.get(actor, :role), :admin)
+ 
+   defp refuse_published(changeset) do
+-    if Samen.Policy.StoredRow.lock(changeset, [:status]).status == :published,
++    if changeset.data.status == :published,
+       do: Changeset.add_error(changeset, field: :visibility, message: "of a published post is changed by an admin"),
+       else: changeset
+   end

@@ -470,10 +470,7 @@ defmodule Samen.Web.Support.Reads do
 
   ADR-040 §5.9/T37f: `Ticket` is `archivable true` and the cascade PARENT of `ticket
   ▸cascade conversation ▸cascade message` (§5.4). Routes through the explicit `:archive`
-  action (not the plain default destroy) so the cascade engages —
-  `Samen.Scopes.Support.CascadeArchive` self-guards on the `:archive` action name
-  specifically (mirroring `Samen.Scopes.Cms.CascadeArchive`'s convention: the plain soft
-  destroy does NOT cascade, only the explicit audited `:archive` does). A ticket with
+  action; the default destroy does the same (`Samen.Transformers.SoftDestroy`). A ticket with
   linked conversations/messages is therefore no longer refused — it archives, and its
   conversations/messages archive with it at the same instant, dropping all of them out of
   their default (archived-excluding) bounded reads. Any `{:error, _}` here is a genuine
