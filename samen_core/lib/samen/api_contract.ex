@@ -212,6 +212,7 @@ defmodule Samen.ApiContract.Snapshot do
     show_fields_set = MapSet.new(show_fields)
 
     all_attrs = Ash.Resource.Info.attributes(resource)
+    required = Samen.OperatorFields.required(resource)
 
     all_attrs
     |> Enum.filter(fn attr -> MapSet.member?(show_fields_set, attr.name) end)
@@ -219,7 +220,7 @@ defmodule Samen.ApiContract.Snapshot do
     |> Enum.map(fn attr ->
       %{
         "name" => to_string(attr.name),
-        "required" => !attr.allow_nil?,
+        "required" => !attr.allow_nil? or attr.name in required,
         "type" => type_string(attr.type)
       }
     end)

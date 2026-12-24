@@ -389,6 +389,7 @@ defmodule Samen.Api.Help do
     meanings = Meaning.fields(resource)
     writable = writable_names(allowed)
     delivery = delivery(actor)
+    required = Samen.OperatorFields.required(resource)
 
     for attr <- shown do
       name = to_string(attr.name)
@@ -401,7 +402,7 @@ defmodule Samen.Api.Help do
         "description" => m.description,
         "synonyms" => m.synonyms,
         "type" => attr.type |> inspect() |> String.trim_leading("Elixir."),
-        "required" => !attr.allow_nil? and is_nil(attr.default),
+        "required" => (!attr.allow_nil? and is_nil(attr.default)) or attr.name in required,
         "read_only" => not MapSet.member?(writable, attr.name),
         "pii" => pii?,
         "delivery" => if(pii?, do: delivery, else: "clear")

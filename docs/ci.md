@@ -722,7 +722,9 @@ when no fixed release exists, the finding is reported, not suppressed.
 - Caches (`actions/cache`): `<proj>/deps`, `<proj>/_build`, dialyzer PLTs, keyed by OS + OTP + Elixir + job
   + `hashFiles('**/mix.lock')`; slices of one step share a cache. A restored `_build` cannot go stale
   against sources (checked, not assumed). `dialyzer_web`'s key also carries `samen_core/lib`, because samen_web's PLT holds samen_core's
-  modules: with a matching PLT that step takes about half a minute, otherwise 5 to 9. Only the nightly saves that cache. A nightly on `main` seeds the cache every PR can read.
+  modules: with a matching PLT that step takes about half a minute, otherwise 5 to 9.
+  Runs on `main` save the caches and pull requests restore them. A pull request saves one only when it found none at all: GitHub gives such
+  a copy to no other pull request, and four of them used to push main's out of the repository's 10 GB (`CACHESHARE`).
 - Postgres runs as role `samen_ci` (`USER`/`PGUSER`); nothing may assume the maintainer's role.
 - Third-party actions are pinned to full SHAs; no `${{ }}` inside `run:`; no secrets.
 - Limits: a PR runs its OWN workflow files, `ci/steps.conf` and driver, so requiring `ci-pr` is only as

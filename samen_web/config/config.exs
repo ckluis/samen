@@ -48,6 +48,31 @@ config :samen_web, :catalog_parity_allow_list, [
   {"swp_person", "swp_engagement_note"}
 ]
 
+# ADR-058 §6: fields of the operator's own, on the company of the CRM, on the organisation itself and on the record screen's two
+# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs.
+config :samen_core, :operator_fields, %{
+  "Samen.WebTest.Crm.Company" => [
+    credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
+    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
+    segment: [type: :choice, values: [:key_account, :small], not_personal: "how the company is ranked", written_by: :tenant],
+    head_office: [type: :address, label: "Head office", vault: :pii_address, written_by: :tenant],
+    insured: [type: :boolean, not_personal: "a yes or no", written_by: :tenant],
+    response_time: [type: :duration, not_personal: "a commercial term", written_by: :tenant]
+  ],
+  "Samen.WebTest.Operator.Org" => [
+    credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
+    invoice_day: [type: :number, label: "Invoice day", not_personal: "a day of the month", written_by: :tenant]
+  ],
+  "Samen.WebTest.Records.Item" => [
+    limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
+    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
+    remark: [type: :text, not_personal: "a note about the goods", written_by: :tenant]
+  ],
+  "Samen.WebTest.Records.Loose" => [
+    region: [type: :choice, values: [:north, :south], label: "Sales region", not_personal: "a sales region", written_by: :tenant, required: true]
+  ]
+}
+
 # ADR-047 A5: the agent-loop resources back the tenant AgentLive + operator
 # AgentHealthLive surfaces, so samen_web's scratch DB carries their tables (the three
 # migrations mirror samen_core's test_repo byte-for-byte apart from the module name) and
