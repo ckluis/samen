@@ -140,10 +140,11 @@ defmodule Samen.OperatorPlane do
   # org filter — the operator-plane counterpart of the tenant org-scope FilterCheck).
   # ==========================================================================
 
-  defp resources(opts) do
+  @doc "The resources the operator plane reads, by role: those of `:operator_plane`, under the names they have now (`Samen.Suite.Names`)."
+  @spec resources(keyword()) :: map()
+  def resources(opts \\ []) do
     Keyword.get(opts, :resources) ||
-      Application.get_env(:samen_core, :operator_plane, [])
-      |> Enum.into(%{})
+      Map.new(Application.get_env(:samen_core, :operator_plane, []), fn {role, resource} -> {role, Samen.Suite.Names.current(resource)} end)
   end
 
   defp read_org(nil, _org_id), do: nil

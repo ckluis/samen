@@ -1,0 +1,19 @@
+# SABOTAGE: The step reads the file table of an app that has none yet
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: Primitives listed after version 3 gets the same default from another delegate of version 3
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..5492b63d 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -270,7 +270,7 @@ defmodule Samen.Schema.V03 do
+   # nil for an app whose file table is still to be made: version 2 makes it, in the same run
+   defp status_default(repo, suite) do
+     table = file_table(suite)
+-    if MapSet.member?(Introspect.table_names(repo), table), do: get_in(Introspect.table(repo, table), ["columns", status_column(suite), "default"])
++    if is_binary(table), do: get_in(Introspect.table(repo, table), ["columns", status_column(suite), "default"])
+   end
+ 
+   defp set_default(suite, default) do

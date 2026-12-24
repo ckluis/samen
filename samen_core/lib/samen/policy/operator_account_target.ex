@@ -19,12 +19,14 @@ defmodule Samen.Policy.OperatorAccountTarget do
   account's earlier live invitations (one live owner invitation per account).
 
   The `Org` and `Membership` resources are the siblings of the invitation resource in its namespace
-  (`Module.concat(namespace, Org)`), never modules named by the caller. Fail closed: a missing actor, organisation or
+  (`Samen.Suite.Names.resource/2`), never modules named by the caller. Fail closed: a missing actor, organisation or
   resource, or an organisation with any membership, is refused; a read that fails is the error itself.
   """
   use Ash.Policy.SimpleCheck
 
   require Ash.Query
+
+  alias Samen.Suite.Names
 
   @impl true
   def describe(_opts), do: "the invited organisation is an account filed under the operator's organisation that nobody has joined"
@@ -35,8 +37,8 @@ defmodule Samen.Policy.OperatorAccountTarget do
     target = Ash.Changeset.get_attribute(changeset, :org_id)
     acting_in = if is_map(actor), do: Map.get(actor, :org_id)
     namespace = changeset.resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
-    org_mod = Module.concat(namespace, Org)
-    membership_mod = Module.concat(namespace, Membership)
+    org_mod = Names.resource(namespace, Org)
+    membership_mod = Names.resource(namespace, Membership)
 
     if is_binary(operator_org) and is_binary(target) and to_string(acting_in) == target and
          Ash.Resource.Info.resource?(org_mod) and Ash.Resource.Info.resource?(membership_mod),

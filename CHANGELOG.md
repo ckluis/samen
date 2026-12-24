@@ -68,6 +68,18 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Automation.RunRecoveryWorker` judges the step a run is at, not the age of the run. A run whose definition cannot be followed ends as skipped with the error kind `invalid_definition`.
 - An app that lists its own Oban queues adds one: step D54 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: Identity as a domain of the framework
+
+- `Samen.Scopes.Identity` is an Ash domain of the framework (ADR-058): organisations, users, memberships, roles, API keys, invitations, credentials, auth tokens, sessions, linked identities and the count of failed sign-ins. An app lists it and removes the mount from its own domain, which may keep Billing and Support.
+- An app that has these tables keeps them. Sessions, API keys, passwords, invitations and memberships made before the move work after it, and one that was revoked, suspended, removed or expired stays so. An API key's scopes keep their names.
+- Version 3 of the framework's schema (`Samen.Schema.V03`) moves the tables, or creates them in an app that has none. It adds lookup indexes only: a table without the unique index that sign-in rests on, or with auth tokens timed in whole seconds, is refused by name.
+- `json_api: true` in the suite's config publishes its API: organisations, users and memberships.
+- `Samen.Suite.Names.resource/2` answers which module a namespace means. The mounts, the sign-in plug, the auth gate, the operator's authority, the account tasks and the operator plane use it, so a router keeps the namespace it names.
+- A new file row is quarantined unless a scan says otherwise, in the database too. An app that lists `Samen.Scopes.Primitives` adds the migration of version 3; demo, driftwood and pawchart have it.
+- An app that lists neither Identity nor Primitives changes nothing: its schema stays at the version it has, and its modules and its own mounts stay.
+
+Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: Approvals and Primitives as domains of the framework
 
 - `Samen.Scopes.Approvals` and `Samen.Scopes.Primitives` are Ash domains of the framework (ADR-058). An app lists them in `ash_domains` and `:host_domains` and has no module of its own for approvals, notifications, files, search registrations, webhooks and feature flags.

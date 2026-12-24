@@ -1,0 +1,19 @@
+# SABOTAGE: An app that lists neither Identity nor Primitives needs the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: does not need the step, also when it lists Approvals: what a delegate of version 3 does is the stamp
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..4c258d68 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -230,7 +230,7 @@ defmodule Samen.Schema.V03 do
+   end
+ 
+   @impl true
+-  def needed?, do: (@suites ++ @files) |> SuiteMove.listed() |> Enum.any?()
++  def needed?, do: (@suites ++ @files ++ [approvals: Samen.Scopes.Approvals]) |> SuiteMove.listed() |> Enum.any?()
+ 
+   @impl true
+   def pending_groups(repo, component) do

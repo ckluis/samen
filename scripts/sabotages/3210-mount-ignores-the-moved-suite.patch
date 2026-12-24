@@ -4,16 +4,16 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/moved_suite_mount_test.exs
 # MUST_FAIL: resource/2 and the domain of a former namespace are the suite
-diff --git a/samen_web/lib/samen/web/mount.ex b/samen_web/lib/samen/web/mount.ex
-index abfaebc3..9404ae93 100644
---- a/samen_web/lib/samen/web/mount.ex
-+++ b/samen_web/lib/samen/web/mount.ex
-@@ -90,7 +90,7 @@ defmodule Samen.Web.Mount do
-   to the suite means the suite's resource (`Samen.Suite.Names.current/1`), and so does the mount's domain.
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f6120929..539ca460 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Suite.Names do
+   module name.
    """
-   @spec resource(t(), atom()) :: module()
--  def resource(%__MODULE__{namespace: ns}, name), do: ns |> Module.concat(name) |> Names.current()
-+  def resource(%__MODULE__{namespace: ns}, name), do: ns |> Module.concat(name) |> Function.identity()
+   @spec resource(module(), module()) :: module()
+-  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> current()
++  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> Function.identity()
  
-   @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
-   def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)
+   @doc "Every name rows of this resource may carry: the current one first, then the former one."
+   @spec names_of(module() | String.t()) :: [String.t()]

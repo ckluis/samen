@@ -26,23 +26,74 @@ defmodule Samen.Suite do
 
   Each role becomes a resource of the domain: `define_org/5` of the blueprint defines `<suite>.Org`, on the app's repo
   (`Samen.Repo.compiled!/1`) and with the abbrev the map gives it.
+
+  A definition that needs other resources of the suite gets their modules after those five: the blueprint's `links/0` says which,
+  `[membership: [:user, :org]]`. A blueprint with an API says in `json_api_roles/0` which definitions take, last, whether the app
+  publishes them. The app asks for it, and needs `ash_json_api` in its build:
+
+      config :samen_core, Samen.Scopes.Example, json_api: true
+
+  ## API key scopes
+
+  A key names the resources it may use by the last segment of their domain (`Samen.Scope.ApiKey.family/1`). A suite the app adopted
+  keeps the segment of the former module, so a key made before the move opens the same resources after it.
   """
 
   defmacro __using__(opts) do
     defaults = Keyword.fetch!(opts, :resources)
     entry = Samen.Suite.Names.compile!(__CALLER__, __CALLER__.module, defaults)
+    blueprint = Macro.expand(opts[:blueprint], __CALLER__)
+    json_api? = json_api!(__CALLER__, blueprint)
 
     quote do
-      unquote(define(opts[:blueprint], __CALLER__.module, Keyword.keys(defaults), entry.prefixes))
+      unquote(define(blueprint, __CALLER__.module, Keyword.keys(defaults), entry.prefixes, json_api?))
+      unquote(family(entry.adopted_from))
+      unquote(if json_api?, do: no_domain_routes())
 
       @doc false
       def __samen_suite__, do: unquote(Macro.escape(Map.put(entry, :defaults, defaults)))
     end
   end
 
-  defp define(nil, _suite, _roles, _prefixes), do: nil
+  # whether the app publishes the suite's API; the blueprint raises when `ash_json_api` is not in the build
+  defp json_api!(env, blueprint) do
+    case Keyword.get(Application.compile_env(env, :samen_core, env.module, []), :json_api, false) do
+      false -> false
+      true -> of(blueprint, :json_api_roles) != [] or raise(ArgumentError, "#{inspect(env.module)} has no API: remove `json_api:` from its config")
+      other -> raise ArgumentError, "config :samen_core, #{inspect(env.module)}: `json_api:` is true or false, got: #{inspect(other)}"
+    end
+  end
 
-  defp define(blueprint, suite, roles, prefixes) do
+  defp of(nil, _function), do: []
+
+  defp of(blueprint, function) do
+    Code.ensure_compiled!(blueprint)
+    if function_exported?(blueprint, function, 0), do: apply(blueprint, function, []), else: []
+  end
+
+  defp family(nil), do: nil
+
+  defp family(from) do
+    quote do
+      @doc false
+      def samen_api_family, do: unquote(from |> Module.split() |> List.last() |> Macro.underscore())
+    end
+  end
+
+  # The router asks the domain for a route first, then each resource. The `AshJsonApi.Domain` extension, which answers `:error` here,
+  # cannot be on a domain that defines its resources in its own body: its `json_api/1` and theirs would collide.
+  defp no_domain_routes do
+    quote do
+      @doc false
+      def json_api_match_route(_method, _path_info), do: :error
+    end
+  end
+
+  defp define(nil, _suite, _roles, _prefixes, _json_api?), do: nil
+
+  defp define(blueprint, suite, roles, prefixes, json_api?) do
+    links = of(blueprint, :links)
+    published = of(blueprint, :json_api_roles)
     modules = Map.new(roles, &{&1, Samen.Suite.Names.resource_module(suite, &1)})
 
     definitions =
@@ -53,7 +104,9 @@ defmodule Samen.Suite do
             :samen_core,
             unquote(suite),
             Samen.Repo.compiled!(:repo),
-            unquote(prefixes[role])
+            unquote(prefixes[role]),
+            unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
+            unquote_splicing(if role in published, do: [json_api?], else: [])
           )
         end
       end

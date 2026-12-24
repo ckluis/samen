@@ -95,7 +95,7 @@ defmodule Samen.Web.AuthGate do
     # A failed lookup (the database is down) is nobody: the sign-in redirect and one ids-only failure report, never an
     # error page. `Guard.run/3` is the house read seam (`inject_faults/1` fails it in tests).
     lookup = fn ->
-      WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)})
+      WebAuth.resolve_principal(get_session(conn), %{session: Samen.Suite.Names.resource(namespace, Session)})
     end
 
     case Samen.Web.Reads.Guard.run(:auth_gate_principal, nil, lookup) do
