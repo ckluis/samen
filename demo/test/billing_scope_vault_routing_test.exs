@@ -15,7 +15,7 @@ defmodule Demo.BillingScopeVaultRoutingTest do
   use Demo.DataCase, async: false
 
   alias Demo.BillingScope.Customer
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Vault.VaultRow
 
   import Ecto.Query

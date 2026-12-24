@@ -18,7 +18,7 @@ defmodule Demo.MarketingConsentLedgerTest do
   use Demo.DataCase, async: false
 
   alias Demo.MarketingScope.{ConsentEvent, Subscriber}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Marketing.Consent
   alias Samen.Erasure
 

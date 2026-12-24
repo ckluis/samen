@@ -15,7 +15,7 @@ defmodule Demo.PrimitivesNotificationRecipientScopeTest do
   require Ash.Query
 
   alias Samen.Scopes.Primitives.{Notification, NotificationPreference}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org do
     {:ok, org} =

@@ -14,7 +14,7 @@ defmodule Demo.UsageQuotaTest do
   use Demo.DataCase, async: false
 
   alias Demo.BillingScope.{Customer, Entitlement, Plan, Subscription, UsageEvent}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Billing.{Meter, Quota}
 
   @start ~U[2026-07-01 00:00:00Z]

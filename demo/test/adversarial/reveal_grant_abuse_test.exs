@@ -43,7 +43,7 @@ defmodule Demo.Adversarial.RevealGrantAbuseTest do
   # A real demo subject (a Contact). Its id is the reveal subject_id.
   defp mk_subject do
     {:ok, org} =
-      Demo.Identity.Org
+      Samen.Scopes.Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "AbuseOrg-#{System.unique_integer([:positive])}"})
       |> Ash.create(authorize?: false)
 

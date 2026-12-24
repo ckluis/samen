@@ -2966,7 +2966,7 @@ D32 (fields of your own) comes from the build, not from the upgrade test: the `s
 
 D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
 
-D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the migration of the three reference apps for the status of a file. The step was not run against an upgraded app.
+D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, the demo, which moved its Identity and publishes it over JSON:API, and the migration of the three reference apps for the status of a file. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

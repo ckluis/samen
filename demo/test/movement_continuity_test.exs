@@ -15,7 +15,7 @@ defmodule Demo.MovementContinuityTest do
   require Ash.Query
 
   alias Demo.BillingScope.{Customer, Plan, Price, Subscription, SubscriptionEvent}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Mix.Tasks.Samen.Verify.MovementContinuity, as: Task
   alias Samen.Billing.{MovementContinuity, SubscriptionMovement}
 

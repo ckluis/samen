@@ -78,7 +78,7 @@
           "type": "Ash.Type.String"
         }
       ],
-      "module": "Demo.Identity.Membership",
+      "module": "Samen.Scopes.Identity.Membership",
       "routes": [
         {
           "action": "api_read",
@@ -113,7 +113,7 @@
           "type": "Ash.Type.String"
         }
       ],
-      "module": "Demo.Identity.Org",
+      "module": "Samen.Scopes.Identity.Org",
       "routes": [
         {
           "action": "api_read",
@@ -158,7 +158,7 @@
           "type": "Ash.Type.String"
         }
       ],
-      "module": "Demo.Identity.User",
+      "module": "Samen.Scopes.Identity.User",
       "routes": [
         {
           "action": "api_read",

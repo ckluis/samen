@@ -20,7 +20,7 @@ defmodule Demo.PrimitivesScopePolicyMatrixTest do
   require Ash.Query
 
   alias Samen.Scopes.Primitives.{Notification, File, SearchIndex, Webhook, FeatureFlag}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

@@ -2,7 +2,7 @@
 
 - **Status:** **Accepted (2026-12-23); the names, the operator's fields, and the suites Approvals, Primitives and Identity BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
-  (section 7); demo, driftwood and pawchart use them. Identity is a suite, moved by V03; no reference app uses it yet.
+  (section 7); demo, driftwood and pawchart use them. Identity is a suite, moved by V03; demo uses it.
 - **Date:** 2026-12-23
 - **Amends:** ADR-004 (a scope is a blueprint the host instantiates; a suite is instantiated once, by the framework), ADR-023 and
   ADR-006 (one owner per abbrev: the reserved and the adopted abbrev below are the two exceptions), ADR-055 §2 (the version

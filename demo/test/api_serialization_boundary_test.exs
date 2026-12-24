@@ -19,9 +19,9 @@ defmodule Demo.ApiSerializationBoundaryTest do
 
   @exposed_resources [
     {Demo.Crm.Contact, [:id, :display_name, :active, :full_name, :emails, :dob]},
-    {Demo.Identity.User, [:id, :handle, :status, :full_name, :emails]},
-    {Demo.Identity.Org, [:id, :name, :plan]},
-    {Demo.Identity.Membership, [:id, :role, :status]}
+    {Samen.Scopes.Identity.User, [:id, :handle, :status, :full_name, :emails]},
+    {Samen.Scopes.Identity.Org, [:id, :name, :plan]},
+    {Samen.Scopes.Identity.Membership, [:id, :role, :status]}
   ]
 
   test "every allowlisted field passes show_field? (positive control — not vacuous)" do
@@ -36,7 +36,7 @@ defmodule Demo.ApiSerializationBoundaryTest do
     # "a newly added storage column": present on the resource, public, but NOT in the
     # allowlist. The gate must refuse it.
     refute JsonApi.show_field?(Demo.Crm.Contact, :org_id)
-    refute JsonApi.show_field?(Demo.Identity.User, :org_id)
+    refute JsonApi.show_field?(Samen.Scopes.Identity.User, :org_id)
 
     # A completely fabricated field name (a hypothetical future column) is also
     # refused — the allowlist is opt-in, so anything not named is out.

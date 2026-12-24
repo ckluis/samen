@@ -12,7 +12,7 @@ defmodule Demo.HonestBillingReadsTest do
   require Ash.Query
 
   alias Demo.BillingScope.{Customer, Plan, Price, Subscription, SubscriptionEvent}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Billing.{MovementBackfill, SubscriptionMovement}
 
   defp mk_org(name) do

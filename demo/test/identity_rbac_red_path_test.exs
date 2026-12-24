@@ -14,7 +14,7 @@ defmodule Demo.IdentityRbacRedPathTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.{Org, User, Membership}
+  alias Samen.Scopes.Identity.{Org, User, Membership}
   alias Samen.Scope.{Role, ApiKey}
 
   defp mk_org(name) do
