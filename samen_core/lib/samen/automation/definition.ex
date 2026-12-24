@@ -56,10 +56,9 @@ defmodule Samen.Automation.Definition do
   and onto every Run row, and a rotated secret must take effect on the next attempt.
   `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
-  The address of a `webhook` action is named, not copied: the pin holds its host (`url_host`) and the SHA-256 of the whole
-  address (`url_digest`). The run sends to the address with that digest while the workflow still has it
-  (`webhook_addresses/1`); when it does not, the action fails, `:webhook_address_gone`, and nothing is sent. A definition
-  an earlier release pinned holds the address itself and is followed as it is.
+  A `webhook` action is pinned with the host (`url_host`) and the SHA-256 (`url_digest`) of its address. The run sends to the
+  address with that digest while the workflow still has it (`webhook_addresses/1`); when it does not, the action fails,
+  `:webhook_address_gone`, and nothing is sent. A definition an earlier release pinned is followed as it is.
 
   ## Non-PII by schema (INV-1; ADR-039 §13 untouched)
 
