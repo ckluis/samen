@@ -44,7 +44,7 @@ defmodule Samen.VersionMeaningTest do
 
       for text <- texts do
         assert is_binary(text) and String.length(text) in 20..300, "#{inspect(version)}: #{inspect(text)}"
-        refute text =~ "vt_"
+        Samen.VaultTokenAssert.refute_vault_token(text)
       end
 
       assert Enum.uniq(texts) == texts

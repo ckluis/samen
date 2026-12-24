@@ -15,7 +15,7 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
   alias Demo.Analytics.ProductEvent
   alias Demo.CalendarScope.Event
   alias Demo.LocationsScope.Location
-  alias Demo.PrimitivesScope.{FeatureFlag, File, Notification, NotificationPreference, SearchIndex, Webhook}
+  alias Samen.Scopes.Primitives.{FeatureFlag, File, Notification, NotificationPreference, SearchIndex, Webhook}
   alias Demo.Tags.{Tag, Tagging}
   alias Samen.AI.Catalog
 
@@ -319,7 +319,7 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
     search = fn term, resource, index -> Samen.Search.query(scope, term, resources: [resource], search_index: index, repo: Demo.Repo) end
 
     # CONTROL: an enabled entry finds the file
-    assert [%{resource_name: "Demo.PrimitivesScope.File"}] = search.("quarterly", File, SearchIndex)
+    assert [%{resource_name: "Samen.Scopes.Primitives.File"}] = search.("quarterly", File, SearchIndex)
 
     # RED: disabling the entry stops it being used
     assert {:ok, _} = upd(entry, :update, %{enabled: false}, actor(org_id, :admin))
@@ -337,7 +337,7 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
     assert {:ok, _} = entry_for.(inspect(Notification), "no_such_field")
     assert [] = search.("zebra", Notification, SearchIndex)
     create!(SearchIndex, %{resource_name: inspect(Notification), field_name: "event_type", vector_column: "x"}, org_id)
-    assert [%{resource_name: "Demo.PrimitivesScope.Notification"}] = search.("zebra", Notification, SearchIndex)
+    assert [%{resource_name: "Samen.Scopes.Primitives.Notification"}] = search.("zebra", Notification, SearchIndex)
   end
 
   # ---------------------------------------------------------------------------------------------------------------
