@@ -1,0 +1,19 @@
+# SABOTAGE: An adopted table is recorded as created, so a rollback may drop it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: rolling back keeps every table, row and index, and gives the version row and the catalog their former values
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..f2c90ba1 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -193,7 +193,7 @@ defmodule Samen.Schema.SuiteMove do
+       Adopt.apply_plan(with_names(ctx, group, suite.__samen_suite__(), step), tables(suite), plan, fn -> create(ctx, group, suite, prefixes, step) end)
+ 
+     release = to_string(Application.spec(:samen_core, :vsn))
+-    Ecto.Migration.execute(Version.record_groups_sql(ctx.component, %{Atom.to_string(group) => Atom.to_string(origin)}, release))
++    Ecto.Migration.execute(Version.record_groups_sql(ctx.component, %{Atom.to_string(group) => Atom.to_string(if(origin == :adopted, do: :created, else: origin))}, release))
+     for sql <- Names.record_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
+     notes
+   end

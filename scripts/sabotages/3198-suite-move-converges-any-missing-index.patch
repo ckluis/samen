@@ -1,0 +1,19 @@
+# SABOTAGE: Any missing index counts as a missing lookup index
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: a missing index that is no lookup index is refused: it is what keeps one pending approval
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..e7b0100c 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -131,7 +131,7 @@ defmodule Samen.Schema.SuiteMove do
+ 
+     %{
+       name: "without_lookup_indexes",
+-      fingerprint: fn differences -> Enum.all?(differences, &(&1.kind == :index and &1.actual == :absent and &1.name in names)) end,
++      fingerprint: fn differences -> Enum.all?(differences, &(&1.kind == :index and &1.actual == :absent and names != [])) end,
+       converge: fn _ctx -> Enum.map(late, &index_sql(&1, "IF NOT EXISTS ")) end
+     }
+   end

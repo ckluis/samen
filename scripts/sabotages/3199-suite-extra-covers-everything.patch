@@ -1,0 +1,19 @@
+# SABOTAGE: A declared extra covers a constraint and a required column
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: stays refused, declared or not, when a write of the framework could fail on it
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index e7c76fd2..ef27c76d 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -137,7 +137,7 @@ defmodule Samen.Schema.Adopt do
+ 
+   defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")
+   defp harmless?(%{kind: :column, actual: column}), do: column["null"] or column["default"] != nil
+-  defp harmless?(%{kind: kind}), do: kind == :trigger
++  defp harmless?(%{kind: _kind}), do: true
+ 
+   # A kernel table has no rewrite rule: a rule can turn an INSERT, UPDATE or DELETE into nothing (or into another statement)
+   # with no trigger and no privilege to show for it, so any rule on one is refused.
