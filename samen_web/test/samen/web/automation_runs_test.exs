@@ -368,6 +368,17 @@ defmodule Samen.Web.AutomationRunsTest do
       assert ctx |> told() |> Enum.frequencies_by(& &1.recipient_id) == %{ctx.ids.admin => 1, ctx.ids.owner => 2}
     end
 
+    test "is sent to nobody when the run was decided before the job ran", ctx do
+      run = waiting!(ctx)
+      told = length(told(ctx))
+      job = %Oban.Job{args: %{"run_id" => run.id, "org_id" => ctx.org_id, "seq" => run.step_seq}}
+      assert :ok = Samen.Automation.AskWorker.perform(job)
+      assert length(told(ctx)) == 2 * told
+      click(run_page(ctx, :admin, run), "yes")
+      assert :ok = Samen.Automation.AskWorker.perform(job)
+      assert length(told(ctx)) == 2 * told
+    end
+
     test "is linked to the run in the inbox, and carries no title", ctx do
       run = waiting!(ctx)
       inbox = H.open_socket(login(ctx, :admin), Samen.Web.Notifications.InboxLive, "/notifications", ctx.org_id)
