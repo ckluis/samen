@@ -69,7 +69,7 @@ defmodule Samen.Web.FleetPublicStatusTest do
   end
 
   defp limit_to(n) do
-    Application.put_env(:samen_web, RateLimit, limits: %{public_status_ip: {n, 60_000}})
+    Application.put_env(:samen_web, RateLimit, limits: %{public_status_ip: {n, Samen.WebTest.OpenWindow.ms()}})
   end
 
   # ---------------------------------------------------------------------------
