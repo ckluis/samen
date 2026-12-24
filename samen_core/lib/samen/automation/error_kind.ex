@@ -25,7 +25,6 @@ defmodule Samen.Automation.ErrorKind do
   )a
 
   @all @skipped ++ @engine ++ @actions
-  @set MapSet.new(@all)
 
   @doc "Every kind a run stores."
   @spec all() :: [atom()]
@@ -40,7 +39,7 @@ defmodule Samen.Automation.ErrorKind do
 
   def bound(kind) when is_atom(kind) do
     cond do
-      MapSet.member?(@set, kind) -> kind
+      kind in @all -> kind
       Atom.to_string(kind) =~ ~r/\Ahttp_[0-9]{3}\z/ -> :delivery_failed
       true -> :action_failed
     end
