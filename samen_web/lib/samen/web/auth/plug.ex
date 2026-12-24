@@ -28,11 +28,11 @@ defmodule Samen.Web.Auth.Plug do
   @impl true
   def init(opts) do
     namespace = Keyword.fetch!(opts, :namespace)
-    [namespace: namespace]
+    [session_mod: Names.resource(namespace, Session)]
   end
 
   @impl true
-  def call(conn, namespace: namespace) do
+  def call(conn, session_mod: session_mod) do
     conn = fetch_session(conn)
 
     case get_session(conn, Auth.session_token_key()) do
@@ -40,7 +40,7 @@ defmodule Samen.Web.Auth.Plug do
         conn
 
       _ ->
-        resurrect_from_remember_cookie(conn, Names.resource(namespace, Session))
+        resurrect_from_remember_cookie(conn, Names.current(session_mod))
     end
   end
 
