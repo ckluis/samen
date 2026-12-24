@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a rehearsal of the upgrade
+
+- `scripts/upgrade_rehearsal.sh` follows `docs/upgrade/from-v0.1.0.md` on an app that the generator of v0.1.0 makes and on an app of
+  2026-12-23, both with rows in every table: every step that applies, the day of the upgrade, sign-in with a password and an API key of before,
+  reveal, export, erase and the audit chain, the release before on the new database, the way back and forward again, and the managed key
+  store in both directions. It prints how long each phase takes and whether the site was down in it. It runs every night.
+- Step D36 of the guide is new: rehearse on a copy, the lines of the day in their order, which of them need the site down, and the way back.
+- Step B27 is new: an app without sign-in mounts it, and the people it has keep their user, role and history when they get a password.
+- The guide says in more places what an app of before needs: the abbrevs of the operator Identity (B3), the framework's scripts and fonts (B13), the
+  database role in the config of the build (C11), the dry run on a release without Mix (C11), the name of the API keys' index in an
+  app of 2026-11 or later (D34), the order of a restore and the bind (D40), the settings routes (D45), and that overdue work is counted after the
+  migrations (D51).
+
 ### Changed: a new app uses the framework's Identity, Primitives and Approvals
 
 - `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in the config, and one

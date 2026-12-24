@@ -346,6 +346,21 @@ A line that a command prints for the operator is run as printed. The drill fails
 wrapped key: it would then prove nothing. **What it does not prove:** a restore to a point in time, a replica that takes over, and what a
 managed provider lets a role read.
 
+## 5f. The rehearsal of the upgrade
+
+`upgrade_rehearsal_first` and `upgrade_rehearsal_second` (`scripts/upgrade_rehearsal.sh first` and `second`, mode `full`: every night, one
+Actions job each) follow `docs/upgrade/from-v0.1.0.md` on two old apps:
+
+- `first`: an app as the generator of the tag `v0.1.0` makes it, with rows in every table. Every step that applies, the production day, sign-in,
+  an API key, reveal, export, erase and the audit chain, the release before on the migrated database, the way back from the backup and forward
+  again, and the managed key store in both directions.
+- `second`: an app of 2026-12-23 with passwords, sessions and stored workflows. Steps D28 to D70 while a visitor asks a page the whole time, then back and forward.
+
+Each builds its old app from the clone's history, works on copies of the trees with a Postgres of its own (`initdb`, `pg_ctl` and pgvector are
+needed), and prints the time of each phase and whether the site was down in it. A step added to groups A to D of the guide fails
+`samen_core/test/upgrade_rehearsal_test.exs` until `scripts/upgrade_rehearsal/first.py` or `scripts/upgrade_rehearsal/flow.py` does it, or `NOT_HERE` says why it does not apply.
+`SAMEN_REHEARSAL_KEEP=1` keeps the directory of a run.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,
@@ -663,6 +678,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
   | `preflight`, `kms_container_drill` | as named |
+  | `upgrade_rehearsal_first`, `upgrade_rehearsal_second` | one leg of the upgrade rehearsal each (nightly) |
   | `sabotage_changed`, `mutation_changed` | the share of the change that runs before the merge (section 7b); `_01` to `_04` when divided |
 
   **A divided suite.** `scripts/suite_shard.sh --shard i/n` runs every n-th test file of a project under `mix test
