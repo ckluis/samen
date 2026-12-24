@@ -517,7 +517,7 @@ defmodule Samen.Web.Automation.BuilderLive do
                     </span>
                   </td>
                   <td class="wf-conditions-count">{length(wf.conditions || [])}</td>
-                  <td class="wf-actions-count">{length(wf.actions || [])}</td>
+                  <td class="wf-actions-count">{actions_count(wf)}</td>
                   <td :if={@can_admin} class="wf-row-actions">
                     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                       <.button phx-click="edit_workflow" phx-value-id={wf.id} id={"edit-#{wf.id}"}>Edit</.button>
@@ -605,9 +605,13 @@ defmodule Samen.Web.Automation.BuilderLive do
 
               <div class="gtitle" style="margin-top:18px">
                 <h3>Actions</h3>
-                <span class="n">{length(wf_actions(@edit_workflow))}</span>
+                <span class="n">{actions_count(@edit_workflow)}</span>
                 <span class="lane">· ordered · read from the T39/T40 action registry</span>
               </div>
+
+              <p :if={several_steps?(@edit_workflow)} style="margin:6px 0 14px;font-size:12px;color:var(--muted)" id="workflow-steps-note">
+                This workflow has several steps. They run as they are stored; this page changes its trigger and its conditions only.
+              </p>
 
               <table :if={(wf_actions(@edit_workflow)) != []} class="tbl" id="workflow-actions">
                 <thead>
@@ -632,7 +636,7 @@ defmodule Samen.Web.Automation.BuilderLive do
                 {@action_error}
               </div>
 
-              <.simple_form :let={f} for={@action_form} id="action-form" phx-change="change_action" phx-submit="add_action">
+              <.simple_form :let={f} :if={not several_steps?(@edit_workflow)} for={@action_form} id="action-form" phx-change="change_action" phx-submit="add_action">
                 <.form_field field={f[:kind]} label="Action kind" type="select" options={action_kind_options(@action_kinds)} />
                 <%= for setting <- ActionForm.fields(f[:kind].value) do %>
                   <.form_field
@@ -710,6 +714,22 @@ defmodule Samen.Web.Automation.BuilderLive do
   defp wf_conditions(%{conditions: conditions}), do: conditions || []
   defp wf_conditions(_), do: []
 
-  defp wf_actions(%{actions: actions}), do: actions || []
+  defp wf_actions(%{actions: _} = workflow) do
+    case Reads.shown(workflow) do
+      {:actions, actions} -> actions
+      {:steps, _count} -> []
+    end
+  end
+
   defp wf_actions(_), do: []
+
+  defp several_steps?(%{actions: _} = workflow), do: match?({:steps, _count}, Reads.shown(workflow))
+  defp several_steps?(_), do: false
+
+  defp actions_count(workflow) do
+    case Reads.shown(workflow) do
+      {:actions, actions} -> length(actions)
+      {:steps, count} -> "#{count} steps"
+    end
+  end
 end

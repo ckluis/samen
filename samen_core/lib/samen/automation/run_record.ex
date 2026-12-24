@@ -1,7 +1,7 @@
 defmodule Samen.Automation.RunRecord do
   @moduledoc """
   The `Automation.Run` row lifecycle (ADR-039 §8.1/§4.6 tier 2; T42). The ONLY
-  writer of Run rows — called from `Samen.Automation.RunWorker`,
+  writer of Run rows — called from `Samen.Automation.Engine`,
   `Samen.Automation.DispatchWorker` (the no-enqueue skips, §4.7 guards 1-2), and
   `Samen.Automation.Breaker` (the rate-trip skip, §4.7 guard 3). Every write runs
   `authorize?: false` — Run's own policies bypass create/update entirely
@@ -15,7 +15,7 @@ defmodule Samen.Automation.RunRecord do
   or a no-op, reported by name.
 
   The row is also the claim on the work. `claim/1` moves `:queued` to `:running`
-  under a compare-and-set, and `Samen.Automation.RunWorker` runs the actions only
+  under a compare-and-set, and `Samen.Automation.Engine` runs the actions only
   after it answered `{:ok, _}`. A host without a run log has no row to claim and
   keeps Oban's uniqueness alone.
 
@@ -70,7 +70,7 @@ defmodule Samen.Automation.RunRecord do
     key = dispatch_key(to_string(wf.id), args["event_id"])
     # The envelope's own org_id (ADR-039 §4.2, always present) — preferred
     # over `wf.org_id`, which is not guaranteed selected on every caller's
-    # struct (only `RunWorker.load_workflow/2` explicitly ensures it).
+    # struct (only `Engine.load_workflow/3` explicitly ensures it).
     org_id = args["org_id"] || safe_org_id(wf)
 
     run_mod
@@ -143,13 +143,15 @@ defmodule Samen.Automation.RunRecord do
 
   def claim(%{state: state}) when state != :queued, do: {:error, :already_started}
 
-  def claim(run) do
+  def claim(run), do: compare_and_set(run, :start, %{})
+
+  defp compare_and_set(run, action, params) do
     run
-    |> Ash.Changeset.for_update(:start, %{}, authorize?: false)
+    |> Ash.Changeset.for_update(action, params, authorize?: false)
     |> Ash.update(authorize?: false)
     |> case do
-      {:ok, run} ->
-        {:ok, run}
+      {:ok, moved} ->
+        {:ok, %{moved | org_id: run.org_id}}
 
       {:error, reason} ->
         if stale?(reason) do
@@ -164,6 +166,31 @@ defmodule Samen.Automation.RunRecord do
       Samen.Observability.Failure.report_write(:run_record_claim, safe_org_id(run), e)
       {:error, :unavailable}
   end
+
+  @doc "The run a step job names, in its organisation, with what the engine needs of it. `{:ok, nil}` when there is none."
+  @spec fetch(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, :unavailable}
+  def fetch(run_id, org_id) do
+    Automation.run_module()
+    |> filter(id == ^run_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+    # authz-scope: the engine's own read of the run it executes, in the organisation of its job
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, run} ->
+        {:ok, run}
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:run_record_fetch, org_id, reason)
+        {:error, :unavailable}
+    end
+  end
+
+  @doc """
+  Begin the step a run has moved to: give it its lease, only while the stored row is still at this move and nobody has
+  begun it. One caller gets `{:ok, run}` and may run the step's actions; the errors are those of `claim/1`.
+  """
+  @spec begin_step(struct(), DateTime.t()) :: {:ok, struct()} | {:error, :already_started | :unavailable}
+  def begin_step(run, lease_until), do: compare_and_set(run, :begin_step, %{lease_until: lease_until})
 
   # The compare-and-set matched no row: the stored state is no longer the one this copy was read with.
   @doc false
@@ -200,8 +227,12 @@ defmodule Samen.Automation.RunRecord do
   def fail!(nil, _outcomes, _error_kind), do: :ok
 
   def fail!(run, outcomes, error_kind) do
-    finalize(run, :failed, bounded_outcomes(outcomes), error_kind || :action_failed)
+    finalize(run, :failed, done(run.outcome) ++ bounded_outcomes(outcomes), error_kind || :action_failed)
   end
+
+  # What the steps before this one did stays on the run.
+  defp done(outcome) when is_list(outcome), do: outcome
+  defp done(_none), do: []
 
   # A finalize that fails leaves the Run `:running` until `Samen.Automation.RunRecoveryWorker` ends it, so it is reported by
   # NAME, never swallowed: the operation, the run's org and the error/exception module names. Never the reason's value or an
@@ -237,7 +268,7 @@ defmodule Samen.Automation.RunRecord do
   # Outcomes must stay bounded (ids/enums/numbers only, ADR-039 §5.1) — the
   # PERSISTENCE boundary, so this is default-DENY (an explicit key ALLOWLIST),
   # not a blocklist. `Compile.run/2` deliberately does not commit to one error
-  # shape (see RunWorker's failure extraction) — a caller could hand this a
+  # shape (see Engine's failure extraction) — a caller could hand this a
   # list containing a raw Reactor/Exception STRUCT rather than the plain map
   # `ActionStep` normally produces. A struct is technically `is_map?/1` true,
   # so `plain_map?/1` additionally refuses anything carrying `__struct__` —

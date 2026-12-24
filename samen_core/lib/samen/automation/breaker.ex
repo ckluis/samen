@@ -2,7 +2,7 @@ defmodule Samen.Automation.Breaker do
   @moduledoc """
   The E8 rate breaker (ADR-039 §4.7 guard 3; T42) — the third loop/rate
   protection, alongside T39's cycle refusal (`:loop`) and depth cap
-  (`:depth_exceeded`). Called from `Samen.Automation.RunWorker` after a run
+  (`:depth_exceeded`). Called from `Samen.Automation.Engine` after a run
   finalizes: counts this workflow's runs over the trailing window (via the
   Run log itself — `Samen.Automation.Run`, so the breaker adds no second
   counting mechanism) and, past the threshold, auto-trips the OPERATOR

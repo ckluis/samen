@@ -5507,6 +5507,7 @@
             "depth_exceeded",
             "rate_tripped",
             "owner_unavailable",
+            "invalid_definition",
             "action_failed",
             "internal_error",
             "raised",
@@ -6503,7 +6504,7 @@
         },
         {
           "column_name": "dwf_steps",
-          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions.",
+          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form.",
           "label": "Steps",
           "logical_name": "steps",
           "pii": false,
@@ -6511,7 +6512,7 @@
         },
         {
           "column_name": "dwf_steps_from_digest",
-          "description": "The digest of the actions, conditions and resource the steps were converted from.",
+          "description": "The digest of the actions, conditions and resource that stood beside the steps when they were written.",
           "label": "Steps from digest",
           "logical_name": "steps_from_digest",
           "pii": false,

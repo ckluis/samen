@@ -39,7 +39,7 @@ defmodule Samen.Automation.Steps.Validate do
   def validate(changeset, _opts, _context) do
     steps = Ash.Changeset.get_attribute(changeset, :steps)
 
-    if is_nil(steps) or not Ash.Changeset.changing_attribute?(changeset, :steps) do
+    if is_nil(steps) or changeset.context[:automation_steps_of_list] == steps or not judged?(changeset) do
       :ok
     else
       case check(steps, Ash.Changeset.get_attribute(changeset, :resource_key)) do
@@ -48,6 +48,12 @@ defmodule Samen.Automation.Steps.Validate do
       end
     end
   end
+
+  # Steps are judged when they are written, and again when the resource their fields belong to changes. Steps that a save made
+  # from a list of actions are not judged here: `SavedCheck` and `NonPiiPredicates` judged the list, and what was stored
+  # with the workflow before is left alone there.
+  defp judged?(changeset),
+    do: Ash.Changeset.changing_attribute?(changeset, :steps) or Ash.Changeset.changing_attribute?(changeset, :resource_key)
 
   @doc "A problem as a sentence."
   @spec message(problem()) :: String.t()

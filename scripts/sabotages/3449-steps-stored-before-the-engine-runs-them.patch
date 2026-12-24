@@ -1,18 +1,23 @@
-# SABOTAGE: a page or an API stores steps that nothing runs
+# SABOTAGE: a save that gives the steps and the actions of a workflow keeps the one and drops the other without a word
+#
+# Re-targeted. Until the engine ran steps, this patch guarded that no action of the Workflow resource accepts steps ("a page or
+# an API stores steps that nothing runs"). The engine runs them now, and 3490 guards what is left of that concern: a step that
+# nothing runs is refused on a save. This patch guards the rule beside it (ADR-061 section 5): a save gives one form, not both.
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/automation/steps_test.exs
-# MUST_FAIL: no action accepts steps while the engine runs the list of actions
-diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
-index e719ca46..b4e67455 100644
---- a/samen_core/lib/samen/scopes/automation/blueprint.ex
-+++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
-@@ -176,6 +176,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
-               :next_fire_at,
-               :conditions,
-               :actions,
-+              :steps,
-               :owner_id
-             ])
-           end
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: that gives the steps and the actions is refused; either alone is saved
+diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
+index 03696551..c44a7771 100644
+--- a/samen_core/lib/samen/automation/steps/save.ex
++++ b/samen_core/lib/samen/automation/steps/save.ex
+@@ -35,7 +35,7 @@ defmodule Samen.Automation.Steps.Save do
+       not Steps.runnable?(steps) ->
+         Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits cannot be saved: the engine does not run one yet")
+ 
+-      is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->
++      is_nil(steps) ->
+         Ash.Changeset.add_error(changeset, field: :actions, message: "a save gives the steps or the actions, not both")
+ 
+       true ->

@@ -1,0 +1,19 @@
+# SABOTAGE: the release before runs the first step of a workflow and calls it finished
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: the other reads every row this one stores as the same actions, or fails its run
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index a51514aa..b90fe43d 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Automation.Steps do
+     if Enum.sort(Enum.map(outcomes, &{&1["key"], &1["to"]})) == [{"failed", "end_failed"}, {"ok", "end"}], do: actions, else: [@mirror_of_steps]
+   end
+ 
+-  def mirror(_steps), do: [@mirror_of_steps]
++  def mirror(steps), do: get_in(steps, [Access.at(0), "config", "actions"]) || [@mirror_of_steps]
+ 
+   @doc """
+   The steps of a stored workflow as they are now.

@@ -4,11 +4,11 @@
 # APP: samen_core
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a run that cannot be recorded is retried and runs no action
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index eb952131..935c418f 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -120,7 +120,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..968f4dcf 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -145,7 +145,7 @@ defmodule Samen.Automation.Engine do
    #   * `:running` on a first attempt: another job is executing it. On a later attempt this job's own earlier attempt
    #     stopped part way; which actions happened is unknown, so none is repeated and the run ends `:failed`.
    defp start_or_leave(wf, definition, args, nil, _job) do

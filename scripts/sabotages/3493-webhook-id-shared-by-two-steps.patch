@@ -1,0 +1,19 @@
+# SABOTAGE: two steps send a webhook under one delivery id, so a receiver drops the second
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: each step's messages have ids of their own; those of the first step are what they always were
+diff --git a/samen_core/lib/samen/automation/actions/webhook.ex b/samen_core/lib/samen/automation/actions/webhook.ex
+index 7e1d0367..a9f191d8 100644
+--- a/samen_core/lib/samen/automation/actions/webhook.ex
++++ b/samen_core/lib/samen/automation/actions/webhook.ex
+@@ -159,7 +159,7 @@ defmodule Samen.Automation.Actions.Webhook do
+   defp index_suffix(_first_or_unknown), do: ""
+ 
+   # A step the run came to later has ids of its own, and so has the same step on its second visit.
+-  defp visit_suffix(visit) when is_integer(visit) and visit > 1, do: ":step:" <> Integer.to_string(visit)
++  defp visit_suffix(visit) when is_integer(visit) and visit > 1, do: String.slice(Integer.to_string(visit), 0, 0)
+   defp visit_suffix(_first_or_unknown), do: ""
+ 
+   defp webhook_secret(%Context{webhook_secret: secret}) when is_binary(secret) and secret != "",

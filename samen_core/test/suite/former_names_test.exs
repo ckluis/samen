@@ -144,7 +144,7 @@ defmodule Samen.Suite.FormerNamesTest do
       |> Ash.create!(authorize?: false)
     end
 
-    defp drain, do: Oban.drain_queue(queue: :automation, with_recursion: true)
+    defp drain, do: SamenCore.Support.AutomationDrain.all()
     defp fired(%{org: org}), do: Notification |> filter(org_id == ^org) |> Ash.read!(authorize?: false) |> length()
 
     test "a workflow saved under the former module fires for the suite's resource, and its condition reads the record", ctx do

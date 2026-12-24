@@ -4,11 +4,11 @@
 # APP: samen_core
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a job that names a workflow of another organisation does nothing
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index eb952131..43f37711 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -184,7 +184,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..b5890d05 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -244,7 +244,7 @@ defmodule Samen.Automation.Engine do
  
    defp load_workflow(mod, wid, org_id) do
      mod

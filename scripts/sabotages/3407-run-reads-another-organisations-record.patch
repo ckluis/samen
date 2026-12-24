@@ -4,11 +4,11 @@
 # APP: samen_core
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a run on a record of another organisation is skipped as having no record
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index eb952131..fb9beb1d 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -291,7 +291,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..779bbe47 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -351,7 +351,7 @@ defmodule Samen.Automation.Engine do
        |> Enum.reject(&is_nil/1)
  
      resource

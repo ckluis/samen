@@ -299,7 +299,7 @@ defmodule Samen.Automation.ActionsTest do
     # The positive control: the first action keeps the id a single-webhook workflow always had, `sha256(workflow_id <>
     # ":" <> event_id)`, computed here independently from the event id the run's own job carries.
     import Ecto.Query, only: [from: 2]
-    [run_job] = SamenCore.TestRepo.all(from(j in Oban.Job, where: j.worker == "Samen.Automation.RunWorker"))
+    [run_job] = SamenCore.TestRepo.all(from(j in Oban.Job, where: j.worker == "Samen.Automation.StepWorker"))
     legacy = :crypto.hash(:sha256, to_string(wf.id) <> ":" <> run_job.args["event_id"]) |> Base.encode16(case: :lower)
     assert first == legacy
 
@@ -615,7 +615,7 @@ defmodule Samen.Automation.ActionsTest do
 
   defp reload_target!(id), do: Ash.get!(Target, id, authorize?: false)
 
-  defp drain, do: Oban.drain_queue(queue: :automation, with_recursion: true)
+  defp drain, do: SamenCore.Support.AutomationDrain.all()
 
   defp notification_count(org, recipient) do
     Notification

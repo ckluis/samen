@@ -1,0 +1,22 @@
+# SABOTAGE: the action that was done first is undone first
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: a failed step undoes its finished actions, the last one first, and no action of an earlier step
+diff --git a/samen_core/lib/samen/automation/compile.ex b/samen_core/lib/samen/automation/compile.ex
+index ae2b62e6..e38c9b6d 100644
+--- a/samen_core/lib/samen/automation/compile.ex
++++ b/samen_core/lib/samen/automation/compile.ex
+@@ -70,9 +70,9 @@ defmodule Samen.Automation.ActionStep do
+   @impl true
+   def undo(value, arguments, _context, _options) do
+     case Process.get(@finished, []) do
+-      [{last_value, last_arguments} | earlier] ->
++      [_ | earlier] ->
+         Process.put(@finished, earlier)
+-        undo_action(last_value, last_arguments)
++        undo_action(value, arguments)
+ 
+       [] ->
+         undo_action(value, arguments)

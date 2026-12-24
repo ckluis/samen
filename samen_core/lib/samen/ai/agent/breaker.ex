@@ -11,7 +11,7 @@ defmodule Samen.AI.Agent.Breaker do
   on ⇒ `Samen.AI.Agent.run/4` / `start/4` refuse honestly (`{:error, :killed}`,
   nothing persisted) AND every in-flight run stops at its NEXT turn boundary — the
   loop re-checks `killed?/0` at every boundary, never only at run start (the
-  `Automation.RunWorker` "already-queued half" lesson; sabotage 244's target).
+  `Automation.Engine` "already-queued half" lesson; sabotage 244's target).
   `rearm/1` is the ONLY thing that clears the runtime switch — trips never self-heal
   (§6: "re-arming is explicit-operator-only"); the config half clears only by config.
 

@@ -10,9 +10,9 @@ defmodule Samen.AI.Agent.Context do
       T40-style optional field on `%Context{}`);
     * `:workflow_id` is `nil` — nil-able ONLY on this path, and THIS function is
       the only site that constructs an agent-origin context (workflow contexts are
-      built by `Samen.Automation.RunWorker`, which always has a real workflow id);
+      built by `Samen.Automation.Engine`, which always has a real workflow id);
     * `:actor` is the run's OWNER scope, re-resolved from the durable row at turn
-      time (`Samen.AI.Agent`'s `owner_scope/1` — the `Automation.RunWorker`
+      time (`Samen.AI.Agent`'s `owner_scope/1` — the `Automation.Engine`
       owner-resolution rule; INV-2: never a synthesized or elevated actor);
     * `:depth` / `:chain` reuse the shipped loop-provenance fields (the §5.1
       recursion guard's substrate — an agent tool may not start another agent run

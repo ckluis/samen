@@ -19,7 +19,7 @@ defmodule Samen.Automation.EngineGuardsTest do
   alias SamenCore.TestRepo
   alias SamenCore.Support.AgentMembershipFixture
   alias Samen.Automation.Escalate
-  alias SamenCore.Support.AutomationFixture.{Escalation, Run, Target, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Escalation, Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
 
   @target_key "SamenCore.Support.AutomationFixture.Target"
@@ -28,7 +28,7 @@ defmodule Samen.Automation.EngineGuardsTest do
     Samen.TestSandbox.shared!(TestRepo)
 
     prev_auto = Application.get_env(:samen_core, Samen.Automation)
-    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, repo: TestRepo)
+    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: TestRepo)
 
     prev_engine = Application.get_env(:samen_core, Samen.Notifications.Engine)
 
@@ -517,5 +517,5 @@ defmodule Samen.Automation.EngineGuardsTest do
   end
 
   # A bounded drain: a cascade that the guards fail to stop must end the test, not hang it.
-  defp drain_rounds(n), do: Enum.each(1..n, fn _ -> Oban.drain_queue(queue: :automation) end)
+  defp drain_rounds(n), do: Enum.each(1..n, fn _ -> SamenCore.Support.AutomationDrain.once() end)
 end
