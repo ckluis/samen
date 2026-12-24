@@ -16,7 +16,7 @@ defmodule Samen.Web.AutomationRunsTest do
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
-  import Samen.WebTest.AutomationRuns, only: [ask: 2, ask: 3, now: 1, out: 2, out: 3, start!: 1, start!: 2, workflow!: 3, workflow!: 4]
+  import Samen.WebTest.AutomationRuns, only: [ask: 2, now: 1, out: 2, out: 3, start!: 1, workflow!: 3, workflow!: 4]
 
   setup do
     R.wire!()
