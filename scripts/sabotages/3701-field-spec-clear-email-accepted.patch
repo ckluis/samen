@@ -1,0 +1,19 @@
+# SABOTAGE: An e-mail address may be stated without the vault.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_spec_test.exs
+# MUST_FAIL: personal data by type needs the vault
+diff --git a/samen_core/lib/samen/gen/field_spec.ex b/samen_core/lib/samen/gen/field_spec.ex
+index 34aeb16a..0de1e577 100644
+--- a/samen_core/lib/samen/gen/field_spec.ex
++++ b/samen_core/lib/samen/gen/field_spec.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Gen.FieldSpec do
+   }
+   @order ~w(string text url email phone integer decimal percent score duration money boolean enum priority date datetime ref)
+   @vaultable ~w(string text url email phone date integer)
+-  @always_personal ~w(email phone)
++  @always_personal ~w(phone)
+   @judged_by_name ~w(string text date)
+   @defaultable ~w(string integer decimal boolean enum priority)
+ 

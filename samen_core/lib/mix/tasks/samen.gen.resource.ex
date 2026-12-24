@@ -23,6 +23,29 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
   Correct-by-construction: after `mix ecto.migrate`, the four emitted tests pass and the
   verifier gate stays green — no hand-edit.
 
+  ## Fields
+
+      mix samen.gen.resource Invoice number:string:required amount:money due_on:date \\
+        status:enum:draft,sent,paid:default=draft client:ref:Client contact_email:email:vault \\
+        --scope Crm --abbrev inv --description "A bill sent to a client." --live
+
+  Arguments after the options' own values are fields, `name:type[:values|:Target][:required][:vault][:clear][:default=X]`,
+  and the first may be the resource's name instead of `--resource`. The resource then has exactly these fields, in the
+  module, the migration, the catalog, the tests and, with `--live`, the list, the page and the form. Without fields it is
+  the scaffold described below.
+
+    * Types: `string`, `text`, `url`, `email`, `phone`, `integer`, `decimal`, `percent`, `score`, `duration`, `money`,
+      `boolean`, `enum`, `priority`, `date`, `datetime`, `ref`. A `ref` points at a resource that is already in the app.
+    * `:vault` keeps a value in the vault. An `email` or a `phone` must have it, and so must a `string`, `text` or `date`
+      whose name looks like personal data to `mix samen.verify.pii_classify`. A field of another type with such a name is
+      refused until it says `:vault` or `:clear`.
+    * `:required` refuses an entry without the field; `:default=X` works for `string`, `integer`, `decimal`, `boolean`,
+      `enum` and `priority`.
+    * Each field gets a catalog description from its type and rules. `--describe "due_on=Day the client must have paid"`
+      (repeatable) replaces it.
+
+  `mix samen.gen.field` adds a field later.
+
   ## Usage
 
       mix samen.gen.resource --scope Crm --resource Widget --abbrev wdg \\
@@ -40,10 +63,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
       rules of `mix samen.verify.catalog_meaning` (at least 3 words, at most 300 characters, no
       TODO/TBD/FIXME, no `vt_`, not a restatement of the resource name); a description that would fail
       them is refused at generation time, naming the rule. Write only what the generated code makes
-      true. The generator describes the fixed scaffold fields itself (`name`, `label`, `status`, the
-      vault field) and accepts NO other field specs: it never invents meaning for a field it cannot
-      describe — add a field by hand and describe it with `description:` in the same edit (the verifier
-      refuses it undescribed). A description that starts with `-` must be passed as
+      true. A description that starts with `-` must be passed as
       `--description="-…"` (with the `=`); written as a separate argument, the option parser reads it as a flag.
     * `--app-dir`  (optional) — the existing app root. Defaults to the current directory.
     * `--no-reserve-abbrevs` — do NOT append the abbrev to the registry (used by the
@@ -73,7 +93,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
 
   use Mix.Task
 
-  alias Samen.Gen.Post
+  alias Samen.Gen.{FieldSpec, Post}
 
   @switches [
     scope: :string,
@@ -84,12 +104,15 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
     live: :boolean,
     field_type: :string,
     archivable: :boolean,
-    description: :string
+    description: :string,
+    describe: :keep
   ]
 
   @impl Mix.Task
   def run(argv) do
-    opts = Samen.Gen.Args.parse!("samen.gen.resource", argv, @switches)
+    {opts, args} = Samen.Gen.Args.parse!("samen.gen.resource", argv, @switches, &argument?/1)
+    {opts, specs} = resource_and_specs!(opts, args)
+    fields = specs |> FieldSpec.parse_all!() |> FieldSpec.describe!(Keyword.get_values(opts, :describe))
 
     scope = require_opt!(opts, :scope)
     resource = require_opt!(opts, :resource)
@@ -110,7 +133,8 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
         live: live?,
         field_type: field_type,
         archivable: archivable?,
-        description: description
+        description: description,
+        fields: fields
       )
 
     Post.validate_resource!(spec)
@@ -118,6 +142,8 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
     if reserve?, do: Post.reserve_abbrevs!(spec)
 
     Post.write_resource!(spec)
+
+    if note = FieldSpec.clear_text_note(fields), do: Mix.shell().info("samen.gen.resource: " <> note)
 
     live_note =
       if live? do
@@ -128,10 +154,27 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
 
     Mix.shell().info(
       "samen.gen.resource: wrote #{spec.resource_module} (table #{spec.table}), its migration, " <>
-        "and the four G26 test files#{live_note}. Run `mix ecto.migrate && mix test` to gate it green."
+        "and #{if fields == [], do: "the four G26 test files", else: "its test files"}#{live_note}. Run `mix ecto.migrate && mix test` to gate it green."
     )
 
     :ok
+  end
+
+  # A field (`due_on:date`), or the resource's name.
+  defp argument?(argument), do: argument =~ ":" or argument =~ ~r/\A[A-Z]\w*\z/
+
+  defp resource_and_specs!(opts, args) do
+    case Enum.split_with(args, &(&1 =~ ":")) do
+      {specs, []} ->
+        {opts, specs}
+
+      {specs, [name]} ->
+        if Keyword.has_key?(opts, :resource), do: Mix.raise("mix samen.gen.resource: the resource is named twice, as #{name} and with --resource")
+        {Keyword.put(opts, :resource, name), specs}
+
+      {_specs, names} ->
+        Mix.raise("mix samen.gen.resource: one resource at a time, not #{Enum.join(names, ", ")}")
+    end
   end
 
   # ADR-043 §8a (A3): the resource's catalog description is REQUIRED — a placeholder would fail the verifier the

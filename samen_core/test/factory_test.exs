@@ -231,4 +231,46 @@ defmodule Samen.FactoryTest do
     # RP-L1: the DB is unchanged — no domain row, no vault ciphertext orphans.
     assert patient_count(org_id) == 0
   end
+
+  # ---------------------------------------------------------------------------
+  # attrs/3 — the start of every generated test
+  # ---------------------------------------------------------------------------
+
+  defmodule Bill do
+    @moduledoc false
+    use Ash.Resource, domain: nil, validate_domain_inclusion?: false
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:org_id, :uuid, public?: true, allow_nil?: false)
+      attribute(:number, :string, public?: true, allow_nil?: false)
+      attribute(:amount, Samen.Type.Money, public?: true, allow_nil?: false)
+      attribute(:due_on, :date, public?: true, allow_nil?: false)
+      attribute(:state, :atom, public?: true, allow_nil?: false, constraints: [one_of: [:draft, :paid]])
+      attribute(:kind, :string, public?: true, allow_nil?: false, default: "plain")
+      attribute(:note, :string, public?: true)
+    end
+
+    actions do
+      defaults([:read, create: :*])
+    end
+  end
+
+  test "attrs/3 gives every required field without a default a value the create action takes, and overrides win" do
+    org_id = Ash.UUID.generate()
+    attrs = Factory.attrs(Bill, org_id, %{number: "B-1"})
+    assert %{org_id: ^org_id, number: "B-1", state: "draft"} = attrs
+    refute Map.has_key?(attrs, :kind) or Map.has_key?(attrs, :note)
+
+    assert Ash.Changeset.for_create(Bill, :create, attrs, domain: SamenCore.Support.Clinical).valid?
+    # The control: without the sample of one field the same action refuses.
+    refute Ash.Changeset.for_create(Bill, :create, Map.delete(attrs, :due_on), domain: SamenCore.Support.Clinical).valid?
+  end
+
+  test "attrs/3 fills the vault fields, and names a field it has no sample for" do
+    assert_raise ArgumentError, ~r/no sample for :\w+ \(Samen\.Type\.\w+\) of SamenCore\.Support\.Clinical\.Patient/, fn -> Factory.attrs(Patient, Ash.UUID.generate()) end
+
+    composite = %{full_name: %Samen.Type.FullName{first: "Ada", last: "Byron"}, emails: [], phones: []}
+    assert %{mrn: "sample", dob: "2030-01-15"} = Factory.attrs(Patient, Ash.UUID.generate(), composite)
+  end
 end

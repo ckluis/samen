@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: state the fields of a resource on the command line, and add one later
+
+- `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client contact_email:email:vault …` writes a
+  resource with exactly these fields: module, migration, catalog, tests and, with `--live`, list, page and form. There are seventeen
+  types. Without fields the command writes what it wrote before.
+- `mix samen.gen.field Invoice paid_on:date` adds a field to a generated resource and its screens, with a migration that only adds and a
+  test. It changes nothing when a file no longer has the generated shape, and names the line it looked for.
+- Personal data is stated, not guessed: an e-mail address, a telephone number, or a field whose name `mix samen.verify.pii_classify`
+  knows is refused until it says `:vault`.
+- New in the libraries: `Samen.UI.Value` (how a value reads on a screen), `Samen.Web.References` (choices and titles of a reference),
+  `Samen.Factory.attrs/3` (attrs of a valid record), `Samen.RedPath.field_round_trip/1` and `Samen.Web.GeneratedScreens` (the proofs in
+  the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
+- An existing app has nothing to do.
+
 ### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
 
 - The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
