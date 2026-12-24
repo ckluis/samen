@@ -12,7 +12,7 @@ defmodule Samen.Web.AutomationRunsTest do
   alias Samen.Web.{ListState, TenantActor}
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.WebTest.Automation.{Run, Transition, Workflow}
-  alias Samen.WebTest.Primitives.Notification
+  alias Samen.Scopes.Primitives.Notification
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
