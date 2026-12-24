@@ -138,6 +138,27 @@ begun is `skipped / :killed`, as before (ADR-039 §8.4).
 cancel and a timer one wins. A step that is running finishes its actions, and nothing after it starts; the outcomes of that step are not
 added to the cancelled run. A workflow with open runs is not deleted.
 
+**D23. A wait for an event is for the run's own record.** The step names `updated` or `destroyed` and always has a time limit. The run stores
+the resource, the record and the event, and a write of that record looks for the runs that wait for it, in the same organisation, with one
+indexed lookup in the write's transaction. It leaves one job for each, and the job moves the run (cause `event`). Nothing waits for `created`:
+the record is there when the run is. A run without a record ends, `:no_subject_record`. After a deletion that was waited for, the run goes on
+without the record.
+
+**D24. Which resources send events is the app's choice, at compile time** (`event_resources`, `Samen.Automation.EventSources`). A resource that is
+not listed gets no change, so its writes cost nothing. A save refuses a wait for an event the resource does not send. For a listed resource a
+creation costs one query, and a change or a deletion two: is there a workflow to start, and is there a run to wake. The rows of the workflows,
+runs and moves themselves send no events.
+
+**D25. No event is lost between two steps.** An event counts from the moment the step directly before the wait begins: that step's move already
+notes the record, and the move to a waiting step locks the record, so a write comes before the move or finds the run waiting. Where the wait is
+the first step, a change of the record after the event that started the run counts, to the second; one in the same second may be missed, and the
+time limit remains. An event that arrives while the workflow is stopped is kept on the run and counts when the workflow is started again,
+also when the time limit has passed by then.
+
+**D26. An event a run caused does not wake it.** The event carries the chain and the depth of the writes that led to it (ADR-039 §4.7). A run is not
+woken when its workflow is in the chain, or past the depth limit. A run that is woken goes on with the event's chain and the greater depth, so
+two workflows that wake each other end.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 
