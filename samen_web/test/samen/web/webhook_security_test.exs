@@ -99,8 +99,8 @@ defmodule Samen.Web.WebhookSecurityTest do
              event_id: id,
              kind: Map.get(@kinds, type, :unhandled),
              occurred_at: DateTime.utc_now(),
-             provider_refs: %{},
-             payload: redact_payload(object)
+             provider_refs: for({k, v} <- object["metadata"] || %{}, k in ["org_id", "plan_id"], into: %{}, do: {String.to_existing_atom(k), v}),
+             payload: object |> redact_payload() |> Map.delete("metadata")
            }}
 
         _ ->
@@ -233,6 +233,41 @@ defmodule Samen.Web.WebhookSecurityTest do
 
       assert conn.status == 400
       assert count() == 0
+    end
+  end
+
+  # ===========================================================================
+  # The ids a checkout carries survive the redaction of the payload
+  # ===========================================================================
+
+  describe "the organisation and plan ids of a billing event" do
+    defp body_with(metadata), do: event_body(%{"data" => %{"object" => %{"id" => "cs_abc", "metadata" => metadata}}})
+
+    test "GREEN: the two ids are stored with the redacted payload, and nothing else of the metadata" do
+      {org, plan} = {Ecto.UUID.generate(), Ecto.UUID.generate()}
+      body = body_with(%{"org_id" => org, "plan_id" => plan, "support_contact" => @pii_email})
+
+      assert post_webhook("test", body, signed(body)).status == 200
+      assert [%{payload: payload}] = Repo.all(Event)
+      assert payload["metadata"] == %{"org_id" => org, "plan_id" => plan}
+      refute inspect(payload) =~ @pii_email
+    end
+
+    test "RED: a value that is not an id is not stored under either name; CONTROL: the id beside it is" do
+      plan = Ecto.UUID.generate()
+      body = body_with(%{"org_id" => @pii_email, "plan_id" => plan})
+
+      assert post_webhook("test", body, signed(body)).status == 200
+      assert [%{payload: payload}] = Repo.all(Event)
+      assert payload["metadata"] == %{"plan_id" => plan}
+      refute inspect(payload) =~ @pii_email
+    end
+
+    test "an event without them is stored as the adapter redacted it" do
+      body = event_body()
+      assert post_webhook("test", body, signed(body)).status == 200
+      assert [%{payload: payload}] = Repo.all(Event)
+      assert payload == %{"id" => "cs_abc", "amount_total" => 4900}
     end
   end
 
