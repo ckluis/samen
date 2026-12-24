@@ -72,6 +72,12 @@ defmodule Samen.Automation.StepsTest do
       for to <- ["end", "end_failed"], do: assert(judge([actions("a", to)]) == :ok)
     end
 
+    test "two outcomes of a step may lead to the same step" do
+      both = person("p", %{"role" => "admin"}, yes: "b", no: "b")
+      assert judge([both, actions("b", "end")]) == :ok
+      assert reasons(judge([person("p", %{"role" => "admin"}, yes: "b", no: "nowhere"), actions("b", "end")])) == [{1, :unknown_target}]
+    end
+
     test "every step has a key of its own and a known kind" do
       assert reasons(judge([actions("a", "a"), actions("a", "end")])) == [{1, :duplicate_key}, {2, :duplicate_key}]
       for key <- ["end", "end_failed", "A", "1a", "", "a b", nil, "a\n"], do: assert(reasons(judge([actions(key, "end")])) == [{1, :invalid_key}])

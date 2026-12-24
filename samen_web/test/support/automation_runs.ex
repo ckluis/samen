@@ -51,6 +51,29 @@ defmodule Samen.WebTest.AutomationRuns do
   @doc "One outcome of a step."
   def out(key, to, more \\ %{}), do: Map.merge(%{"key" => key, "label" => nil, "to" => to}, more)
 
+  @doc "What a browser posts for the form of `page`: every named field with the value it shows, as the server decodes it."
+  def form(page) do
+    ~r{<input([^>]*)>|<select([^>]*)>(.*?)</select>|<textarea([^>]*)>(.*?)</textarea>}s
+    |> Regex.scan(page)
+    |> Enum.flat_map(fn
+      [_, input] -> if attribute(input, "type") == "checkbox" and not (input =~ ~r/ checked/), do: [], else: [{attribute(input, "name"), attribute(input, "value") || ""}]
+      [_, "", select, options] -> [{attribute(select, "name"), chosen(options)}]
+      [_, "", "", "", area, text] -> [{attribute(area, "name"), text |> String.replace_prefix("\n", "") |> plain()}]
+    end)
+    |> Enum.reject(fn {name, _value} -> name == nil end)
+    |> URI.encode_query()
+    |> Plug.Conn.Query.decode()
+    |> Map.take(["w"])
+  end
+
+  defp attribute(tag, name), do: with([_, value] <- Regex.run(~r/ #{name}="([^"]*)"/, tag), do: plain(value))
+  defp plain(text), do: Enum.reduce([{"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}, {"&amp;", "&"}], text, fn {from, to}, text -> String.replace(text, from, to) end)
+
+  defp chosen(options) do
+    tags = for [tag] <- Regex.scan(~r/<option[^>]*>/, options), do: tag
+    attribute(Enum.find(tags, hd(tags), &(&1 =~ ~r/ selected/)), "value") || ""
+  end
+
   @doc "A person record of the organisation, with a protected name."
   def person!(org_id) do
     Person

@@ -1,0 +1,19 @@
+# SABOTAGE: the steps of a workflow that acts for an owner are changed with fewer rights
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/edit_test.exs
+# MUST_FAIL: are not changed by an admin, who holds fewer rights; the owner changes them, and an admin those of an admin
+diff --git a/samen_core/lib/samen/automation/owner_rule.ex b/samen_core/lib/samen/automation/owner_rule.ex
+index 0be06c8d..9da413e2 100644
+--- a/samen_core/lib/samen/automation/owner_rule.ex
++++ b/samen_core/lib/samen/automation/owner_rule.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Automation.OwnerRule do
+   alias Samen.Identity.ActiveMember
+   alias Samen.Scope.Role
+ 
+-  @what_it_does [:actions, :steps, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
++  @what_it_does [:actions, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
+ 
+   @impl true
+   def validate(changeset, _opts, %{actor: %{} = actor}) do

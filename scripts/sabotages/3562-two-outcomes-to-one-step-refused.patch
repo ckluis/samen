@@ -1,0 +1,19 @@
+# SABOTAGE: a step of which two outcomes lead to the same step is refused
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: two outcomes of a step may lead to the same step
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index a7c3e1fc..d7dea9ab 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -218,7 +218,7 @@ defmodule Samen.Automation.Steps.Validate do
+ 
+   defp paths(steps) do
+     keys = Enum.map(steps, & &1["key"])
+-    leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), uniq: true, do: outcome["to"])})
++    leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), do: outcome["to"])})
+ 
+     cond do
+       Enum.uniq(keys) != keys ->

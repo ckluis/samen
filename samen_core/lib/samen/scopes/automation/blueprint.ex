@@ -215,6 +215,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :owner_id
             ])
 
+            # The version an editor started from; a save on another one is refused (ADR-061 §6).
+            argument(:based_on, :string)
+            change(Samen.Automation.UnchangedSince)
             require_atomic?(false)
           end
 

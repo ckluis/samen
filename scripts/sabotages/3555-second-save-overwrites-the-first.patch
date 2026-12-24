@@ -1,0 +1,19 @@
+# SABOTAGE: of two people who edit a workflow the second overwrites the first without being told
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/edit_test.exs
+# MUST_FAIL: is stored while that is the version, and refused once somebody else saved; the first save stays
+diff --git a/samen_core/lib/samen/automation/unchanged_since.ex b/samen_core/lib/samen/automation/unchanged_since.ex
+index 59ccb4a3..76392860 100644
+--- a/samen_core/lib/samen/automation/unchanged_since.ex
++++ b/samen_core/lib/samen/automation/unchanged_since.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Automation.UnchangedSince do
+     # authz-scope: the one row the save is about, which its author was found to write
+     case changeset.resource |> Ash.Query.filter(id == ^changeset.data.id) |> Ash.Query.lock(:for_update) |> Ash.read_one(authorize?: false) do
+       {:ok, %{} = stored} ->
+-        if Definition.version(stored) == version, do: changeset, else: refuse(changeset, "this workflow was changed by somebody else in the meantime")
++        if Definition.version(stored) != nil and version != nil, do: changeset, else: refuse(changeset, "this workflow was changed by somebody else in the meantime")
+ 
+       {:ok, nil} ->
+         refuse(changeset, "this workflow is not there any more")

@@ -11,6 +11,31 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+
+
+### Added: a page to edit a workflow, step by step
+
+- `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.
+- Nothing is stored before "Save". What a save is refused for stands at the step it belongs to, for all steps at once. A new workflow is stored as a draft, and an admin activates it in the list.
+- When somebody else saved in the meantime, the page says what they changed, keeps what was typed, and offers to load the stored version or to save over it. Runs under way finish as the workflow was when they began; the page says how many there are.
+- Two outcomes of a step may lead to the same step.
+- The editor needs an admin, works with the keyboard alone, and moves the focus to the answer of each click. An existing app has nothing to change: the pages come with the route macro.
+
+### Added: a save of a workflow says which version it started from
+
+- The `:update` of a workflow takes the argument `based_on`, a digest of the fields an editor shows (`Samen.Automation.Definition.version/1`, ADR-061 §6). When somebody else saved the workflow in the meantime, the save is refused with an error on `:based_on` and writes nothing. A save without the argument works as before.
+- A change of the steps is judged against the rights of the workflow's owner, like a change of its actions, its conditions or its trigger.
+- `Samen.Web.Automation.Draft` and `Samen.Web.Automation.Problems` are the model of the workflow editor: they change only what somebody changed, never send the address of a webhook to the page again, and word each refusal at its step.
+
+### Added: the pages of workflow runs, and "My decisions"
+
+- `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- "My decisions" lists the runs that wait for a decision the person can take. The page of the run has the form: a note, and a button for each choice. A page that is out of date changes nothing and says who decided.
+- The people who can decide get an in-app notification of the type `workflow_decision`. It holds no title and nothing of the record; the inbox links it to the run.
+- An admin cancels a run or all open runs of a workflow, and lets held runs go on. On the page of a company, a contact or a record they start a workflow on that record.
+- The operator plane sees notes, names and records masked, and has no buttons.
+- `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
+
 ### Changed: a new app uses the framework's Identity, Primitives and Approvals
 
 - `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in the config, and one
@@ -79,15 +104,6 @@ All notable changes to Samen are recorded here. The format follows
 
 Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
 
-### Added: the pages of workflow runs, and "My decisions"
-
-- `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.
-- "My decisions" lists the runs that wait for a decision the person can take. The page of the run has the form: a note, and a button for each choice. A page that is out of date changes nothing and says who decided.
-- The people who can decide get an in-app notification of the type `workflow_decision`. It holds no title and nothing of the record; the inbox links it to the run.
-- An admin cancels a run or all open runs of a workflow, and lets held runs go on. On the page of a company, a contact or a record they start a workflow on that record.
-- The operator plane sees notes, names and records masked, and has no buttons.
-- `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
-
 ### Added: a person decides in a workflow
 
 - A `person` step asks an active member of the organisation, named by role or by id, and each of its choices leads to a step (ADR-061 §6). `Samen.Automation.Decide.decide/5` takes the decision. The person's membership and role are looked up when they decide, and what follows runs as the workflow's owner. The operator plane decides nothing. The page to decide on and the editor for steps are not there yet.
@@ -143,6 +159,8 @@ Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
   `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
   `api: true`.
 - An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
+
 
 ### Changed: workflows run as steps, on one engine and in one stored form
 
