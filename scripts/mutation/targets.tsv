@@ -114,6 +114,10 @@ samen_core/lib/samen/kms/binding.ex	samen_core	test/kms_binding_test.exs
 samen_web/lib/samen/web/records.ex	samen_web	test/samen/web/records_surface_test.exs
 samen_web/lib/samen/web/settings/reveal_decision.ex	samen_web	test/samen/web/reveal_decision_test.exs
 samen_core/lib/samen/suite/names.ex	samen_core	test/suite/names_test.exs test/suite/recorded_names_test.exs test/suite/former_names_test.exs
-samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs
-samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs
-samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs
+samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
+samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
+samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
+samen_core/lib/samen/transformers/operator_fields_rules.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/writers_test.exs
+samen_core/lib/samen/policy/operator_field_refused.ex	samen_core	test/operator_fields/writers_test.exs
+samen_core/lib/samen/operator_fields/required.ex	samen_core	test/operator_fields/writers_test.exs
+samen_web/lib/samen/web/operator_fields.ex	samen_web	test/samen/web/operator_fields_component_test.exs test/samen/web/operator_fields_company_test.exs
