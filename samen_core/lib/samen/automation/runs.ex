@@ -153,12 +153,25 @@ defmodule Samen.Automation.Runs do
     end
   end
 
+  @doc false
   # Read as the person: a row of another organisation is not there.
-  defp find(nil, _id, _scope), do: {:error, :not_configured}
+  @spec find(module() | nil, term(), term()) :: {:ok, struct()} | {:error, refusal()}
+  def find(nil, _id, _scope), do: {:error, :not_configured}
+  def find(resource, id, scope), do: resource |> Ash.Query.new() |> row(id, scope: scope)
 
-  defp find(resource, id, scope) do
+  @doc false
+  # The run of an approval, in the organisation of the approval.
+  @spec find_own(term(), term()) :: {:ok, struct()} | {:error, refusal()}
+  def find_own(id, org_id) do
+    case Automation.run_module() do
+      nil -> {:error, :not_configured}
+      run_module -> run_module |> Ash.Query.filter(org_id == ^org_id) |> row(id, authorize?: false)
+    end
+  end
+
+  defp row(query, id, opts) do
     with {:ok, id} <- Ecto.UUID.cast(id),
-         {:ok, %{} = row} <- resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one(scope: scope) do
+         {:ok, %{} = row} <- query |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one(opts) do
       {:ok, row}
     else
       {:error, reason} when not is_struct(reason, Ash.Error.Forbidden) ->

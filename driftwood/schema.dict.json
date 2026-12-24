@@ -5578,6 +5578,7 @@
             "unauthorized",
             "unavailable",
             "unknown_resource",
+            "webhook_address_gone",
             "write_failed"
           ],
           "column_name": "dru_error_kind",
@@ -6252,6 +6253,14 @@
           "logical_name": "updated_at",
           "pii": false,
           "type": "UtcDatetime"
+        },
+        {
+          "column_name": "pii_dtr_note",
+          "description": null,
+          "label": "Note",
+          "logical_name": "note",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
         }
       ],
       "label": "Transition",

@@ -379,7 +379,7 @@ defmodule Samen.Automation.Engine do
 
     with {:ok, key} <- one_of_its_record(definition, wf, args),
          {:ok, waits} <- waits(run_row, Advance.start(), definition, args) do
-      waits = if waits[:wake_at], do: waits, else: Map.put(waits, :lease_until, lease())
+      waits = if match?({:ok, {:waiting, _key}}, Advance.target(run_row, Advance.start())), do: waits, else: Map.put(waits, :lease_until, lease())
       run_row |> advance(Advance.start(), :engine, [next_job: fn _ -> nil end, waits: waits, open_key: key], args) |> entered(run_row)
     else
       {:refused, reason} -> {:skip, reason}
@@ -427,13 +427,46 @@ defmodule Samen.Automation.Engine do
          do: {:ok, %{current_step: key, step_seq: seq + 1}}
   end
 
-  # A step that waits for a person has nobody to end it yet, and a run without a row cannot wait at all.
+  # A run without a row cannot wait at all.
   defp followable(definition, run_row) do
     steps = definition["steps"]
     if Steps.runnable?(steps) and (run_row != nil or not Steps.can_wait?(steps)), do: :ok, else: {:skip, :invalid_definition}
   end
 
   defp step(definition, key), do: Enum.find(definition["steps"] || [], &(&1["key"] == key))
+
+  @doc "Whether a waiting run may go on now: its workflow is neither paused nor stopped."
+  @spec may_go_on(struct()) :: :ok | {:error, :held | :unavailable}
+  def may_go_on(run_row) do
+    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf) do
+      :ok
+    else
+      {:skip, _stopped_or_gone} ->
+        {:error, :held}
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:automation_decide_workflow, run_row.org_id, reason)
+        {:error, :unavailable}
+    end
+  end
+
+  @doc """
+  The move a person's choice is. Who may choose is judged before (`Samen.Automation.Decide`); `opts` are `:actor_id` and `:note`. A
+  choice that leads to a step the run cannot wait at is taken and recorded, and the run fails with the reason.
+  """
+  @spec click(struct(), String.t(), keyword()) :: {:ok, struct()} | {:error, Advance.reason()}
+  def click(run_row, choice, opts) do
+    args = Envelope.of_run(run_row)
+    definition = Definition.with_steps(run_row.definition || %{})
+
+    more =
+      case waits(run_row, choice, definition, args) do
+        {:ok, waits} -> [waits: waits]
+        {:refused, reason} -> [refused: reason]
+      end
+
+    advance(run_row, choice, :click, [next_job: &next_job(&1, args)] ++ more ++ opts, args)
+  end
 
   # What the step that `outcome` leads to waits for. A step that runs waits for nothing, but when an event may end the step
   # after it, the run holds the record already, so an event that comes meanwhile finds it.
@@ -452,6 +485,10 @@ defmodule Samen.Automation.Engine do
     end
   end
 
+  # A decision waits for a person, and for a time only when it has a limit.
+  defp wait(%{"role" => role} = config, _definition, _args), do: {:ok, Map.put(limit(config), :assignee_role, safe_atom(role))}
+  defp wait(%{"user_id" => id} = config, _definition, _args), do: {:ok, Map.put(limit(config), :assignee_id, id)}
+
   defp wait(config, definition, args) do
     case wake_at(config, definition, args) do
       {:ok, at} -> {:ok, %{wake_at: Enum.max([at, now()], DateTime)}}
@@ -460,6 +497,9 @@ defmodule Samen.Automation.Engine do
       refused -> refused
     end
   end
+
+  defp limit(%{"timeout_minutes" => minutes}), do: %{wake_at: DateTime.add(now(), minutes * 60)}
+  defp limit(_none), do: %{}
 
   defp before_event?(definition, key) do
     Enum.any?(step(definition, key)["outcomes"], &match?(%{"config" => %{"mode" => "event"}}, step(definition, &1["to"])))

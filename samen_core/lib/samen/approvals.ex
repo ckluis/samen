@@ -86,6 +86,16 @@ defmodule Samen.Approvals do
     end
   end
 
+  @doc "Whether the app names an approval resource, so that an approval can be opened."
+  @spec configured?(keyword()) :: boolean()
+  def configured?(opts \\ []), do: match?({:ok, _wiring}, wiring(opts))
+
+  @doc "The pending approval of `kind` for `subject_ref` in the organisation, or `:none`."
+  @spec pending_for(term(), String.t(), String.t(), keyword()) :: {:ok, struct()} | :none | {:error, term()}
+  def pending_for(org_id, kind, subject_ref, opts \\ []) do
+    with {:ok, {res, _repo}} <- wiring(opts), do: existing_pending(res, %{org_id: org_id, kind: kind, subject_ref: subject_ref}, opts)
+  end
+
   @doc """
   Approve `approval_id` as the DISTINCT party `decided_by`. Runs the registered handler's
   `on_approve/2` inside the decision transaction. Returns `{:ok, approval, meta}` or
