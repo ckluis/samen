@@ -117,7 +117,7 @@ mix samen.gen.agent --scope Support --name Triage --tools search_records,fetch_r
 It writes the agent module and a test that needs no database. The app's first agent also sets up what every agent runs on:
 
 - `Samen.AI.Domain` in the app's `ash_domains` and in `:host_domains`;
-- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `approver_membership`;
+- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `Samen.Identity.ActiveMember, membership:`;
 - one migration that delegates to `Samen.AI.Migration`, unless a migration of the app already creates these tables.
 
 A second agent changes none of these. If `config/config.exs` was edited so far that an item has no place to go, the command names the

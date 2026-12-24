@@ -1,7 +1,7 @@
 defmodule SamenCore.Support.AgentMembershipFixture do
   @moduledoc """
-  A test-only host seam for `Samen.AI.Agent.Approver` (ADR-047 A5 / the A4 verifier's
-  R2): the `{module, function}` shape of the `approver_membership:` config key, backed by
+  A test-only host seam for `Samen.Identity.ActiveMember` (ADR-047 A5 / the A4 verifier's
+  R2): the `{module, function}` shape of the `membership:` config key, backed by
   an in-memory membership table.
 
   `samen_core` mounts no `use Samen.Scopes.Identity` domain (Membership is materialized
@@ -36,7 +36,7 @@ defmodule SamenCore.Support.AgentMembershipFixture do
   @doc "Remove every registered membership."
   def reset, do: :persistent_term.put(@key, %{})
 
-  @doc "The seam `Samen.AI.Agent.Approver` calls (arity 2)."
+  @doc "The seam `Samen.Identity.ActiveMember` calls (arity 2)."
   def resolve(user_id, org_id) do
     case :persistent_term.get(@key, %{}) |> Map.get({user_id, org_id}) do
       nil -> :error
@@ -44,19 +44,19 @@ defmodule SamenCore.Support.AgentMembershipFixture do
     end
   end
 
-  @doc "Install this fixture as the approver-membership seam for the current test."
+  @doc "Install this fixture as the membership seam for the current test."
   def install! do
-    prior = Application.get_env(:samen_core, Samen.AI.Agent, [])
+    prior = Application.get_env(:samen_core, Samen.Identity.ActiveMember, [])
 
     Application.put_env(
       :samen_core,
-      Samen.AI.Agent,
-      Keyword.put(prior, :approver_membership, {__MODULE__, :resolve})
+      Samen.Identity.ActiveMember,
+      Keyword.put(prior, :membership, {__MODULE__, :resolve})
     )
 
     prior
   end
 
   @doc "Restore the config captured by `install!/0`."
-  def restore!(prior), do: Application.put_env(:samen_core, Samen.AI.Agent, prior)
+  def restore!(prior), do: Application.put_env(:samen_core, Samen.Identity.ActiveMember, prior)
 end

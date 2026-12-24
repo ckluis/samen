@@ -144,7 +144,7 @@ defmodule Samen.Automation.EngineGuardsTest do
     test "the agent's assign_record_owner write carries the loop provenance too" do
       org = Ash.UUID.generate()
       actor_user = member!(org)
-      {:ok, scope} = Samen.AI.Agent.Approver.resolve(actor_user, org)
+      {:ok, scope} = Samen.Identity.ActiveMember.resolve(actor_user, org)
       target = create_target!(org, "to assign", :normal)
 
       # A workflow on Target UPDATES, so the write below is captured and enqueues a dispatch.
@@ -337,7 +337,7 @@ defmodule Samen.Automation.EngineGuardsTest do
     test "an unwired or failing membership seam retries the run, and its last attempt skips it :internal_error" do
       org = Ash.UUID.generate()
       owner = member!(org, :member)
-      prior = Application.get_env(:samen_core, Samen.AI.Agent, [])
+      prior = Application.get_env(:samen_core, Samen.Identity.ActiveMember, [])
 
       # The positive control: with the seam wired the same job runs and writes.
       wired_wf = create_workflow!(org, owner, when: "low", actions: [raise_priority_action()])
@@ -350,7 +350,7 @@ defmodule Samen.Automation.EngineGuardsTest do
         target = create_target!(org, "seam #{inspect(seam)}", :low)
 
         try do
-          Application.put_env(:samen_core, Samen.AI.Agent, Keyword.put(prior, :approver_membership, seam))
+          Application.put_env(:samen_core, Samen.Identity.ActiveMember, Keyword.put(prior, :membership, seam))
 
           # An early attempt errors the job for a retry; nothing is written and the run stays queued.
           {early, _log} = ExUnit.CaptureLog.with_log(fn -> perform_run(org, wf, target, 1) end)
@@ -364,7 +364,7 @@ defmodule Samen.Automation.EngineGuardsTest do
           assert reload!(target).priority == :low
           assert [%{state: :skipped, error_kind: :internal_error}] = runs_for(org, wf.id)
         after
-          Application.put_env(:samen_core, Samen.AI.Agent, prior)
+          Application.put_env(:samen_core, Samen.Identity.ActiveMember, prior)
         end
       end
     end

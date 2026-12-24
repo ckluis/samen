@@ -1586,12 +1586,13 @@ actions, and "Fixed: an admin's direct `Analytics.ProductEvent :append` ..."; "H
 
 ### D12. Workflows and agent runs act with the owner's real role
 
-Wire the membership seam: `config :samen_core, Samen.AI.Agent, approver_membership: <App>.Operator.Membership` (a resource module,
-or `{Module, :function}` of arity 2). A workflow and an agent run now act with the role their owner holds now. An owner who is a
+Say where your memberships are: `config :samen_core, Samen.Identity.ActiveMember, membership: <App>.Operator.Membership` (a resource
+module, or `{Module, :function}` of arity 2). This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`;
+the next one does not. A workflow and an agent run now act with the role their owner holds now. An owner who is a
 viewer cannot make member-only writes, and an owner with no active membership in the org stops the run with `owner_unavailable`.
 People who start agent runs need an active membership. Do F5.
 
-Find it: `rg -n 'approver_membership|Samen.AI.Agent|Automation' config lib`
+Find it: `rg -n 'ActiveMember|approver_membership|Samen.AI.Agent|Automation' config lib`
 
 Why: before, a run used an unchecked role. If skipped: an unwired host retries a workflow run and ends it as an internal error, and
 an agent run stops with `owner_unavailable`.
@@ -2330,8 +2331,8 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
    resource you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`, never in
    `config/runtime.exs`.
 3. Remove `use Samen.Scopes.Identity` from your domain, and use the framework's modules in your own code:
-   `Samen.Scopes.Identity.Session` for `MyApp.Operator.Session`. The places are the plug that reads API keys, `approver_membership`
-   of `Samen.AI.Agent`, a page that asks who is signed in, seeds and tests. Leave the router, `Samen.Web.AuthGate`, the account
+   `Samen.Scopes.Identity.Session` for `MyApp.Operator.Session`. The places are the plug that reads API keys, `membership:`
+   of `Samen.Identity.ActiveMember`, a page that asks who is signed in, seeds and tests. Leave the router, `Samen.Web.AuthGate`, the account
    tasks and `operator_authority` as they are: a namespace they name means the framework's modules. Leave stored rows and old
    migrations as they are too. The scopes of your API keys keep the name they have.
 4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.

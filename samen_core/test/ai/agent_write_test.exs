@@ -961,7 +961,7 @@ defmodule Samen.AI.AgentWriteTest do
 
       # ...and the resolver itself refuses the foreign principal outright.
       assert {:error, :not_authorized} =
-               Samen.AI.Agent.Approver.resolve(foreign, s.actor.org_id)
+               Samen.Identity.ActiveMember.resolve(foreign, s.actor.org_id)
     end
 
     test "POSITIVE CONTROL: the SAME actor, once a real member of this org, executes (the refusal is the membership check, not breakage)" do
@@ -998,20 +998,20 @@ defmodule Samen.AI.AgentWriteTest do
       # Un-wire the seam entirely: the host has not told the kernel where memberships
       # live. The honest failure mode is "this write cannot be approved", never "the
       # write executed under an invented member".
-      prior = Application.get_env(:samen_core, Samen.AI.Agent, [])
-      Application.put_env(:samen_core, Samen.AI.Agent, Keyword.delete(prior, :approver_membership))
+      prior = Application.get_env(:samen_core, Samen.Identity.ActiveMember, [])
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, Keyword.delete(prior, :membership))
 
       try do
-        assert Samen.AI.Agent.Approver.seam() == nil
+        assert Samen.Identity.ActiveMember.seam() == nil
 
         assert {:error, :approver_unresolvable} =
-                 Samen.AI.Agent.Approver.resolve(human, s.actor.org_id)
+                 Samen.Identity.ActiveMember.resolve(human, s.actor.org_id)
 
         assert {:error, _} = Approvals.approve(approval.id, human)
         assert reload_target!(target.id).owner_id == nil
         assert [%{state: :pending}] = pending_approvals(s.actor.org_id)
       after
-        Application.put_env(:samen_core, Samen.AI.Agent, prior)
+        Application.put_env(:samen_core, Samen.Identity.ActiveMember, prior)
       end
 
       # POSITIVE CONTROL: re-wired, the very same decision executes.
@@ -1038,28 +1038,28 @@ defmodule Samen.AI.AgentWriteTest do
       id = "human:" <> Ash.UUID.generate()
       Membership.register(id, org_id, :not_a_real_role)
 
-      assert {:ok, scope} = Samen.AI.Agent.Approver.resolve(id, org_id)
+      assert {:ok, scope} = Samen.Identity.ActiveMember.resolve(id, org_id)
       assert scope.actor.id == id
       assert scope.actor.org_id == org_id
       refute scope.actor.role == :member
       assert scope.actor.role == nil
 
       # ...and a blank/garbled principal never resolves at all.
-      assert {:error, :not_authorized} = Samen.AI.Agent.Approver.resolve("", org_id)
-      assert {:error, :not_authorized} = Samen.AI.Agent.Approver.resolve(nil, org_id)
-      assert {:error, :not_authorized} = Samen.AI.Agent.Approver.resolve(id, nil)
+      assert {:error, :not_authorized} = Samen.Identity.ActiveMember.resolve("", org_id)
+      assert {:error, :not_authorized} = Samen.Identity.ActiveMember.resolve(nil, org_id)
+      assert {:error, :not_authorized} = Samen.Identity.ActiveMember.resolve(id, nil)
     end
 
     # ── A6 FOLD F3 (the A5 verifier's R-A5-2) ───────────────────────────────────────
     test "RED: a seam answering {:ok, nil} — 'no membership found' — REFUSES, and nothing executes" do
       {s, run, target, approval, _new_owner} = propose!()
 
-      prior = Application.get_env(:samen_core, Samen.AI.Agent, [])
+      prior = Application.get_env(:samen_core, Samen.Identity.ActiveMember, [])
 
       Application.put_env(
         :samen_core,
-        Samen.AI.Agent,
-        Keyword.put(prior, :approver_membership, {A6NilSeam, :resolve})
+        Samen.Identity.ActiveMember,
+        Keyword.put(prior, :membership, {A6NilSeam, :resolve})
       )
 
       human = "human:" <> Ash.UUID.generate()
@@ -1071,14 +1071,14 @@ defmodule Samen.AI.AgentWriteTest do
         assert A6NilSeam.resolve(human, s.actor.org_id) == {:ok, nil}
 
         assert {:error, :not_authorized} =
-                 Samen.AI.Agent.Approver.resolve(human, s.actor.org_id)
+                 Samen.Identity.ActiveMember.resolve(human, s.actor.org_id)
 
         assert {:error, _} = Approvals.approve(approval.id, human)
         assert reload_target!(target.id).owner_id == nil
         assert [%{state: :pending}] = pending_approvals(s.actor.org_id)
         assert %{state: :awaiting_approval} = Ash.get!(Run, run.id, authorize?: false)
       after
-        Application.put_env(:samen_core, Samen.AI.Agent, prior)
+        Application.put_env(:samen_core, Samen.Identity.ActiveMember, prior)
       end
 
       # POSITIVE CONTROL — the SAME seam shape with a real answer resolves and executes,
@@ -1096,7 +1096,7 @@ defmodule Samen.AI.AgentWriteTest do
       unknown = "human:" <> Ash.UUID.generate()
       Membership.register(unknown, s1.actor.org_id, :not_a_real_role)
 
-      assert {:ok, scope} = Samen.AI.Agent.Approver.resolve(unknown, s1.actor.org_id)
+      assert {:ok, scope} = Samen.Identity.ActiveMember.resolve(unknown, s1.actor.org_id)
       assert scope.actor.role == nil
 
       assert {:ok, _decided, _meta} = Approvals.approve(approval1.id, unknown)
