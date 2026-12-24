@@ -39,6 +39,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   alias Samen.Web.AccountHealth
   alias Samen.Web.CRM.Reads
   alias Samen.Web.Reads.Guard
+  alias Samen.Web.Automation.StartOn
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -212,6 +213,7 @@ defmodule Samen.Web.CRM.CompanyLive do
     tab = Map.get(socket.assigns, :active_tab, "overview")
 
     socket
+    |> StartOn.none()
     |> ensure_return_to()
     |> assign(
       no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil),
@@ -257,6 +259,7 @@ defmodule Samen.Web.CRM.CompanyLive do
 
   defp load_refused(socket, org_id, company_id) do
     socket
+    |> StartOn.none()
     |> ensure_return_to()
     |> assign(
       no_org: false,
@@ -348,6 +351,7 @@ defmodule Samen.Web.CRM.CompanyLive do
       portfolio_health: portfolio_health
     )
     |> assign_new(:show_edit, fn -> false end)
+    |> StartOn.offer(Mount.resource(mount, Company), company && company.id)
   end
 
   # A tagged read result as `{value, errors}`: the value (or `default`) and `[section]` iff the
@@ -431,6 +435,7 @@ defmodule Samen.Web.CRM.CompanyLive do
           <.actor_refused state={@actor_state} title="Company" nothing="there is no company to show" />
         <% true -> %>
           <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <div :if={@start_on} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">

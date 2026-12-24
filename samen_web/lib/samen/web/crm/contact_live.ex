@@ -53,6 +53,7 @@ defmodule Samen.Web.CRM.ContactLive do
 
   alias Samen.Web.CRM.Reads
   alias Samen.Web.Reads.Guard
+  alias Samen.Web.Automation.StartOn
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -217,6 +218,7 @@ defmodule Samen.Web.CRM.ContactLive do
     tab = Map.get(socket.assigns, :active_tab, "overview")
 
     socket
+    |> StartOn.none()
     |> ensure_return_to()
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
     |> assign(
@@ -259,6 +261,7 @@ defmodule Samen.Web.CRM.ContactLive do
 
   defp load_refused(socket, org_id, contact_id) do
     socket
+    |> StartOn.none()
     |> ensure_return_to()
     |> assign(
       no_org: false,
@@ -339,6 +342,7 @@ defmodule Samen.Web.CRM.ContactLive do
       delete_error: nil
     )
     |> assign_new(:show_edit, fn -> false end)
+    |> StartOn.offer(Mount.resource(mount, Person), contact && contact.id)
   end
 
   # The person's role or id changed while the page was open (`Samen.Web.TenantActor.recheck_event/3`): a form built at
@@ -436,6 +440,7 @@ defmodule Samen.Web.CRM.ContactLive do
           <.actor_refused state={@actor_state} title="Contact" nothing="there is no contact to show" />
         <% true -> %>
           <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <div :if={@start_on} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
