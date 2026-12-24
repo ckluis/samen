@@ -11,6 +11,11 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
+
+- The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
+- `scripts/sabotage` without an argument prints its usage and exits 2. The whole corpus is `scripts/ci full`.
+
 ### Added: fields of your own on a framework resource
 
 - `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
