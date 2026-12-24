@@ -202,6 +202,14 @@ came from. A save writes only the fields that differ, and in an action only the 
 for and a value that is no text stay as they are. The address of a webhook and the settings of a kind the app registered are never sent to the
 page again: an empty field keeps them. The refusals of a save are worded at the step they belong to (`Samen.Web.Automation.Problems`) and repeat no value.
 
+**D35. One page edits a workflow, as one form.** `/automation/new` and `/automation/edit/:id` (`Samen.Web.Automation.EditorLive`) show the trigger, the
+conditions and a column of step cards, each with a "then go to" for every outcome; a card also says which steps lead to it. There is no canvas and no
+drag and drop: steps are added at an outcome, moved with two buttons and removed. A half-changed workflow is rarely one a run could follow, so nothing is written
+before "Save", and a new workflow is a draft until an admin activates it in the list. Every event asks for the role the person has then. After a lost
+connection the browser sends the form again; when the stored version is another one by then, the page says so, and the stored settings it does not
+show have to be typed again before a save. Steps that were not changed are not judged again, so a name can be changed beside a step that
+a later release would refuse.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 

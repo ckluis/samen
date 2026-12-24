@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a page to edit a workflow, step by step
+
+- `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.
+- Nothing is stored before "Save". What a save is refused for stands at the step it belongs to, for all steps at once. A new workflow is stored as a draft, and an admin activates it in the list.
+- When somebody else saved in the meantime, the page says what they changed, keeps what was typed, and offers to load the stored version or to save over it. Runs under way finish as the workflow was when they began; the page says how many there are.
+- Two outcomes of a step may lead to the same step.
+- The editor needs an admin, works with the keyboard alone, and moves the focus to the answer of each click. An existing app has nothing to change: the pages come with the route macro.
+
 ### Added: a save of a workflow says which version it started from
 
 - The `:update` of a workflow takes the argument `based_on`, a digest of the fields an editor shows (`Samen.Automation.Definition.version/1`, ADR-061 §6). When somebody else saved the workflow in the meantime, the save is refused with an error on `:based_on` and writes nothing. A save without the argument works as before.

@@ -1,0 +1,19 @@
+# SABOTAGE: the save of the second person goes over that of the first, and neither is told
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: the second is told what the first changed, and what they typed is still there
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index 4a36ab68..ae5dcc4b 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -238,7 +238,7 @@ defmodule Samen.Web.Automation.EditorLive do
+     case Reads.save(mount, TenantActor.write_scope(mount, org_id, acting), id, attrs, based_on) do
+       {:ok, %{id: ^id}} -> open(socket, {:ok, "Saved."})
+       {:ok, %{id: new}} -> socket |> assign(workflow_id: new) |> open({:ok, "Saved as a draft. Activate it in the list of workflows when it is ready."}) |> push_patch(to: editor_path(mount, org_id, new))
+-      {:error, :changed} -> changed(socket)
++      {:error, :changed} -> act("save_over", %{}, changed(socket))
+       {:error, :not_found} -> say(socket, {:error, "This workflow is not there any more, so nothing was saved. What you typed is still on this page."})
+       {:error, message} -> say(socket, {:error, "Not saved: " <> message})
+     end

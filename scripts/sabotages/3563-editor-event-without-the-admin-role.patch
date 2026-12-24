@@ -1,0 +1,19 @@
+# SABOTAGE: an event of the editor is carried out for somebody who is not an admin
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: an admin and an owner get the form; a member's and a viewer's forged events change nothing
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index 4a36ab68..58382c37 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Web.Automation.EditorLive do
+ 
+   def handle_event(event, params, socket) when event in @events do
+     cond do
+-      not TenantActor.admin?(socket) -> {:noreply, say(socket, {:error, "Only an admin can change workflows. Nothing was saved."})}
++      not TenantActor.admin?(socket) and socket.assigns.draft == nil -> {:noreply, say(socket, {:error, "Only an admin can change workflows. Nothing was saved."})}
+       socket.assigns.draft == nil -> {:noreply, say(socket, {:error, "There is no workflow open here. Nothing was saved."})}
+       true -> {:noreply, act(event, params, socket)}
+     end

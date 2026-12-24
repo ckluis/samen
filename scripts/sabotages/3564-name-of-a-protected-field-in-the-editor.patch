@@ -1,0 +1,19 @@
+# SABOTAGE: the name of a stored field that a workflow may not use is in the source of the editor
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: has no protected field, no stored address and no stored setting of a kind of the app
+diff --git a/samen_web/lib/samen/web/automation/editor_card.ex b/samen_web/lib/samen/web/automation/editor_card.ex
+index 7b439664..944661b1 100644
+--- a/samen_web/lib/samen/web/automation/editor_card.ex
++++ b/samen_web/lib/samen/web/automation/editor_card.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Web.Automation.EditorCard do
+   defp offered(options, value), do: if(Enum.any?(options, &(elem(&1, 1) == value)), do: options, else: options ++ [{"Not available any more", value}])
+ 
+   # The name of a field that is not eligible is not sent to the page; `Draft.unavailable/0` means it.
+-  defp field_value(value, eligible), do: if(value == "" or value in eligible, do: value, else: Draft.unavailable())
++  defp field_value(value, eligible), do: if(value == "" or value in eligible, do: value, else: value || Draft.unavailable())
+ 
+   defp field_options(names), do: Enum.map(names, &{Meaning.humanize(&1), &1})
+ 
