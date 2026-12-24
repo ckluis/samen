@@ -1057,7 +1057,7 @@ PY
 case_WAE() {
   wae_lint "$ROOT/ci/steps.conf" "$ROOT" > "$T/wae1" 2>&1
   eq "$?" 0 "WAE: every product project's lib/ is compiled with --warnings-as-errors in pr"
-  has "$T/wae1" '^WAE: all 10 projects' "WAE: ... all ten projects are checked"
+  has "$T/wae1" '^WAE: all 11 projects' "WAE: ... all eleven projects are checked"
   # control: drop the flag from samen_core's step => the lint names samen_core
   sed 's/^cmd = mix deps.get --quiet \&\& MIX_ENV=test mix compile --force --warnings-as-errors \&\& /cmd = mix deps.get --quiet \&\& /' "$ROOT/ci/steps.conf" > "$T/wae.conf"
   diff -q "$ROOT/ci/steps.conf" "$T/wae.conf" >/dev/null && bad "WAE: the control edit changed nothing" || ok
@@ -2125,14 +2125,14 @@ STUB
   fixup
 }
 
-# NARROW (ADR-053 P5): the gen probes and the ten dialyzer steps declare `!<app>/test/*_test.exs`. That is sound ONLY
+# NARROW (ADR-053 P5): the gen probes and the eleven dialyzer steps declare `!<app>/test/*_test.exs`. That is sound ONLY
 # because neither runs ExUnit on a kernel/vertical test module: dialyzer reads compiled .ex (never *_test.exs), and the
 # probes run `mix test` only inside the generated scratch app (the one exception, gen_agent, names its own emitted file).
 # The proof is mechanical: (a) the exclusion removes exactly the *_test.exs files and nothing Mix compiles; (b) no
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys

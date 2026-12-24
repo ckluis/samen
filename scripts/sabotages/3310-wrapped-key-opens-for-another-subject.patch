@@ -5,11 +5,11 @@
 # TEST_FILES: test/crypto_test.exs
 # MUST_FAIL: moved to another subject or another version it does not open
 diff --git a/samen_core/lib/samen/kms/crypto.ex b/samen_core/lib/samen/kms/crypto.ex
-index 708bf7ed..5c446082 100644
+index 4cecd2a6..93b743e4 100644
 --- a/samen_core/lib/samen/kms/crypto.ex
 +++ b/samen_core/lib/samen/kms/crypto.ex
-@@ -70,7 +70,7 @@ defmodule Samen.Kms.Crypto do
-   def unwrap_bound(_master_key, _blob, _subject_id, _version), do: {:error, :decrypt_failed}
+@@ -74,7 +74,7 @@ defmodule Samen.Kms.Crypto do
+   def bound?(blob), do: match?(<<@bound_format, _iv::binary-12, _tag::binary-16, _dek::binary-size(@dek_bytes)>>, blob)
  
    # The length of the version comes first, so no two pairs of names give the same bytes.
 -  defp bound_aad(subject_id, version), do: <<"samen/wrap/v2", byte_size(version)::32, version::binary, subject_id::binary>>

@@ -319,6 +319,9 @@ Two required adapters for local dev / CI (both ship in S0.5), one production ada
 - **`Samen.Kms.FileBacked`** — wrapped DEKs written to a **directory outside the Postgres data dir and outside any repo/backup path**, simulating the external store. Master "key" is a local dev key. `shred/1` deletes the wrapped-DEK file and writes a `subject_id.tombstone` JSON (`state`, `destroyed_at`, `attestation_id`). This adapter is what the **S0.5 red-path tests** run against, because it can simulate the load-bearing PITR claim: the vault/Postgres snapshot is taken *without* the key directory, then a restore proves decrypt is impossible.
 - **`Samen.Kms.AwsKmsDynamo`** (production, T1.4) — `ex_aws_kms` for wrap/unwrap against master CMK(s); DynamoDB (`ex_aws_dynamo`) for the wrapped-DEK store with PITR off + IAM deny on backup ops. `attest/1` reads the tombstone item; `backups_disabled?/0` calls `DescribeContinuousBackups`.
 
+> **Amended (2026-12-24, ADR-057).** `Samen.Kms.AwsKmsDynamo` was never written and is removed. AWS KMS is used as the master key of the managed
+> key store instead (`SamenKmsAws.Wrapper`); the wrapped keys are in the app's database, with the promise of ADR-057 section 2.
+
 The behaviour makes the guarantee testable **without cloud dependencies**: S0.5 proves the semantics against InMemory + FileBacked; T1.4 proves the *production adapter* conforms to the *same* behaviour via contract tests, so the guarantee established in the spike carries to prod.
 
 ### 8.2 Red-path tests this decision obligates (S0.5 / T1.7 / T2.9 must implement)

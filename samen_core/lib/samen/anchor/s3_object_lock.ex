@@ -41,8 +41,7 @@ defmodule Samen.Anchor.S3ObjectLock do
     4. Set `config :samen_core, anchor_adapter: Samen.Anchor.S3ObjectLock,
        anchor_s3_enabled: true, anchor_s3_bucket: "…", anchor_s3_region: "…"`.
     5. Add a conformance test that runs against a real (or LocalStack) Object-Lock bucket
-       — kept OUT of the default CI matrix (needs credentials), same posture as the
-       `Samen.Kms.AwsKmsDynamo` adapter.
+       — kept OUT of the default CI matrix (needs credentials).
   """
 
   @behaviour Samen.Anchor

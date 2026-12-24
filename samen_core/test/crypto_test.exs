@@ -53,6 +53,14 @@ defmodule Samen.KmsCryptoTest do
   end
 
   describe "wrap_bound/unwrap_bound (wrap format 2: the wrapped key names its subject and its version)" do
+    test "bound?/1 knows the form, whichever master key made it, and nothing else" do
+      wrapped = Crypto.wrap_bound(@master_key, Crypto.generate_dek(), "subject-a", "k1")
+      assert Crypto.bound?(wrapped)
+      assert Crypto.bound?(Crypto.wrap_bound(Crypto.generate_dek(), Crypto.generate_dek(), "subject-b", "k9"))
+      <<2, sealed::binary>> = wrapped
+      for other <- ["", <<2>>, sealed, <<1>> <> sealed, wrapped <> "x", binary_part(wrapped, 0, byte_size(wrapped) - 1)], do: refute(Crypto.bound?(other))
+    end
+
     setup do
       dek = Crypto.generate_dek()
       {:ok, dek: dek, wrapped: Crypto.wrap_bound(@master_key, dek, "subject-a", "k1")}

@@ -26,8 +26,8 @@ defmodule Samen.Kms.Rotation do
   **Retired is what people say.** The framework cannot see whether a copy is destroyed, nor whether the two keepers are two
   people in two places. From then on it refuses to start with that version and wraps no key under it.
 
-  A wrapper whose master keys nobody keeps a copy of (`c:Samen.Kms.Wrapper.unwrap_with_copy/4`), such as a key service, is not
-  asked for confirmations.
+  Confirmations are asked for the versions people keep. One that a key service holds (`Samen.Kms.Wrapper.kept_by/2`) has no copy; it
+  is retired when the service has deleted it. An app may hold versions of both kinds at once and rotate from one to the other.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -57,8 +57,9 @@ defmodule Samen.Kms.Rotation do
   # ---- what is there -------------------------------------------------------------------------------------------------------
 
   @doc """
-  The versions, oldest first: `%{version:, created_at:, superseded_at:, retired_at:, people:, own:, last_erased_at:, copies:}`,
-  with the number of people and of the app's own keys wrapped under each, and what the keepers said.
+  The versions, oldest first: `%{version:, created_at:, superseded_at:, retired_at:, people:, own:, last_erased_at:, kept_by:, copies:}`,
+  with the number of people and of the app's own keys wrapped under each, who keeps it (`Samen.Kms.Wrapper.kept_by/2`), and what the
+  keepers said.
   """
   @spec versions(Ecto.Repo.t()) :: [map()]
   def versions(repo) do
@@ -67,13 +68,13 @@ defmodule Samen.Kms.Rotation do
       |> Enum.group_by(&hd/1, fn [_version, holder, stored, destroyed] -> %{holder: holder, stored_at: stored, destroyed_at: destroyed} end)
 
     sql =
-      "SELECT v.kms_version, v.kms_created_at, v.kms_superseded_at, v.kms_retired_at, " <>
+      "SELECT v.kms_version, v.kms_check_value, v.kms_created_at, v.kms_superseded_at, v.kms_retired_at, " <>
         "count(*) FILTER (WHERE k.kms_state = 'active' AND k.kms_subject_id !~ $1), " <>
         "count(*) FILTER (WHERE k.kms_state = 'active' AND k.kms_subject_id ~ $1), max(k.kms_destroyed_at) " <>
-        "FROM kms_key_version v LEFT JOIN kms_subject_key k USING (kms_version) GROUP BY 1, 2, 3, 4 ORDER BY v.kms_created_at, v.kms_version"
+        "FROM kms_key_version v LEFT JOIN kms_subject_key k USING (kms_version) GROUP BY 1, 2, 3, 4, 5 ORDER BY v.kms_created_at, v.kms_version"
 
-    for [version, created, superseded, retired, people, own, erased] <- repo.query!(sql, [StoreHealth.own_keys()]).rows do
-      %{version: version, created_at: created, superseded_at: superseded, retired_at: retired, people: people, own: own, last_erased_at: erased, copies: Map.get(copies, version, [])}
+    for [version, check, created, superseded, retired, people, own, erased] <- repo.query!(sql, [StoreHealth.own_keys()], @quiet).rows do
+      %{version: version, created_at: created, superseded_at: superseded, retired_at: retired, people: people, own: own, last_erased_at: erased, kept_by: Wrapper.kept_by(version, check), copies: Map.get(copies, version, [])}
     end
   end
 
@@ -215,7 +216,7 @@ defmodule Samen.Kms.Rotation do
   @spec confirm!(Ecto.Repo.t(), String.t(), 1 | 2, {:stored, String.t()} | :destroyed, keyword()) :: :ok | {:error, term()}
   def confirm!(repo, version, holder, what, opts \\ []) when holder in @holders do
     exclusive(repo, fn ->
-      with :ok <- copies_kept(),
+      with :ok <- copies_kept(repo, version),
            {:ok, opts} <- reason(opts),
            :ok <- may_say(repo, version, what, opts) do
         {column, event} = if what == :destroyed, do: {"kms_destroyed_at", "master_key_copy_destroyed"}, else: {"kms_stored_at", "master_key_copy_shown"}
@@ -230,7 +231,16 @@ defmodule Samen.Kms.Rotation do
     end)
   end
 
-  defp copies_kept, do: if(Wrapper.copies_kept?(), do: :ok, else: {:error, :no_copies_kept})
+  # a version nothing is recorded under yet is asked of the wrapper that holds it, and one that nothing holds is unknown
+  defp copies_kept(repo, version) do
+    recorded = Enum.find(versions(repo), &(&1.version == version))
+
+    cond do
+      recorded == nil and not match?({:ok, ^version}, current()) -> {:error, :unknown_version}
+      if(recorded, do: recorded.kept_by, else: Wrapper.kept_by(version)) == :people -> :ok
+      true -> {:error, :no_copies_kept}
+    end
+  end
 
   defp may_say(repo, version, {:stored, copy}, _opts) do
     # the first look at the current version records its check value
@@ -292,19 +302,19 @@ defmodule Samen.Kms.Rotation do
       List.flatten([
         if(found.people + found.own > 0, do: {:keys_left, found.people, found.own}, else: if(found.superseded_at, do: [], else: :not_rotated)),
         for(v <- older, do: {:older_version, v.version}),
-        if(Wrapper.copies_kept?(), do: not_shown(versions, hd(held), found.version), else: []),
+        not_shown(versions, hd(held), found.version),
         backups(found, opts),
         if(found.version in held, do: :still_held, else: []),
-        if(Wrapper.copies_kept?(), do: not_destroyed(found), else: [])
+        if(found.kept_by == :people, do: not_destroyed(found), else: [])
       ])
     end
   end
 
   # both keepers have shown their copy of every version in use
   defp not_shown(versions, current, version) do
-    for v <- versions, v.version != version, v.version == current or v.people + v.own > 0, missing = @holders -- for(%{stored_at: %DateTime{}} = c <- v.copies, do: c.holder), missing != [] do
+    for v <- versions, v.kept_by == :people, v.version != version, v.version == current or v.people + v.own > 0, missing = @holders -- for(%{stored_at: %DateTime{}} = c <- v.copies, do: c.holder), missing != [] do
       {:copies_not_shown, v.version, missing}
-    end ++ if(Enum.any?(versions, &(&1.version == current)), do: [], else: [{:copies_not_shown, current, @holders}])
+    end ++ if(Enum.any?(versions, &(&1.version == current)) or Wrapper.kept_by(current) == :service, do: [], else: [{:copies_not_shown, current, @holders}])
   end
 
   defp not_destroyed(found) do

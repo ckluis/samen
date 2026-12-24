@@ -485,7 +485,7 @@ end</pre></div>
   <dl class="lims">
     <div><dt>No production customers</dt><dd>Driftwood (freight) and Pawchart (vet clinics) exist to test the base. Neither is a product. There are no certifications.</dd></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
-    <div><dt>No cloud key service yet</dt><dd>Keys live in a protected folder outside the database or, if you choose it, in the database, encrypted under a master key two people keep. The AWS KMS version is only a skeleton.</dd></div>
+    <div><dt>AWS KMS is untried on AWS</dt><dd>Keys live in a protected folder outside the database or, if you choose it, in the database, encrypted under a master key two people keep. AWS KMS can hold that master key instead. That part is tested against a stand-in, not yet against AWS.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>

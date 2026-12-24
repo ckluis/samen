@@ -32,9 +32,9 @@ defmodule Samen.Kms do
     red-path tests that require `pg_dump` / `psql` round-trips.
   - `Samen.Kms.DatabaseBacked` — the managed key store (ADR-057): wrapped keys in the app's database, the master keys
     outside it. `mix samen.gen.app --key-store database` makes an app on it.
-  - `Samen.Kms.AwsKmsDynamo` — production adapter skeleton (compiles, passes
-    the conformance suite shape, network calls guarded by config flag and NOT
-    exercised in CI — no AWS account required).
+
+  Amazon's key service is not an adapter of its own: it keeps the master keys of `Samen.Kms.DatabaseBacked`
+  (`SamenKmsAws.Wrapper`, the package `samen_kms_aws`).
 
   ## No plaintext-key cache in T1.4 (ADR-001 §6, Gate-0 report caveats)
 
@@ -154,8 +154,7 @@ defmodule Samen.Kms do
   OPTIONAL — used ONLY by the destruction oracle's wrong-key probe (T2.9): to
   prove no ciphertext for an erased subject decrypts "under any key other than
   the destroyed one", the oracle attempts each of the subject's vault rows under
-  every OTHER live key. A store that cannot cheaply enumerate its keys (the
-  production `AwsKmsDynamo` — one would not `Scan` DynamoDB per oracle run) may
+  every OTHER live key. A store that cannot cheaply enumerate its keys may
   return `{:error, :unsupported}`; the oracle then records the wrong-key probe as
   a documented seam (operator TODO) rather than faking a pass. The local dev
   adapters (`InMemory`, `FileBacked`) implement it so the red path is real in the
@@ -348,8 +347,8 @@ defmodule Samen.Kms do
   raise and the tenant-gate boot guard (`Samen.Web.TenantGate.assert_prod_armed!/1`). In production it refuses to
   boot unless the keystore is ready:
 
-    * an adapter that declares itself an UNIMPLEMENTED SKELETON (`__kms_skeleton__?/0 == true`, as
-      `Samen.Kms.AwsKmsDynamo` does until its AWS calls are wired) is refused;
+    * an adapter that declares itself an UNIMPLEMENTED SKELETON (`__kms_skeleton__?/0 == true`)
+      is refused;
     * an adapter that exports `prod_readiness/0` must return `:ok`. A production build keeps its master key in a
       directory you configure, and refuses to start without it: for `Samen.Kms.FileBacked` the directory
       (`:kms_key_dir`, else `SAMEN_KMS_KEY_DIR`) must satisfy `Samen.Kms.KeyDir.check/2`, and the verified path is
@@ -458,7 +457,7 @@ defmodule Samen.Kms do
 
       1. Implement #{inspect(adapter)}'s ADR-001 §8.2 obligations (see its @moduledoc) and then
          REMOVE its `__kms_skeleton__?/0` marker (or make it return false):
-           a. PITR cannot resurrect the key — DynamoDB PITR disabled; backups_disabled?/0.
+           a. A restored backup cannot bring a key back; backups_disabled?/0.
            b. Post-shred unwrap/1 raises :shredded.
            c. attest/1 returns a POSITIVE :shredded tombstone (not mere :absent).
            d. pseudonym/2 unlinks on shred.
