@@ -5,7 +5,7 @@
 # TEST_FILES: test/erasure/requests_test.exs
 # MUST_FAIL: is refused while one is waiting, and once it is done, but not when something new is held
 diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
-index 35c2e6eb..b33b91b6 100644
+index 9eb32ef0..07accc8b 100644
 --- a/samen_core/lib/samen/erasure/requests.ex
 +++ b/samen_core/lib/samen/erasure/requests.ex
 @@ -117,7 +117,7 @@ defmodule Samen.Erasure.Requests do
@@ -16,4 +16,4 @@ index 35c2e6eb..b33b91b6 100644
 +      not repo.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "none"))
    end
  
-   defp open?(subject_id, org_id, repo) do
+   defp open?(subject_id, org_id, repo), do: requested?(subject_id, org_id, repo) and live_job(subject_id, repo) != nil

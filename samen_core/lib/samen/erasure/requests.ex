@@ -120,12 +120,7 @@ defmodule Samen.Erasure.Requests do
       not repo.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"))
   end
 
-  defp open?(subject_id, org_id, repo) do
-    case last_event(subject_id, org_id, repo) do
-      %Entry{event_type: @requested} -> live_job(subject_id, repo) != nil
-      _ended_or_none -> false
-    end
-  end
+  defp open?(subject_id, org_id, repo), do: requested?(subject_id, org_id, repo) and live_job(subject_id, repo) != nil
 
   defp last_event(subject_id, org_id, repo) do
     repo.one(
