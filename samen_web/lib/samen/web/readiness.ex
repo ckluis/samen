@@ -68,6 +68,14 @@ defmodule Samen.Web.Readiness do
   read state show no line; a node shows no line until its first read has finished. The HTTP status does not change. The probe reads only the cached state
   (`Samen.Kms.Binding.read/1`), never the database.
 
+  ## A restored database
+
+  With the managed key store (ADR-057) the body carries one line when this database is not the one the store has on record
+  (`kms_restore: RESTORED ...`, with the command to run), `kms_restore: NOT AVAILABLE ...` when a value that shows a restore cannot be
+  read here, and `kms_restore: UNKNOWN ...` after a failed look. The database on record shows no line. The app looks once a minute;
+  the probe reads what it found (`Samen.Kms.Fingerprint.read/0`), and the HTTP status does not change: a running app goes on, and a
+  production start is what is refused.
+
   `report/1` renders `check/1` + `advisories/1` as the `{status, body}` the controllers send.
   """
 
@@ -189,6 +197,16 @@ defmodule Samen.Web.Readiness do
     end
   end
 
+  # what a key store that is restored with the database knows about a restore (`Samen.Kms.Fingerprint`); the file store has no line
+  defp restore_lines do
+    case Samen.Kms.Fingerprint.read() do
+      {:changed, _} = state -> ["kms_restore: RESTORED " <> Samen.Kms.Fingerprint.describe(state)]
+      {:not_available, _} = state -> ["kms_restore: NOT AVAILABLE " <> Samen.Kms.Fingerprint.describe(state)]
+      :failed -> ["kms_restore: UNKNOWN " <> Samen.Kms.Fingerprint.describe(:failed)]
+      _same_or_none -> []
+    end
+  end
+
   defp read_partitions(repo) do
     task = Task.async(fn -> compute_partitions(repo) end)
 
@@ -258,7 +276,7 @@ defmodule Samen.Web.Readiness do
         "#{component}: #{level |> to_string() |> String.upcase()} #{detail}"
       end
 
-    advisory_lines = advisory_lines ++ recorded_lost_lines(Keyword.fetch!(opts, :repo)) ++ binding_lines(Keyword.fetch!(opts, :repo))
+    advisory_lines = advisory_lines ++ recorded_lost_lines(Keyword.fetch!(opts, :repo)) ++ binding_lines(Keyword.fetch!(opts, :repo)) ++ restore_lines()
 
     case check(opts) do
       {:ok, _checks} ->

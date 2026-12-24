@@ -39,6 +39,39 @@ defmodule Samen.OperatorFields.WritersTest do
   defp required?({:error, error}), do: Enum.any?(error.errors, &match?(%Ash.Error.Changes.Required{field: :x_tier}, &1))
   defp required?(_), do: false
 
+  # a throwaway resource with `fields`, compiled for `fun` and purged
+  defp on_subject(fields, fun) do
+    subject = SamenCore.Support.VaultDerivedFixture.Subject
+    declared = Application.fetch_env!(:samen_core, :operator_fields)
+    Application.put_env(:samen_core, :operator_fields, %{inspect(subject) => fields})
+
+    try do
+      Code.compile_string("""
+      defmodule #{inspect(subject)} do
+        use Samen.Resource, otp_app: :samen_core, domain: nil, validate_domain_inclusion?: false, data_layer: AshPostgres.DataLayer, abbrev: "vdu"
+
+        postgres do
+          table "vdu_subject"
+          repo SamenCore.TestRepo
+        end
+
+        actions do
+          defaults [:read, :destroy, create: [], update: :*]
+        end
+      end
+      """)
+
+      fun.(subject)
+    after
+      Application.put_env(:samen_core, :operator_fields, declared)
+
+      for module <- [subject, Module.concat(Inspect, subject)] do
+        :code.purge(module)
+        :code.delete(module)
+      end
+    end
+  end
+
   describe "a field that only the operator writes" do
     test "is refused to everybody in the organisation, the owner and an API key included, and the whole write with it", %{org: org, company: company} do
       for actor <- [actor(org, :member), actor(org, :admin), actor(org, :owner), key(org)] do
@@ -143,6 +176,37 @@ defmodule Samen.OperatorFields.WritersTest do
     test "a value that does not fit has one error, its own", %{org: org} do
       assert {:error, %{errors: [%{field: :x_tier} = error]}} = create(org, %{x_tier: :platinum}, actor: key(org))
       refute match?(%Ash.Error.Changes.Required{}, error)
+    end
+
+    test "an error on another field does not stand in for it" do
+      asked = fn field ->
+        Company
+        |> Ash.Changeset.new()
+        |> Ash.Changeset.set_context(OperatorFields.person_context())
+        |> Ash.Changeset.add_error(Ash.Error.Changes.InvalidAttribute.exception(field: field, message: "does not fit"))
+        |> OperatorFields.Required.change([], %{actor: nil})
+      end
+
+      assert required?({:error, asked.(:name)})
+      refute required?({:error, asked.(:x_tier)})
+    end
+
+    test "a text of spaces is empty, and a text with a word is not" do
+      on_subject([note: [type: :text, not_personal: "a", written_by: :tenant, required: true]], fn subject ->
+        missing = fn text ->
+          subject
+          |> Ash.Changeset.new()
+          |> Ash.Changeset.set_context(OperatorFields.person_context())
+          |> Ash.Changeset.force_change_attribute(:x_note, text)
+          |> OperatorFields.Required.change([], %{actor: nil})
+          |> Map.fetch!(:errors)
+          |> Enum.map(& &1.field)
+        end
+
+        assert missing.("  ") == [:x_note]
+        assert missing.("") == [:x_note]
+        assert missing.("a word") == []
+      end)
     end
   end
 end

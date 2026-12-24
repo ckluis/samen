@@ -120,6 +120,9 @@ headline incident, and why the "detect" step below is measured as its own line.
    ```
    The generated deploy runbook, section "After every database restore", has the release form and the two other sources (a
    list, or none with a reason). Run it once more after the cut-over: it says "nothing to do" when no erasure was missed.
+   An app on the managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) has its keys in the branch: the vaulted fields of everyone erased
+   since the restore point are readable there until this command has run. Step 3 does not hold for it. A production app does not
+   start on a branch it detects before that; it cannot detect every restore, so run the command after each one.
 5. **Promote** the validated branch to be the new primary (Neon branch promote), OR
    cut the app's connection string over to it. Record `t_recovered_arm_ii`.
    **`RTO_arm_ii = t_recovered_arm_ii − t_detected`** — target ≤ 2 h.

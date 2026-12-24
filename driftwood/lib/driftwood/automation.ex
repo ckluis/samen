@@ -7,7 +7,7 @@ defmodule Driftwood.Automation do
   was never wired into a real host router until T118's builder LiveView needed a
   real browser-real proof).
 
-  One `use Samen.Scopes.Automation` expands into four host-owned resources:
+  One `use Samen.Scopes.Automation` expands into five host-owned resources:
 
     * `Driftwood.Automation.Workflow` — the E1 rule definition (trigger →
       conditions → actions), incl. the §8.4 kill columns. This is the ONLY
@@ -17,6 +17,7 @@ defmodule Driftwood.Automation do
     * `Driftwood.Automation.Run` — the E8 run log (T42), read-only from either
       plane; T118's builder does NOT render it (T42's own operator health view
       owns the run log surface).
+    * `Driftwood.Automation.Transition` — the history of the runs, one row for each move.
 
   Mounted here via `use Samen.Scopes.Automation` (the full-scope framework-first
   macro call) rather than a partial direct `Blueprint.define_workflow/5` call —
@@ -26,7 +27,7 @@ defmodule Driftwood.Automation do
 
   ## Engine wiring (host side)
 
-  `config/config.exs` names all four resources: `Samen.Automation` (`workflow_module`, `run_module`), `Samen.Automation.Remind`
+  `config/config.exs` names all five resources: `Samen.Automation` (`workflow_module`, `run_module`, `transition_module`), `Samen.Automation.Remind`
   (`reminder_module`) and `Samen.Automation.Escalate` (`escalation_module`), each with `repo: Driftwood.Repo`. With them every
   run writes its run log, and the reminder and escalation actions write their rows.
 
@@ -40,7 +41,7 @@ defmodule Driftwood.Automation do
   fixture (T39) — a global-net collision, not a host-namespace one, but still
   refused by the allocator. Driftwood took fresh, explicitly-reserved abbrevs
   (`mix samen.abbrev.reserve --host driftwood --owner Driftwood.Automation.Workflow
-  --abbrev dwf`, and so on for reminder/escalation/run) — the SAME "d"-prefixed
+  --abbrev dwf`, and so on for reminder/escalation/run/transition) — the SAME "d"-prefixed
   fresh-abbrev convention `Driftwood.SalesOps`/`Driftwood.Work` already use.
   """
   use Ash.Domain, validate_config_inclusion?: false
@@ -49,5 +50,5 @@ defmodule Driftwood.Automation do
     otp_app: :driftwood,
     repo: Driftwood.Repo,
     namespace: Driftwood.Automation,
-    abbrevs: %{workflow: "dwf", reminder: "drm", escalation: "des", run: "dru"}
+    abbrevs: %{workflow: "dwf", reminder: "drm", escalation: "des", run: "dru", transition: "dtr"}
 end

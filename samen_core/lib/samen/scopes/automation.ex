@@ -2,8 +2,8 @@ defmodule Samen.Scopes.Automation do
   @moduledoc """
   The **Automation** universal scope (ADR-039 §3.1 — the ninth scope; WS-E E1/E4/E5).
   Ships as a library-authored blueprint (ADR-004): `use`-ing this module inside a
-  host's Ash domain materializes the org-scoped `Workflow`, `Reminder`, and
-  `Escalation` resources in the host's namespace, wired to the host's
+  host's Ash domain materializes the org-scoped `Workflow`, `Reminder`,
+  `Escalation`, `Run` and `Transition` resources in the host's namespace, wired to the host's
   `otp_app`/`repo`/`domain`.
 
   ## What ships
@@ -20,6 +20,8 @@ defmodule Samen.Scopes.Automation do
       skipped`), written exclusively by the kernel pipeline
       (`Samen.Automation.RunRecord`); read by both the tenant per-workflow run
       list (T118) and the operator health view (T42).
+    * `Transition` — the history of the runs, one append-only row for each move
+      (ADR-061 §6), written by `Samen.Automation.Advance`.
 
   ## Mounting (the host side)
 
@@ -48,7 +50,8 @@ defmodule Samen.Scopes.Automation do
         repo: Demo.Repo
 
       config :samen_core, Samen.Automation,
-        run_module: Demo.AutomationScope.Run
+        run_module: Demo.AutomationScope.Run,
+        transition_module: Demo.AutomationScope.Transition
 
   The queues and the scans that make schedules, reminders and escalations fall due are
   installed by `Samen.Jobs.install_defaults/1` for every domain in `:host_domains`
@@ -56,7 +59,7 @@ defmodule Samen.Scopes.Automation do
   invents one.
   """
 
-  @default_abbrevs %{workflow: "awf", reminder: "arm", escalation: "aes", run: "sar"}
+  @default_abbrevs %{workflow: "awf", reminder: "arm", escalation: "aes", run: "sar", transition: "atr"}
 
   @doc false
   def default_abbrevs, do: @default_abbrevs
@@ -73,6 +76,7 @@ defmodule Samen.Scopes.Automation do
     reminder_mod = Module.concat(namespace, Reminder)
     escalation_mod = Module.concat(namespace, Escalation)
     run_mod = Module.concat(namespace, Run)
+    transition_mod = Module.concat(namespace, Transition)
 
     quote do
       require Samen.Scopes.Automation.Blueprint
@@ -82,6 +86,7 @@ defmodule Samen.Scopes.Automation do
         resource(unquote(reminder_mod))
         resource(unquote(escalation_mod))
         resource(unquote(run_mod))
+        resource(unquote(transition_mod))
       end
 
       Samen.Scopes.Automation.Blueprint.define_workflow(
@@ -114,6 +119,14 @@ defmodule Samen.Scopes.Automation do
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.run)
+      )
+
+      Samen.Scopes.Automation.Blueprint.define_transition(
+        unquote(transition_mod),
+        unquote(otp_app),
+        unquote(domain),
+        unquote(repo),
+        unquote(abbrevs.transition)
       )
     end
   end

@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_after_restore_test.exs
 # MUST_FAIL: an erasure that is refused leaves that person as they were
 diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
-index aa972344..2c4e828e 100644
+index 9f7dacd6..e5452499 100644
 --- a/samen_core/lib/samen/kms/after_restore.ex
 +++ b/samen_core/lib/samen/kms/after_restore.ex
-@@ -435,7 +435,7 @@ defmodule Samen.Kms.AfterRestore do
+@@ -476,7 +476,7 @@ defmodule Samen.Kms.AfterRestore do
+       _none_or_not_yet -> :ok
      end
  
-     if done.truncated?, do: io.out.("more subjects exist: run the command again")
--    if done.failed == [] and done.files_left == [], do: 0, else: 1
-+    if is_list(done.failed) and done.files_left == [], do: 0, else: 1
+-    if done.failed == [] and done.files_left == [] and not match?({:error, _}, done.on_record), do: 0, else: 1
++    if is_list(done.failed) and done.files_left == [] and not match?({:error, _}, done.on_record), do: 0, else: 1
    end
  
    defp finish({:error, reason}, io, opts) do

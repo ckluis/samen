@@ -16,4 +16,4 @@ index 7a9f5031..d92589fd 100644
 -    |> Enum.map(&bound_outcome_meta/1)
    end
  
-   defp bounded_outcomes(_), do: []
+   def bounded_outcomes(_), do: []

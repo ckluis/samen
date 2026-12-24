@@ -1,0 +1,18 @@
+# SABOTAGE: a copy read before the run started moves it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a run the list engine has ended is not moved by a copy read before
+diff --git a/samen_core/lib/samen/automation/run_move.ex b/samen_core/lib/samen/automation/run_move.ex
+index 52e1f0ef..f06868b8 100644
+--- a/samen_core/lib/samen/automation/run_move.ex
++++ b/samen_core/lib/samen/automation/run_move.ex
+@@ -24,7 +24,6 @@ defmodule Samen.Automation.RunMove do
+     |> started(Ash.Changeset.get_data(changeset, :started_at), now)
+     |> ended(to, now)
+     |> AshStateMachine.transition_state(to)
+-    |> Samen.Automation.RunStateGuard.guard()
+     |> Ash.Changeset.filter(Ash.Expr.expr(step_seq == ^seq))
+   end
+ 

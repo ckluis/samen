@@ -1,0 +1,19 @@
+# SABOTAGE: an app starts without a master key that people's keys are wrapped under
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: without a master key that people's keys are wrapped under: it names the version and how many people
+diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
+index 3851ecb0..b0910660 100644
+--- a/samen_core/lib/samen/kms/store_health.ex
++++ b/samen_core/lib/samen/kms/store_health.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Kms.StoreHealth do
+   def check(repo) do
+     with {:ok, held} <- held(),
+          :ok <- tables(repo),
+-         :ok <- no_version_missing(repo, held),
++         _ <- no_version_missing(repo, held),
+          :ok <- versions_open(repo, held),
+          :ok <- none_retired(repo, held),
+          do: store_key(repo)

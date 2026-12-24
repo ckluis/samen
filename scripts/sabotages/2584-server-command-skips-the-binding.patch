@@ -5,15 +5,14 @@
 # TEST_FILES: test/account_boot_test.exs
 # MUST_FAIL: another valid directory refuses the command in production, naming both identifiers
 diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
-index 7517276c..53c86cf7 100644
+index b2397e18..35df02bd 100644
 --- a/samen_core/lib/samen/identity/account_boot.ex
 +++ b/samen_core/lib/samen/identity/account_boot.ex
-@@ -35,7 +35,7 @@ defmodule Samen.Identity.AccountBoot do
- 
+@@ -37,7 +37,6 @@ defmodule Samen.Identity.AccountBoot do
      # a key directory that is the store of another database is refused in production, as the server's boot refuses it; the
      # key store commands (`binding: :report`) say it themselves, in their report
--    if Keyword.get(opts, :binding, :enforce) == :enforce, do: Samen.Kms.Binding.assert_matches!(repo, Keyword.take(opts, [:env_reader]))
-+    if false, do: Samen.Kms.Binding.assert_matches!(repo, Keyword.take(opts, [:env_reader]))
-     :ok
-   end
+     if Keyword.get(opts, :binding, :enforce) == :enforce do
+-      Samen.Kms.Binding.assert_matches!(repo, Keyword.take(opts, [:env_reader]))
+       Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
+     end
  

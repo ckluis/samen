@@ -1,0 +1,19 @@
+# SABOTAGE: a definition that holds neither steps nor actions runs as an empty step and succeeds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a run pinned to a definition without steps
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index f94053bb..ae7a332b 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -67,7 +67,7 @@ defmodule Samen.Automation.Steps do
+     if Enum.all?(actions, &is_map/1), do: {:ok, [only_step(actions)]}, else: {:error, :invalid_definition}
+   end
+ 
+-  def of_definition(_definition), do: {:error, :invalid_definition}
++  def of_definition(_definition), do: {:ok, [only_step([])]}
+ 
+   @doc """
+   The digest of the flat fields a conversion read (`steps_from_digest`). When a workflow's own digest differs from the

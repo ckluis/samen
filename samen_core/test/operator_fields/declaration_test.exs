@@ -8,6 +8,7 @@ defmodule Samen.OperatorFields.DeclarationTest do
   use ExUnit.Case, async: false
 
   alias Samen.OperatorFields
+  alias Spark.Dsl.Transformer
 
   @subject SamenCore.Support.VaultDerivedFixture.Subject
   @key inspect(@subject)
@@ -209,6 +210,35 @@ defmodule Samen.OperatorFields.DeclarationTest do
       assert compile() =~ "needs a resource exposed over JSON:API"
       declare(limit: [type: :text, not_personal: "a", api: false])
       assert {:compiled, _} = compile()
+    end
+
+    test "the rules are laid on after the fields exist, and do not wait for any other step" do
+      assert Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.OperatorFields)
+      refute Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.MaterializePii)
+    end
+
+    test "over JSON:API a resource shows its own list and the fields with `api: true`, never the others" do
+      # this project has no JSON:API library, so the transformer is given the state such a resource has
+      declare(limit: [type: :text, not_personal: "a"], note: [type: :text, not_personal: "a"])
+      assert {:compiled, [limit, note]} = compile("", &Samen.Info.operator_fields/1)
+
+      declare([])
+      assert {:compiled, state} = compile("", & &1.spark_dsl_config())
+
+      exposed =
+        state
+        |> Transformer.persist(:spark_extensions, [AshJsonApi.Resource])
+        |> Transformer.set_option([:samen], :operator_fields, [%{limit | api: true}, note])
+
+      own_list = Transformer.set_option(exposed, [:json_api], :show_fields, [:id])
+      assert {:ok, shown} = Samen.Transformers.OperatorFields.transform(own_list)
+      assert Transformer.get_option(shown, [:json_api], :show_fields) == [:id, :x_limit]
+      assert for(%{name: name, public?: public?} <- Transformer.get_entities(shown, [:attributes]), OperatorFields.name?(name), do: {name, public?}) |> Enum.sort() ==
+               [x_limit: true, x_note: false]
+
+      # a resource that states no list gets none made up
+      assert {:ok, none} = Samen.Transformers.OperatorFields.transform(exposed)
+      assert Transformer.get_option(none, [:json_api], :show_fields) == nil
     end
 
     test "the label is the declared one, or the name as words" do

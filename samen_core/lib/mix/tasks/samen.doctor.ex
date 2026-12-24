@@ -38,11 +38,13 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   ## `--db`: the one row that reads the database (ADR-055)
 
-  `mix samen.doctor --db` additionally starts the app's repo and adds rows (`kms_store_binding`: whether the database is bound to its key store, `Samen.Kms.Binding.describe/1`; and `kms_recorded_lost`, when an
+  `mix samen.doctor --db` additionally starts the app's repo and adds rows (`kms_store_binding`: whether the database is bound to its key store, `Samen.Kms.Binding.describe/1`; `kms_restore`, for a key store kept in the database: whether this database is the one on record,
+  `Samen.Kms.Fingerprint`; and `kms_recorded_lost`, when an
   operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
-  append-only REVOKE cannot bind that role). Without `--db` this task stays config-only and prints a note saying the
+  append-only REVOKE cannot bind that role). A key store kept in the database (`Samen.Kms.DatabaseBacked`, ADR-057) is
+  checked only here: its `kms` row says what the start of the app would say. Without `--db` this task stays config-only and prints a note saying the
   database was not checked.
 
   Explicitly OUT OF SCOPE: the Postgres AI-embeddings extension pre-migration check.
@@ -118,7 +120,7 @@ defmodule Mix.Tasks.Samen.Doctor do
   def report(opts \\ []) do
     [
       repo_row(),
-      kms_row(),
+      kms_row(Keyword.get(opts, :repo)),
       anchor_row(),
       auth_hasher_row(),
       delivery_provider_row()
@@ -155,7 +157,7 @@ defmodule Mix.Tasks.Samen.Doctor do
         limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
       end
 
-    [schema | role] ++ binding_rows(repo) ++ recorded_lost_rows(repo)
+    [schema | role] ++ binding_rows(repo) ++ restore_rows(repo) ++ recorded_lost_rows(repo)
   end
 
   # The key store binding (`Samen.Kms.Binding`): always a row, read now (the doctor is not a request path).
@@ -168,6 +170,15 @@ defmodule Mix.Tasks.Samen.Doctor do
       end
 
     [%{plane: "kms_store_binding", adapter: inspect(repo), status: status}]
+  end
+
+  # Only for a key store that is restored with the database: whether this one is the one on record (`Samen.Kms.Fingerprint`).
+  defp restore_rows(repo) do
+    adapter = Samen.Kms.adapter()
+
+    if Samen.Kms.answers?(adapter, :restore_state, 0),
+      do: [%{plane: "kms_restore", adapter: inspect(repo), status: Samen.Kms.Fingerprint.describe(adapter.restore_state())}],
+      else: []
   end
 
   # Only when an operator has recorded keys lost: the number, as a row (not a failure: a recorded loss is not an outage).
@@ -231,22 +242,27 @@ defmodule Mix.Tasks.Samen.Doctor do
 
   # --- the behaviour-dispatched keystore-adapter check --------------------------------
 
-  defp kms_row do
+  defp kms_row(repo) do
     adapter = Samen.Kms.adapter()
 
     status =
-      if kms_skeleton?(adapter),
-        do: "skeleton (not production-ready)",
-        else: kms_store_status(adapter)
+      cond do
+        kms_skeleton?(adapter) -> "skeleton (not production-ready)"
+        # a key store that has something to check once the database is up (`c:Samen.Kms.start_check/1`): the managed one
+        repo == nil and Samen.Kms.answers?(adapter, :start_check, 1) -> "not checked: this key store is in the database (run `mix samen.doctor --db`)"
+        true -> kms_store_status(adapter)
+      end
 
     %{plane: "kms", adapter: inspect(adapter), status: status}
   end
 
-  # The adapter's own read-only health check (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
+  # What the start of the app would say, in full, for a store that has a start check; else the adapter's own read-only health check
+  # (`Samen.Kms.store_status/0`): for the file-backed store the file metadata
   # of the key directory on this machine, never a network call, a key read or a write.
   defp kms_store_status(adapter) do
-    case Samen.Kms.store_status(adapter) do
+    case if(Samen.Kms.answers?(adapter, :start_check, 1), do: adapter.start_check([]), else: Samen.Kms.store_status(adapter)) do
       :ok -> "ready"
+      {:error, _cause, text} -> "NOT READY: " <> text
       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
     end
   rescue

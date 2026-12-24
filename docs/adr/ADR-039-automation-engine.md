@@ -55,6 +55,7 @@ Materialized per-host by the ADR-004 convention; abbrevs allocated **only** thro
 |---|---|---|---|
 | `Automation.Workflow` | T39 | E1 rule definition | `name`, `status` (enum `draft\|active\|paused`), `trigger_kind` (enum `resource_event\|schedule\|manual`), `resource_key` (catalog key of the target resource), `event` (enum `created\|updated\|destroyed`, resource_event only), `schedule_cron` (bounded cron string, schedule only), `next_fire_at` (utc, schedule only), `conditions` (bounded jsonb, §4.4), `actions` (ordered bounded jsonb of action configs, §5), `owner_id` (bounded FK — the execution principal, §4.5), `disabled_by_operator_at` + `disabled_reason` (enum, §8.4), `webhook_secret` (`public?: false`, §5.3) |
 | `Automation.Run` | T42 | E8 run log | `workflow_id`, `dispatch_key` (unique, §4.6), `state` (AshStateMachine, §8.1), `trigger_kind`, `subject_ref` (object ref string), `depth`, `outcome` (bounded jsonb: per-action `{index, kind, status, error_kind}` — enums/ids only), `started_at`, `finished_at`, `duration_ms`, `error_kind` (bounded enum), `definition` + `definition_digest` (the pinned definition this run executed, §8.5 — non-PII rule structure) |
+| `Automation.Transition` | ADR-061 | History of the runs | `run_id` + `seq` (unique), `from_state`, `to_state`, `from_step`, `to_step`, `outcome`, `cause` (enum `click\|clock\|event\|engine`), `actor_id`; append-only, ids and enums only |
 | `Automation.Reminder` | T41 | E4 | `recipient_id`, `subject_ref`, `remind_at`, `note` 🔒 (vault-routed `pii_attribute`, §6.2), `source` (enum `user\|automation\|system`), `state` (enum `scheduled\|sent\|cancelled`), `sent_at` |
 | `Automation.Escalation` | T41 | E5 | `kind` (bounded string: `"sla_breach"\|"dunning"\|"automation"\|host-registered`), `dedupe_key`, `subject_ref`, `deadline_at`, `chain` (bounded jsonb, §7.2), `current_step`, `next_action_at`, `state` (AshStateMachine, §7.1), `resolved_at` |
 
@@ -470,6 +471,12 @@ list. State machine: `queued → running → succeeded | failed | skipped`. Reco
 timings and outcomes captured without action code knowing about the log. Log rows are
 non-PII by schema (ids/enums/timestamps only — passes `mix samen.verify.no_pii_columns`,
 T42 c3); exception detail beyond `error_kind` goes to Logger, never to rows.
+
+`error_kind` is one of the closed set of `Samen.Automation.ErrorKind`: the skip reasons above, the engine's own kinds and every
+kind an action of the library can answer. A run stores the kind its action answered; an HTTP status is `:delivery_failed`, and a
+kind a host's own action made up is `:action_failed`. The per-action outcome keeps the kind the action answered. What a run does
+for a list of actions is recorded in `SamenCore.Support.AutomationCorpus`. A run that goes through steps also has the states
+`waiting` and `cancelled` and a history of its moves (ADR-061 §6).
 
 T162 adds the two pin columns (`definition`, `definition_digest`) so a row is interpretable
 against the definition that actually ran, not against the rule as it looks today — §8.5.

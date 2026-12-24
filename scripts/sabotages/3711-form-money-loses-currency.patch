@@ -1,0 +1,19 @@
+# SABOTAGE: A form field holds money without its currency code.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/value_test.exs
+# MUST_FAIL: what an input holds reads back as the same value
+diff --git a/samen_web/lib/samen/ui/value.ex b/samen_web/lib/samen/ui/value.ex
+index f8640498..80ba7ef3 100644
+--- a/samen_web/lib/samen/ui/value.ex
++++ b/samen_web/lib/samen/ui/value.ex
+@@ -45,7 +45,7 @@ defmodule Samen.UI.Value do
+   defp named(_value, id), do: "#" <> String.slice(to_string(id), 0, 8)
+ 
+   @doc "The value an input holds, in a form that reads back as the same value: money keeps its currency code."
+-  def input(%Money{} = value), do: "#{Money.to_currency_code(value)} #{Decimal.to_string(Money.to_decimal(value), :normal)}"
++  def input(%Money{} = value), do: "#{Decimal.to_string(Money.to_decimal(value), :normal)}"
+   def input(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+   def input(value), do: value
+ end

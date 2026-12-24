@@ -1,14 +1,15 @@
 defmodule Driftwood.AutomationWiringTest do
   @moduledoc """
   Driftwood's automation is complete (ADR-039 §3.2): a run writes its run log, the reminder and escalation actions write
-  their rows, and the scans that make them fall due are in the crontab the application starts Oban with.
+  their rows, a run that moves writes its history, and the scans that make them fall due are in the crontab the application
+  starts Oban with.
   """
   use Driftwood.ApiCase, async: false
 
   require Ash.Query
 
-  alias Driftwood.Automation.{Escalation, Reminder, Run, Workflow}
-  alias Samen.Automation.RunWorker
+  alias Driftwood.Automation.{Escalation, Reminder, Run, Transition, Workflow}
+  alias Samen.Automation.{Advance, RunRecord, RunWorker}
 
   setup do
     org = Ash.UUID.generate()
@@ -51,6 +52,19 @@ defmodule Driftwood.AutomationWiringTest do
   test "a run whose action fails is in the run log as failed", %{org: org, owner: owner} do
     run!(org, owner, [%{"kind" => "enqueue_reminder", "recipient" => Ash.UUID.generate(), "offset_minutes" => 5}])
     assert [%{state: :failed, error_kind: :invalid_recipient}] = rows(Run, org)
+  end
+
+  test "a run that moves writes its history, which a member of its organisation reads", %{org: org} do
+    workflow = Workflow |> Ash.Changeset.for_create(:create, %{org_id: org, name: "late loads"}, authorize?: false) |> Ash.create!()
+    run = RunRecord.open!(workflow, %{"org_id" => org, "event_id" => "event-1", "trigger_kind" => "manual", "definition" => %{"actions" => []}})
+
+    assert {:ok, %{state: :running, current_step: "s1"} = run} = Advance.take(run, 0, Advance.start(), :engine, next_job: fn _ -> nil end)
+    assert {:ok, %{state: :succeeded}} = Advance.take(run, 1, "ok", :engine, next_job: fn _ -> nil end)
+
+    member = Samen.Scope.new(%{id: Ash.UUID.generate(), org_id: org, role: :member})
+    assert Transition |> Ash.Query.sort(:seq) |> Ash.read!(scope: member) |> Enum.map(&{&1.seq, &1.outcome}) == [{1, "start"}, {2, "ok"}]
+    stranger = Samen.Scope.new(%{id: Ash.UUID.generate(), org_id: Ash.UUID.generate(), role: :owner})
+    assert Ash.read!(Transition, scope: stranger) == []
   end
 
   test "the scans of the mounted resources are in the crontab, once each" do

@@ -161,6 +161,10 @@ per-resource anti-tautology probe:
 - `test/marina_slip_catalog_parity_red_path_test.exs` — deleting a catalog row flips the verifier
 - `priv/marina_slip_anti_tautology_probe.exs` — proves the catalog red path is non-vacuous
 
+To get your own fields instead of the scaffold's, state them:
+`mix samen.gen.resource Slip berth:string:required price:money --scope Marina …`, and add one later with
+`mix samen.gen.field Slip free_from:date`. The types and rules are in [generators](generators.md#stating-the-fields).
+
 Then do what the post-app CI probe does: recompile, re-baseline the drift dict, re-run
 the gate — and, if you want the new table in your dev DB, migrate dev too:
 

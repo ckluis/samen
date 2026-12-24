@@ -136,11 +136,13 @@ defmodule Samen.Schema.Status do
     boot_check!(repo)
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
+    # a key store kept in the database says here whether its keys can be opened (`Samen.Kms.start_check!/1`)
+    Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
     log_append_only_limitation(repo)
     log_recorded_lost_keys(repo)
     started
   rescue
-    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused] ->
+    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
       Supervisor.stop(supervisor)
       reraise e, __STACKTRACE__
   end
