@@ -1,0 +1,19 @@
+# SABOTAGE: A masked value is shown as the token it stands for.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/value_test.exs
+# MUST_FAIL: masked: every function hands a masked value on, and it renders as the mask
+diff --git a/samen_web/lib/samen/ui/value.ex b/samen_web/lib/samen/ui/value.ex
+index f8640498..c8a887dd 100644
+--- a/samen_web/lib/samen/ui/value.ex
++++ b/samen_web/lib/samen/ui/value.ex
+@@ -10,7 +10,7 @@ defmodule Samen.UI.Value do
+   @none "—"
+ 
+   @doc "Any value as text; a missing one is a dash."
+-  def show(%Masked{} = masked), do: masked
++  def show(%Masked{} = masked), do: masked.token
+   def show(value) when value in [nil, ""], do: @none
+   def show(true), do: "Yes"
+   def show(false), do: "No"

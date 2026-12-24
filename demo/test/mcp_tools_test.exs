@@ -373,11 +373,11 @@ defmodule Demo.McpToolsTest do
       pii = fn detail -> for f <- detail["fields"], f["pii"], into: %{}, do: {f["name"], f["delivery"]} end
 
       {:ok, default} = Help.resource(actor(tenant), @router, "contact")
-      assert pii.(default) == %{"dob" => "clear", "emails" => "clear", "full_name" => "clear"}
+      assert pii.(default) == %{"dob" => "clear", "emails" => "clear", "full_name" => "clear", "x_passport" => "clear"}
 
       for raw <- [tenant, operator] do
         {:ok, mcp} = Help.resource(actor(raw), @router, "contact", delivery: :mcp)
-        assert pii.(mcp) == %{"dob" => "masked", "emails" => "masked", "full_name" => "masked"}
+        assert pii.(mcp) == %{"dob" => "masked", "emails" => "masked", "full_name" => "masked", "x_passport" => "masked"}
         assert Enum.find(mcp["fields"], &(&1["name"] == "display_name"))["delivery"] == "clear"
       end
     end
@@ -391,7 +391,7 @@ defmodule Demo.McpToolsTest do
       assert Help.allowed(nil, @router) == []
 
       shown = Help.shown_attributes(Demo.Crm.Contact) |> Enum.map(& &1.name)
-      assert shown == Enum.sort([:id, :display_name, :active, :full_name, :emails, :dob])
+      assert shown == Enum.sort([:id, :display_name, :active, :full_name, :emails, :dob, :x_club, :x_passport])
     end
 
     test "ErrorHints.hint_text/2 answers the fixed table, the invalid_ family and the generic sentence" do

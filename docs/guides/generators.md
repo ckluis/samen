@@ -55,8 +55,57 @@ mix samen.gen.resource --scope Crm --resource Widget --abbrev wdg \
 `mix samen.verify.catalog_meaning`. A missing or empty one, or one that would fail the verifier (fewer than 3 words, over
 300 characters, TODO/TBD/FIXME, `vt_`, a restatement of the name, a non-printable character), is refused before an abbrev
 is reserved or a file is written, naming the rule. Write only what the generated code makes true. A description starting
-with `-` is passed as `--description="-…"`. The generator describes the fixed scaffold fields (`name`, `label`, `status`,
-the vault field) itself and takes no other field specs.
+with `-` is passed as `--description="-…"`. This call gives the scaffold: the fields `name`, `label`, `status` and one vault
+field, each with a description. State your own fields to get those instead.
+
+### Stating the fields
+
+```bash
+mix samen.gen.resource Client name:string:required --scope Crm --abbrev clt --description "A company that is sent invoices." --live
+mix samen.gen.resource Invoice number:string:required amount:money due_on:date status:enum:draft,sent,paid:default=draft client:ref:Client contact_email:email:vault --scope Crm --abbrev inv --description "A bill that is sent to a client." --live
+```
+
+A field is `name:type[:values|:Target][:required][:vault][:clear][:default=X]`. The resource then has exactly the stated fields: in
+the module, the migration, the catalog and the tests, and with `--live` on the list, the page and the form.
+
+| Type | Holds | In a form |
+|---|---|---|
+| `string`, `text` | a line of text; text of any length | text field; text area |
+| `url`, `email`, `phone` | a web address; an e-mail address; a telephone number in the form `+15550100100` | the matching input |
+| `integer`, `decimal` | a number | number |
+| `percent`, `score` | a number from 0 to 100 | number |
+| `duration` | a length of time in seconds | text: `5400` or `PT1H30M` |
+| `money` | an amount with its currency | text: `USD 12.34` |
+| `boolean`, `enum:a,b,c`, `priority` | yes or no; one of the list; low, normal, high or urgent | a choice |
+| `date`, `datetime` | a day; a moment in UTC | date; date and time |
+| `ref:Client` | an entry of another resource of the app, in the same organization | a choice of at most 200 entries |
+
+Personal data:
+
+- `:vault` keeps the value in the vault, and the column holds a token. It works for `string`, `text`, `url`, `email`, `phone`, `date` and `integer`.
+- An `email` or a `phone` must say `:vault`. So must a `string`, `text` or `date` whose name looks like personal data to
+  `mix samen.verify.pii_classify`, for example `birth_date`. A field of another type with such a name is refused until it says `:vault` or `:clear`.
+- The command names the `string` and `text` fields it stores as clear text. No rule can know what people will write there.
+
+`:required` refuses an entry without the field. `:default=X` works for `string`, `integer`, `decimal`, `boolean`, `enum` and `priority`.
+The catalog description of a field is made from its type and rules; `--describe "due_on=Day the client must have paid"` replaces it.
+
+## Adding a field later: `mix samen.gen.field`
+
+```bash
+mix samen.gen.field Invoice paid_on:date
+mix ecto.migrate
+mix samen.catalog.dump --output schema.dict.json
+```
+
+It edits the resource and its list, page and form, and writes a migration and a test. Write `Crm.Invoice` when two scopes have an
+`Invoice`. `--description` says what the field holds, and `--no-live` leaves the screens alone.
+
+- All edits are computed before the first is written. When a file no longer has a line the generator looks for, the command names the
+  file and the line and changes nothing. Then add the field by hand: the resource, a migration, the three screens.
+- The migration only adds. A `:required` field without a default needs a table without entries. The command asks the app's
+  database, and the migration asks again on every database it runs on. Give the field a default, or leave out `:required`.
+- A new field is not in the JSON:API until the app lists it there (cookbook, Recipe 6).
 
 ## Adding an agent: `mix samen.gen.agent`
 

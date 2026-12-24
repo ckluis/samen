@@ -1,0 +1,19 @@
+# SABOTAGE: A CSV import does not ask for a required operator field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_csv_search_test.exs
+# MUST_FAIL: a row without a required field is an error of that row
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index 32493b28..b652c551 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -410,7 +410,7 @@ defmodule Samen.Web.Csv do
+     # Vault.Change) see the acting actor at BUILD time — the same call shape the
+     # UI forms and Samen.Factory use.
+     resource
+-    |> Ash.Changeset.for_create(action, attrs, scope: scope, context: Samen.OperatorFields.person_context())
++    |> Ash.Changeset.for_create(action, attrs, scope: scope, context: %{})
+     |> Ash.create()
+     |> case do
+       {:ok, _record} ->

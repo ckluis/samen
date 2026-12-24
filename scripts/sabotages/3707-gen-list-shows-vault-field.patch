@@ -1,0 +1,18 @@
+# SABOTAGE: The generated list has a column for a vault value.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: a resource holds the stated fields and none of the scaffold's
+diff --git a/samen_core/lib/samen/gen/field_edit.ex b/samen_core/lib/samen/gen/field_edit.ex
+index 7f75ab90..ee8779d2 100644
+--- a/samen_core/lib/samen/gen/field_edit.ex
++++ b/samen_core/lib/samen/gen/field_edit.ex
+@@ -138,7 +138,6 @@ defmodule Samen.Gen.FieldEdit do
+   @spec new_form(String.t(), FieldSpec.t()) :: String.t()
+   def new_form(source, f), do: form_control(source, f, "nil")
+ 
+-  defp index_column(source, %{vault?: true}), do: source
+   defp index_column(source, %{type: "text"}), do: source
+ 
+   defp index_column(source, f) do

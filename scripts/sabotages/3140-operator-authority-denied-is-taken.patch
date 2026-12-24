@@ -1,0 +1,19 @@
+# SABOTAGE: A write that says it has no authority of the operator has it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: nor when the console says no
+diff --git a/samen_core/lib/samen/policy/operator_field_refused.ex b/samen_core/lib/samen/policy/operator_field_refused.ex
+index 6522a5fd..0204c30b 100644
+--- a/samen_core/lib/samen/policy/operator_field_refused.ex
++++ b/samen_core/lib/samen/policy/operator_field_refused.ex
+@@ -17,7 +17,7 @@ defmodule Samen.Policy.OperatorFieldRefused do
+   def describe(_opts), do: "a field that only the operator writes is set without the operator's authority"
+ 
+   @impl true
+-  def match?(_actor, %{changeset: %Ash.Changeset{context: %{samen_operator_write: true}}}, _opts), do: {:ok, false}
++  def match?(_actor, %{changeset: %Ash.Changeset{context: %{samen_operator_write: _}}}, _opts), do: {:ok, false}
+ 
+   def match?(_actor, %{changeset: %Ash.Changeset{} = changeset}, _opts),
+     do: {:ok, changeset.resource |> OperatorFields.operator_written() |> Enum.any?(&sets?(changeset, &1))}

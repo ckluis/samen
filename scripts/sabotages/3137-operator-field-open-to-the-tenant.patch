@@ -1,0 +1,19 @@
+# SABOTAGE: A field that does not say who writes it is open to the tenant
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: who writes a field is the operator unless the declaration opens it
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index b3adac71..902f95b8 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -158,7 +158,7 @@ defmodule Samen.OperatorFields do
+       vault: options[:vault],
+       not_personal: options[:not_personal],
+       values: options[:values],
+-      written_by: Keyword.get(options, :written_by, :operator),
++      written_by: Keyword.get(options, :written_by, :tenant),
+       required: Keyword.get(options, :required, false),
+       api: Keyword.get(options, :api, false)
+     }

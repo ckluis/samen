@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: the columns and form fields come from the resource: PII included, org_id and id never
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index bb627ddb..8dafdd4a 100644
+index 358ede52..416b9216 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -93,7 +93,7 @@ defmodule Samen.Web.Records do
-     resource
-     |> Ash.Resource.Info.attributes()
-     |> Enum.filter(& &1.public?)
--    |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
-+    |> Enum.reject(&(&1.name in @hidden_columns))
-     |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii})
-   end
+@@ -101,7 +101,7 @@ defmodule Samen.Web.Records do
+       resource
+       |> Ash.Resource.Info.attributes()
+       |> Enum.filter(&(&1.public? and not Samen.OperatorFields.name?(&1.name)))
+-      |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
++      |> Enum.reject(&(&1.name in @hidden_columns))
+       |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii, operator: nil})
  
+     own ++ Enum.map(fields, &%{name: &1.name, label: &1.label, pii?: &1.vault != nil, operator: &1})

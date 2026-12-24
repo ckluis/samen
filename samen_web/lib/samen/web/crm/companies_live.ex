@@ -28,6 +28,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -175,11 +176,13 @@ defmodule Samen.Web.CRM.CompaniesLive do
 
   defp new_company_form(mount, scope) do
     Mount.resource(mount, Company)
-    |> AshPhoenix.Form.for_create(:create, scope: scope)
+    |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context())
     |> to_form()
   end
 
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+  defp with_org(params, socket) do
+    socket.assigns.samen_mount |> Mount.resource(Company) |> OperatorFields.params(params) |> Map.put("org_id", socket.assigns.org_id)
+  end
 
   defp ensure_return_to(socket) do
     if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
@@ -319,6 +322,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
               <.form_field field={f[:size]} label="Size" />
               <.form_field field={f[:website]} label="Website" type="url" />
               <.form_field field={f[:notes]} label="Notes" type="textarea" />
+              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Company)} form={f} />
               <:actions>
                 <.button variant="primary" type="submit">Save company</.button>
                 <.button type="button" phx-click="cancel_new">Cancel</.button>

@@ -1,21 +1,19 @@
-# SABOTAGE: An option that nothing serves is ignored
+# SABOTAGE: An unknown option is ignored
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/operator_fields/declaration_test.exs
-# MUST_FAIL: an option that nothing serves yet is refused instead of ignored
+# MUST_FAIL: a name declared twice, an unknown option and a wrong shape are refused
 diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
-index f132ce0a..a2c1f604 100644
+index b3adac71..3369a8ab 100644
 --- a/samen_core/lib/samen/operator_fields.ex
 +++ b/samen_core/lib/samen/operator_fields.ex
-@@ -63,8 +63,8 @@ defmodule Samen.OperatorFields do
-   @menu Map.new(FieldTypeMenu.menu() -- ["string"], &{String.to_atom(&1), Module.concat([FieldTypeMenu.ash_type(&1)])})
-   @types Map.merge(@menu, @plain)
-   @always_vaulted [:email, :phone, :address]
--  @options [:type, :label, :vault, :not_personal, :values]
--  @later [:api, :required]
-+  @options [:type, :label, :vault, :not_personal, :values, :api, :required]
-+  @later [:none]
-   @guide "docs/upgrade/from-v0.1.0.md step D32"
+@@ -174,7 +174,7 @@ defmodule Samen.OperatorFields do
+       not Keyword.keyword?(options) ->
+         "takes a keyword list, got: #{inspect(options)}"
  
-   # ---------------------------------------------------------------------------
+-      unknown = Enum.find(Keyword.keys(options), &(&1 not in @options)) ->
++      unknown = Enum.find(Keyword.keys(options), &(&1 == :none)) ->
+         "has the unknown option `#{unknown}`; it takes #{Enum.map_join(@options, ", ", &"`#{&1}:`")}"
+ 
+       not is_map_key(@types, options[:type]) ->
