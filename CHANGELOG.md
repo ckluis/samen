@@ -19,6 +19,11 @@ All notable changes to Samen are recorded here. The format follows
 - `SamenCore.Support.AutomationCorpus` records what the engine does for 36 workflows, as a test an engine is judged by.
 - An app that mounts Automation reserves an abbrev, names `transition_module` and adds one migration (`Samen.Automation.Migration.add_run_states/3`): step D53 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
+
+- The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
+- `scripts/sabotage` without an argument prints its usage and exits 2. The whole corpus is `scripts/ci full`.
+
 ### Added: the step form of a workflow, its rules, and a dry run of the conversion
 
 - `Samen.Automation.Steps` is the form a workflow will be stored in: steps that act, decide, wait or ask a person, each with its outcomes and where they lead (ADR-061). `Samen.Automation.Steps.Validate` refuses a step nothing reaches, an outcome that leads nowhere, a loop on which nothing waits, an action its own check refuses, and a field that is not condition-eligible in any step.
