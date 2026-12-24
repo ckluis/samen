@@ -38,7 +38,7 @@
 # evidence section still names which test killed each mutant. `--list` prints
 # the derived additions per target.
 #
-# ── THE FIVE CONTRACTS (do not weaken any of them) ───────────────────────────
+# ── THE SIX CONTRACTS (do not weaken any of them) ───────────────────────────
 #  1. BASELINE GREEN FIRST. Before a target's first mutant, its owning tests run
 #     UNMUTATED and MUST pass. Skipping this is the vacuity that makes mutation
 #     testing lie: against an already-red suite EVERY mutant scores as killed and
@@ -63,6 +63,10 @@
 #  5. THE FULL REPORT COMES FIRST. Unlike sabotage.sh (fail-fast), this runs the
 #     whole selection and fails at the END, because the value of a mutation run
 #     is the complete survivor list, not the first one.
+#  6. EVERY PLANNED MUTANT HAS A VERDICT. The run passes only when killed + ledger-exempt +
+#     build-refused is the number of mutants it planned. SIGINT/SIGTERM ends it as FAILED
+#     (exit 130/143) and stops the test process. A work directory, app or target that is gone fails it
+#     at once. A test process ended by a signal with no failed test is NO VERDICT, never BUILD-REFUSED.
 #
 # ── SELECTION ────────────────────────────────────────────────────────────────
 # Default (no flags) = the TIER-1 watch-list in scripts/mutation/targets.tsv:
@@ -184,16 +188,54 @@ RUNNER="${SAMEN_MUTATION_RUNNER:-mix test \$MUT_TEST_FILES}"
 # In-flight restore state: the file currently mutated + its pristine snapshot.
 INFLIGHT_TARGET=""
 INFLIGHT_SNAPSHOT=""
+SNAPSHOT_B64=""   # the snapshot's bytes, kept in this process too: the work directory can go
+TEST_PID=""       # the test run in progress
+sel_mutants=0; killed=0; survived=0; exempted=0; build_refused=0; no_verdict=0
+
+restore_target() { # restore_target <relpath> <snapshot>
+  if [[ -f "$2" ]]; then cp "$2" "$REPO_ROOT/$1"; else base64 -d <<<"$SNAPSHOT_B64" > "$REPO_ROOT/$1"; fi
+}
+
+descendants() { local c; for c in $(pgrep -P "$1"); do descendants "$c"; echo "$c"; done; }
+
+# Stop the test run in progress and all it started: TERM, and KILL for what is left after five seconds.
+stop_tests() {
+  [[ -n "$TEST_PID" ]] || return 0
+  local pids i left p
+  pids="$(descendants "$TEST_PID") $TEST_PID"; TEST_PID=""
+  # shellcheck disable=SC2086  # a list of pids
+  kill -TERM $pids 2>/dev/null
+  for i in $(seq 1 50); do
+    left=""; for p in $pids; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    [[ -n "$left" ]] || return 0
+    sleep 0.1
+  done
+  # shellcheck disable=SC2086
+  kill -KILL $left 2>/dev/null
+}
 
 cleanup() {
   # Contract 3: never leave a mutated tree behind, on ANY exit path.
-  if [[ -n "$INFLIGHT_TARGET" && -n "$INFLIGHT_SNAPSHOT" && -f "$INFLIGHT_SNAPSHOT" ]]; then
+  stop_tests
+  if [[ -n "$INFLIGHT_TARGET" ]]; then
     echo "!! cleanup: restoring in-flight mutant target $INFLIGHT_TARGET"
-    cp "$INFLIGHT_SNAPSHOT" "$REPO_ROOT/$INFLIGHT_TARGET" || true
+    restore_target "$INFLIGHT_TARGET" "$INFLIGHT_SNAPSHOT" || true
   fi
   rm -rf "$WORK"
 }
-trap cleanup EXIT INT TERM
+
+verdicts() { echo $((killed + survived + exempted + build_refused)); }
+
+# A trap that returns lets the run go on: this one ends it (the EXIT trap cleans up).
+stopped() { # stopped <signal> <exit code>
+  trap '' INT TERM
+  echo ""
+  echo "MUTATION GATE: FAILED — stopped by $1: $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+  exit "$2"
+}
+trap cleanup EXIT
+trap 'stopped SIGINT 130' INT
+trap 'stopped SIGTERM 143' TERM
 
 fail() {
   echo ""
@@ -207,6 +249,13 @@ arg_err() {
   echo "Run 'mutate.sh --list' to preview a selection, or see this script's header" >&2
   echo "for the full flag reference." >&2
   exit 2
+}
+
+# Contract 6: without its work directory, the app or the target there is nothing to judge a mutant by.
+require_tree() { # require_tree <app> <relpath>
+  [[ -d "$WORK" && -f "$MUTANTS" ]] || fail "the work directory $WORK is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+  [[ -f "$REPO_ROOT/$1/mix.exs" ]] || fail "the app $1 is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+  [[ -f "$REPO_ROOT/$2" ]] || fail "the target $2 is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
 }
 
 usage() {
@@ -635,8 +684,13 @@ run_tests() { # run_tests <app> <tests> <phase> <target> <outfile>
     cd "$REPO_ROOT/$app" || exit 97
     export MUT_TEST_FILES="$tests" MUT_PHASE="$phase" MUT_TARGET="$target"
     eval "$RUNNER"
-  ) > "$out" 2>&1
-  return $?
+  ) > "$out" 2>&1 < /dev/null &
+  # In the background and waited for, so that a signal is acted on now and not when the tests end.
+  TEST_PID=$!
+  local rc
+  wait "$TEST_PID"; rc=$?
+  TEST_PID=""
+  return $rc
 }
 
 # A red baseline names what is red: every failure block ExUnit printed (`N) test …` through its stack trace), the seed
@@ -662,7 +716,6 @@ first_failure_name() {
   grep -E '^[[:space:]]*[0-9]+\) test' "$1" | head -1 | sed 's/^[[:space:]]*[0-9]*) //'
 }
 
-killed=0; survived=0; exempted=0; build_refused=0
 SURVIVOR_LOG="$WORK/survivors"; : > "$SURVIVOR_LOG"
 REFUSED_LOG="$WORK/build_refused"; : > "$REFUSED_LOG"
 EVIDENCE="$WORK/evidence"; : > "$EVIDENCE"
@@ -687,6 +740,7 @@ timing_line() {
 
 while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
   [[ -n "$relpath" ]] || continue
+  require_tree "$app" "$relpath"
 
   # New target → snapshot it and prove its owning suite is GREEN unmutated.
   if [[ "$relpath" != "$current_target" ]]; then
@@ -694,6 +748,7 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
     current_target="$relpath"
     snapshot="$WORK/snapshot.$(echo "$relpath" | tr '/' '_')"
     cp "$REPO_ROOT/$relpath" "$snapshot"
+    SNAPSHOT_B64="$(base64 < "$REPO_ROOT/$relpath")"
     baseline_sha="$(shasum -a 256 "$REPO_ROOT/$relpath" | cut -d' ' -f1)"
 
     echo ""
@@ -721,7 +776,7 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
 
   if ! (cd "$REPO_ROOT" && elixir "$ENGINE" apply "$relpath" "$line" "$col" "$from" "$to") >"$WORK/apply.out" 2>&1; then
     cat "$WORK/apply.out"
-    cp "$snapshot" "$REPO_ROOT/$relpath"
+    restore_target "$relpath" "$snapshot"
     INFLIGHT_TARGET=""; INFLIGHT_SNAPSHOT=""
     fail "$mut_id: engine refused to apply the mutant (stale site?)"
   fi
@@ -731,9 +786,10 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
   status=$?
 
   # Restore BEFORE judging, so a failed assertion never strands a mutated tree.
-  cp "$snapshot" "$REPO_ROOT/$relpath"
-  printf '%s\t%d\n' "$relpath" $((SECONDS - timing_mark)) >> "$TIMING"; timing_mark=$SECONDS
+  restore_target "$relpath" "$snapshot"
   INFLIGHT_TARGET=""; INFLIGHT_SNAPSHOT=""
+  require_tree "$app" "$relpath"
+  printf '%s\t%d\n' "$relpath" $((SECONDS - timing_mark)) >> "$TIMING"; timing_mark=$SECONDS
 
   after_sha="$(shasum -a 256 "$REPO_ROOT/$relpath" | cut -d' ' -f1)"
   [[ "$after_sha" == "$baseline_sha" ]] \
@@ -759,6 +815,10 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
     kname="$(first_failure_name "$out")"
     echo "    killed by: $kname"
     printf '%s\t%s:%s\t%s\t%s>%s\t%s\n' "$relpath" "$line" "$col" "$family" "$from" "$to" "$kname" >> "$EVIDENCE"
+  elif [[ $status -gt 128 ]]; then
+    # Ended by a signal (out of memory, a cancelled job): neither a test nor the compiler said anything about this mutant.
+    no_verdict=$((no_verdict + 1))
+    echo "    *** NO VERDICT (the test process was ended by signal $((status - 128)), and no test had failed) $family $from->$to at ${line}:${col}"
   else
     # Non-zero exit with NO named test failure: the mutant never reached a test,
     # the COMPILER rejected it (contract 2). Correct-by-construction, so no test
@@ -808,6 +868,7 @@ echo "  killed            : $killed"
 echo "  survived (unexempt): $survived"
 echo "  survived (ledger) : $exempted"
 echo "  build-refused     : $build_refused   [compiler rejects the mutant — not scored as kills, contract 2]"
+[[ $no_verdict -eq 0 ]] || echo "  no verdict        : $no_verdict   [the test process was ended by a signal, contract 6]"
 if [[ -s "$TIMING" ]]; then
   # one line per target, in the column order of scripts/mutation/rates.tsv: path, seconds per mutant
   while IFS= read -r t; do
@@ -860,6 +921,11 @@ if [[ -s "$OBSOLETE" && $OBSOLETE_ENFORCED -eq 1 ]]; then
   echo "is how a ledger stops being a debt list and becomes a blindfold."
   fail "$(grep -c '' "$OBSOLETE") ledger entry(ies) are obsolete — their mutants are now killed"
 fi
+
+# Contract 6, from the counters of this process and not from the files of the work directory.
+[[ $no_verdict -eq 0 ]] || fail "$no_verdict mutant(s) got no verdict: the test process was ended by a signal (contract 6)"
+[[ $((killed + exempted + build_refused)) -eq $sel_mutants ]] \
+  || fail "$((killed + exempted + build_refused)) of $sel_mutants planned mutants have a verdict that passes (contract 6)"
 
 echo ""
 if [[ $FILTER_ACTIVE -eq 1 ]]; then

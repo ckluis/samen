@@ -1,0 +1,19 @@
+# SABOTAGE: mutate.sh passes with fewer verdicts than planned mutants
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gate_verdict_test.exs
+# MUST_FAIL: MUTSTOP mutate.sh passes only when every planned mutant has a verdict
+diff --git a/scripts/mutate.sh b/scripts/mutate.sh
+index 97d9bef4..6ff1debf 100755
+--- a/scripts/mutate.sh
++++ b/scripts/mutate.sh
+@@ -924,7 +924,7 @@ fi
+ 
+ # Contract 6, from the counters of this process and not from the files of the work directory.
+ [[ $no_verdict -eq 0 ]] || fail "$no_verdict mutant(s) got no verdict: the test process was ended by a signal (contract 6)"
+-[[ $((killed + exempted + build_refused)) -eq $sel_mutants ]] \
++[[ $((killed + exempted + build_refused)) -le $sel_mutants ]] \
+   || fail "$((killed + exempted + build_refused)) of $sel_mutants planned mutants have a verdict that passes (contract 6)"
+ 
+ echo ""

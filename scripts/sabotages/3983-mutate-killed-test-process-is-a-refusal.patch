@@ -1,0 +1,19 @@
+# SABOTAGE: A test process ended by a signal counts as refused by the compiler
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gate_verdict_test.exs
+# MUST_FAIL: MUTSTOP mutate.sh passes only when every planned mutant has a verdict
+diff --git a/scripts/mutate.sh b/scripts/mutate.sh
+index 97d9bef4..934d2174 100755
+--- a/scripts/mutate.sh
++++ b/scripts/mutate.sh
+@@ -815,7 +815,7 @@ while IFS=$'\t' read -r relpath line col family from to lsha app tests; do
+     kname="$(first_failure_name "$out")"
+     echo "    killed by: $kname"
+     printf '%s\t%s:%s\t%s\t%s>%s\t%s\n' "$relpath" "$line" "$col" "$family" "$from" "$to" "$kname" >> "$EVIDENCE"
+-  elif [[ $status -gt 128 ]]; then
++  elif [[ $status -gt 1280 ]]; then
+     # Ended by a signal (out of memory, a cancelled job): neither a test nor the compiler said anything about this mutant.
+     no_verdict=$((no_verdict + 1))
+     echo "    *** NO VERDICT (the test process was ended by signal $((status - 128)), and no test had failed) $family $from->$to at ${line}:${col}"

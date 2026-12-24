@@ -1118,13 +1118,14 @@ def make_digest(text):
     if LOG_SEP in text:  # drop the driver's own log header (the cmd echo)
         text = text.split(LOG_SEP + "\n", 1)[-1]
     exu = parse_exunit(text)
-    lines = []
+    # the sabotage harness names all its failed patches in one line: first, where no cap below can cut it off
+    lines = list(dict.fromkeys(l.rstrip() for l in text.splitlines() if l.startswith("SABOTAGE HARNESS: FAILED PATCHES")))
     for f in exu[:10]:
         lines.append(f["test"] + ("  @ " + f["loc"] if f["loc"] else ""))
         lines.extend("    " + d for d in f["detail"])
     if len(exu) > 10:
         lines.append("… and %d more failing test(s)" % (len(exu) - 10))
-    seen = set()
+    seen = set(lines)
     for l in text.splitlines():
         if SPECIAL.search(l) and not EXU_HDR.match(l) and l.strip() not in seen:
             seen.add(l.strip())

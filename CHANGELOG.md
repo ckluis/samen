@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the mutation gate passes only when every planned mutant has a verdict
+
+- `scripts/mutate.sh` ends as FAILED on SIGINT (exit 130) and SIGTERM (exit 143), stops its test process and restores the target. A work
+  directory, app or target that is gone fails the run. A test process ended by a signal is "no verdict" and fails the run at its end.
+  `ALL PASSED` needs killed, ledger-exempt and build-refused mutants to add up to the planned number (ADR-049, contract 6).
+
+### Changed: a sabotage run names every patch that fails
+
+- `scripts/sabotage.sh` goes on after a patch whose suite passes, whose named test does not flip or whose build is refused, once the tree
+  is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
+  show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
+  the run at once.
+
 ### Added: a campaign is sent in the background
 
 - An admin starts a campaign on its page and can leave. A job on the new queue `:campaigns` queues one email for each subscriber of the

@@ -85,7 +85,7 @@ literals under `@moduledoc`/`@doc`/`@typedoc`/`@impl`/`@deprecated`/`@derive` ar
 itself is a codepoint-exact splice at the site's line/column, which is what makes the byte-exact
 restore contract cheap and total.
 
-### 2.2 The five contracts
+### 2.2 The six contracts
 
 1. **Baseline green first.** Before a target's first mutant, its owning tests run UNMUTATED and
    must pass. Skipping this is the vacuity that makes a mutation gate lie: against an already-red
@@ -101,6 +101,10 @@ restore contract cheap and total.
 4. **A survivor fails the gate** unless it carries a ledger entry (§3).
 5. **The full report comes first.** Unlike `sabotage.sh` (fail-fast), this runs the whole selection
    and fails at the END — the value of a mutation run is the complete survivor list.
+6. **Every planned mutant has a verdict.** The run passes only when killed, ledger-exempt and build-refused mutants
+   add up to the number it planned. SIGINT/SIGTERM ends the run as FAILED (exit 130/143) and stops the test process. A
+   work directory, app or target that is gone fails the run at once. A test process ended by a signal with no failed test
+   is NO VERDICT, never `BUILD-REFUSED`, and fails the run at its end. Proof: `MUTSTOP` in `scripts/ci_test.sh`.
 
 ### 2.3 Selection
 

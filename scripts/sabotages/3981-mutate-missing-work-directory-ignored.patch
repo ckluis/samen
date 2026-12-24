@@ -1,0 +1,19 @@
+# SABOTAGE: A work directory that is gone does not fail the run of mutate.sh
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gate_verdict_test.exs
+# MUST_FAIL: MUTSTOP mutate.sh passes only when every planned mutant has a verdict
+diff --git a/scripts/mutate.sh b/scripts/mutate.sh
+index 97d9bef4..837d9ce6 100755
+--- a/scripts/mutate.sh
++++ b/scripts/mutate.sh
+@@ -253,7 +253,7 @@ arg_err() {
+ 
+ # Contract 6: without its work directory, the app or the target there is nothing to judge a mutant by.
+ require_tree() { # require_tree <app> <relpath>
+-  [[ -d "$WORK" && -f "$MUTANTS" ]] || fail "the work directory $WORK is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
++  [[ -d "$REPO_ROOT" ]] || fail "the work directory $WORK is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+   [[ -f "$REPO_ROOT/$1/mix.exs" ]] || fail "the app $1 is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+   [[ -f "$REPO_ROOT/$2" ]] || fail "the target $2 is gone — $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+ }
