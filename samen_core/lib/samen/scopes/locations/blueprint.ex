@@ -48,6 +48,7 @@ defmodule Samen.Scopes.Locations.Blueprint do
         column (ADR-037 §5.10 — `ash_geo` REJECT).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

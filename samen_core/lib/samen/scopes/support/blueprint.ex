@@ -155,6 +155,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         `Message`'s own moduledocs.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -347,6 +348,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         this reconciliation).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -501,6 +503,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         by plane exactly like a live row (§5.1) — trash, not erasure.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -640,6 +643,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         (T37h). This is the roster's named masking-on-archived target (INV-1).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -753,6 +757,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         policy; existing tickets keep their `sla_id` FK untouched.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -851,6 +856,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         primitives' `File`/`Webhook`/`FeatureFlag`, T37e).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -945,6 +951,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         registration is good practice for an auditor trail.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1053,6 +1060,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         mint/preview/respond functions, never a raw Ash bypass policy.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

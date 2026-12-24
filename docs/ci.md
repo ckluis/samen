@@ -231,7 +231,7 @@ The catalog-meaning verifier (`mix samen.verify.catalog_meaning`, `Samen.Catalog
 `ci.sh` step 1c, right after the `schema.dict.json` drift check. It fails when a catalogued table or field has no description, or a
 present one is low quality (trimmed, at least 3 words, at most 300 characters, no TODO/TBD/FIXME or `vt_`, not a restatement of the
 name), and on bad synonyms (1-40 characters, unique within a resource, never another field's name or label, and, across the app's
-tables, never another table's label, name or synonym) or bad units. It reads compile-time metadata only and needs NO database, so it
+tables, never another table's label, name or synonym; a framework synonym gives way to a table of the app's own) or bad units. It reads compile-time metadata only and needs NO database, so it
 sits before every DB-backed verifier. It fails closed: zero resources, or a resource whose meaning it cannot read, is a violation.
 The debt that exists today is each app's committed `<app>/catalog_meaning.baseline`: a sorted list of its undescribed `table_name` and
 `table_name.logical_name` entries under a `# ceiling: N` header equal to the count. The undescribed set must EQUAL the list: a new

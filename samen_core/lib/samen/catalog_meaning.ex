@@ -18,7 +18,8 @@ defmodule Samen.CatalogMeaning do
     * **R4 synonyms**: 1-40 characters; unique within a resource, case-insensitively, across table and field
       synonyms; never equal to another field's logical name or label. Across tables of one app: a TABLE synonym may
       not equal another table's label, humanized resource name, table name or synonym; a FIELD synonym may not equal
-      another table's label or synonym ("file" on an attachment must not name the Files table). A table with the
+      another table's label or synonym ("file" on an attachment must not name the Files table). A framework synonym
+      that names a table of the app's own does not count: it is left out (`Samen.Catalog.Synonyms`). A table with the
       SAME label (the twin mount of a scope a host mounts twice) is exempt: twins are one concept.
     * **R5 units**: at most 40 characters, and none authored where the type fixes its own. (The `meaning`
       transformer refuses both at compile time; this re-checks the catalogue so a host that bypassed the DSL is
@@ -32,7 +33,7 @@ defmodule Samen.CatalogMeaning do
   """
 
   alias Samen.AI.VtSentinel
-  alias Samen.Catalog.Meaning
+  alias Samen.Catalog.{Meaning, Synonyms}
   alias Samen.CatalogMeaning.Baseline
 
   @min_words 3
@@ -82,17 +83,19 @@ defmodule Samen.CatalogMeaning do
   """
   @spec introspect([module()]) :: {[table_info()], [String.t()]}
   def introspect(resources) when is_list(resources) do
+    app_names = Synonyms.app_names(resources)
+
     {oks, errors} =
       resources
       |> Enum.uniq()
-      |> Enum.map(&introspect_one/1)
+      |> Enum.map(&introspect_one(&1, app_names))
       |> Enum.split_with(&match?({:ok, _}, &1))
 
     {Enum.map(oks, fn {:ok, info} -> info end), Enum.map(errors, fn {:error, message} -> message end)}
   end
 
-  defp introspect_one(resource) do
-    {:ok, read(resource)}
+  defp introspect_one(resource, app_names) do
+    {:ok, read(resource, app_names)}
   rescue
     e ->
       Samen.Observability.Failure.report(:catalog_meaning_introspect, nil, e)
@@ -102,10 +105,10 @@ defmodule Samen.CatalogMeaning do
          "a resource the verifier cannot read is never skipped"}
   end
 
-  defp read(resource) do
+  defp read(resource, app_names) do
     tam = Samen.Catalog.table(resource)
-    table = Meaning.table(resource)
-    meanings = Meaning.fields(resource)
+    table = Meaning.table(resource, app_names)
+    meanings = Meaning.fields(resource, app_names)
     types = Map.new(Ash.Resource.Info.attributes(resource), &{to_string(&1.name), &1.type})
     authored = Map.new(Spark.Dsl.Extension.get_entities(resource, [:meaning]), &{to_string(&1.name), &1.units})
     rel_descriptions = Meaning.relationship_descriptions(resource)
@@ -114,7 +117,7 @@ defmodule Samen.CatalogMeaning do
       table_name: tam.table_name,
       resource: tam.resource,
       label: table.label,
-      module_label: module_label(resource),
+      module_label: Meaning.module_label(resource),
       description: table.description,
       synonyms: table.synonyms,
       fields:
@@ -141,8 +144,6 @@ defmodule Samen.CatalogMeaning do
         end
     }
   end
-
-  defp module_label(resource), do: resource |> Module.split() |> List.last() |> Macro.underscore() |> Meaning.humanize()
 
   # --- the debt ---------------------------------------------------------------------------------------------------
 
@@ -291,7 +292,7 @@ defmodule Samen.CatalogMeaning do
 
   defp stem(word), do: String.trim_trailing(word, "s")
 
-  defp norm(text), do: text |> String.trim() |> String.downcase() |> String.replace("_", " ")
+  defp norm(text), do: Synonyms.normalize(text)
 
   # R4, within one resource.
   defp synonym_findings(t) do

@@ -67,6 +67,7 @@ defmodule Samen.Scopes.Work.Blueprint do
         (ADR-041 §3.5) — a task outlives its project's archival.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -154,6 +155,7 @@ defmodule Samen.Scopes.Work.Blueprint do
         (Activity parity, default-deny-CDC-excluded, never plaintext-mirrored).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

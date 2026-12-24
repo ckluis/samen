@@ -122,6 +122,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
         already type-based, not name-based).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -224,6 +225,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
         `full_name` masking-on-archived 3-proof (T37e) exercises exactly this row.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -399,6 +401,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
         live row (§5.1) — trash, not erasure.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -540,6 +543,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
         writes. Org-scoped. No PII — it is an org-level policy flag.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

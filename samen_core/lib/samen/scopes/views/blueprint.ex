@@ -72,6 +72,7 @@ defmodule Samen.Scopes.Views.Blueprint do
         PII: `name`/`surface`/`params` are operator-authored, non-secret facets.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

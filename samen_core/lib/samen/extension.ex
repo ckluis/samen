@@ -120,6 +120,15 @@ defmodule Samen.Extension do
                 "through its own read action's policy, so it is never offered to an external " <>
                 "agent: no MCP tool is generated for it or for a relationship to it. Usually set via `use Samen.Resource, internal: true`."
           ],
+          framework: [
+            type: :boolean,
+            required: false,
+            default: false,
+            doc:
+              "When true, the framework's own code declares the resource, so an app cannot edit its catalog texts: a " <>
+                "synonym of it that names a table of the app's own is left out (`Samen.Catalog.Synonyms`). Set by the " <>
+                "framework's blueprints via `use Samen.Resource, framework: true`; an app never sets it."
+          ],
           keyset_sort: [
             type: :atom,
             required: false,

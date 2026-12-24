@@ -2627,8 +2627,9 @@ Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those table
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
    now; until then the gate names each of them.
-3. Run `mix samen.verify.catalog_meaning`. A synonym has one owner in an app, so it names any text of your own that uses one of the new words
-   for another table (`label` for a tag, `bill` for an invoice, `supplier` for a vendor). Change your own word.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
+   a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
 
 Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`

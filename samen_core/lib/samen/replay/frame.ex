@@ -6,6 +6,7 @@ defmodule Samen.Replay.Frame do
   destruction oracle like any other column.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.Replay.Domain,
     data_layer: AshPostgres.DataLayer,

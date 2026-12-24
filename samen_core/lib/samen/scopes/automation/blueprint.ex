@@ -57,6 +57,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         (enforced at write by `Samen.Automation.NonPiiPredicates`).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -372,6 +373,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         at rest, tenant plane resolves clear, operator plane masks.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -537,6 +539,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         flags, dunning cases) lives entirely OUTSIDE this resource.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -762,6 +765,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         that simply, by construction, carries no PII column to begin with).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1021,6 +1025,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
       defmodule unquote(module) do
         @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. No personal data by schema."
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

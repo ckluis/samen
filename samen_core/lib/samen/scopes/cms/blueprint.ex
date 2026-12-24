@@ -202,6 +202,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         (`<Page>.Archival`, issue #96 D3); the cascades are Block's listeners.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -385,6 +386,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         content the reader is not otherwise authorized to see.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -561,6 +563,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         `Block.Version` snapshot; history is read from `<Module>.Version`.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -691,6 +694,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         not a composition child of any other CMS resource in this scope).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -778,6 +782,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         Archivable. No cascade (§5.4 default).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -878,6 +883,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         fixture for this scope (two independent belongs_to consumers).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

@@ -62,6 +62,7 @@ defmodule Samen.Scopes.Calendar.Blueprint do
         to get wrong).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

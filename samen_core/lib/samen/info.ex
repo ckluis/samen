@@ -79,6 +79,16 @@ defmodule Samen.Info do
     Spark.Dsl.Extension.get_opt(resource, [:samen], :internal, false) == true
   end
 
+  @doc """
+  Does the framework's own code declare the resource (`use Samen.Resource, framework: true`), or the history table of one it
+  declares? `false` for a resource an app wrote. `Samen.Catalog.Synonyms` lets the app's own names win over the framework's words.
+  """
+  @spec framework?(module()) :: boolean()
+  def framework?(resource) do
+    Spark.Dsl.Extension.get_opt(resource, [:samen], :framework, false) == true or
+      (function_exported?(resource, :version_source_resource, 0) and framework?(resource.version_source_resource()))
+  end
+
   @doc "The fields the operator's config added to the resource (`Samen.OperatorFields`), in the declared order."
   @spec operator_fields(Spark.Dsl.t() | module()) :: [Samen.OperatorFields.field()]
   def operator_fields(resource) do

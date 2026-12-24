@@ -29,6 +29,7 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
         Archivable (ADR-040 §5.9). Org-scoped.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -149,6 +150,7 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
         Archivable (ADR-040 §5.9). Org-scoped.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

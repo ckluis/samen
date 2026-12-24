@@ -548,7 +548,7 @@ Never add a line to the baseline. **Now described:** an entry you described is s
 `mix samen.verify.catalog_meaning --shrink` and commit the smaller file. **Quality** (fewer than 3 words, over 300 characters,
 TODO/TBD/FIXME, `vt_`, a restatement of the name, an untrimmed text; a synonym that is empty, over 40 characters, repeated in the
 resource, another field's name or label, or another table's label, name or synonym; units over 40 characters or authored on a type
-that fixes its own) is never baselinable: rewrite the text. **No resources / unreadable resource:** the verifier fails closed,
+that fixes its own) is never baselinable: rewrite the text. A framework synonym never clashes with a table of your own: it gives way. **No resources / unreadable resource:** the verifier fails closed,
 so fix the domains config or the resource it names; `--init` and `--shrink` refuse to run in that state. A renamed table makes its old
 entries stale and its new ones new: describe the new table rather than moving the entries. The samen_core ratchet test
 (`catalog_meaning_ratchet_test.exs`) additionally fails a baseline that gained an entry or raised its ceiling against the merge base, a baseline file that is

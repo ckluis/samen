@@ -85,6 +85,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -168,6 +169,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         trip, T37d).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -266,6 +268,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         the T37d red test).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -365,6 +368,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         template leaves its linked `send` rows live (no PII on this resource).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -470,6 +474,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         Org-scoped. No PII (the send row carries only opaque IDs).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -799,6 +804,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         updated/deleted in normal flow). Org-scoped. No PII (only opaque IDs).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -899,6 +905,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         unaffected red test).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1027,6 +1034,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         `authorize?: false` as a framework emit, like the movement ledger).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

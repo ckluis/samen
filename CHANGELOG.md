@@ -20,6 +20,9 @@ All notable changes to Samen are recorded here. The format follows
   `Demo.PrimitivesCatalogBehaviourTest`, `Demo.BillingCatalogBehaviourTest`, `Demo.SupportCatalogBehaviourTest`,
   `Demo.MarketingCatalogBehaviourTest`, `Demo.ContentCatalogBehaviourTest`, `Samen.VersionMeaningTest` and
   `Samen.Web.ViewsCatalogBehaviourTest` run the real actions beside the live sentence.
+- The app's own names win: a framework synonym that is the label, module name, table name or synonym of a table of the app is left out,
+  in `schema.dict.json`, `/api/help`, its MCP form and `mix samen.verify.catalog_meaning` alike (`Samen.Catalog.Synonyms`). An app with
+  a table `Bill` keeps that word, and the framework's invoice does without it. A synonym the app wrote itself still has one owner.
 - The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
 

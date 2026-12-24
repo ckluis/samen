@@ -78,6 +78,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
         (`#{unquote(abbrev)}_doc`), no publish workflow, no shared storage.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -177,6 +178,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
         (`#{unquote(abbrev)}_note`), no publish workflow, no shared storage.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
