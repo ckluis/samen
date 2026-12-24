@@ -1,0 +1,122 @@
+# ADR-057 — A managed key store: wrapped keys in the database, master keys outside it
+
+- **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
+  (section 3), the tables, the store and its verifier (section 4). Not built: the start check, restore detection, rotation, import
+  and the way back. A production build refuses the store until they are.
+- **Date:** 2026-12-23
+- **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
+  ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
+- **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
+  `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
+  `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
+  `mix samen.verify.kms_store`.
+
+---
+
+## 1. Decision
+
+Samen has two key stores for production, one contract (`Samen.Kms`):
+
+| | File store, `Samen.Kms.FileBacked` | Managed store, `Samen.Kms.DatabaseBacked` |
+|---|---|---|
+| A person's key | random, one per person | the same |
+| Where it is, wrapped | a protected folder outside the database | a table of the app's database |
+| Master key | `master.key` in that folder | the app's environment, later a cloud key service |
+| What must be backed up | the database and the folder | the database, and once the master key |
+| Database backup taken before an erasure | does not contain the person's key | contains it, wrapped |
+
+The file store stays, supported as it is. An app changes stores only by an explicit import. The managed store is for an app that
+cannot, or would rather not, keep a volume.
+
+## 2. What erasing a person means in the managed store
+
+Erasing a person clears their wrapped key in one committed statement. From that commit the running app cannot read their protected
+fields. Earlier copies of the row remain for a while in dead rows, the write-ahead log, replicas and every database backup taken
+before the erasure. Each is still wrapped: useless without the master key, readable with it.
+
+So the erasure is complete with respect to backups when those backups have expired, and **after a backup is restored the
+erasures made since that backup must be applied again** (`mix <app>.kms.after_restore`). The file store does not need that for
+protected fields, because its keys are not in the database. This is the price of the managed store, and every text about it says so.
+
+The sentences that may be used for it:
+
+- "Erasing a person destroys their key. The running app can no longer read their protected fields. Database backups made earlier
+  still contain that key in encrypted form until they expire."
+- "Each person's key is stored in the database, encrypted under a master key that is kept outside the database and its backups."
+
+The sentences that may not: that a restore cannot bring a key back, that the key is outside the backups, that a person is erased
+from backups. They hold for the file store only.
+
+**The bound that rotation gives.** A rotation re-wraps the live keys under a new master key and changes nothing in older backups.
+Those may hold the same key under each version it ever had, so a key is beyond recovery only when every version from its first to
+its last is destroyed. The tombstone records both. A version is retired one backup-retention period after the rotation that
+replaced it; "retired" is the operator's statement that every copy of that master key is destroyed.
+
+## 3. The wrapper and its keys
+
+**A wrapper holds the master keys** (`Samen.Kms.Wrapper`: `wrap/2`, `unwrap/3`, `versions/0`, `readiness/1`). The store never sees
+one. `Samen.Kms.Wrapper.Local` takes them from the environment; a cloud key service is another wrapper, named by
+`config :samen_core, :kms_wrapper`. `Samen.Kms.WrapperCase` is the contract as tests, for the wrappers in this repository and for a
+package of its own.
+
+**Wrap format 2.** `Samen.Kms.Crypto.wrap_bound/4` is AES-256-GCM as before, with a leading format byte, and it authenticates the
+subject and the master key version. A wrapped key copied to another person's row, or said to be of another version, does not open.
+The file store keeps format 1: its files stay as they are.
+
+**The keyring.** `SAMEN_KMS_MASTER_KEYS="k2:<key>,k1:<key>"`: a name (`k` and 1 to 6 digits), a colon, 32 bytes in URL-safe base64;
+the first is current. `Samen.Kms.Keyring` refuses a variable that is missing, malformed, of a wrong length or with a name or key
+twice; the refusal names the variable, the entry's position and the command, and quotes nothing of it. A production build also
+refuses the published development key, which is what an unset variable reads as elsewhere.
+
+The keyring is held outside every process, behind functions, and the variable is removed from the environment of the running system
+once it is read. The platform's secret store, the environment the operating system started the process with, and a memory dump can
+still show a key. An operator who cannot accept that uses a cloud wrapper.
+
+`mix samen.kms.generate_master_key` prints a new entry once. A copy of it belongs in a place that is not the database provider: a
+lost master key is the loss of every protected field.
+
+## 4. The tables, the store and its verifier
+
+**The tables** are a schema component of their own, `samen_kms_store` (ADR-055), because only an app that chooses this store has
+them. The host's delegate migration calls `Samen.Kms.StoreSchema.up/2`. `kms_subject_key` has one row per person: `active` with the
+wrapped key, `shredded` without it and with the attestation, or `exported` without it when the key went back to the file store.
+`kms_key_version` holds a check value per master key version. `kms_store_state` is one row for what the later parts record.
+
+The database itself keeps an erasure on record: a check allows no wrapped key beside a tombstone, a trigger refuses to change the
+row of an erased person, and no row is deleted or truncated. A rollback of the component is refused while `kms_subject_key` has a
+row, and `SAMEN_SCHEMA_ALLOW_DATA_LOSS` does not change that: the rows are the only copy of the keys.
+
+**The store** (`Samen.Kms.DatabaseBacked`) works in the repo named by `:vault_repo`, inside the caller's transaction:
+
+- Creating a key inserts and then answers with the stored row, so concurrent first writers get one key. A creation that rolls back
+  leaves none, and an erasure is final when its transaction commits.
+- The first key starts the store with a key of its own, under the reserved subject `sys:store`. The store's identity (what a
+  database is bound to, `Samen.Kms.Binding`) is an HMAC under that key, so it survives a rotation. An empty store beside live vault
+  rows, or in a database bound to another store, makes no key.
+- A key is made only under a master key whose check value opens: another key under a known name makes none.
+- A row says whether a person has a key, without a master key. Opening one needs the master key; a master key that is missing, or a
+  database that does not answer, is `:unavailable`, never "destroyed" and never "absent".
+- `backups_disabled?/0` is `false`. An erasure counts as complete with respect to backups when the declared retention has passed.
+- The statements that carry a wrapped key are kept out of the log and out of telemetry.
+
+**The verifier** (`mix samen.verify.kms_store`): the tables equal the committed snapshot, checks and triggers included; no rewrite
+rule is on them; no publication, no catalog row and no Ash resource names them.
+
+## 5. Alternatives
+
+| Alternative | Why not |
+|---|---|
+| Replace the file store | An app runs on it, and its promise about backups is the stronger one. |
+| A second database for the keys | One more thing to run and back up, and its backups raise the same question as the first one's. |
+| Derive each key from the master key and the person's id | No key could be destroyed without destroying all of them (ADR-001 §10). |
+| Encrypt the fields under the master key directly | No erasure by key destruction at all. |
+| Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
+
+## 6. Consequences
+
+- ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
+  replaced by section 2: a bound in time, and a command after every restore.
+- One app instance per database stays the rule (ADR-054). Two overlapping instances with the same keyring both work; one that lacks
+  a version cannot open what is wrapped under it, answers `:unavailable`, and writes nothing.
+- The key rows and the data they protect are written by one database role. Reading the database alone yields no plaintext; the role
+  that owns the tables can destroy keys.

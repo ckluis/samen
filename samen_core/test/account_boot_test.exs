@@ -7,7 +7,8 @@ defmodule Samen.Identity.AccountBootTest do
   the host application, its endpoint and Oban are not running). Here, the parts a unit can pin: the six generated
   task templates boot through `AccountBoot` and through nothing that starts the application.
   """
-  use ExUnit.Case, async: true
+  # not async: it shares the sandbox connection and sets the app's key store, both of the whole node
+  use ExUnit.Case, async: false
 
   alias Samen.Identity.AccountBoot
 

@@ -1,0 +1,18 @@
+# SABOTAGE: inspecting the keyring prints the master keys
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_keyring_test.exs
+# MUST_FAIL: inspect shows the names and no key, for the keyring and for what holds it
+diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
+index 32ebcc84..99761a26 100644
+--- a/samen_core/lib/samen/kms/keyring.ex
++++ b/samen_core/lib/samen/kms/keyring.ex
+@@ -166,6 +166,6 @@ defmodule Samen.Kms.Keyring do
+   end
+ 
+   defimpl Inspect do
+-    def inspect(keyring, _opts), do: "#Samen.Kms.Keyring<" <> Enum.join(keyring.versions, ", ") <> ">"
++    def inspect(keyring, _opts), do: "#Samen.Kms.Keyring<" <> Enum.map_join(keyring.versions, ", ", &(&1 <> Kernel.inspect(keyring.lookup.(&1)))) <> ">"
+   end
+ end

@@ -1,0 +1,19 @@
+# SABOTAGE: a master key that is cut short is accepted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_keyring_test.exs
+# MUST_FAIL: each malformed keyring is refused by its cause, naming the variable and the command and no byte of the keyring
+diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
+index 32ebcc84..0cc831b3 100644
+--- a/samen_core/lib/samen/kms/keyring.ex
++++ b/samen_core/lib/samen/kms/keyring.ex
+@@ -129,7 +129,7 @@ defmodule Samen.Kms.Keyring do
+     with [name, encoded] <- String.split(entry, ":", parts: 2),
+          true <- name =~ @name,
+          {:ok, key} <- Base.url_decode64(encoded, padding: false) do
+-      if byte_size(key) == @key_bytes,
++      if byte_size(key) <= @key_bytes,
+         do: {:ok, {name, key}},
+         else: refuse(:master_key_wrong_length, "the key of entry #{position} is not #{@key_bytes} bytes long")
+     else

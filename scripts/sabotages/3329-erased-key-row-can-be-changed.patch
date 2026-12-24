@@ -1,0 +1,19 @@
+# SABOTAGE: the database lets the row of an erased subject be made active again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kms_store_schema_test.exs
+# MUST_FAIL: the row of an erased subject is never changed, and no row is ever deleted
+diff --git a/samen_core/lib/samen/kms/store_schema/v01.ex b/samen_core/lib/samen/kms/store_schema/v01.ex
+index bf345ce0..235353cf 100644
+--- a/samen_core/lib/samen/kms/store_schema/v01.ex
++++ b/samen_core/lib/samen/kms/store_schema/v01.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Kms.StoreSchema.V01 do
+         IF TG_OP = 'DELETE' THEN
+           RAISE EXCEPTION 'kms_subject_key: a row is never deleted';
+         END IF;
+-        IF OLD.kms_state = 'shredded' THEN
++        IF OLD.kms_state = 'shredded' AND NEW.kms_state = 'exported' THEN
+           RAISE EXCEPTION 'kms_subject_key: the row of an erased subject is never changed';
+         END IF;
+         IF NEW.kms_subject_id <> OLD.kms_subject_id OR NEW.kms_first_version <> OLD.kms_first_version THEN

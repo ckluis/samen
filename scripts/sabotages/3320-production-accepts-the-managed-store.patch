@@ -1,0 +1,19 @@
+# SABOTAGE: a production build starts with a key store whose start check and restore handling are not built
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: refuses the adapter at its start; another build starts with it
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..bcbc9674 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Kms.DatabaseBacked do
+   @doc "Production readiness: a production build refuses this adapter."
+   @spec prod_readiness(keyword()) :: {:error, :not_released, String.t()}
+   def prod_readiness(_opts \\ []) do
+-    {:error, :not_released,
++    if Process.get(:never), do: {:error, :not_released,
+      "Samen.Kms.DatabaseBacked is not released for production: its start check, restore detection and rotation are not built."}
+   end
+ 
