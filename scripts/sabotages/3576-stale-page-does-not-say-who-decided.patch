@@ -1,0 +1,19 @@
+# SABOTAGE: a page that is out of date does not say who decided
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: that is out of date says who decided, and changes nothing
+diff --git a/samen_web/lib/samen/web/automation/run_live.ex b/samen_web/lib/samen/web/automation/run_live.ex
+index 89733ed8..bfeff84c 100644
+--- a/samen_web/lib/samen/web/automation/run_live.ex
++++ b/samen_web/lib/samen/web/automation/run_live.ex
+@@ -152,7 +152,7 @@ defmodule Samen.Web.Automation.RunLive do
+ 
+   defp decided({:ok, :decided}, _seq, _assigns), do: {:ok, "Your decision was recorded."}
+   defp decided({:ok, :second_person_needed}, _seq, _assigns), do: {:ok, "Your choice was recorded. Somebody else has to confirm it before the run goes on."}
+-  defp decided({:error, :already_decided}, seq, assigns), do: {:error, ended_by(Enum.find(assigns.history, &(&1.seq == seq + 1)), assigns) ++ [" Nothing was changed."]}
++  defp decided({:error, :already_decided}, seq, assigns), do: {:error, ended_by(Enum.find(assigns.history, &(&1.seq == seq)), assigns) ++ [" Nothing was changed."]}
+   defp decided({:error, reason}, _seq, _assigns), do: {:error, RunText.refusal(reason)}
+ 
+   # How the step ended that the person's page still showed.

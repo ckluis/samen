@@ -1,0 +1,19 @@
+# SABOTAGE: nobody is told of a run that waits for a decision at its first step
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: goes to the active members who hold the role, and no other
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 10e2481d..3512e5f5 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -381,7 +381,7 @@ defmodule Samen.Automation.Engine do
+     with {:ok, key} <- one_of_its_record(definition, wf, args),
+          {:ok, waits} <- waits(run_row, Advance.start(), definition, args) do
+       waits = if match?({:ok, {:waiting, _key}}, Advance.target(run_row, Advance.start())), do: waits, else: Map.put(waits, :lease_until, lease())
+-      run_row |> advance(Advance.start(), :engine, [next_job: &ask_job/1, waits: waits, open_key: key], args) |> entered(run_row)
++      run_row |> advance(Advance.start(), :engine, [next_job: fn _ -> nil end, waits: waits, open_key: key], args) |> entered(run_row)
+     else
+       {:refused, reason} -> {:skip, reason}
+       refusal -> refusal
