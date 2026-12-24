@@ -78,7 +78,9 @@ defmodule Samen.Automation.ConvertTest do
 
       assert stored(@before) == before
       for workflow <- workflows, stored = reload(workflow) do
-        assert {:ok, stored.steps} == Steps.of_workflow(workflow)
+        {:ok, steps} = Steps.of_workflow(workflow)
+        # An escalation becomes a wait and a notice, where its settings are ones it can run with.
+        assert stored.steps == (case Steps.Unfold.steps(steps), do: ({:ok, unfolded} -> unfolded; {:error, :invalid_escalation} -> steps))
         assert stored.steps_from_digest == Steps.flat_digest(stored)
       end
 

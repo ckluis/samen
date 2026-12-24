@@ -54,7 +54,8 @@ defmodule Samen.Web.Automation.Draft do
   def open(workflow) do
     {state, steps} =
       case Steps.of_workflow(workflow) do
-        {:ok, steps} -> {:ok, steps}
+        # An escalation is shown as the wait and the notice a save makes of it.
+        {:ok, steps} -> with({:error, _it_stays} <- Steps.Unfold.steps(steps), do: {:ok, steps})
         # The steps are what the list of actions stood for before another release changed it.
         {:error, :two_versions} -> {:two_versions, workflow.steps}
         {:error, reason} -> {reason, []}

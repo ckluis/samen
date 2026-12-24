@@ -392,6 +392,30 @@ defmodule Samen.Web.AutomationRunsTest do
     end
   end
 
+  describe "the notice of a notify action" do
+    use Samen.MaskingCase
+
+    test "says which workflow and which step, and the inbox links it to the run; an operator sees the mask", ctx do
+      notify = %{"key" => "s1", "kind" => "actions", "title" => "Tell the admin", "config" => %{"actions" => [%{"kind" => "notify", "recipient" => ctx.ids.admin}]}, "outcomes" => [out("ok", "end"), out("failed", "end_failed")]}
+      run = ctx.org_id |> workflow!(ctx.ids.owner, [notify]) |> start!()
+      assert run.state == :succeeded
+      text = ~s(The workflow "Approve the offer" reached the step "Tell the admin".)
+
+      inbox = H.open_socket(login(ctx, :admin), Samen.Web.Notifications.InboxLive, "/notifications", ctx.org_id)
+      page = render_html(Samen.Web.Notifications.InboxLive, inbox.assigns)
+      assert page =~ Phoenix.HTML.Safe.to_iodata(text) |> IO.iodata_to_binary()
+      assert page =~ ~s(href="/automation/runs/#{run.id}?org=#{ctx.org_id}")
+
+      [notice] = Notification |> Ash.Query.filter(org_id == ^ctx.org_id and event_type == "workflow.fired") |> Ash.Query.ensure_selected([:rendered_body]) |> Ash.read!(authorize?: false)
+      tenant = resolve_on_plane(notice, Notification, :tenant, repo: Samen.WebTest.Repo).rendered_body
+      operator = resolve_on_plane(notice, Notification, :operator, repo: Samen.WebTest.Repo).rendered_body
+      assert_two_plane!(tenant, operator, text)
+      assert_masked_dom!("<td>#{operator}</td>", [text])
+      assert_leak_detected!("<td>#{tenant}</td>", text)
+      refute inspect(notice.metadata) =~ "Approve the offer"
+    end
+  end
+
   test "a person who is no member sees none of the pages", ctx do
     run = waiting!(ctx)
     socket = run_page(ctx, :member, run)

@@ -215,6 +215,19 @@ a later release would refuse.
 an old one alike; there is no second way with its own code in `gen.app`. The migration calls `Samen.Automation.Migration.create_all/2`, which lays the tables as
 they are today; a test compares them with those the migrations of several releases gave Driftwood.
 
+**D37. An escalation of a tenant's workflow is a wait and a notice.** The `escalate` action opened a case beside the run, which nobody could see or stop. As steps
+(`Samen.Automation.Steps.Unfold`) it is the other actions at once, a wait until the deadline and a `notify` for each person of the chain, so the run shows
+where it is and can be cancelled. A save of a list of actions and `mix samen.automation.convert` store these steps and leave the list alone: the release
+before runs it as it did, and a way back pauses nothing. `of_workflow/1` knows the two for the same. A workflow that is not converted, and a run pinned to a list, open the escalation
+as before. An author is not offered the kind, and a save of steps refuses it. Three things differ, and the conversion lists the workflows they touch: a
+workflow that waits has one open run for a record, so another start in the meantime is skipped instead of moving the deadline; a run without a
+record tells for each start; and a stopped workflow holds its waits. An escalation in a step with more steps after it is not converted, because a wait in its
+place would hold those up; an admin replaces it. The escalation engine stays for support deadlines, dunning and chat, and finishes the cases that are open.
+
+**D38. A notice says which workflow and which step it comes from.** The `notify` action names both and holds no id and nothing of the record; the
+notification's metadata names the run, and the inbox links to it. The names are the author's free text, so they stand in the vaulted body only, and an operator sees
+the mask. The notices the engine sends by itself (`Samen.Automation.Notices`) still name neither.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 

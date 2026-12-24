@@ -30,6 +30,7 @@ defmodule Samen.Automation.Convert do
           converts: non_neg_integer(),
           current: non_neg_integer(),
           unknown: [row()],
+          escalations: [row()],
           refused: [row()]
         }
   @type done :: %{converted: non_neg_integer(), restored: non_neg_integer(), report: report(), failed: [row()]}
@@ -42,6 +43,8 @@ defmodule Samen.Automation.Convert do
       it already;
     * `unknown` lists those among them with an action of a kind this app does not register. The action is kept; a run of it
       fails, as it does today;
+    * `escalations` lists the workflows with an `escalate` action that hold it still: most become a wait and a notice
+      (`Samen.Automation.Steps.Unfold`), and the reason says so; the others keep it until an admin changes them;
     * `refused` lists the workflows that have no step form. They are left as they are.
   """
   @spec dry_run(keyword()) :: {:ok, report()} | {:error, :no_automation_module}
@@ -100,8 +103,8 @@ defmodule Samen.Automation.Convert do
   end
 
   defp report(workflows) do
-    report = Enum.reduce(workflows, %{checked: 0, converts: 0, current: 0, unknown: [], refused: []}, &count_in/2)
-    %{report | unknown: Enum.reverse(report.unknown), refused: Enum.reverse(report.refused)}
+    report = Enum.reduce(workflows, %{checked: 0, converts: 0, current: 0, unknown: [], escalations: [], refused: []}, &count_in/2)
+    %{report | unknown: Enum.reverse(report.unknown), escalations: Enum.reverse(report.escalations), refused: Enum.reverse(report.refused)}
   end
 
   defp count_in(workflow, report) do
@@ -111,10 +114,24 @@ defmodule Samen.Automation.Convert do
       {:ok, %{steps: steps, unknown: unknown}} ->
         rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
         current = if current?(workflow, steps), do: 1, else: 0
-        %{report | converts: report.converts + 1, current: report.current + current, unknown: Enum.reverse(rows) ++ report.unknown}
+        %{report | converts: report.converts + 1, current: report.current + current, unknown: Enum.reverse(rows) ++ report.unknown, escalations: escalations(workflow, steps) ++ report.escalations}
 
       {:error, reason} ->
         %{report | refused: [row(workflow, reason) | report.refused]}
+    end
+  end
+
+  @alone "its escalation becomes a wait and a notice"
+  @beside "its escalation becomes a wait and a notice; while a run waits, another start for the same record is skipped, with the other actions of the workflow"
+  @kept "an escalation runs beside the steps after it and stays; an admin replaces it by a wait and a notice"
+
+  # What the conversion does to an escalation, for each workflow whose stored form has one.
+  defp escalations(workflow, steps) do
+    cond do
+      Enum.any?(steps, &Steps.Unfold.escalates?/1) -> [row(workflow, @kept)]
+      current?(workflow, steps) or not Steps.Unfold.of_list?(steps, workflow.actions) -> []
+      length(workflow.actions) == 1 -> [row(workflow, @alone)]
+      true -> [row(workflow, @beside)]
     end
   end
 
