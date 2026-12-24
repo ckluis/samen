@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: a new app uses the framework's Identity, Primitives and Approvals
+
+- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in the config, and one
+  migration that calls the framework creates their tables (ADR-058). The app has no module, no abbrev and no migration of its own for
+  them. The default app is 675 lines shorter, a headless one 124.
+- `<App>.Operator` holds what the company sells and answers for, Billing and Support, and the router names it for every page. A name it
+  has no resource for means the framework's resource (`Samen.Suite.Names.resource/2`).
+- A generated web app names its memberships in the config (`Samen.Identity.ActiveMember`), so what acts for a person
+  later, such as a workflow for its owner, reads that person's rights without another setting.
+- `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has, the framework's or its own.
+- The page of erasures in the settings names the person who asked, also when the app's people are in the framework's Identity.
+- An existing app changes nothing: step D35 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a person's data is exported and erased from the settings
 
 - `/settings/privacy` is part of `samen_settings_routes`, so every app with the settings has it. An owner or an admin finds a record of

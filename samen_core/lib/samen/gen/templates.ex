@@ -8,11 +8,10 @@ defmodule Samen.Gen.Templates do
   app is correct-by-construction: it passes the full samen_core verifier gate on first run.
 
   WS-D D2 (ADR-022): `files/2` grows the set conditionally — `files(false, false)` is the
-  original 26-file headless (data-only) output, byte-for-byte unchanged (`--headless`,
-  AC-G4-10); `files(true, false)` swaps the `[MOD]` templates (mix.exs, config,
+  headless (data-only) output (`--headless`, AC-G4-10); `files(true, false)` swaps the `[MOD]` templates (mix.exs, config,
   application.ex, .gitignore, README) for their web variants and adds the web tree (the
-  pawchart 5-file `*_web/` shape), the Primitives mount, the operator namespace (the
-  driftwood shape), and their migrations.
+  pawchart 5-file `*_web/` shape) and the operator namespace (the driftwood shape) with its
+  migration. The framework's own domains (ADR-058) need no file: the config lists them.
 
   WS-D D3 (ADR-022): `files(true, true)` — the default — further swaps the api `[MOD]`
   templates (mix.exs gains ash_json_api; vertical.ex gains the DENY-BY-DEFAULT `json_api`
@@ -51,8 +50,6 @@ defmodule Samen.Gen.Templates do
   @api_key_auth_plug_ex File.read!(Path.join(@templates_dir, "api_key_auth_plug_ex.eex"))
   @external_resource Path.join(@templates_dir, "api_router_ex.eex")
   @api_router_ex File.read!(Path.join(@templates_dir, "api_router_ex.eex"))
-  @external_resource Path.join(@templates_dir, "approvals_ex.eex")
-  @approvals_ex File.read!(Path.join(@templates_dir, "approvals_ex.eex"))
   @external_resource Path.join(@templates_dir, "application_ex.eex")
   @application_ex File.read!(Path.join(@templates_dir, "application_ex.eex"))
   @external_resource Path.join(@templates_dir, "application_ex_web.eex")
@@ -91,8 +88,6 @@ defmodule Samen.Gen.Templates do
   @home_live_ex File.read!(Path.join(@templates_dir, "home_live_ex.eex"))
   @external_resource Path.join(@templates_dir, "m_app_resources.eex")
   @m_app_resources File.read!(Path.join(@templates_dir, "m_app_resources.eex"))
-  @external_resource Path.join(@templates_dir, "m_approvals.eex")
-  @m_approvals File.read!(Path.join(@templates_dir, "m_approvals.eex"))
   @external_resource Path.join(@templates_dir, "m_ash_functions.eex")
   @m_ash_functions File.read!(Path.join(@templates_dir, "m_ash_functions.eex"))
   @external_resource Path.join(@templates_dir, "m_aud_event.eex")
@@ -113,8 +108,6 @@ defmodule Samen.Gen.Templates do
   @m_migration_meta File.read!(Path.join(@templates_dir, "m_migration_meta.eex"))
   @external_resource Path.join(@templates_dir, "m_mount_operator_scopes.eex")
   @m_mount_operator_scopes File.read!(Path.join(@templates_dir, "m_mount_operator_scopes.eex"))
-  @external_resource Path.join(@templates_dir, "m_mount_primitives_scope.eex")
-  @m_mount_primitives_scope File.read!(Path.join(@templates_dir, "m_mount_primitives_scope.eex"))
   @external_resource Path.join(@templates_dir, "m_reveal.eex")
   @m_reveal File.read!(Path.join(@templates_dir, "m_reveal.eex"))
   @external_resource Path.join(@templates_dir, "m_tnt_object_record.eex")
@@ -133,8 +126,6 @@ defmodule Samen.Gen.Templates do
   @operator_ex File.read!(Path.join(@templates_dir, "operator_ex.eex"))
   @external_resource Path.join(@templates_dir, "page_controller_ex.eex")
   @page_controller_ex File.read!(Path.join(@templates_dir, "page_controller_ex.eex"))
-  @external_resource Path.join(@templates_dir, "primitives_ex.eex")
-  @primitives_ex File.read!(Path.join(@templates_dir, "primitives_ex.eex"))
   @external_resource Path.join(@templates_dir, "agents_md.eex")
   @agents_md File.read!(Path.join(@templates_dir, "agents_md.eex"))
   @external_resource Path.join(@templates_dir, "readme.eex")
@@ -194,7 +185,7 @@ defmodule Samen.Gen.Templates do
 
   # The framework domains a generated web app mounts (`priv/templates/config_exs_web.eex`'s
   # `ash_domains` / `host_domains` lists name the same ones; `Samen.AI.ModelCallTemplateTest` keeps them equal).
-  @mounted_domains [Samen.Replay.Domain]
+  @mounted_domains [Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Approvals, Samen.Replay.Domain]
 
   @doc "The framework domains a generated web app mounts."
   @spec mounted_domains() :: [module()]
@@ -202,7 +193,7 @@ defmodule Samen.Gen.Templates do
 
   @doc """
   The migration files a generated app needs for the framework domains it MOUNTS, beyond the file sets
-  below (which mount only `Samen.Replay.Domain`). An app that mounts `Samen.AI.Domain` gets the model-call
+  below (the suites of ADR-058 need none, the kernel migration creates their tables). An app that mounts `Samen.AI.Domain` gets the model-call
   trace table's two-line delegate (`Samen.AI.ModelCall.Migration`, ADR-043 §3.2c); any other list adds nothing.
   Today no generated app mounts `Samen.AI.Domain`, so no default set carries it.
   """
@@ -287,7 +278,6 @@ defmodule Samen.Gen.Templates do
       {"lib/<%= otp_app %>/billing.ex", billing_ex()},
       {"lib/<%= otp_app %>/vertical.ex", vertical_ex()},
       {"lib/<%= otp_app %>/aggregate.ex", aggregate_ex()},
-      {"lib/<%= otp_app %>/approvals.ex", approvals_ex()},
       {"priv/repo/migrations/20260705010000_ash_functions.exs", m_ash_functions()},
       {"priv/repo/migrations/20260705010100_oban.exs", m_oban()},
       {"priv/repo/migrations/20260705010200_vault_tables.exs", m_vault()},
@@ -297,12 +287,11 @@ defmodule Samen.Gen.Templates do
       {"priv/repo/migrations/20260705015000_catalog_tables.exs", m_catalog()},
       {"priv/repo/migrations/20260705020000_aud_event.exs", m_aud_event()},
       {"priv/repo/migrations/20260705110000_migration_meta.exs", m_migration_meta()},
-      # ADR-055: ONE delegate to the framework-owned kernel schema (reveal, audit chain, suspension, ledgers, ...).
+      # ADR-055, ADR-058: ONE delegate to the framework-owned schema (its domains' tables, reveal, audit chain, suspension, ledgers, ...).
       {"priv/repo/migrations/20260705120000_samen_kernel.exs", m_samen_kernel()},
       {"priv/repo/migrations/20260706070000_tnt_field.exs", m_tnt_field()},
       {"priv/repo/migrations/20260706080000_tnt_object_record.exs", m_tnt_object_record()},
       {"priv/repo/migrations/20260709100000_app_resources.exs", m_app_resources()},
-      {"priv/repo/migrations/20260709150000_add_approvals.exs", m_approvals()},
       {"priv/ci_bootstrap.exs", ci_bootstrap()},
       {"priv/anti_tautology_probe.exs", anti_tautology_probe()},
       {"test/test_helper.exs", test_helper()},
@@ -340,12 +329,9 @@ defmodule Samen.Gen.Templates do
       # The prod block of every web app: SECRET_KEY_BASE from the environment (the one template;
       # `--deploy` adds its database/host/KMS parts to it, see `runtime_exs/1`).
       {"config/runtime.exs", runtime_exs(false)},
-      # Data-layer mounts the web surfaces read (Primitives → notifications/flags;
-      # Operator → the ADR-010 control-plane workspace) + their catalog-in-tx migrations.
-      {"lib/<%= otp_app %>/primitives.ex", primitives_ex()},
+      # The ADR-010 control-plane workspace's Billing and Support, and their catalog-in-tx migration. What else the web surfaces
+      # read (people, notifications, files, flags) is the framework's: `config/config.exs` lists its domains.
       {"lib/<%= otp_app %>/operator.ex", operator_ex()},
-      {"priv/repo/migrations/20260714200000_mount_primitives_scope.exs",
-       m_mount_primitives_scope()},
       {"priv/repo/migrations/20260714210000_mount_operator_scopes.exs",
        m_mount_operator_scopes()},
       # ADR-052 P2 — the replay capture storage every tenant-LiveView host mounts.
@@ -537,11 +523,6 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------------ lib
   defp application_ex, do: @application_ex
 
-  # T37h — the per-app Approvals engine client (ADR-040 §4.7/T35, folded into
-  # `mix samen.gen.app` so a generated app's reveal-approve routes through
-  # `Samen.Approvals`, not the pre-T35 inline fallback).
-  defp approvals_ex, do: @approvals_ex
-
   defp repo_ex do
     """
     defmodule <%= module %>.Repo do
@@ -607,7 +588,6 @@ defmodule Samen.Gen.Templates do
   defp m_tnt_object_record, do: @m_tnt_object_record
 
   defp m_app_resources, do: @m_app_resources
-  defp m_approvals, do: @m_approvals
 
   # ------------------------------------------------------------------ priv scripts
   defp ci_bootstrap, do: @ci_bootstrap
@@ -645,8 +625,7 @@ defmodule Samen.Gen.Templates do
 
   # ==================================================================== WS-D D2: --web
   # The RUNNING-product templates (ADR-022). Parametrized ports of the SHIPPED references:
-  # pawchart's `pawchart_web/` (endpoint/router/layouts/page_controller/error_html + the
-  # Primitives mount) and driftwood's operator namespace (`operator.ex` +
+  # pawchart's `pawchart_web/` (endpoint/router/layouts/page_controller/error_html ) and driftwood's operator namespace (`operator.ex` +
   # `mount_operator_scopes` + the `dpv` movement ledger). Framework code is INHERITED
   # (`Samen.Web.Router` macros, `Samen.Web.Layouts`, every LiveView) — never re-emitted.
 
@@ -674,9 +653,6 @@ defmodule Samen.Gen.Templates do
 
   # ------------------------------------------------------------------ application (web)
   defp application_ex_web, do: @application_ex_web
-
-  # ------------------------------------------------------------------ primitives mount
-  defp primitives_ex, do: @primitives_ex
 
   # ------------------------------------------------------------------ operator namespace
   defp operator_ex, do: @operator_ex
@@ -754,9 +730,6 @@ defmodule Samen.Gen.Templates do
       {"test/plans_test.exs", Map.fetch!(parts, "plans_test")}
     ]
   end
-
-  # ------------------------------------------------------------ primitives migration
-  defp m_mount_primitives_scope, do: @m_mount_primitives_scope
 
   # ------------------------------------------------------------ operator migration
   defp m_mount_operator_scopes, do: @m_mount_operator_scopes

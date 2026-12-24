@@ -5,13 +5,13 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: every generated router sends sign-in to /home, gives the wizard
 diff --git a/samen_core/priv/templates/router_ex.eex b/samen_core/priv/templates/router_ex.eex
-index 45f800a4..65d497ac 100644
+index ac5d7633..7e7c86c3 100644
 --- a/samen_core/priv/templates/router_ex.eex
 +++ b/samen_core/priv/templates/router_ex.eex
 @@ -119,7 +119,7 @@ defmodule <%= module %>Web.Router do
      # org-naming, plan-selection (the plans the `:plan_labels` label names; without
      # one the honest "no plans configured" empty state, INV-4), teammate
-     # invite (T05's real Invite flow). Same Identity mount as the auth spine.
+     # invite (T05's real Invite flow). The same Identity as the auth spine.
 -    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: <%= onboarding_labels %>)
 +    samen_onboarding_routes(<%= module %>.Operator, repo: <%= module %>.Repo)
  

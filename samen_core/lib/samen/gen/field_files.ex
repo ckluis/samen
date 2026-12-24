@@ -141,7 +141,7 @@ defmodule Samen.Gen.FieldFiles do
     #{if opts[:screens?], do: "\n  import Samen.Web.GeneratedScreens\n"}
       field_round_trip(
         resource: #{spec.resource_module},
-        org: #{spec.app_module}.Operator.Org,
+        org: #{identity(spec)}.Org,
         values: %{
           #{pairs(values, fn {f, {given, _}} -> "#{f.name}: #{given}" end)}
         },
@@ -152,6 +152,8 @@ defmodule Samen.Gen.FieldFiles do
     #{if opts[:screens?], do: screens(spec, fields, values, refs, web)}#{if opts[:screens?] && opts[:open?], do: open_screens(spec, web)}end
     """
   end
+
+  defp identity(spec), do: AppSource.identity(spec.app_dir, spec.app_module) || "#{spec.app_module}.Operator"
 
   defp screens(spec, fields, values, refs, web) do
     listed = for f <- fields, f.type not in ["text", "ref"], not f.vault?, do: String.to_atom(f.name)
@@ -184,8 +186,8 @@ defmodule Samen.Gen.FieldFiles do
         index: #{web}IndexLive,
         form: #{web}FormLive,
         otp_app: :#{spec.otp_app},
-        user: #{spec.app_module}.Operator.User,
-        membership: #{spec.app_module}.Operator.Membership
+        user: #{identity(spec)}.User,
+        membership: #{identity(spec)}.Membership
       )
     """
   end

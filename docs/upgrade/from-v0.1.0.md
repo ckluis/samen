@@ -2373,6 +2373,28 @@ Why: a fix of sign-in, of sessions or of memberships then reaches the app with t
 skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitives` needs the migration.
 (CHANGELOG: "Added: Identity as a domain of the framework")
 
+### D35. New apps have no Identity, Primitives or Approvals module
+
+**When this applies.** Nothing has to change in an app that exists: it keeps the modules and the migrations it has, and steps D33 and
+D34 move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
+
+- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in `config/config.exs`, and
+  its `samen_kernel` migration says `version: 3`. There is no `primitives.ex`, no `approvals.ex` and no Identity in `operator.ex`, and
+  no migration of the app for their tables. A headless app lists Approvals only.
+- The router of a new app names `MyApp.Operator` for the settings, sign-in, notifications, files, search and flags. In a domain your app
+  lists, a name that the domain has no resource for means the framework's resource, when the app lists that suite and has no
+  `adopted_from:` for it. Your own resource always comes first.
+- `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` look at your app: the tests and the config they write name
+  `Samen.Scopes.Identity` when your config lists it, and `MyApp.Operator` when that module mounts Identity.
+
+Do not copy the config, the `samen_kernel` migration or the `operator.ex` of a new app over yours: without the map of steps D33 and D34,
+the framework's modules would look for tables with the abbrevs of a new app.
+
+**Check.** `mix samen.schema.status` answers as it did before the upgrade.
+
+Why: a new app gets fixes of these parts with a release. If skipped: nothing changes.
+(CHANGELOG: "Changed: a new app uses the framework's Identity, Primitives and Approvals")
+
 ### D40. After a database restore, apply the erasures made since the backup
 
 **Operator part.** The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
@@ -3103,6 +3125,8 @@ D34 (Identity) comes from the build, not from the upgrade test: the `samen_core`
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
 D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
+
+D35 (new apps) comes from the build, not from the upgrade test: `samen_core/test/gen_app_test.exs`, `samen_core/test/gen_field_test.exs` and `samen_core/test/suite/names_test.exs`, and the generator probes, which generate apps, run their gates and sign in to them.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 

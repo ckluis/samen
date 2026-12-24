@@ -166,6 +166,19 @@ defmodule Samen.Schema.SuitesV03Test do
       for index <- V03.indexes(:identity), do: assert(index.name |> SuiteMove.render(prefixes) |> byte_size() <= 63)
     end
 
+    test "the database refuses a second API key with the digest of another: the lookup of a key finds one row or none" do
+      to_three()
+
+      key = fn digest ->
+        repo().query("INSERT INTO key_api_key (key_token_digest, key_org_id, key_inserted_at, key_updated_at) VALUES ($1, gen_random_uuid(), now(), now())", [digest])
+      end
+
+      assert {:ok, _} = key.("one")
+      assert {:error, %Postgrex.Error{postgres: %{code: :unique_violation}}} = key.("one")
+      # CONTROL: another digest is another key
+      assert {:ok, _} = key.("two")
+    end
+
     test "the tables are catalogued under the framework's modules, and the names and the origin are recorded" do
       to_three()
 

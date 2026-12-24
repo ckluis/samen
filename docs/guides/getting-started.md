@@ -55,8 +55,8 @@ Three inputs, one running product:
   directory `harbor/` next to `samen_core/`).
 - `--prefix hb` — the 2-letter app prefix. It derives the app's *permanent* storage
   abbrevs: the nine Billing-scope resources (`hbc/hbs/hbl/hbp/hbi/hby/hbu/hbe/hbv`),
-  the aggregate plane (`hba`), the Primitives mount (`hnt/hnp/hfl/hsh/hwh/hff`) and the
-  operator namespace (`ho*/hp*/hq*`).
+  the aggregate plane (`hba`) and the operator namespace (`hp*/hq*`). The framework's own
+  domains bring theirs.
 - `--abbrev hrb` — the 3-letter abbrev for your first authored resource
   (`Harbor.Vertical.Record`, table `hrb_record`).
 
@@ -94,7 +94,8 @@ harbor/
     repo.ex  billing.ex          # Billing scope mounted AS-IS (9 resources, zero code)
     vertical.ex                  # YOUR resource: pii do … end vault field + json_api allowlist
     aggregate.ex                 # token-blind cross-tenant projection
-    primitives.ex  operator.ex   # notifications/flags + the ADR-010 operator plane
+    operator.ex                  # the ADR-010 operator plane: your customers' subscriptions and tickets
+                                 #   (people, sign-in, notifications, files and flags are the framework's)
     seeds.ex                     # vault-aware dev seeds via Samen.Factory
   lib/harbor_web/                # 5 thin files: endpoint, router (framework macro
                                  #   mounts ONLY — zero authored LiveViews), layouts,

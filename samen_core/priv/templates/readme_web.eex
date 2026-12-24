@@ -84,7 +84,7 @@ This app is **correct-by-construction**: it passes its own gate on first run.
 This app's storage abbrevs are permanently reserved in
 `<%= samen_core_path %>/priv/abbrev_registry.json` (the global registry): Billing scope
 (`<%= bc %>/<%= bs %>/<%= bl %>/<%= bp %>/<%= bi %>/<%= by %>/<%= bu %>/<%= be %>`), the
-authored resource (`<%= abbrev %>`), the aggregate plane (`<%= agg_abbrev %>`), the
-Primitives mount (`<%= p_nt %>/<%= p_np %>/<%= p_fl %>/<%= p_sh %>/<%= p_wh %>/<%= p_ff %>`)
-and the operator namespace (`<%= o_org %>…/<%= o_cus %>…/<%= o_tick %>…` — the
-per-plane first-letter convention).
+authored resource (`<%= abbrev %>`), the aggregate plane (`<%= agg_abbrev %>`)
+and the operator namespace (`<%= o_cus %>…/<%= o_tick %>…`, the per-plane first-letter
+convention). The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`,
+`.Approvals`) bring theirs.

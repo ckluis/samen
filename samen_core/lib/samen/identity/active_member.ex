@@ -10,7 +10,7 @@ defmodule Samen.Identity.ActiveMember do
 
   ## Where the memberships are
 
-      config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership
+      config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership
 
   The kernel cannot name the resource of an app that mounts Identity itself. An app that moved it into the framework's suite may
   keep the former name: it means the suite's resource (`Samen.Suite.Names`). An app with another shape names a function of
