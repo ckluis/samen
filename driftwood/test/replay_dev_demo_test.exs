@@ -34,7 +34,7 @@ defmodule Driftwood.ReplayDevDemoTest do
   end
 
   test "capture is configured ON in dev only" do
-    assert [flag_opts: [flag_module: Driftwood.Primitives.FeatureFlag, owner_org_id: owner]] =
+    assert [flag_opts: [flag_module: Samen.Scopes.Primitives.FeatureFlag, owner_org_id: owner]] =
              replay_opt(:dev)
 
     assert owner == Application.fetch_env!(:driftwood, :operator_org_id)
@@ -86,7 +86,7 @@ defmodule Driftwood.ReplayDevDemoTest do
     # B rolls capture out to everyone; Blue Ridge's own admin writes a killed row. Both go
     # through the kernel's admin-gated create, as a tenant admin can.
     tenant_row = fn org, attrs ->
-      Driftwood.Primitives.FeatureFlag
+      Samen.Scopes.Primitives.FeatureFlag
       |> Ash.Changeset.for_create(:create, Map.merge(%{org_id: org, name: name}, attrs),
         actor: admin.(org)
       )
@@ -107,7 +107,7 @@ defmodule Driftwood.ReplayDevDemoTest do
     operator = Driftwood.OperatorSeeds.operator_org_id()
 
     [seeded] =
-      Driftwood.Primitives.FeatureFlag
+      Samen.Scopes.Primitives.FeatureFlag
       |> Ash.Query.filter(name == ^name and org_id == ^operator)
       |> Ash.read!(authorize?: false)
 

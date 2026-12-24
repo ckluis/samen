@@ -6,7 +6,7 @@ defmodule Samen.Automation.Definition do
   ## The bug this exists to close
 
   Before T162 the pipeline carried only `workflow_id` from enqueue to execution:
-  `RunWorker` re-read the Workflow row at `perform` time and ran **whatever it read
+  the run's worker re-read the Workflow row at `perform` time and ran **whatever it read
   then**. A tenant edit landing between enqueue and execution (or between Oban
   retries of the same job) therefore changed what an ALREADY-TRIGGERED run executed,
   and a historical `Automation.Run` row could not be interpreted against the
@@ -16,7 +16,7 @@ defmodule Samen.Automation.Definition do
 
   `Samen.Automation.DispatchWorker` — the ONE stamping point, holding the workflow it
   just matched — stamps the **full definition snapshot** plus its **content digest**
-  into the `RunWorker` job args at enqueue. `Samen.Automation.RunRecord` copies both
+  into the run's job args at enqueue. `Samen.Automation.RunRecord` copies both
   onto the `Automation.Run` row it opens from those same args, so the row and the
   execution can never disagree about which definition ran: the row's pin is *derived
   from the job's pin*, not re-read from the live rule.
@@ -35,9 +35,12 @@ defmodule Samen.Automation.Definition do
 
   ## What is pinned, and what stays LIVE (ADR-039 §8.4, binding)
 
-  Pinned (what the run EXECUTES): `actions` (fed to `Samen.Automation.Compile`),
-  `conditions` (the §4.4 AND-gate) and `resource_key` (which resource the subject is
-  re-read from).
+  Pinned (what the run EXECUTES): `steps` (ADR-061 §2, followed by
+  `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate) and `resource_key` (which
+  resource the subject is re-read from). `"v" => 2` says that the definition is one of
+  steps. A definition without it was pinned by an earlier release and holds a list of
+  `actions`; `with_steps/1` reads it as the one step it is, and the row that stores it is
+  never rewritten.
 
   **Never pinned** — re-read live on every attempt, exactly as before: the two
   kill-switches (`status`, `disabled_by_operator_at` — the §8.4 double-check), the
@@ -50,11 +53,11 @@ defmodule Samen.Automation.Definition do
   Also never pinned, for a different reason: `webhook_secret` (§5.3). It is credential
   material, not definition — snapshotting it would copy a secret into `oban_jobs.args`
   and onto every Run row, and a rotated secret must take effect on the next attempt.
-  `RunWorker` keeps reading it from the live row into the fire-time `Context`.
+  `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
   ## Non-PII by schema (INV-1; ADR-039 §13 untouched)
 
-  The snapshot is a byte-copy of `Workflow.conditions` / `Workflow.actions` plus the
+  The snapshot is a byte-copy of `Workflow.conditions` / `Workflow.steps` plus the
   catalog `resource_key` — three columns that are already non-PII BY SCHEMA and stay
   that way by an enforced write-time refusal, not by convention:
 
@@ -73,7 +76,7 @@ defmodule Samen.Automation.Definition do
 
   ## Unpinned jobs (the one-deploy transition window)
 
-  A `RunWorker` job enqueued by the PREVIOUS release, or enqueued directly by a caller
+  A run's job enqueued by the PREVIOUS release, or enqueued directly by a caller
   that is not `DispatchWorker` (tests do this to exercise the already-queued half of
   the kill-switch), carries no pin. `resolve/2` then falls back to the live rule and
   says so in the log — the pre-T162 behaviour, for jobs that never got a pin, rather
@@ -82,6 +85,8 @@ defmodule Samen.Automation.Definition do
   """
 
   require Logger
+
+  alias Samen.Automation.Steps
 
   @pin_key "definition"
   @digest_key "definition_digest"
@@ -98,9 +103,25 @@ defmodule Samen.Automation.Definition do
   The definition snapshot of a workflow: the three fields a run EXECUTES, normalized
   to JSON-stable form (string keys, atoms as strings) so the map that travels through
   Oban args and jsonb is byte-identical to the one the digest was taken over.
+
+  The steps are the stored ones, or the step form of the row's own list of actions when it has none yet or when that list
+  was written later (`Samen.Automation.Steps.of_workflow/1`). A row without a step form is pinned with `"steps" => nil`:
+  its runs end `:invalid_definition` and never run as a workflow that does nothing.
   """
   @spec snapshot(map()) :: map()
   def snapshot(wf) do
+    steps =
+      case Steps.of_workflow(wf) do
+        {:ok, steps} -> normalize(steps)
+        {:error, _reason} -> nil
+      end
+
+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => steps})
+  end
+
+  @doc "The fields that say what a workflow does as a list of actions, in the form of `snapshot/1`."
+  @spec flat(map()) :: map()
+  def flat(wf) do
     %{
       "actions" => normalize(field(wf, :actions, [])),
       "conditions" => normalize(field(wf, :conditions, [])),
@@ -146,7 +167,7 @@ defmodule Samen.Automation.Definition do
   def resolve(args, wf) when is_map(args) do
     case Map.get(args, @pin_key) do
       %{} = pinned ->
-        {:pinned, normalize(pinned)}
+        {:pinned, pinned |> normalize() |> with_steps()}
 
       _ ->
         Logger.debug(
@@ -159,9 +180,14 @@ defmodule Samen.Automation.Definition do
     end
   end
 
-  @doc "The ordered action-config list of a definition (what `Compile.run/2` consumes)."
-  @spec actions(map()) :: [map()]
-  def actions(definition), do: definition |> Map.get("actions") |> List.wrap()
+  @doc "A pinned definition with its `steps`: its own, or the one step its list of actions is; `nil` when it holds neither."
+  @spec with_steps(map()) :: map()
+  def with_steps(definition) do
+    case Steps.of_definition(definition) do
+      {:ok, steps} -> Map.put(definition, "steps", steps)
+      {:error, :invalid_definition} -> Map.put(definition, "steps", nil)
+    end
+  end
 
   @doc "The condition list of a definition (the §4.4 AND-gate)."
   @spec conditions(map()) :: [map()]

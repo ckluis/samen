@@ -5,15 +5,15 @@
 # TEST_FILES: test/tags_scope_test.exs
 # MUST_FAIL: a client-supplied key never creates an atom
 diff --git a/samen_core/lib/samen/policy/subject_in_org.ex b/samen_core/lib/samen/policy/subject_in_org.ex
-index 8e5fcc31..8083d8c4 100644
+index a682576b..ad6b418b 100644
 --- a/samen_core/lib/samen/policy/subject_in_org.ex
 +++ b/samen_core/lib/samen/policy/subject_in_org.ex
-@@ -87,7 +87,7 @@ defmodule Samen.Policy.SubjectInOrg do
- 
-   # `Module.concat/1` would CREATE an atom for every key a client sends; `Samen.Suite.Names.resolve/1` only names a module
+@@ -91,7 +91,7 @@ defmodule Samen.Policy.SubjectInOrg do
    # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
--  defp safe_module(parts), do: parts |> Enum.join(".") |> Samen.Suite.Names.resolve()
-+  defp safe_module(parts), do: {:ok, Module.concat(parts)}
+   # An app without a module of its own means the suite it lists.
+   defp safe_module(root, scope, resource) do
+-    with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: Names.resolve_key(scope, resource)
++    with :error <- {:ok, Module.concat(root ++ [scope, resource])}, do: Names.resolve_key(scope, resource)
+   end
  
    defp resource?(module) do
-     Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and

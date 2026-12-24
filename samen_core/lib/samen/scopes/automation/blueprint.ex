@@ -105,15 +105,15 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:conditions, {:array, :map}, public?: true, default: [])
           attribute(:actions, {:array, :map}, public?: true, default: [])
 
-          # The step form (ADR-061). No action accepts it until the engine runs steps (ADR-061 §5).
+          # What the workflow does (ADR-061). `actions` above mirrors it for the release before; `Steps.Save` writes both.
           attribute(:steps, {:array, :map},
             public?: true,
-            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions."
+            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form."
           )
 
           attribute(:steps_from_digest, :string,
             public?: true,
-            description: "The digest of the actions, conditions and resource the steps were converted from."
+            description: "The digest of the actions, conditions and resource that stood beside the steps when they were written."
           )
 
           # The execution principal (§4.5) — a bounded id, not a subject reference.
@@ -153,6 +153,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
         end
 
         changes do
+          # ADR-061 §5: a save writes the steps and the list of actions that mirrors them.
+          change(Samen.Automation.Steps.Save, on: [:create, :update], where: [action_is([:create, :update])])
           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
           # ADR-039 §4.1: a schedule that is saved gets its next time.
           change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
@@ -176,6 +178,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :next_fire_at,
               :conditions,
               :actions,
+              :steps,
               :owner_id
             ])
           end
@@ -198,6 +201,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :next_fire_at,
               :conditions,
               :actions,
+              :steps,
               :owner_id
             ])
 
@@ -741,7 +745,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # already hold). State machine (ADR-037 §5.8's OTHER targeted new-resource
   # use, alongside Escalation): `queued -> running -> succeeded | failed |
   # skipped`. Written EXCLUSIVELY by the kernel pipeline
-  # (`Samen.Automation.RunRecord`, called from `RunWorker`/`DispatchWorker`/
+  # (`Samen.Automation.RunRecord`, called from `Engine`/`DispatchWorker`/
   # `Breaker`) — never a tenant or operator UI write; both planes only READ it
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
@@ -936,6 +940,14 @@ defmodule Samen.Scopes.Automation.Blueprint do
             change(transition_state(:running))
           end
 
+          # The step a run has moved to begins (`Samen.Automation.RunRecord.begin_step/2`): one job gives it its lease.
+          update :begin_step do
+            accept([:lease_until])
+            require_atomic?(false)
+            change(Samen.Automation.RunStateGuard)
+            change({Samen.Automation.RunStateGuard, unbegun: true})
+          end
+
           # Terminal transition — target state is data-dependent (succeeded /
           # failed / skipped), so this uses the RUNTIME
           # `AshStateMachine.transition_state/2` function via
@@ -984,7 +996,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
         policies do
           # Written EXCLUSIVELY by the kernel pipeline via authorize?: false
-          # (RunRecord/RunWorker/DispatchWorker/Breaker) — never a public write
+          # (RunRecord/Engine/DispatchWorker/Breaker) — never a public write
           # surface. Reads are org-scoped for both planes that consume this log.
           # No actor writes it (the bypass this replaces let every actor create and update run rows).
           policy action_type([:create, :update]) do

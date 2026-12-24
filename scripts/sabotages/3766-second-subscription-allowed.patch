@@ -1,0 +1,19 @@
+# SABOTAGE: An organisation with a plan starts a second one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/plan_live_test.exs
+# MUST_FAIL: RED: a member cannot open the payment page, and a second subscription is refused, also from a page drawn before the first
+diff --git a/samen_web/lib/samen/web/billing/plan_live.ex b/samen_web/lib/samen/web/billing/plan_live.ex
+index 2e46b965..85fa2c39 100644
+--- a/samen_web/lib/samen/web/billing/plan_live.ex
++++ b/samen_web/lib/samen/web/billing/plan_live.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Web.Billing.PlanLive do
+       entry = Enum.find(plans, &(&1.plan.id == plan_id))
+ 
+       cond do
+-        held && held.live? -> {:error, "This workspace already has a plan. Change it under Manage payment."}
++        held && held.live? == :never -> {:error, "This workspace already has a plan. Change it under Manage payment."}
+         is_nil(entry) or not Platform.for_sale?(entry) -> {:error, "This plan is not on sale."}
+         true -> Checkout.create_session(checkout(socket, entry, customer_ref), opts)
+       end

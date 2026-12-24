@@ -1,0 +1,19 @@
+# SABOTAGE: The step writes the abbrev of one app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v02_test.exs
+# MUST_FAIL: the step and its snapshot name every table and column by role, never by an app
+diff --git a/samen_core/lib/samen/schema/v02.ex b/samen_core/lib/samen/schema/v02.ex
+index 22e29b4d..4b76bc19 100644
+--- a/samen_core/lib/samen/schema/v02.ex
++++ b/samen_core/lib/samen/schema/v02.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Schema.V02 do
+       """,
+       """
+       CREATE TABLE {file}_file (
+-        {file}_filename       TEXT NOT NULL,
++        pfl_filename       TEXT NOT NULL,
+         {file}_content_type   TEXT,
+         {file}_size_bytes     INTEGER,
+         {file}_storage_key    TEXT NOT NULL,

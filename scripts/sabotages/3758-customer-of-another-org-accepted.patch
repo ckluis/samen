@@ -1,0 +1,19 @@
+# SABOTAGE: A subscription is booked on a customer that stands for another organisation.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: a provider customer that stands for another organisation is refused; CONTROL: the same organisation buys again
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 351df864..85ba4183 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Billing.PlatformMirror do
+     with {:ok, holder} <- customer_of_ref(platform, operator, ref), {:ok, own} <- Platform.customers(platform, operator, tenant) do
+       cond do
+         holder && Enum.any?(own, &(&1.id == holder.id)) -> {:ok, holder}
+-        holder -> {:error, :customer_of_another_organisation}
++        holder -> {:ok, holder}
+         waiting = Enum.find(own, &is_nil(&1.provider_customer_ref)) -> update(waiting, %{provider_customer_ref: ref})
+         true -> create_customer(platform, operator, tenant, ref, snapshot)
+       end

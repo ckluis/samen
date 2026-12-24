@@ -1,0 +1,26 @@
+# SABOTAGE: a save of a list of actions replaces a workflow of several steps
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: of several steps stores the action the release before does not know, and refuses a change of the list
+diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
+index 03696551..47635abc 100644
+--- a/samen_core/lib/samen/automation/steps/save.ex
++++ b/samen_core/lib/samen/automation/steps/save.ex
+@@ -54,13 +54,13 @@ defmodule Samen.Automation.Steps.Save do
+     cond do
+       # The conditions or the resource changed, or a list an earlier release added to is the mirror again.
+       several? and actions == [Steps.mirror_of_steps()] -> stamp(changeset)
+-      several? and still_stands?(changeset.data) -> Ash.Changeset.add_error(changeset, field: :actions, message: @several)
++      several? and is_nil(changeset.data.id) -> Ash.Changeset.add_error(changeset, field: :actions, message: @several)
+       true -> store(changeset, steps_for(actions, stored))
+     end
+   end
+ 
+   # An earlier release may have replaced the whole list; then the steps are the older version and the list counts.
+-  defp still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
++  def still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
+ 
+   defp steps_for(actions, stored) do
+     with {:ok, %{steps: [step]}} <- Steps.from_flat(%{actions: actions}),

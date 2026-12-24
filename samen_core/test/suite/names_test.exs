@@ -134,10 +134,45 @@ defmodule Samen.Suite.NamesTest do
     test "the committed reserved abbrevs equal the declared defaults, and the registry holds each of them" do
       assert Reserved.load() == Reserved.expected()
       assert File.read!(Path.expand("../../priv/samen/reserved_abbrevs.json", __DIR__)) == Reserved.encode()
-      assert map_size(Reserved.load()) == length(Map.to_list(Samen.Scopes.Identity.default_abbrevs()) ++ Map.to_list(Samen.Scopes.Primitives.default_abbrevs()))
+      suites = [Samen.Scopes.Approvals, Samen.Scopes.Identity, Samen.Scopes.Primitives]
+      assert map_size(Reserved.load()) == suites |> Enum.map(&map_size(&1.default_abbrevs())) |> Enum.sum()
 
       registry = AbbrevRegistry.load()
       for {abbrev, _module} <- Reserved.load(), do: assert(Map.has_key?(registry, abbrev), "#{abbrev} is free for another resource to take")
+    end
+  end
+
+  describe "what an object key means" do
+    test "a resource that moved keeps the key of its former module; before the move, and in an app without the suite, it has its own" do
+      assert Samen.ObjectKey.key_for(SamenCore.Support.SuiteFixture.Article) == "suite_fixture.article"
+      SuiteFixture.run!()
+      assert Samen.ObjectKey.key_for(SamenCore.Support.SuiteFixture.Article) == "embeddings_domain.article"
+      assert Samen.ObjectKey.key_for(SamenCore.Support.EmbeddingsDomain.Article) == "embeddings_domain.article"
+      assert Samen.ObjectKey.key_for(Demo.SupportScope.Ticket) == "support_scope.ticket"
+    end
+
+    test "a listed suite is found by its last segment, and only its own resources" do
+      assert Names.resolve_key("SuiteFixture", "Article") == :error
+      SuiteFixture.run!()
+      assert Names.resolve_key("SuiteFixture", "Article") == {:ok, SamenCore.Support.SuiteFixture.Article}
+      assert Names.resolve_key("SuiteFixture", "NoSuchThing#{System.unique_integer([:positive])}") == :error
+      assert Names.resolve_key("Fixture", "Article") == :error
+
+      # an app with no module of its own for the scope: a tag's subject is the suite's resource
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
+      check = &Samen.Policy.SubjectInOrg.subject_in_org(Some.App.Tags.Tagging, &1, Ecto.UUID.generate(), Ecto.UUID.generate())
+      refute check.("suite_fixture.article") == {:error, :unknown_subject_key}
+      assert check.("others.article") == {:error, :unknown_subject_key}
+      Application.put_env(:samen_core, :host_domains, [])
+      assert check.("suite_fixture.article") == {:error, :unknown_subject_key}
+    end
+
+    test "the module of a former domain is the suite" do
+      assert Names.current(SamenCore.Support.EmbeddingsDomain) == SamenCore.Support.EmbeddingsDomain
+      SuiteFixture.run!()
+      assert Names.current(SamenCore.Support.EmbeddingsDomain) == SamenCore.Support.SuiteFixture
+      assert Names.current(SamenCore.Support.EmbeddingsDomain.Article) == SamenCore.Support.SuiteFixture.Article
+      assert Names.current(SamenCore.Support.EmbeddingsDomain.Other) == SamenCore.Support.EmbeddingsDomain.Other
     end
   end
 

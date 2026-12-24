@@ -2,15 +2,15 @@ defmodule Samen.Automation.RunDefinitionPinTest do
   @moduledoc """
   T162 — **automation run-definition pinning** (ADR-039 §3.3/§8.1/§8.4).
 
-  The defect: `RunWorker` re-read the Workflow row at `perform` time
+  The defect: the run job re-read the Workflow row at `perform` time
   (`load_workflow/2` → `Compile.run(wf.actions, ctx)`), so a tenant edit landing
   between ENQUEUE and EXECUTION — or between Oban retries of one job — changed what
   an already-triggered run executed, and a historical `Automation.Run` row could not
   be interpreted against the definition that actually ran.
 
   The fix pins a SNAPSHOT: `DispatchWorker` stamps the definition + its content
-  digest into the `RunWorker` job args at enqueue; `RunRecord` copies both onto the
-  Run row from those same args; `RunWorker` executes the pinned definition.
+  digest into the job args of the run at enqueue; `RunRecord` copies both onto the
+  Run row from those same args; the engine executes the pinned definition.
 
   ## What these tests hold
 
@@ -44,7 +44,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
   import Ash.Query
 
   alias Samen.Automation.Definition
-  alias SamenCore.Support.AutomationFixture.{Run, Target, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
   alias SamenCore.TestRepo
 
@@ -79,6 +79,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     Application.put_env(:samen_core, Samen.Automation,
       workflow_module: Workflow,
       run_module: Run,
+      transition_module: Transition,
       repo: TestRepo
     )
 
@@ -103,7 +104,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     # Trigger: EventCapture inserts the DispatchWorker job in the write txn.
     create_target!(org)
 
-    # Drain WITHOUT recursion: DispatchWorker runs and enqueues the RunWorker job,
+    # Drain WITHOUT recursion: DispatchWorker runs and enqueues the run job,
     # which is NOT executed in this pass. That gap is the edit window the bug lives in.
     drain_once()
 
@@ -240,7 +241,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     # The row RESOLVES: the stored definition is the one the digest names, after a
     # full jsonb round trip.
     assert Definition.digest(run.definition) == run.definition_digest
-    assert run.definition["actions"] == @v1
+    assert [%{"config" => %{"actions" => @v1}}] = run.definition["steps"]
     assert run.definition["resource_key"] == @target_key
   end
 
@@ -255,7 +256,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
 
     args = run_worker_args(wf.id)
 
-    assert args["definition"]["actions"] == @v1
+    assert [%{"config" => %{"actions" => @v1}}] = args["definition"]["steps"]
     assert args["definition_digest"] == Definition.digest(definition_of(@v1))
   end
 
@@ -282,7 +283,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
 
     # Load-bearing: mutate the pinned map at the assertion site and the SAME
     # assertion fails — the digest is computed from the definition, not a constant.
-    mutated = put_in(definition_of(@v1), ["actions"], @v2)
+    mutated = put_in(definition_of(@v1), ["steps", Access.at(0), "config", "actions"], @v2)
     refute run.definition_digest == Definition.digest(mutated)
 
     mutated_key = put_in(definition_of(@v1), ["resource_key"], "Some.Other.Resource")
@@ -310,7 +311,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     TestRepo.query!("ALTER TABLE #{table} RENAME TO #{table}_unreadable")
 
     ExUnit.CaptureLog.capture_log(fn ->
-      assert {:error, :unavailable} = Samen.Automation.RunWorker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 3})
+      assert {:error, :unavailable} = Samen.Automation.StepWorker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 3})
     end)
 
     TestRepo.query!("ALTER TABLE #{table}_unreadable RENAME TO #{table}")
@@ -319,7 +320,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     edit_actions!(wf, @v2)
 
     # The retry: Oban hands the worker the SAME args it was enqueued with.
-    assert :ok = Samen.Automation.RunWorker.perform(%Oban.Job{args: args, attempt: 2, max_attempts: 3})
+    assert :ok = Samen.Automation.StepWorker.perform(%Oban.Job{args: args, attempt: 2, max_attempts: 3})
 
     assert event_types(org) == ["pin.v1"]
   end
@@ -328,7 +329,8 @@ defmodule Samen.Automation.RunDefinitionPinTest do
   # Helpers
 
   defp definition_of(actions, conditions \\ []) do
-    %{"actions" => actions, "conditions" => conditions, "resource_key" => @target_key}
+    {:ok, %{steps: steps}} = Samen.Automation.Steps.from_flat(%{actions: actions})
+    %{"v" => 2, "steps" => steps, "conditions" => conditions, "resource_key" => @target_key}
   end
 
   defp create_workflow!(org, owner, opts) do
@@ -377,9 +379,9 @@ defmodule Samen.Automation.RunDefinitionPinTest do
   end
 
   # ONE pass over the jobs available right now. Jobs enqueued DURING the pass (the
-  # RunWorker job a DispatchWorker inserts) are left queued — that gap is the edit
+  # run job a DispatchWorker inserts) are left queued — that gap is the edit
   # window this suite exercises.
-  defp drain_once, do: Oban.drain_queue(queue: :automation)
+  defp drain_once, do: SamenCore.Support.AutomationDrain.once()
 
   defp runs_for(org, workflow_id) do
     Run
@@ -403,7 +405,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
     %{rows: [[args]]} =
       TestRepo.query!(
         "SELECT args FROM oban_jobs WHERE worker = $1 AND args->>'workflow_id' = $2",
-        ["Samen.Automation.RunWorker", to_string(workflow_id)]
+        ["Samen.Automation.StepWorker", to_string(workflow_id)]
       )
 
     args

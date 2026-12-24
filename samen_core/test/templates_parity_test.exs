@@ -6,8 +6,8 @@ defmodule Samen.Gen.TemplatesParityTest do
   `Samen.Gen.App.render/2`) must be BYTE-FOR-BYTE identical before and after the emitter
   bodies are moved out of the god-file into `priv/templates/*.eex`. This test renders every
   emitted file for four representative configurations (headless, web, web+api,
-  web+api+deploy) plus a `--modules` web variant (which exercises `home_live.ex` and the
-  non-empty router mount seams), and asserts each rendered byte-string equals a frozen golden
+  web+api+deploy) plus a `--modules` web variant (which exercises `home_live.ex`, the
+  non-empty router mount seams and `--billing`), and asserts each rendered byte-string equals a frozen golden
   fixture captured from the PRE-refactor code.
 
   Golden fixtures live under `test/fixtures/templates_golden/<set>/<rendered_path>` and are
@@ -44,21 +44,16 @@ defmodule Samen.Gen.TemplatesParityTest do
       {"web_api", Keyword.merge(base, web: true, api: true)},
       {"web_api_deploy", Keyword.merge(base, web: true, api: true, deploy: true)},
       {"web_api_modules",
-       Keyword.merge(base, web: true, api: true, modules: "files,search,csv,settings,chat")}
+       Keyword.merge(base, web: true, api: true, modules: "files,search,csv,settings,billing,chat", billing: "stripe")}
     ]
   end
 
   # Mirror of `Samen.Gen.App.files/1` (private): the base Templates set for the spec's
   # (web?, api?, deploy?), plus the `home_live.ex` landing IFF the web layer is on and at
-  # least one mountable surface was selected.
-  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods} = _s) do
-    base = Templates.files(web?, api?, deploy?)
-
-    if web? and Enum.any?(mods, &(&1 in @mountable)) do
-      base ++ [{"lib/<%= otp_app %>_web/home_live.ex", Templates.home_live_ex()}]
-    else
-      base
-    end
+  # least one mountable surface was selected, plus the files of the payment provider.
+  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods, billing: billing} = _s) do
+    home = if web? and Enum.any?(mods, &(&1 in @mountable)), do: [{"lib/<%= otp_app %>_web/home_live.ex", Templates.home_live_ex()}], else: []
+    Templates.files(web?, api?, deploy?) ++ home ++ Templates.payment_files(billing)
   end
 
   # %{set_label => %{rendered_path => rendered_content}} for the CURRENT code.
@@ -212,7 +207,8 @@ defmodule Samen.Gen.TemplatesParityTest do
       assert router =~ ~r/samen_auth_routes\(\s*namespace: Acme\.Operator,\s*repo: Acme\.Repo,\s*labels: %\{tenant_landing: "\/home"\}\s*\)/,
              "#{set}: sign-in does not land on /home"
 
-      assert router =~ "samen_onboarding_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",
+      # the current-org labels, and with a payment provider the plans of the wizard beside them
+      assert router =~ ~r/samen_onboarding_routes\(Acme\.Operator, repo: Acme\.Repo, labels: (@current_org_labels|Map\.put\(@current_org_labels, :plan_labels, \{Acme\.Plans, :choices, \[\]\}\))\)/,
              "#{set}: the onboarding wizard is mounted without the current-org labels"
 
       assert router =~ "samen_home_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)",

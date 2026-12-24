@@ -254,7 +254,7 @@ defmodule DriftwoodWeb.Router do
     )
 
     # WS-A A4/A5 — the framework NOTIFICATIONS inbox (+ /notifications/settings), mounted
-    # over Driftwood's Primitives mount (`Driftwood.Primitives.{Notification,
+    # over Driftwood's Primitives mount (`Samen.Scopes.Primitives.{Notification,
     # NotificationPreference}`) in ONE line. The sidebar "Notifications" nav item the
     # framework `module_nav/1` already renders now resolves (it was a dead link before this
     # mount). Realtime rides `Driftwood.PubSub` (id-only envelopes; re-read-per-scope).
@@ -264,7 +264,7 @@ defmodule DriftwoodWeb.Router do
     )
 
     # WS-E E2 (ADR-026) — the framework FILES surface (upload + preview + plane-gated
-    # byte-serve), mounted over Driftwood's Primitives mount (`Driftwood.Primitives.File`)
+    # byte-serve), mounted over Driftwood's Primitives mount (`Samen.Scopes.Primitives.File`)
     # in ONE line. GATE PROBE (E2.3): mounted here to prove the ≈0-LOC macro mounts on a
     # real host router + browser pipeline. Remove if not adopting the files surface.
     samen_files_routes(:files, Driftwood.Primitives,
@@ -282,7 +282,7 @@ defmodule DriftwoodWeb.Router do
     )
 
     # WS-E E4 (ADR-027) — the framework ⌘K SEARCH surface, mounted over Driftwood's
-    # Primitives mount (`Driftwood.Primitives.{File,SearchIndex}`) in ONE line. GATE
+    # Primitives mount (`Samen.Scopes.Primitives.{File,SearchIndex}`) in ONE line. GATE
     # PROBE (E4.4): the KERNEL `Samen.Search` engine returns ranked, org-scoped,
     # per-plane-masked results over whatever the org registered in `SearchIndex` — zero
     # authored search LiveViews.

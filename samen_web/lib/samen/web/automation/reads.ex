@@ -53,7 +53,7 @@ defmodule Samen.Web.Automation.Reads do
 
   require Ash.Query
 
-  alias Samen.Automation.{Action, NonPiiPredicates}
+  alias Samen.Automation.{Action, NonPiiPredicates, Steps}
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -80,6 +80,7 @@ defmodule Samen.Web.Automation.Reads do
         :next_fire_at,
         :conditions,
         :actions,
+        :steps,
         :owner_id,
         :disabled_by_operator_at,
         :disabled_reason
@@ -196,7 +197,17 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
-  Add ONE action to a workflow's bounded `actions` list. Same write-time gate as
+  What the builder shows of a workflow's steps: `{:actions, list}` for the one list of actions it edits, or `{:steps, n}` for
+  a workflow of several steps, whose list it can neither show nor change.
+  """
+  @spec shown(map()) :: {:actions, [map()]} | {:steps, pos_integer()}
+  def shown(%{actions: actions} = workflow) do
+    if Steps.mirror_of_steps() in List.wrap(actions), do: {:steps, length(workflow.steps || [])}, else: {:actions, actions || []}
+  end
+
+  @doc """
+  Add ONE action to a workflow's bounded `actions` list. The save stores it as the workflow's one step
+  (`Samen.Automation.Steps.Save`) and refuses it for a workflow of several. Same write-time gate as
   `add_condition/4` — an action config interpolating a non-eligible attribute is
   refused (ADR-039 §4.4 gate 2).
   """

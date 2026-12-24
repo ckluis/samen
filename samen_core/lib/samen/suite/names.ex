@@ -158,15 +158,16 @@ defmodule Samen.Suite.Names do
     Enum.find_value(renames(), name, fn {former, current} -> if former == name, do: current end)
   end
 
-  @doc "The module that `module` is now. A module of no adopted suite is itself."
+  @doc "The module that `module`, a resource or a domain, is now. A module of no adopted suite is itself."
   @spec current(module()) :: module()
   def current(module) when is_atom(module) do
-    name = inspect(module)
-
-    case current_name(name) do
-      ^name -> module
-      current -> Module.concat([current])
-    end
+    Enum.find_value(suites(), module, fn suite ->
+      case suite.__samen_suite__() do
+        %{adopted_from: nil} -> nil
+        %{adopted_from: ^module} -> suite
+        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
+      end
+    end)
   end
 
   @doc "Every name rows of this resource may carry: the current one first, then the former one."
@@ -186,6 +187,18 @@ defmodule Samen.Suite.Names do
   end
 
   def resolve(_name), do: :error
+
+  @doc """
+  The resource `<suite>.<resource>` of the listed suite whose last segment is `scope`, or `:error`: what an object key means in an
+  app whose own namespace has no such module. Never creates an atom from the given text.
+  """
+  @spec resolve_key(String.t(), String.t()) :: {:ok, module()} | :error
+  def resolve_key(scope, resource) do
+    case Enum.find(suites(), &(List.last(Module.split(&1)) == scope)) do
+      nil -> :error
+      suite -> resolve("#{inspect(suite)}.#{resource}")
+    end
+  end
 
   defp renames do
     for suite <- suites(), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do

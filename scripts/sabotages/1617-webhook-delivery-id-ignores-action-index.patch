@@ -6,7 +6,7 @@
 # TEST_FILES: test/automation/actions_test.exs
 # MUST_FAIL: two webhook actions of one run carry distinct delivery ids; a retried action reuses its own
 diff --git a/samen_core/lib/samen/automation/actions/webhook.ex b/samen_core/lib/samen/automation/actions/webhook.ex
-index ee3dac2c..ee504c6e 100644
+index c4888d0..7a71cea 100644
 --- a/samen_core/lib/samen/automation/actions/webhook.ex
 +++ b/samen_core/lib/samen/automation/actions/webhook.ex
 @@ -155,7 +155,7 @@ defmodule Samen.Automation.Actions.Webhook do
@@ -17,4 +17,4 @@ index ee3dac2c..ee504c6e 100644
 +  defp index_suffix(index) when is_integer(index) and index > 0, do: ""
    defp index_suffix(_first_or_unknown), do: ""
  
-   defp webhook_secret(%Context{webhook_secret: secret}) when is_binary(secret) and secret != "",
+   # A step the run came to later has ids of its own, and so has the same step on its second visit.

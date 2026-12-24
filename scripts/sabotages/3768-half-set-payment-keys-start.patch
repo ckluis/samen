@@ -1,0 +1,19 @@
+# SABOTAGE: An app with one of the two payment keys starts.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the two keys: neither starts without a provider, both configure it, one alone refuses the start and names the other
+diff --git a/samen_core/priv/templates/payments/stripe/runtime.eex b/samen_core/priv/templates/payments/stripe/runtime.eex
+index bf450f8b..fe875e95 100644
+--- a/samen_core/priv/templates/payments/stripe/runtime.eex
++++ b/samen_core/priv/templates/payments/stripe/runtime.eex
+@@ -31,7 +31,7 @@ if config_env() != :test do
+           do: {"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"},
+           else: {"STRIPE_WEBHOOK_SECRET", "STRIPE_SECRET_KEY"}
+ 
+-      raise "<%= module %> payments are half set: #{set} is set but #{missing} is missing. " <>
++      IO.puts "<%= module %> payments are half set: #{set} is set but #{missing} is missing. " <>
+               "Set both to take payments through Stripe, or neither to run without payments."
+   end
+ end

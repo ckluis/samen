@@ -1,11 +1,11 @@
 # ADR-061 — Workflows: one stored shape, made of steps
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
-  workflows, the two columns, and the move of a run from step to step with its history (§6). Not built: the engine that runs
-  steps, waiting, decisions by a person, and the editor for steps.
-  Until then a workflow is a list of actions, as ADR-039 describes.
+  workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
+  `condition` steps (§5). Not built: the conversion of stored rows by a command, waiting, decisions by a person, and the editor
+  for steps.
 - **Date:** 2026-12-23
-- **Governs:** `Samen.Automation.Steps`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
+- **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
   `Samen.Automation.Advance`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
   Workflow, the step columns of its Run, and its Transition.
 - **Builds on:** ADR-039 (the automation engine; its triggers, conditions, actions, owner rule and run log stay), ADR-040 §4 (the
@@ -34,7 +34,7 @@ the first step. `to` names a step, `end` (succeeded) or `end_failed` (failed).
 **D2. The entry conditions stay on the workflow.** They decide whether a run starts. A `condition` step decides which way it goes on.
 
 **D3. Undo stays inside one step.** When an action of a step fails, the completed actions of that step are undone where they can be
-(ADR-039 §5.2). An earlier step is not undone; the `failed` outcome is where the author says what happens then. For a workflow of one
+(ADR-039 §5.2), the last one done first. An earlier step is not undone; the `failed` outcome is where the author says what happens then. For a workflow of one
 step this is what ADR-039 does today.
 
 ## 3. The rules
@@ -61,14 +61,31 @@ reported. A stored value that is no list of actions is refused, and never become
 **D6. A dry run comes first.** `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
 would not convert and what would be reported. It changes nothing and has no option that does.
 
-**D7. A later edit of the old fields wins.** `steps_from_digest` holds the digest of the flat fields a conversion read. When it differs
-from the digest of the row's flat fields, they were written afterwards and are converted again.
+**D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
+wrote it afterwards, and its step form is what runs. `steps_from_digest` holds the digest of the flat fields as they stood when the
+steps were written.
 
-## 5. Until the engine runs steps
+## 5. One engine, one stored form
 
-The columns are there and empty. No action of the Workflow resource accepts them, so no page and no API can store steps that would not
-run; a test holds that. The pinned definition of a run (ADR-039 §8.5) is unchanged. The resource checks steps on every write already,
-so the action that will accept them inherits D4.
+**D13. The engine runs steps and nothing else.** `Samen.Automation.Engine` executes one step in one job and takes its outcome as the next
+move (§6), which puts the job of the next step in the queue. The checks of ADR-039 stay: the owner's role, the two stop switches, the
+organisation and the governed re-read of the record are read anew at every step. The workflow's conditions are judged once, before
+the first step. A definition the engine cannot follow ends the run `skipped / :invalid_definition`.
+
+**D14. A step's actions run at most once.** A step begins under a compare-and-set that gives the run a lease. A job that comes back to a
+step that had begun ends the run as failed, `:internal_error`, and repeats nothing. `Samen.Automation.RunRecoveryWorker` ends a run
+whose lease has passed.
+
+**D15. A save writes both forms.** `Samen.Automation.Steps.Save` stores the steps and the list of actions that mirrors them, whichever of
+the two was given. One `actions` step is mirrored by its actions. Any other workflow is mirrored by the one action
+`{"kind": "steps"}`, which the release before does not know, so it ends such a run as failed and runs none of it. An action that
+release adds beside the mirror leaves two versions; neither runs until the list is the mirror again or the steps are written anew. A
+list of more than ten actions has no stored step form and runs as the list it is.
+
+**D16. Runs have a queue of their own,** `automation_steps`. The release before does not have it, so it never takes a job whose steps it
+would not understand. The jobs it left in `automation` are run by the same engine, on the list they pinned.
+
+`wait` and `person` steps are refused on a save: nothing runs them yet.
 
 ## 6. A run and its moves
 
@@ -97,9 +114,6 @@ organisation. It holds no personal data by schema.
 
 **D12. One open run for a record, where the workflow can wait.** `open_key` is unique while it is set, and it is cleared when the run
 ends. A workflow that cannot wait leaves it empty and runs for every event.
-
-The engine that executes a list of actions (ADR-039) does not call `Advance`. It opens, starts and ends its runs as before and leaves the
-step columns as they are.
 
 ## 7. Consequences
 

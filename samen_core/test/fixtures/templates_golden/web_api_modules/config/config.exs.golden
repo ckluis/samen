@@ -128,6 +128,30 @@ config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: Acme.PubSu
 
 config :phoenix, :json_library, Jason
 
+# What an organisation buys from Acme: its plan (`lib/acme/plans.ex`, the page `/plan`). The payment provider's
+# signed events arrive at `POST /webhooks/stripe`, are stored, and are written to the operator organisation's book: its
+# customers, subscriptions, entitlements and invoices (`Samen.Billing.PlatformMirror`). The keys are in config/runtime.exs;
+# without them the app runs, no plan can be started, and `/plan` says that payments are not set up.
+platform = %{namespace: Acme.Operator, repo: Acme.Repo, otp_app: :acme}
+
+config :samen_core, :webhook_dispatch, Samen.Billing.WebhookDispatch
+config :samen_core, Samen.Webhook, repo: Acme.Repo
+config :samen_web, Samen.Web.Webhook, repo: Acme.Repo
+
+config :samen_core, :billing_checkout_mirror, {Samen.Billing.PlatformMirror, platform}
+config :samen_core, :billing_mirror, {Samen.Billing.PlatformMirror, platform}
+
+config :samen_core, :billing_invoice_mirror,
+  {Samen.Billing.AshInvoiceMirror,
+   %{
+     invoice: Acme.Operator.Invoice,
+     subscription: Acme.Operator.Subscription,
+     customer: Acme.Operator.Customer,
+     invoice_ref_attr: :provider_invoice_ref,
+     subscription_ref_attr: :provider_subscription_ref,
+     customer_ref_attr: :provider_customer_ref
+   }}
+
 # WS-D D5 observability (ADR-022): OTel-Ecto records the SQL statement into trace
 # spans by DEFAULT — on a Samen substrate that surface must be proven token-only, so
 # `db_statement: :disabled` is categorical (the `no_plaintext_pii` LogTelemetry tier
@@ -160,6 +184,8 @@ config :acme, AcmeWeb.Endpoint,
 # `mix samen.verify.oban_queues` gates worker-queue ⊆ configured-queue parity.
 config :samen_core, Oban,
   repo: Acme.Repo,
+  # One event of the payment provider at a time, so two events of one subscription are never written in the wrong order.
+  queues: [webhooks_in: 1],
   plugins: [
     {Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}
   ]

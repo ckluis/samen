@@ -208,9 +208,13 @@ defmodule Samen.Kms.FileBacked do
     guard = if opts[:create?], do: &guarded/2, else: &guarded_read/2
 
     guard.(Keyword.take(opts, [:env_reader]), fn ->
-      with {:ok, master} <- master(), do: {:ok, :hmac |> :crypto.mac(:sha256, master, @store_id_label) |> Base.encode16(case: :lower)}
+      with {:ok, master} <- master(), do: {:ok, id_of(master)}
     end)
   end
+
+  @doc false
+  # the identity of the store whose `master.key` this is
+  def id_of(master), do: :hmac |> :crypto.mac(:sha256, master, @store_id_label) |> Base.encode16(case: :lower)
 
   @impl true
   def store_id, do: store_id([])
@@ -602,6 +606,9 @@ defmodule Samen.Kms.FileBacked do
   # in the same directory (exclusive, owner-only before the first byte, synced), then hard-linked to `path`, which
   # fails with `:eexist` while `path` exists. The temporary file is removed on every exit. Returns `:ok`,
   # `{:error, :eexist}` or `{:error, {:write_failed, posix}}`.
+  @doc false
+  def put_file(path, bytes), do: put_new(path, bytes, [])
+
   defp put_new(path, bytes, opts) do
     tmp = "#{path}.#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}#{@tmp_suffix}"
     open = opts[:open] || (&:file.open/2)

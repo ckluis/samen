@@ -240,6 +240,17 @@ defmodule SamenStripe.LifecycleSyncTest do
       assert snap.proration_amount_cents == nil
     end
 
+    test "the billing period is read from the items when the subscription itself does not carry it" do
+      {:ok, on_top} = Provider.fetch_object(:subscription, @sub_id, config("sub_created.json"))
+
+      {period, rest} = "sub_created.json" |> fixture() |> Map.split(["current_period_start", "current_period_end"])
+      on_items = update_in(rest, ["items", "data", Access.at(0)], &Map.merge(&1, period))
+      fetch = fn body -> Provider.fetch_object(:subscription, @sub_id, %{secret_key: @secret_key, transport: fn _ -> {:ok, %{status: 200, body: body}} end}) end
+
+      assert fetch.(on_items) == {:ok, on_top}
+      assert {:ok, %{current_period_start: nil, current_period_end: nil}} = fetch.(rest)
+    end
+
     test "unconfigured fetch refuses (fail-honest), configured 404 is :not_found" do
       assert {:error, :not_configured} = Provider.fetch_object(:subscription, @sub_id, %{})
 

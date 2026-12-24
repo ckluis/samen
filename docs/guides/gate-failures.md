@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->37<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->38<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -679,6 +679,31 @@ mix samen.verify.api_contract --version v1 --update
 and commit the snapshot (reviewers see the break in the diff). Otherwise restore the
 route/field (cookbook Recipe 6). A missing snapshot means the app was never baselined — run
 the same `--update` once and commit.
+
+---
+
+## Step 16a — `mix samen.verify.openapi`
+
+**Errors** (`samen_core/lib/mix/tasks/samen.verify.openapi.ex`):
+
+```text
+openapi.v1.json is not the document of the API this app serves:
+  /paths/~1records: in the API, not in the file
+openapi.v1.json does not exist
+MyWeb.Api.Router serves no JSON:API route, so there is nothing to describe
+```
+
+**Meaning:** the committed OpenAPI document and the API differ. Unlike `api_contract`, which fails only on a change that
+breaks a client, this step fails on any difference: a new field, a changed description, a new route. Each line is the
+place in the document, `/` in a name written as `~1`.
+**Fix:** when the API is right, write the file again and commit it:
+
+```bash
+mix samen.verify.openapi --router HarborWeb.Api.Router --version v1 --update
+```
+
+A key reads the document of its own routes at `GET /api/help/openapi.json`. In the committed file every protected field
+is described as masked; an operator field is in it only with `api: true`.
 
 ---
 

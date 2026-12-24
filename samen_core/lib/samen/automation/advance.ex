@@ -123,7 +123,10 @@ defmodule Samen.Automation.Advance do
     end
   end
 
-  defp target(run, outcome) do
+  @doc false
+  # Where `outcome` leads a run at `run.current_step`. Public for a host without a run log, whose runs have no row to move.
+  @spec target(map(), String.t()) :: {:ok, {atom(), String.t() | nil}} | {:error, :unknown_outcome | :invalid_definition}
+  def target(run, outcome) do
     with {:ok, steps} <- Steps.of_definition(run.definition), do: lead(run, steps, outcome)
   end
 

@@ -122,7 +122,7 @@ defmodule Samen.Web.Webhook.Ingress do
       domain: domain_of(event),
       occurred_at: event.occurred_at,
       # payload is ALREADY redacted by the adapter (§5.4) — never re-derive PII from it.
-      payload: event.payload || %{}
+      payload: with_refs(event.payload || %{}, event)
     }
 
     case Event.insert_received(repo, attrs) do
@@ -140,6 +140,21 @@ defmodule Samen.Web.Webhook.Ingress do
         respond(conn, 422, "unprocessable")
     end
   end
+
+  # The organisation and plan a checkout was made for travel in the provider's free-form metadata, which the adapter's
+  # redaction drops whole. The adapter's normalized refs carry the two ids: they are stored under `metadata`, where
+  # `Samen.Billing.WebhookDispatch` reads them, and only as canonical UUIDs, so no free text comes back with them.
+  defp with_refs(payload, %Samen.Billing.ProviderEvent{provider_refs: refs}) when is_map(refs) do
+    case for {key, value} <- Map.take(refs, [:org_id, :plan_id]), {:ok, id} <- [uuid(value)], into: %{}, do: {to_string(key), id} do
+      none when none == %{} -> payload
+      ids -> Map.put(payload, "metadata", ids)
+    end
+  end
+
+  defp with_refs(payload, _event), do: payload
+
+  defp uuid(value) when is_binary(value) and byte_size(value) == 36, do: Ecto.UUID.cast(value)
+  defp uuid(_), do: :error
 
   # Best-effort BY DESIGN: the verified event is already durably stored as `received` (the
   # response is 200 and a replay is idempotent), so a failed enqueue must not turn into a 5xx that

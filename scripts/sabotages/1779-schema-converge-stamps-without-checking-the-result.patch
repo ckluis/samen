@@ -6,10 +6,10 @@
 # TEST_FILES: test/schema/variants_test.exs
 # MUST_FAIL: a converge that does not arrive at the snapshot is refused
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index e468c299..6dc44217 100644
+index e7c76fd2..322e45c4 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
-@@ -98,22 +98,10 @@ defmodule Samen.Schema.Adopt do
+@@ -104,22 +104,10 @@ defmodule Samen.Schema.Adopt do
      end
    end
  
@@ -18,7 +18,7 @@ index e468c299..6dc44217 100644
      for sql <- variant.converge.(ctx), do: Ecto.Migration.execute(sql)
      Ecto.Migration.Runner.flush()
 -
--    expected = Map.take(Snapshot.load!(ctx.version, ctx.component), tables)
+-    expected = expected(ctx, tables)
 -    actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
 -
 -    case found_differences(ctx, tables, expected, actual) do
@@ -33,4 +33,4 @@ index e468c299..6dc44217 100644
 +    :ok
    end
  
-   defp found_differences(ctx, tables, expected, actual),
+   defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)

@@ -2,7 +2,7 @@ defmodule PawChart.NotificationsMountTest do
   @moduledoc """
   WS-A A5 (inheritance proof, second vertical) — the framework NOTIFICATIONS INBOX
   (`Samen.Web.Notifications.InboxLive`) mounted over PawChart's Primitives mount
-  (`PawChart.Primitives.{Notification,NotificationPreference}`) by ONE
+  (`Samen.Scopes.Primitives.{Notification,NotificationPreference}`) by ONE
   `samen_notifications_routes` line in `PawChartWeb.Router`. Zero PawChart LiveView
   code. Proves the mount end-to-end:
 
@@ -34,8 +34,8 @@ defmodule PawChart.NotificationsMountTest do
 
   defp engine_opts do
     [
-      notification_module: PawChart.Primitives.Notification,
-      preference_module: PawChart.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: PawChart.Repo
     ]
   end

@@ -1,0 +1,26 @@
+defmodule Mix.Tasks.Acme.Plans.Sync do
+  @shortdoc "Write the plans of Acme.Plans to the database"
+  @moduledoc """
+  Write the plans of `Acme.Plans` (`lib/acme/plans.ex`) to the operator organisation's book.
+
+      mix acme.plans.sync
+
+  Run it after every change of the plans or of a price variable; it writes only what differs, all or nothing. It names each
+  plan that has no price at the payment provider yet. It calls no provider. `mix setup` runs it too.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run([]) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
+
+    case Samen.Billing.Platform.sync_command(Acme.Plans.platform(), Acme.Plans.all()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+
+  def run(_args), do: Mix.raise("mix acme.plans.sync takes no arguments")
+end

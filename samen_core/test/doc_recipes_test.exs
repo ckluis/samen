@@ -291,6 +291,10 @@ defmodule Samen.Gen.DocRecipesTest do
     {"samen_core/lib/samen/api_contract.ex", "changed type from"},
     {"samen_core/lib/samen/api_contract.ex", "NOTE: semantic breaks"},
     {"samen_core/lib/mix/tasks/samen.verify.api_contract.ex", "Snapshot file not found: "},
+    # openapi
+    {"samen_core/lib/mix/tasks/samen.verify.openapi.ex", "is not the document of the API this app serves"},
+    {"samen_core/lib/mix/tasks/samen.verify.openapi.ex", "in the API, not in the file"},
+    {"samen_core/lib/mix/tasks/samen.verify.openapi.ex", "serves no JSON:API route, so there is nothing to describe"},
     # never_read_current (off-gate / Driftwood 16b)
     {"samen_core/lib/samen/cdc/never_read_current.ex",
      "against the CDC analytics repo in a module NOT marked"},

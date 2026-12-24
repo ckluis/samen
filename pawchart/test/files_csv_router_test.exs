@@ -111,7 +111,7 @@ defmodule PawChart.FilesCsvRouterTest do
       Files.upload(
         %{org_id: org_id},
         %{filename: "manifest.txt", content_type: "text/plain", binary: binary},
-        file_module: PawChart.Primitives.File,
+        file_module: Samen.Scopes.Primitives.File,
         repo: PawChart.Repo,
         storage: Local,
         storage_config: %{root: root},

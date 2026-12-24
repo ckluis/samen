@@ -66,6 +66,13 @@ defmodule Demo.OperatorFieldsApiTest do
       assert for(%{"name" => "x_" <> _ = name, "required" => required} <- fields, do: {name, required}) == [{"x_club", true}, {"x_passport", false}]
     end
 
+    test "in the OpenAPI document" do
+      %{"components" => %{"schemas" => %{"contact" => contact}}} = Samen.Api.OpenApi.contract(@router)
+      fields = contact["properties"]["attributes"]["properties"]
+      assert for("x_" <> _ = name <- Map.keys(fields), do: name) == @served
+      assert %{"x-samen-pii" => true, "x-samen-delivery" => "masked"} = fields["x_passport"]
+    end
+
     test "in the MCP tools", %{org: org} do
       assert {:ok, %{"data" => [row]}} = org |> key(:tenant) |> actor() |> Call.run(@router, "contact_index", %{})
       assert for("x_" <> _ = name <- Map.keys(row), do: name) == @served

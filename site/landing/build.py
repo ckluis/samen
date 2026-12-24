@@ -104,8 +104,8 @@ def screens_css(js):
 # the catalog's domains in the page's order, with the name a reader knows them by
 DOMAINS = {"Freight": "Freight", "Crm": "CRM", "Support": "Support", "Billing": "Billing", "Marketing": "Marketing",
            "Chat": "Chat", "Automation": "Automation", "Work": "Tasks", "SalesOps": "Sales leads", "Docs": "Documents",
-           "Calendar": "Calendar", "Locations": "Locations", "Tags": "Tags", "Primitives": "Shared parts",
-           "Operator": "Your company", "AI": "AI agent", "Replay": "Session replay", "Analytics": "Analytics",
+           "Calendar": "Calendar", "Locations": "Locations", "Tags": "Tags", "Approvals": "Approvals",
+           "Primitives": "Shared parts", "Operator": "Your company", "AI": "AI agent", "Replay": "Session replay", "Analytics": "Analytics",
            "Aggregate": "Totals only"}
 
 
@@ -116,7 +116,8 @@ def data_map():
         sys.exit("build: driftwood/schema.dict.json has no tables, refusing to print a zero")
     order, rows = list(DOMAINS), []
     for t in tables:
-        domain = t["resource"].split(".")[1]
+        parts = t["resource"].split(".")
+        domain = parts[2] if parts[:2] == ["Samen", "Scopes"] else parts[1]
         if domain not in DOMAINS:
             sys.exit("build: no name for the catalog domain %r, add it to DOMAINS" % domain)
         fields = [f["label"].replace("Cdl", "CDL").replace("Totp", "TOTP") for f in t["fields"] if f["pii"]]

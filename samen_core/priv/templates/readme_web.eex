@@ -4,7 +4,7 @@ A Samen vertical app scaffolded by `mix samen.gen.app` (T6.4 + WS-D D2 / ADR-022
 mounts the samen_core Billing scope AS-IS, authors one vertical resource
 (`<%= module %>.Vertical.Record`, abbrev `<%= abbrev %>`) with a scalar
 `pii_<%= abbrev %>_secret` vault field, defines a token-blind aggregate projection,
-and ships a RUNNING web product: the router mounts the inherited Billing pages, the
+and ships a RUNNING web product: the router mounts the home page, the record screen, the
 notifications inbox and the ADR-010 operator workspace from samen_web — zero authored
 LiveView modules.
 
@@ -42,7 +42,7 @@ A `--deploy` app also needs `DATABASE_URL` and the key directory `SAMEN_KMS_KEY_
 A production build also keeps its master key in a directory you configure, and refuses to start without it: set
 `SAMEN_KMS_KEY_DIR` to an absolute path on durable storage (a mounted volume in a container), owned by the user the app
 runs as, mode 0700, and create the key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up
-`master.key` together with `subjects/` and the database.
+`master.key` together with `subjects/` and the database.<%= payments_readme %>
 
 ## Verifier gate
 

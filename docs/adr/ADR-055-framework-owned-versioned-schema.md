@@ -15,7 +15,7 @@
 ## 1. Decision
 
 The framework owns one versioned schema. It is ONE component, id `samen`, with ONE version line, in
-`Samen.Schema` (`use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01]`). An app's database records the version
+`Samen.Schema` (`use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01]`; later steps follow it in the list). An app's database records the version
 it is at in `samen_schema_version`, and the app owns one short **delegate migration** per version that calls the framework:
 
     def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
@@ -108,8 +108,8 @@ Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step c
 
 **A released step is never edited.** A change to the kernel schema is a new step, V02, whose delegate is a new migration. The
 snapshot of a released version is never rewritten (`SAMEN_UPDATE_GOLDEN=1` rewrites it only while the step is unreleased). The
-generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so adding
-V02 forces the template to be revisited. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
+generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so a new
+step that every app needs forces the template to be revisited. V02 moves suites (ADR-058 §7) and is needed only by an app that lists one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
 showed the shape demo and driftwood deployed for the query ledger (raw SQL, `timestamptz` columns with `now()` defaults, the
 index `aqb_query_ledger_cohort_idx`), which the framework definition follows.
 

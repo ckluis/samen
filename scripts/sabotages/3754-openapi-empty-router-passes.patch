@@ -1,0 +1,19 @@
+# SABOTAGE: A router without a route agrees with an empty document.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_openapi_test.exs
+# MUST_FAIL: RED: a router without a route has no document to agree with; CONTROL: the app's router has
+diff --git a/samen_core/lib/mix/tasks/samen.verify.openapi.ex b/samen_core/lib/mix/tasks/samen.verify.openapi.ex
+index 6149c303..7e83b939 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.openapi.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.openapi.ex
+@@ -52,7 +52,7 @@ defmodule Mix.Tasks.Samen.Verify.Openapi do
+   @spec document(module(), keyword()) :: {:ok, map()} | {:error, String.t()}
+   def document(router, opts) do
+     case OpenApi.contract(router, opts) do
+-      %{"paths" => paths} when paths == %{} -> {:error, "#{inspect(router)} serves no JSON:API route, so there is nothing to describe"}
++      %{"paths" => paths} when paths == nil -> {:error, "#{inspect(router)} serves no JSON:API route, so there is nothing to describe"}
+       live -> {:ok, live}
+     end
+   end

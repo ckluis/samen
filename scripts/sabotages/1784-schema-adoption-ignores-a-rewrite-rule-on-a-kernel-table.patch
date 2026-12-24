@@ -5,15 +5,15 @@
 # TEST_FILES: test/schema/adoption_test.exs
 # MUST_FAIL: a rewrite rule on a kernel table is not adopted
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index b8dfd774..53d0f4ae 100644
+index e7c76fd2..8705e97d 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
-@@ -117,7 +117,7 @@ defmodule Samen.Schema.Adopt do
+@@ -125,7 +125,7 @@ defmodule Samen.Schema.Adopt do
+   defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
+ 
+   defp found_differences(ctx, tables, expected, actual) do
+-    Enum.reject(Diff.compare(expected, actual), &declared?(ctx, &1)) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
++    Enum.reject(Diff.compare(expected, actual), &declared?(ctx, &1)) ++ effective_rule(ctx, expected) ++ (rewrite_rules(ctx, tables) -- rewrite_rules(ctx, tables))
    end
  
-   defp found_differences(ctx, tables, expected, actual),
--    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
-+    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ (rewrite_rules(ctx, tables) -- rewrite_rules(ctx, tables))
- 
-   # A kernel table has no rewrite rule: a rule can turn an INSERT, UPDATE or DELETE into nothing (or into another statement)
-   # with no trigger and no privilege to show for it, so any rule on one is refused.
+   # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and

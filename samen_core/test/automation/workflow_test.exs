@@ -276,7 +276,7 @@ defmodule Samen.Automation.WorkflowTest do
   end
 
   defp drain do
-    Oban.drain_queue(queue: :automation, with_recursion: true)
+    SamenCore.Support.AutomationDrain.all()
   end
 
   defp notification_count(org, recipient) do

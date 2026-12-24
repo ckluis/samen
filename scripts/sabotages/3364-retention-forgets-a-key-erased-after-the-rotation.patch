@@ -1,0 +1,19 @@
+# SABOTAGE: the wait for the backups does not count a key made under the old version after the rotation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: waits for the backups of a key an older instance made and erased after the rotation
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..9580a803 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -321,7 +321,7 @@ defmodule Samen.Kms.Rotation do
+     cond do
+       opts[:before_backups_expire] || found.superseded_at == nil -> []
+       not (is_integer(days) and days >= 0) -> :retention_not_declared
+-      true -> until(Enum.max([found.superseded_at, found.last_erased_at || found.superseded_at], DateTime), days, opts)
++      true -> until(found.superseded_at, days, opts)
+     end
+   end
+ 

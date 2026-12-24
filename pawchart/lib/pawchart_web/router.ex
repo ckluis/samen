@@ -283,7 +283,7 @@ defmodule PawChartWeb.Router do
     # inherit framework-first exactly as CRM/Billing/Support did.
 
     # 6. Files (ADR-026) — upload + preview + plane-gated byte-serve over PawChart's
-    #    Primitives mount (`PawChart.Primitives.File`, abbrev `vfl`).
+    #    Primitives mount (`Samen.Scopes.Primitives.File`, abbrev `vfl`).
     samen_files_routes(:files, PawChart.Primitives,
       repo: PawChart.Repo,
       labels: Map.merge(@current_org_labels, %{title: "Happy Paws Clinic", glyph: "V", crumb_root: "PawChart"})
@@ -301,7 +301,7 @@ defmodule PawChartWeb.Router do
     samen_ics_routes(:ics, PawChart.Calendar, repo: PawChart.Repo, labels: @current_org_labels)
 
     # 8. Search (ADR-027) — the ⌘K/per-list search page over the KERNEL `Samen.Search`
-    #    engine, mounted over `PawChart.Primitives.{File,SearchIndex}` (`vfl`/`vsh`). The
+    #    engine, mounted over `Samen.Scopes.Primitives.{File,SearchIndex}` (`vfl`/`vsh`). The
     #    engine builds its tsvector at QUERY time from registered NON-PII columns, so
     #    search is correct without the observability trigger migration (E4-P2 follow-on:
     #    a per-abbrev `vfl_file` tsvector trigger/GIN index if a host registers at scale).

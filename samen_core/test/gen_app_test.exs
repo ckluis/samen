@@ -25,6 +25,7 @@ defmodule Samen.Gen.AppTest do
       api: Keyword.get(opts, :api, web?),
       deploy: Keyword.get(opts, :deploy, false),
       modules: Keyword.get(opts, :modules),
+      billing: Keyword.get(opts, :billing),
       port: Keyword.get(opts, :port, 4050)
     )
   end
@@ -555,10 +556,11 @@ defmodule Samen.Gen.AppTest do
 
       router = Gen.render(router_t, b)
 
-      # The design's default mount set: the authored scope + notifications + the
-      # operator plane (+ the session write), via Samen.Web.Router macros.
+      # The default mount set: the home page, the record screen, notifications and the
+      # operator plane (+ the session write), via Samen.Web.Router macros. The Billing suite, in which an
+      # organisation bills its own customers, is not in it (`--modules billing`).
       assert router =~ "import Samen.Web.Router"
-      assert router =~ "samen_module_routes(:billing, Widgetco.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
+      refute router =~ "samen_module_routes("
       assert router =~ "samen_notifications_routes(:notifications, Widgetco.Primitives,"
       assert router =~ "samen_operator_routes(Widgetco.Operator,"
       assert router =~ "samen_session_routes(namespace: Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
@@ -856,6 +858,7 @@ defmodule Samen.Gen.AppTest do
 
       assert ci =~ "step 16/19: mix samen.verify.api_contract --version v1"
       assert ci =~ ~s{--snapshot "$APP_DIR/api_contract.v1.json"}
+      assert ci =~ ~s{mix samen.verify.openapi --router WidgetcoWeb.Api.Router --version v1 --file "$APP_DIR/openapi.v1.json"}
       # T134: the app re-verifies its OWN AI surface / vault resources (last verify.* step,
       # mirroring demo/ci.sh) — inserted between api_contract and the default suite.
       assert ci =~ "step 17/19: mix samen.verify.ai_prompt_masking"
@@ -867,6 +870,7 @@ defmodule Samen.Gen.AppTest do
       readme = files["README.md"]
       assert readme =~ "/api/v1"
       assert readme =~ "api_contract.v1.json"
+      assert readme =~ "openapi.v1.json"
     end
 
     test "the gen'd API red-path suite covers bounded/clamp/deny-by-default (AC-G4-3)" do
@@ -1171,6 +1175,101 @@ defmodule Samen.Gen.AppTest do
   end
 
   # ------------------------------------------------------------------ WS-E: --modules
+  # ------------------------------------------------------------------ --billing <provider>
+  describe "the payment provider (--billing)" do
+    defp rendered(spec) do
+      b = Gen.bindings(spec)
+      files = Samen.Gen.Templates.files(spec.web?, spec.api?, spec.deploy?) ++ Samen.Gen.Templates.payment_files(spec.billing)
+      Map.new(files, fn {path, template} -> {Gen.render(path, b), Gen.render(template, b)} end)
+    end
+
+    test "default: none, and no generated file names a payment adapter, a plan page or a webhook endpoint" do
+      for s <- [spec(), spec(deploy: true)] do
+        assert s.billing == nil
+
+        for {path, content} <- rendered(s), word <- ["samen_stripe", "samen_plan_routes", "samen_webhook_routes()", "STRIPE_", "plans.sync"] do
+          refute content =~ word, "#{path}: #{word}"
+        end
+      end
+
+      # CONTROL: with the option every one of them is there
+      all = spec(deploy: true, billing: "stripe") |> rendered() |> Map.values() |> Enum.join()
+      for word <- ["samen_stripe", "samen_plan_routes", "samen_webhook_routes()", "STRIPE_", "plans.sync"], do: assert(all =~ word)
+    end
+
+    test "with it the app has the plans, the page, the endpoint outside the browser pipeline, and the operator's book as the mirror" do
+      files = rendered(spec(billing: " Stripe "))
+      assert files["lib/widgetco/plans.ex"] =~ "defmodule Widgetco.Plans do"
+      assert files["lib/mix/tasks/widgetco.plans.sync.ex"] =~ "defmodule Mix.Tasks.Widgetco.Plans.Sync do"
+      assert files["test/plans_test.exs"] =~ "defmodule Widgetco.PlansTest do"
+      assert files["mix.exs"] =~ ~s({:samen_stripe, path: )
+      assert files["mix.exs"] =~ ~s("ecto.migrate", "widgetco.plans.sync", "widgetco.demo.account --setup")
+
+      router = files["lib/widgetco_web/router.ex"]
+      assert router =~ ~s|  scope "/" do\n    samen_webhook_routes()\n  end|
+      assert router =~ "samen_plan_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "{Widgetco.Plans, :choices, []}"
+
+      config = files["config/config.exs"]
+      assert config =~ "platform = %{namespace: Widgetco.Operator, repo: Widgetco.Repo, otp_app: :widgetco}"
+      for slot <- ["billing_checkout_mirror", "billing_mirror"], do: assert(config =~ ":#{slot}, {Samen.Billing.PlatformMirror, platform}")
+      assert config =~ "queues: [webhooks_in: 1]"
+    end
+
+    test "a --deploy app copies the adapter into the image, writes its plans from the release, and its runbook says so" do
+      files = rendered(spec(deploy: true, billing: "stripe"))
+      assert files["Dockerfile"] =~ "COPY samen_stripe/mix.exs samen_stripe/\n"
+      assert files["Dockerfile"] =~ "COPY samen_stripe samen_stripe\n"
+      assert files["lib/widgetco/release.ex"] =~ "def plans_sync([]) do"
+      assert files["docs/runbooks/deploy.md"] =~ "Widgetco.Release.plans_sync([])"
+      assert {:ok, _} = Code.string_to_quoted(files["lib/widgetco/release.ex"])
+    end
+
+    test "RED: an unknown provider, and a provider without the web layer, are refused; CONTROL: the known one validates" do
+      assert_raise ArgumentError, ~r/"paypol" is not a payment provider the generator knows: stripe/, fn ->
+        Gen.validate_against!(spec(billing: "paypol"), %{})
+      end
+
+      assert_raise ArgumentError, ~r/--billing requires the web layer/, fn ->
+        Gen.validate_against!(spec(web: false, billing: "stripe"), %{})
+      end
+
+      assert Gen.validate_against!(spec(billing: "stripe"), %{}) == :ok
+    end
+
+    test "the two keys: neither starts without a provider, both configure it, one alone refuses the start and names the other" do
+      path = Path.join(System.tmp_dir!(), "samen_gen_runtime_#{System.unique_integer([:positive])}.exs")
+      File.write!(path, rendered(spec(billing: "stripe"))["config/runtime.exs"])
+      vars = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]
+      before = Map.new(vars, &{&1, System.get_env(&1)})
+
+      on_exit(fn ->
+        File.rm(path)
+        System.put_env(before)
+      end)
+
+      read = fn values, env ->
+        System.put_env(Map.new(Enum.zip(vars, values)))
+        Config.Reader.read!(path, env: env)
+      end
+
+      assert read.([nil, nil], :dev)[:samen_core][:billing_provider] == nil
+      assert read.([nil, "  "], :dev)[:samen_core][:billing_provider] == nil
+
+      both = read.([" sk_test_1 ", "whsec_1"], :dev)
+      # both slots hold both keys: the adapter answers `:not_configured` for an event without the API key
+      stripe = {SamenStripe.Provider, %{secret_key: "sk_test_1", webhook_secret: "whsec_1"}}
+      assert both[:samen_core][:billing_provider] == stripe
+      assert both[:samen_web][Samen.Web.Webhook][:providers] == %{"stripe" => stripe}
+
+      assert_raise RuntimeError, ~r/STRIPE_SECRET_KEY is set but STRIPE_WEBHOOK_SECRET is missing/, fn -> read.(["sk_test_1", nil], :dev) end
+      assert_raise RuntimeError, ~r/STRIPE_WEBHOOK_SECRET is set but STRIPE_SECRET_KEY is missing/, fn -> read.(["", "whsec_1"], :dev) end
+
+      # a test run reads neither: it configures what it needs
+      assert read.(["sk_test_1", nil], :test) == []
+    end
+  end
+
   describe "the --modules surface selection (WS-E)" do
     defp rendered_router(spec) do
       {_, t} = Enum.find(Samen.Gen.Templates.files(true, true, false), fn {p, _} -> p =~ "router" end)
@@ -1232,6 +1331,15 @@ defmodule Samen.Gen.AppTest do
       assert router =~ ~s{live("/menu", HomeLive)}
       refute router =~ ~s{live("/", HomeLive)}
       assert router =~ ~s{get("/", PageController, :index)}
+    end
+
+    test "the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's" do
+      suite = "samen_module_routes(:billing, Widgetco.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
+      refute rendered_router(spec(modules: "files")) =~ suite
+      assert rendered_router(spec(modules: "billing")) =~ suite
+
+      assert Gen.bindings(spec(modules: "billing"))["menu_route"] == ""
+      refute Gen.bindings(spec(modules: "billing,files"))["menu_nav_items"] =~ "illing"
     end
 
     test "chat is documented-with-prerequisite, never half-mounted" do
@@ -1363,7 +1471,8 @@ defmodule Samen.Gen.AppTest do
                ["compile", "--warnings-as-errors"],
                ["samen.catalog.dump", "--output", "schema.dict.json"],
                ["samen.verify.catalog_meaning", "--init"],
-               ["samen.verify.api_contract", "--version", "v1", "--update"]
+               ["samen.verify.api_contract", "--version", "v1", "--update"],
+               ["samen.verify.openapi", "--router", "WidgetcoWeb.Api.Router", "--version", "v1", "--update"]
              ]
     end
 

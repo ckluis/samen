@@ -2,7 +2,8 @@
 
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
   (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5),
-  restore detection (section 6). Not built: rotation, import and the way back. A production build refuses the store until they are.
+  restore detection (section 6), rotation (section 7), import and the way back (section 8). Not built: generated apps, their release and
+  the restore drills on this store, and a wrapper for a cloud key service. A production build refuses the store until the first is.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
@@ -10,7 +11,8 @@
   `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
   `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`,
-  `Samen.Kms.Fingerprint`, `Samen.Kms.ErasureList.ExportWorker`.
+  `Samen.Kms.Fingerprint`, `Samen.Kms.ErasureList.ExportWorker`, `Samen.Kms.Rotation`, `mix samen.kms.rotation`,
+  `Samen.Kms.Import`, `Samen.Kms.Export`, `Samen.Kms.Move`, `Samen.Kms.KeyFolder`, `mix samen.kms.import`, `mix samen.kms.export`.
 
 ---
 
@@ -73,8 +75,8 @@ The keyring is held outside every process, behind functions, and the variable is
 once it is read. The platform's secret store, the environment the operating system started the process with, and a memory dump can
 still show a key. An operator who cannot accept that uses a cloud wrapper.
 
-`mix samen.kms.generate_master_key` prints a new entry once. A copy of it belongs in a place that is not the database provider: a
-lost master key is the loss of every protected field.
+`mix samen.kms.generate_master_key` prints a new entry once. A lost master key is the loss of every protected field. The normal way
+to keep it is two people who each keep a full copy, in two places that are not the database provider.
 
 ## 4. The tables, the store and its verifier
 
@@ -160,17 +162,91 @@ start on a database records the values. The app compares them when it starts and
 first record. The app starts, and people erased since the backup may be readable. The command belongs after every restore, detected or
 not. The three values are readable by an ordinary role on Postgres 16; on a managed provider that is not verified.
 
-## 7. Alternatives
+## 7. Changing the master key
+
+**A rotation** (`Samen.Kms.Rotation`, `mix samen.kms.rotation`) wraps every live key again under the current version while the app
+serves. The order over a whole rotation is in `docs/runbooks/secrets-rotation.md` section 5. Its rules:
+
+- A key is opened, wrapped, opened again and compared before it is saved, and it is saved only when its row is still the one that was
+  read. A person erased meanwhile stays erased. The rows change one by one, so a run that stops leaves each key under one of two
+  versions the app has, and the next run goes on.
+- It is refused on a restored database: the erasures of section 6 come first.
+- It is a command. Nothing rotates by itself, because the steps around it are taken by people.
+
+**Two deploys, not one.** The new version is first added behind the current one, then put in front. An instance that does not have
+the version cannot open what another instance wrapped under it.
+
+**The two keepers.** After a rotation both keepers get the new master key, and each shows that they stored it: the command reads their
+copy and opens the version's recorded check value with it, so a mistyped copy is found while the right one still exists. The copy is
+stored nowhere. `kms_key_copy` holds the number of the keeper, 1 or 2, and two dates; who they are is not in the database. A wrapper
+whose master keys nobody keeps a copy of, a key service, has no such step (`c:Samen.Kms.Wrapper.unwrap_with_copy/4` is optional).
+
+**Retiring a version** is refused, with every cause named, until all of this holds:
+
+| Condition | Because |
+|---|---|
+| it is not the current version, and no key is wrapped under it | the app needs it |
+| every older version is retired | a backup may hold the same key under the older one, so destroying this one alone ends nothing |
+| both keepers have shown their copy of every version in use | the old copies are the last that open the backups |
+| the declared backup retention has passed since the last key left it | every backup that needs it would be unreadable, for everybody |
+| the app no longer has it | it would not start with a retired one |
+| both keepers have destroyed their copy | that is what retired means |
+
+A keeper's copy is confirmed destroyed only when the other conditions hold. For a master key that leaked, a flag with a reason waives
+the wait for the backups and nothing else; the reason is in the audit log.
+
+**What the framework cannot check:** that a copy is destroyed, that there is no third one, and that the two keepers are two people in
+two places. The command says so. What the database enforces from then on: no key is wrapped under a retired version, and a retired
+version is never changed or deleted.
+
+## 8. Moving keys between the two stores
+
+**The import** (`Samen.Kms.Import`) moves the keys of an app from its key directory into this store. The keys stay the same, byte for
+byte, so no value and no sign-in index changes. It runs in one transaction that nothing else can use a key beside: it takes the lock
+every serving instance shares (`Samen.SingleNode.Lease`), the lock of the key store commands, and locks the vault and the key table
+against writes. In it every key is opened, wrapped, read back from the table and compared with the directory; the erasures are copied
+with their dates and ids; the binding changes; the audit event is written. One mismatch writes nothing. The directory is only read.
+
+It is refused from a directory that the database is not bound to, for an unbound database, and while a person with live data has no
+key in the directory. A dry run prints the number of changes and their digest, and the run takes them back.
+
+**The binding.** `Samen.Kms.Binding.rebind/3` is the one function that changes the row of a bound database, and only these two moves call
+it. A release configured for the key directory is refused in production after the import, as with any store that is not the
+database's.
+
+**The way back** (`Samen.Kms.Export`) is there until the import is closed. It writes the keys made since into the directory, erases in
+it everybody erased since, reads the whole directory again and compares it. Then the rows become `exported`, without wrapped keys:
+an erasure in the directory would otherwise leave a usable key in the table. Files do not roll back; a run that stops leaves this
+store in use, and the next run goes on. A directory that is not the one imported, whose master key does not open its keys, or that
+was used since is refused.
+
+**What each direction leaves behind.**
+
+| After | Still holds keys | Until |
+|---|---|---|
+| the import | the key directory, for everybody erased since: `Samen.Vault.backup_exposure/2` answers `:key_folder_open` | it is destroyed and the import closed |
+| closing the import | the backups of the key directory | the declared retention, counted from the closing |
+| the way back | every database backup made while this store was in use, wrapped under the master key | they expire, or every copy of the master key is destroyed |
+
+The last line is not enforced and not detected. The file store keeps no key in a database, so the destruction oracle does not ask a
+restored copy for one, and the exposure it reports counts from the erasure and speaks of the key directory. The operator is told, in
+the output of the command and in step D43. The recommended window between import and closing is 7 days; `mix samen.doctor --db` shows it
+while it is open. A person who joined after the import is counted as if their key had been in the directory.
+
+**Not verified:** how a platform gives a one-off command both the volume and the database while the app is stopped.
+
+## 9. Alternatives
 
 | Alternative | Why not |
 |---|---|
 | Replace the file store | An app runs on it, and its promise about backups is the stronger one. |
 | A second database for the keys | One more thing to run and back up, and its backups raise the same question as the first one's. |
 | Derive each key from the master key and the person's id | No key could be destroyed without destroying all of them (ADR-001 §10). |
+| Rotate on a schedule | The new master key has to reach two people first, and the old one is destroyed by them. |
 | Encrypt the fields under the master key directly | No erasure by key destruction at all. |
 | Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
 
-## 8. Consequences
+## 10. Consequences
 
 - ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
   replaced by section 2: a bound in time, and a command after every restore.

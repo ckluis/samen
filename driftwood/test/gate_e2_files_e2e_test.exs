@@ -18,7 +18,7 @@ defmodule Driftwood.GateE2FilesE2ETest do
   alias Samen.Web.Files.BytesController
   alias Samen.Web.Files.PreviewLive
 
-  alias Driftwood.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.File, as: FileResource
 
   defp root do
     r = Path.join(System.tmp_dir!(), "e2e_files_#{System.unique_integer([:positive])}")

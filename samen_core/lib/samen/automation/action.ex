@@ -19,13 +19,13 @@ defmodule Samen.Automation.Context do
   ignores them):
 
     * `:resource_key` — the trigger's target resource module string (mirrors the
-      envelope field `Samen.Automation.RunWorker` already reads to build the
+      envelope field `Samen.Automation.Engine` already reads to build the
       eligible-only `subject` map — now threaded onto the struct too).
     * `:record_id` — the subject record's id (nil for a schedule/manual trigger
       with no chosen record).
     * `:event_id` — the envelope's event id (nil for schedule/manual).
     * `:webhook_secret` — the workflow's per-row HMAC secret (ADR-039 §5.3), read
-      once by `RunWorker` from the Workflow row — never re-fetched by the action,
+      once by `Engine` from the Workflow row — never re-fetched by the action,
       never logged, never placed in any outcome meta.
 
   ## `:action_index`
@@ -63,6 +63,7 @@ defmodule Samen.Automation.Context do
     :webhook_secret,
     :origin,
     :action_index,
+    :visit,
     depth: 0,
     chain: []
   ]
@@ -81,6 +82,7 @@ defmodule Samen.Automation.Context do
           webhook_secret: String.t() | nil,
           origin: {:workflow, String.t()} | {:agent, String.t()} | nil,
           action_index: non_neg_integer() | nil,
+          visit: pos_integer() | nil,
           depth: non_neg_integer(),
           chain: [String.t()]
         }

@@ -5507,6 +5507,7 @@
             "depth_exceeded",
             "rate_tripped",
             "owner_unavailable",
+            "invalid_definition",
             "action_failed",
             "internal_error",
             "raised",
@@ -6503,7 +6504,7 @@
         },
         {
           "column_name": "dwf_steps",
-          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions.",
+          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form.",
           "label": "Steps",
           "logical_name": "steps",
           "pii": false,
@@ -6511,7 +6512,7 @@
         },
         {
           "column_name": "dwf_steps_from_digest",
-          "description": "The digest of the actions, conditions and resource the steps were converted from.",
+          "description": "The digest of the actions, conditions and resource that stood beside the steps when they were written.",
           "label": "Steps from digest",
           "logical_name": "steps_from_digest",
           "pii": false,
@@ -6930,6 +6931,125 @@
       "relationships": [],
       "resource": "Driftwood.Analytics.ProductEvent",
       "table_name": "fae_product_event"
+    },
+    {
+      "description": "A request that somebody else must decide: what is asked, who asked, who decided and when. The decision is made once, and never by the person who asked. A row without an organization is a request of the operator's own staff.",
+      "fields": [
+        {
+          "column_name": "fap_deadline_at",
+          "description": "When the request expires undecided; empty when it does not.",
+          "label": "Deadline at",
+          "logical_name": "deadline_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "fap_decided_at",
+          "description": "When the request was approved or rejected.",
+          "label": "Decided at",
+          "logical_name": "decided_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "fap_decided_by",
+          "description": "Identifier of the person who decided; never the one who asked.",
+          "label": "Decided by",
+          "logical_name": "decided_by",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "fap_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "fap_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "fap_kind",
+          "description": "Which kind of request it is; the kind names the handler that carries out the decision.",
+          "label": "Kind",
+          "logical_name": "kind",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "fap_org_id",
+          "description": "The organization the request belongs to; empty for a request of the operator's own staff.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "fap_reason",
+          "description": "Why the request was made, in words without personal data; a write that holds some is refused.",
+          "label": "Reason",
+          "logical_name": "reason",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "fap_requested_at",
+          "description": "When the request was made.",
+          "label": "Requested at",
+          "logical_name": "requested_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "fap_requested_by",
+          "description": "Identifier of the person or service that asked.",
+          "label": "Requested by",
+          "logical_name": "requested_by",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "allowed_values": [
+            "pending",
+            "approved",
+            "rejected",
+            "cancelled"
+          ],
+          "column_name": "fap_state",
+          "description": "Where the request stands: waiting, approved, rejected or withdrawn.",
+          "label": "State",
+          "logical_name": "state",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "fap_subject_ref",
+          "description": "Reference to what the decision is about, never its contents.",
+          "label": "Subject ref",
+          "logical_name": "subject_ref",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "fap_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Approval",
+      "relationships": [],
+      "resource": "Samen.Scopes.Approvals.Approval",
+      "table_name": "fap_approval"
     },
     {
       "description": "A reference to a stored file that can be linked to a company, a person or a deal; each link is optional.",
@@ -9012,7 +9132,7 @@
       ],
       "label": "Feature flag",
       "relationships": [],
-      "resource": "Driftwood.Primitives.FeatureFlag",
+      "resource": "Samen.Scopes.Primitives.FeatureFlag",
       "table_name": "fff_feature_flag"
     },
     {
@@ -9131,7 +9251,7 @@
       ],
       "label": "File",
       "relationships": [],
-      "resource": "Driftwood.Primitives.File",
+      "resource": "Samen.Scopes.Primitives.File",
       "table_name": "ffl_file"
     },
     {
@@ -10168,7 +10288,7 @@
       ],
       "label": "Notification preference",
       "relationships": [],
-      "resource": "Driftwood.Primitives.NotificationPreference",
+      "resource": "Samen.Scopes.Primitives.NotificationPreference",
       "table_name": "fnp_notification_preference"
     },
     {
@@ -10287,7 +10407,7 @@
       ],
       "label": "Notification",
       "relationships": [],
-      "resource": "Driftwood.Primitives.Notification",
+      "resource": "Samen.Scopes.Primitives.Notification",
       "table_name": "fnt_notification"
     },
     {
@@ -10985,7 +11105,7 @@
       ],
       "label": "Search index",
       "relationships": [],
-      "resource": "Driftwood.Primitives.SearchIndex",
+      "resource": "Samen.Scopes.Primitives.SearchIndex",
       "table_name": "fsh_search_index"
     },
     {
@@ -11810,7 +11930,7 @@
       ],
       "label": "Webhook",
       "relationships": [],
-      "resource": "Driftwood.Primitives.Webhook",
+      "resource": "Samen.Scopes.Primitives.Webhook",
       "table_name": "fwh_webhook"
     },
     {

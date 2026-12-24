@@ -57,7 +57,8 @@ defmodule Samen.Gen.App do
       allowlist red-path suite,
     * the MCP server at `/mcp` (`samen_mcp_route/1`: the API's read routes as tools, for the same
       key), with `test/mcp_parity_test.exs` and `test/api_key_scope_guard_test.exs`, and
-    * a committed `api_contract.v1.json` snapshot + the `api_contract` ci.sh step
+    * a committed `api_contract.v1.json` snapshot + the `api_contract` ci.sh step, and the OpenAPI
+      document `openapi.v1.json` + the `openapi` step
       (dumped by `compile_and_dump!/1` post-compile).
 
   `--api` REQUIRES the web layer (the host router forwards `/api/v1`); an `api?: true,
@@ -99,22 +100,29 @@ defmodule Samen.Gen.App do
     # of atoms from `@known_modules`. Default `[]` — OFF-by-default: an app generated WITHOUT
     # `--modules` is byte-for-byte unchanged. The mountable ones mount over mounts the app
     # already authors; `chat` is documented-not-mounted (needs a Chat scope + Presence).
-    modules: []
+    modules: [],
+    # The payment provider an organisation pays the app through (`--billing`), or nil: no plans, no payment adapter.
+    billing: nil
   ]
 
   # The framework end-user surfaces `--modules` recognizes (WS-E router macros).
-  @known_modules [:chat, :files, :csv, :search, :settings]
+  @known_modules [:chat, :files, :csv, :search, :settings, :billing]
 
   # The subset the generated app can mount at ≈0 authored LOC over its EXISTING mounts:
   #   * files/search — over the Primitives mount (`File` + `SearchIndex` materialized)
   #   * csv          — over the authored `Vertical` domain (deny-by-default resource resolve)
   #   * settings     — over the `Operator` Identity namespace (`User`/`ApiKey`/`Membership`)
+  #   * billing      — over the authored `Billing` scope: an organisation bills ITS customers (what an organisation pays
+  #                    the app is `--billing`, another thing)
   # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
   # in docs/guides/generators.md, emitted as a router prerequisite comment, never half-mounted).
-  @mountable_modules [:files, :csv, :search, :settings]
+  @mountable_modules [:files, :csv, :search, :settings, :billing]
 
-  @doc "The framework surfaces `--modules` recognizes (`chat`/`files`/`csv`/`search`/`settings`)."
+  # The surfaces the `/menu` page lists itself: the Billing suite is in the kit's own navigation.
+  @menu_modules @mountable_modules -- [:billing]
+
+  @doc "The framework surfaces `--modules` recognizes (`chat`/`files`/`csv`/`search`/`settings`/`billing`)."
   def known_modules, do: @known_modules
 
   @doc "The subset of `known_modules/0` the generated app mounts at ≈0 LOC (all but `chat`)."
@@ -198,6 +206,7 @@ defmodule Samen.Gen.App do
     # a list of atoms/strings, or nil/"" → []. Membership is checked fail-closed in
     # `validate_against!/2` (an unknown surface raises there, the testable guardrail).
     modules = normalize_modules(Keyword.get(opts, :modules))
+    billing = if (value = Keyword.get(opts, :billing)) not in [nil, ""], do: value |> String.trim() |> String.downcase()
     port = Keyword.get(opts, :port, 4050)
 
     p1 = String.first(prefix)
@@ -297,6 +306,7 @@ defmodule Samen.Gen.App do
       api?: api?,
       deploy?: deploy?,
       modules: modules,
+      billing: billing,
       port: port,
       primitives_abbrevs: primitives_abbrevs,
       operator_abbrevs: operator_abbrevs
@@ -422,6 +432,17 @@ defmodule Samen.Gen.App do
               "Primitives/Vertical/Operator mounts). Drop --no-web / --headless."
     end
 
+    # `--billing` mounts a page and an endpoint, and names an adapter the generator has templates for.
+    if s.billing && not s.web? do
+      raise ArgumentError, "--billing requires the web layer (it mounts /plan and the webhook endpoint). Drop --no-web / --headless."
+    end
+
+    if s.billing && s.billing not in Samen.Gen.Templates.payment_providers() do
+      raise ArgumentError,
+            "--billing #{inspect(s.billing)} is not a payment provider the generator knows: " <>
+              "#{Enum.join(Samen.Gen.Templates.payment_providers(), ", ")}."
+    end
+
     unknown = s.modules -- @known_modules
 
     unless unknown == [] do
@@ -534,8 +555,9 @@ defmodule Samen.Gen.App do
   @doc """
   Compile the generated app + dump its `schema.dict.json` so the committed drift baseline
   matches the compiled schema (the gate's step 1b). With the API layer (WS-D D3) also
-  dumps the committed `api_contract.v1.json` structural-break snapshot so the generated
-  ci.sh's `samen.verify.api_contract` step is green on first run. Runs in the app dir via
+  dumps the committed `api_contract.v1.json` structural-break snapshot and the OpenAPI document
+  `openapi.v1.json`, so the generated ci.sh's `samen.verify.api_contract` and `samen.verify.openapi`
+  steps are green on first run. Runs in the app dir via
   `System.cmd` so it does not disturb the generator's own build. `run` (`fn spec, mix_args -> :ok end`) is the
   seam a test replaces to record the invocations without compiling an app.
   """
@@ -549,6 +571,7 @@ defmodule Samen.Gen.App do
 
     if s.api? do
       run.(s, ["samen.verify.api_contract", "--version", "v1", "--update"])
+      run.(s, ["samen.verify.openapi", "--router", "#{s.module}Web.Api.Router", "--version", "v1", "--update"])
     end
 
     own_debt_in_baseline!(s)
@@ -851,6 +874,20 @@ defmodule Samen.Gen.App do
       "api_public_route" => api_public_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s)
     }
+    |> Map.merge(payment_bindings(s))
+  end
+
+  # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
+  # scans a substituted value again.
+  defp payment_bindings(%__MODULE__{} = s) do
+    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_web_path" => samen_web_rel_path(s), "http_port" => to_string(s.port)}
+    parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, render(text, names)}
+
+    Map.merge(parts, %{
+      "payments_setup" => if(s.billing, do: ~s("#{s.otp_app}.plans.sync", ), else: ""),
+      "onboarding_labels" =>
+        if(s.billing, do: "Map.put(@current_org_labels, :plan_labels, {#{s.module}.Plans, :choices, []})", else: "@current_org_labels")
+    })
   end
 
   # The `<%= routes_step %>` seam of `ci.sh`: a headless app has no router to judge ("" there).
@@ -880,7 +917,7 @@ defmodule Samen.Gen.App do
   # layer is on AND at least one MOUNTABLE surface was selected (a `chat`-only request mounts
   # nothing, so no menu is emitted).
   defp home?(%__MODULE__{web?: web?, modules: mods}),
-    do: web? and Enum.any?(mods, &(&1 in @mountable_modules))
+    do: web? and Enum.any?(mods, &(&1 in @menu_modules))
 
   defp selected_mountable(%__MODULE__{modules: mods}),
     do: Enum.filter(@mountable_modules, &(&1 in mods))
@@ -945,6 +982,9 @@ defmodule Samen.Gen.App do
         "      spine_sessions: true\n" <>
         "    )"
 
+  defp mount_line(:billing, mod),
+    do: "    samen_module_routes(:billing, #{mod}.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
+
   defp chat_prerequisite_comment(mod) do
     "    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a\n" <>
       "    # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:\n" <>
@@ -968,8 +1008,8 @@ defmodule Samen.Gen.App do
   # LITERAL HEEx interpolation preserved into the emitted template (escaped so it is not
   # interpolated here at generation time).
   defp menu_nav_items_binding(%__MODULE__{} = s) do
-    s
-    |> selected_mountable()
+    @menu_modules
+    |> Enum.filter(&(&1 in s.modules))
     |> Enum.map_join("\n", &nav_item_line/1)
   end
 
@@ -1048,10 +1088,7 @@ defmodule Samen.Gen.App do
     # WS-E: the `Samen.UI` menu landing rides ONLY when a mountable surface was selected —
     # so a default (no-`--modules`) app emits the exact same file set as today. Appended (not
     # threaded through Templates.files/3) so the file-set unit tests stay byte-exact.
-    if home?(s) do
-      base ++ [{"lib/<%= otp_app %>_web/home_live.ex", Samen.Gen.Templates.home_live_ex()}]
-    else
-      base
-    end
+    home = if home?(s), do: [{"lib/<%= otp_app %>_web/home_live.ex", Samen.Gen.Templates.home_live_ex()}], else: []
+    base ++ home ++ Samen.Gen.Templates.payment_files(s.billing)
   end
 end

@@ -23,6 +23,7 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - `pii_*`, `no_plaintext_pii`, `vault_declared_parity` — a PII field is not declared and routed through the vault.
 - `same_org_fk`, `tnt_*`, `aggregate_privacy` — tenant isolation: add the same-org check; never widen a mount.
 - `api_contract` — a structural break to `/api/v1` (removed field, dropped route); additive changes are fine.
+- `openapi` — `openapi.v1.json` is not the API as it is now; re-dump it with the command the message prints.
 
 ## Hands-off rules (never do these to turn the gate green)
 
@@ -32,7 +33,7 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - PII is written ONLY through governed actions on a resource's `pii do ... end` fields (vault-routed, masked
   `••••` by default). Never store plaintext in a plain attribute, never read a `vt_*` token as a value, never
   bypass `Samen.Api.PiiResolution` or hand-mask.
-- NEVER weaken a verifier, delete a test, edit the committed `schema.dict.json` or `api_contract.v1.json` by hand,
+- NEVER weaken a verifier, delete a test, edit the committed `schema.dict.json` or `api_contract.v1.json` or `openapi.v1.json` by hand,
   or add an allow-list entry to make a gate pass. Fix the cause.
 - An unconfigured adapter returns `{:error, :not_configured}`, never a fake `{:ok, _}`.
 
@@ -41,7 +42,8 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - Add a resource: `mix samen.gen.resource --scope <Scope> --resource <Name> --abbrev <abc> --description "<what it is>" [--live]` (add
   `mix samen.gen.scope --scope <Scope>` first for a new scope; `--description` is required and must pass the catalog-meaning rules). It writes the resource, migration, tests and
   registry row. Then `MIX_ENV=test mix ecto.migrate`, `mix samen.catalog.dump --output schema.dict.json`, and
-  (if the resource is exposed on the API) `mix samen.verify.api_contract --version v1 --update`.
+  (if the resource is exposed on the API) `mix samen.verify.api_contract --version v1 --update` and
+  `mix samen.verify.openapi --router AcmeWeb.Api.Router --version v1 --update`.
 - State its fields as arguments: `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client
   contact_email:email:vault --scope <Scope> ...`. Without them you get placeholder fields.
 - Add a field: `mix samen.gen.field Invoice paid_on:date` edits the resource and its screens and writes the migration and a test. A
@@ -59,7 +61,7 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - Schema dictionary (ground truth for table/column/PII names): `schema.dict.json`. Ground on it before
   writing code; `mix samen.catalog.dump --domain <Domain>` dumps one domain.
 - Public API contract (apps with the default JSON:API surface): `api_contract.v1.json`, the `/api/v1`
-  surface, deny-by-default.
+  surface, deny-by-default; `openapi.v1.json` is the same surface as an OpenAPI document.
 - Framework docs: `../samen_core/../docs/` (guides, ADRs, `docs/guides/llm-grounding.md`).
 
 ## Upgrading samen

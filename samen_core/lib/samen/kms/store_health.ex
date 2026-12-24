@@ -12,6 +12,9 @@ defmodule Samen.Kms.StoreHealth do
   # `Samen.Kms.reserved_subject?/1` as a pattern of the database: keys the app has for itself, not a person's
   @own_keys "^(sys:(bidx|store)$|flt:subject:)"
 
+  @doc false
+  def own_keys, do: @own_keys
+
   @type finding :: {atom(), map()}
 
   @doc "`:ok`, or `{:error, {cause, details}}` for the first thing that is wrong. Raises when the database does not answer."
@@ -20,8 +23,8 @@ defmodule Samen.Kms.StoreHealth do
     with {:ok, held} <- held(),
          :ok <- tables(repo),
          :ok <- no_version_missing(repo, held),
-         :ok <- versions_open(repo, held),
          :ok <- none_retired(repo, held),
+         :ok <- versions_open(repo, held),
          do: store_key(repo)
   end
 
@@ -65,6 +68,11 @@ defmodule Samen.Kms.StoreHealth do
 
   # The store's own key opens; without one the store is empty, which is right only where no data needs the keys of another store.
   defp store_key(repo) do
+    exported = repo.query!("SELECT 1 FROM kms_subject_key WHERE kms_subject_id = 'sys:store' AND kms_state = 'exported'").num_rows
+    if exported == 1, do: {:error, {:keys_exported, %{}}}, else: store_key_opens(repo)
+  end
+
+  defp store_key_opens(repo) do
     case DatabaseBacked.store_id() do
       {:ok, _id} -> :ok
       {:error, :store_missing} -> if DatabaseBacked.other_keys_needed?(repo), do: {:error, {:keys_missing, %{}}}, else: :ok
@@ -90,8 +98,13 @@ defmodule Samen.Kms.StoreHealth do
 
   def message({:keys_missing, _}, _opts) do
     "The keys of this database are not here: the managed key store is empty and this database holds data whose keys are in " <>
-      "another key store. No key was made. Configure the key store that holds them (`config :samen_core, :kms_adapter`), or " <>
-      "restore a backup of this database that holds its keys."
+      "another key store. No key was made. Configure the key store that holds them (`config :samen_core, :kms_adapter`), import " <>
+      "the keys of a key directory (mix samen.kms.import), or restore a backup of this database that holds its keys."
+  end
+
+  def message({:keys_exported, _}, _opts) do
+    "The keys of this database went back to the key directory (mix samen.kms.export). Configure that key store " <>
+      "(`config :samen_core, :kms_adapter, Samen.Kms.FileBacked`), or import them again (mix samen.kms.import)."
   end
 
   def message({:master_key_version_missing, %{version: version} = found}, _opts) do

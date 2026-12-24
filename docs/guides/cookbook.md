@@ -156,7 +156,7 @@ scope "/" do
     labels: %{
       operator_workspace: "Harbor Ops",
       operator_glyph: "H",
-      tenant_landing: "/billing",              # where clear act-as lands
+      tenant_landing: "/home",                 # where clear act-as lands
       impersonate_path: "/operator/impersonate",
       flags_namespace: Harbor.Primitives       # activates /operator/flags (Recipe 3)
     }
@@ -250,10 +250,12 @@ Then version the contract **consciously** — the committed `api_contract.v1.jso
 
 ```bash
 mix samen.verify.api_contract --version v1 --update
+mix samen.verify.openapi --router HarborWeb.Api.Router --version v1 --update
 MIX_ENV=test bash ci.sh
 ```
 
-Adding a field is additive (the verifier only fails on drops/narrowings), but the snapshot
+The second command writes `openapi.v1.json`, the OpenAPI document of the API: its gate step fails on any difference.
+Adding a field is additive (the first verifier only fails on drops/narrowings), but the snapshot
 update keeps the committed contract the reviewable source of truth. A vaulted field enters
 the payload only by this same conscious opt-in — it then serializes per plane via
 `Samen.Api.PiiResolution` (tenant clear, operator masked/absent), and `org_id` stays
@@ -423,7 +425,7 @@ patch IS the change now; the tree should go back to green). Prove it flips befor
 it — `scripts/sabotage.sh` does all five steps for every committed patch: SHA-256 the touched
 files, apply, run `TEST_FILES` and assert the `MUST_FAIL` names are among the failures, revert,
 and re-SHA to confirm a byte-exact restore. Run it locally against your new patch, then run the
-whole committed suite (<!--count:sabotages-->2,800+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
+whole committed suite (<!--count:sabotages-->2,900+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
 break the tree and re-run DB-backed suites), so they're run explicitly, not by the default
 `bash ci.sh`:
 

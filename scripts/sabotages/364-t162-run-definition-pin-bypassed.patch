@@ -34,22 +34,15 @@
 # MUST_FAIL: a workflow edited AFTER enqueue still executes the pinned v1 definition
 # MUST_FAIL: a CONDITION edited after enqueue does not re-gate the queued run
 # MUST_FAIL: a retry of the same job re-executes the pinned v1, not the edited v2
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -76,11 +76,11 @@ defmodule Samen.Automation.RunWorker do
-   defp run(workflow_mod, args, job) do
-     case load_workflow(workflow_mod, args["workflow_id"], args["org_id"]) do
-       {:ok, wf} ->
--        # T162. The workflow row is still loaded — but ONLY for the live checks
--        # (kill-switch, owner, org). What this run EXECUTES is the definition
--        # pinned into the job args at enqueue, so an edit landing in the queue (or
--        # between retries of this same job) cannot change it.
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..8754f4d9 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Automation.Engine do
+         # (kill-switch, owner, org). What this run EXECUTES is the definition
+         # pinned into the job args at enqueue, so an edit landing in the queue (or
+         # between retries of this same job) cannot change it.
 -        {_source, definition} = Definition.resolve(args, wf)
-+        # SABOTAGE (T162/ADR-039 §3.3): the pin in the job args is ignored and the
-+        # definition is taken from the workflow row AS IT LOOKS NOW. The Run row
-+        # still records the pin (RunRecord reads the args), so the log claims one
-+        # definition ran while another did.
 +        {_source, definition} = {:pinned, Definition.snapshot(wf)}
  
          run_row = RunRecord.open!(wf, args)

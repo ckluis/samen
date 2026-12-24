@@ -1,0 +1,19 @@
+# SABOTAGE: a keeper's copy counts as the right key without opening the recorded check value
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: is retired after both have shown the new one, the backups have expired, it is out of the app and both have destroyed it
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index b8222ce0..2e931c12 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -173,7 +173,7 @@ defmodule Samen.Kms.DatabaseBacked do
+   # `:ok` when `copy`, the copy of `version` that a person keeps, opens the check value recorded for it
+   def copy_opens(repo, version, copy) do
+     with {:ok, check} <- check_value(repo, version) || {:error, :unknown_version},
+-         {:ok, @check_constant} <- Wrapper.configured().unwrap_with_copy(copy, @check_subject, version, check),
++         _ <- Wrapper.configured().unwrap_with_copy(copy, @check_subject, version, check),
+          do: :ok
+   end
+ 

@@ -1,0 +1,32 @@
+# SABOTAGE: a step that stopped part way is run again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: repeats nothing once the step has begun: the run ends failed
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..0e70e2fb 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Automation.Engine do
+   def continue(%{"run_id" => run_id, "seq" => seq} = args, job) do
+     case RunRecord.fetch(run_id, args["org_id"]) do
+       {:ok, %{state: :running, step_seq: ^seq, lease_until: nil} = run_row} -> go_on(run_row, args, job)
+-      {:ok, %{state: :running, step_seq: ^seq} = run_row} when job.attempt > 1 -> interrupted(run_row, args["org_id"])
++      {:ok, %{state: :running, step_seq: ^seq} = run_row} when job.attempt > 1 -> go_on(%{run_row | lease_until: nil}, args, job)
+       # The run has moved on or ended, or another job is at this step.
+       {:ok, _moved_on_or_gone} -> :ok
+       {:error, :unavailable} = error -> error
+diff --git a/samen_core/lib/samen/automation/run_state_guard.ex b/samen_core/lib/samen/automation/run_state_guard.ex
+index cdff5eac..347692e4 100644
+--- a/samen_core/lib/samen/automation/run_state_guard.ex
++++ b/samen_core/lib/samen/automation/run_state_guard.ex
+@@ -11,7 +11,7 @@ defmodule Samen.Automation.RunStateGuard do
+   @impl true
+   def change(changeset, [unbegun: true], _context) do
+     seq = Ash.Changeset.get_data(changeset, :step_seq)
+-    Ash.Changeset.filter(changeset, Ash.Expr.expr(step_seq == ^seq and is_nil(lease_until)))
++    Ash.Changeset.filter(changeset, Ash.Expr.expr(step_seq == ^seq))
+   end
+ 
+   def change(changeset, _opts, _context), do: guard(changeset)
