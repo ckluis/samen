@@ -1,0 +1,18 @@
+# SABOTAGE: a write that is under way while a wait begins is seen by nobody
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: the record is locked while the wait is written, so a write that is under way is seen by one of the two
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 672af20f..a4035348 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -506,7 +506,6 @@ defmodule Samen.Automation.Engine do
+     resource
+     |> filter(id == ^record_id and org_id == ^org_id)
+     |> Ash.Query.select([:id, :updated_at])
+-    |> Ash.Query.lock("FOR SHARE")
+     |> Ash.read_one!(authorize?: false)
+     |> then(&moment(&1 && &1.updated_at))
+   end
