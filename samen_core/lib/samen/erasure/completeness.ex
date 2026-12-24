@@ -63,7 +63,11 @@ defmodule Samen.Erasure.Completeness do
   A discovery gate passes trivially when discovery finds nothing. This one FAILS CLOSED
   on an empty residue set: `email_bidx` + `storage_key` columns exist in every host that
   mounts identity + primitives, so an empty derived-linkable OR storage_key discovery is
-  a broken verifier, never a green one. And every coverage assertion is REFUTABLE:
+  a broken verifier, never a green one. A host that mounts neither (an app generated with `--headless`) has
+  none of these columns, and the database says so: with `:database_columns` (`database_columns/1`) an empty class
+  passes only when every resource's table is in the database and no table there has a column of the class
+  (`absence/3`). The database does not depend on what the discovery reads, so a discovery that misses a column
+  still fails, and so does a database that is not migrated. And every coverage assertion is REFUTABLE:
   `check/1` accepts injected spec lists, so a unit test hands it a set with one arm
   removed and the check must name the now-uncovered residue (proving it is not a tautology).
 
@@ -276,6 +280,65 @@ defmodule Samen.Erasure.Completeness do
   end
 
   # ---------------------------------------------------------------------------
+  # A second opinion on an empty class: the database itself
+  # ---------------------------------------------------------------------------
+
+  @typedoc "The columns of every table of a database, by table name."
+  @type database_columns :: %{String.t() => [String.t()]}
+
+  @doc "The columns of every table and view of `repo`'s database outside Postgres's own schemas."
+  @spec database_columns(Ecto.Repo.t()) :: {:ok, database_columns()} | {:error, term()}
+  def database_columns(repo) do
+    sql = """
+    SELECT c.relname, a.attname
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND a.attnum > 0 AND NOT a.attisdropped
+      AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+    """
+
+    with {:ok, %{rows: rows}} <- Ecto.Adapters.SQL.query(repo, sql, []) do
+      {:ok, Enum.group_by(rows, &hd/1, &List.last/1)}
+    end
+  end
+
+  @doc """
+  Whether a database really has no column of a class that discovery found empty.
+
+    * `:none`: every resource's table is there, and no table has such a column;
+    * `{:present, ["table.column"]}`: the database has some, so the discovery missed them;
+    * `{:unproven, ["table"]}`: these tables of the resources are not in the database, or (an empty list) no resource
+      with a table was found at all. A database that does not hold the app's schema proves nothing.
+  """
+  @spec absence(:derived_linkable | :storage_key, [module()], database_columns()) ::
+          :none | {:present, [String.t()]} | {:unproven, [String.t()]}
+  def absence(class, resources, columns) do
+    tables = for r <- resources, Ash.Resource.Info.data_layer(r) == AshPostgres.DataLayer, do: table(r)
+    present = for {table, names} <- columns, name <- names, of_class?(class, name), do: "#{table}.#{name}"
+
+    cond do
+      present != [] -> {:present, Enum.sort(present)}
+      tables == [] -> {:unproven, []}
+      true -> with [_ | _] = missing <- Enum.reject(tables, &Map.has_key?(columns, &1)), do: {:unproven, Enum.sort(missing)}, else: ([] -> :none)
+    end
+  end
+
+  # Physical names carry the resource's abbrev in front (`cpc_email_bidx`).
+  defp of_class?(:storage_key, name), do: String.ends_with?(name, "storage_key")
+
+  defp of_class?(:derived_linkable, name),
+    do: DerivedLinkable.structural?(name) or Enum.any?(DerivedLinkable.registered_names(), &String.ends_with?(name, &1))
+
+  # Without the database's word an empty class is a failed discovery.
+  defp absent?(class, opts) do
+    case opts[:database_columns] do
+      nil -> false
+      columns -> absence(class, resources(opts), columns) == :none
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # Assertion
   # ---------------------------------------------------------------------------
 
@@ -292,6 +355,8 @@ defmodule Samen.Erasure.Completeness do
     * `:bidx_specs`      — override `:blind_index_erasure_specs` (refutability).
     * `:file_specs`      — override `:file_erasure_specs` (refutability).
     * `:retention_specs` — override `:retention_specs` (transcript-arm refutability).
+    * `:database_columns` — what `database_columns/1` read. Without it an empty derived-linkable or storage_key
+      class always fails; with it, unless `absence/3` says `:none`.
     * `:skip_bag_guard?` — skip the live `pii_declared` guard probe (tests without a repo).
   """
   @spec check(keyword()) :: {:ok, map()} | {:error, term()}
@@ -305,13 +370,13 @@ defmodule Samen.Erasure.Completeness do
       opts[:retention_specs] || Application.get_env(:samen_core, :retention_specs, [])
 
     cond do
-      # NON-VACUITY floor: the two hard residue classes exist in every real host
-      # (email_bidx via identity, storage_key via primitives). An empty set is a
-      # broken discovery, never a pass (A2/X9/QueueParity).
-      residues.derived_linkable == [] ->
+      # NON-VACUITY floor: the two hard residue classes exist in every host that mounts identity
+      # (email_bidx) and primitives (storage_key). An empty set is a broken discovery, never a pass
+      # (A2/X9/QueueParity), unless the database itself has no such column (`absence/3`).
+      residues.derived_linkable == [] and not absent?(:derived_linkable, opts) ->
         {:error, {:no_residues_discovered, :derived_linkable}}
 
-      residues.storage_key == [] ->
+      residues.storage_key == [] and not absent?(:storage_key, opts) ->
         {:error, {:no_residues_discovered, :storage_key}}
 
       # ADR-048 §7.3 (C4) — the THIRD hard class. A guard whose SCOPE is derived from the
@@ -390,7 +455,9 @@ defmodule Samen.Erasure.Completeness do
         end
       end)
 
-    {violations, %{count: length(residues), columns: Enum.map(residues, &"#{&1.table}.#{&1.column}")}}
+    # `applicable: false` is reached only past the floor: the database has no such column (`absence/3`)
+    {violations,
+     %{count: length(residues), columns: Enum.map(residues, &"#{&1.table}.#{&1.column}"), applicable: residues != []}}
   end
 
   defp bidx_covered?(r, specs) do
@@ -447,7 +514,8 @@ defmodule Samen.Erasure.Completeness do
       count: length(residues),
       subject_linked: Enum.map(subject_linked, &"#{&1.table}.#{&1.column}"),
       org_assets: Enum.map(org_assets, &"#{inspect(&1.resource)} (#{&1.table}.#{&1.column})"),
-      retention_blob_aware: retention_blob_aware?
+      retention_blob_aware: retention_blob_aware?,
+      applicable: residues != []
     }
 
     {file_violations ++ retention_violations, report}

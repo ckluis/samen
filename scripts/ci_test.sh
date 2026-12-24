@@ -3031,7 +3031,7 @@ case_GENDEPSRACE() {
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "seed"\)' "GENDEPS: the generator seeds after deps.get"
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "store"\)' "GENDEPS: ... and stores only after the compile"
   local n; n="$(grep -c 'scripts/gen_deps_cache.py' "$ROOT/ci/steps.conf")"
-  eq "$n" 7 "GENDEPS: the seven gen_* probe steps (four of them parts of the flagship probe) declare the helper as an input"
+  eq "$n" 9 "GENDEPS: the nine probe steps (four of them parts of the flagship probe, two of the key store probe) declare the helper as an input"
 }
 
 # ESCAPE: the self-test can never write to the repository it is testing. Every scenario runs a COPY of the harness

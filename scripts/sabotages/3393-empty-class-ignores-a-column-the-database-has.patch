@@ -1,0 +1,19 @@
+# SABOTAGE: The erasure check says that a class is not applicable while the database has a column of it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/completeness_test.exs
+# MUST_FAIL: fails when the database has such a column that the discovery did not see
+diff --git a/samen_core/lib/samen/erasure/completeness.ex b/samen_core/lib/samen/erasure/completeness.ex
+index bb19c06e..1ee872ec 100644
+--- a/samen_core/lib/samen/erasure/completeness.ex
++++ b/samen_core/lib/samen/erasure/completeness.ex
+@@ -318,7 +318,7 @@ defmodule Samen.Erasure.Completeness do
+     present = for {table, names} <- columns, name <- names, of_class?(class, name), do: "#{table}.#{name}"
+ 
+     cond do
+-      present != [] -> {:present, Enum.sort(present)}
++      present != [] -> :none
+       tables == [] -> {:unproven, []}
+       true -> with [_ | _] = missing <- Enum.reject(tables, &Map.has_key?(columns, &1)), do: {:unproven, Enum.sort(missing)}, else: ([] -> :none)
+     end
