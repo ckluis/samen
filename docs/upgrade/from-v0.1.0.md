@@ -1587,12 +1587,13 @@ actions, and "Fixed: an admin's direct `Analytics.ProductEvent :append` ..."; "H
 
 ### D12. Workflows and agent runs act with the owner's real role
 
-Wire the membership seam: `config :samen_core, Samen.AI.Agent, approver_membership: <App>.Operator.Membership` (a resource module,
-or `{Module, :function}` of arity 2). A workflow and an agent run now act with the role their owner holds now. An owner who is a
+Say where your memberships are: `config :samen_core, Samen.Identity.ActiveMember, membership: <App>.Operator.Membership` (a resource
+module, or `{Module, :function}` of arity 2). This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`;
+the next one does not. A workflow and an agent run now act with the role their owner holds now. An owner who is a
 viewer cannot make member-only writes, and an owner with no active membership in the org stops the run with `owner_unavailable`.
 People who start agent runs need an active membership. Do F5.
 
-Find it: `rg -n 'approver_membership|Samen.AI.Agent|Automation' config lib`
+Find it: `rg -n 'ActiveMember|approver_membership|Samen.AI.Agent|Automation' config lib`
 
 Why: before, a run used an unchecked role. If skipped: an unwired host retries a workflow run and ends it as an internal error, and
 an agent run stops with `owner_unavailable`.
@@ -2331,8 +2332,8 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
    resource you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`, never in
    `config/runtime.exs`.
 3. Remove `use Samen.Scopes.Identity` from your domain, and use the framework's modules in your own code:
-   `Samen.Scopes.Identity.Session` for `MyApp.Operator.Session`. The places are the plug that reads API keys, `approver_membership`
-   of `Samen.AI.Agent`, a page that asks who is signed in, seeds and tests. Leave the router, `Samen.Web.AuthGate`, the account
+   `Samen.Scopes.Identity.Session` for `MyApp.Operator.Session`. The places are the plug that reads API keys, `membership:`
+   of `Samen.Identity.ActiveMember`, a page that asks who is signed in, seeds and tests. Leave the router, `Samen.Web.AuthGate`, the account
    tasks and `operator_authority` as they are: a namespace they name means the framework's modules. Leave stored rows and old
    migrations as they are too. The scopes of your API keys keep the name they have.
 4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
@@ -2652,7 +2653,7 @@ Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/mig
 
 **When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). The scope has a fifth resource, `Transition`,
 and the run has columns for its step. The new release reads them, so workflows do not run until they are there. A workflow runs its
-actions as before, and the history stays empty until a later release runs steps.
+actions as before, and the history gets a row for each move.
 
 1. Reserve an abbrev for the new resource, in the new tree's `samen_core`, and name it in your domain:
 
@@ -2681,15 +2682,25 @@ actions as before, and the history stays empty until a later release runs steps.
 
    It adds columns that are empty or have a default, so the release before keeps running on them. Its four indexes on the run table
    hold no row yet; making them reads the table once and holds back writes to it for that time.
+
+   Add a second migration for the note of a person's decision. It adds one empty column to the new table; without it no workflow runs:
+
+       defmodule MyApp.Repo.Migrations.AutomationDecisionNote do
+         use Samen.Migration
+
+         def up, do: Samen.Automation.Migration.add_decision_note(__MODULE__, MyApp.Automation.Transition)
+         def down, do: Samen.Automation.Migration.remove_decision_note(MyApp.Automation.Transition)
+       end
+
 4. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
-   names the new text columns while the old dictionary is in place. They hold step keys, resource names and ids, never a person's data.
+   names the new text columns while the old dictionary is in place. They hold step keys, resource names and ids, never a person's data. The note is the exception: its column holds a vault token.
 5. A run that failed now stores the error kind its action answered, for example `delivery_failed` or `escalate_failed`, where it stored
    `action_failed`. Change a report or a test of your own that counts `action_failed`. Runs that are already stored keep their value.
 
 Find it: `rg -n 'Samen.Scopes.Automation|run_module|action_failed' lib config test`
 
 **Check.** `mix samen.verify.catalog_parity` passes, a workflow you start ends as `succeeded` in the run log, and the table of the new
-resource is there and empty.
+resource has a row for each move of that run.
 
 ### D54. Workflows run as steps, on a queue of their own
 
@@ -3076,7 +3087,7 @@ D51 (timers and overdue work) comes from the build, not from the upgrade test: `
 
 D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
 
-D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
+D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, `samen_core/test/automation/decide_test.exs` reads and masks the note, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
 
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
 

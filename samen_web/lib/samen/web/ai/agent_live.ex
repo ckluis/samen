@@ -38,7 +38,7 @@ defmodule Samen.Web.AI.AgentLive do
   (`:samen_tenant_principal`, resolved through `Samen.Web.CurrentOrg.principal_id/2` — the
   spine credential id, else the legacy BYO session id), falling back to the same value
   stashed on the mount labels by `Samen.Web.Live.assign_mount/2`. It is FAIL-CLOSED: no
-  authenticated principal ⇒ no decision is attempted at all, and `Samen.AI.Agent.Approver`
+  authenticated principal ⇒ no decision is attempted at all, and `Samen.Identity.ActiveMember`
   then verifies that principal really holds a membership row in the run's org. So the
   `decided_by` on the approval, the executing actor, and the audit all name the real human
   who clicked. Sabotage 263.

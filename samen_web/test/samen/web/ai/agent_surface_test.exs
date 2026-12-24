@@ -588,47 +588,47 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
   # A5 FOLD F1 — the approver-membership seam, on a REAL Identity mount
   # ==========================================================================
 
-  describe "Samen.AI.Agent.Approver over a real materialized Membership resource" do
-    alias Samen.AI.Agent.Approver
+  describe "Samen.Identity.ActiveMember over a real materialized Membership resource" do
+    alias Samen.Identity.ActiveMember
     alias Samen.WebTest.Operator.Membership
     alias Samen.WebTest.Operator.User
 
     test "resolves a REAL member with their REAL role, and refuses everyone else",
          %{org_id: org_id} do
       # The host seam here is the genuine `use Samen.Scopes.Identity` Membership resource
-      # (config :samen_core, Samen.AI.Agent, approver_membership: …), so this exercises
+      # (config :samen_core, Samen.Identity.ActiveMember, membership: …), so this exercises
       # the Ash-RESOURCE path of the fold rather than a fixture.
-      assert Approver.seam() == Membership
+      assert ActiveMember.seam() == Membership
 
       {owner, _} = seed_member!(org_id, :owner)
       {member, _} = seed_member!(org_id, :member)
 
-      assert {:ok, owner_scope} = Approver.resolve(owner.id, org_id)
+      assert {:ok, owner_scope} = ActiveMember.resolve(owner.id, org_id)
       assert owner_scope.actor.id == owner.id
       assert owner_scope.actor.org_id == org_id
 
       assert owner_scope.actor.role == :owner,
              "the approver's REAL role must ride the scope — A4 hardcoded :member here"
 
-      assert {:ok, member_scope} = Approver.resolve(member.id, org_id)
+      assert {:ok, member_scope} = ActiveMember.resolve(member.id, org_id)
       assert member_scope.actor.role == :member
       assert member_scope.actor.membership_id != nil
 
       # RED: a wholly foreign actor id is refused — no membership row, no authority.
-      assert {:error, :not_authorized} = Approver.resolve(Ash.UUID.generate(), org_id)
+      assert {:error, :not_authorized} = ActiveMember.resolve(Ash.UUID.generate(), org_id)
 
       # RED: a real member of ANOTHER org is not a member here.
       other_org = Ash.UUID.generate()
       {elsewhere, _} = seed_member!(other_org, :owner)
-      assert {:error, :not_authorized} = Approver.resolve(elsewhere.id, org_id)
+      assert {:error, :not_authorized} = ActiveMember.resolve(elsewhere.id, org_id)
       # ...positive control: they DO resolve in their own org.
-      assert {:ok, _} = Approver.resolve(elsewhere.id, other_org)
+      assert {:ok, _} = ActiveMember.resolve(elsewhere.id, other_org)
     end
 
     test "RED: a SUSPENDED member is not an approver (no authority); CONTROL: reactivated, they resolve again",
          %{org_id: org_id} do
       {admin, membership} = seed_member!(org_id, :admin)
-      assert {:ok, %{actor: %{role: :admin}}} = Approver.resolve(admin.id, org_id)
+      assert {:ok, %{actor: %{role: :admin}}} = ActiveMember.resolve(admin.id, org_id)
 
       set_status = fn status ->
         Membership
@@ -638,30 +638,30 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
       end
 
       set_status.("suspended")
-      assert {:error, :not_authorized} = Approver.resolve(admin.id, org_id)
+      assert {:error, :not_authorized} = ActiveMember.resolve(admin.id, org_id)
 
       set_status.("active")
-      assert {:ok, %{actor: %{role: :admin}}} = Approver.resolve(admin.id, org_id)
+      assert {:ok, %{actor: %{role: :admin}}} = ActiveMember.resolve(admin.id, org_id)
     end
 
     test "an UNWIRED host is fail-closed — never a synthesized member", %{org_id: org_id} do
       {member, _} = seed_member!(org_id, :member)
-      prior = Application.get_env(:samen_core, Samen.AI.Agent, [])
+      prior = Application.get_env(:samen_core, Samen.Identity.ActiveMember, [])
 
       Application.put_env(
         :samen_core,
-        Samen.AI.Agent,
-        Keyword.delete(prior, :approver_membership)
+        Samen.Identity.ActiveMember,
+        Keyword.delete(prior, :membership)
       )
 
       try do
-        assert Approver.seam() == nil
-        assert {:error, :approver_unresolvable} = Approver.resolve(member.id, org_id)
+        assert ActiveMember.seam() == nil
+        assert {:error, :approver_unresolvable} = ActiveMember.resolve(member.id, org_id)
       after
-        Application.put_env(:samen_core, Samen.AI.Agent, prior)
+        Application.put_env(:samen_core, Samen.Identity.ActiveMember, prior)
       end
 
-      assert {:ok, _} = Approver.resolve(member.id, org_id)
+      assert {:ok, _} = ActiveMember.resolve(member.id, org_id)
     end
 
     defp seed_member!(org_id, role) do

@@ -152,7 +152,7 @@ defmodule Samen.Automation.Actions.Support do
 
   @doc """
   Who a configured recipient is: `"owner"` (or nothing) is the run's owner, `"org"` the organisation, anything else the
-  id of a user, who must be an active member of the run's organisation at that moment (`Samen.AI.Agent.Approver`, the
+  id of a user, who must be an active member of the run's organisation at that moment (`Samen.Identity.ActiveMember`, the
   lookup the run's owner is resolved with).
 
   `{:error, :invalid_recipient}` for a user who is not a member; `{:error, :no_recipient}` when there is nobody to name
@@ -163,7 +163,7 @@ defmodule Samen.Automation.Actions.Support do
   def resolve_recipient(owner, ctx) when owner in [nil, "", "owner"], do: present(actor_id(ctx.actor))
 
   def resolve_recipient(user_id, ctx) when is_binary(user_id) do
-    case Samen.AI.Agent.Approver.resolve(user_id, to_string(ctx.org_id)) do
+    case Samen.Identity.ActiveMember.resolve(user_id, to_string(ctx.org_id)) do
       {:ok, _member} ->
         {:ok, user_id}
 

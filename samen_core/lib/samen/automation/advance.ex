@@ -20,7 +20,7 @@ defmodule Samen.Automation.Advance do
   """
 
   alias Samen.Automation
-  alias Samen.Automation.{ErrorKind, RunRecord, Steps}
+  alias Samen.Automation.{Decide, ErrorKind, RunRecord, Steps}
 
   @states [:queued, :running, :succeeded, :failed, :skipped, :waiting, :cancelled]
   @open [:queued, :running, :waiting]
@@ -63,11 +63,13 @@ defmodule Samen.Automation.Advance do
     * `:next_job` (required) - a function from the moved run to the `Oban.Job` changeset that goes on with it, or to `nil`
       when no job does. The job is inserted in the same transaction.
     * `:actor_id` - the person who moves the run.
+    * `:note` - what that person wrote. It is stored in the vault, on the history row, and nowhere else.
     * `:waits` - what the step it goes to waits for: any of `wake_at`, `lease_until`, `assignee_id`, `assignee_role`,
       `wait_resource`, `wait_record_id`, `wait_event`. What is not given is empty.
     * `:open_key` - the key under which this is the one open run (`Samen.Automation.Runs.open_key/2`). It is cleared when the
       run ends.
     * `:outcomes` - the outcomes of the actions the step ran; they are added to the run's.
+    * `:refused` - why the run cannot wait at the step it goes to: the move is made and the run fails with that kind.
     * `:error_kind` - why a run fails (`Samen.Automation.ErrorKind`); `:action_failed` when it is not given.
     * `:run_module`, `:transition_module`, `:repo` - instead of the configured ones.
 
@@ -98,7 +100,12 @@ defmodule Samen.Automation.Advance do
   defp within_limit({state, _step}, moves, opts) when state in @open and moves >= @max_moves,
     do: {{:failed, nil}, Keyword.put(opts, :error_kind, :too_many_moves)}
 
-  defp within_limit(target, _moves, opts), do: {target, opts}
+  defp within_limit(target, _moves, opts) do
+    case opts[:refused] do
+      nil -> {target, opts}
+      reason -> {{:failed, nil}, Keyword.put(opts, :error_kind, reason)}
+    end
+  end
 
   @doc """
   End an open run as cancelled, as seen at move number `seq`. Options and answers are those of `take/5`. A step that is
@@ -179,6 +186,7 @@ defmodule Samen.Automation.Advance do
       with {:ok, moved} <- update_run(run, move),
            {:ok, _transition} <- record(wiring, run, moved, move),
            {:ok, _audit} <- audit(repo, run, moved, move),
+           :ok <- Decide.withdraw(run, move.opts[:actor_id]),
            {:ok, _job} <- enqueue(move.next_job.(moved)) do
         moved
       else
@@ -251,7 +259,8 @@ defmodule Samen.Automation.Advance do
         to_step: moved.current_step,
         outcome: move.outcome,
         cause: move.cause,
-        actor_id: move.opts[:actor_id]
+        actor_id: move.opts[:actor_id],
+        note: move.opts[:note]
       },
       authorize?: false
     )

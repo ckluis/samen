@@ -4,7 +4,7 @@ defmodule Samen.Automation.Notices do
   stopped it, or its runs are held because its owner has left. One notification for each admin, with framework copy and the
   workflow's id, never its name or anything of a record.
 
-  The admins are the active memberships of the resource named under `approver_membership:` (`Samen.AI.Agent.Approver`).
+  The admins are the active memberships of the resource the app names for `Samen.Identity.ActiveMember`.
   When that is a function, it cannot be asked for a list, and the workflow's owner is told instead. A notice never fails
   what it is about: one that could not be sent is reported by name.
   """
@@ -46,7 +46,7 @@ defmodule Samen.Automation.Notices do
   end
 
   defp recipients(workflow) do
-    case Samen.AI.Agent.Approver.seam() do
+    case Samen.Identity.ActiveMember.seam() do
       membership when is_atom(membership) and not is_nil(membership) ->
         membership
         |> Ash.Query.filter(org_id == ^workflow.org_id and role in [:owner, :admin] and status == "active")

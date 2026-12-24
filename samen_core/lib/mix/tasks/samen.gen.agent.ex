@@ -11,7 +11,7 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
 
   An agent definition owns no table and reserves no abbrev. The FIRST agent of an app also
   installs what every agent runs on (`Samen.Gen.AgentInstall`): `Samen.AI.Domain` in both domain
-  lists, the `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and `approver_membership`
+  lists, the `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and `Samen.Identity.ActiveMember`
   in `config/config.exs`, and one migration that delegates to `Samen.AI.Migration`. A second agent
   changes none of that. When `config/config.exs` was edited so far that an item has no place to go,
   the task names the line to add and writes nothing. It ends by printing the steps that remain;
