@@ -209,7 +209,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert related(Task, "subtasks") =~ "archived and restored with it"
     assert related(Task, "parent") =~ "A write that would put a task below itself is refused, as is a parent of another organization"
     assert related(Task, "project") =~ "a write is refused unless it is in the same organization"
-    assert described(Task, "status") =~ "pending by default. A change to completed does not fill completed_at"
+    assert described(Task, "status") =~ "pending by default. A change to completed fills completed_at"
 
     a = org()
     b = org()
@@ -223,7 +223,9 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert {:error, _} = upd(top, %{parent_id: below.id}, who)
     assert {:error, _} = upd(top, %{parent_id: mk!(Task, b, %{title: "x"}).id}, who)
     assert {:error, _} = upd(top, %{project_id: mk!(Project, b, %{name: "x"}).id}, who)
-    assert {:ok, %{status: :completed, completed_at: nil}} = upd(below, %{status: :completed}, who)
+    assert {:ok, %{status: :completed, completed_at: %DateTime{}} = done} = upd(below, %{status: :completed}, who)
+    assert described(Task, "completed_at") =~ "emptied when the task is open again"
+    assert {:ok, %{completed_at: nil}} = upd(done, %{status: :pending}, who)
 
     {:ok, _} = Archival.archive(project, actor: who)
     assert Enum.sort(ids(Task, who)) == Enum.sort([top.id, below.id])

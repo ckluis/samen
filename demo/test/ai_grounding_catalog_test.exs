@@ -346,7 +346,7 @@ defmodule Demo.AiGroundingCatalogTest do
     web = "samen_web/test/samen/web/"
 
     # --- support: the breach worker, mail in, chat, the macro palette and the survey
-    assert text.(SupportScope.Ticket, "breached") =~ "sets it and opens an escalation in one step"
+    assert text.(SupportScope.Ticket, "breached") =~ "with the automation scope it opens an escalation in the same step"
     assert_witness!(web <> "notifications_sources_test.exs", "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks")
     assert text.(SupportScope.Ticket, "external_id") =~ "or of the chat it came from"
     assert_witness!("demo/test/support_chat_escalation_test.exs", "CONCURRENT double-escalation of the SAME chat yields EXACTLY ONE ticket and ONE email")

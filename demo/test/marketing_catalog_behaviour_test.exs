@@ -134,11 +134,11 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     assert Enum.map(rows.(), & &1.event) == [:granted, :withdrawn, :granted, :withdrawn]
     refute inspect(first.subject_hash) =~ subscriber.id
 
-    # no action changes or deletes a row; a direct one is an admin's
+    # no action changes or deletes a row; no actor writes one, and the engine does
     assert [:create, :read] = ConsentEvent |> Ash.Resource.Info.actions() |> Enum.map(& &1.type) |> Enum.uniq() |> Enum.sort()
     direct = %{org_id: a, subscriber_id: subscriber.id, event: :granted, occurred_at: DateTime.utc_now()}
-    assert {:error, %Ash.Error.Forbidden{}} = create(ConsentEvent, direct, who, :append)
-    assert {:ok, _} = create(ConsentEvent, direct, actor(a, :admin), :append)
+    assert {:error, %Ash.Error.Forbidden{}} = create(ConsentEvent, direct, actor(a, :owner), :append)
+    assert {:ok, _} = ConsentEvent |> Ash.Changeset.for_create(:append, direct, authorize?: false) |> Ash.create()
   end
 
   test "Campaign, Segment and Template start as their texts say" do

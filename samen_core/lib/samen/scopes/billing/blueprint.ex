@@ -210,7 +210,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. The billing engines write it, and an admin through the billing pages (Samen.Billing.ManualEntry); reads are limited to the actor's own organization."
+            "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 
@@ -514,7 +514,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. The billing engines write it, and an admin through the billing pages (Samen.Billing.ManualEntry); reads are limited to the actor's own organization."
+            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 
@@ -1262,7 +1262,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         resource do
           description(
-            "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. The billing engines write it, and an admin through the billing pages (Samen.Billing.ManualEntry); reads are limited to the actor's own organization."
+            "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
           )
         end
 

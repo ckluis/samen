@@ -105,23 +105,29 @@ defmodule Samen.Web.CRMReportingTest do
     |> Ash.create!()
   end
 
-  defp seed_activity(org_id, opts) do
-    attrs =
-      Map.merge(
-        %{
-          org_id: org_id,
-          kind: :call,
-          title: "activity",
-          status: :completed,
-          subject_key: "crm.person",
-          subject_id: Ash.UUID.generate()
-        },
-        Map.new(opts)
-      )
+  # what the leaderboard counts is under test here, not who is a member (`Samen.Policy.OwnerInOrg`)
+  def anybody(_user_id, _org_id), do: {:ok, :member}
 
-    @task
-    |> Ash.Changeset.for_create(:create, attrs, authorize?: false)
-    |> Ash.create!()
+  setup do
+    before = Application.get_env(:samen_core, Samen.AI.Agent)
+    Application.put_env(:samen_core, Samen.AI.Agent, Keyword.put(before, :approver_membership, {__MODULE__, :anybody}))
+    on_exit(fn -> Application.put_env(:samen_core, Samen.AI.Agent, before) end)
+  end
+
+  defp seed_activity(org_id, opts) do
+    key = Keyword.get(opts, :subject_key, "crm.person")
+    attrs = Map.merge(%{org_id: org_id, kind: :call, title: "activity", status: :completed, subject_key: key, subject_id: subject_id(org_id, key)}, Map.new(opts))
+    @task |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
+  end
+
+  # one row of the organization per kind, for the activities to be about
+  defp subject_id(org_id, key) do
+    with nil <- Process.get({org_id, key}) do
+      {resource, attrs} = if key == "crm.person", do: {@person, %{}}, else: {@task, %{title: "other work"}}
+      row = resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org_id), authorize?: false) |> Ash.create!()
+      Process.put({org_id, key}, row.id)
+      row.id
+    end
   end
 
   # ==========================================================================
@@ -353,7 +359,7 @@ defmodule Samen.Web.CRMReportingTest do
     seed_activity(org_id, owner_id: owner_a, subject_key: "crm.person")
     # A non-CRM-anchored task owned by the SAME member (e.g. a freight check-call/project
     # task in another vertical's Work usage) — must not count toward the CRM leaderboard.
-    seed_activity(org_id, owner_id: owner_a, subject_key: "freight.load")
+    seed_activity(org_id, owner_id: owner_a, subject_key: "work.task")
 
     scope = Samen.Web.Mount.scope(mount, org_id)
     board = Reads.activity_leaderboard(mount, scope)
