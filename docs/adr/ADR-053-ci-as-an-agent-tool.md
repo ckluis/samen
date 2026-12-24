@@ -262,7 +262,7 @@ exercised by the fake-manifest tests and `--plan`, not end to end (hours; nightl
 `permissions: contents: read`; concurrency per PR, cancel-in-progress) is `plan` → `ci` (matrix) →
 `ci-pr`. `plan` runs `scripts/ci actions plan pr --json` — **the matrix is derived from the manifest**:
 a step's job is its `group`, or `actions_job` when a group is too coarse (the four dialyzer jobs, one
-job per app gate, `sabotage_changed`, `mutation_changed`, `gen_flagship`). Each `ci` job is the
+job per app gate, `sabotage_changed`, `mutation_changed`, `gen_flagship`; the grouping since 2026-12-23 is in §8). Each `ci` job is the
 composite action `.github/actions/ci-job`: pinned toolchain (`erlef/setup-beam` with
 `version-file: .tool-versions`, strict, on `ubuntu-24.04` — OTP 29.1.1 / Elixir 1.20.4-otp-29 install
 from builds.hex.pm there; first try), a `pgvector/pgvector:0.8.0-pg16` service container (the local
@@ -1020,3 +1020,78 @@ corpus to 2,151 patches, so slices 06 and 07 of the corpus (and 15, 17 on 2026-1
 cancelled at their limit. Slice counts are now 36 corpus slices (<= 60 patches) and 12 watch-list slices (<= 58 mutants), the
 table rows were refreshed from the successful nightly jobs (watch-list 29.8 -> 60 min, corpus 34.9 -> 70 min), and the
 ci-job action keeps `_ci/logs` of a job cancelled at its limit so per-target / per-patch costs can be measured next time.
+
+## 8. Amendment 2026-12-23 — a pull request waits about ten minutes
+
+A pull request waits for its longest job. Over 14 green pull request runs the wait was 18 to 65 min, and the longest job was usually
+`gen_flagship` (16.0-23.4 min), then `sabotage_changed` (up to 16.9), `app_samen_web` (10.9-16.4) and `samen_core` (7.6-11.1). The same
+checks now run in jobs of similar length:
+
+- **The flagship probe has four parts**, each a step with a job (`GEN_FLAGSHIP_PART`). Its phases were already independent once the app is
+  generated, and the release phase generates its own app. A part that needs the app generates it again (about 160 s on Actions); sharing one
+  build between jobs would need an upload, a download and a proof that the tree is the same. Each part has its own app name, databases, port
+  range and scratch directory. The probe declares the parts, a part fails unless exactly its phases ran, and `FLAGPARTS` ties the
+  declaration to the manifest.
+- **`samen_core` and `samen_web` are divided by test file over two jobs each** with the slice machinery the corpus uses, so `ci-pr` proves the
+  union by count and `SUITESPLIT` proves it by name. Division by file, not by `mix test --partitions`: the count of files is known
+  before the run, so a share that ran fewer fails. Off Actions the suites run whole (`shards_on_actions_only`).
+- **`sabotage_changed` and `mutation_changed` are cut at about 480 s of planned work**, up to four jobs; the 1,800 s ceiling still adds more.
+- **Short steps share jobs** (`small`, `verticals`, `dialyzer_core_adapters`, `gen_release`), so an ordinary pull request uses at most 18 matrix jobs
+  of the about 20 runners that all pull requests share.
+- **samen_web's PLT is cached by samen_core's source as well as by lock**, saved by the nightly only.
+
+No step was removed and none runs less often: `scripts/ci list pr` names the same checks, with the flagship probe as four steps. More jobs
+compile the same code, so the total runner time of a pull request rises by an estimated 8 min while its wait falls.
+
+## 9. Amendment 2026-12-23 — a change runs its own share of the break-the-code checks before the merge, the rest after it
+
+**Decision.** The owner moved the full break-the-code checks to after the merge and kept, for security code, the share of a change
+before it. That share is what the change touches, not every check on the same file. The contracts:
+
+1. Nothing disappears. Before and after together are the whole selection (`TIERSEL`), and the after-merge run replays all of
+   everything merged since the last commit a green run covered (`MERGEDRANGE`). The nightly stays as it is: all patches, all mutants.
+2. A deferred check is reported as deferred, by count and name, never as passed. The lister's count must equal what it names, and each
+   Actions job must report what the plan announced (`TIERDEFER`).
+3. What cannot be decided counts as the whole file and runs before the merge (`TIERREGION`): a statement of the module itself, a macro,
+   a file that is new, gone or unreadable, a sabotage whose place cannot be found. A sabotage the change adds or edits always runs.
+4. A change that alters the test a sabotage names runs that sabotage before the merge (`TIERTEST`), so an owning test cannot be weakened
+   unseen. The rule reads the edit test by test and helper by helper, because one file can own several hundred sabotages.
+5. A red, overdue, disabled or unreadable `after-merge` or `nightly` on `main` stops new merges (`MAINGATE`). The one exception is the
+   label `repairs-main`, which is printed as an exception and does not cover an unreadable state.
+
+The exact rules are in `docs/ci.md` section 7b.
+
+**One rule for all code, no list of security paths.** A list was measured beside this rule: over the nine pull requests below, 2 of the
+sabotages that run before the merge sat in code such a list calls ordinary, and no mutant did. That does not pay for a list, its lint
+and its upkeep, and without one no path can be put in the wrong tier.
+
+**Consequences.** Measured on the nine pull requests #255 to #263, with the committed rates, in minutes of runner time:
+
+| Pull request | Sabotages by file | before the merge | after it | Mutants by file | before the merge |
+|---|---|---|---|---|---|
+| #255 | 193 (104 min) | 153 (82 min) | 46 | 0 | 0 |
+| #256 | 19 (10 min) | 53 (28 min) | 2 | 0 | 0 |
+| #257 | 156 (83 min) | 63 (34 min) | 98 | 168 (410 min) | 30 (57 min) |
+| #258 | 21 (11 min) | 10 (5 min) | 12 | 0 | 0 |
+| #259 | 22 (15 min) | 9 (5 min) | 13 | 0 | 0 |
+| #260 | 108 (58 min) | 14 (8 min) | 96 | 0 | 0 |
+| #261 | 58 (31 min) | 44 (23 min) | 17 | 0 | 0 |
+| #262 | 251 (134 min) | 14 (7 min) | 238 | 310 (158 min) | 5 (2 min) |
+| #263 | 139 (74 min) | 59 (31 min) | 94 | 231 (165 min) | 95 (52 min) |
+| together | 967 (520 min) | 419 (225 min) | 616 | 709 (733 min) | 130 (110 min) |
+
+Before and after add up to more than the selection by file, because of the owning-test rule and the change's own patches. #256 runs more
+than its files select: it edits two helpers that 33 of the sabotages depend on. #255 stays large because it edits routers and macros,
+which count as whole files. An after-merge run also replays what a pull request already ran, which is the price of a base that does
+not depend on what a pull request ran.
+
+**Together with section 8.** Only the share before the merge is cut into jobs of about 480 s, at most four of each kind; the after-merge
+steps have no such target and keep the 1,800 s ceiling. Planned by `scripts/ci actions plan pr --selection` for the same nine pull requests, in
+minutes of planned work without a job's setup:
+
+| Pull request | #255 | #256 | #257 | #258 | #259 | #260 | #261 | #262 | #263 |
+|---|---|---|---|---|---|---|---|---|---|
+| Longest break-the-code job | 21 | 7 | 15 | 5 | 5 | 4 | 8 | 7 | 13 |
+| All matrix jobs | 21 | 21 | 24 | 18 | 18 | 19 | 20 | 18 | 24 |
+
+Sabotages 3620-3650 flip the six cases.

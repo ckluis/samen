@@ -1,0 +1,19 @@
+# SABOTAGE: a state of main that cannot be read lets merges through
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: MAINGATE a red, overdue or unreadable main
+diff --git a/scripts/ci_main_state.py b/scripts/ci_main_state.py
+index d294a5fb..214b516c 100755
+--- a/scripts/ci_main_state.py
++++ b/scripts/ci_main_state.py
+@@ -204,7 +204,7 @@ def main(argv):
+     except Unreadable as e:
+         print("::error::the state of main cannot be read: %s" % e)
+         print("MAIN STATE: UNREADABLE - that is a failure, not a pass: %s" % e)
+-        return 1
++        return 0
+     sys.stderr.write(__doc__)
+     return 2
+ 

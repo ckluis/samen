@@ -1,0 +1,19 @@
+# SABOTAGE: an added attribute the compiler acts on reaches only its own line
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..d76d6c10 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -161,7 +161,7 @@ def unmentioned(place, other):
+     if kind == "at":
+         return key[-1].startswith("def ") and not re.search(r"(?<!\w)%s(?![\w?!])" % re.escape(key[-1][4:]), other.code)
+     m = ATTRIBUTE.match(node.header) if node else None
+-    return bool(m) and m.group(1) not in RESERVED and not re.search(r"@%s(?![\w?!])" % re.escape(m.group(1)), other.code)
++    return bool(m) and not re.search(r"@%s(?![\w?!])" % re.escape(m.group(1)), other.code)
+ 
+ 
+ def changed_places(o, n, hunks):

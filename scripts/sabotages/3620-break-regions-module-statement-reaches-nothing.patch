@@ -1,0 +1,19 @@
+# SABOTAGE: a changed module attribute, use line or macro reaches nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/break_tiers_guard_test.exs
+# MUST_FAIL: TIERREGION a change reaches the function or block it edits
+diff --git a/scripts/break_regions.py b/scripts/break_regions.py
+index bf4a1d43..02d80168 100644
+--- a/scripts/break_regions.py
++++ b/scripts/break_regions.py
+@@ -185,7 +185,7 @@ def elixir_regions(old, new, hunks):
+                 out.append((line, line))
+             continue
+         if kind == "stmt":
+-            return WHOLE
++            continue
+         if key not in n.index and unmentioned(p, n):
+             continue  # a function that is gone, and that no code here names: its callers changed too
+         while key not in n.index:  # the innermost block around it that still exists
