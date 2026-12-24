@@ -1251,3 +1251,8 @@ form.\70 hx-submit-loading { cursor: progress; }
 @media (max-width: 1180px) {
   .dmap-svg { width: var(--dmap-w); max-width: none !important; }
 }
+
+/* The facts of a workflow run (Samen.Web.Automation.RunLive). */
+.run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0; }
+.run-facts dt { font-size: 12px; color: var(--muted); }
+.run-facts dd { margin: 0; overflow-wrap: anywhere; }

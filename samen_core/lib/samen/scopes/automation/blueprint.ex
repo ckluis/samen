@@ -791,6 +791,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           extensions: [AshOban, AshStateMachine],
+          keyset_sort: :inserted_at,
           abbrev: unquote(abbrev)
 
         postgres do

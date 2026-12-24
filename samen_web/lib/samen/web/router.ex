@@ -1206,7 +1206,8 @@ defmodule Samen.Web.Router do
   @doc """
   Mount the tenant-plane AUTOMATION (workflow) BUILDER (ADR-039 §12 done-criterion 4
   UI half; T118) — `/automation`, list + author/edit workflows over a host's
-  materialized Automation scope (`use Samen.Scopes.Automation`, T39) — in ONE line.
+  materialized Automation scope (`use Samen.Scopes.Automation`, T39) — in ONE line. With it come the pages of the runs
+  (ADR-061 §6): `/automation/runs`, `/automation/runs/:id` and `/automation/decisions`, the decisions that wait for the person.
 
   `namespace` is the host's mounted AUTOMATION namespace (the domain that `use`d
   `Samen.Scopes.Automation` — it materializes `Workflow` (+ `Reminder`/`Escalation`/
@@ -2386,7 +2387,10 @@ defmodule Samen.Web.Router do
   # separate list/detail pair).
   def __routes__(:automation, path) do
     [
-      {"#{path}", Samen.Web.Automation.BuilderLive}
+      {"#{path}", Samen.Web.Automation.BuilderLive},
+      {"#{path}/runs", Samen.Web.Automation.RunsLive},
+      {"#{path}/runs/:id", Samen.Web.Automation.RunLive},
+      {"#{path}/decisions", Samen.Web.Automation.DecisionsLive}
     ]
   end
 

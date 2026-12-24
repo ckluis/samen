@@ -2782,6 +2782,9 @@ actions as before, and the history gets a row for each move.
          def down, do: Samen.Automation.Migration.remove_decision_note(MyApp.Automation.Transition)
        end
 
+   Then run `mix samen.gen.indexes` (step C5) in development: it writes one migration that builds the index of the run list,
+   `(org_id, inserted_at, id)`. `mix samen.verify.indexes` names it as long as it is missing.
+
 4. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
    names the new text columns while the old dictionary is in place. They hold step keys, resource names and ids, never a person's data. The note is the exception: its column holds a vault token.
 5. A run that failed now stores the error kind its action answered, for example `delivery_failed` or `escalate_failed`, where it stored

@@ -51,6 +51,22 @@ All notable changes to Samen are recorded here. The format follows
   are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
 - An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: the pages of workflow runs, and "My decisions"
+
+- `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- "My decisions" lists the runs that wait for a decision the person can take. The page of the run has the form: a note, and a button for each choice. A page that is out of date changes nothing and says who decided.
+- The people who can decide get an in-app notification of the type `workflow_decision`. It holds no title and nothing of the record; the inbox links it to the run.
+- An admin cancels a run or all open runs of a workflow, and lets held runs go on. On the page of a company, a contact or a record they start a workflow on that record.
+- The operator plane sees notes, names and records masked, and has no buttons.
+- `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
+
+### Added: a person decides in a workflow
+
+- A `person` step asks an active member of the organisation, named by role or by id, and each of its choices leads to a step (ADR-061 §6). `Samen.Automation.Decide.decide/5` takes the decision. The person's membership and role are looked up when they decide, and what follows runs as the workflow's owner. The operator plane decides nothing. The editor for steps is not there yet.
+- A choice with `"second_person": true` needs two persons with the role. It uses the approvals engine, kind `workflow_decision`, which an app with an approval resource does not have to register.
+- A decision may have a note. It is stored in the vault, on the history row; the operator plane sees it masked. It needs one more column: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- `config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership` says where the app keeps its memberships. This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`; the next one does not. The module `Samen.AI.Agent.Approver` is now `Samen.Identity.ActiveMember`. Step D12.
+
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,
@@ -108,6 +124,7 @@ Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
 - `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
 - `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
 
+
 ### Added: plans and payments in a new app
 
 - `mix samen.gen.app --billing stripe` writes an app that sells its own plans: the plan list (`lib/<app>/plans.ex`),
@@ -155,6 +172,7 @@ Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
 - `mix samen.automation.convert --apply` stores the steps of every workflow that has none or whose list of actions was saved later (ADR-061 §4). It changes no column the release before reads. A row that somebody saves at the same time keeps what they saved.
 - `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
 - `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
+
 
 
 ### Changed: workflows run as steps, on one engine and in one stored form

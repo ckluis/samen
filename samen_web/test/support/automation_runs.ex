@@ -1,0 +1,64 @@
+defmodule Samen.WebTest.AutomationRuns do
+  @moduledoc "Workflows, their runs and the wiring of the engine for the tests of the run pages."
+
+  require Ash.Query
+
+  alias Samen.Automation.{Definition, Engine}
+  alias Samen.WebTest.Automation.{Run, Transition, Workflow}
+  alias Samen.WebTest.Crm.Person
+
+  @doc "Wire the engine to the test host's workflow resources until the test ends."
+  def wire! do
+    before = Application.get_env(:samen_core, Samen.Automation)
+    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: Samen.WebTest.Repo)
+    ExUnit.Callbacks.on_exit(fn -> if before, do: Application.put_env(:samen_core, Samen.Automation, before), else: Application.delete_env(:samen_core, Samen.Automation) end)
+  end
+
+  @doc "An active workflow that is started by hand; `attrs` override."
+  def workflow!(org_id, owner_id, steps, attrs \\ %{}) do
+    %{org_id: org_id, owner_id: owner_id, name: "Approve the offer", status: :active, trigger_kind: :manual, steps: steps}
+    |> Map.merge(attrs)
+    |> then(&Ash.Changeset.for_create(Workflow, :create, &1, authorize?: false))
+    |> Ash.create!()
+    |> Map.put(:org_id, org_id)
+  end
+
+  @doc "Start `workflow`, on `record` when given, and run it as far as it goes; the run."
+  def start!(workflow, record \\ nil) do
+    id = if record, do: record.id, else: "manual"
+    subject = if record, do: "samen:person:#{id}", else: "samen:workflow:#{workflow.id}:manual"
+
+    args =
+      Definition.put_pin(
+        %{"org_id" => workflow.org_id, "workflow_id" => workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "subject_ref" => subject, "record_id" => record && id},
+        workflow
+      )
+
+    :ok = Engine.start(args, %Oban.Job{attempt: 1, max_attempts: 3})
+    drain()
+    Run |> Ash.Query.filter(workflow_id == ^workflow.id) |> Ash.Query.sort(inserted_at: :desc, id: :desc) |> Ash.Query.limit(1) |> Ash.read_one!(authorize?: false)
+  end
+
+  @doc "Run the jobs of the engine until there are none."
+  def drain, do: for(queue <- [:automation, :automation_steps], do: Oban.drain_queue(queue: queue, with_recursion: true))
+
+  @doc "The run as it is stored now."
+  def now(run), do: Ash.get!(Run, run.id, authorize?: false)
+
+  @doc "A step that asks for a decision."
+  def ask(config, outcomes, title \\ "Is the price right?"), do: %{"key" => "ask", "kind" => "person", "title" => title, "config" => config, "outcomes" => outcomes}
+
+  @doc "One outcome of a step."
+  def out(key, to, more \\ %{}), do: Map.merge(%{"key" => key, "label" => nil, "to" => to}, more)
+
+  @doc "A person record of the organisation, with a protected name."
+  def person!(org_id) do
+    Person
+    |> Ash.Changeset.for_create(
+      :create,
+      %{org_id: org_id, full_name: %Samen.Type.FullName{first: "Quillon", last: "Recordname"}, emails: [%{label: "work", address: "quillon@example.test"}]},
+      authorize?: false
+    )
+    |> Ash.create!()
+  end
+end

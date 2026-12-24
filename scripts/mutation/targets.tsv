@@ -142,3 +142,6 @@ samen_core/lib/samen/transformers/operator_fields_rules.ex	samen_core	test/opera
 samen_core/lib/samen/policy/operator_field_refused.ex	samen_core	test/operator_fields/writers_test.exs
 samen_core/lib/samen/operator_fields/required.ex	samen_core	test/operator_fields/writers_test.exs
 samen_web/lib/samen/web/operator_fields.ex	samen_web	test/samen/web/operator_fields_component_test.exs test/samen/web/operator_fields_company_test.exs
+# --- a run of a workflow (ADR-061 section 6): who may decide, and the one transaction that moves a run --
+samen_core/lib/samen/automation/decide.ex	samen_core	test/automation/decide_test.exs
+samen_core/lib/samen/automation/advance.ex	samen_core	test/automation/advance_test.exs test/automation/decide_test.exs

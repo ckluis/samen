@@ -1,8 +1,8 @@
 defmodule Samen.Web.Automation.Live do
   @moduledoc """
   Shared AUTOMATION LiveView helpers (ADR-039 §12 done-criterion 4; T118): mount
-  assignment (re-exported from `Samen.Web.Live`), the `writable?/1` posture, and the
-  builder sidebar.
+  assignment (re-exported from `Samen.Web.Live`), the `writable?/1` posture, the sidebar, the addresses of the pages, and the
+  parts the run pages share.
 
   ## Tenant plane only (INV-2)
 
@@ -27,6 +27,64 @@ defmodule Samen.Web.Automation.Live do
   def writable?(%Samen.Web.Mount{plane: %{kind: :operator}}), do: false
   def writable?(_), do: true
 
+  @doc "Where this app mounts the automation pages: the host's own label, else its route, else `/automation`."
+  @spec path(Samen.Web.Mount.t()) :: String.t()
+  def path(mount), do: Samen.Web.Mount.label(mount, :automation_path, nil) || mounted_path(mount) || "/automation"
+
+  @doc "The path of the automation pages when the router of the page serves them, else `nil`."
+  @spec mounted_path(Samen.Web.Mount.t()) :: String.t() | nil
+  def mounted_path(mount), do: mount |> Samen.Web.Mount.label(Samen.UI.Nav.router_label(), nil) |> Samen.UI.Routes.for() |> Samen.UI.Routes.path(:automation)
+
+  @doc "The page of a run, in the organisation."
+  @spec run_path(Samen.Web.Mount.t(), String.t() | nil, String.t()) :: String.t()
+  def run_path(mount, org_id, run_id), do: in_org("#{path(mount)}/runs/#{run_id}", org_id)
+
+  @doc "The list of runs, of one workflow when it is given."
+  @spec runs_path(Samen.Web.Mount.t(), String.t() | nil, String.t() | nil) :: String.t()
+  def runs_path(mount, org_id, workflow_id \\ nil), do: in_org("#{path(mount)}/runs", org_id, if(workflow_id, do: [workflow: workflow_id], else: []))
+
+  @doc "The page of the decisions that wait for the person."
+  @spec decisions_path(Samen.Web.Mount.t(), String.t() | nil) :: String.t()
+  def decisions_path(mount, org_id), do: in_org("#{path(mount)}/decisions", org_id)
+
+  defp in_org(path, org_id, more \\ []) do
+    case List.wrap(org_id && {:org, org_id}) ++ more do
+      [] -> path
+      query -> path <> "?" <> URI.encode_query(query)
+    end
+  end
+
+  attr :said, :any, required: true, doc: "`{:ok | :error, text}` of the last click, or nil"
+
+  @doc "What became of the last click, read out by a screen reader and given the focus, since the button that was pressed may be gone."
+  def said(assigns) do
+    ~H"""
+    <div :if={@said} class="wrap" style="margin-bottom:0">
+      <div
+        id="run-said"
+        class={["card", elem(@said, 0) == :error && "form-error"]}
+        role={if elem(@said, 0) == :error, do: "alert", else: "status"}
+        tabindex="-1"
+        phx-mounted={Phoenix.LiveView.JS.focus()}
+        style={"padding:10px 14px;font-size:12px;color:" <> if(elem(@said, 0) == :error, do: "var(--bad, #b91c1c)", else: "#0a7a3d")}
+      >
+        <%= for part <- List.wrap(elem(@said, 1)) do %>{part}<% end %>
+      </div>
+    </div>
+    """
+  end
+
+  attr :run, :any, required: true
+
+  @doc "The state of a run as a pill."
+  def run_state(assigns) do
+    assigns = assign(assigns, :pill, Samen.Web.Automation.RunText.state(assigns.run))
+
+    ~H"""
+    <Samen.UI.pill variant={elem(@pill, 0)}>{elem(@pill, 1)}</Samen.UI.pill>
+    """
+  end
+
   attr :mount, Samen.Web.Mount, required: true
   attr :org_id, :string, default: nil
   attr :active, :atom, default: :automation
@@ -48,13 +106,23 @@ defmodule Samen.Web.Automation.Live do
       <Samen.UI.nav_group label="Settings">
         <Samen.UI.nav_item
           label="Automation"
-          href={Samen.Web.Mount.label(@mount, :automation_path, "/automation")}
+          href={path(@mount)}
           active={@active == :automation}
         >
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" />
             </svg>
+          </:icon>
+        </Samen.UI.nav_item>
+        <Samen.UI.nav_item label="Runs" href={runs_path(@mount, @org_id)} active={@active == :automation_runs}>
+          <:icon>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 12h14M5 18h9" /></svg>
+          </:icon>
+        </Samen.UI.nav_item>
+        <Samen.UI.nav_item label="My decisions" href={decisions_path(@mount, @org_id)} active={@active == :automation_decisions}>
+          <:icon>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
           </:icon>
         </Samen.UI.nav_item>
       </Samen.UI.nav_group>

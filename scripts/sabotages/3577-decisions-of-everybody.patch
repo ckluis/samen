@@ -1,0 +1,19 @@
+# SABOTAGE: my decisions lists the runs that wait for somebody else
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: are the runs that wait for my role or for me, and no other
+diff --git a/samen_web/lib/samen/web/automation/run_reads.ex b/samen_web/lib/samen/web/automation/run_reads.ex
+index 1b3c8409..47009d00 100644
+--- a/samen_web/lib/samen/web/automation/run_reads.ex
++++ b/samen_web/lib/samen/web/automation/run_reads.ex
+@@ -65,7 +65,7 @@ defmodule Samen.Web.Automation.RunReads do
+       roles = Decide.answers_to(scope.actor[:role])
+ 
+       case Ecto.UUID.cast(scope.actor[:id]) do
+-        {:ok, me} -> Ash.Query.filter(query, state == :waiting and (assignee_id == ^me or assignee_role in ^roles))
++        {:ok, me} -> Ash.Query.filter(query, state == :waiting and (assignee_id == ^me or not is_nil(assignee_role) or assignee_role in ^roles))
+         # The operator plane and the development posture name nobody who could decide.
+         :error -> Ash.Query.filter(query, false)
+       end

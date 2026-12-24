@@ -175,6 +175,23 @@ cannot save such a choice; the kind needs no entry in its registry.
 **D29. A decision may have a note.** It is vault-routed on the history row, so the operator plane sees a mask, and logs, job arguments and audit entries
 never have it. It belongs to the click that moves the run: the first of two persons gives none. At most 2,000 characters.
 
+**D30. The people who can decide are told, once the run waits.** The move to a `person` step leaves a job in its transaction, with ids only. The job
+looks whether the run still waits there and writes one in-app notification for the named person, or for each active member with at least the
+named role, at most 500. The text is the framework's and says no name, title or value; the inbox links it to the run. An app whose membership is a
+function cannot be asked for a list: there the workflow's owner is told, when they can decide.
+
+**D31. Three pages show the runs.** The mount of the builder serves them too: the runs of the organisation or of one workflow, one run, and "My
+decisions", the runs that wait for a role the person covers or for them by name. A run is listed and shown only to somebody who can read its
+workflow, so the runs of a deleted workflow are in the database and on no page. A decision is taken on the page of the run, beside the record.
+The lists go by the time a run was made, over the index `(org_id, inserted_at, id)`.
+Every button names the run and, for a decision, the move the page showed; the engine judges the person again (D21, D27), and a page that is
+out of date says who decided. The note, the names and the record are resolved for the plane of the viewer. A webhook is shown by its host. The operator plane
+reads and has no buttons.
+
+**D32. A workflow is started on a record from the page of that record.** The company, the contact and the record screen offer an admin the active
+workflows that are started by hand and are about that type of record (`Samen.Web.Automation.StartOn`). Everything is looked up again at the click, and
+the record is the one the page showed.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 

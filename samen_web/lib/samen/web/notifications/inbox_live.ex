@@ -51,6 +51,7 @@ defmodule Samen.Web.Notifications.InboxLive do
 
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
+  alias Samen.Web.Automation
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.Web.Notifications.PubSub, as: NotificationsPubSub
@@ -366,7 +367,8 @@ defmodule Samen.Web.Notifications.InboxLive do
                   </td>
                   <td class="n-body-cell">
                     <span class="n-body">{n.rendered_body || "—"}</span>
-                    <.subject_card mount={@samen_mount} scope={recipient_scope(%{assigns: assigns}, @org_id)} notification={n} />
+                    <a :if={path = run_path(@samen_mount, @org_id, n)} href={path} class="n-run">Open the run</a>
+                    <.subject_card :if={!run_path(@samen_mount, @org_id, n)} mount={@samen_mount} scope={recipient_scope(%{assigns: assigns}, @org_id)} notification={n} />
                   </td>
                   <td class="n-channel" style="font-size:12px;color:var(--muted)">{n.channel}</td>
                   <td class="n-received" style="font-size:12px;color:var(--muted)">{received_at(n)}</td>
@@ -394,6 +396,18 @@ defmodule Samen.Web.Notifications.InboxLive do
     </div>
     """
   end
+
+  # A notification about a run of a workflow (`Samen.Automation.Notices`) links to its page, where the app serves one. The id is
+  # that of the row's own metadata; the page reads the run again as the person.
+  defp run_path(mount, org_id, %{metadata: %{"run_id" => id}}) do
+    with {:ok, id} <- Ecto.UUID.cast(id), true <- Automation.Live.mounted_path(mount) != nil do
+      Automation.Live.run_path(mount, org_id, id)
+    else
+      _nowhere -> nil
+    end
+  end
+
+  defp run_path(_mount, _org_id, _notification), do: nil
 
   # -- unfurl (MC-4) -------------------------------------------------------------
 
