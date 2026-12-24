@@ -27,6 +27,7 @@ defmodule Samen.Web.OperatorImpersonationGateTest do
   alias Samen.Impersonation
   alias Samen.Web.Operator.DeliverabilityLive
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
   alias Samen.WebTest.Repo
 
@@ -39,13 +40,13 @@ defmodule Samen.Web.OperatorImpersonationGateTest do
   # A tenant org + a recipient User + one bounce event + one suppression (the drill-in's data).
   defp seed_tenant do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "T150 Gate Tenant"}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:plan, "growth")
       |> Ash.create!()
 
     user =
-      Op.User
+      Identity.User
       |> Ash.Changeset.for_create(
         :create,
         %{

@@ -45,12 +45,12 @@ defmodule PawChart.McpAuthTest do
   # key whose minter is gone or suspended); `:membership_role` / `:membership_status` shape that membership.
   defp mint_key(org_id, raw, opts \\ []) do
     user =
-      PawChart.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "u-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
     membership =
-      PawChart.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         user_id: user.id,
@@ -60,7 +60,7 @@ defmodule PawChart.McpAuthTest do
       |> Ash.create!(authorize?: false)
 
     key =
-      PawChart.Operator.ApiKey
+      Samen.Scopes.Identity.ApiKey
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         membership_id: membership.id,
@@ -157,7 +157,7 @@ defmodule PawChart.McpAuthTest do
     mint_key(@org_a, "membership-outage-token")
     assert mcp_post(%{"method" => "ping", "id" => 1}, "membership-outage-token").status == 200
 
-    table = AshPostgres.DataLayer.Info.table(PawChart.Operator.Membership)
+    table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
     Ecto.Adapters.SQL.query!(PawChart.Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
 
     log =

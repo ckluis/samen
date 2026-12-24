@@ -24,7 +24,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
   alias Samen.Identity.AccountCommand
   alias Samen.Identity.Confirm
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -48,7 +48,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
     slug = "member-add-#{System.unique_integer([:positive])}"
     owner = register!()
 
-    Op.Org
+    Identity.Org
     |> Ash.get!(owner.org.id, authorize?: false)
     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:slug, slug)
@@ -59,13 +59,13 @@ defmodule Samen.Web.Auth.MemberAddTest do
 
   defp mods do
     %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Samen.WebTest.Repo
     }
   end
@@ -109,24 +109,24 @@ defmodule Samen.Web.Auth.MemberAddTest do
   defp credential_for(address) do
     {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :email_bidx, :password_hash, :verified_at])
     |> Ash.read_one!(authorize?: false)
   end
 
   defp memberships_of(credential_id) do
-    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    users = Identity.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
     ids = Enum.map(users, & &1.id)
 
-    Op.Membership
+    Identity.Membership
     |> Ash.Query.filter(user_id in ^ids)
     |> Ash.Query.ensure_selected([:id, :org_id, :role, :status])
     |> Ash.read!(authorize?: false)
   end
 
   defp counts do
-    for {k, mod} <- [org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, invitation: Op.Invitation, token: Op.AuthToken], into: %{} do
+    for {k, mod} <- [org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, invitation: Identity.Invitation, token: Identity.AuthToken], into: %{} do
       {k, Ash.count!(mod, authorize?: false)}
     end
   end
@@ -162,7 +162,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
     test "a UUID names the organisation with that id only, never one whose slug holds it; CONTROL: the id itself is found", ctx do
       held = Ash.UUID.generate()
 
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "Mirror", slug: held}, authorize?: false)
       |> Ash.create!()
 
@@ -302,7 +302,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
   end
 
   defp live_session!(credential_id) do
-    Op.Session
+    Identity.Session
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:credential_id, credential_id)
     |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.strong_rand_bytes(16) |> Base.encode16())
@@ -311,7 +311,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
   end
 
   defp session_row(id) do
-    [row] = Op.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
+    [row] = Identity.Session |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:id, :revoked_at]) |> Ash.read!(authorize?: false)
     row
   end
 
@@ -333,11 +333,11 @@ defmodule Samen.Web.Auth.MemberAddTest do
 
     defp purge_made!(made) do
       for {sql, params} <- [
-            {"DELETE FROM #{tbl(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = ANY($1)", :orgs},
-            {"DELETE FROM #{tbl(Op.User)} WHERE #{col(Op.User, :org_id)} = ANY($1) OR #{col(Op.User, :credential_id)} = ANY($2)", :orgs},
-            {"DELETE FROM #{tbl(Op.AuthToken)} WHERE #{col(Op.AuthToken, :credential_id)} = ANY($1)", :credentials},
-            {"DELETE FROM #{tbl(Op.Credential)} WHERE #{col(Op.Credential, :id)} = ANY($1)", :credentials},
-            {"DELETE FROM #{tbl(Op.Org)} WHERE #{col(Op.Org, :id)} = ANY($1)", :orgs}
+            {"DELETE FROM #{tbl(Identity.Membership)} WHERE #{col(Identity.Membership, :org_id)} = ANY($1)", :orgs},
+            {"DELETE FROM #{tbl(Identity.User)} WHERE #{col(Identity.User, :org_id)} = ANY($1) OR #{col(Identity.User, :credential_id)} = ANY($2)", :orgs},
+            {"DELETE FROM #{tbl(Identity.AuthToken)} WHERE #{col(Identity.AuthToken, :credential_id)} = ANY($1)", :credentials},
+            {"DELETE FROM #{tbl(Identity.Credential)} WHERE #{col(Identity.Credential, :id)} = ANY($1)", :credentials},
+            {"DELETE FROM #{tbl(Identity.Org)} WHERE #{col(Identity.Org, :id)} = ANY($1)", :orgs}
           ] do
         orgs = Enum.map(made.orgs, &Ecto.UUID.dump!/1)
         credentials = Enum.map(made.credentials, &Ecto.UUID.dump!/1)
@@ -355,7 +355,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
       made(:credentials, owner.credential.id)
 
       org =
-        Op.Org
+        Identity.Org
         |> Ash.get!(owner.org.id, authorize?: false)
         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:slug, "lock-#{System.unique_integer([:positive])}")
@@ -385,7 +385,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
       unlock.()
 
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
-      new_cred = Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read_one!(authorize?: false)
+      new_cred = Identity.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read_one!(authorize?: false)
       made(:credentials, new_cred.id)
       assert [%{role: :owner}] = memberships_of(new_cred.id)
     end
@@ -396,7 +396,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
       made(:credentials, owner.credential.id)
 
       org =
-        Op.Org
+        Identity.Org
         |> Ash.get!(owner.org.id, authorize?: false)
         |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:slug, "busy-#{System.unique_integer([:positive])}")
@@ -419,13 +419,13 @@ defmodule Samen.Web.Auth.MemberAddTest do
       assert line =~ "another member.add is giving a role to this organisation"
       assert line =~ "nothing was changed"
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
-      assert [] = Op.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
+      assert [] = Identity.Credential |> Ash.Query.filter(email_bidx == ^bidx) |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false)
 
       send(holder, :go)
       assert 0 = Task.await(first, 30_000)
       {:ok, _} = Agent.stop(agent) |> then(fn :ok -> {:ok, :stopped} end)
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "DELETE FROM #{tbl(Op.Membership)} WHERE #{col(Op.Membership, :org_id)} = $1", [Ecto.UUID.dump!(org.id)])
-      for c <- Op.Credential |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false), do: made(:credentials, c.id)
+      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "DELETE FROM #{tbl(Identity.Membership)} WHERE #{col(Identity.Membership, :org_id)} = $1", [Ecto.UUID.dump!(org.id)])
+      for c <- Identity.Credential |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false), do: made(:credentials, c.id)
     end
   end
 end

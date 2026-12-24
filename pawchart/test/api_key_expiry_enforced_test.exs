@@ -6,8 +6,8 @@ defmodule PawChart.ApiKeyExpiryEnforcedTest do
   """
   use ExUnit.Case, async: true
 
-  test "PawChart.Operator.ApiKey enforces expiry and its lookup builds" do
-    assert Samen.Scope.ApiKey.expiry_enforced?(PawChart.Operator.ApiKey)
-    assert %Ash.Query{} = Samen.Scope.ApiKey.active_query(PawChart.Operator.ApiKey, "digest")
+  test "Samen.Scopes.Identity.ApiKey enforces expiry and its lookup builds" do
+    assert Samen.Scope.ApiKey.expiry_enforced?(Samen.Scopes.Identity.ApiKey)
+    assert %Ash.Query{} = Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, "digest")
   end
 end

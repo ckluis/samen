@@ -26,7 +26,7 @@ defmodule Samen.Web.NotificationsPreferencesTest do
 
   alias Samen.Notifications.Engine
   alias Samen.Web.Notifications.PreferencesLive
-  alias Samen.WebTest.Primitives.{Notification, NotificationPreference}
+  alias Samen.Scopes.Primitives.{Notification, NotificationPreference}
 
   defp engine_opts do
     [

@@ -25,7 +25,7 @@ defmodule Driftwood.NotificationsSpineSessionTest do
   alias Samen.Web.Notifications.InboxLive
   alias Samen.Web.Notifications.PreferencesLive
 
-  alias Driftwood.Operator.{AuthToken, Credential, Membership, Org, User}
+  alias Samen.Scopes.Identity.{AuthToken, Credential, Membership, Org, User}
 
   @endpoint DriftwoodWeb.Endpoint
   @password "correct horse battery staple"
@@ -64,7 +64,7 @@ defmodule Driftwood.NotificationsSpineSessionTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: Driftwood.Operator.UserIdentity, session: Driftwood.Operator.Session}))
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: Samen.Scopes.Identity.UserIdentity, session: Samen.Scopes.Identity.Session}))
     Map.put(result, :email, attrs.email)
   end
 

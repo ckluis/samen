@@ -25,7 +25,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   alias Samen.Web.CRM.ContactsLive
   alias Samen.Web.{Mount, TenantActor}
   alias Samen.Web.Settings.Reads
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.SecurityEndpoint
@@ -66,10 +66,10 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   # -- harness (the notifications_spine_session_test.exs pattern) ----------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
   defp register! do
     attrs = %{
@@ -127,9 +127,9 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
 
   defp suspend!(account, org_id) do
     {:ok, %{user_id: user_id}} =
-      OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+      OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, account.credential.id, org_id)
 
-    [m] = Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
+    [m] = Identity.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{status: "suspended"}, authorize?: false) |> Ash.update!()
   end
 
@@ -603,7 +603,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   describe "ProfileLive save" do
     alias Samen.Web.Settings.ProfileLive
 
-    defp handle_of(user_id), do: Op.User |> Ash.get!(user_id, authorize?: false) |> Map.get(:handle)
+    defp handle_of(user_id), do: Identity.User |> Ash.get!(user_id, authorize?: false) |> Map.get(:handle)
 
     defp profile_socket(account, org_id), do: live_socket(log_in(account), ProfileLive, "/settings/profile", org_id)
 
@@ -642,7 +642,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
 
     test "armed: legacy-session user resolves through the same membership lookup", ctx do
       mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
-      {:ok, %{user_id: uid}} = OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, ctx.viewer.credential.id, ctx.org_id)
+      {:ok, %{user_id: uid}} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, ctx.viewer.credential.id, ctx.org_id)
       assert {:ok, %{actor: %{role: :viewer, id: ^uid}}} = TenantActor.scope(mount, ctx.org_id, {:user, uid})
     end
 
@@ -800,7 +800,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   end
 
   defp user_id(account, org_id) do
-    {:ok, %{user_id: id}} = OrgActor.resolve(%{user: Op.User, membership: Op.Membership}, account.credential.id, org_id)
+    {:ok, %{user_id: id}} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, account.credential.id, org_id)
     id
   end
 
@@ -830,7 +830,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       Samen.Files.upload(
         %{org_id: org_id},
         %{filename: "role.txt", content_type: "text/plain", binary: "ROLE-BYTES"},
-        file_module: Samen.WebTest.Primitives.File,
+        file_module: Samen.Scopes.Primitives.File,
         repo: Samen.WebTest.Repo,
         storage: Samen.Files.Storage.Local,
         storage_config: %{root: root},

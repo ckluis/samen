@@ -10,6 +10,7 @@ defmodule Samen.Web.PlanLiveTest do
   alias Samen.Billing.{Platform, PlatformMirror}
   alias Samen.Web.Billing.PlanLive
   alias Samen.WebTest.{Operator, SecurityHost}
+  alias Samen.Scopes.Identity
 
   @endpoint Samen.WebTest.HomeEndpoint
   @operator "0f000000-0000-4000-8000-0000000000bb"
@@ -61,8 +62,8 @@ defmodule Samen.Web.PlanLiveTest do
   end
 
   defp member!(org_id, role) do
-    user = Operator.User |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "plan-#{role}"}) |> Ash.create!(authorize?: false)
-    Operator.Membership |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role}) |> Ash.create!(authorize?: false)
+    user = Identity.User |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "plan-#{role}"}) |> Ash.create!(authorize?: false)
+    Identity.Membership |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role}) |> Ash.create!(authorize?: false)
     user
   end
 

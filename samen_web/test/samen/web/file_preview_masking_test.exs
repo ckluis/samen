@@ -63,8 +63,8 @@ defmodule Samen.Web.FilePreviewMaskingTest do
   alias Samen.Web.Files.BytesController
   alias Samen.Web.Files.PreviewLive
 
-  alias Samen.WebTest.Primitives.File, as: FileResource
-  alias Samen.WebTest.Primitives.Notification, as: NotificationResource
+  alias Samen.Scopes.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.Notification, as: NotificationResource
 
   # A distinctive vaulted-filename sentinel. If it EVER appears in an operator-plane
   # DOM the mask-by-omission red-path has failed.
@@ -197,7 +197,7 @@ defmodule Samen.Web.FilePreviewMaskingTest do
           rendered_body: body
         },
         notification_module: NotificationResource,
-        preference_module: Samen.WebTest.Primitives.NotificationPreference,
+        preference_module: Samen.Scopes.Primitives.NotificationPreference,
         repo: Samen.WebTest.Repo
       )
 

@@ -44,7 +44,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
   alias Samen.Notifications.Engine
   alias Samen.Web.Notifications.{InboxLive, PreferencesLive}
-  alias Samen.WebTest.Primitives.{Notification, NotificationPreference}
+  alias Samen.Scopes.Primitives.{Notification, NotificationPreference}
   alias Samen.WebTest.SecurityHost
   alias Samen.WebTest.SpineAccounts
 
@@ -560,8 +560,8 @@ defmodule Samen.Web.TenantActorOpenPageTest do
   end
 
   defp reinstate!(account, org_id) do
-    user = Samen.WebTest.Operator.User |> Ash.Query.filter(credential_id == ^account.credential.id and org_id == ^org_id) |> Ash.read!(authorize?: false) |> hd()
-    [m] = Samen.WebTest.Operator.Membership |> Ash.Query.filter(user_id == ^user.id and org_id == ^org_id) |> Ash.read!(authorize?: false)
+    user = Samen.Scopes.Identity.User |> Ash.Query.filter(credential_id == ^account.credential.id and org_id == ^org_id) |> Ash.read!(authorize?: false) |> hd()
+    [m] = Samen.Scopes.Identity.Membership |> Ash.Query.filter(user_id == ^user.id and org_id == ^org_id) |> Ash.read!(authorize?: false)
     m |> Ash.Changeset.for_update(:update, %{status: "active"}, authorize?: false) |> Ash.update!()
   end
 

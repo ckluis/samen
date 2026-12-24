@@ -20,6 +20,10 @@ defmodule Samen.Web.Mount do
   given `namespace: PawChart.Billing`, `resource(mount, Customer)` derives
   `PawChart.Billing.Customer`. The host supplies three facts; the struct derives the rest.
 
+  An app that uses a domain of the framework (`Samen.Suite`, ADR-058) goes on naming its own namespace: `PawChart.Operator` answers
+  `Samen.Scopes.Identity.Session` for `Session`. The namespace says which app it is as well: a stored object ref (`crm.person`) is
+  looked up beside it (`Samen.Web.ObjectRef.Catalog`), so a mount does not name `Samen.Scopes.Identity` itself.
+
   ## Session transport (safe to sign into a cookie)
 
   `to_session/1` serializes only atoms/strings (module atoms, plane, label strings) — no

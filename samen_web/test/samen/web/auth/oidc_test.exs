@@ -36,10 +36,10 @@ defmodule Samen.Web.Auth.OidcTest do
   alias Samen.Identity.Register
   alias Samen.Web.Auth.Oidc
   alias Samen.Web.Router
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.User
-  alias Samen.WebTest.Operator.UserIdentity
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
+  alias Samen.Scopes.Identity.UserIdentity
 
   # A deterministic stub IdP strategy (assent's `authorize_url/1` + `callback/2`
   # shape). Reads the claims + state it should assert from `strategy_opts`
@@ -73,23 +73,23 @@ defmodule Samen.Web.Auth.OidcTest do
 
   defp link_mods,
     do: %{
-      org: Samen.WebTest.Operator.Org,
+      org: Samen.Scopes.Identity.Org,
       credential: Credential,
       user: User,
       membership: Membership,
       user_identity: UserIdentity,
-      session: Samen.WebTest.Operator.Session,
-      auth_token: Samen.WebTest.Operator.AuthToken,
+      session: Samen.Scopes.Identity.Session,
+      auth_token: Samen.Scopes.Identity.AuthToken,
       repo: Repo
     }
 
   defp register_mods,
     do: %{
-      org: Samen.WebTest.Operator.Org,
+      org: Samen.Scopes.Identity.Org,
       credential: Credential,
       user: User,
       membership: Membership,
-      auth_token: Samen.WebTest.Operator.AuthToken,
+      auth_token: Samen.Scopes.Identity.AuthToken,
       repo: Repo
     }
 

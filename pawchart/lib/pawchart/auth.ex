@@ -81,7 +81,7 @@ defmodule PawChart.Auth do
   """
   @spec authorized_org_ids(String.t() | nil) :: [String.t()]
   def authorized_org_ids(user_id) when is_binary(user_id) do
-    PawChart.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Query.filter(user_id == ^user_id and status == "active")
     |> Ash.Query.ensure_selected([:org_id])
     # authz-scope: authorization-boundary read — derives the org set user_id may act on from

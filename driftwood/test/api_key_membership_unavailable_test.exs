@@ -17,7 +17,7 @@ defmodule Driftwood.ApiKeyMembershipUnavailableTest do
     # CONTROL: healthy, the key is served
     assert api_get("/drivers", raw).status == 200
 
-    table = AshPostgres.DataLayer.Info.table(Driftwood.Operator.Membership)
+    table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
     Ecto.Adapters.SQL.query!(Driftwood.Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
 
     log = capture_log(fn -> send(self(), {:conn, api_get("/drivers", raw)}) end)
@@ -37,7 +37,7 @@ defmodule Driftwood.ApiKeyMembershipUnavailableTest do
     org = mk_org()
     {raw, _key} = mk_api_key(org)
 
-    for m <- Ash.read!(Driftwood.Operator.Membership, authorize?: false) do
+    for m <- Ash.read!(Samen.Scopes.Identity.Membership, authorize?: false) do
       m |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:status, "suspended") |> Ash.update!(authorize?: false)
     end
 

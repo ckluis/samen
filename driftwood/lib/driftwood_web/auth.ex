@@ -70,7 +70,7 @@ defmodule DriftwoodWeb.Auth do
   # legacy `samen_current_user`: a LIVE spine session is an authenticated principal too. (Without this clause an armed host
   # redirected every real login to /login.) A failed session read is not authenticated: fail closed.
   defp spine_session?(session) do
-    match?({:ok, %{credential_id: _}}, WebAuth.resolve_principal(session, %{session: Driftwood.Operator.Session}))
+    match?({:ok, %{credential_id: _}}, WebAuth.resolve_principal(session, %{session: Samen.Scopes.Identity.Session}))
   rescue
     e ->
       # Fail closed, but not silent: a session lookup that failed is on record by name and exception module.

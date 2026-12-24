@@ -135,7 +135,7 @@ defmodule Samen.Web.RevealDecisionTest do
     assert granted_by == ctx.admin.credential.id
 
     decided =
-      Samen.WebTest.Approvals.Approval
+      Samen.Scopes.Approvals.Approval
       |> Ash.read!(authorize?: false)
       |> Map.new(&{&1.requested_by, {&1.state, &1.decided_by}})
 

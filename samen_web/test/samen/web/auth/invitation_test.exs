@@ -38,13 +38,13 @@ defmodule Samen.Web.Auth.InvitationTest do
   alias Samen.Web.Mount
   alias Samen.Web.Plane
   alias Samen.Web.Settings.Invitations
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Invitation
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Invitation
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
 
   # F2 (T111) delivery adapters. `CapturingAdapter` records the exact `%Message{}`
   # + config the invite dispatch built (proving the org_id reaching the delivery

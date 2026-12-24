@@ -27,6 +27,7 @@ defmodule Samen.Web.OperatorSignInTest do
   alias Samen.Identity.AccountCommand
   alias Samen.Identity.AccountCreate
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.OperatorSignInEndpoint
@@ -68,13 +69,13 @@ defmodule Samen.Web.OperatorSignInTest do
 
   defp mods do
     %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Samen.WebTest.Repo
     }
   end
@@ -115,9 +116,9 @@ defmodule Samen.Web.OperatorSignInTest do
 
   defp memberships(address) do
     cid = credential_id(address)
-    users = Op.User |> Ash.Query.filter(credential_id == ^cid) |> Ash.read!(authorize?: false)
+    users = Identity.User |> Ash.Query.filter(credential_id == ^cid) |> Ash.read!(authorize?: false)
     ids = Enum.map(users, & &1.id)
-    Op.Membership |> Ash.Query.filter(user_id in ^ids) |> Ash.read!(authorize?: false)
+    Identity.Membership |> Ash.Query.filter(user_id in ^ids) |> Ash.read!(authorize?: false)
   end
 
   defp signed_in(person) do
@@ -233,7 +234,7 @@ defmodule Samen.Web.OperatorSignInTest do
     test "a customer's contact in the operator organisation is refused, whatever role the row has; control: the same person as a team member is admitted" do
       operator = operator!()
       [membership] = memberships(operator.email)
-      user = Ash.get!(Op.User, membership.user_id, authorize?: false)
+      user = Ash.get!(Identity.User, membership.user_id, authorize?: false)
 
       user
       |> Ash.Changeset.for_update(:update, %{handle: "acct:#{Ash.UUID.generate()}"}, authorize?: false)
@@ -242,7 +243,7 @@ defmodule Samen.Web.OperatorSignInTest do
       conn = signed_in(operator)
       assert_refused_everywhere(conn)
 
-      Op.User
+      Identity.User
       |> Ash.get!(user.id, authorize?: false)
       |> Ash.Changeset.for_update(:update, %{handle: user.handle || "team"}, authorize?: false)
       |> Ash.update!()
@@ -366,7 +367,7 @@ defmodule Samen.Web.OperatorSignInTest do
 
   alias Samen.Web.Operator.{AccountsLive, WebhookDlqLive}
 
-  defp accounts_in_book, do: Op.Org |> Ash.Query.filter(org_id == ^@org_id) |> Ash.count!(authorize?: false)
+  defp accounts_in_book, do: Identity.Org |> Ash.Query.filter(org_id == ^@org_id) |> Ash.count!(authorize?: false)
 
   defp new_account_page(person), do: open_page(person, AccountsLive, "/operator/accounts")
 
@@ -736,9 +737,9 @@ defmodule Samen.Web.OperatorSignInTest do
 
     defp page_token(conn), do: conn |> get("/operator/accounts") |> html_response(200) |> token_in()
 
-    defp invite_mods, do: Map.put(mods(), :invitation, Op.Invitation)
+    defp invite_mods, do: Map.put(mods(), :invitation, Identity.Invitation)
 
-    defp account_named(name), do: Op.Org |> Ash.Query.filter(name == ^name) |> Ash.read!(authorize?: false)
+    defp account_named(name), do: Identity.Org |> Ash.Query.filter(name == ^name) |> Ash.read!(authorize?: false)
 
     defp audit_rows(like) do
       %{rows: rows} = Samen.WebTest.Repo.query!("SELECT aud_actor_id, aud_subject_id, aud_detail FROM aud_event WHERE aud_detail LIKE $1", [like])
@@ -829,7 +830,7 @@ defmodule Samen.Web.OperatorSignInTest do
       assert redirected_to(answer) == "/operator/accounts"
       assert [%{id: org_id}] = account_named(name)
 
-      assert [invitation] = Op.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false)
+      assert [invitation] = Identity.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false)
       assert invitation.role == :owner
       assert invitation.status == "pending"
 
@@ -857,8 +858,8 @@ defmodule Samen.Web.OperatorSignInTest do
 
       assert {:ok, _} = Samen.Identity.Invite.accept(invite_mods(), raw, password: "a long enough passphrase 123")
       cid = credential_id(address)
-      users = Op.User |> Ash.Query.filter(credential_id == ^cid and org_id == ^org.id) |> Ash.read!(authorize?: false)
-      assert [%{role: :owner}] = Op.Membership |> Ash.Query.filter(user_id in ^Enum.map(users, & &1.id)) |> Ash.read!(authorize?: false)
+      users = Identity.User |> Ash.Query.filter(credential_id == ^cid and org_id == ^org.id) |> Ash.read!(authorize?: false)
+      assert [%{role: :owner}] = Identity.Membership |> Ash.Query.filter(user_id in ^Enum.map(users, & &1.id)) |> Ash.read!(authorize?: false)
 
       # the merged create (the inviter's rank ceiling) refuses the owner role to anyone, an admin of the account included
       admin = %Samen.Scope{actor: %{id: Ecto.UUID.generate(), org_id: org.id, role: :admin, kind: :tenant, plane: :tenant, verified?: true}}
@@ -870,14 +871,14 @@ defmodule Samen.Web.OperatorSignInTest do
       mount = Samen.Web.Mount.new(:operator, Op, Samen.WebTest.Repo, domain: Op, plane: Samen.Web.Plane.tenant(), labels: %{operator_org_id: @org_id, otp_app: @otp_app})
       operator_scope = %Samen.Scope{actor: %{id: credential_id(operator.email), org_id: @org_id, role: :member, kind: :tenant, plane: :tenant, verified?: true}}
       invite = fn scope, org_id -> Samen.Identity.Invite.create_for_account(invite_mods(), scope, org_id, email()) end
-      count = fn org_id -> Op.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.count!(authorize?: false) end
+      count = fn org_id -> Identity.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.count!(authorize?: false) end
 
       {:ok, fresh, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, credential_id(operator.email), %{"name" => "Fresh Co"})
       {:ok, taken, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, credential_id(operator.email), %{"name" => "Taken Co"})
       owner = tenant_owner!()
       [member] = memberships(owner.email)
       member |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:org_id, taken.id) |> Ash.update!()
-      signed_up = Op.Org |> Ash.Changeset.for_create(:create, %{name: "Signed Up Elsewhere"}, authorize?: false) |> Ash.create!()
+      signed_up = Identity.Org |> Ash.Changeset.for_create(:create, %{name: "Signed Up Elsewhere"}, authorize?: false) |> Ash.create!()
 
       assert {:error, _} = invite.(operator_scope, taken.id)
       assert count.(taken.id) == 0
@@ -915,10 +916,10 @@ defmodule Samen.Web.OperatorSignInTest do
       {:ok, account, :none} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, credential_id(operator.email), %{"name" => "Direct Co"})
       actor = %{id: credential_id(operator.email), org_id: account.id, role: :member, kind: :tenant, plane: :tenant, verified?: true}
       scope = %Samen.Scope{actor: actor}
-      account_mods = %{org: Op.Org, membership: Op.Membership}
+      account_mods = %{org: Identity.Org, membership: Identity.Membership}
 
       create = fn context ->
-        Op.Invitation
+        Identity.Invitation
         |> Ash.Changeset.for_create(:create_for_account, %{org_id: account.id, email: [email()]}, scope: scope, context: context)
         |> Ash.create(scope: scope)
       end
@@ -931,7 +932,7 @@ defmodule Samen.Web.OperatorSignInTest do
 
       op_scope = %Samen.Scope{actor: %{actor | org_id: @org_id}}
       open = fn context ->
-        Op.Org
+        Identity.Org
         |> Ash.Changeset.for_create(:open_account, %{name: "Audit Co #{System.unique_integer([:positive])}", org_id: @org_id}, scope: op_scope, context: context)
         |> Ash.create(scope: op_scope)
       end
@@ -949,7 +950,7 @@ defmodule Samen.Web.OperatorSignInTest do
 
       assert {:ok, _, _} = Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, address)
       assert {:ok, second, _} = Samen.Identity.Invite.create_for_account(invite_mods(), scope, account.id, address)
-      live = Op.Invitation |> Ash.Query.filter(org_id == ^account.id and status == "pending") |> Ash.read!(authorize?: false)
+      live = Identity.Invitation |> Ash.Query.filter(org_id == ^account.id and status == "pending") |> Ash.read!(authorize?: false)
       assert Enum.map(live, & &1.id) == [second.id]
 
       assert_raise FunctionClauseError, fn -> apply(Samen.Identity.Invite, :create_for_account, [invite_mods(), scope, nil, address]) end
@@ -967,7 +968,7 @@ defmodule Samen.Web.OperatorSignInTest do
       {:ok, a, :sent} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim A", "owner_email" => email()})
       assert {:error, :rate_limited} = Samen.Web.Operator.Accounts.open(mount, :operator_admin, id, %{"name" => "Lim B", "owner_email" => email()})
       assert account_named("Lim B") == []
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^a.id) |> Ash.count!(authorize?: false) == 1
+      assert Identity.Invitation |> Ash.Query.filter(org_id == ^a.id) |> Ash.count!(authorize?: false) == 1
 
       Application.put_env(:samen_web, Samen.Web.RateLimit, limits: %{invite_org: {1, 3_600_000}})
       other = operator!()
@@ -1064,7 +1065,7 @@ defmodule Samen.Web.OperatorSignInTest do
       page = open_page(operator, Samen.Web.Operator.AccountDetailLive, "/operator/accounts/:id", %{"id" => account.id})
       assert {:ran, {_, socket, _}} = send_event(page, "invite_owner", %{"form" => %{"owner_email" => email()}})
       assert socket.assigns.flash["info"] =~ "invited"
-      assert [%{role: :owner, status: "pending"}] = Op.Invitation |> Ash.Query.filter(org_id == ^account.id and status == "pending") |> Ash.read!(authorize?: false)
+      assert [%{role: :owner, status: "pending"}] = Identity.Invitation |> Ash.Query.filter(org_id == ^account.id and status == "pending") |> Ash.read!(authorize?: false)
     end
 
     test "Invite an owner: the account's page offers it for an account with no member only, and its POST has the console's authority" do
@@ -1084,22 +1085,22 @@ defmodule Samen.Web.OperatorSignInTest do
       assert {:error, :forbidden} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_readonly, id, bare.id, email())
       assert {:error, :no_operator} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_admin, nil, bare.id, email())
       assert {:error, :invalid_owner} = Samen.Web.Operator.Accounts.invite_owner_to(mount, :operator_admin, id, bare.id, "not-an-address")
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
+      assert Identity.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
 
       address = email()
       for path <- ["/operator/accounts/#{bare.id}/owner", "/operator-bare/accounts/#{bare.id}/owner"], who <- [build_conn(), signed_in(tenant_owner!())] do
         assert redirected_to(post(who, path, %{"form" => %{"owner_email" => address}})) == "/login"
       end
 
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
+      assert Identity.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.count!(authorize?: false) == 0
       answer = post(conn, "/operator/accounts/#{bare.id}/owner", %{"form" => %{"owner_email" => address}})
       assert redirected_to(answer) == "/operator/accounts/#{bare.id}"
-      assert [%{role: :owner}] = Op.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.read!(authorize?: false)
+      assert [%{role: :owner}] = Identity.Invitation |> Ash.Query.filter(org_id == ^bare.id) |> Ash.read!(authorize?: false)
 
       # an account that has a member refuses, with no row written
       refused = post(conn, "/operator/accounts/#{joined.id}/owner", %{"form" => %{"owner_email" => email()}})
       assert redirected_to(refused) == "/operator/accounts/#{joined.id}"
-      assert Op.Invitation |> Ash.Query.filter(org_id == ^joined.id) |> Ash.count!(authorize?: false) == 0
+      assert Identity.Invitation |> Ash.Query.filter(org_id == ^joined.id) |> Ash.count!(authorize?: false) == 0
     end
 
     test "a deployment that sends no mail shows no owner field, names the server command, and a POSTed owner writes nothing; control: a POST without an owner still creates" do
@@ -1130,7 +1131,7 @@ defmodule Samen.Web.OperatorSignInTest do
       answer = post_account(conn, %{"name" => "Unsent Co", "owner_email" => email()})
       assert redirected_to(answer) == "/operator/accounts"
       assert [%{id: org_id}] = account_named("Unsent Co")
-      invitations = Op.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false)
+      invitations = Identity.Invitation |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false)
       assert Enum.all?(invitations, &(&1.status in ["send_failed", "sending"]))
     end
   end

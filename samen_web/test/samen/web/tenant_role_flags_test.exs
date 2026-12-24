@@ -14,7 +14,7 @@ defmodule Samen.Web.TenantRoleFlagsTest do
   use Samen.WebTest.DataCase, async: false
 
   alias Samen.Web.Flags.SettingsLive
-  alias Samen.WebTest.Primitives.FeatureFlag
+  alias Samen.Scopes.Primitives.FeatureFlag
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 

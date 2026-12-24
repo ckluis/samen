@@ -36,12 +36,12 @@ defmodule Samen.Web.Auth.LogoutCsrfTest do
   alias Samen.Auth.SessionResolve
   alias Samen.AuditEvent
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
 
   defmodule Router do
     @moduledoc false

@@ -41,13 +41,13 @@ defmodule Samen.Web.Auth.LoginFailureDurableTest do
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Mount
   alias Samen.Web.RateLimit
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
-  @resource Samen.WebTest.Operator.LoginFailure
+  @resource Samen.Scopes.Identity.LoginFailure
 
   @secret_key_base String.duplicate("a", 64)
 

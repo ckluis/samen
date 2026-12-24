@@ -43,7 +43,7 @@ defmodule Samen.Web.FilesSurfaceTest do
   alias Samen.Web.Mount
 
   # The test host's materialized File resource (the primitives blueprint, abbrev "wnf").
-  alias Samen.WebTest.Primitives.File, as: FileResource
+  alias Samen.Scopes.Primitives.File, as: FileResource
 
   # ---------------------------------------------------------------------------
   # Test harness helpers
