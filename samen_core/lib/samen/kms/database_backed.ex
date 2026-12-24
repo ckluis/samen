@@ -37,7 +37,8 @@ defmodule Samen.Kms.DatabaseBacked do
   `pseudonym/2` do, and answer `{:error, :unavailable}` without it. A database that cannot answer, a missing table and an aborted
   transaction are `{:error, :unavailable}` everywhere, and `key_material_present?/1` is then `true`.
 
-  A row in state `exported` names a key that was moved to the file store. This store cannot say what became of it, so it
+  The keys of an app that ran on the file store come in with `Samen.Kms.Import` and go back with `Samen.Kms.Export`. A row in state
+  `exported` names a key that went back. This store cannot say what became of it, so it
   answers `:unavailable` for it.
 
   ## Starting an app on it
@@ -74,7 +75,7 @@ defmodule Samen.Kms.DatabaseBacked do
   @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
   def prod_readiness(opts \\ []) do
     with :ok <- Wrapper.configured().readiness(opts) do
-      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: the import of an existing key directory is not built."}
+      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: generated apps, their release and the restore drills do not cover it yet."}
     end
   end
 
@@ -84,7 +85,7 @@ defmodule Samen.Kms.DatabaseBacked do
       noun: "managed key store",
       backed_up: "the database",
       check: "check `config :samen_core, :kms_adapter`",
-      remedy: "configure the key store this database was bound to (`config :samen_core, :kms_adapter`); no command binds a database to another key store",
+      remedy: "configure the key store this database was bound to (`config :samen_core, :kms_adapter`); no command binds a database to another key store, except the import of its keys and the way back",
       no_other_source: "the key store was restored with the database: an erasure made after the backup is not in it and is not found",
       copy_without_key: "it holds no wrapped key of this person",
       shred_rolls_back?: true
@@ -283,6 +284,9 @@ defmodule Samen.Kms.DatabaseBacked do
     e in [Postgrex.Error, DBConnection.ConnectionError, RuntimeError] -> unavailable(e)
   end
 
+  @impl true
+  def copy_outside(%{destroyed_at: destroyed_at}), do: answer(&unavailable/1, &Samen.Kms.Move.copy_outside(&1, destroyed_at))
+
   # ---- the store itself ------------------------------------------------------------------------------------------------------
 
   @impl true
@@ -314,6 +318,7 @@ defmodule Samen.Kms.DatabaseBacked do
     * `:master_key_version_missing`: subjects have keys under a version the wrapper does not hold;
     * `:master_key_mismatch`: a master key is not the one recorded under its name;
     * `:master_key_retired`: a retired master key is still held;
+    * `:keys_exported`: the keys went back to the key directory;
     * `:store_key_unreadable`: the store's own key does not open;
     * `:keys_missing`: the store is empty and the database holds data whose keys are somewhere else;
     * `:database_unreadable`: the database does not answer.

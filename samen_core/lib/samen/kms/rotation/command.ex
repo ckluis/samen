@@ -310,15 +310,7 @@ defmodule Samen.Kms.Rotation.Command do
   defp why(reason, _), do: inspect(reason)
 
   # The exact line to run next, in the caller's form (`Samen.Kms.Reconcile.command_line/5` says which there are).
-  defp line(args, opts) do
-    if Keyword.get(opts, :form, :mix) == :release do
-      app = Keyword.get(opts, :app, "<app>")
-      release = Keyword.get(opts, :release, Macro.camelize(app) <> ".Release")
-      "bin/#{app} eval '#{release}.kms_rotation([#{args |> Enum.map_join(", ", &inspect/1) |> String.replace("'", "'\\''")}])'"
-    else
-      Enum.join(["mix samen.kms.rotation" | Enum.map(args, &Reconcile.shell_word/1)], " ")
-    end
-  end
+  defp line(args, opts), do: Reconcile.framework_line(:rotation, args, opts)
 
   defp day(at), do: at |> DateTime.to_date() |> Date.to_iso8601()
 end

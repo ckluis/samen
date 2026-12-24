@@ -54,6 +54,8 @@ steps, in order:
 - **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
+- **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
+- **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -996,7 +998,7 @@ How it behaves once the migration ran and the app restarted:
 - A database with no vault row is bound by its first key (the first sign-up), to the store that made the key, provided the store holds `sys:bidx` when a blind-index value exists (otherwise the first key is refused and `kms.bind` is the way). The row is written in the transaction of the write that makes the key when there is one (an action's transaction); the key file itself is not transactional, so a first write that rolls back leaves a key in the store and no row, and the next first write binds to the same store.
 - Every key the framework makes for a bound database is made in the store the database is bound to: the vault's subject keys, the blind-index key (`sys:bidx`) and the fleet keys ask the binding first. A mismatch returns `{:error, :key_store_mismatch}` and makes no key (a binding that cannot be read returns `{:error, :unavailable}`, and so does a production build with no `:vault_repo`). A node that has read a mismatch also writes nothing under a key it already holds: vault writes, the audit chain's subject payloads, fleet handles and erasures return `{:error, :key_store_mismatch}`. The node reads the binding at its start and again every 60 seconds while the state can still change, with or without a probe: a binding made after the start is learned within one TTL, and until then these writes consult the earlier state. An adapter that has no identity (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`) has no binding, and a database that holds vault rows and is not bound yet is not compared: for those a key is made as before.
 - Where a mismatch is refused: key creation and the key store commands (`kms.report` says `NOT USABLE` and lists nothing as lost; `kms.accept_lost_keys`, `kms.reshred` and `kms.bind` refuse) refuse in every environment. The production start refusal runs in `Samen.Schema.Status.checked`, the pipe of step C11, which the generated `application.ex` calls after its supervision tree has started; it stops that tree and raises, naming the first 8 hex digits of both identifiers and the remedy. The account commands refuse in production. Outside production a start warns, names the key directory in use and says that the way to start over is to reset the development database (`mix ecto.drop`, then `mix setup`). A database that cannot be read at start stops the start too.
-- The remedy for a mismatch is to point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore that directory from its backup. No command binds a database to another key store, no command changes the row of a bound database (the database role can), and there is no master key rotation. A copy of the bound directory is the same store (same `master.key`, same identity): a stale copy refuses nothing, and the keys made after the copy was taken show in `kms.report` as missing, so compare with the current directory before recording a loss.
+- The remedy for a mismatch is to point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore that directory from its backup. No command binds a database to a key store that does not hold its keys. Moving the keys to the managed key store and back (steps D42 and D43) changes the row of a bound database, after it compared every key; no other command does. The `master.key` of a key directory is not rotated. A copy of the bound directory is the same store (same `master.key`, same identity): a stale copy refuses nothing, and the keys made after the copy was taken show in `kms.report` as missing, so compare with the current directory before recording a loss.
 - A deployment that was running before this step has vaulted data and no row. It starts and serves as it did; `/readyz` (a body line `kms_store: NOT BOUND ...`; the status does not change; a node shows no line until its first read has finished), `mix samen.doctor --db` (the row `kms_store_binding`) and the start-up log say `key store not bound`. Until the migration ran the same places say the migration is not applied (`kms_store: NOT AVAILABLE`), and nothing is bound or compared.
 - While the database is not bound, `kms.accept_lost_keys` and `kms.reshred` work as they did before this step (B21), with one added rule: the key store must show it holds this database's keys. A live subject's key must be present AND decrypt one of that subject's vault values (the vault's own decrypt path; nothing of the value is shown or kept; at most 1,000 live subjects are looked at). `kms.report` prints `keys present for X of N live subjects` before any list. When no live subject's key is present (a fresh directory, or a total loss), the report says `this key store holds no key of this database` and `kms.accept_lost_keys` refuses unless the line carries the extra consent for a total loss: `--count N --set DIGEST --store-holds-no-key`. A present key that does not decrypt is another database's key store: both commands refuse and no consent overrides it. `kms.reshred` has no total-loss form (a store that holds nothing has nothing to destroy) and, with no live subject, says to bind first.
 - The order for a deployment that has lost keys: `kms.report`, then `kms.accept_lost_keys --count N --set DIGEST` (the line the report prints), then `kms.bind`. The bind needs the key of every live subject; subjects recorded lost are not live.
@@ -2274,6 +2276,81 @@ Why: a master key that only the platform holds is lost with the platform, and on
 without step 1 the app does not start (`the tables of the managed key store are not in this database`).
 (CHANGELOG: "Added: the managed key store")
 
+### D42. Move from the key directory to the managed key store
+
+**Operator part.** The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
+
+**When this applies.** Only an app on the key directory (`Samen.Kms.FileBacked`) that wants its keys in the database instead, wrapped
+under a master key outside it. Staying on the key directory is supported and needs nothing. Read ADR-057 section 2 first: a backup of
+the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire. A production build
+of this version still refuses the managed store, so for now this step is for a rehearsal on a copy.
+
+1. Before the day: `mix <app>.kms.report` says that the database is bound and that no key is lost (step B24; record lost keys first),
+   `config :samen_core, :kms_key_backup_retention_days` is set, and the database and the key directory have a fresh backup.
+2. Write the release that uses the managed store. A migration with `Samen.Kms.StoreSchema.up(__MODULE__, version: 2)` and
+   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked`; and on a
+   `--deploy` app, beside `kms_report/1` in `lib/<app>/release.ex`:
+
+       def kms_import(args) when is_list(args), do: kms_command(:import, args)
+       def kms_export(args) when is_list(args), do: kms_command(:export, args)
+       def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
+
+3. Make the master key (`mix samen.kms.generate_master_key`), set `SAMEN_KMS_MASTER_KEYS`, and give a full copy to each of two people
+   who keep it in two places that are not the database provider (`docs/runbooks/secrets-rotation.md` section 5).
+4. **Rehearse on a copy** of the database and of the directory. The command needs both at once, the volume and the database, while
+   the app is stopped. How your platform gives that to a one-off command is not verified here: find out in the rehearsal.
+5. Stop every instance. Run the migration, then, with `SAMEN_KMS_KEY_DIR` still set (or `--from DIR`):
+
+   ```bash
+   MIX_ENV=prod mix samen.kms.import
+   ```
+
+   It changes nothing, opens every key and prints the line with `--count` and `--set` that imports them. Run that line. On a packaged
+   release the calls are `bin/<app> eval '<App>.Release.kms_import([])'` and the line it prints. One damaged file, one person without
+   a key or one running instance refuses the whole import, with nothing changed.
+6. Start the new release and read a protected field. Both keepers confirm their copy (`mix samen.kms.rotation status` prints the
+   lines). The earlier release no longer starts: the database belongs to the managed store.
+7. **The key directory still holds the keys of everybody**, those erased from now on included, so their erasure is not complete. Decide
+   within 7 days. To stay: destroy the directory and its copies, take the volume and `SAMEN_KMS_KEY_DIR` away, and run
+   `mix samen.kms.import close --folder-destroyed`. The backups of the directory count from then on. To go back: step D43.
+
+**Check.** `mix samen.doctor --db` prints `kms` as ready and a row `kms_import` until the import is closed.
+
+Why: an app on the managed store needs no volume, and its backup is the database and one master key. If skipped: nothing changes.
+(CHANGELOG: "Added: the managed key store")
+
+### D43. The way back to the key directory, and closing the import
+
+**Operator part.** The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
+
+**When this applies.** An app that imported its keys (step D42) and has not closed the import. After `close` there is no way back.
+
+1. Stop every instance. With the managed store still configured, `SAMEN_KMS_MASTER_KEYS` set and the key directory mounted
+   writable (`--to DIR` when its path changed):
+
+   ```bash
+   MIX_ENV=prod mix samen.kms.export
+   ```
+
+   It changes nothing and prints the line to run. That line writes the keys made since the import into the directory, erases in it
+   everybody erased since, reads all of it again, and only then binds the database to it. A directory that is another one, that was
+   used since the import, or whose `master.key` does not open its keys is refused. A run that stops can be run again.
+2. Configure `Samen.Kms.FileBacked` and `SAMEN_KMS_KEY_DIR`, deploy, start, and read a protected field.
+3. **Older database backups still hold the wrapped keys.** Every backup made between the import and the way back contains the key of
+   everybody who had one then, those erased later included, encrypted under the master key. The way back cannot reach them. Until
+   the last of them has expired:
+   - an erasure is not complete with respect to them, whatever the key directory says;
+   - the check of a restored copy does not find it: the file store keeps no key in a database, so it does not ask the copy for one;
+   - keep `SAMEN_KMS_MASTER_KEYS` with both keepers and out of the app, because such a backup is readable only with it. When none of
+     these backups is needed any more, destroy every copy of the master key: that ends what they hold.
+   Write the date on which the last one expires beside the names of the keepers.
+
+**Check.** `mix <app>.kms.report` says that the database is bound to its key directory and lists no subject as lost.
+
+Why: the window in which both stores hold keys is meant to be short, and it ends with a decision. If skipped: the import stays
+open, `mix samen.doctor --db` says so, and the erasure of everybody erased since the import is reported as not complete.
+(CHANGELOG: "Added: the managed key store")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2661,6 +2738,8 @@ D28 (the checks of eight more wrong moves) comes from the build, not from the up
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
 D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
+
+D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again. No app was moved, no production build ran the store, and no platform's one-off command was tried with a volume and the database at once.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
