@@ -69,6 +69,10 @@ defmodule Samen.Kms.Crypto do
 
   def unwrap_bound(_master_key, _blob, _subject_id, _version), do: {:error, :decrypt_failed}
 
+  @doc "Whether `blob` has the form of wrap format 2: the format byte, iv, tag and a wrapped DEK. It says nothing about which key made it."
+  @spec bound?(binary()) :: boolean()
+  def bound?(blob), do: match?(<<@bound_format, _iv::binary-12, _tag::binary-16, _dek::binary-size(@dek_bytes)>>, blob)
+
   # The length of the version comes first, so no two pairs of names give the same bytes.
   defp bound_aad(subject_id, version), do: <<"samen/wrap/v2", byte_size(version)::32, version::binary, subject_id::binary>>
 

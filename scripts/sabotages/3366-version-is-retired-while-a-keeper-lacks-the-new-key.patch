@@ -5,14 +5,14 @@
 # TEST_FILES: test/kms_rotation_test.exs
 # MUST_FAIL: is retired after both have shown the new one, the backups have expired, it is out of the app and both have destroyed it
 diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
-index c7a2ccbd..9a745856 100644
+index 1bb6d151..af02ba14 100644
 --- a/samen_core/lib/samen/kms/rotation.ex
 +++ b/samen_core/lib/samen/kms/rotation.ex
-@@ -292,7 +292,6 @@ defmodule Samen.Kms.Rotation do
+@@ -302,7 +302,6 @@ defmodule Samen.Kms.Rotation do
        List.flatten([
          if(found.people + found.own > 0, do: {:keys_left, found.people, found.own}, else: if(found.superseded_at, do: [], else: :not_rotated)),
          for(v <- older, do: {:older_version, v.version}),
--        if(Wrapper.copies_kept?(), do: not_shown(versions, hd(held), found.version), else: []),
+-        not_shown(versions, hd(held), found.version),
          backups(found, opts),
          if(found.version in held, do: :still_held, else: []),
-         if(Wrapper.copies_kept?(), do: not_destroyed(found), else: [])
+         if(found.kept_by == :people, do: not_destroyed(found), else: [])

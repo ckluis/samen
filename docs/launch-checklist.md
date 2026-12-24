@@ -6,9 +6,8 @@ logs in tomorrow" is a short, bounded list of **operator** tasks — the things 
 labeled as YOUR job because a framework cannot safely own your identity provider, your payment
 keys, your email reputation, or your KMS. This is that list. Walk it top-to-bottom to take a
 vertical live. Each item is a config/secret/provider you bring, wired into a seam that already
-exists, with one exception stated as scope: production key management is bring-your-own
-(section 4). `Samen.Kms.AwsKmsDynamo` is a skeleton, so a production deployment needs a KMS
-adapter you implement or supply until that adapter ships.
+exists. The app's keys are yours to keep (section 4): in a protected folder, or in the database under
+a master key that two people keep or that Amazon's key service holds.
 
 Legend: **[BLOCKER]** = a real tenant cannot safely use the product until this is done ·
 **[HONESTY]** = the boundary is fail-honest today (it refuses rather than lies), so shipping
@@ -93,12 +92,12 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
       `mix samen.doctor` checks that the configured directory has `master.key` and `subjects/`. An existing deployment moves its directory as described in
       [docs/upgrade/from-v0.1.0.md](upgrade/from-v0.1.0.md), step A9. The file store on a durable volume is
       a supported single-instance store, and the one a deployment generated with `--deploy` selects.
-      **Scope: `Samen.Kms.AwsKmsDynamo` is a skeleton.** It declares itself one (`__kms_skeleton__?/0`), and its
-      real AWS KMS and DynamoDB calls are not wired. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
-      host's `Application.start/2`, refuses to boot a production host whose `config :samen_core, :kms_adapter`
-      is a skeleton, with an error naming the adapter. Supply a `Samen.Kms` behaviour implementation that meets
-      the ADR-001 §8.2 obligations (listed in the `AwsKmsDynamo` moduledoc) and select it with
-      `config :samen_core, :kms_adapter, YourAdapter`.
+      **Without a volume:** the managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) keeps the keys in the database, wrapped
+      under a master key two people keep (`mix samen.gen.app --key-store database`). With an AWS account, AWS KMS can hold
+      that master key ([samen_kms_aws](../samen_kms_aws/README.md)). That package was **not yet run against AWS**: run
+      `SAMEN_KMS_AWS_LIVE=1 mix samen.smoke.kms_aws` with your account first. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
+      host's `Application.start/2`, refuses to boot a production host whose adapter says it is a skeleton
+      (`__kms_skeleton__?/0`) or is not ready, with an error naming what is missing.
 - [ ] **`SECRET_KEY_BASE` / `DATABASE_URL` / `PHX_HOST`.** Injected from the environment by the
       deploy runtime (it raises naming any missing secret). Never commit them.
 - [ ] Confirm `/readyz` returns 200 only when Postgres + the KMS wrapped-DEK store + Oban all

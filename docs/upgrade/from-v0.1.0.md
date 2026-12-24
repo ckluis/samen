@@ -57,6 +57,7 @@ steps, in order:
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
+- **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2446,6 +2447,29 @@ Why: the window in which both stores hold keys is meant to be short, and it ends
 open, `mix samen.doctor --db` says so, and the erasure of everybody erased since the import is reported as not complete.
 (CHANGELOG: "Added: the managed key store")
 
+### D44. Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo`
+
+**Operator part.** The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
+
+**When this applies.** `rg -n 'AwsKmsDynamo|aws_kms_dynamo_enabled|copies_kept' config lib test` finds something, or you want AWS KMS to hold the master
+key of the managed key store. Every other app changes nothing: two people who keep the master key stay the normal path.
+
+1. `Samen.Kms.AwsKmsDynamo` is removed. It was never written, and a production build refused to start on it, so no deployment has keys
+   in it. Name the store the app uses: `Samen.Kms.FileBacked` or `Samen.Kms.DatabaseBacked`. Delete `aws_kms_dynamo_enabled` and any
+   `config :samen_core, Samen.Kms.AwsKmsDynamo` block. For `config/runtime.exs` of a `--deploy` app this is item 1 of step B23. A
+   development database written while the adapter was selected has no keys: create it again.
+2. A call of `Samen.Kms.Wrapper.copies_kept?/0` becomes `Samen.Kms.Wrapper.kept_by(version)`, which answers `:people` or `:service`.
+3. To use Amazon, the app is on the managed key store first (step D42). Add `{:samen_kms_aws, path: "<samen>/samen_kms_aws"}` beside
+   `samen_core`, and follow `samen_kms_aws/README.md` and, for the move and the way back, `docs/runbooks/secrets-rotation.md` section 5.
+   **The package was not yet run against AWS.** The person runs `SAMEN_KMS_AWS_LIVE=1 mix samen.smoke.kms_aws` with the
+   account's credentials before the first deploy.
+
+**Check.** The app compiles and its tests pass. With Amazon in use, `mix samen.kms.rotation status` prints `current master key: aws1`.
+
+Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
+an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
+(CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2941,6 +2965,8 @@ D40 (the erasures after a restore) comes from the build, not from the upgrade te
 D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. The drill of a generated app's packaged release (`docs/ci.md` §5e) runs `rotate`, `verify` and `confirm` beside the serving app; retiring a key was run in the tests only, because it waits for the backup retention. No app was on this store before.
 
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
+
+D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 

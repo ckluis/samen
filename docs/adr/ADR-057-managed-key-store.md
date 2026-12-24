@@ -3,11 +3,12 @@
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
   (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5),
   restore detection (section 6), rotation (section 7), import and the way back (section 8), generated apps, their release and its drill
-  (section 9). A production build starts on the store. Not built: a wrapper for a cloud key service.
+  (section 9), and Amazon's key service as a wrapper (section 3), which was not yet run against AWS. A production build starts on
+  the store.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
-- **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
+- **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.Wrapper.Together`, the package `samen_kms_aws`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
   `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
   `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`,
@@ -25,7 +26,7 @@ Samen has two key stores for production, one contract (`Samen.Kms`):
 |---|---|---|
 | A person's key | random, one per person | the same |
 | Where it is, wrapped | a protected folder outside the database | a table of the app's database |
-| Master key | `master.key` in that folder | the app's environment, later a cloud key service |
+| Master key | `master.key` in that folder | the app's environment, or Amazon's key service |
 | What must be backed up | the database and the folder | the database, and once the master key |
 | Database backup taken before an erasure | does not contain the person's key | contains it, wrapped |
 
@@ -61,7 +62,7 @@ replaced it; "retired" is the operator's statement that every copy of that maste
 
 **A wrapper holds the master keys** (`Samen.Kms.Wrapper`: `wrap/2`, `unwrap/3`, `versions/0`, `readiness/1`). The store never sees
 one. `Samen.Kms.Wrapper.Local` takes them from the environment; a cloud key service is another wrapper, named by
-`config :samen_core, :kms_wrapper`. `Samen.Kms.WrapperCase` is the contract as tests, for the wrappers in this repository and for a
+`config :samen_core, :kms_wrapper`. Two people who keep the master key are the normal path, and a key service is an option. `Samen.Kms.WrapperCase` is the contract as tests, for the wrappers in this repository and for a
 package of its own.
 
 **Wrap format 2.** `Samen.Kms.Crypto.wrap_bound/4` is AES-256-GCM as before, with a leading format byte, and it authenticates the
@@ -79,6 +80,16 @@ still show a key. An operator who cannot accept that uses a cloud wrapper.
 
 `mix samen.kms.generate_master_key` prints a new entry once. A lost master key is the loss of every protected field. The normal way
 to keep it is two people who each keep a full copy, in two places that are not the database provider.
+
+**Amazon's key service** is the package `samen_kms_aws`. It asks AWS KMS to `Encrypt` and `Decrypt` each subject's key under a KMS key
+named by its ARN; an alias is refused, because it can be pointed at another key. Not `GenerateDataKey`: a rotation wraps a key that
+exists. The encryption context binds the wrapped key to the version and to a hash of the subject's id. The id itself is not sent,
+because Amazon's log keeps the context longer than an erasure lasts. Nothing is cached, so every read of a protected value is a
+request, and an outage of Amazon makes protected values unreadable. Tested against a stand-in; **not yet run against AWS**.
+
+**Several wrappers at once** (`Samen.Kms.Wrapper.Together`): `:kms_wrapper` takes a list, and its first member wraps new keys. The names of
+the versions say whose they are (`k1`, `aws1`); a name held twice is refused. Moving from the keepers to Amazon is therefore the
+rotation of section 7, with the same two deploys, and so is the way back.
 
 ## 4. The tables, the store and its verifier
 
@@ -180,8 +191,10 @@ the version cannot open what another instance wrapped under it.
 
 **The two keepers.** After a rotation both keepers get the new master key, and each shows that they stored it: the command reads their
 copy and opens the version's recorded check value with it, so a mistyped copy is found while the right one still exists. The copy is
-stored nowhere. `kms_key_copy` holds the number of the keeper, 1 or 2, and two dates; who they are is not in the database. A wrapper
-whose master keys nobody keeps a copy of, a key service, has no such step (`c:Samen.Kms.Wrapper.unwrap_with_copy/4` is optional).
+stored nowhere. `kms_key_copy` holds the number of the keeper, 1 or 2, and two dates; who they are is not in the database. A version
+that a key service holds has no such step. Who keeps a version is asked of the wrapper that holds it; for one the app no longer
+holds, the recorded check value shows it, because only a master key of the environment makes wrap format 2. So an app that moved
+to Amazon still asks both keepers to destroy the last copy of the key it left.
 
 **Retiring a version** is refused, with every cause named, until all of this holds:
 
@@ -192,7 +205,7 @@ whose master keys nobody keeps a copy of, a key service, has no such step (`c:Sa
 | both keepers have shown their copy of every version in use | the old copies are the last that open the backups |
 | the declared backup retention has passed since the last key left it | every backup that needs it would be unreadable, for everybody |
 | the app no longer has it | it would not start with a retired one |
-| both keepers have destroyed their copy | that is what retired means |
+| both keepers have destroyed their copy; for a key service, a person says that it has deleted the key | that is what retired means |
 
 A keeper's copy is confirmed destroyed only when the other conditions hold. For a master key that leaked, a flag with a reason waives
 the wait for the backups and nothing else; the reason is in the audit log.

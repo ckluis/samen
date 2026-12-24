@@ -21,7 +21,7 @@ defmodule Samen.TestObanNotifierGuardTest do
   use ExUnit.Case, async: true
 
   @root Path.expand("../../..", __DIR__)
-  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic)
+  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic samen_kms_aws)
 
   # the module named anywhere in code (a bare module, a `{mod, opts}` tuple, an alias): not in a comment line.
   @pg ~r/\bNotifiers\.PG\b/

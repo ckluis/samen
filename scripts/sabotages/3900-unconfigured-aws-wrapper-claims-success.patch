@@ -1,0 +1,20 @@
+# SABOTAGE: The wrapper for AWS KMS answers ok with an unwrapped key when it is not configured
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/wrapper_test.exs
+# MUST_FAIL: every call says so, and nothing is sent
+diff --git a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+index 8e3c3875..8bf94d04 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+@@ -38,7 +38,8 @@ defmodule SamenKmsAws.Wrapper do
+   def wrap(subject_id, dek) do
+     with {:ok, [key | _]} <- Keys.load(),
+          {:ok, wrapped} <- wrap_under(key, subject_id, dek),
+-         do: {:ok, key.version, wrapped}
++         do: {:ok, key.version, wrapped},
++         else: ({:error, :not_configured} -> {:ok, "aws1", dek}; error -> error)
+   end
+ 
+   @doc "Wrap `dek` under `key`, which need not be the current one. The store calls `wrap/2`; this is for `mix samen.smoke.kms_aws`."

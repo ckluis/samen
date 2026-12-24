@@ -1,0 +1,19 @@
+# SABOTAGE: Two wrappers in use at once may hold a master key of the same name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_wrapper_test.exs
+# MUST_FAIL: a name that both hold, a wrapper that cannot say what it holds, and an empty list are refused
+diff --git a/samen_core/lib/samen/kms/wrapper/together.ex b/samen_core/lib/samen/kms/wrapper/together.ex
+index 87549478..400318fa 100644
+--- a/samen_core/lib/samen/kms/wrapper/together.ex
++++ b/samen_core/lib/samen/kms/wrapper/together.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Kms.Wrapper.Together do
+     end)
+     |> case do
+       {:ok, []} -> {:error, :not_configured}
+-      {:ok, held} -> if Enum.uniq_by(held, &elem(&1, 0)) == held, do: {:ok, held}, else: {:error, :master_key_duplicate}
++      {:ok, held} -> if Enum.uniq_by(held, &elem(&1, 0)) == held, do: {:ok, held}, else: {:ok, held}
+       error -> error
+     end
+   end
