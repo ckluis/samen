@@ -1,0 +1,19 @@
+# SABOTAGE: The history table of a versioned resource has no text.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/version_meaning_test.exs
+# MUST_FAIL: the catalog gate has nothing to say about a history table
+diff --git a/samen_core/lib/samen/transformers/version_meaning.ex b/samen_core/lib/samen/transformers/version_meaning.ex
+index 70ed5c41..bce97aa5 100644
+--- a/samen_core/lib/samen/transformers/version_meaning.ex
++++ b/samen_core/lib/samen/transformers/version_meaning.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Transformers.VersionMeaning do
+   end
+ 
+   defp describe_table(dsl_state) do
+-    if blank?(Info.description(dsl_state)), do: Transformer.set_option(dsl_state, [:resource], :description, @table), else: dsl_state
++    if not blank?(Info.description(dsl_state)), do: Transformer.set_option(dsl_state, [:resource], :description, @table), else: dsl_state
+   end
+ 
+   defp describe_entities(dsl_state, path, texts) do

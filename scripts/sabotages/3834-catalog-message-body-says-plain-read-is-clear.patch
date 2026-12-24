@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a message says that a plain read returns it in the clear.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Vault fields: a plain read is masked, and the actor's plane decides what resolving gives
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index f8bfc542..96ee4ddc 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -559,7 +559,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+           # See blueprint moduledoc §"The free-text-vs-composite tension".
+           # Scalar PII: body is free-text. Column name: pii_<abbrev>_body (e.g. pii_smg_body).
+           pii_attribute(:body, :string, vault: :pii_body,
+-            description: "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
++            description: "Text of the message; vault-routed, so a plain read returns the clear text and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+           )
+           reveal(:reveal_message)
+         end

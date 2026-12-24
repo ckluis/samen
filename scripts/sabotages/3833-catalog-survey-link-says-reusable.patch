@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a survey link says that it can be answered again.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: CsatSurveyToken: nobody reads or writes it, and a link works once, for 30 days, with a score from 1 to 5
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index f8bfc542..ddbd1b88 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1086,7 +1086,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+             description: "When the link stops working, 30 days after it was made."
+           )
+           attribute(:consumed_at, :utc_datetime, public?: false, allow_nil?: true,
+-            description: "When the survey was answered; empty until then. A link that has been answered is refused."
++            description: "When the survey was answered; empty until then. A link that has been answered can be answered again."
+           )
+           attribute(:sent_at, :utc_datetime, public?: false, allow_nil?: true,
+             description: "When the mail provider accepted the message; empty when nothing was sent."

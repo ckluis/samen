@@ -110,6 +110,9 @@ defmodule Samen.VersionMeaningTest do
     assert {:ok, filled} = VersionMeaning.transform(empty)
     assert entity_text(filled, :changes) == text(Contact.Version, :changes)
 
+    # a record's own table gets no text from here, at compile time either
+    assert Info.description(Contact) == nil
+    assert Info.attribute(Contact, :id).description != text(Contact.Version, :id)
     plain = Contact.spark_dsl_config()
     assert VersionMeaning.transform(plain) == {:ok, plain}
   end
