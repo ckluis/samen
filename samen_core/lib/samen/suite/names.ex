@@ -158,15 +158,16 @@ defmodule Samen.Suite.Names do
     Enum.find_value(renames(), name, fn {former, current} -> if former == name, do: current end)
   end
 
-  @doc "The module that `module` is now. A module of no adopted suite is itself."
+  @doc "The module that `module`, a resource or a domain, is now. A module of no adopted suite is itself."
   @spec current(module()) :: module()
   def current(module) when is_atom(module) do
-    name = inspect(module)
-
-    case current_name(name) do
-      ^name -> module
-      current -> Module.concat([current])
-    end
+    Enum.find_value(suites(), module, fn suite ->
+      case suite.__samen_suite__() do
+        %{adopted_from: nil} -> nil
+        %{adopted_from: ^module} -> suite
+        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
+      end
+    end)
   end
 
   @doc "Every name rows of this resource may carry: the current one first, then the former one."
