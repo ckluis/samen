@@ -28,6 +28,20 @@ All notable changes to Samen are recorded here. The format follows
 - `SamenCore.Support.AutomationCorpus` records what the engine does for 36 workflows, as a test an engine is judged by.
 - An app that mounts Automation reserves an abbrev, names `transition_module` and adds one migration (`Samen.Automation.Migration.add_run_states/3`): step D53 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: state the fields of a resource on the command line, and add one later
+
+- `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client contact_email:email:vault …` writes a
+  resource with exactly these fields: module, migration, catalog, tests and, with `--live`, list, page and form. There are seventeen
+  types. Without fields the command writes what it wrote before.
+- `mix samen.gen.field Invoice paid_on:date` adds a field to a generated resource and its screens, with a migration that only adds and a
+  test. It changes nothing when a file no longer has the generated shape, and names the line it looked for.
+- Personal data is stated, not guessed: an e-mail address, a telephone number, or a field whose name `mix samen.verify.pii_classify`
+  knows is refused until it says `:vault`.
+- New in the libraries: `Samen.UI.Value` (how a value reads on a screen), `Samen.Web.References` (choices and titles of a reference),
+  `Samen.Factory.attrs/3` (attrs of a valid record), `Samen.RedPath.field_round_trip/1` and `Samen.Web.GeneratedScreens` (the proofs in
+  the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
+- An existing app has nothing to do.
+
 ### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
 
 - The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
@@ -54,7 +68,11 @@ All notable changes to Samen are recorded here. The format follows
 
 - `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
 - Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
-- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- The primary create and update accept the fields. A resource that holds sign-in data takes none.
+- A field says who writes it. Without `written_by:` it is the operator: the app's own code, or a console that passes `context: %{samen_operator_write: true}`. `written_by: :tenant` opens it to the people the resource's policies let write the record. A write by anybody else that sets an operator's field is refused, on the organisation itself too, whatever the role or the key.
+- The record screen, the operator's record page, the CSV export and the company page of the CRM show the fields, with an input for each one people write; a CSV import takes those, and refuses a file with a value in an operator's field. A vaulted field is masked per plane on each of them. A clear text field can be registered for search; a vaulted one cannot. Other pages of the framework do not show the fields yet; `Samen.Web.OperatorFields` has the section and the inputs for a page of your own.
+- `api: true` puts a field in the JSON:API, and with it in the API's help, the contract, MCP and webhooks. Without it a field is in none of them.
+- `required: true`, on a field people write, makes the forms, the CSV import and API writes ask for it. The framework's own writes do not need it, and the column stays nullable.
 - `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
 
 Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.

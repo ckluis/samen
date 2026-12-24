@@ -11,6 +11,7 @@ defmodule Samen.MaterializePiiShapeTest do
 
   alias SamenCore.Support.Clinical.Patient
   alias Samen.Transformers.MaterializePii
+  alias Spark.Dsl.Transformer
 
   @subject SamenCore.Support.VaultDerivedFixture.Subject
 
@@ -70,6 +71,28 @@ defmodule Samen.MaterializePiiShapeTest do
         assert attribute.filterable? == false
         assert attribute.constraints == []
       end
+    end
+
+    test "a vaulted field of the operator's own is public when that field is declared `api: true`, whatever its neighbour says" do
+      declared = Application.fetch_env!(:samen_core, :operator_fields)
+      on_exit(fn -> Application.put_env(:samen_core, :operator_fields, declared) end)
+      declare = &Application.put_env(:samen_core, :operator_fields, %{inspect(@subject) => &1})
+
+      declare.(tax: [type: :text, vault: :pii_tax, written_by: :tenant], note: [type: :text, vault: :pii_note, written_by: :tenant])
+      [tax, note] = with_subject("", &Samen.Info.operator_fields/1)
+      declare.([])
+
+      # this project has no JSON:API library, so the transformers are given the state a resource with it has
+      state =
+        ""
+        |> with_subject(& &1.spark_dsl_config())
+        |> Transformer.persist(:spark_extensions, [AshJsonApi.Resource])
+        |> Transformer.set_option([:samen], :operator_fields, [%{tax | api: true}, note])
+
+      assert {:ok, state} = Samen.Transformers.OperatorFields.transform(state)
+      assert {:ok, state} = MaterializePii.transform(state)
+      public = for %{type: Samen.Type.VaultField} = a <- Transformer.get_entities(state, [:attributes]), into: %{}, do: {a.name, a.public?}
+      assert public == %{x_tax: true, x_note: false}
     end
 
     test "a scalar type takes the pii_<abbrev>_ prefix and a composite type is prefixed by its vault name" do

@@ -2177,13 +2177,24 @@ changes until a scope moves.
        config :samen_core, :operator_fields, %{
          "MyApp.Operator.Org" => [
            credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id]
+           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant]
          ]
        }
 
    Each field says `vault:` or `not_personal:` with the reason. Your code reads and writes it as `x_credit_limit`; the primary
-   create and update accept it. No page, API, help or MCP tool of the framework shows it. A resource that holds sign-in data
-   (credential, session, auth token, API key, invitation, login failure) takes none.
+   create and update accept it. A resource that holds sign-in data (credential, session, auth token, API key, invitation, login
+   failure) takes none. Three more options, each with a safe default:
+
+   - `written_by: :tenant` lets the organisation's own people write it, as far as the resource's policies go. Without it only the
+     operator does: code of yours that writes with `authorize?: false`, or with a scope and
+     `context: %{samen_operator_write: true}` after it checked the operator's own role. Any other write that sets it is refused.
+   - `required: true` (only with `written_by: :tenant`) makes forms, the CSV import and API writes ask for it. A form of your own asks
+     as well when it passes `context: Samen.OperatorFields.person_context()`.
+   - `api: true` puts it in the JSON:API, its help, MCP and webhooks. Commit the changed API contract
+     (`mix samen.verify.api_contract --version v1 --update`) with it.
+
+   The record screen, the CSV export and the CRM's company page show every field, the vaulted ones masked per plane. On a page of
+   your own, `Samen.Web.OperatorFields.more_fields/1` shows them and `inputs/1` has the inputs.
 4. `mix samen.gen.operator_fields`, then `mix ecto.migrate` and `mix samen.catalog.dump`. Register the clearances it prints, signed
    by two people, where your app registers its others.
 5. On the deployment, migrate first and then deploy. The running release ignores the new column; the new release does not start
@@ -2694,7 +2705,7 @@ D30 (one repo key) comes from the build, not from the upgrade test: the `samen_c
 
 D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. No scope of an app was moved, and the `Find it:` command was not run against an upgraded app.
 
-D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, and start an app without one of the columns. The step was not run against an upgraded app.
+D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, start an app without one of the columns, and write each field as the operator, as the tenant and with an API key; the `operator_fields_*` tests of `samen_web` for the pages, CSV and search; and the demo's test of the API, its help, MCP and a webhook. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

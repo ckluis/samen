@@ -1,0 +1,19 @@
+# SABOTAGE: A resource without policies takes a field that only the operator writes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a field that only the operator writes needs a resource with policies
+diff --git a/samen_core/lib/samen/transformers/operator_fields_rules.ex b/samen_core/lib/samen/transformers/operator_fields_rules.ex
+index b8df361c..eafad13b 100644
+--- a/samen_core/lib/samen/transformers/operator_fields_rules.ex
++++ b/samen_core/lib/samen/transformers/operator_fields_rules.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Transformers.OperatorFieldsRules do
+   defp writer(dsl_state, []), do: {:ok, dsl_state}
+ 
+   defp writer(dsl_state, [name | _]) do
+-    if Ash.Policy.Authorizer in Transformer.get_persisted(dsl_state, :spark_extensions, []) do
++    if is_list(Transformer.get_persisted(dsl_state, :spark_extensions, [])) do
+       {:ok, forbid} = Transformer.build_entity(Ash.Policy.Authorizer, [:policies, :policy], :forbid_if, check: Ash.Policy.Check.Builtins.always())
+ 
+       {:ok, policy} =

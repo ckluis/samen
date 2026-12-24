@@ -29,6 +29,7 @@ defmodule Samen.Web.CRM.Reads do
 
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
@@ -263,7 +264,10 @@ defmodule Samen.Web.CRM.Reads do
     end)
   end
 
-  @doc "Read a single CRM company by id for `scope`. Non-PII. `{:ok, company}` or `:error`."
+  @doc """
+  Read a single CRM company by id for `scope`. `{:ok, company}` or `:error`. Its only PII is a vaulted field of the operator's
+  own (`Samen.OperatorFields`), resolved on the acting plane.
+  """
   def get_company(mount, scope, id) do
     case get_company_result(mount, scope, id) do
       {:ok, company} -> {:ok, company}
@@ -274,11 +278,14 @@ defmodule Samen.Web.CRM.Reads do
   @doc "Tagged sibling of `get_company/3` (WP6); same contract as `get_contact_result/3`."
   def get_company_result(mount, scope, id) do
     single_result(:crm_get_company, scope, id, fn uuid ->
-      Mount.resource(mount, Company)
-      |> Ash.Query.ensure_selected([:name, :domain, :industry, :size, :website, :notes, :custom])
+      resource = Mount.resource(mount, Company)
+
+      resource
+      |> Ash.Query.ensure_selected([:name, :domain, :industry, :size, :website, :notes, :custom] ++ Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
+      |> resolve_pii(mount, Company, scope)
     end)
   end
 

@@ -1,19 +1,19 @@
-# SABOTAGE: The generic record page shows a vaulted operator field
+# SABOTAGE: The generic record page takes a vaulted operator field for a clear one
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/records_surface_test.exs
-# MUST_FAIL: is no column and no form field of the generic page
+# MUST_FAIL: every operator's field is a column under its declared label
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index bb627ddb..bc1fa66c 100644
+index 358ede52..d8cb23e1 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -92,7 +92,7 @@ defmodule Samen.Web.Records do
+@@ -104,7 +104,7 @@ defmodule Samen.Web.Records do
+       |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
+       |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii, operator: nil})
  
-     resource
-     |> Ash.Resource.Info.attributes()
--    |> Enum.filter(& &1.public?)
-+    |> Enum.filter(&(&1.public? or &1.name in pii))
-     |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
-     |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii})
+-    own ++ Enum.map(fields, &%{name: &1.name, label: &1.label, pii?: &1.vault != nil, operator: &1})
++    own ++ Enum.map(fields, &%{name: &1.name, label: &1.label, pii?: false, operator: &1})
    end
+ 
+   @doc """
