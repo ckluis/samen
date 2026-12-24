@@ -146,6 +146,11 @@ defmodule Samen.AI.SupportReplyDraft do
       authorize_if(Samen.Policy.OrgScope)
     end
 
+    # The reply handler marks a draft sent, after the approval it went through (authorize?: false).
+    policy action(:mark_sent) do
+      forbid_if(always())
+    end
+
     policy action_type([:create, :update]) do
       forbid_unless(Samen.Policy.OrgScope)
       forbid_unless({Samen.Policy.RoleAtLeast, role: :member})

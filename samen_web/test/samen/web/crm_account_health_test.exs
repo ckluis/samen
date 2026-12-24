@@ -126,17 +126,21 @@ defmodule Samen.Web.CRMAccountHealthTest do
     |> Ash.create!()
   end
 
+  # `breached` belongs to the deadline worker, so no action takes it: the seed forces it.
   defp seed_ticket(org_id, opts) do
+    {state, attrs} = opts |> Map.new() |> Map.split([:breached])
+
     Samen.WebTest.Support.Ticket
     |> Ash.Changeset.for_create(
       :create,
       Map.merge(
         %{org_id: org_id, subject: "issue-#{System.unique_integer([:positive])}", status: :open, priority: :normal},
-        Map.new(opts)
+        attrs
       ),
       actor: %{org_id: org_id, role: :member},
       authorize?: false
     )
+    |> Ash.Changeset.force_change_attributes(state)
     |> Ash.create!()
   end
 

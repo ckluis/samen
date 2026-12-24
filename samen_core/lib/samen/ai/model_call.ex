@@ -165,11 +165,10 @@ defmodule Samen.AI.ModelCall do
       authorize_if(Samen.Policy.OrgScope)
     end
 
-    # Kernel-only writes: the trace records and the sweep destroys, both with no actor. An actor of any
-    # plane or role is refused, so the table is kernel-only by policy, not merely by having no route.
+    # Kernel-only writes: the trace records and the sweep destroys, both with `authorize?: false`. An
+    # actor of any plane or role is refused, so the table is kernel-only by policy, not merely by having no route.
     policy action_type([:create, :destroy]) do
-      forbid_if(actor_present())
-      authorize_if(always())
+      forbid_if(always())
     end
   end
 end

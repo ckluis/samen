@@ -500,6 +500,39 @@ defmodule Samen.SalesOpsScopeTest do
       assert opp_count_after_second == opp_count_after_first
     end
 
+    test "RED: nothing but convert makes a lead converted or ends that; CONTROL: the other statuses are free", %{org: org, scope: scope} do
+      for attrs <- [%{status: :converted}, %{converted_at: DateTime.utc_now()}, %{converted_person_id: Ash.UUID.generate()}] do
+        assert {:error, _} = Lead |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), scope: scope) |> Ash.create()
+      end
+
+      lead = new_lead(scope, org, %{full_name: @full_name})
+      update = fn lead, status -> lead |> Ash.Changeset.for_update(:update, %{status: status}, scope: scope) |> Ash.update() end
+      assert {:error, _} = update.(lead, :converted)
+      assert {:ok, %{status: :qualified}} = update.(lead, :qualified)
+
+      converted = convert!(lead, scope)
+      assert {:error, _} = update.(converted, :new)
+      # the row decides, not the copy a caller loaded before the conversion
+      assert {:error, _} = update.(lead, :contacted)
+      assert Ash.get!(Lead, lead.id, scope: scope).status == :converted
+    end
+
+    test "RED: a record loaded before the conversion converts no second time; CONTROL: the first did", %{org: org, scope: scope} do
+      lead = new_lead(scope, org, %{full_name: @full_name})
+      assert convert!(lead, scope).status == :converted
+      people = CrmScopeFixture.Person |> Ash.count!(authorize?: false)
+      assert {:error, _} = lead |> Ash.Changeset.for_update(:convert, %{}, scope: scope) |> Ash.update()
+      assert CrmScopeFixture.Person |> Ash.count!(authorize?: false) == people
+    end
+
+    test "the contact's label says where it came from; the name is in the vault only", %{org: org, scope: scope} do
+      for {attrs, label} <- [{%{company_name: "Hopper Compilers"}, "Contact at Hopper Compilers"}, {%{}, "Converted lead"}] do
+        converted = scope |> new_lead(org, Map.put(attrs, :full_name, @full_name)) |> convert!(scope)
+        assert Ash.get!(CrmScopeFixture.Person, converted.converted_person_id, scope: scope).display_name == label
+        Samen.RedPath.assert_vault_routed!(@repo, CrmScopeFixture.Person, converted.converted_person_id, [:full_name], ["Grace"])
+      end
+    end
+
     test "a mid-conversion failure rolls back the WHOLE transaction — Lead stays unconverted, " <>
            "no orphan Person/Opportunity",
          %{org: org, scope: scope} do

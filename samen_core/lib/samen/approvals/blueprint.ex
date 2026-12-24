@@ -187,9 +187,9 @@ defmodule Samen.Approvals.Blueprint do
             authorize_if(always())
           end
 
-          policy action_type([:create, :update, :destroy]) do
-            description("open: the approvals engine writes these rows itself; approve and reject need an admin of the org")
-            authorize_if(always())
+          policy action([:open, :cancel]) do
+            description("no actor opens or cancels a request: the approvals engine writes these rows itself (authorize?: false)")
+            forbid_if(always())
           end
         end
       end

@@ -141,11 +141,10 @@ defmodule Demo.SupportScopeRbacRedPathTest do
   # Agent — admin-only writes
   # =========================================================================
 
-  test "member CANNOT create an Agent (admin-gate red path)" do
+  test "viewer CANNOT create an Agent (member+ required); a member can" do
     org = mk_org("rbac-agent-member")
-    member = mk_actor(org.id, :member)
 
-    result =
+    create = fn role ->
       Agent
       |> Ash.Changeset.for_create(:create, %{
         handle: "new-agent",
@@ -153,14 +152,12 @@ defmodule Demo.SupportScopeRbacRedPathTest do
         email: "new@example.com",
         org_id: org.id
       })
-      |> Ash.create(actor: member.actor, authorize?: true)
+      |> Ash.create(actor: mk_actor(org.id, role).actor, authorize?: true)
+    end
 
-    # Agents write is member+ (defined as member in blueprint for simplicity —
-    # adjust this assertion if the blueprint enforces admin+).
-    # The test confirms policy is enforced, whatever the configured threshold.
-    assert match?({:error, %Ash.Error.Forbidden{}}, result) or
-             match?({:ok, _}, result),
-           "Policy is enforced — agent write either allowed (member+) or denied (admin+)"
+    assert {:error, %Ash.Error.Forbidden{}} = create.(:viewer)
+    # CONTROL
+    assert {:ok, _agent} = create.(:member)
   end
 
   # =========================================================================
@@ -198,26 +195,24 @@ defmodule Demo.SupportScopeRbacRedPathTest do
   end
 
   # =========================================================================
-  # Ticket breached flag — only system may set (member cannot set breached=true)
+  # Ticket breached flag — the deadline worker's alone
   # =========================================================================
 
-  test "member cannot set breached=true directly (should only be set by the SlaBreachWorker)" do
+  test "member cannot set breached=true directly (only the SlaBreachWorker does), nor can an admin" do
     org = mk_org("rbac-breach")
-    member = mk_actor(org.id, :member)
     ticket = mk_ticket(org.id)
 
-    # Members CAN update tickets (member+), but the breached flag can be set.
-    # This test documents the current behavior: the policy allows it at the action level,
-    # but the SlaBreachWorker is the canonical path. If the product should restrict this,
-    # an additional policy check or a dedicated action would be needed.
-    result =
-      ticket
-      |> Ash.Changeset.for_update(:update, %{breached: true})
-      |> Ash.update(actor: member.actor, authorize?: true)
+    for role <- [:member, :admin] do
+      actor = mk_actor(org.id, role).actor
 
-    # Current behavior: members can update tickets, including the breached flag.
-    # This is documented as a known design choice: the SlaBreachWorker is authoritative,
-    # but the policy does not separately guard the `breached` attribute.
-    assert match?({:ok, _}, result) or match?({:error, _}, result)
+      for attrs <- [%{breached: true}, %{breached: true, priority: :high}] do
+        result = ticket |> Ash.Changeset.for_update(:update, attrs) |> Ash.update(actor: actor, authorize?: true)
+        assert {:error, %Ash.Error.Invalid{errors: errors}} = result
+        assert Enum.any?(errors, &match?(%Ash.Error.Invalid.NoSuchInput{input: :breached}, &1))
+      end
+
+      # CONTROL: the same person changes the ticket otherwise
+      assert {:ok, %{breached: false}} = ticket |> Ash.Changeset.for_update(:update, %{priority: :high}) |> Ash.update(actor: actor, authorize?: true)
+    end
   end
 end

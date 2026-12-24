@@ -165,9 +165,14 @@ defmodule Samen.Scopes.Support.Blueprint do
           archivable: true,
           archival_signals: unquote(signals_mod)
 
+        # The breach worker decides that a deadline passed (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(breached: [])
+        end
+
         resource do
           description(
-            "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
+            "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -514,7 +519,7 @@ defmodule Samen.Scopes.Support.Blueprint do
 
         resource do
           description(
-            "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization."
+            "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -653,7 +658,7 @@ defmodule Samen.Scopes.Support.Blueprint do
 
         resource do
           description(
-            "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization."
+            "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 

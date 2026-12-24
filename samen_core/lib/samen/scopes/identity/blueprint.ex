@@ -106,6 +106,10 @@ defmodule Samen.Scopes.Identity.Blueprint do
           extensions: unquote(extensions),
           abbrev: unquote(abbrev)
 
+        samen do
+          open_writes(create: "signing up makes an organization before anybody has a role in it")
+        end
+
         resource do
           description(
             "The tenant anchor: one row per organization. The generic create takes only a name and slug and is open to anyone; read is limited to the actor's own organization row, update needs the admin role and destroy needs the owner role."
@@ -349,6 +353,10 @@ defmodule Samen.Scopes.Identity.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           extensions: unquote(extensions),
           abbrev: unquote(abbrev)
+
+        samen do
+          open_writes(update: "a person edits their own name and addresses, whatever their role (Samen.Policy.ManageUser)")
+        end
 
         resource do
           description(
