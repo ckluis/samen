@@ -57,7 +57,7 @@ defmodule Samen.Web.AutomationStartOnTest do
 
       # A record named by the event is not listened to.
       socket = H.live_event(elem(page, 0), "start_workflow", %{"workflow" => wf.id, "record_id" => Ash.UUID.generate(), "id" => Ash.UUID.generate()}, socket)
-      assert html(page, socket) =~ "The workflow was started: Call them back."
+      assert html(page, socket) =~ "Call them back is starting."
       assert html(page, socket) =~ ~r/id="start-on-said"[^>]*role="status"/
       assert html(page, socket) =~ "/automation/runs?org=#{ctx.org_id}&amp;workflow=#{wf.id}"
       assert [%{state: :waiting} = run] = runs(wf)

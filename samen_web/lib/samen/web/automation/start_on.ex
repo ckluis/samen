@@ -74,7 +74,8 @@ defmodule Samen.Web.Automation.StartOn do
     attrs = %{workflow_id: workflow.id, org_id: org_id, resource_key: workflow.resource_key, record_id: id}
 
     case Automation.trigger_manual(attrs, scope: TenantActor.write_scope(mount, org_id, scope)) do
-      {:ok, _queued} -> {:ok, ["The workflow was started: ", workflow.name, "."]}
+      # The engine decides whether a run begins: a workflow that can wait has one open run for a record.
+      {:ok, _queued} -> {:ok, [workflow.name, " is starting. If a run of it is still open for this record, no second one begins."]}
       {:error, :record_not_found} -> {:error, "This record is not there any more. Nothing was started."}
       {:error, _reason} -> {:error, "The workflow could not be started. Try again."}
     end
@@ -85,13 +86,18 @@ defmodule Samen.Web.Automation.StartOn do
 
   defp runs(_socket, _workflow_id, _refused), do: nil
 
+  @doc "Whether the page has anything to show here."
+  @spec shown?(map() | nil, boolean()) :: boolean()
+  def shown?(nil, _admin), do: false
+  def shown?(%{workflows: workflows, said: said}, admin), do: (admin and workflows != []) or said != nil
+
   attr :start_on, :any, required: true, doc: "the assign `offer/3` made, or nil"
   attr :admin, :boolean, required: true
 
   @doc "The form, and what became of the last click."
   def start_on(assigns) do
     ~H"""
-    <section :if={@start_on && ((@admin and @start_on.workflows != []) || @start_on.said)} id="start-on" class="card" style="padding:12px 16px;margin-bottom:14px" aria-label="Start a workflow">
+    <section :if={shown?(@start_on, @admin)} id="start-on" class="card" style="padding:12px 16px;margin-bottom:14px" aria-label="Start a workflow">
       <form :if={@admin and @start_on.workflows != []} id="start-on-form" phx-submit="start_workflow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         <label for="start-on-workflow" style="font-size:12px;font-weight:600">Start a workflow</label>
         <select id="start-on-workflow" name="workflow" style="max-width:100%">
@@ -99,8 +105,8 @@ defmodule Samen.Web.Automation.StartOn do
         </select>
         <Samen.UI.button type="submit" busy_text="Starting…">Start</Samen.UI.button>
       </form>
-      <p :if={@start_on.said} id="start-on-said" role={if elem(@start_on.said, 0) == :error, do: "alert", else: "status"} style="margin:8px 0 0;font-size:12px">
-        <%= for part <- List.wrap(elem(@start_on.said, 1)) do %>{part}<% end %>
+      <p id="start-on-said" role={if match?({:error, _}, @start_on.said), do: "alert", else: "status"} style={["font-size:12px;margin:", if(@start_on.said, do: "8px 0 0", else: "0")]}>
+        <span :if={@start_on.said}><%= for part <- List.wrap(elem(@start_on.said, 1)) do %>{part}<% end %></span>
         <a :if={@start_on.runs} href={@start_on.runs}>Show its runs</a>
       </p>
     </section>

@@ -330,7 +330,10 @@ defmodule Samen.Web.Automation.RunLive do
 
   defp moved(%{outcome: "start"}, _steps), do: "Started"
   defp moved(%{outcome: "cancel"}, _steps), do: "Cancelled"
-  defp moved(move, steps), do: RunText.step(steps, move.from_step) <> ": " <> RunText.outcome(steps, move.from_step, move.outcome)
+  defp moved(move, steps) do
+    step = RunText.step(steps, move.from_step)
+    step <> if(String.ends_with?(step, ["?", ".", "!"]), do: " ", else: ": ") <> RunText.outcome(steps, move.from_step, move.outcome)
+  end
 
   defp actions(%{"config" => %{"actions" => actions}}) when is_list(actions), do: actions
   defp actions(_step), do: []

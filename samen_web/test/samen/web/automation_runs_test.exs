@@ -71,7 +71,7 @@ defmodule Samen.Web.AutomationRunsTest do
       assert %{state: :succeeded} = now(run)
 
       page = html(RunLive, socket)
-      assert page =~ "Is the price right?: Go ahead"
+      assert page =~ "Is the price right? Go ahead"
       assert page =~ ctx.admin.email
       assert page =~ "Agreed on the phone"
       refute page =~ ~s(id="run-decision")

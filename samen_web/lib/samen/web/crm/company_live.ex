@@ -435,7 +435,7 @@ defmodule Samen.Web.CRM.CompanyLive do
           <.actor_refused state={@actor_state} title="Company" nothing="there is no company to show" />
         <% true -> %>
           <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
-          <div :if={@start_on} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
+          <div :if={StartOn.shown?(@start_on, @can_admin)} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
