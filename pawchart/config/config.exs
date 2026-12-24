@@ -34,8 +34,8 @@ config :pawchart,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
     PawChart.Analytics,
-    # T157 — the ADR-010 OPERATOR namespace (a SECOND Identity+Billing+Support mount over the
-    # SaaS's OWN book of business: the clinic ACCOUNTS + their admins + subscriptions + desk).
+    # T157 — the ADR-010 OPERATOR namespace (a second Billing+Support mount over the
+    # SaaS's OWN book of business: what the clinic ACCOUNTS pay + the desk); the accounts and their people are Identity's.
     PawChart.Operator,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
