@@ -371,8 +371,8 @@ class Leg:
         self.old.start()
         self.ids = json.loads(re.search(r"JSON (.*)", self.old.rpc('Code.eval_file("%s/first_fill.exs"); :ok' % HERE)).group(1))
         self.old.stop()
-        # what v0.1.0 itself never writes: partitions of other months, and views of the operator's rollup
-        empty = sorted(t for t, n in self.c.counts("first").items() if n == 0 and not t.startswith("aud_event_"))
+        # not data of the app: the partitions of other months, and the row of the running node, which goes when it stops
+        empty = sorted(t for t, n in self.c.counts("first").items() if n == 0 and t != "oban_peers" and not t.startswith("aud_event_"))
         check("every table of the old app has data", not empty, empty)
         self.c.create("first_dev", "first")
 
