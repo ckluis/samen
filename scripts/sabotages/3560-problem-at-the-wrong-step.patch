@@ -1,0 +1,19 @@
+# SABOTAGE: a refusal is shown at the step after the one it belongs to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: is at the step it belongs to, all of them at once, in words and without the value
+diff --git a/samen_web/lib/samen/web/automation/problems.ex b/samen_web/lib/samen/web/automation/problems.ex
+index bfe87f04..41daae0e 100644
+--- a/samen_web/lib/samen/web/automation/problems.ex
++++ b/samen_web/lib/samen/web/automation/problems.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Web.Automation.Problems do
+     else
+       {:error, problems} ->
+         for %{step: position, reason: reason} <- problems do
+-          step = position && Enum.at(steps, position - 1)
++          step = position && Enum.at(steps, position)
+           %{step: step && step["key"], message: message(reason, step, resource_key)}
+         end
+     end

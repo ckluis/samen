@@ -1,0 +1,19 @@
+# SABOTAGE: a save of a changed action drops the settings its form has no field for
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: keeps the settings beside it, also those the form has no field for
+diff --git a/samen_web/lib/samen/web/automation/action_form.ex b/samen_web/lib/samen/web/automation/action_form.ex
+index d7d39c69..9090f0db 100644
+--- a/samen_web/lib/samen/web/automation/action_form.ex
++++ b/samen_web/lib/samen/web/automation/action_form.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Web.Automation.ActionForm do
+     before = shown(stored)
+     built = build(params)
+ 
+-    Enum.reduce(fields(kind(stored)), stored, fn %{name: name, as: as, default: default}, action ->
++    Enum.reduce(fields(kind(stored)), Map.take(stored, ["kind", "url", "include"]), fn %{name: name, as: as, default: default}, action ->
+       cond do
+         (params[name] || default) == before[name] -> action
+         name == "settings" -> Map.merge(action, built)
