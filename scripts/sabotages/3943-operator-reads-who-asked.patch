@@ -1,0 +1,19 @@
+# SABOTAGE: An operator reads the name of the person who asked for an erasure
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: who asked for an erasure is masked for an operator
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 1531c29b..ac46f52b 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Web.Settings.Privacy do
+   end
+ 
+   defp name_of(mount, scope, id) do
+-    with %{name: name} <- People.find(id, scope.actor.org_id, scope.actor, repo: mount.repo, domains: [mount.domain]), do: name
++    with %{name: name} <- People.find(id, scope.actor.org_id, Map.put(scope.actor, :plane, :tenant), repo: mount.repo, domains: [mount.domain]), do: name
+   end
+ 
+   defp seq(cursor) do

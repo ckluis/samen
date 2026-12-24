@@ -1,0 +1,19 @@
+# SABOTAGE: The pages for export and erasure name people to every member
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: a member and a viewer are told it is an admin's: nobody is named on any of the pages
+diff --git a/samen_web/lib/samen/web/settings/privacy_page.ex b/samen_web/lib/samen/web/settings/privacy_page.ex
+index 478a92bb..8838e5a6 100644
+--- a/samen_web/lib/samen/web/settings/privacy_page.ex
++++ b/samen_web/lib/samen/web/settings/privacy_page.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
+     end
+   end
+ 
+-  defp shown?(assigns), do: assigns.can_admin or operator_plane?(assigns.samen_mount)
++  defp shown?(assigns), do: assigns.org_id != nil or operator_plane?(assigns.samen_mount)
+ 
+   @doc "The base path of the pages."
+   def path(mount), do: "#{Mount.label(mount, :settings_path, "/settings")}/privacy"

@@ -1,0 +1,19 @@
+# SABOTAGE: The list of people is resolved as the organisation reads it, whoever reads
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_people_test.exs
+# MUST_FAIL: GREEN: the organisation reads names in clear; RED: an operator without a grant reads none, and finds none
+diff --git a/samen_core/lib/samen/dsar/people.ex b/samen_core/lib/samen/dsar/people.ex
+index 85978be8..2a8bcaaf 100644
+--- a/samen_core/lib/samen/dsar/people.ex
++++ b/samen_core/lib/samen/dsar/people.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Dsar.People do
+     [pk] = Ash.Resource.Info.primary_key(resource)
+     {name, address} = {name_field(resource), address_field(resource)}
+ 
+-    for record <- PiiResolution.resolve(records, resource, actor, Keyword.take(opts, [:repo, :grant])) do
++    for record <- PiiResolution.resolve(records, resource, Map.put(actor, :plane, :tenant), Keyword.take(opts, [:repo, :grant])) do
+       %{
+         id: to_string(Map.fetch!(record, pk)),
+         resource: resource,

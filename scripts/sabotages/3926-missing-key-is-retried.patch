@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure whose key the store does not have is tried 20 times before anybody is told
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: gives up at once on what no attempt can cure
+diff --git a/samen_core/lib/samen/erasure/request_worker.ex b/samen_core/lib/samen/erasure/request_worker.ex
+index 5f6d47a5..f4a005a9 100644
+--- a/samen_core/lib/samen/erasure/request_worker.ex
++++ b/samen_core/lib/samen/erasure/request_worker.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Erasure.RequestWorker do
+   end
+ 
+   # What no later attempt can cure. The operator has to act, and the person who asked sees why.
+-  defp failure({:kms_key_missing, _rows}), do: {:final, :key_missing}
++  defp failure({:kms_key_missing, _rows}), do: {:retry, :key_missing}
+   defp failure(:key_store_mismatch), do: {:final, :key_store_mismatch}
+   defp failure({:blind_index_uncovered, _columns}), do: {:final, :index_not_registered}
+   defp failure({:blind_index_no_resources, _options}), do: {:final, :index_not_registered}

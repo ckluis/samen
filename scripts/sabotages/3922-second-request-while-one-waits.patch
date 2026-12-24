@@ -1,0 +1,19 @@
+# SABOTAGE: A second erasure is put in the queue while one of the same record waits
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: is refused while one is waiting, and once it is done, but not when something new is held
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..79712cca 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Erasure.Requests do
+ 
+   defp open?(subject_id, org_id, repo) do
+     case last_event(subject_id, org_id, repo) do
+-      %Entry{event_type: @requested} -> live_job(subject_id, repo) != nil
++      %Entry{event_type: @requested} -> live_job(subject_id, repo) == :none
+       _ended_or_none -> false
+     end
+   end

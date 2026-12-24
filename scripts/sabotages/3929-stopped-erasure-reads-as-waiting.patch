@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure nothing works on any more reads as waiting
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: a request nobody works on is overdue after 15 minutes, and stopped when its job is gone
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..8d8cc7a5 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -239,7 +239,7 @@ defmodule Samen.Erasure.Requests do
+   defp progress(asked, nil, repo, opts) do
+     cond do
+       started?(asked.subject_id, repo) -> %{state: :unfinished}
+-      live_job(asked.subject_id, repo) == nil -> %{state: :stopped}
++      live_job(asked.subject_id, repo) == :none -> %{state: :stopped}
+       true -> %{state: :waiting, overdue: DateTime.diff(opts[:now] || DateTime.utc_now(), asked.occurred_at) > @overdue_seconds}
+     end
+   end
