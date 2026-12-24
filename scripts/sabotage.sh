@@ -533,6 +533,23 @@ if [[ $FILTER_ACTIVE -eq 1 ]]; then
   echo "  (a filtered run certifies ONLY this subset; full coverage needs an unfiltered/background run)"
 fi
 
+# What to run for a patch: its TEST_FILES, whole. One file is the exception. In the driver's guard every test runs one self-contained
+# case of scripts/ci_test.sh, and all 64 of them take minutes (164 s per patch on Actions, 151 patches), so only the tests a MUST_FAIL
+# names are run, as `<file>:<line>:<line>`. What is demanded of them does not change: each one must fail. A name that is found on no
+# `test "` line of the file runs the whole file. Reads $WORK/must_fail.
+CASE_FILE="samen_core/test/meta/ci_driver_guard_test.exs"
+named_cases() { # app, test files
+  local lines="" must found
+  if [[ "$1/$2" == "$CASE_FILE" ]]; then
+    while IFS= read -r must; do
+      found="$(grep -nF -- "  test \"$must" "$REPO_ROOT/$CASE_FILE" | cut -d: -f1 | tr '\n' ':')"
+      [[ -n "$found" ]] || { echo "$2"; return; }
+      lines="$lines:${found%:}"
+    done < "$WORK/must_fail"
+  fi
+  echo "$2$lines"
+}
+
 # ── replay the selected patches ──────────────────────────────────────────────
 idx=0
 
@@ -563,7 +580,7 @@ for patch in "${selected[@]}"; do
   # 3. The targeted suite MUST fail under sabotage.
   out="$WORK/${name%.patch}.out"
   # shellcheck disable=SC2086
-  (cd "$REPO_ROOT/$app" && mix test $test_files) > "$out" 2>&1
+  (cd "$REPO_ROOT/$app" && mix test $(named_cases "$app" "$test_files")) > "$out" 2>&1
   status=$?
 
   # 5a. Revert before judging, so a failed assertion never strands a dirty tree.
