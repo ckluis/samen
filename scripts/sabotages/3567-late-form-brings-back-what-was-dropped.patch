@@ -1,0 +1,19 @@
+# SABOTAGE: a form sent before the stored version was shown brings back what the person dropped
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: a form that was sent before the stored version was shown does not bring back what was dropped
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index 4a36ab68..11ab4b83 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Web.Automation.EditorLive do
+ 
+     cond do
+       # Sent before the page had shown the version that was loaded instead.
+-      base in dropped ->
++      base in dropped and base == nil ->
+         socket
+ 
+       base in ["", nil, socket.assigns.based_on | own] ->

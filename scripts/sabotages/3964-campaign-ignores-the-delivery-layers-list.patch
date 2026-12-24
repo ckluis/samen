@@ -1,0 +1,19 @@
+# SABOTAGE: An unreadable suppression check of the delivery layer counts as not suppressed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: a check of the delivery layer that raises mails nobody
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..04400870 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -286,7 +286,7 @@ defmodule Samen.Marketing.CampaignRun do
+ 
+     with {:ok, subscriber} <- subscribed(subscriber),
+          {:ok, false} <- on_list(ref, subscriber_id),
+-         {:ok, false} <- Chokepoint.suppression(ref.org_id, subscriber_id),
++
+          {:ok, consent} when consent != :withdrawn <- Consent.state_result(ref.mount.consent_event, ref.org_id, subscriber_id) do
+       {:ok, subscriber}
+     else

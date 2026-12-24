@@ -1,0 +1,19 @@
+# SABOTAGE: A member starts and stops a campaign
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: is an admin's, in the own organization, once
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index 5d39b112..de80da14 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -224,7 +224,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+           policy action_type([:create, :update, :destroy]) do
+             forbid_unless(Samen.Policy.OrgScope)
+-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+             authorize_if(always())
+           end
+         end

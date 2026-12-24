@@ -6,7 +6,7 @@ defmodule Samen.Policy.OwnerInOrg do
       change(Samen.Policy.OwnerInOrg)
 
   It looks only at a write that sets the field, so a record whose owner has left can still be edited. Who is a member comes from
-  `Samen.Identity.ActiveMember`; an app without a membership of its own there is
+  `Samen.Identity.ActiveMember`, which also answers who owns a workflow and who may take a decision; an app that has not set it is
   asked for the `Identity.Membership` of its own identity scope. Where neither exists, or the lookup fails, nobody can say who the
   owner is, and only the person who writes is accepted.
   """

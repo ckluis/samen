@@ -1,21 +1,19 @@
-# SABOTAGE: an editor opened as an admin stays open after the demotion
+# SABOTAGE: the editor shows the form to somebody who lost the admin role while it was open
 #
 # Flips the named test(s).
 # APP: samen_web
-# TEST_FILES: test/samen/web/tenant_role_automation_test.exs
-# MUST_FAIL: an admin demoted while the page is open writes nothing
-diff --git a/samen_web/lib/samen/web/automation/builder_live.ex b/samen_web/lib/samen/web/automation/builder_live.ex
-index 36750282..1d0c2f52 100644
---- a/samen_web/lib/samen/web/automation/builder_live.ex
-+++ b/samen_web/lib/samen/web/automation/builder_live.ex
-@@ -104,6 +104,10 @@ defmodule Samen.Web.Automation.BuilderLive do
-   # The person's role or the organisation changed: whatever was open for editing was built for the old actor, so it closes.
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: somebody who loses the role while the page is open saves nothing and sees no form; with the role back they go on
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index 4a36ab68..77823668 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -119,7 +119,7 @@ defmodule Samen.Web.Automation.EditorLive do
    @doc false
-   def actor_changed(socket) do
-+    socket
-+  end
-+
-+  defp unused_actor_changed(socket) do
-     assign(socket,
-       edit_workflow: nil,
-       wf_form: nil,
+   # The draft was made with the role the person had. Somebody who is still an admin goes on with it.
+   def actor_changed(%{assigns: %{can_admin: true}} = socket), do: socket
+-  def actor_changed(%{assigns: %{org_id: org_id, workflow_id: id}} = socket), do: empty(socket, org_id, id)
++  def actor_changed(%{assigns: %{org_id: org_id, workflow_id: id}} = socket), do: assign(socket, can_admin: true, org_id: org_id, workflow_id: id)
+ 
+   # -- events ------------------------------------------------------------------------------------------------------
+ 

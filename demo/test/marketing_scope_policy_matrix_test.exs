@@ -64,8 +64,7 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
       Campaign
       |> Ash.Changeset.for_create(:create, %{
         name: name,
-        org_id: org_id,
-        status: :draft
+        org_id: org_id
       })
       |> Ash.create(authorize?: false)
 
@@ -160,7 +159,7 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
 
     result =
       campaign_b
-      |> Ash.Changeset.for_update(:update, %{status: :cancelled})
+      |> Ash.Changeset.for_update(:update, %{description: "tampered"})
       |> Ash.update(actor: scope_a.actor, authorize?: true)
 
     assert {:error, %Ash.Error.Forbidden{}} = result

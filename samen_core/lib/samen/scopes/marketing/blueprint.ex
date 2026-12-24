@@ -72,7 +72,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
   # ---------------------------------------------------------------------------
   # Campaign — a marketing campaign. Org-scoped. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_campaign(module, otp_app, domain, repo, abbrev) do
+  defmacro define_campaign(module, otp_app, domain, repo, abbrev, template_mod, segment_mod) do
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -83,6 +83,9 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         (`archivable true`). No cascade declared for Marketing (§5.4) — archiving a
         campaign leaves its linked `send` rows live (no PII on this resource, so
         INV-1 masking is not applicable here).
+
+        Its state belongs to four actions, all an admin's: `:start_sending`, `:pause`, `:continue` and `:cancel`
+        (`Samen.Marketing.CampaignChange`). The rest is the background job's (`Samen.Marketing.CampaignRun`).
         """
         use Samen.Resource,
           framework: true,
@@ -94,9 +97,23 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        samen do
+          owned_fields(
+            status: [:start_sending, :pause, :continue, :cancel],
+            sent_at: [],
+            template_id: [:start_sending],
+            segment_id: [:start_sending],
+            run: [],
+            started_at: [],
+            audience_after: [],
+            audience_read_at: [],
+            failure_reason: []
+          )
+        end
+
         resource do
           description(
-            "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization."
+            "A mailing to an audience; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization."
           )
         end
 
@@ -119,20 +136,85 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :scheduled, :sending, :sent, :cancelled]],
-            description: "Where the campaign stands, draft by default. People set it: sending to a segment does not change it."
+            constraints: [one_of: [:draft, :scheduled, :sending, :paused, :sent, :cancelled, :failed]],
+            description: "Where the campaign stands, draft by default. The actions start, pause, continue and cancel change it, and the background job sets sent or failed at the end; no form sets it."
           )
           attribute(:scheduled_at, :utc_datetime, public?: true,
             description: "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time."
           )
           attribute(:sent_at, :utc_datetime, public?: true,
-            description: "When the campaign went out, set by people; sending to a segment does not fill it."
+            description: "When the campaign had gone out to its whole audience; empty until then."
           )
           attribute(:custom, :map, public?: true)
+          attribute(:run, :integer, public?: true, allow_nil?: false, default: 0,
+            description: "How often the sending was started or continued. A background job of an earlier number stops."
+          )
+          attribute(:started_at, :utc_datetime, public?: true,
+            description: "When the sending was last started or continued."
+          )
+          attribute(:audience_after, :uuid, public?: true,
+            description: "The last subscriber of the segment whose email was queued; the job goes on after it."
+          )
+          attribute(:audience_read_at, :utc_datetime, public?: true,
+            description: "When the whole segment had been queued; empty until then."
+          )
+          attribute(:failure_reason, :atom,
+            public?: true,
+            constraints: [one_of: Samen.Marketing.Campaigns.failure_reasons()],
+            description: "Why the sending stopped by itself, empty unless the campaign is failed."
+          )
+        end
+
+        relationships do
+          belongs_to :template, unquote(template_mod) do
+            description("The template the campaign was started with; a write is refused unless it is in the same organization.")
+            public?(true)
+            attribute_type(:uuid)
+          end
+
+          belongs_to :segment, unquote(segment_mod) do
+            description("The segment the campaign was started for; a write is refused unless it is in the same organization.")
+            public?(true)
+            attribute_type(:uuid)
+          end
+        end
+
+        changes do
+          change({Samen.Policy.SameOrgFk, relationships: [:template, :segment]})
         end
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+
+          update :start_sending do
+            description("Send the campaign to a segment, in the background.")
+            accept([])
+            require_atomic?(false)
+            argument(:template_id, :uuid, allow_nil?: false)
+            argument(:segment_id, :uuid, allow_nil?: false)
+            change({Samen.Marketing.CampaignChange, move: :start_sending})
+          end
+
+          update :pause do
+            description("Stop before the next email. The campaign can be continued.")
+            accept([])
+            require_atomic?(false)
+            change({Samen.Marketing.CampaignChange, move: :pause})
+          end
+
+          update :continue do
+            description("Go on with the emails that are still queued.")
+            accept([])
+            require_atomic?(false)
+            change({Samen.Marketing.CampaignChange, move: :continue})
+          end
+
+          update :cancel do
+            description("Stop before the next email, for good.")
+            accept([])
+            require_atomic?(false)
+            change({Samen.Marketing.CampaignChange, move: :cancel})
+          end
         end
 
         policies do
@@ -492,7 +574,10 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             queued_at: [],
             sent_at: [],
             idempotency_key: [],
-            provider_message_id: []
+            provider_message_id: [],
+            run: [],
+            taken_at: [],
+            reason: []
           )
         end
 
@@ -518,7 +603,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             constraints: [
               one_of: [:queued, :sending, :delivered, :blocked, :bounced, :failed, :suppressed]
             ],
-            description: "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up."
+            description: "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, and blocked when no provider is set up for a single email; suppressed says that the person may not be mailed."
           )
           attribute(:queued_at, :utc_datetime, public?: true,
             description: "When the row was made, which is when the email was queued."
@@ -540,6 +625,22 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:provider_message_id, :string, public?: true,
             description: "The mail provider's own id for the email, an opaque reference; empty when it gave none."
           )
+          attribute(:run, :integer, public?: true,
+            description: "The run of the campaign that queued the email; empty for an email that was not queued by a campaign."
+          )
+          attribute(:taken_at, :utc_datetime, public?: true,
+            description: "When the campaign's job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it."
+          )
+          attribute(:reason, :atom,
+            public?: true,
+            constraints: [one_of: Samen.Marketing.Campaigns.send_reasons()],
+            description: "Why a campaign's email was refused or failed; empty otherwise."
+          )
+        end
+
+        # One email per campaign and subscriber, held by the database. An email without a campaign is not in the index.
+        identities do
+          identity(:campaign_recipient, [:campaign_id, :subscriber_id])
         end
 
         relationships do

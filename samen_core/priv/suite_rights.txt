@@ -49,9 +49,18 @@
 
 == Campaign
   viewer: archived read
-  admin: archive create destroy restore update
+  admin: archive cancel continue create destroy pause restore start_sending update
   nobody: destroy_permanently
   archived_at by: the framework
+  status by: start_sending pause continue cancel
+  sent_at by: the framework
+  template_id by: start_sending
+  segment_id by: start_sending
+  run by: the framework
+  started_at by: the framework
+  audience_after by: the framework
+  audience_read_at by: the framework
+  failure_reason by: the framework
 
 == ChatDisclosureSetting
   viewer: read
@@ -483,6 +492,9 @@
   sent_at by: the framework
   idempotency_key by: the framework
   provider_message_id by: the framework
+  run by: the framework
+  taken_at by: the framework
+  reason by: the framework
 
 == SeoMeta
   viewer: archived read
