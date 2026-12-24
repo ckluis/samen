@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->36<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->37<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -737,6 +737,27 @@ active subscription with no row. A price edited outside a subscription write is 
 **Fix:** report-only (no `--fix`; the output is ids and cents). Find the failed write in the log
 (`write=subscription_movement_append`), repair its cause, and re-derive the history by decision: `MovementBackfill.from_snapshot/1`
 seeds an `unseeded` subscription; a broken chain on a subscription that already has rows is reviewed, not rewritten.
+
+### `mix samen.verify.kms_store`
+
+**Errors** (`samen_core/lib/samen/kms/store_check.ex`):
+
+```text
+<table>: the table exists, and samen_schema_version has no row for samen_kms_store
+<table>: <a difference from the committed snapshot>
+<table>: the rewrite rule <rule> is not the framework's
+<table>: the publication <publication> sends it out of the database
+<table>: the catalog lists it
+<table>: the resource <Resource> reads it
+```
+
+**Meaning:** a table of the managed key store (ADR-057) is not as the framework laid it, or something other than the store
+can read it. The checks and triggers in the snapshot are what keeps an erasure on record; a change stream or a resource would
+make a copy of a wrapped key that no erasure reaches. An app that does not use this store passes, and the output says that the
+store is not installed.
+**Fix:** put back what differs (the definitions are in `samen_core/lib/samen/kms/store_schema/v01.ex`), take the table out of the
+publication, and remove the catalog row or the resource. A publication `FOR ALL TABLES` has to name its tables instead. Never edit
+a row of these tables by hand.
 
 ### `mix samen.verify.vault_token_binding`
 

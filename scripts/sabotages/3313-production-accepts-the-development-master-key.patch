@@ -1,0 +1,19 @@
+# SABOTAGE: a production build runs on the published development master key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_keyring_test.exs
+# MUST_FAIL: production refuses an unset variable, and refuses the development key under any name
+diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
+index 32ebcc84..5c9b3946 100644
+--- a/samen_core/lib/samen/kms/keyring.ex
++++ b/samen_core/lib/samen/kms/keyring.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Kms.Keyring do
+   end
+ 
+   defp allowed(keyring, true) do
+-    if Enum.any?(keyring.versions, &(key(keyring, &1) == {:ok, @development})),
++    if Enum.any?(keyring.versions, &(key(keyring, &1) == :error)),
+       do: refuse(:master_key_development, "it holds the published development key, which a production build refuses"),
+       else: {:ok, keyring}
+   end

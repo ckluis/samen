@@ -6,6 +6,8 @@ defmodule Samen.Kms.Crypto do
     key. This is the local-dev stand-in for `KMS.Encrypt` / `KMS.Decrypt`. The
     master key is a fixed dev key; in production this is a KMS CMK the app never
     holds in the clear.
+  - `wrap_bound/4` / `unwrap_bound/4`: wrap format 2 (ADR-057). The same cipher; the wrapped key also names the subject
+    and the master key version it was made for, so it opens for no other. The file store keeps format 1.
   - `encrypt/2` / `decrypt/2`: AES-256-GCM of vault field ciphertext under the
     unwrapped DEK.
   - `pseudonym_key/1` + `pseudonym/2`: HKDF-derive `psk_S` from `DEK_S`, then
@@ -46,6 +48,29 @@ defmodule Samen.Kms.Crypto do
   def unwrap(master_key, wrapped) when byte_size(master_key) == 32 do
     open(master_key, wrapped, "samen/wrap/v1")
   end
+
+  @bound_format 2
+
+  @doc """
+  Wrap a DEK under the master key for ONE subject and ONE master key version (wrap format 2, ADR-057).
+  The blob is the format byte `2`, then iv(12) <> tag(16) <> ciphertext. The subject and the version are authenticated, not
+  stored: `unwrap_bound/4` opens the blob only when it is given the same two.
+  """
+  @spec wrap_bound(binary(), binary(), String.t(), String.t()) :: binary()
+  def wrap_bound(master_key, dek, subject_id, version) when byte_size(master_key) == 32 do
+    <<@bound_format>> <> seal(master_key, dek, bound_aad(subject_id, version))
+  end
+
+  @doc "Open a `wrap_bound/4` blob; any other subject, version, master key or format is `{:error, :decrypt_failed}`."
+  @spec unwrap_bound(binary(), binary(), String.t(), String.t()) :: {:ok, binary()} | {:error, :decrypt_failed}
+  def unwrap_bound(master_key, <<@bound_format, sealed::binary>>, subject_id, version) when byte_size(master_key) == 32 do
+    open(master_key, sealed, bound_aad(subject_id, version))
+  end
+
+  def unwrap_bound(_master_key, _blob, _subject_id, _version), do: {:error, :decrypt_failed}
+
+  # The length of the version comes first, so no two pairs of names give the same bytes.
+  defp bound_aad(subject_id, version), do: <<"samen/wrap/v2", byte_size(version)::32, version::binary, subject_id::binary>>
 
   @doc "AES-256-GCM encrypt vault field plaintext under a DEK."
   @spec encrypt(binary(), binary()) :: binary()

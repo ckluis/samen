@@ -1,0 +1,19 @@
+# SABOTAGE: the refusal of a malformed keyring prints the entry, which may be a key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_keyring_test.exs
+# MUST_FAIL: each malformed keyring is refused by its cause, naming the variable and the command and no byte of the keyring
+diff --git a/samen_core/lib/samen/kms/keyring.ex b/samen_core/lib/samen/kms/keyring.ex
+index 32ebcc84..58b97c05 100644
+--- a/samen_core/lib/samen/kms/keyring.ex
++++ b/samen_core/lib/samen/kms/keyring.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Kms.Keyring do
+         do: {:ok, {name, key}},
+         else: refuse(:master_key_wrong_length, "the key of entry #{position} is not #{@key_bytes} bytes long")
+     else
+-      _ -> refuse(:master_keys_malformed, "entry #{position} is not a name (k and 1 to 6 digits), a colon and a key in URL-safe base64")
++      _ -> refuse(:master_keys_malformed, "entry #{position} (#{entry}) is not a name (k and 1 to 6 digits), a colon and a key in URL-safe base64")
+     end
+   end
+ 

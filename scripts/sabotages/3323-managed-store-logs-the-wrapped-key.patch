@@ -1,0 +1,19 @@
+# SABOTAGE: the statements that carry a wrapped key are logged and sent to telemetry
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: is in no log line and no telemetry event, and neither is it in what inspect shows
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..f5e84349 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Kms.DatabaseBacked do
+   @check_subject "sys:check"
+   @check_constant :crypto.hash(:sha256, "samen: the check value of a master key version")
+ 
+-  @quiet [log: false, telemetry_event: nil]
++  @quiet []
+ 
+   @doc "Production readiness: a production build refuses this adapter."
+   @spec prod_readiness(keyword()) :: {:error, :not_released, String.t()}

@@ -111,6 +111,11 @@ samen_core/lib/samen/kms/after_restore.ex	samen_core	test/kms_after_restore_test
 samen_core/lib/samen/kms/erasure_list.ex	samen_core	test/kms_after_restore_test.exs
 samen_core/lib/samen/kms/recorded_lost.ex	samen_core	test/kms_reconcile_test.exs
 samen_core/lib/samen/kms/binding.ex	samen_core	test/kms_binding_test.exs
+# --- the managed key store (ADR-057): the master keys of the environment and what they open ---
+samen_core/lib/samen/kms/keyring.ex	samen_core	test/kms_keyring_test.exs
+samen_core/lib/samen/kms/database_backed.ex	samen_core	test/kms_database_backed_test.exs test/kms_database_backed_commit_test.exs test/kms_conformance_test.exs
+samen_core/lib/samen/kms/store_check.ex	samen_core	test/verify_kms_store_test.exs
+samen_core/lib/samen/kms/store_schema/v01.ex	samen_core	test/schema/kms_store_schema_test.exs
 samen_web/lib/samen/web/records.ex	samen_web	test/samen/web/records_surface_test.exs
 samen_web/lib/samen/web/settings/reveal_decision.ex	samen_web	test/samen/web/reveal_decision_test.exs
 samen_core/lib/samen/suite/names.ex	samen_core	test/suite/names_test.exs test/suite/recorded_names_test.exs test/suite/former_names_test.exs

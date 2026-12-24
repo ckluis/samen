@@ -1,7 +1,7 @@
 defmodule Samen.KmsConformanceTest do
   @moduledoc """
-  Contract tests: all three KMS adapters (InMemory, FileBacked, AwsKmsDynamo)
-  implement the SAME `Samen.Kms` behaviour semantics (ADR-001 §8.1; T1.4).
+  Contract tests: all KMS adapters (FileBacked and DatabaseBacked, the two stores an app
+  keeps its keys in, InMemory and AwsKmsDynamo) pass the same cases: they implement the SAME `Samen.Kms` behaviour semantics (ADR-001 §8.1; T1.4).
 
   AwsKmsDynamo is tested in disabled mode (aws_kms_dynamo_enabled: false) where
   it delegates to InMemory — this verifies the skeleton compiles and passes the
@@ -15,7 +15,7 @@ defmodule Samen.KmsConformanceTest do
   use Samen.AdapterConformanceCase, adapter: Samen.Kms.InMemory
   use ExUnit.Case, async: false
 
-  @adapters [Samen.Kms.FileBacked, Samen.Kms.InMemory, Samen.Kms.AwsKmsDynamo]
+  @adapters [Samen.Kms.FileBacked, Samen.Kms.DatabaseBacked, Samen.Kms.InMemory, Samen.Kms.AwsKmsDynamo]
 
   setup do
     # InMemory agent is supervised — ensure it is running.
@@ -23,7 +23,22 @@ defmodule Samen.KmsConformanceTest do
     # Reset FileBacked outage flag.
     Samen.Kms.FileBacked.simulate_outage(false)
     # AwsKmsDynamo delegates to InMemory in disabled mode; ensure InMemory is running.
-    :ok
+
+    # DatabaseBacked keeps its keys in the vault's repo, under the master keys of a wrapper.
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
+    start_supervised!({SamenCore.Support.FakeWrapper, ["k1"]})
+    before = for key <- [:vault_repo, :kms_wrapper], do: {key, Application.fetch_env(:samen_core, key)}
+    Application.put_env(:samen_core, :vault_repo, SamenCore.TestRepo)
+    Application.put_env(:samen_core, :kms_wrapper, SamenCore.Support.FakeWrapper)
+
+    on_exit(fn ->
+      for {key, value} <- before do
+        case value do
+          {:ok, value} -> Application.put_env(:samen_core, key, value)
+          :error -> Application.delete_env(:samen_core, key)
+        end
+      end
+    end)
   end
 
   for adapter <- @adapters do
@@ -132,8 +147,38 @@ defmodule Samen.KmsConformanceTest do
         assert {:ok, %{state: :absent}} = @adapter.attest("never-#{System.unique_integer()}")
       end
 
-      test "backups_disabled? is true for the dev/stub external store" do
-        assert @adapter.backups_disabled?() == true
+      test "an id that is no subject name is refused by every callback, and never read as destroyed" do
+        for id <- ["", "a/b", ".a", "a.dek", String.duplicate("a", 201)] do
+          for answer <- [@adapter.generate_subject_key(id), @adapter.unwrap(id), @adapter.shred(id), @adapter.attest(id)] do
+            assert answer == {:error, :invalid_subject}
+          end
+
+          assert @adapter.key_material_present?(id)
+        end
+      end
+
+      # the skeleton lists nothing
+      if adapter != Samen.Kms.AwsKmsDynamo do
+        test "the subjects it lists are the ones with a key and the ones with a tombstone" do
+          {live, erased} = {subj(), subj()}
+          for s <- [live, erased], do: {:ok, _} = @adapter.generate_subject_key(s)
+          {:ok, _} = @adapter.shred(erased)
+
+          {:ok, active} = @adapter.list_active_subjects()
+          {:ok, shredded} = @adapter.list_shredded_subjects()
+          assert live in active and erased in shredded
+          refute erased in active or live in shredded
+        end
+      end
+
+      if adapter == Samen.Kms.DatabaseBacked do
+        test "backups_disabled? is false for a store in the database, whose backups hold the wrapped keys" do
+          assert @adapter.backups_disabled?() == false
+        end
+      else
+        test "backups_disabled? is true for the dev/stub external store" do
+          assert @adapter.backups_disabled?() == true
+        end
       end
 
       test "pseudonym is stable pre-shred and denied post-shred — RED PATH 4 (RQ5)" do

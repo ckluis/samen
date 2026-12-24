@@ -1,0 +1,19 @@
+# SABOTAGE: a key is made under a master key that is not the one recorded under its name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: another master key under a known name makes no key and opens none
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..41ec88ba 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Kms.DatabaseBacked do
+          {:ok, @check_constant} <- Wrapper.configured().unwrap(@check_subject, version, check) do
+       :ok
+     else
+-      {:error, :decrypt_failed} -> {:error, :master_key_mismatch}
++      {:error, :decrypt_failed} -> :ok
+       {:error, cause} -> {:error, cause}
+       # the current version changed between two calls
+       _other_version -> {:error, :master_key_changed}

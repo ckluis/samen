@@ -1,0 +1,275 @@
+{
+  "tables": {
+    "kms_key_version": {
+      "columns": {
+        "kms_check_value": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "bytea"
+        },
+        "kms_created_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "kms_retired_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "kms_version": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        }
+      },
+      "constraints": {
+        "kms_key_version_name": {
+          "definition": "CHECK ((kms_version ~ '^[a-z][a-z0-9_-]{0,62}$'::text))",
+          "type": "c"
+        },
+        "kms_key_version_pkey": {
+          "definition": "PRIMARY KEY (kms_version)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "kms_key_version_pkey": "CREATE UNIQUE INDEX kms_key_version_pkey ON kms_key_version USING btree (kms_version)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    },
+    "kms_store_state": {
+      "columns": {
+        "kms_fingerprint": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "jsonb"
+        },
+        "kms_fingerprint_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "kms_id": {
+          "default": "1",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "integer"
+        },
+        "kms_import": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "jsonb"
+        },
+        "kms_restore": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "jsonb"
+        },
+        "kms_updated_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "kms_store_state_one_row": {
+          "definition": "CHECK ((kms_id = 1))",
+          "type": "c"
+        },
+        "kms_store_state_pkey": {
+          "definition": "PRIMARY KEY (kms_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "kms_store_state_pkey": "CREATE UNIQUE INDEX kms_store_state_pkey ON kms_store_state USING btree (kms_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    },
+    "kms_subject_key": {
+      "columns": {
+        "kms_attestation_id": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "kms_created_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "kms_destroyed_at": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "kms_first_version": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "kms_state": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "kms_subject_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "kms_version": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "kms_wrapped_key": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "bytea"
+        }
+      },
+      "constraints": {
+        "kms_subject_key_first_version_fkey": {
+          "definition": "FOREIGN KEY (kms_first_version) REFERENCES kms_key_version(kms_version)",
+          "type": "f"
+        },
+        "kms_subject_key_pkey": {
+          "definition": "PRIMARY KEY (kms_subject_id)",
+          "type": "p"
+        },
+        "kms_subject_key_state": {
+          "definition": "CHECK (\nCASE kms_state\n    WHEN 'active'::text THEN ((kms_wrapped_key IS NOT NULL) AND (kms_destroyed_at IS NULL) AND (kms_attestation_id IS NULL))\n    WHEN 'shredded'::text THEN ((kms_wrapped_key IS NULL) AND (kms_destroyed_at IS NOT NULL) AND (kms_attestation_id IS NOT NULL))\n    WHEN 'exported'::text THEN ((kms_wrapped_key IS NULL) AND (kms_destroyed_at IS NULL) AND (kms_attestation_id IS NULL))\n    ELSE false\nEND)",
+          "type": "c"
+        },
+        "kms_subject_key_version_fkey": {
+          "definition": "FOREIGN KEY (kms_version) REFERENCES kms_key_version(kms_version)",
+          "type": "f"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "kms_subject_key_pkey": "CREATE UNIQUE INDEX kms_subject_key_pkey ON kms_subject_key USING btree (kms_subject_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {
+        "kms_subject_key_guard_row_tg": {
+          "definition": "CREATE TRIGGER kms_subject_key_guard_row_tg BEFORE DELETE OR UPDATE ON kms_subject_key FOR EACH ROW EXECUTE FUNCTION kms_subject_key_guard_row()",
+          "enabled": "enabled",
+          "function": {
+            "body": [
+              "BEGIN",
+              "IF TG_OP = 'DELETE' THEN",
+              "RAISE EXCEPTION 'kms_subject_key: a row is never deleted';",
+              "END IF;",
+              "IF OLD.kms_state = 'shredded' THEN",
+              "RAISE EXCEPTION 'kms_subject_key: the row of an erased subject is never changed';",
+              "END IF;",
+              "IF NEW.kms_subject_id <> OLD.kms_subject_id OR NEW.kms_first_version <> OLD.kms_first_version THEN",
+              "RAISE EXCEPTION 'kms_subject_key: the subject and the first version of a row are never changed';",
+              "END IF;",
+              "RETURN NEW;",
+              "END"
+            ],
+            "language": "plpgsql",
+            "name": "kms_subject_key_guard_row",
+            "returns": "trigger"
+          }
+        },
+        "kms_subject_key_truncate_tg": {
+          "definition": "CREATE TRIGGER kms_subject_key_truncate_tg BEFORE TRUNCATE ON kms_subject_key FOR EACH STATEMENT EXECUTE FUNCTION kms_subject_key_refuse_truncate()",
+          "enabled": "enabled",
+          "function": {
+            "body": [
+              "BEGIN",
+              "RAISE EXCEPTION 'kms_subject_key: a row is never deleted';",
+              "END"
+            ],
+            "language": "plpgsql",
+            "name": "kms_subject_key_refuse_truncate",
+            "returns": "trigger"
+          }
+        }
+      }
+    }
+  }
+}

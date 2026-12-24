@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure is reported although the wrapped key is still in its row
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: that the database did not carry out is not reported as done
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..e995115f 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Kms.DatabaseBacked do
+ 
+       case row(repo, subject_id) do
+         %SubjectKeyRow{state: "shredded", wrapped_key: nil} = row -> {:ok, attestation(subject_id, row)}
+-        %SubjectKeyRow{state: "active"} -> {:error, :key_material_not_destroyed}
++        %SubjectKeyRow{state: "active"} = row -> {:ok, attestation(subject_id, row)}
+         other -> no_key(other)
+       end
+     end)

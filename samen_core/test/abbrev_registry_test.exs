@@ -422,6 +422,8 @@ defmodule Samen.AbbrevRegistryTest do
                  "sam" => "Samen.AI.ModelCall",
                  # ADR-055: the framework schema version table
                  "sch" => "Samen.Schema.Version",
+                 # ADR-057: the tables of the managed key store
+                 "kms" => "Samen.Kms.StoreSchema",
                  # ADR-052 P2: the replay capture storage (session + frames),
                  # allocator-reserved.
                  "rps" => "Samen.Replay.Session",
@@ -612,7 +614,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject), allocator-reserved = 456.
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
       # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
-      assert map_size(Reg.load()) == 460
+      # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store) = 461.
+      assert map_size(Reg.load()) == 461
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do
