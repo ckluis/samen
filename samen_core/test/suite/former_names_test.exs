@@ -299,6 +299,7 @@ defmodule Samen.Suite.FormerNamesTest do
     "tam_table.tam_resource" => "rewritten by the schema step (`Names.record_sql/2`)",
     "nes_search_index.nes_resource_name" => "read through `Names.current_name/1`",
     "awf_workflow.awf_resource_key" => "read through `Names.names_of/1` and `Names.resolve/1`",
+    "sar_run.sar_wait_resource" => "stored as `Advance` was given it; no code resolves it. A step that waits for an event reads it as awf_resource_key",
     "aie_embedding.aie_source_resource" => "read through `Names`; a new vector replaces the former one",
     "apv_approval.apv_kind" => "a gated action's kind: `Approvals.Registry.names_of/1`, `Names.resolve/1`",
     "tst_tagging.tst_subject_key" => "scope and resource, no module: `Samen.Policy.SubjectInOrg` resolves it through `Names`",
