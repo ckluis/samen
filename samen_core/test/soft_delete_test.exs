@@ -134,6 +134,22 @@ defmodule Samen.SoftDeleteTest do
       # CONTROL: still present via :archived — archived, not terminally deleted.
       assert MapSet.member?(archived_ids(scope), w.id)
     end
+
+    test "a plain destroy audits as :archive does, and a second one keeps the instant", %{org: org, scope: scope} do
+      w = new_widget(scope, org, "same")
+      :ok = Ash.destroy!(w, scope: scope)
+      archived = archived_widget(scope, w.id)
+      assert aud_count("record_archived", w.id) == 1
+
+      :ok = Ash.destroy!(archived, scope: scope)
+      assert archived_widget(scope, w.id).archived_at == archived.archived_at
+      assert aud_count("record_archived", w.id) == 1
+
+      # CONTROL: the terminal delete is not an archive
+      gone = new_widget(scope, org, "gone")
+      :ok = Ash.destroy!(gone, action: :destroy_permanently, scope: scope)
+      assert aud_count("record_archived", gone.id) == 0
+    end
   end
 
   # ── §5.1: the terminal hard-delete path stays distinct + unchanged ───────────

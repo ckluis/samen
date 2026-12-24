@@ -278,7 +278,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization."
+            "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -481,9 +481,24 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        # Who a send goes to and how it ended are the worker's record: create_checked names the subscriber, once, after the check
+        # against the suppression list (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(
+            subscriber_id: [:create_checked],
+            campaign_id: [:create_checked],
+            template_id: [:create_checked],
+            status: [],
+            queued_at: [],
+            sent_at: [],
+            idempotency_key: [],
+            provider_message_id: []
+          )
+        end
+
         resource do
           description(
-            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization."
+            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -813,7 +828,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization."
+            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 

@@ -167,7 +167,7 @@ defmodule Samen.Scopes.Work.Blueprint do
 
         resource do
           description(
-            "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization."
+            "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. Archiving it archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 

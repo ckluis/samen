@@ -1,0 +1,19 @@
+# SABOTAGE: A create states that the article is published.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Page and Post: publish sets the state and the time, and needs an admin; a draft is where both start
+diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
+index d2c6370c..c19977a0 100644
+--- a/samen_core/lib/samen/scopes/cms/blueprint.ex
++++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
+@@ -412,7 +412,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
+ 
+         # Where the text stands is the admin's step (Samen.Transformers.SuiteWriteRights).
+         samen do
+-          owned_fields(status: [:publish, :unpublish, :mark_archived], published_at: [:publish, :unpublish])
++          owned_fields(published_at: [:publish, :unpublish])
+         end
+ 
+         resource do

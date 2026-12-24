@@ -67,13 +67,13 @@ defmodule Demo.ContentCatalogBehaviourTest do
           {Note, :member, :viewer, %{body: "Short"}},
           {Project, :member, :viewer, %{name: "Move"}},
           {Task, :member, :viewer, %{title: "Call"}},
-          {Page, :viewer, nil, %{title: "Pricing"}},
-          {Post, :viewer, nil, %{title: "News"}}
+          {Page, :member, :viewer, %{title: "Pricing"}},
+          {Post, :member, :viewer, %{title: "News"}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
       # RED: the role below, and another organization; CONTROL: the lowest role that may
-      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused))
       assert {:error, _} = create(resource, attrs, actor(b, :admin))
       assert {:ok, row} = create(resource, attrs, actor(a, lowest))
       assert row.id in ids(resource, actor(a, :viewer))
@@ -83,7 +83,6 @@ defmodule Demo.ContentCatalogBehaviourTest do
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
-  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
 
   test "Page and Post: publish sets the state and the time, and needs an admin; a draft is where both start" do
     a = org()
@@ -95,17 +94,47 @@ defmodule Demo.ContentCatalogBehaviourTest do
       assert %{status: :draft, published_at: nil} = row
       assert {:ok, _} = create(resource, %{org_id: a, title: "Twin", slug: "pricing"}, actor(a, :admin))
       assert {:error, %Ash.Error.Forbidden{}} = upd(row, %{}, actor(a, :member), :publish)
-      assert {:ok, %{status: :published, published_at: %DateTime{}}} = upd(row, %{}, actor(a, :admin), :publish)
+      assert {:ok, %{status: :published, published_at: %DateTime{}} = shown} = upd(row, %{}, actor(a, :admin), :publish)
+
+      # RED: no create or update takes the state or the time, an admin's included
+      for attrs <- [%{status: :published}, %{published_at: DateTime.utc_now()}] do
+        assert {:error, %Ash.Error.Invalid{}} = create(resource, Map.merge(attrs, %{org_id: a, title: "x"}), actor(a, :admin))
+        assert {:error, %Ash.Error.Invalid{}} = upd(row, attrs, actor(a, :admin))
+      end
+
+      # taking it back is an admin's too
+      assert {:error, %Ash.Error.Forbidden{}} = upd(shown, %{}, actor(a, :member), :unpublish)
+      assert {:ok, %{status: :draft, published_at: nil}} = upd(shown, %{}, actor(a, :admin), :unpublish)
     end
+  end
+
+  test "Post: who a published article is for is an admin's decision; a draft's is its writer's" do
+    a = org()
+    post = mk!(Post, a, %{title: "News"})
+    assert {:ok, post} = upd(post, %{visibility: :public}, actor(a, :member))
+    assert {:ok, post} = upd(post, %{visibility: :internal}, actor(a, :member))
+    {:ok, shown} = upd(post, %{}, actor(a, :admin), :publish)
+
+    # RED: also with a copy loaded while it was a draft; CONTROL: other fields, and an admin
+    assert {:error, %Ash.Error.Invalid{}} = upd(shown, %{visibility: :public}, actor(a, :member))
+    assert {:error, %Ash.Error.Invalid{}} = upd(post, %{visibility: :public}, actor(a, :member))
+    assert {:ok, _} = upd(shown, %{title: "More news"}, actor(a, :member))
+    assert {:ok, %{visibility: :public}} = upd(shown, %{visibility: :public}, actor(a, :admin))
   end
 
   test "Post: the public read shows an article only when it is public and published" do
     assert described(Post, "visibility") =~ "internal by default. The public help pages show an article only when it is public and published"
     a = org()
     post = fn attrs -> mk!(Post, a, Map.put(attrs, :title, "News")) end
-    shown = post.(%{status: :published, visibility: :public})
+
+    publish = fn row ->
+      {:ok, published} = upd(row, %{}, actor(a, :admin), :publish)
+      published
+    end
+
+    shown = publish.(post.(%{visibility: :public}))
     draft = post.(%{visibility: :public})
-    internal = post.(%{status: :published})
+    internal = publish.(post.(%{}))
     assert internal.visibility == :internal
 
     seen = Post |> Ash.Query.for_read(:read_public, %{org_id: a}) |> Ash.read!() |> Enum.map(& &1.id)
@@ -115,7 +144,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
   end
 
   test "Page: the archive action takes the blocks along, and restoring brings them back; the search settings stay" do
-    assert resource_text(Page) =~ "The archive action archives its blocks too"
+    assert resource_text(Page) =~ "Archiving it archives its blocks too"
     assert related(Page, "blocks") =~ "archived and restored with it"
     assert resource_text(SeoMeta) =~ "it stays when its page or article is archived"
 
@@ -126,11 +155,14 @@ defmodule Demo.ContentCatalogBehaviourTest do
     loose = mk!(Block, a, %{name: "Footer"})
     seo = mk!(SeoMeta, a, %{meta_title: "Pricing", page_id: page.id})
 
-    {:ok, _} = Archival.archive(page, actor: who)
-    assert ids(Block, who) == [loose.id]
-    assert ids(SeoMeta, who) == [seo.id]
-    {:ok, _} = Page |> Ash.Query.for_read(:archived) |> Ash.read_one!(actor: who) |> Archival.restore(actor: who)
-    assert block.id in ids(Block, who)
+    # a plain destroy does the same as the archive action
+    for archive <- [&Archival.archive/2, &Ash.destroy(&1, Keyword.put(&2, :return_destroyed?, true))] do
+      {:ok, _} = page |> archive.(actor: who)
+      assert ids(Block, who) == [loose.id]
+      assert ids(SeoMeta, who) == [seo.id]
+      {:ok, _} = Page |> Ash.Query.for_read(:archived) |> Ash.read_one!(actor: who) |> Archival.restore(actor: who)
+      assert block.id in ids(Block, who)
+    end
   end
 
   test "a version is written for every change of a page, an article and a block, the archive included" do
@@ -150,6 +182,11 @@ defmodule Demo.ContentCatalogBehaviourTest do
       assert Enum.map(history, & &1.version_action_type) == [:create, :update, :destroy]
       [key] = first |> Map.keys() |> Enum.map(&to_string/1)
       assert Enum.map(history, & &1.changes[key]) |> Enum.take(2) == ["A", "B"]
+      # RED: no actor writes, changes or removes a row of it; CONTROL: the three rows above, written by the versioning
+      [first_row | _] = history
+      row_attrs = %{version_action_type: :update, version_source_id: row.id, org_id: a, changes: %{}}
+      assert {:error, %Ash.Error.Forbidden{}} = create(version, row_attrs, actor(a, :owner))
+      assert {:error, %Ash.Error.Forbidden{}} = upd(first_row, %{}, actor(a, :owner))
       # RED: another organization sees none of it; CONTROL: the three rows above
       assert version |> Ash.read!(actor: actor(org(), :admin)) == []
     end
@@ -168,7 +205,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
 
   test "Task and Project: what archiving takes along, what a change of state leaves alone, and no task below itself" do
     assert resource_text(Project) =~ "its tasks stay when it is archived"
-    assert resource_text(Task) =~ "The archive action archives its subtasks too"
+    assert resource_text(Task) =~ "Archiving it archives its subtasks too"
     assert related(Task, "subtasks") =~ "archived and restored with it"
     assert related(Task, "parent") =~ "A write that would put a task below itself is refused, as is a parent of another organization"
     assert related(Task, "project") =~ "a write is refused unless it is in the same organization"
@@ -190,7 +227,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
 
     {:ok, _} = Archival.archive(project, actor: who)
     assert Enum.sort(ids(Task, who)) == Enum.sort([top.id, below.id])
-    {:ok, _} = Archival.archive(top, actor: who)
+    :ok = Ash.destroy(top, actor: who)
     assert ids(Task, who) == []
     {:ok, _} = Task |> Ash.Query.for_read(:archived) |> Ash.Query.filter(id == ^top.id) |> Ash.read_one!(actor: who) |> Archival.restore(actor: who)
     assert Enum.sort(ids(Task, who)) == Enum.sort([top.id, below.id])

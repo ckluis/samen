@@ -1,0 +1,19 @@
+# SABOTAGE: A label that holds the name and more is not counted.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/clear_names_test.exs
+# MUST_FAIL: a label that repeats the name is replaced; a label of another kind stays
+diff --git a/samen_core/lib/samen/clear_names.ex b/samen_core/lib/samen/clear_names.ex
+index 51b22234..0ea53261 100644
+--- a/samen_core/lib/samen/clear_names.ex
++++ b/samen_core/lib/samen/clear_names.ex
+@@ -108,7 +108,7 @@ defmodule Samen.ClearNames do
+   defp repeats?(label, stored) do
+     name = stored |> Jason.decode!() |> Map.values() |> Enum.map_join(" ", &to_string/1) |> words()
+     label = words(label)
+-    name != [] and label != [] and (name -- label == [] or Enum.all?(label, &(&1 in name)))
++    name != [] and label != [] and (Enum.sort(name) == Enum.sort(label) or Enum.all?(label, &(&1 in name)))
+   end
+ 
+   defp words(text), do: text |> String.downcase() |> String.split(~r/[^\p{L}\p{M}\p{N}]+/u, trim: true)

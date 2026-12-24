@@ -89,6 +89,20 @@ defmodule Samen.Info do
       (function_exported?(resource, :version_source_resource, 0) and framework?(resource.version_source_resource()))
   end
 
+  @doc "The write actions a framework resource opens below the member role, each with its reason (`Samen.Transformers.SuiteWriteRights`)."
+  @spec open_writes(Spark.Dsl.t() | module()) :: [{atom(), String.t()}]
+  def open_writes(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :open_writes, [])
+
+  @doc """
+  The state fields of a framework resource, each with the actions that may take it as input. `archived_at` of an archivable one is
+  always among them: the archive and restore actions set it (`Samen.Transformers.SuiteWriteRights`).
+  """
+  @spec owned_fields(Spark.Dsl.t() | module()) :: [{atom(), [atom()]}]
+  def owned_fields(resource) do
+    declared = Spark.Dsl.Extension.get_opt(resource, [:samen], :owned_fields, [])
+    if archivable?(resource), do: Keyword.put_new(declared, :archived_at, []), else: declared
+  end
+
   @doc "The fields the operator's config added to the resource (`Samen.OperatorFields`), in the declared order."
   @spec operator_fields(Spark.Dsl.t() | module()) :: [Samen.OperatorFields.field()]
   def operator_fields(resource) do

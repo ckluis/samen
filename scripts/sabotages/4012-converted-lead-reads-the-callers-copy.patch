@@ -1,0 +1,19 @@
+# SABOTAGE: The copy a caller loaded says whether a lead is converted.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/sales_ops_scope_test.exs
+# MUST_FAIL: RED: nothing but convert makes a lead converted or ends that; CONTROL: the other statuses are free
+diff --git a/samen_core/lib/samen/scopes/sales_ops/converted_by_convert.ex b/samen_core/lib/samen/scopes/sales_ops/converted_by_convert.ex
+index 8a1e3bcd..3007cfd2 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/converted_by_convert.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/converted_by_convert.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Scopes.SalesOps.ConvertedByConvert do
+ 
+   defp keep(changeset), do: if(converted?(changeset), do: refuse(changeset, "a converted lead stays converted"), else: changeset)
+ 
+-  defp converted?(changeset), do: Samen.Policy.StoredRow.lock(changeset, [:status]).status == :converted
++  defp converted?(changeset), do: changeset.data.status == :converted
+ 
+   defp refuse(changeset, message), do: Changeset.add_error(changeset, field: :status, message: message)
+ end

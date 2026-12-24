@@ -1,0 +1,19 @@
+# SABOTAGE: A record loaded before the conversion converts again.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/sales_ops_scope_test.exs
+# MUST_FAIL: RED: a record loaded before the conversion converts no second time; CONTROL: the first did
+diff --git a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+index 4ef90801..5e6e96f4 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
+     opportunity_mod = Keyword.fetch!(opts, :opportunity_mod)
+ 
+     changeset
+-    |> Ash.Changeset.before_action(&ConvertedByConvert.once/1)
++    |> Ash.Changeset.before_action(fn changeset -> if changeset.data.status == :converted, do: ConvertedByConvert.once(changeset), else: changeset end)
+     |> Ash.Changeset.after_action(fn changeset, lead ->
+       convert(changeset, lead, person_mod, opportunity_mod)
+     end)

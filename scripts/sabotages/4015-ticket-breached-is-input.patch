@@ -1,0 +1,19 @@
+# SABOTAGE: A person states that a deadline has passed.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_scope_rbac_red_path_test.exs
+# MUST_FAIL: member cannot set breached=true directly (only the SlaBreachWorker does), nor can an admin
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index d0bb9f3f..f30a3aca 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -167,7 +167,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+ 
+         # The breach worker decides that a deadline passed (Samen.Transformers.SuiteWriteRights).
+         samen do
+-          owned_fields(breached: [])
++          owned_fields([])
+         end
+ 
+         resource do

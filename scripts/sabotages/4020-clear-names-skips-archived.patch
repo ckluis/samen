@@ -1,0 +1,19 @@
+# SABOTAGE: The label of an archived contact is not looked at.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/clear_names_test.exs
+# MUST_FAIL: an archived contact counts too
+diff --git a/samen_core/lib/samen/clear_names.ex b/samen_core/lib/samen/clear_names.ex
+index 51b22234..1ec64f21 100644
+--- a/samen_core/lib/samen/clear_names.ex
++++ b/samen_core/lib/samen/clear_names.ex
+@@ -56,7 +56,7 @@ defmodule Samen.ClearNames do
+   defp sweep(resource, apply?) do
+     repo = AshPostgres.DataLayer.Info.repo(resource, :mutate)
+ 
+-    for action <- [:read, :archived], Ash.Resource.Info.action(resource, action), row <- rows(resource, action), reduce: empty() do
++    for action <- [:read], Ash.Resource.Info.action(resource, action), row <- rows(resource, action), reduce: empty() do
+       counts ->
+         verdict = verdict(row, repo)
+         counts = counts |> bump(:checked) |> bump(verdict)

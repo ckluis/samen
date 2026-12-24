@@ -250,10 +250,12 @@ defmodule Demo.SupportInboundIngestTest do
     # SABOTAGE twin: the raw input DID carry the live tag — the scan is refutable.
     assert xss_subject =~ "<script"
 
-    # contact display_name stored sanitized.
-    {:ok, person} = Ash.get(Person, r.contact_id, authorize?: false)
-    refute person.display_name =~ "<script"
-    assert person.display_name =~ "Mallory"
+    # The label of the contact holds nothing the sender wrote; the name itself is in the vault, sanitized.
+    {:ok, person} = Ash.get(Person, r.contact_id, load: [:full_name], authorize?: false)
+    assert person.display_name == "Email sender"
+    name = resolve_on_plane(person, Person, :tenant, repo: Demo.Repo).full_name
+    assert inspect(name) =~ "Mallory"
+    refute inspect(name) =~ "<script"
 
     # message body, revealed on the tenant plane, carries no live tag/handler.
     body = resolve_on_plane(load_msg(r.message_id), Message, :tenant, repo: Demo.Repo).body

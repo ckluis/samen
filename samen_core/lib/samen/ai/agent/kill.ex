@@ -138,7 +138,7 @@ defmodule Samen.AI.Agent.Kill do
     # Kernel-only writes (the Samen.AI.Agent.Run posture): Breaker/Health are the only
     # authors, and both gate on the operator role in application code before writing.
     policy action_type([:create, :update, :destroy]) do
-      authorize_if(always())
+      forbid_if(always())
     end
   end
 end

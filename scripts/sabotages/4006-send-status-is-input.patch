@@ -1,0 +1,18 @@
+# SABOTAGE: An update sets how far a message has come.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: Send: the state, the times and the recipient of a message are not input of an update
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index 5c9d5ac6..74eefcbf 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -488,7 +488,6 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+             subscriber_id: [:create_checked],
+             campaign_id: [:create_checked],
+             template_id: [:create_checked],
+-            status: [],
+             queued_at: [],
+             sent_at: [],
+             idempotency_key: [],

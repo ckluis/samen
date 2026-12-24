@@ -163,6 +163,25 @@ Store the role as a **bounded `:atom` attribute** with `constraints: [one_of: Sa
 
 ---
 
+### The floor of a framework resource, and its state fields
+
+A blueprint in samen_core or samen_web says `use Samen.Resource, framework: true, ...`. `Samen.Transformers.SuiteWriteRights` then puts one
+policy ahead of yours: a create, update or destroy by an actor below `:member` is refused, and no `bypass` skips it. Your own policies
+still decide and may ask for more. Three things to say in the resource:
+
+    samen do
+      # a write every role may do, with the reason
+      open_writes(update: "a person marks their own notification read")
+      # a field that says how far the record has come, with the actions that may take it; [] is the framework alone
+      owned_fields(status: [:publish, :mark_archived], delivered_at: [])
+    end
+
+- The framework's own writes pass `authorize?: false`; a policy never says `authorize_if(always())` because "only a worker calls it".
+- A rule about what a record already is reads the stored row (`Samen.Policy.StoredRow.lock/2` in a `before_action`), not `changeset.data`.
+- Add the resource to `samen_core/priv/suite_rights.txt`. The failing test prints the lines; read them before you paste them.
+
+---
+
 ## 5 · PII routing (🔒 fields)
 
 For every 🔒 field in the scope table, route it through the vault with `pii_attribute`:

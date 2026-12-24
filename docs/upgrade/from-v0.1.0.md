@@ -57,6 +57,7 @@ steps, in order:
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
+- **D47** Who writes the framework's records, and names in plain labels — The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2442,6 +2443,54 @@ Why: the window in which both stores hold keys is meant to be short, and it ends
 open, `mix samen.doctor --db` says so, and the erasure of everybody erased since the import is reported as not complete.
 (CHANGELOG: "Added: the managed key store")
 
+### D47. Who writes the framework's records, and names in plain labels
+
+**Operator part.** The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
+
+**When this applies.** Your app mounts any framework scope (`rg -n 'use Samen.Scopes' lib`). There is no migration. Your own resources
+keep their own rules; one with `archivable: true` gets step 4.
+
+1. A create, update or destroy of a framework resource needs the `:member` role at least. A person with the `:viewer` role reads, manages
+   their own notifications and profile, and writes nothing else. Code of yours that wrote as a viewer, or with an actor without a role,
+   passes a member's scope, or `authorize?: false` when it is the app's own work (a job, a webhook, an import).
+2. These fields are no longer input of `create` and `update`; a call that names one is refused with `No such input`:
+
+   | Resource | Field | Changes through |
+   |---|---|---|
+   | CMS `Page`, `Post` | `status`, `published_at` | `:publish`, `:unpublish`, `:mark_archived` (admin) |
+   | Marketing `Send` | `subscriber_id`, `campaign_id`, `template_id` | `:create_checked` |
+   | Marketing `Send` | `status`, `queued_at`, `sent_at`, `idempotency_key`, `provider_message_id` | the framework |
+   | Support `Ticket` | `breached` | `Samen.Scopes.Support.SlaBreachWorker` |
+   | SalesOps `Lead` | `converted_at`, `converted_person_id`, `converted_opportunity_id` | `:convert` |
+   | every archivable one | `archived_at` | `:archive`, `:restore` |
+
+   A lead's `status` takes every value but `:converted`, and a converted lead stays converted. The `visibility` of a published post needs
+   the `:admin` role. An import or a seed that has to state such a field uses `Ash.Changeset.force_change_attributes/2` with
+   `authorize?: false`. A mail provider's webhook of your own that updated a `Send` does the same.
+3. No person writes these, an owner included: a `Version` row, the agent's turns, stops and folds, `Usage` and `UsageEvent`, `Approval.open`
+   and `cancel` (call `Samen.Approvals`), `SupportReplyDraft.mark_sent`, a chat participant's removal. Code of yours that does the
+   framework's part passes `authorize?: false`.
+4. `Ash.destroy/2` on an archivable resource does what `Samen.Archival.archive/2` does: it writes a `record_archived` audit event and
+   archives the parts (a ticket's conversations, a page's blocks, a task's subtasks). Use `:destroy_permanently` where you want the row gone.
+5. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`.
+6. `display_name` of a contact is a plain text, so it is not masked and an erasure does not reach it. The framework writes a neutral text
+   there. Stored contacts are the person's to decide. On the running deployment, with its key store, count them:
+
+       mix samen.names.clear_copies
+
+   It opens each name, compares, changes nothing and prints counts, never a name: labels that repeat the name, labels of erased persons, and
+   rows whose key is not readable. After a backup, `mix samen.names.clear_copies --apply` replaces the counted labels by `Contact` and
+   `Erased contact`. Lists sorted by that label change their order, and there is no way back other than the backup. On a release
+   without Mix call `Samen.ClearNames.run([])` and then `Samen.ClearNames.run(apply: true)` in the running app.
+
+Find it: `rg -n 'status: :published|published_at:|breached:|converted_|archived_at:|role: :viewer|display_name:' lib priv test`
+
+**Check.** `mix test` passes, a viewer's write on a framework page answers forbidden and a member's passes, and the counting command ends with
+`0 repeat the name`.
+
+Why: a role, a state and a name each have one place that decides. If skipped: calls that name an owned field fail, and labels stored
+earlier keep the name. (CHANGELOG: "Changed: who may write the framework's own records, and what a write may say")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2922,6 +2971,8 @@ D40 (the erasures after a restore) comes from the build, not from the upgrade te
 D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
 
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again. No app was moved, no production build ran the store, and no platform's one-off command was tried with a volume and the database at once.
+
+D47 (who writes the framework's records) comes from the build, not from the upgrade test: `samen_core/test/suite_write_rights_test.exs`, `samen_core/test/clear_names_test.exs` and the behaviour tests of demo. The command ran on test databases only, and no upgraded app was run through it.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
