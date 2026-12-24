@@ -1,0 +1,19 @@
+# SABOTAGE: The cost of an organisation is given without an operator role
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: the operator's way in asks for an operator role first
+diff --git a/samen_core/lib/samen/ai/agent/health.ex b/samen_core/lib/samen/ai/agent/health.ex
+index 16336ce9..30b35279 100644
+--- a/samen_core/lib/samen/ai/agent/health.ex
++++ b/samen_core/lib/samen/ai/agent/health.ex
+@@ -243,7 +243,7 @@ defmodule Samen.AI.Agent.Health do
+   """
+   @spec costs(Actor.t() | term(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
+   def costs(operator, org_id, opts \\ []) do
+-    if may_view?(operator), do: Samen.AI.Cost.rollup(org_id, opts), else: {:error, :not_authorized}
++    if may_view?(operator) or true, do: Samen.AI.Cost.rollup(org_id, opts), else: {:error, :not_authorized}
+   end
+ 
+   @doc "The durable kill rows for one org (token-only), newest first."

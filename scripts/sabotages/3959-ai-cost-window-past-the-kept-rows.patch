@@ -1,0 +1,19 @@
+# SABOTAGE: The roll-up claims days whose rows are already deleted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: covers the last days, and no more than the rows are kept for
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index 6ec5241a..ce0b74cb 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -166,7 +166,7 @@ defmodule Samen.AI.Cost do
+   end
+ 
+   defp read(org_id, table, opts) do
+-    days = min(Keyword.get(opts, :days, @default_days), Trace.config!().retention_days)
++    days = Keyword.get(opts, :days, @default_days)
+     today = Keyword.get_lazy(opts, :today, &Date.utc_today/0)
+     first = Date.add(today, 1 - days)
+     groups = org_id |> groups(DateTime.new!(first, ~T[00:00:00])) |> Enum.map(&priced(&1, table))

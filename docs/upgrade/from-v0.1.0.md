@@ -2511,7 +2511,7 @@ says that the calls are not recorded.
        config :samen_core, Samen.AI.Trace,
          currency: "USD",
          prices: [
-           %{provider: Samen.AI.Provider.Anthropic, model: "<model id>", from: ~D[2026-01-01],
+           %{provider: SamenAnthropic.Provider, model: "<model id>", from: ~D[2026-01-01],
              input: 3_000_000, cached_input: 300_000, output: 15_000_000}
          ]
 
@@ -2525,7 +2525,8 @@ says that the calls are not recorded.
 4. The map form (`prices: %{"<model id>" => %{input_per_mtok: ...}}`) still works, for every provider and day. The app does not start with a
    rate that has more than six decimals, with an entry of another shape, or with two entries for the same provider, model and day.
 
-The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost.
+The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost. Tokens written to the provider's prompt cache are recorded as
+fresh input and priced as such; where the provider charges more for them, its bill is higher than the page.
 
 **Check.** Open `/operator/agents/:org_id` for an organisation with AI calls: a cost per agent and per day, and no model under "No price
 configured". The person compares a day with the provider's bill.

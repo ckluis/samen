@@ -347,6 +347,7 @@ wherever the model-call store is configured.
 - **Who sees it.** The operator, on the agent-health page, after the same role check and impersonation session as the rest of that page
   (`Samen.AI.Agent.Health.costs/3`). It stands there on a host without the agent tables too. An organisation's own admins have no page
   for it: it is what the operator pays its provider, and the usage page of an organisation shows quantities and no price (ADR-051).
+- A token written to the prompt cache is recorded as fresh input, so it is priced as fresh input. A rate of its own needs a fourth count on the row.
 - It stays a view of the trace. The billing source is the turn log, as before.
 
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)

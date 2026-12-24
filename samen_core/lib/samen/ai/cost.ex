@@ -8,7 +8,7 @@ defmodule Samen.AI.Cost do
       config :samen_core, Samen.AI.Trace,
         currency: "USD",
         prices: [
-          %{provider: Samen.AI.Provider.Anthropic, model: "model-id", from: ~D[2026-01-01],
+          %{provider: SamenAnthropic.Provider, model: "model-id", from: ~D[2026-01-01],
             input: 3_000_000, cached_input: 300_000, output: 15_000_000}
         ]
 
@@ -25,6 +25,9 @@ defmodule Samen.AI.Cost do
 
   `rollup/2` counts apart, and leaves out of the amount: calls with no price, calls the provider reported no tokens for, and calls of a
   simulated provider. An amount with no priced call in it is `nil`.
+
+  A token written to the provider's prompt cache is recorded as a fresh input token, and so priced as one. A provider that charges
+  more for the write bills more than is shown.
 
   The roll-up reaches back as far as the rows do (`retention_days`), and a call made inside a database transaction has no row.
   """

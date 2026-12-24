@@ -81,9 +81,9 @@ defmodule Samen.AI.CostTest do
     end
 
     test "a price is of one provider and one model" do
-      table = table!([@entry, %{@entry | provider: Samen.AI.Provider.Anthropic, input: 1}])
+      table = table!([@entry, %{@entry | provider: SamenAnthropic.Provider, input: 1}])
       assert Cost.price(table, "Acme.Llm", "model-a", @today, {1, 0, 0}) == {:ok, 3_000_000}
-      assert Cost.price(table, "Samen.AI.Provider.Anthropic", "model-a", @today, {1, 0, 0}) == {:ok, 1}
+      assert Cost.price(table, "SamenAnthropic.Provider", "model-a", @today, {1, 0, 0}) == {:ok, 1}
       assert Cost.price(table, "Other.Llm", "model-a", @today, {1, 0, 0}) == :unpriced
       assert Cost.price(table, "Acme.Llm", "model-b", @today, {1, 0, 0}) == :unpriced
       assert Cost.price(table, nil, nil, @today, {1, 0, 0}) == :unpriced
