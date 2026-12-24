@@ -1,0 +1,18 @@
+# SABOTAGE: a saved schedule has no next time and never runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: it is the next time of the cron expression
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index a6d51d55..a54ae414 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -141,7 +141,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
+         changes do
+           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
+           # ADR-039 §4.1: a schedule that is saved gets its next time.
+-          change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
+         end
+ 
+         actions do

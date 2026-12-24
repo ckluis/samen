@@ -1,0 +1,19 @@
+# SABOTAGE: A required extra column is not a difference
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: a nullable operator column is not a difference; every other extra column is
+diff --git a/samen_core/lib/samen/schema/diff.ex b/samen_core/lib/samen/schema/diff.ex
+index cde75ac1..edd34cd4 100644
+--- a/samen_core/lib/samen/schema/diff.ex
++++ b/samen_core/lib/samen/schema/diff.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Schema.Diff do
+     sections ++ scalars ++ grants
+   end
+ 
+-  defp operator_column?(:column, name, {:absent, %{"null" => true}}), do: Regex.match?(~r/\A(pii_)?[a-z]{3}_x_/, name)
++  defp operator_column?(:column, name, {:absent, _}), do: Regex.match?(~r/\A(pii_)?[a-z]{3}_x_/, name)
+   defp operator_column?(_kind, _name, _difference), do: false
+ 
+   defp entries(expected, actual) do

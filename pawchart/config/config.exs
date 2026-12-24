@@ -66,6 +66,14 @@ config :samen_core, :host_domains, [
   Samen.Replay.Domain
 ]
 
+# The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
+config :samen_core, :public_routes, %{
+  "GET /" => "a fixed page with links; each page it links to has its own gate, and the organisation it names is the sample one",
+  "GET /healthz" => "the load balancer asks whether the process is up; it names nothing",
+  "GET /readyz" => "the load balancer asks whether the app can serve; it names no tenant",
+  "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"
+}
+
 # ADR-052 P2 — the replay capture tables (Samen.Replay.Session / Frame) persist in this host's
 # repo (compile-time; the `samen_ai_*_repo` seam). Capture itself stays OFF until the host
 # passes `replay:` to `Samen.Observability.child_specs/2` AND an org's `samen.replay` flag is on.

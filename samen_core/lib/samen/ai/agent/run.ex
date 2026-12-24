@@ -77,6 +77,7 @@ defmodule Samen.AI.Agent.Run do
       # while the run is PARKED on a human decision (A4 — `Samen.AI.Agent.cancel/2`
       # withdraws the pending approval in the same breath).
       transition(:cancel, from: [:queued, :running, :awaiting_approval], to: :cancelled)
+      transition(:drop_held, from: [:queued, :running], to: :cancelled)
 
       # A4 (ADR-047 §5.3): the propose-then-approve park. A write tool NEVER executes in
       # the turn — the turn opens an E3 approval and the run parks here, non-terminal
@@ -503,6 +504,24 @@ defmodule Samen.AI.Agent.Run do
     # cross-plane.
     read :due_scan do
       pagination(keyset?: true, required?: false)
+      # A lapsed proposal is ended however late the scan comes: that only withdraws it.
+      prepare({Samen.Jobs.OverdueHold, due: :next_turn_at, except_state: :awaiting_approval})
+    end
+
+    # The operator's answer to a run held as overdue (`Samen.Jobs.Overdue`). Kernel-only, like every write here.
+    update :release_held do
+      accept([])
+      require_atomic?(false)
+      change({Samen.Jobs.HeldChange, due: :next_turn_at, release: true})
+    end
+
+    update :drop_held do
+      accept([])
+      require_atomic?(false)
+      change({Samen.Jobs.HeldChange, due: :next_turn_at})
+      change(set_attribute(:next_turn_at, nil))
+      change(set_attribute(:error_kind, "cancelled"))
+      change(transition_state(:cancelled))
     end
 
     # System maintenance action driven by the :agent_turn_due AshOban trigger (A2's

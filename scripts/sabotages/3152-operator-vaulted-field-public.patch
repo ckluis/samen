@@ -1,0 +1,19 @@
+# SABOTAGE: A vaulted operator field is public
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/fields_test.exs
+# MUST_FAIL: no field is public: what serves public attributes shows none of them
+diff --git a/samen_core/lib/samen/transformers/materialize_pii.ex b/samen_core/lib/samen/transformers/materialize_pii.ex
+index 5ef81814..cec08527 100644
+--- a/samen_core/lib/samen/transformers/materialize_pii.ex
++++ b/samen_core/lib/samen/transformers/materialize_pii.ex
+@@ -144,7 +144,7 @@ defmodule Samen.Transformers.MaterializePii do
+       source: source_for(pii_attr, abbrev),
+       allow_nil?: true,
+       # an operator's field is shown by the app's own code only, and a default read answers it (`Samen.OperatorFields`)
+-      public?: not Samen.OperatorFields.name?(name),
++      public?: true,
+       select_by_default?: Samen.OperatorFields.name?(name),
+       writable?: true,
+       sensitive?: true,

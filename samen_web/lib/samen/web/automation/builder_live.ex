@@ -21,7 +21,8 @@ defmodule Samen.Web.Automation.BuilderLive do
     * **Actions** — the action-kind picker is sourced LIVE from
       `Samen.Automation.Action.kinds/0` (T39's `notify` + T40's remaining seven) —
       never a hardcoded list, so a host's `config :samen_core, Samen.Automation.Action,
-      extra: %{...}` addition shows up with zero builder changes.
+      extra: %{...}` addition shows up with zero builder changes. Choosing a kind shows
+      that kind's own settings (`Samen.Web.Automation.ActionForm`).
     * **Pause/resume** — writes the TENANT `status` switch (`:draft | :active |
       :paused`) through the ordinary `:update` action — the SAME kill-switch column
       family T39/T42 read, never a parallel mechanism (see `Reads.toggle_pause/3`).
@@ -42,6 +43,7 @@ defmodule Samen.Web.Automation.BuilderLive do
   import Samen.Web.Automation.Live, only: [assign_mount: 2, automation_sidebar: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
+  alias Samen.Web.Automation.ActionForm
   alias Samen.Web.Automation.Reads
   alias Samen.Web.CurrentOrg
   alias Samen.Web.TenantActor
@@ -251,16 +253,20 @@ defmodule Samen.Web.Automation.BuilderLive do
     end
   end
 
+  # The form follows the chosen kind; what was typed for a setting both kinds have stays. Nothing is written.
+  def handle_event("change_action", %{"action" => params}, socket),
+    do: {:noreply, assign(socket, action_error: nil, action_form: action_form(params["kind"], params))}
+
   def handle_event("add_action", %{"action" => params}, socket) do
     %{edit_workflow: wf} = socket.assigns
-    action = build_action(params)
+    action = ActionForm.build(params)
 
     case guarded_write(socket, &Reads.add_action(&1, &2, wf.id, action)) do
       {:ok, socket} ->
         {:noreply, socket |> assign(action_error: nil, action_form: blank_action_form()) |> reload()}
 
       {:error, message, socket} ->
-        {:noreply, assign(socket, action_error: message, action_form: to_form(params, as: :action))}
+        {:noreply, assign(socket, action_error: message, action_form: action_form(action["kind"], params))}
     end
   end
 
@@ -392,17 +398,8 @@ defmodule Samen.Web.Automation.BuilderLive do
     }
   end
 
-  defp blank_action_form,
-    do: to_form(%{"kind" => "notify", "recipient" => "owner", "event_type" => "workflow.fired", "template_key" => "workflow_notify"}, as: :action)
-
-  defp build_action(params) do
-    %{
-      "kind" => params["kind"] || "notify",
-      "recipient" => blank_default(params["recipient"], "owner"),
-      "event_type" => blank_default(params["event_type"], "workflow.fired"),
-      "template_key" => blank_default(params["template_key"], "workflow_notify")
-    }
-  end
+  defp blank_action_form, do: action_form("notify", %{})
+  defp action_form(kind, typed), do: to_form(ActionForm.params(kind || "notify", typed), as: :action)
 
   defp trim(v) when is_binary(v), do: String.trim(v)
   defp trim(_), do: ""
@@ -415,8 +412,6 @@ defmodule Samen.Web.Automation.BuilderLive do
   end
 
   defp blank_to_nil(_), do: nil
-
-  defp blank_default(v, default), do: blank_to_nil(v) || default
 
   defp safe_enum(v, allowed, default) when is_binary(v) do
     if v in allowed, do: String.to_existing_atom(v), else: default
@@ -431,6 +426,9 @@ defmodule Samen.Web.Automation.BuilderLive do
   defp safe_enum_or_nil(_, _allowed), do: nil
 
   defp run_error_copy(:no_automation_module), do: "Automation is not configured on this host."
+  defp run_error_copy(:draft), do: "This workflow is a draft. Activate it first; nothing was run."
+  defp run_error_copy(:paused), do: "This workflow is paused. Resume it first; nothing was run."
+  defp run_error_copy(:operator_stopped), do: "The operator has stopped this workflow. Nothing was run."
   defp run_error_copy(_other), do: "That run could not be enqueued."
 
   # -- render ------------------------------------------------------------------
@@ -524,7 +522,7 @@ defmodule Samen.Web.Automation.BuilderLive do
                     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                       <.button phx-click="edit_workflow" phx-value-id={wf.id} id={"edit-#{wf.id}"}>Edit</.button>
                       <.button phx-click="toggle_pause" phx-value-id={wf.id} id={"pause-#{wf.id}"}>
-                        {if wf.status == :paused, do: "Resume", else: "Pause"}
+                        {switch_label(wf.status)}
                       </.button>
                       <.button phx-click="run_now" phx-value-id={wf.id} id={"run-now-#{wf.id}"}>Run now</.button>
                     </div>
@@ -614,19 +612,15 @@ defmodule Samen.Web.Automation.BuilderLive do
               <table :if={(wf_actions(@edit_workflow)) != []} class="tbl" id="workflow-actions">
                 <thead>
                   <tr>
-                    <th scope="col" style="width:16%">Kind</th>
-                    <th scope="col" style="width:20%">Recipient</th>
-                    <th scope="col" style="width:26%">Event type</th>
-                    <th scope="col" style="width:26%">Template</th>
+                    <th scope="col" style="width:24%">Kind</th>
+                    <th scope="col" style="width:64%">Settings</th>
                     <th scope="col" style="width:12%"><span class="sr-only">Remove</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr :for={{a, idx} <- Enum.with_index(wf_actions(@edit_workflow))} class="action-row" id={"action-#{idx}"}>
                     <td class="action-kind" style="font-weight:500">{cond_field(a, "kind")}</td>
-                    <td class="action-recipient">{cond_field(a, "recipient")}</td>
-                    <td class="action-event-type">{cond_field(a, "event_type")}</td>
-                    <td class="action-template">{cond_field(a, "template_key")}</td>
+                    <td class="action-settings">{ActionForm.summary(a)}</td>
                     <td>
                       <.button phx-click="remove_action" phx-value-index={idx}>Remove</.button>
                     </td>
@@ -638,11 +632,17 @@ defmodule Samen.Web.Automation.BuilderLive do
                 {@action_error}
               </div>
 
-              <.simple_form :let={f} for={@action_form} id="action-form" phx-submit="add_action">
+              <.simple_form :let={f} for={@action_form} id="action-form" phx-change="change_action" phx-submit="add_action">
                 <.form_field field={f[:kind]} label="Action kind" type="select" options={action_kind_options(@action_kinds)} />
-                <.form_field field={f[:recipient]} label="Recipient" placeholder="owner" />
-                <.form_field field={f[:event_type]} label="Event type" placeholder="workflow.fired" />
-                <.form_field field={f[:template_key]} label="Template key" placeholder="workflow_notify" />
+                <%= for setting <- ActionForm.fields(f[:kind].value) do %>
+                  <.form_field
+                    field={f[setting.name]}
+                    label={setting.label}
+                    type={setting_type(setting.as)}
+                    options={setting_options(setting.as)}
+                    placeholder={setting.hint}
+                  />
+                <% end %>
                 <:actions>
                   <.button variant="primary" type="submit" id="add-action-btn">Add action</.button>
                 </:actions>
@@ -650,7 +650,7 @@ defmodule Samen.Web.Automation.BuilderLive do
 
               <div style="display:flex;gap:8px;margin-top:16px">
                 <.button phx-click="toggle_pause" phx-value-id={@edit_workflow.id} id="modal-pause-btn">
-                  {if @edit_workflow.status == :paused, do: "Resume", else: "Pause"}
+                  {switch_label(@edit_workflow.status)}
                 </.button>
                 <.button phx-click="run_now" phx-value-id={@edit_workflow.id} id="modal-run-now-btn">Run now</.button>
                 <.button type="button" phx-click="close_edit">Done</.button>
@@ -669,6 +669,10 @@ defmodule Samen.Web.Automation.BuilderLive do
   defp modal_title(%{name: name}) when is_binary(name) and name != "", do: name
   defp modal_title(_), do: "Workflow"
 
+  defp switch_label(:draft), do: "Activate"
+  defp switch_label(:paused), do: "Resume"
+  defp switch_label(_active), do: "Pause"
+
   defp trigger_kind_options, do: @trigger_kinds
   defp event_options, do: @events
   defp op_options, do: @ops
@@ -678,6 +682,13 @@ defmodule Samen.Web.Automation.BuilderLive do
 
   defp action_kind_options([]), do: [{"notify", "notify"}]
   defp action_kind_options(kinds), do: Enum.map(kinds, &{&1, &1})
+
+  defp setting_type({:choice, _}), do: "select"
+  defp setting_type(:map), do: "textarea"
+  defp setting_type(_), do: "text"
+
+  defp setting_options({:choice, options}), do: Enum.map(options, &{&1, &1})
+  defp setting_options(_), do: []
 
   defp cond_field(m, key) when is_map(m), do: to_string(m[key] || m[String.to_atom(key)] || "—")
   defp cond_field(_, _), do: "—"

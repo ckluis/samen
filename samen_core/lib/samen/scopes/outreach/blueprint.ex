@@ -297,6 +297,22 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           # :sequence_step_due scheduler (bypass-authorized below).
           read :due_scan do
             pagination(keyset?: true, required?: false)
+            prepare({Samen.Jobs.OverdueHold, due: :next_send_at})
+          end
+
+          # The operator's answer to an enrolment held as overdue (`Samen.Jobs.Overdue`). No actor runs them.
+          update :release_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_send_at, release: true})
+          end
+
+          update :drop_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :next_send_at})
+            change(set_attribute(:status, :stopped))
+            change(set_attribute(:next_send_at, nil))
           end
 
           # System maintenance action driven by the :sequence_step_due AshOban
@@ -371,7 +387,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           # Nothing an actor may run: the cross-org worker actions (above, when they are not the worker's) and the
           # internal state setter `Samen.Sequences.transition/2` runs as an `authorize?: false` call (the
           # `ApiKey.mark_used` / `File.promote` precedent).
-          policy action([:advance_due, :due_scan, :system_advance]) do
+          policy action([:advance_due, :due_scan, :system_advance, :release_held, :drop_held]) do
             forbid_if(always())
           end
 

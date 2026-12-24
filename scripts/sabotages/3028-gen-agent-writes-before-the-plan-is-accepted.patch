@@ -5,12 +5,12 @@
 # TEST_FILES: test/gen_agent_install_test.exs
 # MUST_FAIL: the app's domain list is computed
 diff --git a/samen_core/lib/mix/tasks/samen.gen.agent.ex b/samen_core/lib/mix/tasks/samen.gen.agent.ex
-index f0852c49..cfe8c27c 100644
+index e7aad98..59de283 100644
 --- a/samen_core/lib/mix/tasks/samen.gen.agent.ex
 +++ b/samen_core/lib/mix/tasks/samen.gen.agent.ex
-@@ -46,8 +46,8 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
-     spec = Agent.build_spec(opts)
+@@ -49,8 +49,8 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
      Agent.validate!(spec)
+     Agent.refuse_overwrite!(spec)
      # Planned before anything is written: a config the installation cannot edit refuses the whole command.
 -    plan = AgentInstall.plan!(spec)
      [agent_path, test_path] = Agent.write!(spec)

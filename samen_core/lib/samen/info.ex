@@ -79,6 +79,12 @@ defmodule Samen.Info do
     Spark.Dsl.Extension.get_opt(resource, [:samen], :internal, false) == true
   end
 
+  @doc "The fields the operator's config added to the resource (`Samen.OperatorFields`), in the declared order."
+  @spec operator_fields(Spark.Dsl.t() | module()) :: [Samen.OperatorFields.field()]
+  def operator_fields(resource) do
+    Spark.Dsl.Extension.get_opt(resource, [:samen], :operator_fields, [])
+  end
+
   @doc """
   The logical attribute the resource's default keyset list page sorts by, or `nil`
   (`id`-only) — the `samen` section's `keyset_sort` (ARCH-4, `Samen.Indexing`).

@@ -32,6 +32,8 @@ defmodule Samen.Automation.NonPiiPredicates do
        action library; T39's `notify` config carries none, so this is vacuous today
        but the gate is live).
 
+  `check_steps/2` runs both gates over the steps of a workflow (ADR-061).
+
   Both default-DENY: an attribute that does not resolve to an eligible attribute of
   the target resource (unknown, vaulted, or plaintext) is refused.
   """
@@ -86,6 +88,19 @@ defmodule Samen.Automation.NonPiiPredicates do
     end
   end
 
+  @doc """
+  `check/3` over the steps of a workflow (ADR-061): the conditions of every `condition` step, the field a `wait` step waits
+  for, and the interpolations of every `actions` step.
+  """
+  @spec check_steps([map()], term()) :: :ok | {:error, :condition | :interpolation, term(), String.t()}
+  def check_steps(steps, resource_key) when is_list(steps) do
+    configs = for %{"kind" => kind, "config" => %{} = config} <- steps, do: {kind, config}
+    conditions = for {"condition", %{"conditions" => conditions}} <- configs, condition <- conditions, do: condition
+    waits = for {"wait", %{"attribute" => attribute}} <- configs, do: %{"attribute" => attribute}
+    actions = for {"actions", %{"actions" => actions}} <- configs, action <- actions, do: action
+    check(conditions ++ waits, actions, resource_key)
+  end
+
   # ---------------------------------------------------------------------------
   # The eligibility oracle (ADR-039 §4.4) — logical attribute names that project
   # through Samen.Cdc.Projection as a non-token, non-plaintext kind.
@@ -133,15 +148,9 @@ defmodule Samen.Automation.NonPiiPredicates do
     do: {:error, :condition, other, "resource_key is required and must be a resource module string"}
 
   defp resolve_resource(str) do
-    mod = String.to_existing_atom("Elixir." <> String.trim_leading(str, "Elixir."))
-
-    if Code.ensure_loaded?(mod) and function_exported?(mod, :spark_dsl_config, 0) do
-      {:ok, mod}
-    else
-      :error
+    with {:ok, mod} <- Samen.Suite.Names.resolve(str) do
+      if function_exported?(mod, :spark_dsl_config, 0), do: {:ok, mod}, else: :error
     end
-  rescue
-    ArgumentError -> :error
   end
 
   # ---------------------------------------------------------------------------

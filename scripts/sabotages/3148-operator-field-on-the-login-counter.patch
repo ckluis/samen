@@ -1,0 +1,19 @@
+# SABOTAGE: The counter of failed sign-ins is not recognised as sign-in data
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: five sign-in resources are recognised
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..d37f85ea 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -205,7 +205,7 @@ defmodule Samen.OperatorFields do
+   attempts. It takes no operator field.
+   """
+   @spec sign_in?([atom()]) :: boolean()
+-  def sign_in?(names), do: :password_hash in names or :token_digest in names or [:key_value, :failure_count] -- names == []
++  def sign_in?(names), do: :password_hash in names or :token_digest in names
+ 
+   # ---------------------------------------------------------------------------
+   # The columns

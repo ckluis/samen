@@ -1,0 +1,19 @@
+# SABOTAGE: the dry run prints a kind that is the author's own text
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: the dry run counts, names what does not convert by id and reason
+diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
+index 5391eba8..40d04b99 100644
+--- a/samen_core/lib/samen/automation/convert.ex
++++ b/samen_core/lib/samen/automation/convert.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Automation.Convert do
+ 
+     with {:ok, %{steps: steps, unknown: unknown}} <- Steps.from_flat(workflow),
+          :ok <- Steps.Validate.shape(steps) do
+-      rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
++      rows = for %{position: position, kind: kind} <- unknown, do: row(workflow, "action #{position} #{kind} is of a kind this app does not register; it is kept")
+       %{report | converts: report.converts + 1, unknown: Enum.reverse(rows) ++ report.unknown}
+     else
+       {:error, [problem | _]} -> %{report | refused: [row(workflow, Steps.Validate.message(problem)) | report.refused]}

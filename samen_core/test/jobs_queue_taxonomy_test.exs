@@ -192,7 +192,11 @@ defmodule Samen.Jobs.QueueTaxonomyTest do
     host_cron = {Oban.Plugins.Cron, crontab: [{"*/30 * * * *", Samen.Jobs.RollupRefreshWorker}]}
     plugins = [repo: SamenCore.TestRepo, plugins: [host_cron]] |> Jobs.install_defaults() |> Keyword.fetch!(:plugins)
 
-    assert host_cron in plugins
+    # The host's own cron block keeps its entries; the scans of the mounted resources are added behind them.
+    {Oban.Plugins.Cron, crontab: own} = host_cron
+    assert {_, crontab: installed} = List.keyfind(plugins, Oban.Plugins.Cron, 0)
+    assert Enum.take(installed, length(own)) == own
+    assert Enum.drop(installed, length(own)) == Samen.Jobs.Triggers.crontab()
     assert {Samen.Jobs.BootRun, workers: Jobs.default_boot_workers()} in plugins
   end
 

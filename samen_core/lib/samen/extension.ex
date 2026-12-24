@@ -132,6 +132,14 @@ defmodule Samen.Extension do
                 "`use Samen.Resource, keyset_sort: :name`. It must equal the " <>
                 "`default_sort` field of the resource's list view."
           ],
+          operator_fields: [
+            type: {:list, :map},
+            required: false,
+            default: [],
+            doc:
+              "The fields the operator's config declares for this resource (`Samen.OperatorFields`). Set by " <>
+                "`use Samen.Resource` from `config :samen_core, :operator_fields`, never by hand."
+          ],
           embeddable: [
             type: {:list, :atom},
             required: false,
@@ -177,6 +185,10 @@ defmodule Samen.Extension do
       # otherwise. Via a transformer (not the `versioned` DSL) so it composes with a
       # resource that already declares its own `changes` block (e.g. CMS Page's cascade).
       Samen.Transformers.VersionedSelect,
+      # OperatorFields: the operator's fields become attributes, before MaterializePii and AbbrevStorage give them their
+      # columns; OperatorFieldsAccept lets the primary create and update take them (ADR-058 §6).
+      Samen.Transformers.OperatorFields,
+      Samen.Transformers.OperatorFieldsAccept,
       Samen.Transformers.AbbrevStorage,
       Samen.Transformers.NoPanColumns,
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are

@@ -51,8 +51,11 @@ steps, in order:
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
+- **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
+- **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
+- **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -1183,7 +1186,8 @@ Why: the new `Samen.Reveal.RevealRequest` schema selects `rvq_org_id`. If skippe
 
 It writes one `CREATE INDEX CONCURRENTLY` migration of literal `{table, columns, name}` tuples over every org-scoped resource. On
 large tables run it in a quiet window: each index builds without blocking writes but reads the table once. Add
-`mix samen.verify.indexes` to your gate (step 13b of the reference `ci.sh`).
+`mix samen.verify.indexes` to your gate (step 13b of the reference `ci.sh`). Run the task on a migrated development database: it
+lists only the indexes that database lacks, and writes nothing when none is missing.
 
 Why: org-scoped pages are keyset pages that need an index led by `org_id`. If skipped: `mix samen.verify.indexes` fails naming
 the missing index. (CHANGELOG: "Tenant indexes (ARCH-4)")
@@ -2033,11 +2037,11 @@ Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib confi
 Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
 (CHANGELOG: "Added: the first generated agent sets up what it runs on")
 
-### D28. The gate refuses five more wrong moves
+### D28. The gate refuses eight more wrong moves
 
-This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
+This step changes `ci.sh`, `config/config.exs`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
 
-1. Two checks you already run see more, so they can fail as soon as you update:
+1. Three checks you already run see more, so they can fail as soon as you update:
    - `mix samen.verify.read_scope` judges a read whose `authorize?: false` sits on the query it is built from
      (`Ash.Query.for_read(…, authorize?: false) |> Ash.read!()`). Pin it with an `org_id` or `id` filter, or write
      `# authz-scope: <why>` above it and raise `--max-sanctioned` by one. A marker now covers the first call at or below it, a
@@ -2058,7 +2062,9 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
          reason: "The sender address of a template: the organisation's own mailbox, not a person's."
        })
      ```
-2. Add two steps to `ci.sh`, after `samen.verify.erasure_completeness`:
+   - `mix samen.verify.catalog_parity` refuses a table that no resource declares and no framework migration lays. Make it a
+     resource, drop it, or write why it stays outside: `config :samen_core, :uncatalogued_tables, %{"geo_shapes" => "why"}`.
+2. Add four steps to `ci.sh`, after `samen.verify.erasure_completeness`. Leave the last one out of an app without a Phoenix router:
 
    ```bash
    echo "--- mix samen.verify.read_scope (writes and raw repo calls)"
@@ -2066,8 +2072,14 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
 
    echo "--- mix samen.verify.resources (no ungoverned resource)"
    mix samen.verify.resources
+
+   echo "--- mix samen.verify.adapters (no adapter that only says ok)"
+   mix samen.verify.adapters
+
+   echo "--- mix samen.verify.routes (no open route without a reason)"
+   mix samen.verify.routes
    ```
-3. Run both. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
+3. Run them. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
    Use an Ash action with the actor, or write the reason: `# authz-scope: <why>` above the call, or `# authz-scope-file: <why>`
    once at the top of a file made of such calls, like the seeds. Then set the two ceilings to the counts it reports. An app
    generated with the API has one such write, in `lib/<app>/seeds.ex`.
@@ -2075,14 +2087,31 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
    action no tenant policy narrows, or is served without the API-key scope check. Fix it; write why one
    action is open on purpose in its policy, `description "open: <why>"`; or write the reason for a whole resource in
    `config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`.
+5. The third names each callback of a framework behaviour that answers a literal ok. Do the work, answer
+   `{:error, :not_implemented}`, or write `# adapter-ok: <why>` above the clause.
+6. The fourth names each route that is open to somebody who is not signed in. Put a gate in front of it, or list it. A generated
+   app starts with these; the last line is for an app with the API:
+
+   ```elixir
+   # config/config.exs
+   config :samen_core, :public_routes, %{
+     "GET /" => "the signed-out page: the app's name and the sign-in links",
+     "GET /healthz" => "the load balancer asks whether the process is up; it names nothing",
+     "GET /readyz" => "the load balancer asks whether the app can serve; it names no tenant",
+     "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"
+   }
+   ```
+
+   A plug or an `on_mount` module of your own that checks who is asking counts once you name it in
+   `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`.
 
 Find it: `rg -n 'authorize\?: false|Repo\.(all|one|get|query|insert|update|delete)|use Ash.Resource' lib`
 
 **Check.** `./ci.sh` passes, and every exception it prints has a reason you would defend in a review.
 
-Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the two older checks
+Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the three older checks
 still see more, as in sub-step 1; the new steps do not run.
-(CHANGELOG: "Added: the gate refuses five more wrong moves")
+(CHANGELOG: "Added: the gate refuses eight more wrong moves")
 
 ### D30. One key for the app's repo
 
@@ -2111,6 +2140,65 @@ depends on `samen_core` and sets none of these keys.
 Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
 
 **Check.** `mix samen.doctor` shows the plane `repo` as `ready` with your repo. A key that names another repo is listed in that row.
+
+### D31. The names of the framework's suites
+
+**When this applies.** Every app takes this change, and none has to do anything for it. There is no migration.
+
+A scope can become a domain of the framework, a suite. An app that already has the tables then keeps them, and a map in
+`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). No scope of this release is a suite, so:
+
+1. Add no `adopted_from:` and no `prefixes:` to your config. The step that moves a scope says when and gives the block.
+2. If code of yours matches on the answer of `Samen.Schema.Status.check/2`, add the refusal `{:error, {:names, _}}`.
+   `Samen.Schema.Status.describe/1` words it like the others.
+
+Find it: `rg -n 'Schema.Status.check|adopted_from' lib config test`
+
+**Check.** `mix samen.schema.status` prints what it printed before, with no line that starts with `names of`.
+
+Why: rows and old migrations name the module that wrote them, and a wrong prefix would read another table. If skipped: nothing
+changes until a scope moves.
+(CHANGELOG: "Added: names for the framework's suites")
+
+### D32. Fields of your own on a framework resource
+
+**Operator part.** The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
+
+**When this applies.** Every app takes this change. Only steps 1 and 2 are for an app that declares no field.
+
+1. An attribute whose name starts with `x_` no longer compiles on a `Samen.Resource`: the prefix belongs to these fields. Rename the
+   attribute and keep its column (`attribute :limit, :string, source: :abc_x_limit`).
+2. If code of yours matches on the answer of `Samen.Schema.Status.check/2`, add the refusal `{:error, {:operator_fields, _}}`.
+   `Samen.Schema.Status.describe/1` words it like the others.
+3. To add a field, declare it in `config/config.exs`, never in `config/runtime.exs`:
+
+       config :samen_core, :operator_fields, %{
+         "MyApp.Operator.Org" => [
+           credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
+           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id]
+         ]
+       }
+
+   Each field says `vault:` or `not_personal:` with the reason. Your code reads and writes it as `x_credit_limit`; the primary
+   create and update accept it. No page, API, help or MCP tool of the framework shows it. A resource that holds sign-in data
+   (credential, session, auth token, API key, invitation, login failure) takes none.
+4. `mix samen.gen.operator_fields`, then `mix ecto.migrate` and `mix samen.catalog.dump`. Register the clearances it prints, signed
+   by two people, where your app registers its others.
+5. On the deployment, migrate first and then deploy. The running release ignores the new column; the new release does not start
+   without it, and the message names the field and the column.
+6. To remove a field, delete it from the config and deploy. The column stays. Dropping it is a migration of your own, after no running
+   release declares the field, and it cannot be undone: the values are then only in a backup.
+   Until it is dropped, `mix samen.verify.vault_declared_parity` names the column of a vaulted field; put its table and column in
+   `config :my_app, :vault_declared_parity_allow_list`.
+
+Find it: `rg -n 'attribute[ (]+:x_|pii_attribute[ (]+:x_|Schema.Status.check' lib`
+
+**Check.** `mix samen.schema.status` prints `operator fields: 1 resource(s), every column present`, and no such line in an app that
+declares none.
+
+Why: a field declared this way is masked, exported and erased with the record, and its name never meets one the framework adds. If
+skipped: an app without `x_` attributes changes nothing.
+(CHANGELOG: "Added: fields of your own on a framework resource")
 
 ### D40. After a database restore, apply the erasures made since the backup
 
@@ -2183,6 +2271,81 @@ Find it: `rg -n 'Automation.*Workflow|owner_id|mark_running!|Samen.Automation.Ac
 
 **Check.** An admin can add a notification to a workflow and a member cannot. `mix samen.automation.check` ends with the number of
 workflows it checked.
+
+### D51. Timers run by themselves, and what is overdue waits for you
+
+**Operator part.** The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
+
+**When this applies.** Your app starts Oban with `Samen.Jobs.install_defaults/1` and mounts Automation, Outreach or the AI domain
+(`rg -n 'Samen.Scopes.(Automation|Outreach)|Samen.AI.Domain' lib config`). There is no migration.
+
+1. `install_defaults/1` now schedules the scans of the resources in `:host_domains`: workflow schedules, reminders, escalations,
+   outreach sequences and the agent watchdogs. An entry of your own for the same scheduler stays, and no second one is added. To
+   keep a scan from running, leave its domain out of the running app or pause the workflow or sequence; `plugins: false` turns all off.
+2. With Automation mounted, name its resources in `config/config.exs`, so that runs are logged and the reminder and escalation
+   actions can write (your own module names, and `repo:` as in the first line):
+
+       config :samen_core, Samen.Automation, workflow_module: MyApp.Automation.Workflow, run_module: MyApp.Automation.Run, repo: MyApp.Repo
+       config :samen_core, Samen.Automation.Remind, reminder_module: MyApp.Automation.Reminder, repo: MyApp.Repo
+       config :samen_core, Samen.Automation.Escalate, escalation_module: MyApp.Automation.Escalation, repo: MyApp.Repo
+
+3. The person, before the new release starts: count what the scans will find in the production database. The command starts no job
+   and changes nothing.
+
+       mix samen.jobs.overdue
+
+   `due` runs within a minute after the start. `held` fell due more than a day ago and waits. On a release without Mix:
+
+       bin/my_app eval 'Application.load(:my_app); Ecto.Migrator.with_repo(MyApp.Repo, fn _ -> IO.inspect(Samen.Jobs.Overdue.report()) end)'
+
+   Should something under `due` not run either, pause its workflow or sequence, or cancel the reminder, before the start.
+4. The person, at any time afterwards: answer the held rows, by id or all rows of one resource. A released row runs at the next scan;
+   a dropped one ends without doing anything (a schedule goes on with its next time).
+
+       mix samen.jobs.overdue --resource MyApp.Automation.Reminder --release --id <id>
+       mix samen.jobs.overdue --resource MyApp.Automation.Reminder --drop --all
+
+   On a release: `Samen.Jobs.Overdue.release(MyApp.Automation.Reminder, ["<id>"])` and `drop/2` in the running app. Until they are
+   answered, a warning in the log counts them once an hour.
+5. `install_defaults/1` also adds `Oban.Plugins.Lifeline`: a job that has been executing for an hour counts as lost and runs again. If
+   a worker of yours can run longer, list the plugin yourself with a longer `rescue_after`; yours is kept.
+6. An active schedule that has no next time gets one when it is next saved, or paused and resumed. A cron expression that cannot be
+   read is refused on save. Code of yours that saves a workflow must pass one that can.
+
+Find it: `rg -n 'install_defaults|Oban.Plugins.(Cron|Lifeline)|schedule_cron|next_fire_at|Samen.Automation' lib config test`
+
+**Check.** A reminder made for one minute from now arrives. `mix samen.jobs.overdue` prints one line for each scan, with the numbers you
+expect.
+
+### D52. Workflows get columns for steps
+
+**Operator part.** The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). The new release reads the two columns, so a
+page with workflows fails until they are there. Workflows run as before.
+
+1. Add one migration, with your own repo and Workflow names. It derives the table and column names from the resource:
+
+       defmodule MyApp.Repo.Migrations.AutomationWorkflowSteps do
+         use Samen.Migration
+
+         def up, do: Samen.Automation.Migration.add_steps(__MODULE__, MyApp.Automation.Workflow)
+         def down, do: Samen.Automation.Migration.remove_steps(MyApp.Automation.Workflow)
+       end
+
+2. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
+   names `steps_from_digest` while the old dictionary is in place: it is a new text column. It holds a digest, never a person's data.
+3. The person, once, on the running deployment or a copy of its database:
+
+       mix samen.automation.convert
+
+   It counts the workflows that will convert to steps in a later release, and lists by id those that will not (more than 10 actions) and
+   the actions of a kind the app does not register. It changes nothing. Their authors shorten or split the listed ones. On a release
+   without Mix, call `Samen.Automation.Convert.dry_run()` in the running app.
+
+Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/migrations`
+
+**Check.** `mix samen.automation.convert` ends without an error, and the workflow page lists the workflows.
 
 ## E. Test changes
 
@@ -2455,13 +2618,21 @@ C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes fro
 
 D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
 
+D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. No scope of an app was moved, and the `Find it:` command was not run against an upgraded app.
+
+D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, and start an app without one of the columns. The step was not run against an upgraded app.
+
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
-D28 (the checks of five more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
+D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
+
+D51 (timers and overdue work) comes from the build, not from the upgrade test: `samen_core/test/jobs_triggers_test.exs`, `samen_core/test/jobs_overdue_test.exs` and `samen_core/test/automation/timers_test.exs`, the builder tests in `samen_web`, and `driftwood/test/automation_wiring_test.exs`. The `eval` line of step 3 was not run on a packaged release, and no upgraded app was started with overdue rows.
+
+D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

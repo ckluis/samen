@@ -623,7 +623,8 @@ when no fixed release exists, the finding is reported, not suppressed.
   concurrency per PR): `plan` → `ci` matrix → `ci-pr`. `plan` runs `scripts/ci actions plan pr --json`: the
   matrix is derived from the manifest (a step's job is its `group`, or `actions_job`). It FAILS on a step in
   no job, in two, or excluded without a reason. Each `ci` job (composite action
-  `.github/actions/ci-job`) has a `pgvector/pgvector:0.8.0-pg16` service, the pinned toolchain, and runs
+  `.github/actions/ci-job`) has a `pgvector/pgvector:0.8.0-pg16` service (by digest, from `mirror.gcr.io`: Docker Hub
+  refuses the shared runners now and then), the pinned toolchain, and runs
   `scripts/ci pr --only-steps <ids> --budget 0 -j 2 --no-cache --require-base`.
 - `ci-pr` (**the one check to require**) needs `plan` and `ci` to be `success` and runs
   `scripts/ci actions verify pr --results … --expect-head $GITHUB_SHA --expect-base <PR base>`: the union of

@@ -11,14 +11,16 @@ defmodule Samen.Web.Automation.Reads do
 
   ## Write side — the SAME governed actions T39 shipped, no elevation needed
 
-  `Automation.Workflow`'s create/update/destroy policy is `OrgScope` +
-  `RoleAtLeast :member` — the plain tenant mount scope (`Samen.Web.Plane.scope/2`'s
-  `:tenant` clause) is already `role: :member`, so unlike `Samen.Web.Flags.Reads`
-  (admin-gated) this module needs NO write-scope elevation. Every mutation goes
-  through the SAME `:create`/`:update` actions, so `Samen.Automation.NonPiiPredicates`
-  (INV-1 — condition keys / action interpolations must be condition-eligible) runs on
-  EVERY write, whether it originates from the builder's condition form or a forged
-  `handle_event` payload that never touched the picker.
+  `Automation.Workflow`'s create/update/destroy policy is `OrgScope` + `RoleAtLeast :admin`, and every write runs with the
+  acting person's own scope. It goes through the `:create`/`:update` actions, so the kernel's checks judge every save,
+  whether it comes from the builder's form or from a posted payload that never touched the picker:
+  `Samen.Automation.NonPiiPredicates` (INV-1: condition keys and action interpolations are condition-eligible),
+  `Samen.Automation.SavedCheck` (each action's own `validate/2`) and `Samen.Automation.OwnerRule`.
+
+  ## The owner
+
+  A run acts as the workflow's owner, and a workflow without one does nothing. So a workflow that has no owner gets the
+  person who creates it, edits it or makes it active. An owner it has is never replaced here, and a pause names nobody.
 
   ## Pause/resume — the TENANT switch, not the operator kill-switch
 
@@ -118,20 +120,16 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
-  Author a NEW workflow through the sanctioned `:create` action (accepts `:*` —
-  `name`/`status`/`trigger_kind`/`resource_key`/`event`/`schedule_cron`/
-  `next_fire_at`/`conditions`/`actions`/`owner_id`). `conditions`/`actions` default
+  Author a NEW workflow through the sanctioned `:create` action. `conditions`/`actions` default
   to `[]` — a brand-new workflow starts as a bare trigger shell; conditions/actions
   are added via `update_workflow/4` once the row exists (mirrors the flags targeting-
   rule editor's add-after-create shape). `org_id` defaults to the acting scope's org.
   `{:ok, workflow}` or `{:error, message}` (friendly, surfaces the NonPiiPredicates
-  refusal verbatim when the caller forges a non-eligible key). `owner_id` is left
-  as the caller supplied it (a real host wires a proper member picker — the
-  mount's own synthetic tenant actor id is NOT a valid `owner_id` uuid, so this
-  module never defaults it from the acting scope).
+  refusal verbatim when the caller forges a non-eligible key). The acting person owns it unless `attrs` names
+  somebody else (the moduledoc's "The owner").
   """
   def create_workflow(mount, scope, attrs) do
-    attrs = Map.put_new(attrs, :org_id, actor_org_id(scope))
+    attrs = attrs |> Map.put_new(:org_id, actor_org_id(scope)) |> owned(nil, scope)
 
     Mount.resource(mount, Workflow)
     |> Ash.Changeset.for_create(:create, attrs, scope: scope)
@@ -145,21 +143,35 @@ defmodule Samen.Web.Automation.Reads do
   """
   def update_workflow(mount, scope, id, attrs) do
     with_workflow(mount, scope, id, fn workflow ->
-      workflow
-      |> Ash.Changeset.for_update(:update, attrs, scope: scope)
-      |> Ash.update()
-      |> friendly()
+      write(workflow, owned(attrs, workflow, scope), scope)
     end)
   end
 
+  defp write(workflow, attrs, scope) do
+    workflow
+    |> Ash.Changeset.for_update(:update, attrs, scope: scope)
+    |> Ash.update()
+    |> friendly()
+  end
+
+  # The acting person, for a workflow that has no owner. An actor that is not a person (its id is no uuid) names nobody.
+  defp owned(attrs, %{owner_id: owner_id}, _scope) when not is_nil(owner_id), do: attrs
+
+  defp owned(attrs, _unowned, scope) do
+    case Ecto.UUID.cast(actor_id(scope)) do
+      {:ok, id} -> Map.put_new(attrs, :owner_id, id)
+      :error -> attrs
+    end
+  end
+
   @doc """
-  Flip the TENANT pause switch (`status: :active <-> :paused`) through the ordinary
-  `:update` action — see moduledoc. `{:ok, workflow}` or `{:error, message}`.
+  Flip the TENANT switch through the ordinary `:update` action: an active workflow is paused, a draft or a
+  paused one becomes active. `{:ok, workflow}` or `{:error, message}`.
   """
   def toggle_pause(mount, scope, id) do
     with_workflow(mount, scope, id, fn
-      %{status: :paused} = wf -> update_workflow(mount, scope, wf.id, %{status: :active})
-      wf -> update_workflow(mount, scope, wf.id, %{status: :paused})
+      %{status: :active} = wf -> write(wf, %{status: :paused}, scope)
+      wf -> update_workflow(mount, scope, wf.id, %{status: :active})
     end)
   end
 
@@ -206,10 +218,14 @@ defmodule Samen.Web.Automation.Reads do
   with EXPLICIT `workflow_module`/`repo` opts derived from `mount` (opts win over host
   config, per `Samen.Automation`'s own contract — see moduledoc). Enqueues the SAME
   `DispatchWorker` pipeline an event/schedule trigger uses, tagged `trigger_kind:
-  :manual`. `{:ok, %{enqueued: true, ...}}` or `{:error, reason}` (fails CLOSED —
+  :manual`. A workflow whose run would be skipped is refused before anything is enqueued: `{:error, :draft | :paused |
+  :operator_stopped}`. `{:ok, %{enqueued: true, ...}}` or `{:error, reason}` (fails CLOSED —
   `:no_automation_module` — when the host never wired the engine; never a silent
   no-op, per the fail-honest adapter contract).
   """
+  def run_now(_mount, _org_id, %{disabled_by_operator_at: at}) when not is_nil(at), do: {:error, :operator_stopped}
+  def run_now(_mount, _org_id, %{status: status}) when status in [:draft, :paused], do: {:error, status}
+
   def run_now(mount, org_id, %{id: id} = workflow) do
     Samen.Automation.trigger_manual(
       %{

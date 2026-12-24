@@ -1,0 +1,19 @@
+# SABOTAGE: An old migration that names a deleted module stops a fresh database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: an old migration naming a deleted module replays
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f4481e83..81145e64 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Suite.Names do
+ 
+     case current_name(name) do
+       ^name -> module
+-      current -> Module.concat([current])
++      _current -> module
+     end
+   end
+ 

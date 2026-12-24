@@ -1,0 +1,19 @@
+# SABOTAGE: a person of the organisation releases a held schedule
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: no person of the app releases or drops, the operator does
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index a6d51d55..29066a8b 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -309,7 +309,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+           # `authorize?: false` themselves, after the application-code gate (`Samen.Automation.Health.may_manage?/1`
+           # for the console's `Health.kill/4` / `Health.rearm/4`; the rate breaker internally): the
+           # `Samen.OperatorPlane` idiom. Nothing reaches them through an actor-checked Ash call.
+-          policy action([:dispatch_due, :scan_due, :operator_kill, :operator_rearm, :release_held, :drop_held]) do
++          policy action([:dispatch_due, :scan_due, :operator_kill, :operator_rearm]) do
+             forbid_if(always())
+           end
+ 

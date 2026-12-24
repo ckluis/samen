@@ -1,0 +1,21 @@
+{
+  "abbrevs": {
+    "atk": "Samen.Scopes.Identity.AuthToken",
+    "crd": "Samen.Scopes.Identity.Credential",
+    "dil": "Samen.Scopes.Identity.LoginFailure",
+    "ido": "Samen.Scopes.Identity.Org",
+    "inv": "Samen.Scopes.Identity.Invitation",
+    "iro": "Samen.Scopes.Identity.Role",
+    "key": "Samen.Scopes.Identity.ApiKey",
+    "mbs": "Samen.Scopes.Identity.Membership",
+    "npr": "Samen.Scopes.Primitives.NotificationPreference",
+    "pff": "Samen.Scopes.Primitives.FeatureFlag",
+    "pfl": "Samen.Scopes.Primitives.File",
+    "pnt": "Samen.Scopes.Primitives.Notification",
+    "psh": "Samen.Scopes.Primitives.SearchIndex",
+    "pwh": "Samen.Scopes.Primitives.Webhook",
+    "ses": "Samen.Scopes.Identity.Session",
+    "uid": "Samen.Scopes.Identity.UserIdentity",
+    "usr": "Samen.Scopes.Identity.User"
+  }
+}

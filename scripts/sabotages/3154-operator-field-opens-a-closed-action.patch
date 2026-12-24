@@ -1,0 +1,19 @@
+# SABOTAGE: An action that accepts nothing accepts the operator fields
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a create that accepts nothing stays as it is
+diff --git a/samen_core/lib/samen/transformers/operator_fields_accept.ex b/samen_core/lib/samen/transformers/operator_fields_accept.ex
+index 0c2d87c6..035621d0 100644
+--- a/samen_core/lib/samen/transformers/operator_fields_accept.ex
++++ b/samen_core/lib/samen/transformers/operator_fields_accept.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Transformers.OperatorFieldsAccept do
+     names = Enum.map(Samen.Info.operator_fields(dsl_state), & &1.name)
+ 
+     actions =
+-      for %{type: type, primary?: true, accept: [_ | _]} = action <- Transformer.get_entities(dsl_state, [:actions]), type in [:create, :update], do: action
++      for %{type: type, primary?: true, accept: _} = action <- Transformer.get_entities(dsl_state, [:actions]), type in [:create, :update], do: action
+ 
+     {:ok,
+      Enum.reduce(actions, dsl_state, fn action, dsl_state ->

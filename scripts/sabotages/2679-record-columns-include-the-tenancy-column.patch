@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: the columns and form fields come from the resource: PII included, org_id and id never
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index 09d98cc9..464bd2a0 100644
+index bb627ddb..8dafdd4a 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -66,7 +66,7 @@ defmodule Samen.Web.Records do
+@@ -93,7 +93,7 @@ defmodule Samen.Web.Records do
      resource
      |> Ash.Resource.Info.attributes()
-     |> Enum.filter(&(&1.public? or &1.name in pii))
+     |> Enum.filter(& &1.public?)
 -    |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
 +    |> Enum.reject(&(&1.name in @hidden_columns))
      |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii})

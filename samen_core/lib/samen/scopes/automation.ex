@@ -50,9 +50,10 @@ defmodule Samen.Scopes.Automation do
       config :samen_core, Samen.Automation,
         run_module: Demo.AutomationScope.Run
 
-  and register the queues + the AshOban schedules via `AshOban.config/2` (the
-  gen-app wiring, a substrate-first follow-up). Every abbrev is registry-checked
-  (ADR-023) — the macro never invents one.
+  The queues and the scans that make schedules, reminders and escalations fall due are
+  installed by `Samen.Jobs.install_defaults/1` for every domain in `:host_domains`
+  (`Samen.Jobs.Triggers`). Every abbrev is registry-checked (ADR-023) — the macro never
+  invents one.
   """
 
   @default_abbrevs %{workflow: "awf", reminder: "arm", escalation: "aes", run: "sar"}

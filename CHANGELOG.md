@@ -11,6 +11,48 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
+
+- The GitHub workflows and the key directory drill take the same `pgvector` image, by digest, from `mirror.gcr.io`.
+- `scripts/sabotage` without an argument prints its usage and exits 2. The whole corpus is `scripts/ci full`.
+
+### Added: the step form of a workflow, its rules, and a dry run of the conversion
+
+- `Samen.Automation.Steps` is the form a workflow will be stored in: steps that act, decide, wait or ask a person, each with its outcomes and where they lead (ADR-061). `Samen.Automation.Steps.Validate` refuses a step nothing reaches, an outcome that leads nowhere, a loop on which nothing waits, an action its own check refuses, and a field that is not condition-eligible in any step.
+- `mix samen.automation.convert` counts the stored workflows that convert and lists by id and reason those that do not. It changes nothing.
+- The Workflow resource has the columns `steps` and `steps_from_digest`. The engine runs the list of actions as before, and no action accepts steps yet.
+- An app that mounts Automation adds one migration (`Samen.Automation.Migration.add_steps/2`): step D52 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: workflow timers run in every app, what is overdue waits for a person, and the editor saves every action
+
+- `Samen.Jobs.install_defaults/1` puts the scans of an app's mounted resources in its crontab: workflow schedules, reminders, escalations, outreach sequences and the agent watchdogs. A scan the app schedules itself keeps its entry and is not added twice (`Samen.Jobs.Triggers`).
+- A scan holds what fell due more than a day ago. `mix samen.jobs.overdue` counts what will run and what is held, lists the held rows by id, and releases or drops them; on a release, `Samen.Jobs.Overdue` does the same. An hourly warning and the event `[:samen, :jobs, :overdue_held]` say that something is held.
+- `Samen.Jobs.install_defaults/1` installs `Oban.Plugins.Lifeline` (one hour) unless the app has its own, and a workflow run whose job never came back is ended as failed after two hours, with its actions not repeated (`Samen.Automation.RunRecoveryWorker`).
+- A saved schedule gets its next fire time, and a cron expression that cannot be read is refused.
+- The workflow editor shows the settings of the chosen action kind, so webhook, email, reminder, escalation and record actions can be saved from it. A webhook's address is listed by its host only. A workflow without an owner gets the person who creates, edits or activates it. A draft offers "Activate". "Run now" on a draft, a paused or a stopped workflow says why nothing was run.
+- driftwood writes the run log and has the reminder and escalation actions wired.
+- Upgrading an app: step D51 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: fields of your own on a framework resource
+
+- `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
+- Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
+- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
+
+Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: names for the framework's suites
+
+This is the groundwork for scopes that become domains of the framework (ADR-058). No scope has moved, and an app changes nothing.
+
+- An app that already has a suite's tables keeps their names. `config :samen_core, <Suite>, adopted_from: MyApp.Operator, prefixes: [...]` says which module they came from and which abbrevs they use; the framework's resources compile against them. A map that leaves a resource out stops the build, and the error prints the block to write.
+- A framework resource may use the abbrev of the app's module it was adopted from, or its reserved abbrev in an app that adopts nothing. Every other use of a registered abbrev is refused as before.
+- The schema step that moves a suite records the map in `samen_schema_version`. An app whose build, config and database do not name the same tables does not start, and the message gives both values. `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` say the same.
+- A row or an old migration that names a replaced module finds the framework's resource: search registrations, workflows and their queued events, embeddings, approvals of gated actions, record references and the catalog.
+
+Upgrading an app: step D31 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a managed key store in the database, not yet for production
 
 A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
@@ -29,6 +71,8 @@ A second key store beside the file store is being built (ADR-057): each person's
 - Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
+### Added: the gate refuses eight more wrong moves
+
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
 - `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
@@ -41,14 +85,19 @@ A second key store beside the file store is being built (ADR-057): each person's
 
 ### Added: the gate refuses five more wrong moves
 
-Five things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
+Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
 - An Ecto query on a tenant table (`Repo.all(Invoice)`), and a write with `authorize?: false`: `mix samen.verify.read_scope` judges both when it is given `--max-sanctioned-writes N` and `--max-sanctioned-raw N`. Each such call needs a written reason, `# authz-scope: <why>` above it or `# authz-scope-file: <why>` once in a file made of them. A reason that covers no call fails too.
 - A read whose `authorize?: false` sits on the query it is built from (`Ash.Query.for_read(…, authorize?: false)`) is judged like one with the option on the read.
 - A clear-text or date column with an identifier's name (`email`, `phone`, `ssn`, …): `mix samen.verify.pii_classify` refuses it whatever `schema.dict.json` holds. The vault, or a clearance reviewed by two people, settles it. The task also starts the app's repo, so a clearance registered in `priv/ci_bootstrap.exs` is read.
 - A plain Ash resource, one outside `:ash_domains`, one without policies or without an organisation scope, and one served without the API-key scope check: the new `mix samen.verify.resources`. An action open on purpose says why in its policy (`description "open: <why>"`); any other exception is a reason in `config :samen_core, :ungoverned_resources`. The gate prints both, and fails on one that excuses nothing.
+- A table made with a plain `create table`, which no resource declares: `mix samen.verify.catalog_parity`. A table that stays outside takes a reason in `config :samen_core, :uncatalogued_tables`.
+- A route that is open to somebody who is not signed in: the new `mix samen.verify.routes`. A public route takes a reason in `config :samen_core, :public_routes`, and a new app starts with the list of its own.
+- An adapter whose callback answers a literal ok for work it did not do: the new `mix samen.verify.adapters`. Where ok is the truth, `# adapter-ok: <why>` above the clause says why.
 
-A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+Two generators keep what is there: `mix samen.gen.agent` refuses to write over an agent that exists, and `mix samen.gen.indexes` lists only the indexes the database lacks, under a file name no earlier migration has, so its rollback never drops an index of another migration.
+
+A generated app runs the new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: the checks of a pull request are divided over jobs of similar length
 

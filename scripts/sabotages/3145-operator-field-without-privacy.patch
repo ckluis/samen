@@ -1,0 +1,20 @@
+# SABOTAGE: An operator field without a privacy statement compiles
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: is a compile error that names the field and the two ways out
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..c035bc41 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -181,6 +181,9 @@ defmodule Samen.OperatorFields do
+       {:error, {:ok, reason}} ->
+         unless text?(reason), do: "`not_personal:` takes the reason as text, got: #{inspect(reason)}"
+ 
++      {:error, :error} ->
++        nil
++
+       _ ->
+         "says either `vault: :pii_…` (the value is about a person: it is masked, exported and erased) or `not_personal: \"<reason>\"` " <>
+           "(it is stored in clear), and not both"

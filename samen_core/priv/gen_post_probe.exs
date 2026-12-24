@@ -473,8 +473,8 @@ try do
   # --- 4a-moves. The wrong moves of a new developer, made at once in the real app -----------------
   # ci.sh above ran every check named here GREEN on the untouched app (the positive control). The moves: an Ecto query on a
   # tenant table, a write and a read with `authorize?: false` (the read's option on its query), a clear-text email column that
-  # is already in the dumped baseline, and a plain Ash resource, unregistered, without an organisation scope, served over
-  # JSON:API. Each named check must fail on its own move; then the files are restored and all pass again.
+  # is already in the dumped baseline, a plain Ash resource, unregistered, without an organisation scope, served over
+  # JSON:API, a table made with plain SQL, a route with no gate and a file store that only says ok. Each named check must fail on its own move; then the files are restored and all pass again.
   moves_file = Path.join(app_dir, "lib/#{spec.otp_app}/zz_wrong_moves.ex")
   moves_baseline = Path.join(app_dir, "tmp_moves_baseline.json")
   widget_pristine = File.read!(resource_file)
@@ -494,11 +494,29 @@ try do
        "ZzNote: has an `org_id`, but no tenant policy always narrows",
        "ZzNote: is served over JSON:API"
      ]},
-    {["samen.verify.pii_classify", "--baseline", moves_baseline], ["contact_email", "which does not clear a column with an identifier's name"]}
+    {["samen.verify.pii_classify", "--baseline", moves_baseline], ["contact_email", "which does not clear a column with an identifier's name"]},
+    {["samen.verify.catalog_parity"], ["hand-made table: zz_leads is in the database"]},
+    {["samen.verify.routes"], ["GET /zz-export (#{module}Web.PageController :index"]},
+    {["samen.verify.adapters"], ["#{module}.ZzStore.put/3 answers a literal ok"]}
   ]
+
+  moves_sql = fn sql ->
+    {out, code} = mix.(app_dir, ["run", "--no-compile", "-e", "{:ok, _, _} = Ecto.Migrator.with_repo(#{module}.Repo, & &1.query!(#{inspect(sql)}))"])
+
+    if code != 0 do
+      IO.puts(out)
+      halt.(1, "FAIL: could not run #{inspect(sql)} on the app's database.")
+    end
+  end
+
+  moves_router = String.replace(router_pristine, ~s|get("/healthz", PageController, :healthz)|, ~s|get("/healthz", PageController, :healthz)\n    get("/zz-export", PageController, :index)|, global: false)
+  if moves_router == router_pristine, do: halt.(1, "FAIL: could not add a route to #{router_file}.")
+
+  moves_sql.("CREATE TABLE zz_leads (id bigint, email text)")
 
   try do
     File.write!(resource_file, widget_plain_email)
+    File.write!(router_file, moves_router)
 
     File.write!(moves_file, """
     defmodule #{module}.ZzWrongMoves do
@@ -541,6 +559,15 @@ try do
         end
       end
     end
+
+    defmodule #{module}.ZzStore do
+      @behaviour Samen.Files.Storage
+      def configured?(_config), do: true
+      def put(_key, _binary, _config), do: {:ok, %{size: 0}}
+      def get(_key, _config), do: {:error, :not_implemented}
+      def delete(_key, _config), do: {:error, :not_implemented}
+      def presign_get(_key, _config), do: {:error, :not_implemented}
+    end
     """)
 
     {dump_out, dump_code} = mix.(app_dir, ["samen.catalog.dump", "--output", moves_baseline])
@@ -562,6 +589,8 @@ try do
   after
     File.rm(moves_file)
     File.write!(resource_file, widget_pristine)
+    File.write!(router_file, router_pristine)
+    moves_sql.("DROP TABLE zz_leads")
   end
 
   for {args, _} <- moves_checks do
@@ -575,8 +604,8 @@ try do
 
   File.rm(moves_baseline)
 
-  IO.puts("wrong moves: an Ecto query, an unauthorized write and read, a clear-text email in the baseline and a plain served")
-  IO.puts("           resource were each refused by name in the real app; with the files restored every check passes.")
+  IO.puts("wrong moves: an Ecto query, an unauthorized write and read, a clear-text email in the baseline, a plain served")
+  IO.puts("           resource, a hand-made table, an open route and a stubbed file store were each refused by name in the real app; with the files restored every check passes.")
 
   # --- 4a-scope. D3 phase 1: the generated app RUNS the read-scope lint, and it is NON-VACUOUS --
   # ci.sh above already ran `mix samen.verify.read_scope --max-sanctioned 1` GREEN on the fresh api app (its one sanction: the API-key auth-step lookup)

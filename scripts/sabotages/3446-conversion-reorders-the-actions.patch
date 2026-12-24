@@ -1,0 +1,19 @@
+# SABOTAGE: the converted workflow runs its actions in another order
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: yields the same actions in the same order
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 3e64ae42..52faab2d 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -67,7 +67,7 @@ defmodule Samen.Automation.Steps do
+       "key" => "s1",
+       "kind" => "actions",
+       "title" => nil,
+-      "config" => %{"actions" => actions},
++      "config" => %{"actions" => Enum.reverse(actions)},
+       "outcomes" => [
+         %{"key" => "ok", "label" => nil, "to" => "end"},
+         %{"key" => "failed", "label" => nil, "to" => "end_failed"}

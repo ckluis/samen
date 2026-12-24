@@ -1,11 +1,13 @@
 defmodule Samen.Schema.Status do
   @moduledoc """
   What the framework schema (ADR-055) would do to a database, and whether the database is at the version this release
-  needs.
+  needs, with the names this app was compiled for.
 
   `check/2` answers the second question: `{:ok, %{component, have, need}}`, `{:error, {:not_installed, _}}` (no version
   table or row), `{:error, {:behind, _}}` (stamped lower than this release needs) or `{:error, {:unreadable, module}}`
-  (the read failed: never "ok"). `describe/1` turns a refusal into the message every surface shows: the component, the
+  (the read failed: never "ok"), and, at the needed version, `{:error, {:names, _}}` when a suite of this app was built or
+  configured with other names than the database recorded (`Samen.Suite.Names`), or `{:error, {:operator_fields, _}}` when a
+  declared operator field is missing from the build or the database (`Samen.OperatorFields`). `describe/1` turns a refusal into the message every surface shows: the component, the
   version the database has and the version the code needs, the command and the upgrade-guide step. It backs
   `boot_check!/2` (the generated app and every host call it when they start: an app whose database lacks the kernel
   schema refuses to boot, in every environment), `/readyz`, and `mix samen.doctor --db`.
@@ -24,12 +26,16 @@ defmodule Samen.Schema.Status do
 
   require Logger
 
+  alias Samen.OperatorFields
   alias Samen.Schema.{Adopt, Ctx, Diff, Introspect, Version}
+  alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
 
   @type refusal ::
-          {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}} | {:unreadable, module()}
+          {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}
+          | {:names | :operator_fields, %{component: String.t(), problems: [String.t()]}}
+          | {:unreadable, module()}
 
   @doc "The command and guide step that fix a database without the kernel schema."
   @spec fix_hint() :: String.t()
@@ -44,17 +50,26 @@ defmodule Samen.Schema.Status do
     id = component.id()
     need = component.current_version()
 
-    case read_version(repo, id) do
-      {:ok, have} when have >= need -> {:ok, %{component: id, have: have, need: need}}
+    case read(repo, id, &Version.installed/2) do
+      {:ok, have} when have >= need -> check_declared(repo, id, %{component: id, have: have, need: need})
       {:ok, 0} -> {:error, {:not_installed, %{component: id, have: 0, need: need}}}
       {:ok, have} -> {:error, {:behind, %{component: id, have: have, need: need}}}
       {:error, module} -> {:error, {:unreadable, module}}
     end
   end
 
+  defp check_declared(repo, id, versions) do
+    with {:ok, :ok} <- read(repo, id, &Names.check/2), {:ok, :ok} <- read(repo, id, &OperatorFields.check/2) do
+      {:ok, versions}
+    else
+      {:ok, {:error, reason}} -> {:error, reason}
+      {:error, module} -> {:error, {:unreadable, module}}
+    end
+  end
+
   # value-free: the module of the failure, never its message (a driver error can quote a value)
-  defp read_version(repo, id) do
-    {:ok, Version.installed(repo, id)}
+  defp read(repo, id, reader) do
+    {:ok, reader.(repo, id)}
   rescue
     e ->
       Samen.Observability.Failure.report(:schema_status_read, nil, e)
@@ -75,6 +90,14 @@ defmodule Samen.Schema.Status do
 
   def describe({:behind, %{component: component, have: have, need: need}}) do
     "The #{component} kernel schema is behind this release (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+  end
+
+  def describe({:names, %{component: component, problems: problems}}) do
+    "The names of the framework's suites do not agree with the #{component} schema of this database (#{Names.guide()}). " <> Enum.join(problems, " ")
+  end
+
+  def describe({:operator_fields, %{problems: problems}}) do
+    "The operator fields this app declares are not all there (#{OperatorFields.guide()}). " <> Enum.join(problems, " ")
   end
 
   def describe({:unreadable, _module}) do
@@ -168,6 +191,8 @@ defmodule Samen.Schema.Status do
           current: pos_integer(),
           groups: [group_report()],
           notes: [String.t()],
+          suites: [Names.state()],
+          operator_fields: %{resources: non_neg_integer(), problems: [String.t()]},
           refuses?: boolean()
         }
 
@@ -206,9 +231,13 @@ defmodule Samen.Schema.Status do
       current: Samen.Schema.current_version(),
       groups: groups,
       notes: notes,
+      suites: Names.states(repo, component),
+      operator_fields: %{resources: declaring(OperatorFields.config()), problems: OperatorFields.problems(repo)},
       refuses?: Enum.any?(groups, &(&1.action == :refuse))
     }
   end
+
+  defp declaring(config), do: if(is_map(config), do: map_size(config), else: 1)
 
   defp variants(step, group), do: if(function_exported?(step, :variants, 1), do: step.variants(group), else: [])
 
@@ -255,6 +284,18 @@ defmodule Samen.Schema.Status do
     notes = if report.notes == [], do: [], else: ["grants:" | Enum.map(report.notes, &("  " <> &1))]
     verdict = if report.refuses?, do: ["RESULT: the migration would REFUSE (nothing would be changed or stamped)"], else: ["RESULT: the migration would succeed"]
 
-    [version] ++ groups ++ notes ++ verdict
+    [version] ++ groups ++ Enum.flat_map(report.suites, &suite_lines/1) ++ field_lines(report.operator_fields) ++ notes ++ verdict
+  end
+
+  defp field_lines(%{resources: 0}), do: []
+  defp field_lines(%{resources: count, problems: []}), do: ["  operator fields: #{count} resource(s), every column present"]
+
+  defp field_lines(%{problems: problems}),
+    do: ["  operator fields: not all there; the app does not start until they are" | Enum.map(problems, &("      - " <> &1))]
+
+  defp suite_lines(%{suite: suite, adopted_from: from, problems: problems}) do
+    origin = if from, do: "adopted from #{inspect(from)}", else: "the framework's own names"
+    state = if problems == [], do: "recorded in this database", else: "not in agreement; the app does not start until it is"
+    ["  names of #{inspect(suite)}: #{origin}, #{state}" | Enum.map(problems, &("      - " <> &1))]
   end
 end
