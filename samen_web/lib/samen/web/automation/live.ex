@@ -65,19 +65,24 @@ defmodule Samen.Web.Automation.Live do
 
   attr :said, :any, required: true, doc: "`{:ok | :error, text}` of the last click, or nil"
 
-  @doc "What became of the last click, read out by a screen reader and given the focus, since the button that was pressed may be gone."
+  @doc """
+  What became of the last click, read out by a screen reader and given the focus, since the button that was pressed may be gone. A form
+  moves the focus to `#run-answer` as it is sent, because LiveView gives it back to where it was then.
+  """
   def said(assigns) do
     ~H"""
-    <div :if={@said} class="wrap" style="margin-bottom:0">
-      <div
-        id="run-said"
-        class={["card", elem(@said, 0) == :error && "form-error"]}
-        role={if elem(@said, 0) == :error, do: "alert", else: "status"}
-        tabindex="-1"
-        phx-mounted={Phoenix.LiveView.JS.focus()}
-        style={"padding:10px 14px;font-size:12px;color:" <> if(elem(@said, 0) == :error, do: "var(--bad, #b91c1c)", else: "#0a7a3d")}
-      >
-        <%= for part <- List.wrap(elem(@said, 1)) do %>{part}<% end %>
+    <div id="run-answer" class="wf-answer" tabindex="-1">
+      <div :if={@said} class="wrap" style="margin-bottom:0">
+        <div
+          id="run-said"
+          class={["card", elem(@said, 0) == :error && "form-error"]}
+          role={if elem(@said, 0) == :error, do: "alert", else: "status"}
+          tabindex="-1"
+          phx-mounted={Phoenix.LiveView.JS.focus()}
+          style={"padding:10px 14px;font-size:12px;color:" <> if(elem(@said, 0) == :error, do: "var(--bad, #b91c1c)", else: "#0a7a3d")}
+        >
+          <%= for part <- List.wrap(elem(@said, 1)) do %>{part}<% end %>
+        </div>
       </div>
     </div>
     """

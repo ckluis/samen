@@ -210,6 +210,11 @@ connection the browser sends the form again; when the stored version is another 
 show have to be typed again before a save. Steps that were not changed are not judged again, so a name can be changed beside a step that
 a later release would refuse.
 
+**D36. A new app has no workflows until it asks.** `mix samen.gen.app` leaves Automation out, so an app that needs none has no table, page or scan of it.
+`mix samen.gen.scope --workflows` (`Samen.Gen.Workflows`) adds the domain, the config, one migration, one route line and a test, to a new app and to
+an old one alike; there is no second way with its own code in `gen.app`. The migration calls `Samen.Automation.Migration.create_all/2`, which lays the tables as
+they are today; a test compares them with those the migrations of several releases gave Driftwood.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 

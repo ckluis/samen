@@ -1,0 +1,19 @@
+# SABOTAGE: the example workflow acts for a made-up admin although the organisation has an owner
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/automation_example_test.exs
+# MUST_FAIL: in an organisation with an owner it belongs to that owner, and nobody is made up
+diff --git a/driftwood/lib/driftwood/seeds.ex b/driftwood/lib/driftwood/seeds.ex
+index 0ad49222..f788fce5 100644
+--- a/driftwood/lib/driftwood/seeds.ex
++++ b/driftwood/lib/driftwood/seeds.ex
+@@ -1401,7 +1401,7 @@ defmodule Driftwood.Seeds do
+ 
+   defp workflow_owner(org_id) do
+     Samen.Scopes.Identity.Membership
+-    |> Ash.Query.filter(org_id == ^org_id and role in [:owner, :admin] and status == "active")
++    |> Ash.Query.filter(org_id == ^org_id and role in [:admin] and status == "active")
+     |> Ash.Query.sort(:inserted_at)
+     |> Ash.Query.limit(1)
+     |> Ash.read!(authorize?: false)

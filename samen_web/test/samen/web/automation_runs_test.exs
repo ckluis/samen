@@ -223,7 +223,10 @@ defmodule Samen.Web.AutomationRunsTest do
       assert page =~ ~s(aria-describedby="decision-note-help")
       assert page =~ ~r/<button[^>]*type="submit"[^>]*name="choice"[^>]*value="yes"/ or page =~ ~r/<button[^>]*name="choice"/
       assert page =~ ~s(aria-current="step")
-      assert html(RunLive, click(socket, "yes")) =~ ~r/id="run-said"[^>]*role="status"/
+      # The form moves the focus to the place its answer is written, so a refusal is not missed when the form stays.
+      assert page =~ ~s(phx-submit="[[&quot;focus&quot;,{&quot;to&quot;:&quot;#run-answer&quot;}],[&quot;push&quot;,{&quot;event&quot;:&quot;decide&quot;}]]")
+      assert page =~ ~s(<div id="run-answer" class="wf-answer" tabindex="-1">)
+      assert html(RunLive, click(socket, "yes")) =~ ~r/id="run-answer"[^>]*>\s*<div[^>]*>\s*<div id="run-said"[^>]*role="status"/
       assert html(RunLive, click(socket, "yes")) =~ ~r/id="run-said"[^>]*role="alert"/
     end
   end
@@ -351,9 +354,9 @@ defmodule Samen.Web.AutomationRunsTest do
 
       page = render_live(RunLive, mount, [ctx.org_id, run.id])
       assert page =~ "Is the price right?"
-      for control <- ["phx-submit=\"decide\"", "cancel-run", "release-run"], do: refute(page =~ control)
+      for control <- ["id=\"decide-", "cancel-run", "release-run"], do: refute(page =~ control)
       assert {:error, :forbidden} = Decide.decide(TenantActor.write_scope(mount, ctx.org_id, scope), run.id, 1, "yes")
-      assert html(RunLive, run_page(ctx, :admin, run)) =~ ~s(phx-submit="decide")
+      assert html(RunLive, run_page(ctx, :admin, run)) =~ ~s(id="decide-)
     end
   end
 

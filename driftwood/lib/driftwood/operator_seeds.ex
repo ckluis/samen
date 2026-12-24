@@ -229,32 +229,22 @@ defmodule Driftwood.OperatorSeeds do
       |> Ash.Changeset.force_change_attribute(:plan, "growth")
       |> Ash.create!()
 
-    # WS-D D11.1: vault-routed person PII (full_name + emails) via Samen.Factory.
-    admin =
-      Samen.Factory.create!(
-        Identity.User,
-        Map.merge(
-          %{
-            org_id: @operator_org_id,
-            handle: "acct:#{tid}",
-            status: "active"
-          },
-          Samen.Factory.person(af, al, email: ae)
-        ),
-        authorize?: false
-      )
-
     # The contact works in the TENANT's organisation: here the row only links them to the account, with the lowest role.
-    Identity.Membership
-    |> Ash.Changeset.for_create(
-      :create,
-      %{org_id: @operator_org_id, user_id: admin.id, role: :viewer, status: "active"},
-      authorize?: false
-    )
-    |> Ash.create!()
+    admin = seed_member(@operator_org_id, "acct:#{tid}", Samen.Factory.person(af, al, email: ae), :viewer)
 
     seed_billing(tid, name, ae, mrr, health)
     seed_tickets(tid, admin, agent)
+  end
+
+  @doc "Lay an active member of `org_id`: the user, with its name and address in the vault (WS-D D11.1), and the membership."
+  def seed_member(org_id, handle, person, role) do
+    user = Samen.Factory.create!(Identity.User, Map.merge(%{org_id: org_id, handle: handle, status: "active"}, person), authorize?: false)
+
+    Identity.Membership
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role, status: "active"}, authorize?: false)
+    |> Ash.create!()
+
+    user
   end
 
   defp seed_billing(tid, name, email, mrr, health) do

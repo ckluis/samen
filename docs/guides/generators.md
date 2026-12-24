@@ -126,6 +126,30 @@ line to add and writes nothing. It ends with the steps that remain: recompile `s
 migrate, re-dump `schema.dict.json`, choose a model provider, and add `samen_ai_routes(...)` to the router to show the AI pages.
 `mix samen.verify.agent_install`, a step of the generated `ci.sh`, checks the result.
 
+## Adding workflows: `mix samen.gen.scope --workflows`
+
+```bash
+mix samen.gen.scope --workflows
+mix ecto.migrate
+mix samen.catalog.dump --output schema.dict.json
+mix test test/workflows_test.exs
+```
+
+`mix samen.gen.app` leaves workflows (ADR-061) out, and an app without them has no page, no table and no scan of theirs. This command
+adds them to a new app or an old one, in about forty lines and its tests:
+
+- `lib/<app>/automation.ex`, the domain with the five resources, whose prefixes the allocator picks;
+- the domain in `ash_domains` and `:host_domains`, and the config of the engine;
+- one migration that calls `Samen.Automation.Migration.create_all/2`;
+- one line in the router, behind the app's sign-in gate: `/automation` with the editor, the runs and the decisions;
+- `test/workflows_test.exs`: a workflow starts, waits for the decision of an admin, and ends. With it comes `test/tenant_authn_coverage_test.exs`, as with every scope, when the app has none.
+
+The changes of `<App>.Vertical.Record` start workflows from the first day. For another resource of yours, add it to `event_resources` in
+`config/config.exs`; each one adds a query to its writes. Queues and scans need no entry: `Samen.Jobs.install_defaults/1` finds them.
+
+The command writes nothing when the app mounts Automation already, has no web layer or no Identity, or when its config or router was
+edited so far that a line has no place to go. It says which.
+
 ## What it produces
 
 A sibling Mix project depending on `samen_core` via a **computed relative path** (`../samen_core`
