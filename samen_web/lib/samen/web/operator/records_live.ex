@@ -352,7 +352,7 @@ defmodule Samen.Web.Operator.RecordsLive do
                   <th :if={@asks?} scope="col">Reveal</th>
                 </:head>
                 <:row :let={record}>
-                  <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(Map.get(record, c.name))}</td>
+                  <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(c, record)}</td>
                   <td :if={@asks?} class="record-reveal">
                     <span :if={record.id in @pending} class="reveal-pending">Requested</span>
                     <.request_form

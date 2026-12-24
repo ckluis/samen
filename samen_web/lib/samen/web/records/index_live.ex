@@ -2,7 +2,7 @@ defmodule Samen.Web.Records.IndexLive do
   @moduledoc """
   The record screen of ONE governed, organisation-scoped resource (ADR-056 D1), mounted on the tenant plane by `samen_records_routes/3` at `/records`.
 
-  A table of the resource's records (every public and PII attribute, newest first, a keyset page of 25), a create form with
+  A table of the resource's records (every public and PII attribute and the operator's own fields, newest first, a keyset page of 25), a create form with
   the same fields, and archive / restore when the resource is archivable. Built on `Samen.Web.ListLive`,
   `Samen.Web.Records.page/3` (`Samen.Web.Reads.page!/3` + `Samen.Api.PiiResolution`) and the `Samen.UI` kit.
 
@@ -29,6 +29,7 @@ defmodule Samen.Web.Records.IndexLive do
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Records
   alias Samen.Web.TenantActor
   require TenantActor
@@ -120,12 +121,14 @@ defmodule Samen.Web.Records.IndexLive do
         assign(socket,
           columns: Records.columns(resource),
           fields: Records.form_fields(resource),
+          resource: resource,
+          operator_form: to_form(%{}, as: "record"),
           archivable?: Records.archivable?(resource),
           resource_ok?: true
         )
 
       {:error, _} ->
-        assign(socket, columns: [], fields: [], archivable?: false, resource_ok?: false)
+        assign(socket, columns: [], fields: [], resource: nil, operator_form: nil, archivable?: false, resource_ok?: false)
     end
   end
 
@@ -215,7 +218,7 @@ defmodule Samen.Web.Records.IndexLive do
                   <dl>
                     <div :for={c <- @columns} style="margin-bottom:6px">
                       <dt style="font-size:12px;color:var(--muted)">{c.label}</dt>
-                      <dd class={"record-#{c.name}"} style="margin:0">{Records.cell(Map.get(record, c.name))}</dd>
+                      <dd class={"record-#{c.name}"} style="margin:0">{Records.cell(c, record)}</dd>
                     </div>
                   </dl>
                 <% {:error, :not_found} -> %>
@@ -244,6 +247,7 @@ defmodule Samen.Web.Records.IndexLive do
                     />
                   <% end %>
                 </div>
+                <OperatorFields.inputs resource={@resource} form={@operator_form} />
                 <.button type="submit" variant="primary" id="record-submit">Save record</.button>
               </form>
             </div>
@@ -272,7 +276,7 @@ defmodule Samen.Web.Records.IndexLive do
                 <th :if={@can_write and @archivable?} scope="col"><span class="sr-only">Actions</span></th>
               </:head>
               <:row :let={record}>
-                <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(Map.get(record, c.name))}</td>
+                <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(c, record)}</td>
                 <td :if={@can_write and @archivable?}>
                   <%= if @list_state.show_archived do %>
                     <.button type="button" phx-click="restore_record" phx-value-id={record.id}>Restore</.button>

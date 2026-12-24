@@ -1,0 +1,19 @@
+# SABOTAGE: The contract of the API does not say that an operator field is required
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/operator_fields_api_test.exs
+# MUST_FAIL: in the contract
+diff --git a/samen_core/lib/samen/api_contract.ex b/samen_core/lib/samen/api_contract.ex
+index 9f3f3fc5..ff1b119e 100644
+--- a/samen_core/lib/samen/api_contract.ex
++++ b/samen_core/lib/samen/api_contract.ex
+@@ -220,7 +220,7 @@ defmodule Samen.ApiContract.Snapshot do
+     |> Enum.map(fn attr ->
+       %{
+         "name" => to_string(attr.name),
+-        "required" => !attr.allow_nil? or attr.name in required,
++        "required" => !attr.allow_nil? or attr.name in Enum.take(required, 0),
+         "type" => type_string(attr.type)
+       }
+     end)

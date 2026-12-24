@@ -191,6 +191,8 @@ defmodule Samen.Extension do
       Samen.Transformers.OperatorFieldsAccept,
       Samen.Transformers.AbbrevStorage,
       Samen.Transformers.NoPanColumns,
+      # OperatorFieldsRules: who may write an operator's field, and which one has to be filled in.
+      Samen.Transformers.OperatorFieldsRules,
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
       Samen.Transformers.ApiKeyScopePolicy,
