@@ -244,9 +244,6 @@ defmodule Samen.Schema.SuiteMoveTest do
     {"no check of the two parties", "ALTER TABLE fap_approval DROP CONSTRAINT fap_distinct_party",
      "ALTER TABLE fap_approval ADD CONSTRAINT fap_distinct_party CHECK ((fap_decided_by IS NULL OR fap_decided_by <> fap_requested_by) AND (fap_state NOT IN ('approved', 'rejected') OR fap_decided_by IS NOT NULL))",
      ["fap_approval constraint fap_distinct_party"]},
-    {"no single pending approval", "DROP INDEX fap_approval_pending_global_idx",
-     "CREATE UNIQUE INDEX fap_approval_pending_global_idx ON fap_approval (fap_kind, fap_subject_ref) WHERE fap_state = 'pending' AND fap_org_id IS NULL",
-     ["fap_approval index fap_approval_pending_global_idx"]},
     {"another index under a lookup index's name", "CREATE INDEX ffl_file_status_org_idx ON ffl_file (ffl_org_id)", "DROP INDEX ffl_file_status_org_idx",
      ["ffl_file index ffl_file_status_org_idx"]},
     {"a rule on the table", "CREATE RULE drop_flags AS ON INSERT TO fff_feature_flag DO INSTEAD NOTHING", "DROP RULE drop_flags ON fff_feature_flag",
@@ -263,6 +260,14 @@ defmodule Samen.Schema.SuiteMoveTest do
       move()
       assert stamp() == [[2]]
     end
+  end
+
+  test "a missing index that is no lookup index is refused: it is what keeps one pending approval" do
+    q("DROP INDEX fap_approval_pending_global_idx")
+    refused!(["fap_approval index fap_approval_pending_global_idx"])
+    q("CREATE UNIQUE INDEX fap_approval_pending_global_idx ON fap_approval (fap_kind, fap_subject_ref) WHERE fap_state = 'pending' AND fap_org_id IS NULL")
+    move()
+    assert stamp() == [[2]]
   end
 
   test "a map whose former tables are not there is refused: the step creates no empty table beside the app's rows" do
