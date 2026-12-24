@@ -1,8 +1,9 @@
 # ADR-058 — The framework's suites use the tables the app already has
 
-- **Status:** **Accepted (2026-12-23); the names, the operator's fields, and the suites Approvals, Primitives and Identity BUILT.** The names map, the
+- **Status:** **Accepted (2026-12-23); the names, the operator's fields, the suites Approvals, Primitives and Identity, and the generator BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
   (section 7), Identity by V03. demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
+  A generated app has no module and no migration of its own for the three (section 7.3).
 - **Date:** 2026-12-23
 - **Amends:** ADR-004 (a scope is a blueprint the host instantiates; a suite is instantiated once, by the framework), ADR-023 and
   ADR-006 (one owner per abbrev: the reserved and the adopted abbrev below are the two exceptions), ADR-055 §2 (the version
@@ -173,9 +174,21 @@ The blueprint says which of its resources have an API, and the app asks for it w
 suite keeps the scope family of the former domain (`samen_api_family/0`), so the scopes stored in API keys keep their meaning; a new
 app has the framework's name.
 
+### 7.3 A generated app
+
+`mix samen.gen.app` lists the three suites in the config (a headless app: Approvals alone) and writes one delegate migration at the
+newest version. It writes no names map: a new app has the reserved abbrevs. Its domain `MyApp.Operator` holds Billing and Support, and its router
+names that domain everywhere. A new app has no former namespace, so a second rule holds there (`Samen.Suite.Names.resource/2`): in a
+domain the app lists, a name it has no resource for is the resource of the listed suite that has one and that is not adopted. The
+domain's own resource comes first, and a namespace that is no listed domain answers for itself. The rule finds a resource by its name; it does not
+widen what a page or a CSV route on the domain serves (`Samen.Suite.Names.domains/1`).
+
+`mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has
+(`Samen.Gen.AppSource.identity/2`): the framework's when the config lists it, else the app's own mount.
+
 ## 8. Consequences
 
 - A suite is inert until the app lists its domain, so an app can take a release and move later, one suite at a time.
 - The old and the new module read the same tables, so the earlier release runs on the moved database.
 - A change of the map needs a new build of `samen_core`. `config/runtime.exs` is too late.
-- A generated app still mounts its own Approvals and Primitives; the generator's templates change with the last suite.
+- A new app is shorter by what the three suites were in it, and an upgrade of the framework reaches those parts without an edit in the app.
