@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: has a row for every state, and none without a repo
 diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
-index 050a34cf..2b2f1f40 100644
+index 55cdc0f4..09937a5e 100644
 --- a/samen_core/lib/mix/tasks/samen.doctor.ex
 +++ b/samen_core/lib/mix/tasks/samen.doctor.ex
-@@ -139,7 +139,7 @@ defmodule Mix.Tasks.Samen.Doctor do
+@@ -157,7 +157,7 @@ defmodule Mix.Tasks.Samen.Doctor do
          limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
        end
  
--    [schema | role] ++ binding_rows(repo) ++ recorded_lost_rows(repo)
-+    [schema | role] ++ recorded_lost_rows(repo)
+-    [schema | role] ++ binding_rows(repo) ++ restore_rows(repo) ++ recorded_lost_rows(repo)
++    [schema | role] ++ restore_rows(repo) ++ recorded_lost_rows(repo)
    end
  
    # The key store binding (`Samen.Kms.Binding`): always a row, read now (the doctor is not a request path).

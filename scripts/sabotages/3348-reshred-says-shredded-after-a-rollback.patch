@@ -1,0 +1,19 @@
+# SABOTAGE: kms.reshred says that keys are destroyed which the rolled-back transaction gave back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: are all there again when the audit event cannot be written, and the message says so
+diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
+index 20524c38..20074e01 100644
+--- a/samen_core/lib/samen/kms/reconcile.ex
++++ b/samen_core/lib/samen/kms/reconcile.ex
+@@ -506,7 +506,7 @@ defmodule Samen.Kms.Reconcile do
+   end
+ 
+   defp unaudited do
+-    if StoreWords.of().shred_rolls_back?,
++    if StoreWords.of().shred_rolls_back? == :never,
+       do: "were not shredded, because the audit event could not be written; nothing was changed",
+       else: "were shredded but the audit event could not be written"
+   end

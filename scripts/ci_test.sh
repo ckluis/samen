@@ -159,6 +159,7 @@
 #   TIERDEFER  the driver records what a lister deferred, never as passed; an Actions job that hides it fails the coverage check.
 #   MAINGATE   a red, overdue, disabled or unreadable after-merge or nightly run on main stops merges; the label is a visible exception.
 #   MERGEDRANGE the after-merge run starts at the newest commit a green run covered; "nothing to do" only for a covered head.
+#   CACHESHARE a pull request restores what main saved: the same cache name and paths; it saves only when it found nothing.
 #
 # Usage: scripts/ci_test.sh [CASE…]      (default: every case)
 # Exit:  0 all assertions pass · 1 otherwise. Residue: none (temp dirs, trap on EXIT/INT/TERM).
@@ -4253,7 +4254,44 @@ case_SLICETGT() {
   [[ "$(jsonget "$T/sg3" 'len(d["jobs"])')" -le 18 ]] && ok || bad "SLICETGT: the pr plan has more than 18 jobs"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE)
+# CACHESHARE: a pull request restores what main saved. Every job of the real pr plan has a job with the same cache name AND the same
+# paths (GitHub's key covers both) in a plan that runs on main, and only a pull request that found nothing saves.
+case_CACHESHARE() {
+  cat > "$T/cacheshare.py" <<'PY'
+import json, re, sys
+plans = [json.load(open(p))["jobs"] for p in sys.argv[2:]]
+main = {(j["cache"], j["cache_paths"]) for p in plans[1:] for j in p}
+for j in plans[0]:
+    if j["cache_paths"] and (j["cache"], j["cache_paths"]) not in main: print("NOT ON MAIN %s (%s)" % (j["name"], j["cache"]))
+steps = re.split(r"^    - (?=name:)", open(sys.argv[1]).read(), flags=re.M)[1:]
+body = lambda t: "\n".join(l for l in t.splitlines() if not l.strip().startswith("#"))
+restores = {re.search(r"^      id: (\S+)", s, re.M).group(1) for s in steps if "uses: actions/cache/restore@" in body(s)}
+for s in steps:
+    if "uses: actions/cache@" in body(s): print("SAVES ALWAYS %s" % s.splitlines()[0])
+saves = [s for s in steps if "uses: actions/cache/save@" in body(s)]
+saved = set()
+for s in saves:
+    m = re.search(r"steps\.([\w-]+)\.outputs\.cache-primary-key", s)
+    i = m.group(1); saved.add(i)
+    want = "if: success() && steps.%s.outputs.cache-primary-key != '' && steps.%s.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || steps.%s.outputs.cache-matched-key == '')" % (i, i, i)
+    if want not in s: print("SAVE RULE %s" % s.splitlines()[0])
+if restores != saved: print("PAIRS restored %s, saved %s" % (sorted(restores), sorted(saved)))
+print("jobs=%d caches=%d" % (len(plans[0]), len(saves)))
+PY
+  local A="$ROOT/.github/actions/ci-job/action.yml" m
+  for m in pr full merged; do env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan $m --json > "$T/cs.$m" 2>/dev/null; done
+  cs() { python3 -B "$T/cacheshare.py" "$1" "$T/cs.pr" "$T/cs.full" "$T/cs.merged" > "$T/cs.out" 2>&1; }
+  cs "$A"; eq "$(grep -v '^jobs=' "$T/cs.out")" "" "CACHESHARE: every pr job reads a cache that main saves, and saves by the one rule"
+  has "$T/cs.out" '^jobs=[0-9]+ caches=3$' "CACHESHARE: ... of the three caches"
+  sed "s/ (github.event_name != 'pull_request' || steps.build-cache.outputs.cache-matched-key == '')/ true/" "$A" > "$T/cs1.yml"; cs "$T/cs1.yml"
+  has "$T/cs.out" '^SAVE RULE name: Save deps' "CACHESHARE: a pull request that always saves is refused"
+  sed 's|actions/cache/restore@|actions/cache@|' "$A" > "$T/cs2.yml"; cs "$T/cs2.yml"
+  has "$T/cs.out" '^SAVES ALWAYS ' "CACHESHARE: ... and so is the action that saves by itself"
+  sed -i.bak 's/"cache": "sabotage"/"cache": "sabotage_changed"/' "$T/cs.pr"; cs "$A"
+  has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
+}
+
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

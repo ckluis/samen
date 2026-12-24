@@ -23,8 +23,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
   @path "/protected-settings/security/2fa"
 
   setup do
-    RateLimit.reset()
-    on_exit(&RateLimit.reset/0)
+    Samen.WebTest.OpenWindow.pin!([:password_change_credential, :totp_verify_credential])
     H.wire_notices()
     ctx = H.setup_accounts()
     Map.put(ctx, :login, H.log_in(ctx.member))

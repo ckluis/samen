@@ -1,0 +1,19 @@
+# SABOTAGE: a copy whose key table cannot be read counts as one without the key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: a copy from before the app had the store holds no key, and one that cannot be asked proves nothing
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 20d980d2..85e8ab5a 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -689,7 +689,7 @@ defmodule Samen.Vault do
+         ["this copy still holds the subject's wrapped key: an app that has the master key can read the subject's fields from it"]
+ 
+       {:error, reason} ->
+-        ["the wrapped-key probe FAILED (#{inspect(reason)}) — cannot prove the key is absent (fail closed)"]
++        if reason == nil, do: ["the wrapped-key probe FAILED"], else: []
+     end
+   end
+ 
