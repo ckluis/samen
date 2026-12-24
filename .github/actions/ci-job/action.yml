@@ -99,36 +99,23 @@ runs:
     # whatever changed since the cached _build (checkout runs AFTER the cache was written, so every source
     # file is newer than the compile manifest and is re-checked by content) — the same incremental
     # behaviour as a warm local tree. The driver's own _ci/cache is NEVER restored: `pr` is always cold.
-    - name: Cache deps, _build, PLTs
-      if: inputs.cache-paths != '' && !contains(inputs.only, 'dialyzer_samen_web')
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ inputs.cache-paths }}
-        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}
-        restore-keys: |
-          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
-
+    #
+    # Who saves (all three caches of this file): `main` always; a pull request only when it found nothing to restore. GitHub keeps what a
+    # pull request saves for that pull request alone, so four open ones used to store the same 2 GB four times, pushed main's copies
+    # out of the repository's 10 GB, and the next one started without any (its dialyzer job: 47 min instead of 2). A pull request
+    # that changes a lock restores main's nearest cache and builds the difference.
+    #
     # samen_web's PLT holds samen_core's modules, so it goes stale whenever samen_core's source changes, not only when a lock does:
-    # dialyzer then takes 5 to 9 min instead of half a minute. Its key therefore also carries samen_core/lib. Only the nightly run
-    # (main) saves it; a pull request restores the nearest one, so an open pull request adds no copy to the repository's 10 GB.
-    - name: Cache samen_web's PLT (nightly saves)
-      if: contains(inputs.only, 'dialyzer_samen_web') && inputs.mode == 'full'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ inputs.cache-paths }}
-        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-${{ hashFiles('samen_core/lib/**') }}
-        restore-keys: |
-          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-
-          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
-
-    - name: Restore samen_web's PLT (a pull request saves none)
-      if: contains(inputs.only, 'dialyzer_samen_web') && inputs.mode != 'full'
+    # dialyzer then takes 5 to 9 min instead of half a minute. Its key therefore also carries samen_core/lib.
+    - name: Restore deps, _build, PLTs
+      id: build-cache
+      if: inputs.cache-paths != ''
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.cache-paths }}
-        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-${{ hashFiles('samen_core/lib/**') }}
+        key: ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}${{ contains(inputs.only, 'dialyzer_samen_web') && format('-{0}', hashFiles('samen_core/lib/**')) || '' }}
         restore-keys: |
-          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}-
+          ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-${{ hashFiles('**/mix.lock') }}
           ci-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ inputs.cache-name }}-
 
     # ADR-053 P6 — the gen probes' compiled HEX dependencies (scripts/gen_deps_cache.py, default dir ~/.cache/samen/gen_deps).
@@ -142,9 +129,10 @@ runs:
       shell: bash
       run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
-    - name: Cache the gen probes' compiled hex dependencies
+    - name: Restore the gen probes' compiled hex dependencies
+      id: gen-deps
       if: contains(inputs.only, 'gen_')
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/samen/gen_deps
         key: gen-deps-v1-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-ex${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('samen_core/mix.lock', 'samen_web/mix.lock', 'samen_core/priv/templates/mix_exs*.eex', 'samen_core/priv/templates/config_*.eex') }}-${{ steps.week.outputs.week }}
@@ -153,9 +141,10 @@ runs:
 
     # The container drill's image: its dependency stage (toolchain, hex packages, their compiled form) as a local BuildKit
     # cache. BuildKit keys every layer by its own inputs, so a stale entry is only never used; the key decides what is carried.
-    - name: Cache the container drill's dependency stage
+    - name: Restore the container drill's dependency stage
+      id: drill-cache
       if: contains(inputs.only, 'kms_container_drill')
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/samen/kms_drill
         key: kms-drill-v1-${{ runner.os }}-${{ hashFiles('samen_core/mix.exs', 'samen_web/mix.exs', 'samen_postmark/mix.exs', 'samen_core/priv/templates/dockerfile.eex', 'samen_core/priv/templates/mix_exs_web.eex', 'samen_core/priv/templates/config_*.eex') }}-${{ steps.week.outputs.week }}
@@ -191,6 +180,28 @@ runs:
         # read by scripts/kms_container_drill.py only: where the cache step above put the image's dependency stage
         case "$ONLY" in *kms_container_drill*) export SAMEN_KMS_DRILL_CACHE="$HOME/.cache/samen/kms_drill" ;; esac
         scripts/ci "$MODE" "${args[@]}"
+
+    # Saved after a green run only; the rule is at "Restore deps, _build, PLTs" above.
+    - name: Save deps, _build, PLTs
+      if: success() && steps.build-cache.outputs.cache-primary-key != '' && steps.build-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || steps.build-cache.outputs.cache-matched-key == '')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.cache-paths }}
+        key: ${{ steps.build-cache.outputs.cache-primary-key }}
+
+    - name: Save the gen probes' compiled hex dependencies
+      if: success() && steps.gen-deps.outputs.cache-primary-key != '' && steps.gen-deps.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || steps.gen-deps.outputs.cache-matched-key == '')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/samen/gen_deps
+        key: ${{ steps.gen-deps.outputs.cache-primary-key }}
+
+    - name: Save the container drill's dependency stage
+      if: success() && steps.drill-cache.outputs.cache-primary-key != '' && steps.drill-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || steps.drill-cache.outputs.cache-matched-key == '')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/samen/kms_drill
+        key: ${{ steps.drill-cache.outputs.cache-primary-key }}
 
     - name: Verdict and failure digest
       if: always()

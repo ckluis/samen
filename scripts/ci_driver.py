@@ -1988,6 +1988,11 @@ def wanted_slices(step, n, est):
     return min(n, k)
 
 
+# steps that build the same projects in different modes (pull request, after the merge, nightly): one cache name for each kind
+SHARED_CACHE = {"sabotage_changed": "sabotage", "sabotage_merged": "sabotage", "sabotage_corpus": "sabotage",
+                "mutation_changed": "mutation", "mutation_merged": "mutation", "mutation_watchlist": "mutation"}
+
+
 def job_entry(man, name, steps, slice_, cache=None, timeouts=(), selection=None, history_name=None):
     dirs = []
     for x in steps:
@@ -2021,7 +2026,8 @@ def job_entry(man, name, steps, slice_, cache=None, timeouts=(), selection=None,
             "cache_paths": "\n".join(paths),
             # the actions/cache key's job part: the N slices of one step build the same projects, so they
             # share ONE cache (24 copies of the same deps/_build would eat the repo's 10 GB cache budget)
-            "cache": cache or name}
+            # and so do the modes of one kind of job: a pull request restores what the run on main saved
+            "cache": SHARED_CACHE.get(steps[0].id if len(steps) == 1 else None) or cache or name}
 
 
 def actions_plan(man, mode, selection=None):
