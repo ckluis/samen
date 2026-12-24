@@ -6,7 +6,7 @@ defmodule Samen.Automation.Definition do
   ## The bug this exists to close
 
   Before T162 the pipeline carried only `workflow_id` from enqueue to execution:
-  `RunWorker` re-read the Workflow row at `perform` time and ran **whatever it read
+  the run's worker re-read the Workflow row at `perform` time and ran **whatever it read
   then**. A tenant edit landing between enqueue and execution (or between Oban
   retries of the same job) therefore changed what an ALREADY-TRIGGERED run executed,
   and a historical `Automation.Run` row could not be interpreted against the
@@ -16,7 +16,7 @@ defmodule Samen.Automation.Definition do
 
   `Samen.Automation.DispatchWorker` — the ONE stamping point, holding the workflow it
   just matched — stamps the **full definition snapshot** plus its **content digest**
-  into the `RunWorker` job args at enqueue. `Samen.Automation.RunRecord` copies both
+  into the run's job args at enqueue. `Samen.Automation.RunRecord` copies both
   onto the `Automation.Run` row it opens from those same args, so the row and the
   execution can never disagree about which definition ran: the row's pin is *derived
   from the job's pin*, not re-read from the live rule.
@@ -53,7 +53,7 @@ defmodule Samen.Automation.Definition do
   Also never pinned, for a different reason: `webhook_secret` (§5.3). It is credential
   material, not definition — snapshotting it would copy a secret into `oban_jobs.args`
   and onto every Run row, and a rotated secret must take effect on the next attempt.
-  `RunWorker` keeps reading it from the live row into the fire-time `Context`.
+  `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
   ## Non-PII by schema (INV-1; ADR-039 §13 untouched)
 
@@ -76,7 +76,7 @@ defmodule Samen.Automation.Definition do
 
   ## Unpinned jobs (the one-deploy transition window)
 
-  A `RunWorker` job enqueued by the PREVIOUS release, or enqueued directly by a caller
+  A run's job enqueued by the PREVIOUS release, or enqueued directly by a caller
   that is not `DispatchWorker` (tests do this to exercise the already-queued half of
   the kill-switch), carries no pin. `resolve/2` then falls back to the live rule and
   says so in the log — the pre-T162 behaviour, for jobs that never got a pin, rather

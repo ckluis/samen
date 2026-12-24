@@ -116,6 +116,15 @@ defmodule Samen.Automation.EngineStepsTest do
       assert run!(ctx).state == :succeeded
     end
 
+    test "a failed step undoes its finished actions, the last one first, and no action of an earlier step", ctx do
+      breaks = probe("breaks", %{"answer" => "error"})
+      create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [probe("b1"), probe("b2"), breaks], "end")]})
+      fire!(ctx)
+      capture_log(fn -> AutomationDrain.all() end)
+      assert for({:undo, name, _token} <- Trace.all(), do: name) == ["b2", "b1"]
+      assert run!(ctx).state == :failed
+    end
+
     test "each step's messages have ids of their own; those of the first step are what they always were", ctx do
       hook = %{"kind" => "webhook", "url" => "https://hooks.example.test/in"}
       email = %{"kind" => "send_email", "to" => "owner", "template_key" => "welcome"}
@@ -175,6 +184,13 @@ defmodule Samen.Automation.EngineStepsTest do
       capture_log(fn -> assert :ok = StepWorker.perform(job(args, 2)) end)
       assert ran() == ["a"]
       assert %{state: :failed, error_kind: :internal_error} = run!(ctx)
+    end
+
+    test "of two jobs that saw the step waiting, one begins it", ctx do
+      %{run: run} = between_steps!(ctx)
+      later = DateTime.add(DateTime.utc_now(), 60)
+      assert {:ok, %{lease_until: %DateTime{}}} = Samen.Automation.RunRecord.begin_step(run, later)
+      assert {:error, :already_started} = Samen.Automation.RunRecord.begin_step(run, later)
     end
 
     test "after the run has moved on, does nothing", ctx do

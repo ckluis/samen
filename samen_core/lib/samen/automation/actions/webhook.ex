@@ -9,7 +9,7 @@ defmodule Samen.Automation.Actions.Webhook do
        "occurred_at": "...", "data": {only §4.4-eligible attrs in `include`}}
 
   `data` is built EXCLUSIVELY by reading `ctx.subject` — the
-  `Samen.Automation.RunWorker` eligible-only projection (ADR-039 §4.4 read-side
+  `Samen.Automation.Engine` eligible-only projection (ADR-039 §4.4 read-side
   twin). A vault field is not merely FILTERED here — it structurally never
   reaches this module's memory in the first place, because `ctx.subject` never
   carries it. `include` names WHICH eligible attributes to expose (a subset);
@@ -22,7 +22,7 @@ defmodule Samen.Automation.Actions.Webhook do
   t=...,v1=...` scheme the B9 outbound-webhook subsystem already ships
   (reused, not reinvented — house CLAUDE.md "framework-first"). The
   per-workflow secret travels via `ctx.webhook_secret` (populated by
-  `Samen.Automation.RunWorker` from the Workflow row; never logged, never
+  `Samen.Automation.Engine` from the Workflow row; never logged, never
   placed in any outcome meta, excluded from every projection by the column's
   own `public?: false`).
 
@@ -310,7 +310,7 @@ defmodule Samen.Automation.Actions.WebhookHttpAdapter.Test do
   Test HTTP adapter for the automation `webhook` action — NAME-registered (an
   `Agent` started with a fixed module name), NOT process-dictionary-based like
   the shared `Samen.Webhook.HttpAdapter.Test`. The `webhook` action fires from
-  inside an Oban job/RunWorker, a DIFFERENT process than the test process that
+  inside an Oban job/Engine, a DIFFERENT process than the test process that
   configured it, so capture must be reachable by name.
 
       {:ok, _pid} = Samen.Automation.Actions.WebhookHttpAdapter.Test.start_link()

@@ -1,7 +1,7 @@
 defmodule Samen.Automation.RunRecord do
   @moduledoc """
   The `Automation.Run` row lifecycle (ADR-039 §8.1/§4.6 tier 2; T42). The ONLY
-  writer of Run rows — called from `Samen.Automation.RunWorker`,
+  writer of Run rows — called from `Samen.Automation.Engine`,
   `Samen.Automation.DispatchWorker` (the no-enqueue skips, §4.7 guards 1-2), and
   `Samen.Automation.Breaker` (the rate-trip skip, §4.7 guard 3). Every write runs
   `authorize?: false` — Run's own policies bypass create/update entirely
@@ -15,7 +15,7 @@ defmodule Samen.Automation.RunRecord do
   or a no-op, reported by name.
 
   The row is also the claim on the work. `claim/1` moves `:queued` to `:running`
-  under a compare-and-set, and `Samen.Automation.RunWorker` runs the actions only
+  under a compare-and-set, and `Samen.Automation.Engine` runs the actions only
   after it answered `{:ok, _}`. A host without a run log has no row to claim and
   keeps Oban's uniqueness alone.
 
@@ -70,7 +70,7 @@ defmodule Samen.Automation.RunRecord do
     key = dispatch_key(to_string(wf.id), args["event_id"])
     # The envelope's own org_id (ADR-039 §4.2, always present) — preferred
     # over `wf.org_id`, which is not guaranteed selected on every caller's
-    # struct (only `RunWorker.load_workflow/2` explicitly ensures it).
+    # struct (only `Engine.load_workflow/3` explicitly ensures it).
     org_id = args["org_id"] || safe_org_id(wf)
 
     run_mod
@@ -268,7 +268,7 @@ defmodule Samen.Automation.RunRecord do
   # Outcomes must stay bounded (ids/enums/numbers only, ADR-039 §5.1) — the
   # PERSISTENCE boundary, so this is default-DENY (an explicit key ALLOWLIST),
   # not a blocklist. `Compile.run/2` deliberately does not commit to one error
-  # shape (see RunWorker's failure extraction) — a caller could hand this a
+  # shape (see Engine's failure extraction) — a caller could hand this a
   # list containing a raw Reactor/Exception STRUCT rather than the plain map
   # `ActionStep` normally produces. A struct is technically `is_map?/1` true,
   # so `plain_map?/1` additionally refuses anything carrying `__struct__` —

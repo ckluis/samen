@@ -32,7 +32,7 @@ defmodule Samen.Automation.Condition do
   `matches?/2` only ever sees a subject map built from **condition-eligible**
   attributes (ADR-039 §4.4 oracle — `Samen.Automation.NonPiiPredicates`). A vault
   field is refused at WRITE time (it can never appear in a stored condition) and is
-  excluded from the subject map at read time (`Samen.Automation.RunWorker`), so a
+  excluded from the subject map at read time (`Samen.Automation.Engine`), so a
   vaulted value cannot reach this evaluator by construction. Nothing here needs to
   know about masking — the boundary upstream guarantees it.
   """

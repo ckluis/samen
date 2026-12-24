@@ -5,7 +5,7 @@
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: an email action keeps its send_id when it is run again
 diff --git a/samen_core/lib/samen/automation/actions/send_email.ex b/samen_core/lib/samen/automation/actions/send_email.ex
-index c20e60dc..9f19e3b3 100644
+index 0364f22..108e377 100644
 --- a/samen_core/lib/samen/automation/actions/send_email.ex
 +++ b/samen_core/lib/samen/automation/actions/send_email.ex
 @@ -85,7 +85,7 @@ defmodule Samen.Automation.Actions.SendEmail do
@@ -15,5 +15,5 @@ index c20e60dc..9f19e3b3 100644
 -  defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""], do: Ecto.UUID.generate()
 +  defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""] or is_binary(event_id), do: Ecto.UUID.generate()
  
-   defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index}) do
+   defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index, visit: visit}) do
      <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> =

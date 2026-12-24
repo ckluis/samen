@@ -107,7 +107,7 @@ defmodule Samen.Automation.ActionStep do
 
   # Reactor's `undo/4` contract: `{:error, reason}` is wrapped in an `UndoStepError`, stacked with the run's own
   # errors, the remaining steps are STILL undone, and the run returns the combined error. The reason is a BOUNDED
-  # outcome (never the action's error, which may carry free text), so `RunWorker` stamps it into the Run's outcome:
+  # outcome (never the action's error, which may carry free text), so `Engine` stamps it into the Run's outcome:
   # the created record that was left behind is on the run, not only in a log line.
   defp compensation_failed(arguments, action, kind) do
     kind = kind || action["kind"] || action[:kind]
@@ -148,7 +148,7 @@ defmodule Samen.Automation.Compile do
   list (bounded — `%{index, kind, status, duration_ms, ...}`), or `{:error, reason}`
   when an action failed (completed steps are compensated first; `reason` is whatever
   shape Reactor's own step-error propagation produces — callers must not assume a
-  fixed shape, see `Samen.Automation.RunWorker`'s defensive extraction).
+  fixed shape, see `Samen.Automation.Engine`'s defensive extraction).
 
   `Samen.Automation.Recorder` (ADR-039 §8.1) is attached as a Reactor middleware on
   every built reactor — it stamps each action step's `duration_ms` onto its outcome

@@ -745,7 +745,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # already hold). State machine (ADR-037 §5.8's OTHER targeted new-resource
   # use, alongside Escalation): `queued -> running -> succeeded | failed |
   # skipped`. Written EXCLUSIVELY by the kernel pipeline
-  # (`Samen.Automation.RunRecord`, called from `RunWorker`/`DispatchWorker`/
+  # (`Samen.Automation.RunRecord`, called from `Engine`/`DispatchWorker`/
   # `Breaker`) — never a tenant or operator UI write; both planes only READ it
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
@@ -996,7 +996,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
         policies do
           # Written EXCLUSIVELY by the kernel pipeline via authorize?: false
-          # (RunRecord/RunWorker/DispatchWorker/Breaker) — never a public write
+          # (RunRecord/Engine/DispatchWorker/Breaker) — never a public write
           # surface. Reads are org-scoped for both planes that consume this log.
           # No actor writes it (the bypass this replaces let every actor create and update run rows).
           policy action_type([:create, :update]) do

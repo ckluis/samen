@@ -24,7 +24,7 @@ defmodule Samen.Automation.Health do
 
   Resolves `workflow_module`/`run_module`/`repo` from
   `config :samen_core, Samen.Automation, ...` (opts override) — the same
-  seam `Samen.Automation.RunWorker`/`DispatchWorker` already use, so the
+  seam `Samen.Automation.Engine`/`DispatchWorker` already use, so the
   operator surface and the engine always agree on which host resources they
   mean.
   """
@@ -151,7 +151,7 @@ defmodule Samen.Automation.Health do
   # `Ash.get/3` does not accept a pre-built query, and `org_id` (like every
   # cross-org operator-plane lookup here) is not guaranteed selected by the
   # resource's default read — ensure_selected it explicitly (the
-  # `RunWorker.load_workflow/2` precedent) so the audit's `correlation_id`
+  # `Engine.load_workflow/3` precedent) so the audit's `correlation_id`
   # (and the caller's `{:ok, updated}` return) always carry it.
   defp fetch_workflow(wf_mod, org_id, workflow_id) do
     wf_mod
