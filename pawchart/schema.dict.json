@@ -1540,7 +1540,7 @@
         },
         {
           "column_name": "pce_owner_id",
-          "description": "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row; the person who writes or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -7734,7 +7734,7 @@
       "table_name": "vmc_campaign"
     },
     {
-      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app's mail adapter writes these rows and no person does; the campaign page counts them. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -7940,7 +7940,7 @@
       "table_name": "vmg_segment"
     },
     {
-      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Sending needs the member role and no person writes the row; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmn_campaign_id",

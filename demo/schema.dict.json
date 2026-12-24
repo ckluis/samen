@@ -2361,7 +2361,7 @@
       "table_name": "cnv_navigation"
     },
     {
-      "description": "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Changing its text once published needs the admin role. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cpg_archived_at",
@@ -2584,7 +2584,7 @@
       "table_name": "cpg_page_versions"
     },
     {
-      "description": "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Publishing needs the admin role. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "An article: a blog post, or one of the help centre. Texts are searched by meaning where the app uses it. Archivable. Every change is kept as a version. Publishing it, or changing its published text, needs the admin role. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cpt_archived_at",
@@ -3279,7 +3279,7 @@
         },
         {
           "column_name": "dce_owner_id",
-          "description": "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row; the person who writes or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -4965,7 +4965,7 @@
       "table_name": "mce_consent_event"
     },
     {
-      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app's mail adapter writes these rows and no person does; the campaign page counts them. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -5344,7 +5344,7 @@
       "table_name": "msg_segment"
     },
     {
-      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Sending needs the member role and no person writes the row; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "msn_campaign_id",

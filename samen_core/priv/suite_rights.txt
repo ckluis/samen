@@ -4,30 +4,32 @@
 # (`Samen.Policy.Rights`). A new resource, a new action or a changed role fails them until this list says it too, so a change of
 # rights is a line somebody reads in a review.
 #
-#   any      a person of any role; the policies still ask for the right organization, and for the owner where a row has one
+#   any      also an actor without a role; the policies still ask for the right organization, and for the owner where a row has one
 #   viewer, member, admin, owner   that role and the higher ones
 #   nobody   no person: only the framework's own code
 #   <field> by   the actions that may take the field as input
 #
-# A create, update or destroy under `any` is open on purpose; the resource gives the reason (`open_writes`).
+# A line under `any` is open on purpose, also to a person without a role; the resource gives the reason (`open_writes`, `open_reads`).
+#
+# `operator plane only`: a table of the fleet. No person of an organization reaches any action of it, whatever the role.
 
 == Agent
-  any: archived read reveal_agent
-  member: archive create destroy restore update
+  viewer: archived read
+  member: archive create destroy restore reveal_agent update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == ApiKey
-  any: read
+  viewer: read
   admin: create destroy revoke update
   nobody: mark_used
 
 == Approval
-  any: read
+  viewer: read
   nobody: approve cancel open reject
 
 == Attachment
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
@@ -36,59 +38,56 @@
   nobody: consume create destroy read update
 
 == Block
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: cascade_page_archived cascade_page_restored destroy_permanently
   archived_at by: the framework
 
 == Block.Version
-  any: read
+  viewer: read
   nobody: create update
 
 == Campaign
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == ChatDisclosureSetting
-  any: read
+  viewer: read
   admin: create destroy update
 
 == ChatMessage
-  any: archived read reveal_message
-  member: archive create destroy restore update
+  member: archive archived create destroy read restore reveal_message update
   nobody: cascade_thread_archived cascade_thread_restored destroy_permanently
   archived_at by: the framework
 
 == ChatParticipant
-  any: archived read reveal_participant
-  member: create update
+  member: archived create read reveal_participant update
   nobody: archive cascade_thread_archived cascade_thread_restored destroy destroy_permanently restore
   archived_at by: the framework
 
 == ChatThread
-  any: archived read
-  member: archive create destroy restore update
+  member: archive archived create destroy read restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Company
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Connection
-  any: read reveal_connection
+  member: read reveal_connection
   nobody: create destroy update
 
 == ConsentEvent
-  any: read
+  viewer: read
   nobody: append
 
 == Conversation
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: cascade_ticket_archived cascade_ticket_restored destroy_permanently
   archived_at by: the framework
@@ -97,69 +96,88 @@
   nobody: create destroy read update
 
 == Csat
-  any: read
+  viewer: read
   member: create destroy update
 
 == CsatSurveyToken
   nobody: consume create destroy mark_sent read update
 
 == Customer
-  any: read reveal_customer
-  member: create destroy update
+  viewer: read
+  member: create destroy reveal_customer update
 
 == Doc
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == EmailEvent
-  any: read
-  member: create update
+  viewer: read
+  nobody: create update
 
 == Enrollment
-  any: read
+  viewer: read
   member: enroll pause resume stop
   admin: destroy
   nobody: advance_due drop_held due_scan release_held system_advance
 
 == Entitlement
-  any: read
+  viewer: read
   nobody: create destroy update
 
 == Escalation
-  any: read
+  viewer: read
   nobody: advance_step cancel drop_held due_scan open refresh release_held resolve
 
 == Event
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == FeatureFlag
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == File
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently promote
   archived_at by: the framework
 
+== Fleet.App
+  operator plane only: create read update
+
+== Fleet.Assignment
+  operator plane only: create destroy read
+
+== Fleet.Credential
+  operator plane only: create read update
+
+== Fleet.Directive
+  operator plane only: create read
+
+== Fleet.EnrollmentToken
+  operator plane only: consume create read record_consumed_app
+
+== Fleet.Report
+  operator plane only: create read
+
 == Invitation
-  any: read reveal_invitation
+  viewer: read
+  member: reveal_invitation
   admin: create destroy revoke
   nobody: accept create_for_account expire update
 
 == Invoice
-  any: read
+  viewer: read
   nobody: create destroy update
 
 == Lead
-  any: archived read
+  viewer: archived read
   member: archive convert create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
@@ -168,7 +186,7 @@
   converted_opportunity_id by: convert
 
 == Location
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
@@ -177,65 +195,68 @@
   nobody: create destroy read update
 
 == Macro
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == MailMessage
-  any: read reveal_mail_message
+  member: read reveal_mail_message
   nobody: create destroy update
 
 == Media
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Membership
-  any: api_read read
+  viewer: api_read read
   admin: create destroy update
 
 == Message
-  any: archived read reveal_message
-  member: archive create destroy restore update
+  viewer: archived read
+  member: archive create destroy restore reveal_message update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Navigation
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Note
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Notification
-  any: destroy read reveal_notification update
+  any: destroy update
+  viewer: read
+  member: reveal_notification
   nobody: create
 
 == NotificationPreference
-  any: read
+  viewer: read
   member: create destroy update
 
 == Opportunity
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Org
-  any: api_read create read
+  any: create
+  viewer: api_read read
   admin: update
   owner: destroy
   nobody: open_account
 
 == Page
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   admin: mark_archived publish unpublish
   nobody: destroy_permanently
@@ -244,33 +265,34 @@
   published_at by: publish unpublish
 
 == Page.Version
-  any: read
+  viewer: read
   nobody: create update
 
 == Payment
-  any: read
+  viewer: read
   nobody: create destroy update
 
 == Person
-  any: archived read reveal_person
-  member: archive create destroy restore update
+  viewer: archived read
+  member: archive create destroy restore reveal_person update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Pipeline
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Plan
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Post
-  any: archived read read_public
+  any: read_public
+  viewer: archived read
   member: archive create destroy restore update
   admin: mark_archived publish unpublish
   nobody: destroy_permanently
@@ -279,52 +301,52 @@
   published_at by: publish unpublish
 
 == Post.Version
-  any: read
+  viewer: read
   nobody: create update
 
 == Price
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == ProductEvent
-  any: read
+  viewer: read
   nobody: append
 
 == Project
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Reminder
-  any: read reveal_reminder
-  member: cancel destroy schedule snooze
+  viewer: read
+  member: cancel destroy reveal_reminder schedule snooze
   nobody: drop_held due_scan fire release_held
 
 == Role
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Run
-  any: read
+  viewer: read
   nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
 
 == Samen.AI.Agent.FoldSource
-  any: read
+  member: read
   nobody: record
 
 == Samen.AI.Agent.Kill
-  any: read
+  viewer: read
   nobody: rearm trip
 
 == Samen.AI.Agent.Run
-  any: read reveal_agent_run
+  member: read reveal_agent_run
   nobody: advance begin cancel context_exhaust drop_held due_scan exhaust expire_due fail park reject release_held request_cancel resume resume_due start succeed
 
 == Samen.AI.Agent.Turn
-  any: read
+  member: read
   nobody: decide finalize record
 
 == Samen.AI.ModelCall
@@ -332,32 +354,32 @@
   nobody: destroy record
 
 == Samen.AI.Prompt
-  any: read
-  member: new_version
+  viewer: read
+  admin: new_version
 
 == Samen.AI.SupportReplyDraft
-  any: read
+  viewer: read
   member: discard draft edit_body
   nobody: mark_sent
 
 == Samen.CustomObjects.Record
-  any: read
+  viewer: read
   member: create destroy update
 
 == Samen.Replay.Frame
-  any: read
+  member: read
   nobody: destroy record
 
 == Samen.Replay.Session
-  any: read
+  member: read
   nobody: destroy record
 
 == Samen.Scopes.Approvals.Approval
-  any: read
+  viewer: read
   nobody: approve cancel open reject
 
 == Samen.Scopes.Identity.ApiKey
-  any: read
+  viewer: read
   admin: create destroy revoke update
   nobody: mark_used
 
@@ -368,7 +390,8 @@
   nobody: create destroy read update
 
 == Samen.Scopes.Identity.Invitation
-  any: read reveal_invitation
+  viewer: read
+  member: reveal_invitation
   admin: create destroy revoke
   nobody: accept create_for_account expire update
 
@@ -376,77 +399,82 @@
   nobody: create destroy read update
 
 == Samen.Scopes.Identity.Membership
-  any: api_read read
+  viewer: api_read read
   admin: create destroy update
 
 == Samen.Scopes.Identity.Org
-  any: api_read create read
+  any: create
+  viewer: api_read read
   admin: update
   owner: destroy
   nobody: open_account
 
 == Samen.Scopes.Identity.Role
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Samen.Scopes.Identity.Session
   nobody: create destroy read revoke touch update
 
 == Samen.Scopes.Identity.User
-  any: api_read read reveal_user update
-  member: destroy
+  any: update
+  viewer: api_read read
+  member: destroy reveal_user
   admin: create
 
 == Samen.Scopes.Identity.UserIdentity
   nobody: create destroy read update
 
 == Samen.Scopes.Primitives.FeatureFlag
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Samen.Scopes.Primitives.File
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently promote
   archived_at by: the framework
 
 == Samen.Scopes.Primitives.Notification
-  any: destroy read reveal_notification update
+  any: destroy update
+  viewer: read
+  member: reveal_notification
   nobody: create
 
 == Samen.Scopes.Primitives.NotificationPreference
-  any: read
+  viewer: read
   member: create destroy update
 
 == Samen.Scopes.Primitives.SearchIndex
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Samen.Scopes.Primitives.Webhook
-  any: archived read reveal_webhook
+  viewer: archived read
+  member: reveal_webhook
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == SavedView
-  any: read
+  viewer: read
   member: create destroy update
 
 == SearchIndex
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Segment
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Send
-  any: read
-  member: create_checked destroy update
+  viewer: read
+  nobody: create_checked destroy update
   subscriber_id by: create_checked
   campaign_id by: create_checked
   template_id by: create_checked
@@ -457,109 +485,112 @@
   provider_message_id by: the framework
 
 == SeoMeta
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Sequence
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Session
   nobody: create destroy read revoke touch update
 
 == Sla
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == StepSend
-  any: read
+  viewer: read
   admin: destroy
   nobody: mark queue requeue
 
 == Subscriber
-  any: archived read reveal_subscriber
-  member: archive create destroy restore update
+  viewer: archived read
+  member: archive create destroy restore reveal_subscriber update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Subscription
-  any: read
+  viewer: read
   nobody: create destroy update
 
 == SubscriptionEvent
-  any: read
+  viewer: read
   nobody: append
 
 == Suppression
-  any: read
+  viewer: read
   admin: create destroy update
 
 == Tag
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Tagging
-  any: read
+  viewer: read
   member: create destroy
 
 == Task
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: cascade_parent_archived cascade_parent_restored destroy_permanently
   archived_at by: the framework
 
 == Template
-  any: archived read
+  viewer: archived read
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Ticket
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
   breached by: the framework
 
 == Transition
-  any: read reveal_transition
+  viewer: read
+  member: reveal_transition
   nobody: record
 
 == Usage
-  any: read
+  viewer: read
   nobody: mark_reported rebuild_tally
 
 == UsageEvent
-  any: read
+  viewer: read
   nobody: record
 
 == User
-  any: api_read read reveal_user update
-  member: destroy
+  any: update
+  viewer: api_read read
+  member: destroy reveal_user
   admin: create
 
 == UserIdentity
   nobody: create destroy read update
 
 == Vendor
-  any: archived read
+  viewer: archived read
   member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Webhook
-  any: archived read reveal_webhook
+  viewer: archived read
+  member: reveal_webhook
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
 == Workflow
-  any: read
+  viewer: read
   admin: create destroy rearm update
   nobody: dispatch_due drop_held operator_kill operator_rearm release_held scan_due

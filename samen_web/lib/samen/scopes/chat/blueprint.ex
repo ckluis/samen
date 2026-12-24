@@ -131,6 +131,11 @@ defmodule Samen.Scopes.Chat.Blueprint do
           archivable: true,
           archival_signals: unquote(signals_mod)
 
+        # what people wrote to each other: read from the member role up (Samen.Transformers.SuiteReadRights)
+        samen do
+          read_role(:member)
+        end
+
         postgres do
           table("#{unquote(abbrev)}_thread")
           repo(unquote(repo))
@@ -232,6 +237,11 @@ defmodule Samen.Scopes.Chat.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        # what people wrote to each other: read from the member role up (Samen.Transformers.SuiteReadRights)
+        samen do
+          read_role(:member)
+        end
 
         postgres do
           table("#{unquote(abbrev)}_participant")
@@ -408,6 +418,11 @@ defmodule Samen.Scopes.Chat.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        # what people wrote to each other: read from the member role up (Samen.Transformers.SuiteReadRights)
+        samen do
+          read_role(:member)
+        end
 
         postgres do
           table("#{unquote(abbrev)}_message")

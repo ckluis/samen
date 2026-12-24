@@ -12,8 +12,8 @@ index d2c6370c..492dbf07 100644
  
          resource do
            description(
--            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
-+            "A page of an organization's website, written as a draft and then published by an admin. Its blocks stay when it is archived. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
+-            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Changing its text once published needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
++            "A page of an organization's website, written as a draft and then published by an admin. Its blocks stay when it is archived. Every change is kept as a version. Changing its text once published needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
            )
          end
  

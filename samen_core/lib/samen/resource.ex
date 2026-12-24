@@ -93,6 +93,8 @@ defmodule Samen.Resource do
     {internal, opts} = Keyword.pop(opts, :internal, false)
     # Declared by the framework's own code (a scope's blueprint), so an app cannot edit its catalog texts.
     {framework, opts} = Keyword.pop(opts, :framework, false)
+    # A table of the operator plane (the fleet's): no person of an organization reaches it.
+    {operator_plane, opts} = Keyword.pop(opts, :operator_plane, false)
     embeddable = normalize_embeddable!(embeddable, __CALLER__)
     {base, ash_opts} = Keyword.pop(opts, :base)
 
@@ -137,7 +139,7 @@ defmodule Samen.Resource do
     # ash_paper_trail's default (`SourceResource.Version`). Its allocator-owned abbrev
     # is injected by Samen.Versioning.VersionMixin at the version module's compile.
     version_module = Module.concat(__CALLER__.module, Version)
-    versioned_dsl = versioned_dsl(versioned?, versioned_mode, version_module)
+    versioned_dsl = versioned_dsl(versioned?, versioned_mode, version_module, framework == true)
 
     quote do
       use Ash.Resource, unquote(ash_opts)
@@ -155,6 +157,7 @@ defmodule Samen.Resource do
         internal(unquote(internal == true))
         sends_events(unquote(sends_events?))
         framework(unquote(framework == true))
+        operator_plane(unquote(operator_plane == true))
         unquote(keyset_sort_dsl(keyset_sort))
         unquote(operator_fields_dsl(operator_fields))
       end
@@ -406,9 +409,9 @@ defmodule Samen.Resource do
   # E7 audit-on-write DSL (ADR-040 §6). `versioned` injects the ash_paper_trail
   # `paper_trail` section configuring the generated `<Resource>.Version`. Nothing when
   # not versioned.
-  defp versioned_dsl(false, _mode, _version_module), do: nil
+  defp versioned_dsl(false, _mode, _version_module, _framework?), do: nil
 
-  defp versioned_dsl(true, mode, version_module) do
+  defp versioned_dsl(true, mode, version_module, framework?) do
     quote do
       paper_trail do
         # §6.3(5): :changes_only (default) or :snapshot. :full_diff never reaches here
@@ -466,7 +469,7 @@ defmodule Samen.Resource do
           authorizers: [Ash.Policy.Authorizer]
         )
 
-        mixin({Samen.Versioning.VersionMixin, :inject, [unquote(version_module)]})
+        mixin({Samen.Versioning.VersionMixin, :inject, [unquote(version_module), unquote(framework?)]})
       end
     end
   end

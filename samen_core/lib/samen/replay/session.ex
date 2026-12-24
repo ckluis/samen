@@ -18,6 +18,11 @@ defmodule Samen.Replay.Session do
 
   require Samen.Repo
 
+  # what a person saw and did: read from the member role up (Samen.Transformers.SuiteReadRights)
+  samen do
+    read_role(:member)
+  end
+
   postgres do
     table("replay_session")
     repo(Samen.Repo.compiled!(:samen_replay_repo))

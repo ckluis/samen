@@ -33,7 +33,8 @@ defmodule Samen.Policy.Rights do
   @doc """
   What `table/1` says as text, one block per resource and keyed by its name: a line per role with the actions it is the lowest for, and
   a line per state field with the actions that may take it (`Samen.Info.owned_fields/1`). An app mounts a blueprint under a name of its
-  own, so the key is the last part of the module (`Page`, `Page.Version`); a resource of the kernel keeps its whole name.
+  own, so the key is the last part of the module (`Page`, `Page.Version`); a resource of the kernel keeps its whole name, and a table of
+  the operator plane is one of the fleet's (`Fleet.App`): a line of its own says that no person of an organization reaches it.
   """
   @spec blocks([module()]) :: [{String.t(), String.t()}]
   def blocks(resources), do: for(resource <- resources, do: {key(resource), block(resource)}) |> Enum.uniq() |> Enum.sort()
@@ -45,10 +46,10 @@ defmodule Samen.Policy.Rights do
     for block <- blocks, [key, text] = String.split(block, "\n", parts: 2), do: {key, String.trim_trailing(text)}
   end
 
-  @doc "The resources of the framework among the modules of `apps`."
+  @doc "The resources of the framework among the modules of `apps`, the tables of the operator plane included."
   @spec mounted([atom()]) :: [module()]
   def mounted(apps) do
-    for app <- apps, module <- modules(app), Spark.Dsl.is?(module, Ash.Resource), Samen.Info.framework?(module), do: module
+    for app <- apps, module <- modules(app), Spark.Dsl.is?(module, Ash.Resource), Samen.Info.framework?(module) or Samen.Info.operator_plane?(module), do: module
   end
 
   defp modules(app) do
@@ -59,6 +60,17 @@ defmodule Samen.Policy.Rights do
   end
 
   defp block(resource) do
+    if Samen.Info.operator_plane?(resource), do: operator_block(resource), else: suite_block(resource)
+  end
+
+  # whatever a policy of such a table says further on, no person of an organization passes the first one
+  defp operator_block(resource) do
+    if Enum.all?(table(resource), &(elem(&1, 2) == :nobody)),
+      do: "  operator plane only: #{Enum.map_join(table(resource), " ", &elem(&1, 0))}",
+      else: suite_block(resource)
+  end
+
+  defp suite_block(resource) do
     by = Enum.group_by(table(resource), &elem(&1, 2), &elem(&1, 0))
     roles = for floor <- [:any, :viewer, :member, :admin, :owner, :nobody], names = by[floor], do: "  #{floor}: #{Enum.join(names, " ")}"
     owned = for {field, owners} <- Samen.Info.owned_fields(resource), do: "  #{field} by: #{if owners == [], do: "the framework", else: Enum.join(owners, " ")}"
@@ -66,6 +78,12 @@ defmodule Samen.Policy.Rights do
   end
 
   defp key(resource) do
+    if Samen.Info.operator_plane?(resource), do: "Fleet." <> last(resource), else: suite_key(resource)
+  end
+
+  defp last(resource), do: resource |> Module.split() |> List.last()
+
+  defp suite_key(resource) do
     case resource |> Module.split() |> Enum.reverse() do
       ["Version", source | _] -> source <> ".Version"
       [name | _] = parts -> if List.last(parts) == "Samen" and Enum.at(parts, -2) != "WebTest", do: inspect(resource), else: name
@@ -115,6 +133,11 @@ defmodule Samen.Policy.Rights do
 
   defp true?({Samen.Policy.BelowWriteFloor, opts}, resource, action, role) do
     {:ok, result} = Samen.Policy.BelowWriteFloor.match?(%{role: role}, %{resource: resource, action: action}, opts)
+    result
+  end
+
+  defp true?({Samen.Policy.BelowReadFloor, opts}, resource, action, role) do
+    {:ok, result} = Samen.Policy.BelowReadFloor.match?(%{role: role}, %{resource: resource, action: action}, opts)
     result
   end
 

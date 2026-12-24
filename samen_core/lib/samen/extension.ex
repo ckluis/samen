@@ -155,6 +155,31 @@ defmodule Samen.Extension do
                 "(`owned_fields(status: [:publish])`); `[]` when only the framework sets it. No other action accepts the field " <>
                 "(`Samen.Transformers.SuiteWriteRights`)."
           ],
+          read_role: [
+            type: {:one_of, [:viewer, :member]},
+            required: false,
+            default: :viewer,
+            doc:
+              "The lowest role that reads a framework resource; `:member` for what people wrote to each other or an agent did " <>
+                "(`Samen.Transformers.SuiteReadRights`)."
+          ],
+          open_reads: [
+            type: :keyword_list,
+            required: false,
+            default: [],
+            doc:
+              "The reads and generic actions of a framework resource that answer an actor without a role, each with the reason " <>
+                "(`open_reads(read_public: \"the public help pages have no actor\")`)."
+          ],
+          operator_plane: [
+            type: :boolean,
+            required: false,
+            default: false,
+            doc:
+              "When true, the table belongs to the operator plane and to no organization: no person of an organization reaches any " <>
+                "action of it (`Samen.Transformers.SuiteReadRights`). Set by the framework's fleet blueprints via " <>
+                "`operator_plane: true`; an app never sets it."
+          ],
           keyset_sort: [
             type: :atom,
             required: false,
@@ -239,6 +264,9 @@ defmodule Samen.Extension do
       # SuiteWriteRights: a write of a framework resource needs at least the member role, and its state fields change
       # only through the actions that own them.
       Samen.Transformers.SuiteWriteRights,
+      # SuiteReadRights: a read of a framework resource needs at least the viewer role, a reveal the member role; a table of the
+      # operator plane is closed to every person of an organization.
+      Samen.Transformers.SuiteReadRights,
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
       Samen.Transformers.ApiKeyScopePolicy,

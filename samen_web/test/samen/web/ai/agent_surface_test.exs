@@ -237,6 +237,7 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
     assigns = %{
       samen_mount: tenant_mount(),
       samen_acting_as: false,
+      actor_state: :ok,
       org_id: Ash.UUID.generate(),
       runs: [],
       run_id: run.id,

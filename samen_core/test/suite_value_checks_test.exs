@@ -6,11 +6,11 @@ defmodule Samen.SuiteValueChecksTest do
   use ExUnit.Case, async: false
 
   alias SamenCore.Support.Archivable.Widget
-  alias SamenCore.Support.{DocsFixture, WorkFixture}
+  alias SamenCore.Support.{CalendarFixture, DocsFixture, WorkFixture}
   alias Samen.Policy.Rights
 
   @anchored [{DocsFixture.Doc, %{title: "Runbook"}}, {DocsFixture.Note, %{body: "Renewal"}}, {WorkFixture.Task, %{title: "Call"}}]
-  @owned [{WorkFixture.Project, %{name: "Move"}} | @anchored]
+  @owned [{WorkFixture.Project, %{name: "Move"}}, {CalendarFixture.Event, %{title: "Standup", starts_at: ~U[2027-01-04 09:00:00Z], ends_at: ~U[2027-01-04 09:15:00Z]}} | @anchored]
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)

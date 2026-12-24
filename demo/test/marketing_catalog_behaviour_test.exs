@@ -11,6 +11,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
   require Ash.Query
 
   alias Demo.MarketingScope.{Campaign, ConsentEvent, EmailEvent, Segment, Send, Subscriber, Suppression, Template}
+  alias Samen.Scopes.Marketing.Sends
   alias Demo.SalesOps.{Lead, Vendor}
   alias Samen.AI.Catalog
 
@@ -65,8 +66,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
           {Suppression, :admin, :member, %{subscriber_id: subscriber.id, reason: :unsubscribed}},
           {Vendor, :member, :viewer, %{name: "Acme"}},
           {Lead, :member, :viewer, %{company_name: "Acme"}},
-          {Subscriber, :member, :viewer, %{email: "ada@example.test"}},
-          {EmailEvent, :member, :viewer, %{send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}}
+          {Subscriber, :member, :viewer, %{email: "ada@example.test"}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
@@ -77,13 +77,38 @@ defmodule Demo.MarketingCatalogBehaviourTest do
       assert row.id in ids(resource, actor(a, :viewer))
       refute row.id in ids(resource, actor(b, :admin))
     end
+
+    # an event of an email is the mail adapter's row: no person writes one, an owner's call included; CONTROL: the adapter's does
+    assert resource_text(EmailEvent) =~ "The app's mail adapter writes these rows and no person does"
+    attrs = %{org_id: a, send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}
+    for role <- [:viewer, :member, :owner], do: assert({:error, %Ash.Error.Forbidden{}} = create(EmailEvent, attrs, actor(a, role)))
+    assert {:ok, event} = engine(EmailEvent, attrs)
+    assert event.id in ids(EmailEvent, actor(a, :viewer))
+    refute event.id in ids(EmailEvent, actor(b, :admin))
   end
+
+  test "Send: a person sends through Samen.Scopes.Marketing.Sends, and no person writes the row" do
+    assert resource_text(Send) =~ "Sending needs the member role and no person writes the row"
+    a = org()
+    subscriber = mk!(Subscriber, a, %{email: "zelda@example.test"})
+    attrs = %{org_id: a, subscriber_id: subscriber.id}
+    send_as = fn who -> Sends.create(Send, %Samen.Scope{actor: who}, attrs) end
+
+    # RED: the action itself, a viewer, and an admin of another organization; CONTROL: a member
+    assert {:error, %Ash.Error.Forbidden{}} = create(Send, attrs, actor(a, :owner), :create_checked)
+    assert {:error, %Ash.Error.Forbidden{}} = send_as.(actor(a, :viewer))
+    assert {:error, %Ash.Error.Forbidden{}} = send_as.(actor(org(), :admin))
+    assert {:ok, %{status: :queued} = row} = send_as.(actor(a, :member))
+    for {attrs, role} <- [{%{status: :delivered}, :owner}, {%{}, :admin}], do: assert({:error, _} = upd(row, attrs, actor(a, role)))
+  end
+
+  defp engine(resource, attrs, action \\ :create), do: resource |> Ash.Changeset.for_create(action, attrs, authorize?: false) |> Ash.create()
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
 
   defp mk_send!(org_id, subscriber) do
-    assert {:ok, row} = create(Send, %{org_id: org_id, subscriber_id: subscriber.id}, actor(org_id, :admin), :create_checked)
+    assert {:ok, row} = Sends.create(Send, %Samen.Scope{actor: actor(org_id, :admin)}, %{org_id: org_id, subscriber_id: subscriber.id})
     row
   end
 
@@ -100,7 +125,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
 
     entry = mk!(Suppression, a, %{subscriber_id: subscriber.id, reason: :unsubscribed})
     assert entry.active
-    assert {:error, _} = create(Send, %{org_id: a, subscriber_id: subscriber.id}, actor(a, :admin), :create_checked)
+    assert {:error, _} = Sends.create(Send, %Samen.Scope{actor: actor(a, :admin)}, %{org_id: a, subscriber_id: subscriber.id})
     {:ok, _} = upd(entry, %{active: false}, actor(a, :admin))
     assert %{status: :queued} = mk_send!(a, subscriber)
 
@@ -174,8 +199,10 @@ defmodule Demo.MarketingCatalogBehaviourTest do
       assert related(resource, rel) =~ "a write is refused unless it is in the same organization"
       key = String.to_existing_atom(rel <> "_id")
       attrs = Map.put(base, :org_id, a)
-      assert {:error, _} = create(resource, Map.put(attrs, key, other), actor(a, :admin), action)
-      assert {:ok, _} = create(resource, Map.put(attrs, key, mine), actor(a, :admin), action)
+      # the engine writes a send and an event; the check of the organization holds for it too
+      write = fn attrs -> if resource == Suppression, do: create(resource, attrs, actor(a, :admin), action), else: engine(resource, attrs, action) end
+      assert {:error, %Ash.Error.Invalid{}} = write.(Map.put(attrs, key, other))
+      assert {:ok, _} = write.(Map.put(attrs, key, mine))
     end
   end
 

@@ -73,7 +73,7 @@ defmodule Samen.Web.CRM.MailboxLive do
   # ADR-045 §4.4 - WHO acts: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), never
   # `Mount.scope/2`'s fixed `:member`. A denial or a failed lookup is a STATE of the page: nothing is read.
   def load(socket, org_id) do
-    case TenantActor.assign_actor(socket, org_id) do
+    case TenantActor.assign_actor(socket, org_id, needs: :member) do
       {:ok, socket} -> load_for(socket, org_id, socket.assigns.acting_scope)
       {:refused, socket} -> load_refused(socket, org_id)
     end
@@ -146,7 +146,7 @@ defmodule Samen.Web.CRM.MailboxLive do
         <%= cond do %>
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
-        <% @actor_state in [:denied, :unavailable] -> %>
+        <% @actor_state in [:denied, :unavailable, :below_role] -> %>
           <.actor_refused state={@actor_state} title="Mailbox" nothing="there are no mailboxes to show" />
         <% true -> %>
           <div class="wrap">

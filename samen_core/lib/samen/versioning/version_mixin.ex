@@ -43,16 +43,18 @@ defmodule Samen.Versioning.VersionMixin do
 
   `version_module` is the fully-qualified generated module name
   (`Module.concat(source, Version)`), the exact owner the abbrev was reserved under.
-  Fail-closed: an unreserved version resource raises at compile time
+  `framework?` says that the framework declares the source, so its history is under the same rights as the source
+  (`Samen.Transformers.SuiteReadRights`). Fail-closed: an unreserved version resource raises at compile time
   (`Samen.AbbrevRegistry.abbrev_for!/1`).
   """
-  @spec inject(module()) :: Macro.t()
-  def inject(version_module) do
+  @spec inject(module(), boolean()) :: Macro.t()
+  def inject(version_module, framework? \\ false) do
     abbrev = Samen.AbbrevRegistry.abbrev_for!(version_module)
 
     quote do
       samen do
         abbrev(unquote(abbrev))
+        framework(unquote(framework?))
       end
 
       # §6.2 (INV-3): version history is OrgScope-bounded exactly like any samen table —
