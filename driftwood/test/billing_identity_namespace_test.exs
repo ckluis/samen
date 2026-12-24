@@ -6,7 +6,7 @@ defmodule Driftwood.BillingIdentityNamespaceTest do
 
   Driftwood's tenant Billing mount WIRES `identity_namespace: Driftwood.Operator` (over
   `@current_org_labels`), so `Samen.Web.Billing.SettingsLive` resolves the caller's REAL per-org
-  `Membership` role off the `Driftwood.Operator.{User,Membership}` spine — a clinic/broker ADMIN
+  `Membership` role off the `Samen.Scopes.Identity.{User,Membership}` spine — a clinic/broker ADMIN
   can subscribe / open the payment portal and a plain MEMBER cannot. Absent the label the billing
   mount's own `Driftwood.Billing` namespace materializes no `Membership`, so the role resolves
   FAIL-CLOSED (silent denial for everyone) — safe, but billing is silently non-functional.
@@ -115,11 +115,11 @@ defmodule Driftwood.BillingIdentityNamespaceTest do
 
   defp seed_member!(org_id, role) do
     user =
-      Driftwood.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "billing-#{role}-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
-    Driftwood.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 
@@ -147,8 +147,8 @@ defmodule Driftwood.BillingIdentityNamespaceTest do
                "write surface resolves the REAL membership role (else the role fails closed silently)"
 
       identity = Mount.new(:settings, ns, mount.repo)
-      assert Mount.resource(identity, Membership) == Driftwood.Operator.Membership
-      assert Ash.Resource.Info.resource?(Driftwood.Operator.Membership)
+      assert Mount.resource(identity, Membership) == Samen.Scopes.Identity.Membership
+      assert Ash.Resource.Info.resource?(Samen.Scopes.Identity.Membership)
     end
 
     test "GREEN (live): a seeded ADMIN resolves as a billing admin; a MEMBER does not" do

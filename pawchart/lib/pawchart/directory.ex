@@ -24,7 +24,7 @@ defmodule PawChart.Directory do
   """
   @spec orgs() :: [{String.t(), String.t()}]
   def orgs do
-    PawChart.Operator.Org
+    Samen.Scopes.Identity.Org
     |> Ash.Query.filter(org_id == ^@operator_org_id and id != ^@operator_org_id)
     |> Ash.Query.ensure_selected([:name, :slug, :org_id])
     |> Ash.Query.sort(name: :asc)

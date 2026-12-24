@@ -53,11 +53,11 @@ defmodule PawChart.TenantAuthnProdPathTest do
   # the `:authorized_orgs` seam (`PawChart.Auth.authorized_org_ids/1`) resolves a REAL org set.
   defp seed_member!(org_id, role) do
     user =
-      PawChart.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "clinic-#{role}-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
-    PawChart.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 

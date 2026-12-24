@@ -26,12 +26,12 @@ defmodule DriftwoodWeb.PageControllerTest do
   alias Samen.Identity.Register
   alias Samen.Web.Auth
 
-  alias Driftwood.Operator.AuthToken
-  alias Driftwood.Operator.Credential
-  alias Driftwood.Operator.Membership
-  alias Driftwood.Operator.Org
-  alias Driftwood.Operator.Session
-  alias Driftwood.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
 
   @secret_key_base String.duplicate("b", 64)
 
@@ -65,7 +65,7 @@ defmodule DriftwoodWeb.PageControllerTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Driftwood.Operator.UserIdentity, session: Session, repo: Driftwood.Repo})
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, %{credential: Credential, auth_token: AuthToken, user_identity: Samen.Scopes.Identity.UserIdentity, session: Session, repo: Driftwood.Repo})
     result
   end
 
@@ -107,7 +107,7 @@ defmodule DriftwoodWeb.PageControllerTest do
   test "CONTROL: a signed-in principal with NO tenant User anywhere still lands on the operator console" do
     # A live, spine-resolvable session whose credential holds no `User` row under this
     # namespace at all (the shape the operator's own principal has, since operators are
-    # never provisioned a `Driftwood.Operator.User`/Membership — they authenticate via the
+    # never provisioned a `Samen.Scopes.Identity.User`/Membership — they authenticate via the
     # separate `Driftwood.Auth` roster seam) — the landing decision must fall through
     # UNCHANGED, never crash, never invent a tenant landing for a non-tenant.
     tenant = register_tenant!()
