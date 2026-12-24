@@ -847,72 +847,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:finished_at, :utc_datetime, public?: true)
           attribute(:duration_ms, :integer, public?: true)
 
-          # The bounded skip-reason set (ADR-039 §8.1) + the closed set of
-          # fire-time action error kinds (ADR-039 §5.2's 8 actions +
-          # `Compile.ActionStep`'s own `:unknown_action_kind`/`:raised`) +
-          # `:action_failed`/`:internal_error` generic fallbacks. A CLOSED
-          # enum, matching every other bounded column here — never a
-          # freeform/inspected error string (`Samen.Automation.RunRecord`
-          # enforces the same closed set defensively at the persistence
-          # boundary so an unrecognized value degrades to `:action_failed`
-          # rather than being rejected/lost).
-          attribute(:error_kind, :atom,
-            public?: true,
-            constraints: [
-              one_of: [
-                # Skip reasons (§8.1).
-                :conditions_unmet,
-                :invalid_conditions,
-                :killed,
-                :loop,
-                :depth_exceeded,
-                :rate_tripped,
-                :owner_unavailable,
-                # Generic fired-but-failed buckets.
-                :action_failed,
-                :internal_error,
-                :raised,
-                :unknown_action_kind,
-                # The 8 actions' fire-time error kinds (ADR-039 §5.2/§5.3).
-                :adapter_unconfigured,
-                :escalate_unwired,
-                :https_required,
-                :invalid_assigns,
-                :invalid_at_attribute,
-                :invalid_attribute,
-                :invalid_attrs,
-                :invalid_chain,
-                :invalid_config,
-                :invalid_deadline_minutes,
-                :invalid_event_type,
-                :invalid_include,
-                :invalid_offset_minutes,
-                :invalid_recipient,
-                :invalid_schedule,
-                :invalid_scheme,
-                :invalid_tag,
-                :invalid_template_key,
-                :invalid_to,
-                :invalid_url,
-                :invalid_user_id,
-                :missing_resource_key,
-                :missing_schedule,
-                :no_automation_module,
-                :no_recipient,
-                :no_subject_record,
-                :no_tag_surface,
-                :no_webhook_secret,
-                :not_found,
-                :nxdomain,
-                :reminder_unwired,
-                :ssrf_blocked,
-                :suppressed,
-                :unauthorized,
-                :unknown_resource,
-                :write_failed
-              ]
-            ]
-          )
+          # Why the run was skipped or failed (ADR-039 §8.1): one of a CLOSED set, never an error text. The set and what
+          # is stored for a value outside it live in `Samen.Automation.ErrorKind`.
+          attribute(:error_kind, :atom, public?: true, constraints: [one_of: Samen.Automation.ErrorKind.all()])
 
           # Pre-declare the AshStateMachine state attribute (the Escalation
           # precedent) so AbbrevStorage prefixes its physical column.

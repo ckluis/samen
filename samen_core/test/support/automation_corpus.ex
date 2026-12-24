@@ -514,7 +514,7 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
       %{
         name: "an escalation that cannot be opened",
         actions: [Map.put(@escalate, "chain", ["owner"])],
-        expect: %{log: [failed_line("action_failed")], runs: [failed(:action_failed, [stopped(0, "escalate", "escalate_failed")])]}
+        expect: %{log: [failed_line("escalate_failed")], runs: [failed(:escalate_failed, [stopped(0, "escalate", "escalate_failed")])]}
       }
     ]
   end
@@ -565,8 +565,8 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
         webhook: {:error, {:http_status, 503}},
         expect: %{
           webhooks: [posted("aa14e1bee5a6260957bde6a85b08cfbf08394245da69f77e6662f79c68c229e0")],
-          log: [failed_line("action_failed")],
-          runs: [failed(:action_failed, [stopped(0, "webhook", "http_503")])]
+          log: [failed_line("delivery_failed")],
+          runs: [failed(:delivery_failed, [stopped(0, "webhook", "http_503")])]
         }
       },
       %{
@@ -575,8 +575,8 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
         webhook: {:error, {:failed_connect, []}},
         expect: %{
           webhooks: [posted("aa14e1bee5a6260957bde6a85b08cfbf08394245da69f77e6662f79c68c229e0")],
-          log: [failed_line("action_failed")],
-          runs: [failed(:action_failed, [stopped(0, "webhook", "delivery_failed")])]
+          log: [failed_line("delivery_failed")],
+          runs: [failed(:delivery_failed, [stopped(0, "webhook", "delivery_failed")])]
         }
       }
     ]
