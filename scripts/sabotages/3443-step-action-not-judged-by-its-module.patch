@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: an action its own module refuses is refused in a step
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index fc258bf2..2b22418c 100644
+index 649a03fc..959a679b 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -226,7 +226,7 @@ defmodule Samen.Automation.Steps.Validate do
+@@ -258,7 +258,7 @@ defmodule Samen.Automation.Steps.Validate do
    defp contents(steps, resource_key) do
      each(steps, fn step ->
        cond do
 -        step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
 +        step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) == :never -> :action_refused
+         Steps.Unfold.escalates?(step) -> :escalation_in_steps
          NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
          step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
-         step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
