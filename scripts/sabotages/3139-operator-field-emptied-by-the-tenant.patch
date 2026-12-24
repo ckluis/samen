@@ -1,0 +1,19 @@
+# SABOTAGE: Emptying a field of the operator is not a write of it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: emptying it is a write; leaving it empty on a create is not
+diff --git a/samen_core/lib/samen/policy/operator_field_refused.ex b/samen_core/lib/samen/policy/operator_field_refused.ex
+index 6522a5fd..19f355f3 100644
+--- a/samen_core/lib/samen/policy/operator_field_refused.ex
++++ b/samen_core/lib/samen/policy/operator_field_refused.ex
+@@ -26,7 +26,7 @@ defmodule Samen.Policy.OperatorFieldRefused do
+ 
+   defp sets?(changeset, name) do
+     case OperatorFields.written(changeset, name) do
+-      {:ok, nil} -> changeset.action_type != :create
++      {:ok, nil} -> changeset.action_type == :none
+       {:ok, _value} -> true
+       :error -> false
+     end

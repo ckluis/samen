@@ -11,6 +11,8 @@ defmodule Samen.OperatorFields.WritersTest do
   # MUTATION_OWNS: samen_core/lib/samen/transformers/operator_fields_rules.ex
   use ExUnit.Case, async: false
 
+  import Ash.Expr, only: [expr: 1]
+
   alias Samen.OperatorFields
   alias SamenCore.Support.CrmScopeFixture.Company
   alias SamenCore.TestRepo
@@ -84,6 +86,18 @@ defmodule Samen.OperatorFields.WritersTest do
       assert stored(company).x_renewal_note == nil
       assert %{status: :success} = bulk.(%{x_renewal_note: "in May"}, actor: actor(org, :admin), context: @operator)
       assert stored(company).x_renewal_note == "in May"
+    end
+
+    test "a value the database computes is held to it too", %{org: org, company: company} do
+      computed = fn field, opts ->
+        company |> Ash.Changeset.for_update(:update, %{}, opts) |> Ash.Changeset.atomic_update(field, {:atomic, expr(name)}) |> Ash.update()
+      end
+
+      assert {:error, %Ash.Error.Forbidden{}} = computed.(:x_renewal_note, actor: actor(org, :admin))
+      assert stored(company).x_renewal_note == nil
+      assert {:ok, _} = computed.(:x_renewal_note, actor: actor(org, :admin), context: @operator)
+      assert stored(company).x_renewal_note == "Acme"
+      assert {:ok, _} = computed.(:domain, actor: actor(org, :admin))
     end
 
     test "with the authority, the policies of the resource still decide", %{org: org, company: company} do

@@ -1,0 +1,19 @@
+# SABOTAGE: A CSV import maps a field that only the operator writes
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_csv_search_test.exs
+# MUST_FAIL: maps the fields the organisation's people write; a value in the operator's field refuses the file
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index 32493b28..4187fa04 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -378,7 +378,7 @@ defmodule Samen.Web.Csv do
+   defp validate_mapping(resource, header, rows) do
+     filled = for row <- rows, {name, value} <- Enum.zip(header, row), value != "", uniq: true, do: name
+     refused = for name <- Samen.OperatorFields.operator_written(resource), Atom.to_string(name) in filled, do: name
+-    allowed = columns(resource) -- refused
++    allowed = columns(resource) -- Enum.take(refused, 0)
+ 
+     mapped =
+       Enum.map(header, fn name ->

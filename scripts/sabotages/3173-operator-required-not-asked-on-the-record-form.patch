@@ -1,0 +1,19 @@
+# SABOTAGE: The record form does not ask for a required operator field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/records_surface_test.exs
+# MUST_FAIL: a required field is asked for by its label
+diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
+index 358ede52..bd34eac6 100644
+--- a/samen_web/lib/samen/web/records.ex
++++ b/samen_web/lib/samen/web/records.ex
+@@ -245,7 +245,7 @@ defmodule Samen.Web.Records do
+ 
+       result =
+         Guard.write(:records_create, org_id, fn ->
+-          resource |> Ash.Changeset.for_create(:create, attrs, scope: scope, context: Samen.OperatorFields.person_context()) |> Ash.create()
++          resource |> Ash.Changeset.for_create(:create, attrs, scope: scope, context: %{}) |> Ash.create()
+         end)
+ 
+       case result do

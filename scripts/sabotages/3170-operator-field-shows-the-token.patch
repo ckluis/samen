@@ -1,0 +1,18 @@
+# SABOTAGE: A page shows the token of a masked operator field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_component_test.exs
+# MUST_FAIL: a value that is not for the viewer stays what it is, whatever the type
+diff --git a/samen_web/lib/samen/web/operator_fields.ex b/samen_web/lib/samen/web/operator_fields.ex
+index c08250fe..f77baf82 100644
+--- a/samen_web/lib/samen/web/operator_fields.ex
++++ b/samen_web/lib/samen/web/operator_fields.ex
+@@ -43,6 +43,7 @@ defmodule Samen.Web.OperatorFields do
+ 
+   @doc "What a page shows of `value`: the text in the form of the field's type, or the value itself when it is not for this viewer."
+   @spec text(Samen.OperatorFields.field(), term()) :: String.t() | struct()
++  def text(_field, %Samen.Masked{token: token}), do: to_string(token)
+   def text(_field, value) when opaque(value), do: value
+   def text(_field, %Ash.ForbiddenField{}), do: Samen.Masked.mask()
+   def text(_field, nil), do: ""
