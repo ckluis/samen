@@ -22,7 +22,7 @@ defmodule Samen.Gen.Workflows do
   @resources [workflow: "Workflow", reminder: "Reminder", escalation: "Escalation", run: "Run", transition: "Transition"]
   @scope_open ~r/scope "\/" do\n[ \t]*pipe_through\(:browser\)\n/
 
-  @type plan :: %{app: Post.ScopeSpec.t(), abbrevs: keyword(String.t()), writes: [{Path.t(), String.t()}]}
+  @type plan :: %{app: struct(), abbrevs: keyword(String.t()), writes: [{Path.t(), String.t()}]}
 
   @doc "Every file the installation needs, computed and checked but not written. `registry` is the file of the abbrev registry."
   @spec plan!(Path.t(), Path.t()) :: plan()
