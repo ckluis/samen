@@ -50,7 +50,7 @@ defmodule Samen.Automation.Engine do
   }
 
   @doc "Start the run of one dispatch and run its first step. `args` is the dispatch envelope with the pinned definition."
-  @spec start(map(), Oban.Job.t()) :: :ok | {:error, term()}
+  @spec start(map(), %Oban.Job{}) :: :ok | {:error, term()}
   def start(args, job) do
     case Automation.workflow_module() do
       nil -> :ok
@@ -59,7 +59,7 @@ defmodule Samen.Automation.Engine do
   end
 
   @doc "Run the step a run has moved to. `args` is the envelope with `run_id` and `seq`, the move that led to the step."
-  @spec continue(map(), Oban.Job.t()) :: :ok | {:error, term()}
+  @spec continue(map(), %Oban.Job{}) :: :ok | {:error, term()}
   def continue(%{"run_id" => run_id, "seq" => seq} = args, job) do
     case RunRecord.fetch(run_id, args["org_id"]) do
       {:ok, %{state: :running, step_seq: ^seq, lease_until: nil} = run_row} -> go_on(run_row, args, job)
@@ -219,7 +219,7 @@ defmodule Samen.Automation.Engine do
 
   # A run log without the history of its moves (upgrade step D53) cannot move a run. Said by name; the run is retried.
   defp not_configured(run_row) do
-    Samen.Observability.Failure.report(:automation_transition_module, run_row.org_id, :not_configured)
+    Samen.Observability.Failure.report_write(:automation_transition_module, run_row.org_id, :not_configured)
     {:error, :unavailable}
   end
 

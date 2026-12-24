@@ -5,11 +5,11 @@
 # APP: samen_core
 # TEST_FILES: test/automation/engine_guards_test.exs
 # MUST_FAIL: an owner with no membership in the org stops the run as :owner_unavailable
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index 004a9116..95fc6b42 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -181,7 +181,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..b5347c68 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -273,7 +273,7 @@ defmodule Samen.Automation.Engine do
          {:ok, scope}
  
        {:error, :not_authorized} ->

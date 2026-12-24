@@ -57,6 +57,7 @@ steps, in order:
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
+- **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2393,6 +2394,33 @@ Find it: `rg -n 'Samen.Scopes.Automation|run_module|action_failed' lib config te
 **Check.** `mix samen.verify.catalog_parity` passes, a workflow you start ends as `succeeded` in the run log, and the table of the new
 resource is there and empty.
 
+### D54. Workflows run as steps, on a queue of their own
+
+**Operator part.** The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
+
+**When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). A workflow is run as steps by one engine. A
+list of actions is one step and does what it did. Do D52 and D53 first: without `transition_module` no workflow runs, and the log
+names `automation_transition_module`.
+
+1. An app that starts Oban with `Samen.Jobs.install_defaults/1` has the new queue `automation_steps`. If you list your queues yourself,
+   or turn off some of the defaults, add it: `automation_steps: 3`.
+2. When an action of a list fails, the finished actions are undone in reverse order: the last one done is the first one undone. Check an
+   action kind of your own whose `undo/3` relied on another order.
+3. Runs are jobs of `Samen.Automation.StepWorker`. Change a test, a report or an alert of your own that names
+   `Samen.Automation.RunWorker` or drains only the queue `:automation`; a test drains `:automation_steps` too. The pinned definition of
+   a new run holds `steps` where it held `actions`.
+4. A save of a workflow gives its `actions` or its `steps`, not both. Code of yours that writes `actions` keeps working for a workflow
+   of one step, and is refused for a workflow of several.
+5. The person, during and after the deploy: nothing has to be stopped. While both releases run, each starts only runs it can finish, and
+   the jobs the release before left are run once. To go back to the release before, first let the queue `automation_steps` empty,
+   because that release does not run it. It runs a workflow of one step as it is, and ends a run of a workflow of several steps as failed,
+   `unknown_action_kind`, without running any of it.
+
+Find it: `rg -n 'RunWorker|queue: :automation|queues:|definition\["actions"\]' lib config test`
+
+**Check.** `mix samen.verify.oban_queues` passes, a workflow you start ends as `succeeded` in the run log, and its history has the moves
+`start` and `ok`.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2681,6 +2709,8 @@ D51 (timers and overdue work) comes from the build, not from the upgrade test: `
 D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
 
 D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
+
+D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

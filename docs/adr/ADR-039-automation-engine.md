@@ -68,7 +68,7 @@ enums, timestamps, and object refs only. Freeform user content appears exactly o
 - **`samen_core`** — the blueprint above; `Samen.Automation.Condition` (evaluator);
   `Samen.Automation.NonPiiPredicates` (write-time refusal change);
   `Samen.Automation.EventCapture` (the transactional trigger tap, §4.2);
-  `Samen.Automation.DispatchWorker` / `RunWorker` (Oban);
+  `Samen.Automation.DispatchWorker` / `StepWorker` (Oban), `Samen.Automation.Engine` (ADR-061 §5);
   `Samen.Automation.Compile` (workflow → `Reactor.Builder`);
   `Samen.Automation.Action` behaviour + the 8 actions;
   `Samen.Automation.Remind` + `Samen.Automation.Escalate` public APIs (host-wired
@@ -88,8 +88,8 @@ enums, timestamps, and object refs only. Freeform user content appears exactly o
 ```
 capture (in-txn, non-PII envelope)          §4.2
   → DispatchWorker (match active workflows by org+resource+event)
-    → PIN the definition into the job args  §8.5  — actions/conditions/resource_key
-    → per-match RunWorker (Oban unique)     §4.6
+    → PIN the definition into the job args  §8.5  — steps/conditions/resource_key
+    → per-match StepWorker (Oban unique)    §4.6  — `Samen.Automation.Engine`, one job per step (ADR-061 §5)
         kill-switch re-check                §8.4  — LIVE read, never pinned
         loop/depth/rate guards              §4.7
         re-read subject via governed read (owner actor)  §4.5  — LIVE read
@@ -175,7 +175,7 @@ run; these are gates, not routers — no first-match-wins):
   (T39 c2). The catalog dump gains a derived `automation_eligible` flag per attribute
   (computed from the same oracle — c13 "catalog marks eligible attributes"; never
   hand-marked).
-- **Evaluation** happens in RunWorker against a **fresh governed re-read** of the subject
+- **Evaluation** happens in the engine against a **fresh governed re-read** of the subject
   (never the envelope — which carries no values anyway, and never stale row images). The
   subject map handed to the evaluator contains only condition-eligible attributes; a vault
   field structurally cannot reach `Condition.matches?/2`.
@@ -262,7 +262,8 @@ agent's lapsed proposal is the exception: the scan ends it however late, because
 **Lost jobs.** `Oban.Plugins.Lifeline` returns the job of a node that died to its queue after an hour
 (`Samen.Jobs.rescue_after/0`). A run that is still `:running` two hours after it started has no job
 that will finish it: `Samen.Automation.RunRecoveryWorker` (every ten minutes) ends it
-`failed / :internal_error` and repeats nothing, as §4.6 does for a retried job.
+`failed / :internal_error` and repeats nothing, as §4.6 does for a retried job. The two hours count from the start of
+the step the run is at, by its lease (ADR-061 §5).
 
 ## 5 · E2 — Action library (spec §E2; T40)
 
@@ -508,7 +509,7 @@ Two independent switches, both audited:
   (`:operator | :rate_tripped`), operator-plane (or breaker-set, §4.7(3)).
 
 Dispatch requires `status == :active AND disabled_by_operator_at IS NULL`. Enforcement is
-**double-checked**: at dispatch (no new runs enqueued) and again at RunWorker start (already
+**double-checked**: at dispatch (no new runs enqueued) and again at the start of every step (already
 queued runs of a killed rule finalize `skipped / :killed`) — a kill takes effect within at
 most one in-flight run, and killed-while-queued work is visible in the log, never silently
 dropped. Other workflows are unaffected (T42 c2 control). Switch flips write audit events;
@@ -527,7 +528,8 @@ actually ran, only against whatever the rule says today.
 Run row records that definition.
 
 - **Pin shape: SNAPSHOT, content-addressed.** `Samen.Automation.Definition.snapshot/1` is the
-  `%{actions, conditions, resource_key}` map — the three fields execution consumes.
+  `%{v: 2, steps, conditions, resource_key}` map — what execution consumes. A pin without `v` is of an earlier release and
+  holds `actions` in place of `steps`; it is read as the one step it is and never rewritten (ADR-061 §5).
   `digest/1` is `sha256` over a canonical encoding (keys sorted; atoms as strings), stable
   across the Oban-args and jsonb round trips, so the digest IS the version identity: equal
   definitions share it, any edit changes it, and no separate version table or backfill is
@@ -535,7 +537,7 @@ Run row records that definition.
   (`definition` + `definition_digest`, §8.1): `digest(run.definition) ==
   run.definition_digest` holds on read-back.
 - **Stamped once, at enqueue, by the only holder of the matched rule.**
-  `DispatchWorker` stamps the pin into the `RunWorker` job args as it enqueues (and onto the
+  `DispatchWorker` stamps the pin into the `StepWorker` job args as it enqueues (and onto the
   loop/depth no-enqueue skips it records directly). `RunRecord.open!/2` copies it onto the row
   **from those same args**, never re-deriving it from the live row — which is what makes the
   record and the execution structurally unable to disagree. Because the pin rides the job

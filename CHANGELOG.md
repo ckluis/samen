@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: workflows run as steps, on one engine and in one stored form
+
+- `Samen.Automation.Engine` runs a workflow's steps, one job for each step, on the new queue `automation_steps` (ADR-061 §5). A run follows the outcome of each step, so a workflow can decide on the way and take another path when a step fails. A list of actions is a workflow of one step and does what it did.
+- When an action of a list fails, the finished actions are undone in reverse order: the last one done is the first one undone.
+- A save stores the steps and the list of actions that mirrors them. `create` and `update` of the Workflow resource accept `steps`; a save gives either form, not both. The editor changes a workflow of one step, and says of a workflow of several that it has them.
+- A job an earlier release left in the queue runs once with the same result, and so does a workflow that was stored without steps.
+- `Samen.Automation.RunRecoveryWorker` judges the step a run is at, not the age of the run. A run whose definition cannot be followed ends as skipped with the error kind `invalid_definition`.
+- An app that lists its own Oban queues adds one: step D54 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a workflow run moves from step to step in one transaction, with a history
 
 - `Samen.Automation.Advance.take/5` writes the run, its history row, the audit entry and the next job together, only from the state and the number of moves the caller saw (ADR-061 §6). Of two callers that saw the same run, one moves it and the other gets `:stale_step`.

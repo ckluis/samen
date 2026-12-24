@@ -193,9 +193,10 @@ defmodule SamenCore.Support.AutomationCorpus do
 
     target!()
     workflow = workflow!(corpus_case)
+    formatter = Logger.Formatter.new(format: "$level $message\n", colors: [enabled: false])
 
     {results, log} =
-      ExUnit.CaptureLog.with_log([level: :warning, format: "$level $message\n", colors: [enabled: false]], fn ->
+      ExUnit.CaptureLog.with_log([level: :warning, formatter: formatter], fn ->
         for {delivery, i} <- Enum.with_index(corpus_case.deliveries, 1) do
           args = args(workflow, delivery, i)
           if delivery[:started], do: {:ok, _} = RunRecord.claim(RunRecord.open!(workflow, args))

@@ -8,7 +8,7 @@ defmodule Samen.Automation.EngineStepsTest do
   require Ash.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Automation.{Definition, DispatchWorker, RunRecoveryWorker, StepWorker, Steps}
+  alias Samen.Automation.{Advance, Definition, DispatchWorker, RunRecord, RunRecoveryWorker, SavedCheck, StepWorker, Steps}
   alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationReleaseBefore}
   alias SamenCore.Support.AutomationCorpus.Trace
   alias SamenCore.Support.AutomationFixture.{Run, Target, Transition, Workflow}
@@ -173,10 +173,110 @@ defmodule Samen.Automation.EngineStepsTest do
     end
   end
 
+  describe "a condition step" do
+    defp judged(ctx, conditions, args) do
+      ctx = %{ctx | org: Ash.UUID.generate()}
+      AgentMembershipFixture.register(ctx.owner, ctx.org, :admin)
+      workflow = create!(ctx, %{event: :destroyed, steps: [condition("check", priority("high"), "a", "end"), actions("a", [probe("a")], "end")]})
+      # As a definition pinned by a release that knew other operators may hold.
+      workflow = %{workflow | steps: [condition("check", conditions, "a", "end"), actions("a", [probe("a")], "end")]}
+      envelope = %{"org_id" => ctx.org, "workflow_id" => workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "resource_event", "resource_key" => @target_key}
+      assert :ok = envelope |> Map.merge(args) |> Definition.put_pin(workflow) |> job() |> StepWorker.perform()
+      AutomationDrain.all()
+      %{state: state, error_kind: error_kind} = run!(ctx)
+      {state, error_kind, Trace.all() |> length() |> tap(fn _ -> Agent.update(Trace, fn _ -> [] end) end)}
+    end
+
+    test "is not judged on values of a record that was destroyed; it is on what the event says and on a record that is there", ctx do
+      gone = %{"event" => "destroyed", "record_id" => Ash.UUID.generate(), "changed" => ["priority"]}
+      assert judged(ctx, priority("high"), gone) == {:failed, :no_subject_record, 0}
+      assert judged(ctx, [%{"attribute" => "priority", "op" => "changed"}], gone) == {:succeeded, nil, 1}
+    end
+
+    test "of an event that has no record and is no destroy is judged", ctx do
+      assert judged(ctx, priority("high"), %{"event" => "manual"}) == {:succeeded, nil, 0}
+    end
+
+    test "that cannot be read ends the run failed; one that can is judged", ctx do
+      assert judged(ctx, [%{"attribute" => "priority", "op" => "resembles"}], %{"event" => "manual"}) == {:failed, :invalid_conditions, 0}
+      assert judged(ctx, [%{"attribute" => "priority", "op" => "is_nil"}], %{"event" => "manual"}) == {:succeeded, nil, 1}
+    end
+
+    test "of a destroyed record that is still there is judged on its values", ctx do
+      create!(ctx, %{event: :destroyed, steps: [condition("check", priority("high"), "a", "end"), actions("a", [probe("a")], "end")]})
+      target = fire!(ctx)
+      [workflow] = Workflow |> Ash.Query.filter(org_id == ^ctx.org) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read!(authorize?: false)
+      args = %{"org_id" => ctx.org, "workflow_id" => workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "resource_event", "event" => "destroyed", "resource_key" => @target_key, "record_id" => target.id}
+      assert :ok = args |> Definition.put_pin(workflow) |> job() |> StepWorker.perform()
+      AutomationDrain.all()
+      assert ran() == ["a"]
+    end
+  end
+
+  test "a workflow of several steps that starts too many runs is stopped at the start of the one over the limit, before its next step", ctx do
+    before = Application.get_env(:samen_core, :automation_rate_limit)
+    Application.put_env(:samen_core, :automation_rate_limit, 2)
+    on_exit(fn -> if before, do: Application.put_env(:samen_core, :automation_rate_limit, before), else: Application.delete_env(:samen_core, :automation_rate_limit) end)
+
+    workflow = create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [probe("b", %{"answer" => "error"})], "end")]})
+    start = fn ->
+      args = %{"org_id" => ctx.org, "workflow_id" => workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "event" => "manual"}
+      assert :ok = args |> Definition.put_pin(workflow) |> job() |> StepWorker.perform()
+    end
+
+    for _ <- 1..2, do: start.()
+    assert %{status: :active, disabled_by_operator_at: nil} = reload(workflow)
+    start.()
+    assert %{disabled_reason: :rate_tripped} = reload(workflow)
+    # No run is at its second step yet.
+    assert ran() == ["a", "a", "a"]
+  end
+
+  test "a job that names no workflow or no organisation does nothing and says so", ctx do
+    level = Logger.level()
+    Logger.configure(level: :debug)
+    on_exit(fn -> Logger.configure(level: level) end)
+    workflow = create!(ctx, %{actions: [probe("a")]})
+    args = Definition.put_pin(%{"org_id" => ctx.org, "workflow_id" => workflow.id, "event_id" => "event-1", "trigger_kind" => "manual"}, workflow)
+
+    for missing <- ["org_id", "workflow_id"] do
+      log = capture_log([level: :debug], fn -> assert :ok = StepWorker.perform(job(Map.delete(args, missing))) end)
+      assert log =~ "skipped: no_workflow_id"
+    end
+
+    assert ran() == []
+    assert :ok = StepWorker.perform(job(args))
+    assert ran() == ["a"]
+  end
+
   describe "a step job that is delivered again" do
+    test "at the first step ends the run when its own earlier attempt had begun it, and leaves a run that has moved on", ctx do
+      workflow = create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]})
+      fire!(ctx)
+      AutomationDrain.once()
+      [args] = queued()
+      run = RunRecord.open!(workflow, args)
+      assert {:ok, %{step_seq: 1}} = Advance.take(run, 0, Advance.start(), :engine, next_job: fn _ -> nil end, waits: %{lease_until: DateTime.add(DateTime.utc_now(), 60)})
+
+      assert :ok = StepWorker.perform(job(args))
+      assert run!(ctx).state == :running
+      capture_log(fn -> assert :ok = StepWorker.perform(job(args, 2)) end)
+      assert %{state: :failed, error_kind: :internal_error} = run!(ctx)
+      assert ran() == []
+
+      ctx = %{ctx | org: Ash.UUID.generate()}
+      AgentMembershipFixture.register(ctx.owner, ctx.org, :admin)
+      TestRepo.query!("DELETE FROM oban_jobs")
+      between_steps!(ctx)
+      %{rows: [[first]]} = TestRepo.query!("SELECT args FROM oban_jobs WHERE worker = 'Samen.Automation.StepWorker' AND NOT args ? 'run_id'")
+      assert :ok = StepWorker.perform(job(first, 2))
+      assert %{state: :running, step_seq: 2} = run!(ctx)
+      assert ran() == ["a"]
+    end
+
     test "repeats nothing once the step has begun: the run ends failed", ctx do
       %{args: args, run: run} = between_steps!(ctx)
-      {:ok, _begun} = Samen.Automation.RunRecord.begin_step(run, DateTime.add(DateTime.utc_now(), 60))
+      {:ok, _begun} = RunRecord.begin_step(run, DateTime.add(DateTime.utc_now(), 60))
 
       # Another job at the same step leaves it alone; the job's own later attempt ends the run.
       assert :ok = StepWorker.perform(job(args))
@@ -189,8 +289,8 @@ defmodule Samen.Automation.EngineStepsTest do
     test "of two jobs that saw the step waiting, one begins it", ctx do
       %{run: run} = between_steps!(ctx)
       later = DateTime.add(DateTime.utc_now(), 60)
-      assert {:ok, %{lease_until: %DateTime{}}} = Samen.Automation.RunRecord.begin_step(run, later)
-      assert {:error, :already_started} = Samen.Automation.RunRecord.begin_step(run, later)
+      assert {:ok, %{lease_until: %DateTime{}}} = RunRecord.begin_step(run, later)
+      assert {:error, :already_started} = RunRecord.begin_step(run, later)
     end
 
     test "after the run has moved on, does nothing", ctx do
@@ -320,16 +420,32 @@ defmodule Samen.Automation.EngineStepsTest do
       assert %{actions: [%{"name" => "a"}]} = update!(workflow, %{steps: [actions("a", [probe("a")], "end")]})
     end
 
-    test "refuses steps no run could follow, a step that waits, and both forms at once", ctx do
+    test "refuses steps no run could follow, and a step that waits", ctx do
       refused = fn attrs -> ctx |> changeset(attrs) |> Ash.create() |> then(fn {:error, error} -> Exception.message(error) end) end
       good = [actions("a", [probe("a")], "end")]
       assert refused.(%{steps: [actions("a", [], "nowhere")]}) =~ "unknown_target"
       assert refused.(%{steps: [actions("a", [%{"kind" => "gone"}], "end")]}) =~ "action_refused"
       assert refused.(%{steps: [condition("a", [%{"attribute" => "email", "op" => "is_nil"}], "end", "end")]}) =~ "field_not_eligible"
-      assert refused.(%{steps: good, actions: [probe("b")]}) =~ "not both"
       wait = %{"key" => "a", "kind" => "wait", "title" => nil, "config" => %{"mode" => "for", "minutes" => 5}, "outcomes" => [to("done", "end")]}
       assert refused.(%{steps: [wait]}) =~ "a step that waits"
       assert {:ok, _} = ctx |> changeset(%{steps: good}) |> Ash.create()
+    end
+
+    test "that gives the steps and the actions is refused; either alone is saved", ctx do
+      [steps, actions] = [[actions("a", [probe("a")], "end")], [probe("b")]]
+      assert {:error, error} = ctx |> changeset(%{steps: steps, actions: actions}) |> Ash.create()
+      assert Exception.message(error) =~ "not both"
+      assert {:ok, _} = ctx |> changeset(%{steps: steps}) |> Ash.create()
+      assert {:ok, _} = ctx |> changeset(%{actions: actions}) |> Ash.create()
+    end
+
+    test "is judged again by the operator's check in every step, and the list that stands for the steps is not", ctx do
+      steps = [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]
+      %{id: id} = workflow = create!(ctx, %{steps: steps})
+      assert {:ok, %{checked: 1, refused: []}} = SavedCheck.run()
+
+      TestRepo.query!("UPDATE awf_workflow SET awf_steps = $1 WHERE awf_id = $2", [[hd(steps), actions("b", [%{"kind" => "gone"}], "end")], Ecto.UUID.dump!(workflow.id)])
+      assert {:ok, %{refused: [%{id: ^id, position: 2, reason: :unknown_action_kind}]}} = SavedCheck.run()
     end
 
     test "of more actions than a step may hold keeps the list, and it runs", ctx do
@@ -408,7 +524,10 @@ defmodule Samen.Automation.EngineStepsTest do
     test "an action the other added beside several steps runs neither version, and the steps come back with its removal", ctx do
       steps = [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]
       workflow = create!(ctx, %{steps: steps})
+      id = workflow.id
+      assert {:ok, %{converts: 1, refused: [], unknown: []}} = Samen.Automation.Convert.dry_run()
       saved_by_the_release_before!(workflow, "awf_actions", @mirror ++ [probe("added")])
+      assert {:ok, %{converts: 0, refused: [%{id: ^id, reason: "two_versions"}]}} = Samen.Automation.Convert.dry_run()
       fire!(ctx)
       AutomationDrain.all()
       assert ran() == []
