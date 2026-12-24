@@ -189,7 +189,7 @@ defmodule Samen.OperatorFields do
   end
 
   defp use_problem(options) do
-    flag = Enum.find([:required, :api], &(Keyword.get(options, &1, false) not in [true, false]))
+    flag = Enum.find([:required, :api], &(Keyword.has_key?(options, &1) and options[&1] not in [true, false]))
     writer = Keyword.get(options, :written_by, :operator)
 
     cond do
