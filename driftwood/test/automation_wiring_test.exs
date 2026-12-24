@@ -1,0 +1,71 @@
+defmodule Driftwood.AutomationWiringTest do
+  @moduledoc """
+  Driftwood's automation is complete (ADR-039 §3.2): a run writes its run log, the reminder and escalation actions write
+  their rows, and the scans that make them fall due are in the crontab the application starts Oban with.
+  """
+  use Driftwood.ApiCase, async: false
+
+  require Ash.Query
+
+  alias Driftwood.Automation.{Escalation, Reminder, Run, Workflow}
+  alias Samen.Automation.RunWorker
+
+  setup do
+    org = Ash.UUID.generate()
+    {owner, _membership} = mk_minter(org, :admin)
+    {:ok, org: org, owner: owner}
+  end
+
+  defp run!(org, owner, actions) do
+    attrs = %{org_id: org, name: "late loads", status: :active, trigger_kind: :manual, owner_id: owner, actions: actions}
+    workflow = Workflow |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!(authorize?: false)
+
+    args = %{
+      "org_id" => org,
+      "workflow_id" => workflow.id,
+      "event_id" => Ash.UUID.generate(),
+      "event" => "manual",
+      "trigger_kind" => "manual",
+      "subject_ref" => "samen:workflow:#{workflow.id}:manual"
+    }
+
+    :ok = RunWorker.perform(%Oban.Job{id: System.unique_integer([:positive]), args: args, attempt: 1})
+    workflow
+  end
+
+  defp rows(resource, org), do: resource |> Ash.Query.filter(org_id == ^org) |> Ash.read!(authorize?: false)
+
+  test "a run writes its run log, and its reminder and escalation actions write their rows", %{org: org, owner: owner} do
+    workflow =
+      run!(org, owner, [
+        %{"kind" => "enqueue_reminder", "offset_minutes" => 60, "note" => "call the carrier"},
+        %{"kind" => "escalate", "deadline_minutes" => 30}
+      ])
+
+    assert [%{state: :succeeded, workflow_id: workflow_id}] = rows(Run, org)
+    assert workflow_id == workflow.id
+    assert [%{state: :scheduled}] = rows(Reminder, org)
+    assert [%{state: :open}] = rows(Escalation, org)
+  end
+
+  test "a run whose action fails is in the run log as failed", %{org: org, owner: owner} do
+    run!(org, owner, [%{"kind" => "enqueue_reminder", "recipient" => Ash.UUID.generate(), "offset_minutes" => 5}])
+    assert [%{state: :failed, error_kind: :invalid_recipient}] = rows(Run, org)
+  end
+
+  test "the scans of the mounted resources are in the crontab, once each" do
+    opts = Samen.Jobs.install_defaults(repo: Driftwood.Repo, plugins: [Oban.Plugins.Pruner])
+    {_, cron} = List.keyfind(opts[:plugins], Oban.Plugins.Cron, 0)
+    workers = Enum.map(cron[:crontab], &elem(&1, 1))
+
+    for scheduler <- [
+          Workflow.ScheduleScanScheduler,
+          Reminder.ReminderDueScheduler,
+          Escalation.EscalationDueScheduler,
+          Samen.AI.Agent.Run.AgentTurnDueScheduler,
+          Samen.Automation.RunRecoveryWorker
+        ] do
+      assert Enum.count(workers, &(&1 == scheduler)) == 1, inspect(scheduler)
+    end
+  end
+end

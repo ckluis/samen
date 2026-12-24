@@ -37,7 +37,9 @@ defmodule Samen.Jobs do
       {Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))}
 
   `install_defaults/1` = `install_default_queues/1` (this taxonomy) +
-  `install_default_cron/1` (`default_crontab/0`) + `install_default_boot_run/1`
+  `install_default_cron/1` (`default_crontab/0`) + `Samen.Jobs.Triggers.install/2` (the scans
+  of the resources the app mounts) + `install_default_recovery/1` (jobs of a node that died)
+  + `install_default_boot_run/1`
   (`default_boot_workers/0`, enqueued once at boot). A host config declares only its
   `repo:` (plus any plugins and deliberate per-queue LIMIT overrides); every
   canonical queue is filled in for it. `Samen.Jobs.QueueParity` + `mix
@@ -87,7 +89,20 @@ defmodule Samen.Jobs do
   declares its OWN `Oban.Plugins.Cron` wins outright (no double-scheduling) — which
   also means it REPLACES `default_crontab/0` wholesale, including the audit-partition
   roll-forward. Add your entries to a host cron block only if you also restate the
-  canonical ones (`Samen.Jobs.default_crontab() ++ mine`).
+  canonical ones (`Samen.Jobs.default_crontab() ++ mine`). The scans of the mounted
+  resources are added to a host's own cron block too, each once (`Samen.Jobs.Triggers`).
+
+  ## Overdue work
+
+  A scan holds what is more than a day late until a person releases or drops it
+  (`Samen.Jobs.OverdueHold`, `mix samen.jobs.overdue`).
+
+  ## Jobs of a node that died
+
+  A job that was executing when its node was killed stays `executing`, and no node
+  picks it up. `Oban.Plugins.Lifeline` returns it to its queue after an hour, or
+  discards it when its attempts are used up. A worker that can run longer than an hour
+  must be safe to run twice.
 
   ## Starvation isolation
 
@@ -173,6 +188,8 @@ defmodule Samen.Jobs do
     - `"0 3 * * *"` → `Samen.Retention.SweepWorker` (F3.2 per-scope retention; nightly
       shreds/prunes host-registered data classes past their configured TTL. No-op until a
       host sets `:samen_core, :retention_specs`.)
+    - `"*/10 * * * *"` → `Samen.Automation.RunRecoveryWorker` (ends a workflow run whose job
+      never came back as failed; nothing on a host without a run log.)
     - `"0 1 * * *"` → `Samen.AuditEvent.PartitionManager` (T128 audit-partition roll-forward;
       daily at 01:00 ensures the current + next N monthly `aud_event` partitions exist
       before rows arrive. WITHOUT this cron, production audit writes FAIL once the wall
@@ -198,7 +215,8 @@ defmodule Samen.Jobs do
       {"*/15 * * * *", Samen.Reveal.ExpirySweepWorker},
       {"0 3 * * *", Samen.Retention.SweepWorker},
       {"0 1 * * *", Samen.AuditEvent.PartitionManager},
-      {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker}
+      {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker},
+      {"*/10 * * * *", Samen.Automation.RunRecoveryWorker}
     ]
   end
 
@@ -256,6 +274,31 @@ defmodule Samen.Jobs do
       _ -> false
     end)
   end
+
+  @rescue_after :timer.hours(1)
+
+  @doc "How long, in milliseconds, a job may be `executing` before it counts as lost with its node: one hour."
+  @spec rescue_after() :: pos_integer()
+  def rescue_after, do: @rescue_after
+
+  @doc """
+  Install `Oban.Plugins.Lifeline` with `rescue_after/0`, so the jobs of a node that died are picked up again.
+
+  `plugins: false` is returned unchanged, and so are options that already name a lifeline plugin, Oban Pro's included.
+  """
+  @spec install_default_recovery(keyword()) :: keyword()
+  def install_default_recovery(oban_opts) when is_list(oban_opts) do
+    lifeline = {Oban.Plugins.Lifeline, rescue_after: @rescue_after}
+
+    case Keyword.get(oban_opts, :plugins) do
+      false -> oban_opts
+      nil -> Keyword.put(oban_opts, :plugins, [lifeline])
+      plugins -> if Enum.any?(plugins, &lifeline?/1), do: oban_opts, else: Keyword.put(oban_opts, :plugins, [lifeline | plugins])
+    end
+  end
+
+  defp lifeline?({plugin, _opts}), do: lifeline?(plugin)
+  defp lifeline?(plugin), do: plugin in [Oban.Plugins.Lifeline, Oban.Pro.Plugins.DynamicLifeline]
 
   @doc """
   The workers `Samen.Jobs.BootRun` enqueues once when Oban starts, ahead of their cron.
@@ -366,16 +409,18 @@ defmodule Samen.Jobs do
   end
 
   @doc """
-  The single Oban adoption seam: canonical queues + canonical cron + the boot run.
+  The single Oban adoption seam: canonical queues + canonical cron + the scans of the mounted
+  resources + the recovery of lost jobs + the boot run.
 
-  Equivalent to `install_default_queues/1`, then `install_default_cron/1`, then
-  `install_default_boot_run/1`.
+  Equivalent to `install_default_queues/1`, `install_default_cron/1`,
+  `Samen.Jobs.Triggers.install/2`, `install_default_recovery/1` and `install_default_boot_run/1`,
+  in that order.
   This is what every shipped host and every generated app passes to the `{Oban, _}`
   child spec, so ONE call makes a host inherit the whole taxonomy:
 
       {Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))}
 
-  Both halves are idempotent and both respect an explicit host opt-out
+  Every part is idempotent and respects an explicit host opt-out
   (`queues: false` / `plugins: false`, the test convention).
   """
   @spec install_defaults(keyword()) :: keyword()
@@ -383,6 +428,8 @@ defmodule Samen.Jobs do
     oban_opts
     |> install_default_queues()
     |> install_default_cron()
+    |> Samen.Jobs.Triggers.install()
+    |> install_default_recovery()
     |> install_default_boot_run()
   end
 

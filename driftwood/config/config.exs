@@ -418,14 +418,20 @@ config :samen_core, Oban,
     {Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}
   ]
 
-# ADR-039 §3.2 (T118) — the E1 engine's host-wired seam (the
-# `Samen.Notifications.Engine` convention: config-resolved, opts override). The
-# tenant automation builder (`Samen.Web.Automation.Reads`) never actually relies
-# on this — it always passes explicit `workflow_module:`/`repo:` opts derived
-# from the mount (opts win over config) — this line exists for host-level
-# completeness (a future EventCapture-driven resource_event trigger needs it).
+# ADR-039 §3.2: the automation engine's resources. `run_module` is the run log every run writes, and what ends a run whose
+# job never came back; the reminder and escalation actions write their own rows. The scans that make schedules, reminders
+# and escalations fall due come with `Samen.Jobs.install_defaults/1`.
 config :samen_core, Samen.Automation,
   workflow_module: Driftwood.Automation.Workflow,
+  run_module: Driftwood.Automation.Run,
+  repo: Driftwood.Repo
+
+config :samen_core, Samen.Automation.Remind,
+  reminder_module: Driftwood.Automation.Reminder,
+  repo: Driftwood.Repo
+
+config :samen_core, Samen.Automation.Escalate,
+  escalation_module: Driftwood.Automation.Escalation,
   repo: Driftwood.Repo
 
 # ADR-052 §2.1 — Logger governance. Phoenix logs request params and every LiveView

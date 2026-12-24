@@ -1,0 +1,18 @@
+# SABOTAGE: the resource stores steps without judging them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: the resource checks steps on every write
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index e719ca46..94d978db 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -145,7 +145,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
+           validate({Samen.Automation.SavedCheck, []}, on: [:create, :update])
+ 
+           # ADR-061 §3: steps are a definition a run can follow to an end.
+-          validate({Samen.Automation.Steps.Validate, []}, on: [:create, :update])
+ 
+           # ADR-039 §4.5: nobody saves a workflow that acts with more rights than they hold. The two actions a person
+           # writes with; the scheduler's and the operator's own actions take no actor.

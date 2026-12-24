@@ -114,13 +114,10 @@ defmodule Samen.Automation.ScheduleAdvance do
     end
   end
 
+  # A stored expression that cannot be read comes round again in a minute, so its fire time never stands still.
   defp next_fire(cron) when is_binary(cron) and cron != "" do
-    with {:ok, expr} <- Oban.Cron.Expression.parse(cron),
-         %DateTime{} = dt <- Oban.Cron.Expression.next_at(expr, DateTime.utc_now()) do
-      DateTime.truncate(dt, :second)
-    else
-      _ -> DateTime.utc_now() |> DateTime.add(60, :second) |> DateTime.truncate(:second)
-    end
+    Samen.Automation.ScheduleArm.next_fire(cron) ||
+      DateTime.utc_now() |> DateTime.add(60, :second) |> DateTime.truncate(:second)
   end
 
   defp next_fire(_), do: nil

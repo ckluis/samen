@@ -1,0 +1,19 @@
+# SABOTAGE: a scan the app schedules itself is added a second time
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_triggers_test.exs
+# MUST_FAIL: keeps its own entry and gets no second one
+diff --git a/samen_core/lib/samen/jobs/triggers.ex b/samen_core/lib/samen/jobs/triggers.ex
+index 5d515d0e..1d0a441a 100644
+--- a/samen_core/lib/samen/jobs/triggers.ex
++++ b/samen_core/lib/samen/jobs/triggers.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Jobs.Triggers do
+ 
+   defp extend({Oban.Plugins.Cron, opts}, domains) do
+     present = opts |> Keyword.get(:crontab, []) |> MapSet.new(&elem(&1, 1))
+-    missing = Enum.reject(crontab(domains), fn {_cron, worker} -> worker in present end)
++    missing = Enum.reject(crontab(domains), fn {_cron, worker} -> worker in present and worker == nil end)
+     {Oban.Plugins.Cron, Keyword.update(opts, :crontab, missing, &(&1 ++ missing))}
+   end
+ 

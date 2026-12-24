@@ -201,8 +201,8 @@ defmodule Samen.Automation.RunRecord do
     finalize(run, :failed, bounded_outcomes(outcomes), error_kind || :action_failed)
   end
 
-  # A finalize that fails leaves the Run `:running` for good (nothing reaps it), so it is reported by NAME, never
-  # swallowed: the operation, the run's org and the error/exception module names. Never the reason's value or an
+  # A finalize that fails leaves the Run `:running` until `Samen.Automation.RunRecoveryWorker` ends it, so it is reported by
+  # NAME, never swallowed: the operation, the run's org and the error/exception module names. Never the reason's value or an
   # exception message, which can carry the very data the outcome bounds exist to keep out.
   defp finalize(run, to, outcome, error_kind) do
     run
