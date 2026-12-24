@@ -307,7 +307,7 @@ defmodule Samen.Erasure.CompletenessTest do
       Application.delete_env(:samen_core, :verify_repo)
       Application.delete_env(:samen_core, :repo)
       assert_raise Mix.Error, ~r/empty derived_linkable discovery/, fn -> Mix.Tasks.Samen.Verify.ErasureCompleteness.run([]) end
-      assert_received {:mix_shell, :error, ["The database could not be read, " <> _]}
+      assert_received {:mix_shell, :error, ["The database could not be read (no_repo_configured), " <> _]}
     end
   end
 
