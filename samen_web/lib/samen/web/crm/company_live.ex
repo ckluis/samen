@@ -1,10 +1,10 @@
 defmodule Samen.Web.CRM.CompanyLive do
   @moduledoc """
-  Framework CRM / Company detail (`/crm/companies/:id`) — non-PII (ADR-011 §4.2).
+  Framework CRM / Company detail (`/crm/companies/:id`) (ADR-011 §4.2).
 
   A tabbed detail page (Overview · Activity · Deals) over the host's `<ns>.Company`, read via
-  `Samen.Web.CRM.Reads.get_company/3`. Company carries no PII, so this page renders the same
-  on both planes — BUT the log-activity composer is still tenant-plane only (an operator does
+  `Samen.Web.CRM.Reads.get_company/3`. The framework's Company carries no PII, so this page renders the same
+  on both planes, except for a vaulted field of the operator's own (below) — AND the log-activity composer is still tenant-plane only (an operator does
   not author into a tenant's timeline). The Contacts sub-list on the Overview tab (this
   company's people) routes through `Reads.contacts_for_company/3`, which IS PII-resolved
   (tenant clear / operator ••••) — never a raw read.
@@ -14,9 +14,15 @@ defmodule Samen.Web.CRM.CompanyLive do
   "Edit company" opens a `modal/1` hosting an `AshPhoenix.Form.for_update/3`; delete
   carries the `delete_confirm/1` interlock and navigates back to the companies list;
   the log-activity composer is the A2 kit form (`simple_form`/`form_field`, inline
-  errors). Company is non-PII — write affordances are still tenant-plane only
+  errors). The framework's Company is non-PII — write affordances are still tenant-plane only
   (`Samen.Web.CRM.Live.writable?/1`, the composer posture); the kernel's OrgScope +
   role gates enforce regardless.
+
+  ## The operator's own fields
+
+  "More fields" on the Overview tab shows the fields the operator added to the company (`Samen.OperatorFields`), and the edit form
+  has an input for each one the organisation's people may write. Both are the shared components of `Samen.Web.OperatorFields`; a
+  vaulted field is resolved on the acting plane by the read (tenant clear, operator `••••`).
   """
   use Phoenix.LiveView
 
@@ -28,6 +34,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef.FieldValue
+  alias Samen.Web.OperatorFields
 
   alias Samen.Web.AccountHealth
   alias Samen.Web.CRM.Reads
@@ -147,12 +154,12 @@ defmodule Samen.Web.CRM.CompanyLive do
   end
 
   def handle_event("validate_edit", %{"form" => params}, socket) do
-    form = AshPhoenix.Form.validate(socket.assigns.edit_form, params)
+    form = AshPhoenix.Form.validate(socket.assigns.edit_form, operator_params(socket, params))
     {:noreply, assign(socket, edit_form: form)}
   end
 
   def handle_event("save_edit", %{"form" => params}, socket) do
-    case Guard.submit_form(:crm_edit_company, socket.assigns[:org_id], socket.assigns.edit_form, params) do
+    case Guard.submit_form(:crm_edit_company, socket.assigns[:org_id], socket.assigns.edit_form, operator_params(socket, params)) do
       {:ok, _company} ->
         socket = assign(socket, show_edit: false)
         {:noreply, load(socket, socket.assigns.org_id, socket.assigns.company_id)}
@@ -358,9 +365,11 @@ defmodule Samen.Web.CRM.CompanyLive do
 
   defp edit_form(company, scope) do
     company
-    |> AshPhoenix.Form.for_update(:update, scope: scope)
+    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
     |> to_form()
   end
+
+  defp operator_params(socket, params), do: OperatorFields.params(Mount.resource(socket.assigns.samen_mount, Company), params)
 
   # The composer writes a canonical Work Task (ADR-041 §6.1); the Task resource is
   # derived from this CRM mount's host root (Reads.work_task_resource/1).
@@ -644,6 +653,8 @@ defmodule Samen.Web.CRM.CompanyLive do
                       </tr>
                     </table>
 
+                    <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Company)} record={@company} />
+
                     <.error_state :if={:contacts in @section_errors} body={Guard.message()} retry_event="retry_load" />
                     <%= if @contacts != [] do %>
                       <div class="gtitle" style="margin:20px 0 12px"><h3>Contacts <small style="font-weight:400;color:var(--muted)">(🔒 PII resolved per plane)</small></h3></div>
@@ -675,6 +686,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                 <.form_field field={f[:size]} label="Size" />
                 <.form_field field={f[:website]} label="Website" type="url" />
                 <.form_field field={f[:notes]} label="Notes" type="textarea" />
+                <OperatorFields.inputs resource={Mount.resource(@samen_mount, Company)} form={f} />
                 <:actions>
                   <.button variant="primary" type="submit">Save company</.button>
                   <.button type="button" phx-click="cancel_edit">Cancel</.button>

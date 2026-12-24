@@ -310,42 +310,51 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert Enum.find(Samen.Web.Records.columns(Item), &(&1.name == :secret)).pii?
   end
 
-  test "an operator's field, clear or vaulted, is no column and no form field of the generic page" do
-    subject = SamenCore.Support.VaultDerivedFixture.Subject
-    before = Application.get_env(:samen_core, :operator_fields)
-    fields = [limit: [type: :text, not_personal: "a commercial term"], tax_id: [type: :text, vault: :pii_tax_id]]
+  # -- the operator's own fields (`Samen.OperatorFields`): `x_limit` is the operator's, the other two are the organisation's ----------
 
-    on_exit(fn ->
-      if before, do: Application.put_env(:samen_core, :operator_fields, before), else: Application.delete_env(:samen_core, :operator_fields)
-      for module <- [subject, Module.concat(Inspect, subject)], step <- [:purge, :delete], do: apply(:code, step, [module])
-    end)
+  test "every operator's field is a column under its declared label; only the ones people write are on the form", %{owner: owner, org_id: org_id} do
+    fields = for %{operator: %{}} = column <- Samen.Web.Records.columns(Item), do: {column.name, column.label, column.pii?}
+    assert fields == [{:x_limit, "Credit limit", false}, {:x_tax_id, "Tax number", true}, {:x_remark, "Remark", false}]
+    assert Enum.map(Samen.Web.Records.form_fields(Item), & &1.name) == [:name, :secret]
 
-    Application.put_env(:samen_core, :operator_fields, %{inspect(subject) => fields})
+    html = owner |> log_in() |> page(org_id) |> html_response(200)
+    assert html =~ ~s(name="record[x_tax_id]")
+    assert html =~ ~s(name="record[x_remark]")
+    refute html =~ ~s(name="record[x_limit]")
+  end
 
-    Code.compile_string("""
-    defmodule #{inspect(subject)} do
-      use Samen.Resource, otp_app: :samen_web, domain: nil, validate_domain_inclusion?: false,
-        data_layer: AshPostgres.DataLayer, abbrev: "vdu"
+  test "a member posts the fields people write; the operator's field is no part of what the form saves, for the owner too", ctx do
+    %{owner: owner, member: member, org_id: org_id} = ctx
+    conn = log_in(member)
+    resp = post_record(conn, org_id, %{"name" => "with-fields", "x_tax_id" => @secret, "x_remark" => "in May"})
+    assert redirected_to(resp) =~ "status=saved"
 
-      postgres do
-        table "vdu_subject"
-        repo Samen.WebTest.Repo
-      end
+    html = conn |> page(org_id) |> html_response(200)
+    assert html =~ "in May"
+    assert html =~ @secret
+    refute_vault_token(html)
 
-      attributes do
-        attribute :label, :string, public?: true
-      end
+    post_record(log_in(owner), org_id, %{"name" => "crafted", "x_limit" => "EUR 900000"})
+    assert %{x_limit: nil} = Item |> Ash.read!(authorize?: false) |> Enum.find(&(&1.name == "crafted"))
+  end
 
-      actions do
-        defaults [:read, create: :*]
-      end
-    end
-    """)
+  test "a value the operator wrote is shown to the organisation in the form of its type", %{viewer: viewer, org_id: org_id} do
+    seed = %{name: "limited", x_limit: "EUR 5000", org_id: org_id}
+    Item |> Ash.Changeset.for_create(:create, seed) |> Ash.create!(authorize?: false)
+    assert viewer |> log_in() |> page(org_id) |> html_response(200) =~ ~r/<td[^>]*record-x_limit[^>]*>\s*EUR 5000\s*</
+  end
 
-    # the control: the resource has both, and its create takes them
-    assert [:x_limit, :x_tax_id] -- Ash.Resource.Info.action(subject, :create).accept == []
-    assert [%{name: :label}] = Samen.Web.Records.columns(subject)
-    assert [%{name: :label}] = Samen.Web.Records.form_fields(subject)
+  test "a required field is asked for by its label, and a value that is not one of the choices is named" do
+    %{org_id: org_id} = context()
+    scope = Samen.Web.TenantActor.system_scope(mount(Loose), org_id)
+    create = &Samen.Web.Records.create(mount(Loose), org_id, scope, &1)
+
+    assert {:error, {:invalid, ["Sales region is required"]}} = create.(%{"name" => "one"})
+    assert {:error, {:invalid, ["Sales region is required"]}} = create.(%{"name" => "one", "x_region" => " "})
+    assert {:error, {:invalid, ["Sales region is not valid"]}} = create.(%{"name" => "one", "x_region" => "west"})
+    assert notes(org_id, Loose) == []
+    assert {:ok, _} = create.(%{"name" => "one", "x_region" => "north"})
+    assert [%{name: "one"}] = notes(org_id, Loose)
   end
 
   test "an anonymous POST is sent to the login page and writes nothing; the signed-in POST is served", %{owner: owner, org_id: org_id} do
@@ -500,7 +509,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert rows(socket) == ["mine"]
 
     # a create that names the other organisation lands in the acting one
-    socket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "made-in-a", "org_id" => stranger.org.id}}, socket)
+    socket = H.live_event(IndexLive, "create", %{"record" => %{"name" => "made-in-a", "x_region" => "north", "org_id" => stranger.org.id}}, socket)
     assert Enum.sort(Enum.map(notes(org_id, Loose), & &1.name)) == ["made-in-a", "mine"]
     assert Enum.map(notes(stranger.org.id, Loose), & &1.name) == ["theirs"]
     made = Enum.find(notes(org_id, Loose), &(&1.name == "made-in-a"))

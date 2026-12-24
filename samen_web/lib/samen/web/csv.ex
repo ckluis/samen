@@ -55,7 +55,8 @@ defmodule Samen.Web.Csv do
   ## Import is fail-closed on bad mapping (AC-G15-5)
 
   A header column that is not an importable public attribute — anything mapped to
-  `id`, `org_id`, timestamps, or an unknown/private name — rejects the WHOLE file
+  `id`, `org_id`, timestamps, an operator's field that only the operator writes, or an unknown/private
+  name — rejects the WHOLE file
   with `{:error, {:bad_mapping, columns}}` before a single row is written.
 
   ## CSV format (ship note: hand-rolled RFC 4180, no new dependency)
@@ -68,6 +69,7 @@ defmodule Samen.Web.Csv do
 
   alias Samen.Web.Csv.Report
   alias Samen.Web.ListState
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads
 
   @mask "••••"
@@ -111,16 +113,22 @@ defmodule Samen.Web.Csv do
   @doc """
   The DEFAULT export/import column set for `resource` — its PUBLIC attributes
   (logical names, from the same `Ash.Resource.Info` truth the catalog is generated
-  from) minus `forbidden_columns/0`. Deny-by-default: private attributes never
-  appear, and an explicit `:columns` request is validated against this set.
+  from) and the operator's own fields (`Samen.OperatorFields`), minus `forbidden_columns/0`.
+  Deny-by-default: any other private attribute never appears, and an explicit `:columns`
+  request is validated against this set.
   """
   def columns(resource) do
     resource
     |> Ash.Resource.Info.public_attributes()
     |> Enum.map(& &1.name)
+    |> Kernel.++(Enum.map(OperatorFields.fields(resource), & &1.name))
+    |> Enum.uniq()
     |> Enum.reject(&(&1 in @forbidden_columns))
     |> Enum.sort()
   end
+
+  @doc "The columns an import may map: `columns/1` without the fields that only the operator writes."
+  def importable(resource), do: columns(resource) -- Samen.OperatorFields.operator_written(resource)
 
   @doc """
   Export `resource` rows for `scope` as an RFC-4180 CSV binary — `{:ok, csv}`,
@@ -370,7 +378,7 @@ defmodule Samen.Web.Csv do
   # importable public attribute; `id`/`org_id`/timestamps/unknown/private names
   # reject the whole file. String.to_existing_atom never mints atoms.
   defp validate_mapping(resource, header) do
-    allowed = columns(resource)
+    allowed = importable(resource)
 
     mapped =
       Enum.map(header, fn name ->
@@ -402,7 +410,7 @@ defmodule Samen.Web.Csv do
     # Vault.Change) see the acting actor at BUILD time — the same call shape the
     # UI forms and Samen.Factory use.
     resource
-    |> Ash.Changeset.for_create(action, attrs, scope: scope)
+    |> Ash.Changeset.for_create(action, attrs, scope: scope, context: Samen.OperatorFields.person_context())
     |> Ash.create()
     |> case do
       {:ok, _record} ->
