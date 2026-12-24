@@ -1,0 +1,19 @@
+# SABOTAGE: An API key creates a record without a required field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: a person's form and an API key fill it in when they create the record
+diff --git a/samen_core/lib/samen/operator_fields/required.ex b/samen_core/lib/samen/operator_fields/required.ex
+index 97e7c8c5..a975e9e5 100644
+--- a/samen_core/lib/samen/operator_fields/required.ex
++++ b/samen_core/lib/samen/operator_fields/required.ex
+@@ -34,7 +34,7 @@ defmodule Samen.OperatorFields.Required do
+ 
+   defp missing(changeset, context) do
+     person? = match?(%{samen_person_write: true}, changeset.context)
+-    key? = match?(%{api_key: %{}}, actor(context, changeset))
++    key? = match?(%{api_key: %{nobody: true}}, actor(context, changeset))
+ 
+     if person? or key?,
+       do: for(name <- OperatorFields.required(changeset.resource), empty?(changeset, name, person?), not refused?(changeset, name), do: name),

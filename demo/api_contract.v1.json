@@ -31,6 +31,16 @@
           "name": "id",
           "required": true,
           "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "x_club",
+          "required": true,
+          "type": "Ash.Type.Atom"
+        },
+        {
+          "name": "x_passport",
+          "required": false,
+          "type": "Samen.Type.VaultField"
         }
       ],
       "module": "Demo.Crm.Contact",
@@ -71,13 +81,13 @@
       "module": "Demo.Identity.Membership",
       "routes": [
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/memberships",
           "required_args": []
         },
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/memberships/:id",
           "required_args": []
@@ -106,13 +116,13 @@
       "module": "Demo.Identity.Org",
       "routes": [
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/orgs",
           "required_args": []
         },
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/orgs/:id",
           "required_args": []
@@ -151,13 +161,13 @@
       "module": "Demo.Identity.User",
       "routes": [
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/users",
           "required_args": []
         },
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/users/:id",
           "required_args": []

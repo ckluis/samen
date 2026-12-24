@@ -51,7 +51,11 @@ All notable changes to Samen are recorded here. The format follows
 
 - `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
 - Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
-- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- The primary create and update accept the fields. A resource that holds sign-in data takes none.
+- A field says who writes it. Without `written_by:` it is the operator: the app's own code, or a console that passes `context: %{samen_operator_write: true}`. `written_by: :tenant` opens it to the people the resource's policies let write the record. A write by anybody else that sets an operator's field is refused, on the organisation itself too, whatever the role or the key.
+- The record screen, the operator's record page, the CSV export and the company page of the CRM show the fields, with an input for each one people write; a CSV import takes those, and refuses a file with a value in an operator's field. A vaulted field is masked per plane on each of them. A clear text field can be registered for search; a vaulted one cannot. Other pages of the framework do not show the fields yet; `Samen.Web.OperatorFields` has the section and the inputs for a page of your own.
+- `api: true` puts a field in the JSON:API, and with it in the API's help, the contract, MCP and webhooks. Without it a field is in none of them.
+- `required: true`, on a field people write, makes the forms, the CSV import and API writes ask for it. The framework's own writes do not need it, and the column stays nullable.
 - `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
 
 Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.

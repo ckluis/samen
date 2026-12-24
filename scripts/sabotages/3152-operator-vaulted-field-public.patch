@@ -5,14 +5,14 @@
 # TEST_FILES: test/operator_fields/fields_test.exs
 # MUST_FAIL: no field is public: what serves public attributes shows none of them
 diff --git a/samen_core/lib/samen/transformers/materialize_pii.ex b/samen_core/lib/samen/transformers/materialize_pii.ex
-index 5ef81814..cec08527 100644
+index 81c5f73c..6e308089 100644
 --- a/samen_core/lib/samen/transformers/materialize_pii.ex
 +++ b/samen_core/lib/samen/transformers/materialize_pii.ex
 @@ -144,7 +144,7 @@ defmodule Samen.Transformers.MaterializePii do
        source: source_for(pii_attr, abbrev),
        allow_nil?: true,
-       # an operator's field is shown by the app's own code only, and a default read answers it (`Samen.OperatorFields`)
--      public?: not Samen.OperatorFields.name?(name),
+       # an operator's field is public only when it is declared `api: true`, and a default read answers it (`Samen.OperatorFields`)
+-      public?: not Samen.OperatorFields.name?(name) or Enum.any?(Samen.Info.operator_fields(dsl_state), &(&1.name == name and &1.api)),
 +      public?: true,
        select_by_default?: Samen.OperatorFields.name?(name),
        writable?: true,

@@ -112,9 +112,19 @@ the resource (`Samen.OperatorFields`):
 - **Privacy is part of the declaration.** `vault:` or `not_personal: "<reason>"`; neither is a compile error. A vaulted field is a
   `pii_attribute`, so masking, export and erasure need no code for it. The reason is the text of the clearance two people sign;
   it does not replace the clearance.
-- **Optional, and not public.** The column is nullable, because the framework inserts rows without knowing the field. The primary
-  create and update accept it. Nothing the framework serves shows it; showing one on a page or in the API is a decision per field
-  and is not built yet (`api:` and `required:` are refused, not ignored).
+- **The declaration says who writes it.** `written_by: :operator` is the default, `written_by: :tenant` opens the field to whoever the
+  resource's policies let write the record. A tenant's own people update many resources, the organisation among them, so a term
+  the operator sets (a credit limit) has to be closed without anybody thinking of it. A first policy of the resource
+  (`Samen.Policy.OperatorFieldRefused`) refuses the whole write that sets such a field, unless it carries
+  `context: %{samen_operator_write: true}` or runs with `authorize?: false`. The context is the caller's statement that it checked
+  the operator's role; being on the operator plane is not enough. A resource without policies cannot have an operator's field.
+- **Optional in the database, `required:` for people.** The column is nullable, because the framework inserts rows without knowing the
+  field. `required: true` holds a person's form, the CSV import and an API key to it (`Samen.OperatorFields.Required`). It needs
+  `written_by: :tenant`: a person cannot be asked for a value they may not write.
+- **Shown on pages, `api: true` for the API.** The record screens, CSV and the CRM's company page show every field to whoever reads the
+  record, masked per plane. The API serves one only with `api: true`, which adds it to the resource's `show_fields`; the
+  payload, the help, the contract, MCP and webhooks all read that one list. Without it the attribute is not public, so no filter
+  or sort of the API reaches it. The other bespoke pages (support, billing, work) take the same section with their suites.
 - **Not on sign-in data.** A resource with a password, the digest of a token, or the counter of failed attempts takes none. The rule
   looks at the attributes, so it holds under any module name; it includes the invitation and the survey link, which hold a digest.
 - **The column comes first.** `mix samen.gen.operator_fields` writes the migration with literal names. Migrate, then deploy: the

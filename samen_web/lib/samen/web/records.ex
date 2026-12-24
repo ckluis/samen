@@ -19,8 +19,10 @@ defmodule Samen.Web.Records do
   ## Columns and fields
 
     * COLUMNS - every public attribute and every PII attribute of the resource, minus the identity, tenancy and bookkeeping
-      columns (`Samen.Web.Csv.forbidden_columns/0` and `archived_at`), in declaration order.
+      columns (`Samen.Web.Csv.forbidden_columns/0` and `archived_at`), in declaration order, then the operator's own fields
+      (`Samen.OperatorFields`).
     * FORM FIELDS - the columns the resource's `:create` action accepts whose type a text, number or checkbox input carries.
+      An operator's field is on the form when it is declared `written_by: :tenant`, with the input of its type.
       `org_id` is never a field: the organisation comes from the server-side gate (`create/4`).
 
   ## One read
@@ -38,13 +40,14 @@ defmodule Samen.Web.Records do
   require Ash.Query
 
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads
   alias Samen.Web.Reads.Guard
 
   @hidden_columns [:archived_at]
 
-  @typedoc "A column of the record table."
-  @type column :: %{name: atom(), label: String.t(), pii?: boolean()}
+  @typedoc "A column of the record table. `operator` is the declaration of an operator's field (`Samen.OperatorFields`), else nil."
+  @type column :: %{name: atom(), label: String.t(), pii?: boolean(), operator: Samen.OperatorFields.field() | nil}
 
   @typedoc "A field of the create form."
   @type field :: %{name: atom(), label: String.t(), pii?: boolean(), kind: :text | :number | :checkbox}
@@ -85,19 +88,29 @@ defmodule Samen.Web.Records do
     Mount.new(:records, domain, mount.repo, labels: %{records_resource: Mount.label(mount, :records_resource, nil)})
   end
 
-  @doc "The columns of `resource`, in declaration order. An operator's field (`Samen.OperatorFields`) is not public, so it is not one."
+  @doc """
+  The columns of `resource`, in declaration order, the operator's own fields (`Samen.OperatorFields`) last and under their
+  declared label. An operator's field needs no `api: true` to be a column here.
+  """
   @spec columns(module()) :: [column()]
   def columns(resource) do
     pii = pii_names(resource)
+    fields = OperatorFields.fields(resource)
 
-    resource
-    |> Ash.Resource.Info.attributes()
-    |> Enum.filter(& &1.public?)
-    |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
-    |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii})
+    own =
+      resource
+      |> Ash.Resource.Info.attributes()
+      |> Enum.filter(&(&1.public? and not Samen.OperatorFields.name?(&1.name)))
+      |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
+      |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii, operator: nil})
+
+    own ++ Enum.map(fields, &%{name: &1.name, label: &1.label, pii?: &1.vault != nil, operator: &1})
   end
 
-  @doc "The create form's fields for `resource`: the accepted columns an input can carry."
+  @doc """
+  The create form's fields for `resource`: the accepted columns an input can carry. The operator's fields have inputs of their own
+  (`Samen.Web.OperatorFields.inputs/1`).
+  """
   @spec form_fields(module()) :: [field()]
   def form_fields(resource) do
     accepted =
@@ -108,7 +121,7 @@ defmodule Samen.Web.Records do
 
     pii = Map.new(Samen.Pii.Info.pii_attributes(resource), &{&1.name, &1.type})
 
-    for %{name: name, pii?: pii?} = col <- columns(resource),
+    for %{name: name, pii?: pii?, operator: nil} = col <- columns(resource),
         name in accepted,
         type = Map.get(pii, name) || attribute_type(resource, name),
         kind = input_kind(type),
@@ -228,11 +241,11 @@ defmodule Samen.Web.Records do
           {:ok, term()} | {:error, :forbidden | :unavailable | :unknown_resource | {:invalid, [String.t()]}}
   def create(%Mount{} = mount, org_id, %Samen.Scope{} = scope, params) when is_binary(org_id) do
     with {:ok, resource} <- resource(mount), :ok <- map_params(params) do
-      attrs = permitted(resource, params) |> Map.put(:org_id, org_id)
+      attrs = permitted(resource, params) |> Map.merge(OperatorFields.attrs(resource, params)) |> Map.put(:org_id, org_id)
 
       result =
         Guard.write(:records_create, org_id, fn ->
-          resource |> Ash.Changeset.for_create(:create, attrs, scope: scope) |> Ash.create()
+          resource |> Ash.Changeset.for_create(:create, attrs, scope: scope, context: Samen.OperatorFields.person_context()) |> Ash.create()
         end)
 
       case result do
@@ -274,6 +287,11 @@ defmodule Samen.Web.Records do
         error
     end
   end
+
+  @doc "What the cell of `column` shows of `record`: an operator's field in the form of its type, any other as `cell/1` writes it."
+  @spec cell(column(), struct() | map()) :: String.t() | struct()
+  def cell(%{operator: nil, name: name}, record), do: record |> Map.get(name) |> cell()
+  def cell(%{operator: field, name: name}, record), do: OperatorFields.text(field, Map.get(record, name))
 
   @doc "The text a cell shows: the value for a clear one, `••••` for a masked one, nothing for an absent one."
   @spec cell(term()) :: String.t()
@@ -350,7 +368,8 @@ defmodule Samen.Web.Records do
     |> Enum.flat_map(fn
       %{field: field} = error when not is_nil(field) ->
         what = if match?(%Ash.Error.Changes.Required{}, error), do: "is required", else: "is not valid"
-        [if(field in Enum.map(columns(resource), & &1.name), do: "#{label(field)} #{what}", else: "A value #{what}")]
+        column = Enum.find(columns(resource), &(&1.name == field))
+        [if(column, do: "#{column.label} #{what}", else: "A value #{what}")]
 
       _ ->
         ["The form is not valid"]

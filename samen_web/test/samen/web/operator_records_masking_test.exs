@@ -137,4 +137,38 @@ defmodule Samen.Web.OperatorRecordsMaskingTest do
     %{rows: [[token]]} = Repo.query!("SELECT pii_wrr_secret FROM wrr_item WHERE wrr_id = $1", [Ecto.UUID.dump!(record.id)])
     token |> Samen.VaultTokenAssert.assert_vault_token() |> hd()
   end
+
+  describe "a vaulted field of the operator's own (`Samen.OperatorFields`)" do
+    @tax "NW-TAX-CANARY-8817"
+
+    setup ctx do
+      %{taxed: O.seed!(ctx.a_id, %{name: "taxed-record", x_tax_id: @tax})}
+    end
+
+    defp taxed_cell(socket), do: Regex.scan(~r/<td class="record-cell record-x_tax_id">(.*?)<\/td>/s, O.html(socket), capture: :all_but_first) |> Enum.map(fn [cell] -> String.trim(cell) end)
+
+    test "red: without a grant the operator's page has the mask", ctx do
+      socket = ctx.operator |> O.log_in() |> O.open(ctx.a_id) |> O.start_session()
+      assert mask() in taxed_cell(socket)
+      assert O.html(socket) =~ ">Tax number</th>"
+      assert_masked_dom!(O.html(socket), [@tax])
+      refute_vault_token(O.html(socket))
+    end
+
+    test "green: a live grant on that record shows it in clear", ctx do
+      _ = O.grant!(ctx.operator, ctx.taxed, ctx.a_id, ctx.a)
+      socket = ctx.operator |> O.log_in() |> O.open(ctx.a_id) |> O.start_session()
+      assert @tax in taxed_cell(socket)
+      refute_vault_token(O.html(socket))
+    end
+
+    test "sabotage twin: the plane decides, and a leaked value is detected", ctx do
+      socket = ctx.operator |> O.log_in() |> O.open(ctx.a_id) |> O.start_session()
+      [record] = Enum.filter(socket.assigns.page.items, &(&1.id == ctx.taxed.id))
+      assert_plane_masked!(record.x_tax_id, @tax)
+      [raw] = Item |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == ctx.taxed.id))
+      assert_plane_clear!(resolve_on_plane(raw, Item, :tenant, repo: Repo).x_tax_id, @tax)
+      assert_leak_detected!(String.replace(O.html(socket), mask(), @tax), @tax)
+    end
+  end
 end

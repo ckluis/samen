@@ -143,8 +143,8 @@ defmodule Samen.Transformers.MaterializePii do
       type: Samen.Type.VaultField,
       source: source_for(pii_attr, abbrev),
       allow_nil?: true,
-      # an operator's field is shown by the app's own code only, and a default read answers it (`Samen.OperatorFields`)
-      public?: not Samen.OperatorFields.name?(name),
+      # an operator's field is public only when it is declared `api: true`, and a default read answers it (`Samen.OperatorFields`)
+      public?: not Samen.OperatorFields.name?(name) or Enum.any?(Samen.Info.operator_fields(dsl_state), &(&1.name == name and &1.api)),
       select_by_default?: Samen.OperatorFields.name?(name),
       writable?: true,
       sensitive?: true,
