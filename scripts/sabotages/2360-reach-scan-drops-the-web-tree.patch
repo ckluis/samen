@@ -5,15 +5,15 @@
 # TEST_FILES: test/account_create_reach_test.exs
 # MUST_FAIL: the list of trees holds every package's lib directory
 diff --git a/samen_core/test/account_create_reach_test.exs b/samen_core/test/account_create_reach_test.exs
-index be642864..7452b72e 100644
+index 7e49f0f6..93d94dc9 100644
 --- a/samen_core/test/account_create_reach_test.exs
 +++ b/samen_core/test/account_create_reach_test.exs
-@@ -20,7 +20,7 @@ defmodule Samen.AccountCreateReachTest do
+@@ -27,7 +27,7 @@ defmodule Samen.AccountCreateReachTest do
  
    @root Path.expand("../..", __DIR__)
  
 -  @trees ~w(samen_core/lib samen_core/priv/templates samen_web/lib demo/lib driftwood/lib pawchart/lib
 +  @trees ~w(samen_core/lib samen_core/priv/templates demo/lib driftwood/lib pawchart/lib
-             samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib)
+             samen_anthropic/lib samen_postmark/lib samen_resend/lib samen_ses/lib samen_stripe/lib
+             samen_kms_aws/lib)
  
-   # name => the files that may use it (the module itself, and the server commands that wire it)

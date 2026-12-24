@@ -247,7 +247,7 @@ defmodule Samen.KmsRotationTest do
       assert out =~ "backups made before k1 was replaced may need it until"
       assert {:error, {:obstacles, [{:older_version, "k1"}]}} = Rotation.retire!(Repo, "k2", now: later(31))
       assert {1, out} = run(["retire", "k1"], now: later(31))
-      assert out =~ "Only when every copy of it is destroyed"
+      assert out =~ "Only when the key service has deleted it, not while its deletion can still be cancelled"
       assert out =~ "mix samen.kms.rotation retire k1 --every-copy-destroyed\nnothing was changed"
       assert q("SELECT count(*) FROM kms_key_version WHERE kms_retired_at IS NOT NULL") == [[0]]
 
@@ -443,6 +443,97 @@ defmodule Samen.KmsRotationTest do
       assert {0, _} = run(["confirm", "k1", "--keeper", "2", "--destroyed" | early])
       assert {1, _} = run(["retire", "k1", "--every-copy-destroyed"])
       assert {0, _} = run(["retire", "k1", "--every-copy-destroyed" | early])
+    end
+  end
+
+  describe "keepers and a key service at once" do
+    setup do
+      variable = Keyring.variable()
+      before = System.get_env(variable)
+      stop_supervised!(FakeWrapper)
+      start_supervised!({FakeWrapper, ["s1"]})
+
+      on_exit(fn ->
+        Keyring.forget()
+        if before, do: System.put_env(variable, before), else: System.delete_env(variable)
+      end)
+
+      [k1, k2] = for name <- ["k1", "k2"], do: Keyring.generate_entry(name)
+      deploy([k1])
+      wrap_with([Wrapper.Local])
+      person("ada")
+      {:ok, k1: k1, k2: k2}
+    end
+
+    defp wrap_with(wrappers), do: Application.put_env(:samen_core, :kms_wrapper, wrappers)
+    defp destroyed(version, keeper), do: run(["confirm", version, "--keeper", to_string(keeper), "--destroyed"], now: later(31))
+
+    test "the app moves to the service: only the keepers' version asks them, and it still does when the app has no keepers left", %{k1: k1} do
+      before = dek("ada")
+      # the first deploy holds both and goes on with the keepers', the second puts the service in front
+      wrap_with([Wrapper.Local, FakeWrapper])
+      assert :ok = Kms.start_check!()
+      assert Rotation.current() == {:ok, "k1"}
+      wrap_with([FakeWrapper, Wrapper.Local])
+      person("bob")
+      assert version_of("bob") == "s1"
+      assert dek("ada") == before
+
+      assert {0, out} = run(["rotate", "--to", "s1"])
+      refute out =~ "has not shown a copy"
+      assert {0, "opened 3 key(s)"} = run(["verify"])
+      assert dek("ada") == before
+      assert {0, out} = run(["status"])
+      assert out =~ ~r/k1: replaced on .*\n  keeper 1: has shown no copy\n  keeper 2: has shown no copy\ns1: current; [^\n]*\nbefore/
+      # a copy of what the keepers hold is still taken, and nobody has one of the service's
+      assert {0, _} = confirm("k1", 1, k1)
+      assert {1, "refused: nobody keeps a copy of a master key that a key service holds" <> _} = confirm("s1", 1, "s1:x")
+
+      wrap_with([FakeWrapper])
+      assert :ok = Kms.start_check!()
+      assert in_the_way("k1", now: later(31)) == [:copies_not_destroyed]
+      assert {0, _} = confirm("k1", 2, k1)
+      for keeper <- [1, 2], do: assert({0, _} = destroyed("k1", keeper))
+      assert {1, out} = run(["retire", "k1"], now: later(31))
+      assert out =~ "Only when every copy of it is destroyed, the one in the platform's secret store included"
+      assert {0, _} = run(["retire", "k1", "--every-copy-destroyed"], now: later(31))
+    end
+
+    test "and back to the keepers: they show the new copy, and the service's version is retired without one", %{k1: k1, k2: k2} do
+      wrap_with([FakeWrapper, Wrapper.Local])
+      {0, _} = run(["rotate", "--to", "s1"])
+      before = dek("ada")
+
+      deploy([k2, k1])
+      wrap_with([Wrapper.Local, FakeWrapper])
+      # one transaction has one time: k2 is recorded a second after the others
+      {:ok, "k2", check} = Wrapper.Local.wrap("sys:check", :crypto.hash(:sha256, "samen: the check value of a master key version"))
+      q("INSERT INTO kms_key_version (kms_version, kms_check_value, kms_created_at) VALUES ('k2', $1, now() + interval '1 second')", [check])
+      assert {0, out} = run(["rotate", "--to", "k2"])
+      assert out =~ "keeper 1 and keeper 2 has not shown a copy of k2"
+      assert dek("ada") == before
+      for keeper <- [1, 2], do: assert({0, _} = confirm("k2", keeper, k2))
+      deploy([k2])
+      assert in_the_way("s1", now: later(31)) == [:older_version, :still_held]
+      {:error, {:obstacles, _}} = Rotation.retire!(Repo, "s1", now: later(31))
+      assert {1, out} = run(["retire", "s1"], now: later(31))
+      assert out =~ "Take s1 out of the keys of the key service this app names"
+
+      for keeper <- [1, 2], do: {0, _} = destroyed("k1", keeper)
+      {:ok, _} = Rotation.retire!(Repo, "k1", now: later(31))
+      wrap_with(Wrapper.Local)
+      assert in_the_way("s1", now: later(31)) == []
+      assert {1, out} = run(["retire", "s1"], now: later(31))
+      assert out =~ "Only when the key service has deleted it"
+      assert {:ok, _} = Rotation.retire!(Repo, "s1", now: later(31))
+      assert :ok = Kms.start_check!()
+      assert dek("ada") == before
+    end
+
+    test "a service that has wrapped nothing yet asks no keeper for its copy" do
+      wrap_with([FakeWrapper, Wrapper.Local])
+      refute :copies_not_shown in in_the_way("k1")
+      assert {1, "refused: nobody keeps a copy" <> _} = confirm("s1", 1, "s1:x")
     end
   end
 

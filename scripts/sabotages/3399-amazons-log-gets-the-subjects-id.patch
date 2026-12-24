@@ -1,0 +1,19 @@
+# SABOTAGE: The encryption context sent to AWS holds the subject's id in plain text
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/wrapper_test.exs
+# MUST_FAIL: names the key by its ARN, goes to the region of the key and carries the version and a hash of the subject
+diff --git a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+index 8e3c3875..e6236fa0 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/wrapper.ex
+@@ -69,7 +69,7 @@ defmodule SamenKmsAws.Wrapper do
+ 
+   @doc false
+   def context(subject_id, version) do
+-    %{"samen:version" => version, "samen:subject" => Base.url_encode64(:crypto.hash(:sha256, "samen:kms:aws:subject:" <> subject_id), padding: false)}
++    %{"samen:version" => version, "samen:subject" => subject_id}
+   end
+ 
+   @impl true

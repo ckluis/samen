@@ -1,0 +1,19 @@
+# SABOTAGE: The client for AWS KMS follows a redirect with the request
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/wrapper_test.exs
+# MUST_FAIL: that refuses the signature or the rights is told apart from a key that does not open
+diff --git a/samen_kms_aws/lib/samen_kms_aws/client.ex b/samen_kms_aws/lib/samen_kms_aws/client.ex
+index 2a4501d9..3625db3a 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/client.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/client.ex
+@@ -82,7 +82,7 @@ defmodule SamenKmsAws.Client do
+   end
+ 
+   # The body is read here and nowhere else, and a redirect is not followed: the key would go with it.
+-  defp options, do: [retry: false, redirect: false, decode_body: false, compressed: false, receive_timeout: @answer_ms, connect_options: [timeout: @connect_ms]]
++  defp options, do: [retry: false, redirect: true, decode_body: false, compressed: false, receive_timeout: @answer_ms, connect_options: [timeout: @connect_ms]]
+ 
+   # a release command (`bin/app eval`) runs without the started applications
+   defp started, do: Process.whereis(Req.Finch) || Application.ensure_all_started(:req)

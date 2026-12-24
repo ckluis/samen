@@ -47,7 +47,7 @@ defmodule Samen.GenDeployBootabilityTest do
     end
 
     test "refuses to boot in prod when an unimplemented skeleton KMS adapter is selected (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
 
       err =
         assert_raise RuntimeError, fn ->
@@ -56,14 +56,14 @@ defmodule Samen.GenDeployBootabilityTest do
 
       # The error must be ACTIONABLE: name the adapter and list the ADR-001 §8.2 obligations,
       # so an operator knows exactly why the app refuses to boot and what to do.
-      assert err.message =~ "AwsKmsDynamo"
+      assert err.message =~ "SkeletonKms"
       assert err.message =~ "UNIMPLEMENTED SKELETON"
       assert err.message =~ "ADR-001 §8.2"
       assert err.message =~ "refuses to boot"
     end
 
     test "the skeleton refusal names a section that exists in the runbook the scaffold ships (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
       err = assert_raise RuntimeError, fn -> Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end) end
 
       assert [_, section] = Regex.run(~r/docs\/runbooks\/deploy\.md, section "([^"]+)"/, err.message),
@@ -139,14 +139,14 @@ defmodule Samen.GenDeployBootabilityTest do
     end
 
     test "is a no-op in dev even with a skeleton adapter selected — env-scope control (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
 
       assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :dev end)
       assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :test end)
     end
 
-    test "AwsKmsDynamo declares itself an unimplemented skeleton; FileBacked does not (O5 marker)" do
-      assert Samen.Kms.AwsKmsDynamo.__kms_skeleton__?() == true
+    test "an unwritten adapter declares itself a skeleton; FileBacked does not (O5 marker)" do
+      assert SamenCore.Support.SkeletonKms.__kms_skeleton__?() == true
       refute function_exported?(Samen.Kms.FileBacked, :__kms_skeleton__?, 0)
     end
     # The remote call `Samen.Kms.assert_prod_adapter_ready!()` inside the body of `start/2`.

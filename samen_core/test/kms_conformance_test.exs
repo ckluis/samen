@@ -1,11 +1,7 @@
 defmodule Samen.KmsConformanceTest do
   @moduledoc """
   Contract tests: all KMS adapters (FileBacked and DatabaseBacked, the two stores an app
-  keeps its keys in, InMemory and AwsKmsDynamo) pass the same cases: they implement the SAME `Samen.Kms` behaviour semantics (ADR-001 §8.1; T1.4).
-
-  AwsKmsDynamo is tested in disabled mode (aws_kms_dynamo_enabled: false) where
-  it delegates to InMemory — this verifies the skeleton compiles and passes the
-  conformance suite shape without a live AWS account.
+  keeps its keys in, and InMemory) pass the same cases: they implement the SAME `Samen.Kms` behaviour semantics (ADR-001 §8.1; T1.4).
 
   T188: family #1 (KMS, non-ESP, in-core) consumer of the shared
   `Samen.AdapterConformanceCase` kit — its named compile-time `adapter:` guard, and the
@@ -15,14 +11,13 @@ defmodule Samen.KmsConformanceTest do
   use Samen.AdapterConformanceCase, adapter: Samen.Kms.InMemory
   use ExUnit.Case, async: false
 
-  @adapters [Samen.Kms.FileBacked, Samen.Kms.DatabaseBacked, Samen.Kms.InMemory, Samen.Kms.AwsKmsDynamo]
+  @adapters [Samen.Kms.FileBacked, Samen.Kms.DatabaseBacked, Samen.Kms.InMemory]
 
   setup do
     # InMemory agent is supervised — ensure it is running.
     unless Process.whereis(Samen.Kms.InMemory), do: Samen.Kms.InMemory.start_link()
     # Reset FileBacked outage flag.
     Samen.Kms.FileBacked.simulate_outage(false)
-    # AwsKmsDynamo delegates to InMemory in disabled mode; ensure InMemory is running.
 
     # DatabaseBacked keeps its keys in the vault's repo, under the master keys of a wrapper.
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
@@ -157,18 +152,15 @@ defmodule Samen.KmsConformanceTest do
         end
       end
 
-      # the skeleton lists nothing
-      if adapter != Samen.Kms.AwsKmsDynamo do
-        test "the subjects it lists are the ones with a key and the ones with a tombstone" do
-          {live, erased} = {subj(), subj()}
-          for s <- [live, erased], do: {:ok, _} = @adapter.generate_subject_key(s)
-          {:ok, _} = @adapter.shred(erased)
+      test "the subjects it lists are the ones with a key and the ones with a tombstone" do
+        {live, erased} = {subj(), subj()}
+        for s <- [live, erased], do: {:ok, _} = @adapter.generate_subject_key(s)
+        {:ok, _} = @adapter.shred(erased)
 
-          {:ok, active} = @adapter.list_active_subjects()
-          {:ok, shredded} = @adapter.list_shredded_subjects()
-          assert live in active and erased in shredded
-          refute erased in active or live in shredded
-        end
+        {:ok, active} = @adapter.list_active_subjects()
+        {:ok, shredded} = @adapter.list_shredded_subjects()
+        assert live in active and erased in shredded
+        refute erased in active or live in shredded
       end
 
       if adapter == Samen.Kms.DatabaseBacked do

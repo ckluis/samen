@@ -6,6 +6,9 @@ defmodule SamenCore.Support.FakeWrapper do
   """
   @behaviour Samen.Kms.Wrapper
 
+  # what a key service gives back has a form of its own
+  @form "fake-service:"
+
   use Agent
 
   alias Samen.Kms.Crypto
@@ -20,15 +23,16 @@ defmodule SamenCore.Support.FakeWrapper do
 
   @impl true
   def wrap(subject_id, dek) do
-    with {:ok, [{version, key} | _]} <- keys(), do: {:ok, version, Crypto.wrap_bound(key, dek, subject_id, version)}
+    with {:ok, [{version, key} | _]} <- keys(), do: {:ok, version, @form <> Crypto.wrap_bound(key, dek, subject_id, version)}
   end
 
   @impl true
   def unwrap(subject_id, version, wrapped) do
     with {:ok, keys} <- keys() do
-      case List.keyfind(keys, version, 0) do
-        {_, key} -> Crypto.unwrap_bound(key, wrapped, subject_id, version)
-        nil -> {:error, :unknown_version}
+      case {List.keyfind(keys, version, 0), wrapped} do
+        {{_, key}, @form <> sealed} -> Crypto.unwrap_bound(key, sealed, subject_id, version)
+        {{_, _key}, _other} -> {:error, :decrypt_failed}
+        {nil, _} -> {:error, :unknown_version}
       end
     end
   end
