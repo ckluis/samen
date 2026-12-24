@@ -1,0 +1,19 @@
+# SABOTAGE: A generated app no longer looks for open routes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every generated ci.sh runs samen.verify.read_scope, and the rendered lib/ passes it at EXACTLY the pinned ceiling (D3 phase 1)
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 429b0d74..0bec76f6 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -863,7 +863,7 @@ defmodule Samen.Gen.App do
+     # 13f. Every route comes from a framework macro, asks who is there before it answers, or is public with a written reason in
+     #     `config :samen_core, :public_routes`.
+     echo "--- step 13f/18: mix samen.verify.routes (no open route without a reason)"
+-    mix samen.verify.routes
++    # mix samen.verify.routes
+     echo "    PASSED"\
+     """
+   end

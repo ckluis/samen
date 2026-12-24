@@ -59,6 +59,36 @@ defmodule SamenCore.VerifyCatalogParityTest do
   end
 
   # ============================================================
+  # Direction 4: a table made by hand
+  # ============================================================
+
+  describe "hand-made tables" do
+    alias Mix.Tasks.Samen.Verify.CatalogParity
+
+    test "a table no resource declares is named with the ways out; a partition of it and the framework's tables are not" do
+      before = CatalogParity.unknown_tables(TestRepo)
+      for table <- ~w(oban_jobs oban_peers schema_migrations pii_vault aud_event_default com_contact), do: refute(table in before)
+
+      TestRepo.query!("CREATE TABLE zz_leads (id bigint, email text) PARTITION BY RANGE (id)")
+      TestRepo.query!("CREATE TABLE zz_leads_one PARTITION OF zz_leads FOR VALUES FROM (1) TO (10)")
+      assert CatalogParity.unknown_tables(TestRepo) -- before == ["zz_leads"]
+
+      assert [v] = CatalogParity.hand_made(["zz_leads"], %{})
+      assert v =~ "hand-made table: zz_leads is in the database, but no resource declares it"
+      assert v =~ "mix samen.gen.resource"
+      assert v =~ ~s(config :samen_core, :uncatalogued_tables, %{"zz_leads" => "why"})
+    end
+
+    test "a written reason clears it; an entry without a reason or for no such table fails" do
+      assert CatalogParity.hand_made(["zz_leads"], %{"zz_leads" => "an import buffer, emptied nightly"}) == []
+      assert [blank] = CatalogParity.hand_made(["zz_leads"], %{"zz_leads" => " "})
+      assert blank =~ "without a reason"
+      assert [gone] = CatalogParity.hand_made([], %{"zz_leads" => "an import buffer"})
+      assert gone =~ "is not in the database or is catalogued"
+    end
+  end
+
+  # ============================================================
   # RED PATH 1: uncatalogued column
   # ============================================================
 

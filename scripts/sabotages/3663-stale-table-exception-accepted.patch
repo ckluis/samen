@@ -1,0 +1,19 @@
+# SABOTAGE: An uncatalogued_tables entry stays after its table is gone.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_catalog_parity_test.exs
+# MUST_FAIL: a written reason clears it; an entry without a reason or for no such table fails
+diff --git a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+index ea49ce5a..a50a4b74 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+@@ -173,7 +173,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
+ 
+   defp exception_problem(table, why, unknown) do
+     cond do
+-      table not in unknown -> ", which is not in the database or is catalogued — remove the entry"
++      table == nil and table not in unknown -> ", which is not in the database or is catalogued — remove the entry"
+       not is_binary(why) or String.trim(why) == "" -> " without a reason — write why it stays outside the catalog"
+       true -> nil
+     end

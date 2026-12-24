@@ -33,7 +33,7 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
 
     otp_app = Mix.Project.config()[:app]
     domains = Enum.uniq(Application.get_env(otp_app, :ash_domains, []) ++ Application.get_env(:ash, :domains, []))
-    {resources, unloadable} = otp_app |> app_modules() |> Enum.reject(&fixture?/1) |> resources_of()
+    {resources, unloadable} = otp_app |> Samen.Lint.ModuleSource.app_modules() |> resources_of()
     report = Samen.ResourceGovernance.report(resources, domains, Application.get_env(:samen_core, :ungoverned_resources, %{}))
 
     for {resource, why} <- report.exceptions, do: IO.puts("#{@task_name}: exception — #{inspect(resource)}: #{why}")
@@ -60,22 +60,6 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
           {resources, ["#{inspect(module)} could not be loaded (#{inspect(reason)}) — it was not checked" | bad]}
       end
     end)
-  end
-
-  @doc "Was `module` compiled from the `test/` directory of the project the task runs in?"
-  @spec fixture?(module()) :: boolean()
-  def fixture?(module) do
-    source = if Code.ensure_loaded?(module), do: module.module_info(:compile)[:source]
-    source != nil and source |> to_string() |> Path.relative_to(File.cwd!()) |> String.starts_with?("test/")
-  end
-
-  defp app_modules(otp_app) do
-    Application.load(otp_app)
-
-    case :application.get_key(otp_app, :modules) do
-      {:ok, modules} -> modules
-      _ -> []
-    end
   end
 
   defp floor([], otp_app), do: ["no Ash resource found in #{otp_app} — nothing was checked, so this does not pass"]
