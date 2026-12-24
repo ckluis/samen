@@ -1,0 +1,19 @@
+# SABOTAGE: The version of a delete needs the record that is gone.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/retention_archived_roster_test.exs
+# MUST_FAIL: an archived page past its window is removed, and its last version holds the page as it was
+diff --git a/samen_core/lib/samen/versioning/version_mixin.ex b/samen_core/lib/samen/versioning/version_mixin.ex
+index 53972192..a97560a7 100644
+--- a/samen_core/lib/samen/versioning/version_mixin.ex
++++ b/samen_core/lib/samen/versioning/version_mixin.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Versioning.VersionMixin do
+       # construction) — but declared so the F3.5 verifier holds by rule, not by exception. The
+       # version of a delete is written when the source row is gone, so only that one may miss it.
+       changes do
+-        change({Samen.Policy.SameOrgFk, relationships: [:version_source], absent_ok: {Samen.Versioning.VersionMixin, :of_a_delete?}})
++        change({Samen.Policy.SameOrgFk, relationships: [:version_source]})
+       end
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: Somebody who is no member of the organization owns a record.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: somebody who is no member here; CONTROL: a member, the person who writes, or nobody
+diff --git a/samen_core/lib/samen/policy/owner_in_org.ex b/samen_core/lib/samen/policy/owner_in_org.ex
+index cacd35dd..35af93a2 100644
+--- a/samen_core/lib/samen/policy/owner_in_org.ex
++++ b/samen_core/lib/samen/policy/owner_in_org.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Policy.OwnerInOrg do
+     if Approver.seam() do
+       case Approver.resolve(owner_id, org_id) do
+         {:ok, _scope} -> :ok
+-        {:error, :not_authorized} -> :none
++        {:error, :not_authorized} -> :ok
+         {:error, _reason} -> :unknown
+       end
+     else

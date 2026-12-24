@@ -1,0 +1,19 @@
+# SABOTAGE: An owner nobody can check is accepted.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: where nobody can say who is a member, only the person who writes is accepted
+diff --git a/samen_core/lib/samen/policy/owner_in_org.ex b/samen_core/lib/samen/policy/owner_in_org.ex
+index cacd35dd..22077deb 100644
+--- a/samen_core/lib/samen/policy/owner_in_org.ex
++++ b/samen_core/lib/samen/policy/owner_in_org.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Policy.OwnerInOrg do
+       case member(changeset.resource, owner_id, org_id) do
+         :ok -> changeset
+         :none -> refuse(changeset, "is not an active member of this organisation")
+-        :unknown -> refuse(changeset, "could not be checked: the app names no membership resource (config :samen_core, Samen.AI.Agent, approver_membership: ...)")
++        :unknown -> Function.identity(changeset) || refuse(changeset, "could not be checked: the app names no membership resource (config :samen_core, Samen.AI.Agent, approver_membership: ...)")
+       end
+     end
+   end
