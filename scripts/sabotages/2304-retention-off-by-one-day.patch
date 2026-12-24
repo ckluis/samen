@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: production: the verdict flips across the retention date, including the boundary
 diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
-index 5b664395..18103eba 100644
+index c78d9269..be3ad833 100644
 --- a/samen_core/lib/samen/vault.ex
 +++ b/samen_core/lib/samen/vault.ex
-@@ -740,7 +740,7 @@ defmodule Samen.Vault do
-       true ->
-         case Application.get_env(:samen_core, :kms_key_backup_retention_days) do
-           days when is_integer(days) and days >= 0 ->
--            expiry = DateTime.add(attestation.destroyed_at, days * 86_400, :second)
-+            expiry = DateTime.add(attestation.destroyed_at, (days + 1) * 86_400, :second)
-             now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
-             if DateTime.compare(now, expiry) == :lt, do: {:pending, expiry}, else: :complete
+@@ -878,7 +878,7 @@ defmodule Samen.Vault do
+   defp exposure_since(gone_at, opts) do
+     case Application.get_env(:samen_core, :kms_key_backup_retention_days) do
+       days when is_integer(days) and days >= 0 ->
+-        expiry = DateTime.add(gone_at, days * 86_400, :second)
++        expiry = DateTime.add(gone_at, (days + 1) * 86_400, :second)
+         now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+         if DateTime.compare(now, expiry) == :lt, do: {:pending, expiry}, else: :complete
  
