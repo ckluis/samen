@@ -109,6 +109,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         test/{api_key_scope_guard,mcp_parity}_test.exs                          # --api
         schema.dict.json        # committed drift baseline (dumped from the compiled app)
         api_contract.v1.json    # --api: committed structural-break snapshot (post-compile)
+        openapi.v1.json         # --api: the API as an OpenAPI document (post-compile)
         ci.sh                   # the full verifier gate, wired to the app
 
   The abbrev registry (`samen_core/priv/abbrev_registry.json`) is a GLOBAL, permanent file
@@ -122,7 +123,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
     1. `mix deps.get` + `mix compile --warnings-as-errors` in the new app,
     2. dumps `schema.dict.json` (`mix samen.catalog.dump`) so the drift check is green,
     3. with `--api`, dumps `api_contract.v1.json` (`mix samen.verify.api_contract --update`)
-       so the gate's `api_contract` step is green.
+       and `openapi.v1.json` (`mix samen.verify.openapi --update`) so the gate's `api_contract` and
+       `openapi` steps are green.
 
   Pass `--no-compile` to only emit files (used when the caller drives compile itself).
   """
@@ -222,7 +224,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
       Gen.compile_and_dump!(spec)
 
       dumped =
-        if spec.api?, do: "schema.dict.json + api_contract.v1.json", else: "schema.dict.json"
+        if spec.api?, do: "schema.dict.json + api_contract.v1.json + openapi.v1.json", else: "schema.dict.json"
 
       Mix.shell().info("samen.gen.app: compiled + dumped #{dumped} — app is gate-ready.")
     end

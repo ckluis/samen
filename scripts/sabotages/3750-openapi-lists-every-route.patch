@@ -1,0 +1,19 @@
+# SABOTAGE: The document of a key lists routes the key may not use.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_openapi_test.exs
+# MUST_FAIL: RED: a route or type the key may not use is nowhere in its document; CONTROL: the key that may use it reads it
+diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
+index 59a11e43..e9d34fde 100644
+--- a/samen_core/lib/samen/api/open_api.ex
++++ b/samen_core/lib/samen/api/open_api.ex
+@@ -31,7 +31,7 @@ defmodule Samen.Api.OpenApi do
+   @doc "The document of the routes `actor` may use. Options: `:prefix` (default `\"/api/v1\"`), `:version` (default `\"v1\"`)."
+   @spec for_caller(term(), module(), keyword()) :: map()
+   def for_caller(actor, router, opts \\ []) do
+-    entries = Help.allowed(actor, router)
++    entries = Help.declared(router)
+     build(entries, fn entry -> Help.field_entries(entry, actor) end, opts)
+   end
+ 

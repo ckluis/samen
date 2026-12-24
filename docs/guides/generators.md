@@ -150,6 +150,7 @@ contains:
   test/…                     # test_helper + data_case + the vault round-trip + API red-path tests
   test/support/api_case.ex   # (--api) the bounded/clamp/allowlist test harness
   api_contract.v1.json       # (--api) committed API snapshot
+  openapi.v1.json            # (--api) the API as an OpenAPI document
   schema.dict.json           # committed drift baseline, dumped from the compiled app
   ci.sh                      # the FULL verifier gate, wired to the app
 ```

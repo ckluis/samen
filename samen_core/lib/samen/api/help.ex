@@ -56,6 +56,23 @@ defmodule Samen.Api.Help do
   @spec allowed(term(), module()) :: [%{resource: module(), domain: module(), type: String.t(), allowed: [allowed()]}]
   def allowed(actor, router), do: survey(actor, router)
 
+  @doc """
+  Every route the router serves, in the shape of `allowed/2`, with nobody asked: the published contract
+  (`Samen.Api.OpenApi`), not what a caller may use.
+  """
+  @spec declared(module()) :: [%{resource: module(), domain: module(), type: String.t(), allowed: [allowed()]}]
+  def declared(router) do
+    entries(router, nil, fn resource, _domain ->
+      for route <- routes(resource), is_atom(route.action), action = Ash.Resource.Info.action(resource, route.action), action != nil do
+        entry(route, action, :yes, [])
+      end
+    end)
+  end
+
+  @doc "The described fields of one entry of `allowed/2` or `declared/1` for `actor`, as `resource/4` lists them."
+  @spec field_entries(map(), term()) :: [map()]
+  def field_entries(%{resource: resource, allowed: allowed}, actor), do: fields(resource, actor, allowed)
+
   @doc "The JSON:API types the caller may use at least one action of, as a `MapSet`."
   @spec visible_types(term(), module()) :: MapSet.t(String.t())
   def visible_types(actor, router) do
@@ -96,6 +113,7 @@ defmodule Samen.Api.Help do
       "help_version" => "1",
       "api" => %{"base" => prefix, "media_type" => "application/vnd.api+json"},
       "caller" => caller(actor),
+      "links" => %{"openapi" => "#{help}/openapi.json"},
       "resources" => resources
     }
   end
@@ -130,14 +148,18 @@ defmodule Samen.Api.Help do
   # --- the survey: one question per route, asked of Ash ---------------------------------------------------------
 
   defp survey(actor, router, only_type \\ nil) do
+    entries(router, only_type, fn resource, domain -> allowed_routes(actor, resource, domain) end)
+  end
+
+  defp entries(router, only_type, routes_of) do
     for domain <- router.domains(),
         resource <- Ash.Domain.Info.resources(domain),
         type = ApiKey.json_api_type(resource),
         type != nil,
         only_type == nil or type == only_type,
-        allowed = allowed_routes(actor, resource, domain),
+        allowed = routes_of.(resource, domain),
         allowed != [] do
-      %{resource: resource, domain: domain, type: type, allowed: allowed}
+      %{resource: resource, domain: domain, type: type, allowed: sort_routes(allowed)}
     end
     |> Enum.uniq_by(& &1.type)
     |> Enum.sort_by(& &1.type)
@@ -153,8 +175,10 @@ defmodule Samen.Api.Help do
         end
       end)
 
-    Enum.sort_by(allowed, &{&1.route.route, to_string(&1.route.method), to_string(&1.action.name)})
+    allowed
   end
+
+  defp sort_routes(allowed), do: Enum.sort_by(allowed, &{&1.route.route, to_string(&1.route.method), to_string(&1.action.name)})
 
   defp entry(route, action, answer, parts) do
     %{route: route, action: action, class: ApiKey.action_class(action.type), conditional: answer == :maybe, parts: parts}

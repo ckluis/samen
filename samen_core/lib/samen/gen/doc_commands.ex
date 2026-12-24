@@ -331,6 +331,16 @@ defmodule Samen.Gen.DocCommands do
         ]
       },
       %{
+        id: :openapi_update,
+        match: fn argv ->
+          match?(["mix", "samen.verify.openapi", "--router", _, "--version", "v1", "--update"], argv)
+        end,
+        evidence: [
+          {:gen_engine, ~s|run.(s, ["samen.verify.openapi", "--router", "\#{s.module}Web.Api.Router", "--version", "v1", "--update"])|},
+          {:flagship_probe, "Gen.compile_and_dump!(spec)"}
+        ]
+      },
+      %{
         id: :mix_test,
         match: fn argv ->
           match?(["mix", "test" | rest] when is_list(rest), argv) and

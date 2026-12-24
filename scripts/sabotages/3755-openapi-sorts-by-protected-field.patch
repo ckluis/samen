@@ -1,0 +1,19 @@
+# SABOTAGE: The document offers a protected field as a sort key.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_openapi_test.exs
+# MUST_FAIL: every list and record route answers a tenant key with the described attributes and types, and sorts as described
+diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
+index 59a11e43..582f8f24 100644
+--- a/samen_core/lib/samen/api/open_api.ex
++++ b/samen_core/lib/samen/api/open_api.ex
+@@ -169,7 +169,7 @@ defmodule Samen.Api.OpenApi do
+   # A protected field is no sort key, whatever its attribute says.
+   defp sorting(resource, %{type: type, derive_sort?: true}) when type in @list_routes do
+     names =
+-      for attribute <- Help.shown_attributes(resource), attribute.sortable?, not Samen.Pii.Info.vault_routed?(resource, attribute.name) do
++      for attribute <- Help.shown_attributes(resource), attribute.sortable? or Samen.Pii.Info.vault_routed?(resource, attribute.name) do
+         to_string(attribute.name)
+       end
+ 

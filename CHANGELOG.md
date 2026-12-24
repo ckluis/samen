@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an OpenAPI document of the JSON:API
+
+- `GET /api/help/openapi.json` serves an OpenAPI 3.1 document of what the calling key may do: its routes, parameters, bodies and
+  fields, with a protected field described as that key gets it. It comes from the same source as `/api/help`, needs a key, and is part
+  of every app that mounts `/api/help`; `/api/help` links to it.
+- A new app commits `openapi.v1.json`, the document of its whole API with every protected field described as masked. The new step
+  `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
+  `api: true`.
+- An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
 ### Added: state the fields of a resource on the command line, and add one later
 
 - `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client contact_email:email:vault …` writes a

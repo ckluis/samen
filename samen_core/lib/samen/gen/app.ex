@@ -57,7 +57,8 @@ defmodule Samen.Gen.App do
       allowlist red-path suite,
     * the MCP server at `/mcp` (`samen_mcp_route/1`: the API's read routes as tools, for the same
       key), with `test/mcp_parity_test.exs` and `test/api_key_scope_guard_test.exs`, and
-    * a committed `api_contract.v1.json` snapshot + the `api_contract` ci.sh step
+    * a committed `api_contract.v1.json` snapshot + the `api_contract` ci.sh step, and the OpenAPI
+      document `openapi.v1.json` + the `openapi` step
       (dumped by `compile_and_dump!/1` post-compile).
 
   `--api` REQUIRES the web layer (the host router forwards `/api/v1`); an `api?: true,
@@ -534,8 +535,9 @@ defmodule Samen.Gen.App do
   @doc """
   Compile the generated app + dump its `schema.dict.json` so the committed drift baseline
   matches the compiled schema (the gate's step 1b). With the API layer (WS-D D3) also
-  dumps the committed `api_contract.v1.json` structural-break snapshot so the generated
-  ci.sh's `samen.verify.api_contract` step is green on first run. Runs in the app dir via
+  dumps the committed `api_contract.v1.json` structural-break snapshot and the OpenAPI document
+  `openapi.v1.json`, so the generated ci.sh's `samen.verify.api_contract` and `samen.verify.openapi`
+  steps are green on first run. Runs in the app dir via
   `System.cmd` so it does not disturb the generator's own build. `run` (`fn spec, mix_args -> :ok end`) is the
   seam a test replaces to record the invocations without compiling an app.
   """
@@ -549,6 +551,7 @@ defmodule Samen.Gen.App do
 
     if s.api? do
       run.(s, ["samen.verify.api_contract", "--version", "v1", "--update"])
+      run.(s, ["samen.verify.openapi", "--router", "#{s.module}Web.Api.Router", "--version", "v1", "--update"])
     end
 
     own_debt_in_baseline!(s)

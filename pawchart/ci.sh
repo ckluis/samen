@@ -135,6 +135,12 @@ echo "--- step 12a/17: mix samen.verify.api_contract --version v1"
 mix samen.verify.api_contract --version v1 --snapshot "$PC_DIR/api_contract.v1.json"
 echo "    PASSED"
 
+# 12b. The committed OpenAPI document (openapi.v1.json) is the one the API has now: any difference fails. Every protected
+#     field is in it as masked. After an intended change: the same command with --update instead of --file.
+echo "--- step 12b/17: mix samen.verify.openapi --version v1"
+mix samen.verify.openapi --router PawChartWeb.Api.Router --version v1 --file "$PC_DIR/openapi.v1.json"
+echo "    PASSED"
+
 # 13. F3.5 same-org-FK guard.
 echo "--- step 13/17: mix samen.verify.same_org_fk"
 mix samen.verify.same_org_fk

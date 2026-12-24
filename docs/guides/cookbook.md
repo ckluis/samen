@@ -250,10 +250,12 @@ Then version the contract **consciously** — the committed `api_contract.v1.jso
 
 ```bash
 mix samen.verify.api_contract --version v1 --update
+mix samen.verify.openapi --router HarborWeb.Api.Router --version v1 --update
 MIX_ENV=test bash ci.sh
 ```
 
-Adding a field is additive (the verifier only fails on drops/narrowings), but the snapshot
+The second command writes `openapi.v1.json`, the OpenAPI document of the API: its gate step fails on any difference.
+Adding a field is additive (the first verifier only fails on drops/narrowings), but the snapshot
 update keeps the committed contract the reviewable source of truth. A vaulted field enters
 the payload only by this same conscious opt-in — it then serializes per plane via
 `Samen.Api.PiiResolution` (tenant clear, operator masked/absent), and `org_id` stays

@@ -225,6 +225,10 @@ defmodule Samen.AI.Mcp.Schema do
     if(id_route?(route_type), do: ["id"], else: []) ++ if(list_route?(route_type), do: ["limit", "after"], else: [])
   end
 
+  @doc "The JSON Schema of a value of `type`, or `:error` for a type outside the table. The OpenAPI document uses the same table."
+  @spec value_schema(term(), keyword()) :: {:ok, map()} | :error
+  def value_schema(type, constraints), do: type_schema(type, constraints)
+
   # --- the closed type table -------------------------------------------------------------------------------------
 
   defp type_schema({:array, inner}, constraints) do

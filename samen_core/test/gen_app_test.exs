@@ -856,6 +856,7 @@ defmodule Samen.Gen.AppTest do
 
       assert ci =~ "step 16/19: mix samen.verify.api_contract --version v1"
       assert ci =~ ~s{--snapshot "$APP_DIR/api_contract.v1.json"}
+      assert ci =~ ~s{mix samen.verify.openapi --router WidgetcoWeb.Api.Router --version v1 --file "$APP_DIR/openapi.v1.json"}
       # T134: the app re-verifies its OWN AI surface / vault resources (last verify.* step,
       # mirroring demo/ci.sh) — inserted between api_contract and the default suite.
       assert ci =~ "step 17/19: mix samen.verify.ai_prompt_masking"
@@ -867,6 +868,7 @@ defmodule Samen.Gen.AppTest do
       readme = files["README.md"]
       assert readme =~ "/api/v1"
       assert readme =~ "api_contract.v1.json"
+      assert readme =~ "openapi.v1.json"
     end
 
     test "the gen'd API red-path suite covers bounded/clamp/deny-by-default (AC-G4-3)" do
@@ -1363,7 +1365,8 @@ defmodule Samen.Gen.AppTest do
                ["compile", "--warnings-as-errors"],
                ["samen.catalog.dump", "--output", "schema.dict.json"],
                ["samen.verify.catalog_meaning", "--init"],
-               ["samen.verify.api_contract", "--version", "v1", "--update"]
+               ["samen.verify.api_contract", "--version", "v1", "--update"],
+               ["samen.verify.openapi", "--router", "WidgetcoWeb.Api.Router", "--version", "v1", "--update"]
              ]
     end
 

@@ -180,6 +180,12 @@ echo "--- step 13/18: mix samen.verify.api_contract --version v1 (C6 structural 
 mix samen.verify.api_contract --version v1 --snapshot "$DEMO_DIR/api_contract.v1.json"
 echo "    PASSED"
 
+# 13a. The committed OpenAPI document (openapi.v1.json) is the one the API has now: any difference fails. Every protected
+#     field is in it as masked. After an intended change: the same command with --update instead of --file.
+echo "--- step 13a/18: mix samen.verify.openapi --version v1"
+mix samen.verify.openapi --router DemoWeb.Api.Router --version v1 --file "$DEMO_DIR/openapi.v1.json"
+echo "    PASSED"
+
 # 14. F3.5 same-org-FK guard: every tenant-plane org-scoped resource that declares a
 #     belongs_to FK to an org-scoped target must carry a `Samen.Policy.SameOrgFk`
 #     change covering that FK. Turns the scope-authoring guide §10 prose rule into a

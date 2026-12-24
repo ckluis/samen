@@ -6,6 +6,11 @@ defmodule Demo.OperatorFieldsApiTest do
 
   @subject SamenCore.Support.VaultDerivedFixture.Subject
 
+  defmodule Router do
+    @moduledoc "Serves the one compiled resource: what the document asks a router for."
+    def domains, do: [Demo.OperatorFieldsApiTest.Domain]
+  end
+
   setup do
     before = Application.get_env(:samen_core, :operator_fields)
     fields = [limit: [type: :text, not_personal: "a commercial term"], tax_id: [type: :text, vault: :pii_tax_id]]
@@ -25,6 +30,12 @@ defmodule Demo.OperatorFieldsApiTest do
         type "subject"
         derive_filter?(false)
         show_fields [:id, :label]
+
+        routes do
+          base "/subjects"
+          index :read
+          post :create
+        end
       end
 
       attributes do
@@ -41,11 +52,18 @@ defmodule Demo.OperatorFieldsApiTest do
         end
       end
     end
+
+    defmodule Demo.OperatorFieldsApiTest.Domain do
+      use Ash.Domain, validate_config_inclusion?: false, otp_app: :demo, extensions: [AshJsonApi.Domain]
+      resources do
+        resource #{inspect(@subject)}
+      end
+    end
     """)
 
     on_exit(fn ->
       if before, do: Application.put_env(:samen_core, :operator_fields, before), else: Application.delete_env(:samen_core, :operator_fields)
-      for module <- [@subject, Module.concat(Inspect, @subject)], step <- [:purge, :delete], do: apply(:code, step, [module])
+      for module <- [@subject, Module.concat(Inspect, @subject), Demo.OperatorFieldsApiTest.Domain], step <- [:purge, :delete], do: apply(:code, step, [module])
     end)
   end
 
@@ -57,5 +75,11 @@ defmodule Demo.OperatorFieldsApiTest do
     shown = Enum.map(Samen.Api.Help.shown_attributes(@subject), & &1.name)
     assert :label in shown
     assert shown -- names == shown
+
+    document = Samen.Api.OpenApi.contract(__MODULE__.Router)
+    record = document["components"]["schemas"]["subject"]["properties"]["attributes"]["properties"]
+    body = get_in(document, ["paths", "/subjects", "post", "requestBody", "content", "application/vnd.api+json", "schema", "properties", "data"])
+    assert Map.has_key?(record, "label") and Map.has_key?(body["properties"]["attributes"]["properties"], "label")
+    refute Samen.Api.OpenApi.encode!(document) =~ "x_"
   end
 end

@@ -22,7 +22,8 @@ defmodule Samen.Api.Help.Html do
     "<h1>API help</h1>" <>
       "<p>Signed in as <code>#{e(map["caller"]["plane"])}</code> / <code>#{e(map["caller"]["role"])}</code>.</p>" <>
       scopes(map["caller"]["scopes"]) <>
-      "<p>Base <code>#{e(map["api"]["base"])}</code>, media type <code>#{e(map["api"]["media_type"])}</code>.</p>" <>
+      "<p>Base <code>#{e(map["api"]["base"])}</code>, media type <code>#{e(map["api"]["media_type"])}</code>. " <>
+      "The same as an OpenAPI document: <a href=\"#{attr(map["links"]["openapi"])}\">openapi.json</a>.</p>" <>
       table(["Resource", "Type", "Description", "Actions"], rows)
   end
 
