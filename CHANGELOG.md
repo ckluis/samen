@@ -14,12 +14,13 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,
-  Locations, Calendar, Analytics and Billing are described, with synonyms where a person would use another word and units where a number
-  has one. An assistant reads these texts to find the right table, and `schema.dict.json` holds them.
+  Locations, Calendar, Analytics, Billing, Support, Marketing, SalesOps, CMS, Docs and Work are described, with synonyms where a person
+  would use another word and units where a number has one. The history table of any versioned resource describes itself. An assistant reads these texts to find the right table, and `schema.dict.json` holds them.
 - A text says what the code does: who may write a row, what a write refuses, what an empty value means, and who reads a protected field.
-  `Demo.PrimitivesCatalogBehaviourTest`, `Demo.BillingCatalogBehaviourTest` and `Samen.Web.ViewsCatalogBehaviourTest` run the real
-  actions beside the live sentence.
-- The lists of entries still without a text are shorter: 419 to 245 (demo), 624 to 356 (driftwood) and 524 to 256 (pawchart).
+  `Demo.PrimitivesCatalogBehaviourTest`, `Demo.BillingCatalogBehaviourTest`, `Demo.SupportCatalogBehaviourTest`,
+  `Demo.MarketingCatalogBehaviourTest`, `Demo.ContentCatalogBehaviourTest`, `Samen.VersionMeaningTest` and
+  `Samen.Web.ViewsCatalogBehaviourTest` run the real actions beside the live sentence.
+- The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: plans and payments in a new app

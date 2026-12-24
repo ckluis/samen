@@ -36,22 +36,39 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A company the organization buys from, with one contact person whose name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["supplier"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_vendor")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:website, :string, public?: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name of the company; required."
+          )
+          attribute(:website, :string, public?: true,
+            description: "Address of the company's website."
+          )
 
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :inactive]]
+            constraints: [one_of: [:active, :inactive]],
+            description: "Whether the organization still buys from the company, active by default."
           )
 
-          attribute(:notes, :string, public?: true)
+          attribute(:notes, :string, public?: true,
+            description: "Free text about the company. It is plain text, not vault-routed, so a person's details belong in the contact fields."
+          )
           # Tier-1 custom bag
           attribute(:custom, :map, public?: true)
         end
@@ -61,9 +78,15 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
           vault(:pii_email)
           vault(:pii_phone)
 
-          pii_attribute(:contact_name, Samen.Type.FullName, vault: :pii_name)
-          pii_attribute(:contact_emails, Samen.Type.Emails, vault: :pii_email)
-          pii_attribute(:contact_phones, Samen.Type.Phones, vault: :pii_phone)
+          pii_attribute(:contact_name, Samen.Type.FullName, vault: :pii_name,
+            description: "Name of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:contact_emails, Samen.Type.Emails, vault: :pii_email,
+            description: "Email addresses of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:contact_phones, Samen.Type.Phones, vault: :pii_phone,
+            description: "Phone numbers of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         actions do
@@ -133,6 +156,16 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "Somebody who may become a customer, before there is a contact or an opportunity; the convert action makes both from it, once. Name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["prospect", "sales lead"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_lead")
           repo(unquote(repo))
@@ -141,29 +174,39 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
         attributes do
           # The lead's freeform employer label — NOT a FK (pre-conversion, there is no
           # CRM Company row yet for most leads). Non-PII (a business name, not a person).
-          attribute(:company_name, :string, public?: true)
+          attribute(:company_name, :string, public?: true,
+            description: "Company the lead works for, as text: there is no company row for it yet."
+          )
 
           attribute(:source, :atom,
             public?: true,
             default: :other,
-            constraints: [one_of: [:web, :referral, :event, :cold_outreach, :other]]
+            constraints: [one_of: [:web, :referral, :event, :cold_outreach, :other]],
+            description: "How the lead was found, other by default."
           )
 
           attribute(:status, :atom,
             public?: true,
             default: :new,
-            constraints: [one_of: [:new, :contacted, :qualified, :converted, :disqualified]]
+            constraints: [one_of: [:new, :contacted, :qualified, :converted, :disqualified]],
+            description: "How far the lead has come, new by default. The convert action sets converted, and refuses a lead that is converted."
           )
 
           # Deal-size estimate. Exact (Decimal-backed composite Postgres type via
           # AshMoney), never a float — INV-2.
-          attribute(:value, Samen.Type.Money, public?: true, default: {Money, :new!, [:USD, 0]})
+          attribute(:value, Samen.Type.Money, public?: true, default: {Money, :new!, [:USD, 0]},
+            description: "What the deal may be worth, with its currency; 0 US dollars by default. The opportunity takes it over unchanged."
+          )
 
-          attribute(:notes, :string, public?: true)
+          attribute(:notes, :string, public?: true,
+            description: "Free text about the lead. It is plain text, not vault-routed, so a person's details belong in the name, address and number fields."
+          )
           # Tier-1 custom bag
           attribute(:custom, :map, public?: true)
 
-          attribute(:converted_at, :utc_datetime_usec, public?: true)
+          attribute(:converted_at, :utc_datetime_usec, public?: true,
+            description: "When the lead was converted; empty until then."
+          )
         end
 
         pii do
@@ -171,19 +214,27 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
           vault(:pii_email)
           vault(:pii_phone)
 
-          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name)
-          pii_attribute(:emails, Samen.Type.Emails, vault: :pii_email)
-          pii_attribute(:phones, Samen.Type.Phones, vault: :pii_phone)
+          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name,
+            description: "First and last name of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:emails, Samen.Type.Emails, vault: :pii_email,
+            description: "Email addresses of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:phones, Samen.Type.Phones, vault: :pii_phone,
+            description: "Phone numbers of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         relationships do
           belongs_to :converted_person, unquote(person_mod) do
+            description("The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           belongs_to :converted_opportunity, unquote(opportunity_mod) do
+            description("The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)

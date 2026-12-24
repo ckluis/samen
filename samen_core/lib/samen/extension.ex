@@ -185,6 +185,8 @@ defmodule Samen.Extension do
       # otherwise. Via a transformer (not the `versioned` DSL) so it composes with a
       # resource that already declares its own `changes` block (e.g. CMS Page's cascade).
       Samen.Transformers.VersionedSelect,
+      # VersionMeaning: a generated `<Resource>.Version` table describes itself in the catalog; no author writes that resource.
+      Samen.Transformers.VersionMeaning,
       # OperatorFields: the operator's fields become attributes, before MaterializePii and AbbrevStorage give them their
       # columns; OperatorFieldsAccept lets the primary create and update take them (ADR-058 §6).
       Samen.Transformers.OperatorFields,

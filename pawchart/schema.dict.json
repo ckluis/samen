@@ -1599,7 +1599,7 @@
       "table_name": "pce_event"
     },
     {
-      "description": null,
+      "description": "A document with a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pdd_archived_at",
@@ -1611,7 +1611,7 @@
         },
         {
           "column_name": "pdd_body",
-          "description": null,
+          "description": "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -1651,7 +1651,7 @@
         },
         {
           "column_name": "pdd_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1659,7 +1659,7 @@
         },
         {
           "column_name": "pdd_subject_id",
-          "description": null,
+          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -1667,7 +1667,7 @@
         },
         {
           "column_name": "pdd_subject_key",
-          "description": null,
+          "description": "Kind of object the document is attached to, as its object-reference key such as crm.person; empty for one that stands alone.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -1675,7 +1675,7 @@
         },
         {
           "column_name": "pdd_title",
-          "description": null,
+          "description": "Title of the document; required.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -1691,7 +1691,7 @@
         },
         {
           "column_name": "pii_pdd_secure_body",
-          "description": null,
+          "description": "Text of the document that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Secure body",
           "logical_name": "secure_body",
           "pii": true,
@@ -1701,10 +1701,13 @@
       "label": "Doc",
       "relationships": [],
       "resource": "PawChart.Docs.Doc",
+      "synonyms": [
+        "internal document"
+      ],
       "table_name": "pdd_doc"
     },
     {
-      "description": null,
+      "description": "A short note without a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pdn_archived_at",
@@ -1716,7 +1719,7 @@
         },
         {
           "column_name": "pdn_body",
-          "description": null,
+          "description": "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -1756,7 +1759,7 @@
         },
         {
           "column_name": "pdn_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1764,7 +1767,7 @@
         },
         {
           "column_name": "pdn_subject_id",
-          "description": null,
+          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -1772,7 +1775,7 @@
         },
         {
           "column_name": "pdn_subject_key",
-          "description": null,
+          "description": "Kind of object the note is attached to, as its object-reference key such as crm.person; empty for one that stands alone.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -1788,7 +1791,7 @@
         },
         {
           "column_name": "pii_pdn_secure_body",
-          "description": null,
+          "description": "Text of the note that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Secure body",
           "logical_name": "secure_body",
           "pii": true,
@@ -1798,6 +1801,9 @@
       "label": "Note",
       "relationships": [],
       "resource": "PawChart.Docs.Note",
+      "synonyms": [
+        "annotation"
+      ],
       "table_name": "pdn_note"
     },
     {
@@ -4550,7 +4556,7 @@
       "table_name": "ppc_price"
     },
     {
-      "description": null,
+      "description": "One thread of messages on a ticket, over one channel. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqc_archived_at",
@@ -4568,7 +4574,7 @@
             "internal"
           ],
           "column_name": "pqc_channel",
-          "description": null,
+          "description": "How the conversation is held, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -4604,7 +4610,7 @@
             "closed"
           ],
           "column_name": "pqc_status",
-          "description": null,
+          "description": "Whether the conversation is open, which is the default. A reply by mail is added to the open conversation of its ticket.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4612,7 +4618,7 @@
         },
         {
           "column_name": "pqc_subject",
-          "description": null,
+          "description": "Subject line of the conversation; for one that came by mail it is the subject of the ticket. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -4620,7 +4626,7 @@
         },
         {
           "column_name": "pqc_ticket_id",
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -4638,7 +4644,7 @@
       "label": "Conversation",
       "relationships": [
         {
-          "description": null,
+          "description": "The messages of the conversation; they are archived with the ticket.",
           "destination": "PawChart.Operator.Message",
           "destination_attribute": "conversation_id",
           "destination_table": "pqm_message",
@@ -4648,7 +4654,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Ticket",
           "destination_attribute": "id",
           "destination_table": "pqk_ticket",
@@ -4659,14 +4665,17 @@
         }
       ],
       "resource": "PawChart.Operator.Conversation",
+      "synonyms": [
+        "ticket thread"
+      ],
       "table_name": "pqc_conversation"
     },
     {
-      "description": null,
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqg_email",
-          "description": null,
+          "description": "Email address of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Email",
           "logical_name": "email",
           "pii": true,
@@ -4690,7 +4699,7 @@
         },
         {
           "column_name": "pqg_external_id",
-          "description": null,
+          "description": "Id of the agent in another helpdesk, an opaque reference; it may be empty.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -4698,7 +4707,7 @@
         },
         {
           "column_name": "pqg_full_name",
-          "description": null,
+          "description": "First and last name of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -4706,7 +4715,7 @@
         },
         {
           "column_name": "pqg_handle",
-          "description": null,
+          "description": "Short name the agent is shown by, readable where the full name is masked.",
           "label": "Handle",
           "logical_name": "handle",
           "pii": false,
@@ -4743,7 +4752,7 @@
             "admin"
           ],
           "column_name": "pqg_role",
-          "description": null,
+          "description": "What the agent does in the support team, agent by default. It is a label: no access rule reads it.",
           "label": "Role",
           "logical_name": "role",
           "pii": false,
@@ -4756,7 +4765,7 @@
             "suspended"
           ],
           "column_name": "pqg_status",
-          "description": null,
+          "description": "Whether the agent is at work, active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4764,7 +4773,7 @@
         },
         {
           "column_name": "pqg_timezone",
-          "description": null,
+          "description": "Name of the time zone the agent works in; for display.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -4782,10 +4791,13 @@
       "label": "Agent",
       "relationships": [],
       "resource": "PawChart.Operator.Agent",
+      "synonyms": [
+        "support agent"
+      ],
       "table_name": "pqg_agent"
     },
     {
-      "description": null,
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqk_archived_at",
@@ -4797,7 +4809,7 @@
         },
         {
           "column_name": "pqk_breached",
-          "description": null,
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -4805,7 +4817,7 @@
         },
         {
           "column_name": "pqk_closed_at",
-          "description": null,
+          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -4821,7 +4833,7 @@
         },
         {
           "column_name": "pqk_external_id",
-          "description": null,
+          "description": "Id of the ticket in another system, or of the chat it came from. No two tickets of one organization hold the same one, by a database index.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -4859,7 +4871,7 @@
             "urgent"
           ],
           "column_name": "pqk_priority",
-          "description": null,
+          "description": "How urgent the ticket is, normal by default. A service level names the priority it is meant for.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -4867,7 +4879,7 @@
         },
         {
           "column_name": "pqk_resolved_at",
-          "description": null,
+          "description": "When the ticket was resolved. Filled when the status becomes resolved and it is still empty.",
           "label": "Resolved at",
           "logical_name": "resolved_at",
           "pii": false,
@@ -4875,7 +4887,7 @@
         },
         {
           "column_name": "pqk_sla_breach_at",
-          "description": null,
+          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -4883,7 +4895,7 @@
         },
         {
           "column_name": "pqk_sla_id",
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "label": "Sla id",
           "logical_name": "sla_id",
           "pii": false,
@@ -4898,7 +4910,7 @@
             "closed"
           ],
           "column_name": "pqk_status",
-          "description": null,
+          "description": "Where the ticket stands, open by default. A change to resolved fills resolved_at and sends the customer satisfaction survey when mail is set up.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4906,7 +4918,7 @@
         },
         {
           "column_name": "pqk_subject",
-          "description": null,
+          "description": "One line saying what the ticket is about; required. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -4924,7 +4936,7 @@
       "label": "Ticket",
       "relationships": [
         {
-          "description": null,
+          "description": "The conversations of the ticket; they are archived and restored with it.",
           "destination": "PawChart.Operator.Conversation",
           "destination_attribute": "ticket_id",
           "destination_table": "pqc_conversation",
@@ -4934,7 +4946,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Sla",
           "destination_attribute": "id",
           "destination_table": "pql_sla",
@@ -4945,10 +4957,14 @@
         }
       ],
       "resource": "PawChart.Operator.Ticket",
+      "synonyms": [
+        "support case",
+        "support request"
+      ],
       "table_name": "pqk_ticket"
     },
     {
-      "description": null,
+      "description": "A service level of an organization: the targets for a first response and for resolving a ticket. A ticket is linked to it; its deadline is set on the ticket. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pql_archived_at",
@@ -4960,7 +4976,7 @@
         },
         {
           "column_name": "pql_enabled",
-          "description": null,
+          "description": "Whether the service level is in use, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -4968,11 +4984,12 @@
         },
         {
           "column_name": "pql_first_response_minutes",
-          "description": null,
+          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "pql_id",
@@ -4992,7 +5009,7 @@
         },
         {
           "column_name": "pql_label",
-          "description": null,
+          "description": "Name of the service level as people read it; it may be empty.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -5000,7 +5017,7 @@
         },
         {
           "column_name": "pql_name",
-          "description": null,
+          "description": "Key of the service level, such as standard; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -5022,7 +5039,7 @@
             "urgent"
           ],
           "column_name": "pql_priority",
-          "description": null,
+          "description": "Priority of the tickets it is meant for, normal by default. Samen links no ticket by it.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -5030,11 +5047,12 @@
         },
         {
           "column_name": "pql_resolve_minutes",
-          "description": null,
+          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "pql_updated_at",
@@ -5048,14 +5066,18 @@
       "label": "Sla",
       "relationships": [],
       "resource": "PawChart.Operator.Sla",
+      "synonyms": [
+        "service level",
+        "service level agreement"
+      ],
       "table_name": "pql_sla"
     },
     {
-      "description": null,
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqm_body",
-          "description": null,
+          "description": "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Body",
           "logical_name": "body",
           "pii": true,
@@ -5063,7 +5085,7 @@
         },
         {
           "column_name": "pqm_agent_id",
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -5079,7 +5101,7 @@
         },
         {
           "column_name": "pqm_attachments",
-          "description": null,
+          "description": "Storage keys of the files attached; a message that came by mail has them stored through Samen.Files.upload, so they start quarantined.",
           "label": "Attachments",
           "logical_name": "attachments",
           "pii": false,
@@ -5087,7 +5109,7 @@
         },
         {
           "column_name": "pqm_conversation_id",
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "label": "Conversation id",
           "logical_name": "conversation_id",
           "pii": false,
@@ -5102,7 +5124,7 @@
             "macro"
           ],
           "column_name": "pqm_created_via",
-          "description": null,
+          "description": "How the message was written, web by default.",
           "label": "Created via",
           "logical_name": "created_via",
           "pii": false,
@@ -5132,7 +5154,7 @@
             "resolution"
           ],
           "column_name": "pqm_message_type",
-          "description": null,
+          "description": "What the message is, reply by default; a note is meant for the agents.",
           "label": "Message type",
           "logical_name": "message_type",
           "pii": false,
@@ -5148,7 +5170,7 @@
         },
         {
           "column_name": "pqm_sender_id",
-          "description": null,
+          "description": "Id of the sender, without a foreign key; for a message that came by mail it is the contact made from its address.",
           "label": "Sender id",
           "logical_name": "sender_id",
           "pii": false,
@@ -5161,7 +5183,7 @@
             "system"
           ],
           "column_name": "pqm_sender_type",
-          "description": null,
+          "description": "Which side wrote the message, customer by default.",
           "label": "Sender type",
           "logical_name": "sender_type",
           "pii": false,
@@ -5179,7 +5201,7 @@
       "label": "Message",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Agent",
           "destination_attribute": "id",
           "destination_table": "pqg_agent",
@@ -5189,7 +5211,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Conversation",
           "destination_attribute": "id",
           "destination_table": "pqc_conversation",
@@ -5200,10 +5222,13 @@
         }
       ],
       "resource": "PawChart.Operator.Message",
+      "synonyms": [
+        "ticket reply"
+      ],
       "table_name": "pqm_message"
     },
     {
-      "description": null,
+      "description": "A prepared answer agents insert into a reply. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqn_archived_at",
@@ -5215,7 +5240,7 @@
         },
         {
           "column_name": "pqn_body_template",
-          "description": null,
+          "description": "Text put into the reply, where {{agent_name}} is replaced by the name of an agent. The agent can edit it before sending.",
           "label": "Body template",
           "logical_name": "body_template",
           "pii": false,
@@ -5223,7 +5248,7 @@
         },
         {
           "column_name": "pqn_category",
-          "description": null,
+          "description": "Heading the macro is grouped under; it may be empty.",
           "label": "Category",
           "logical_name": "category",
           "pii": false,
@@ -5231,7 +5256,7 @@
         },
         {
           "column_name": "pqn_description",
-          "description": null,
+          "description": "Note for agents on when to use it; it is not sent.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -5239,7 +5264,7 @@
         },
         {
           "column_name": "pqn_enabled",
-          "description": null,
+          "description": "Whether the macro is offered in the reply box, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -5263,7 +5288,7 @@
         },
         {
           "column_name": "pqn_name",
-          "description": null,
+          "description": "Name agents pick the macro by; the list is sorted by it. Required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -5279,7 +5304,7 @@
         },
         {
           "column_name": "pqn_tags",
-          "description": null,
+          "description": "Words to group macros by, empty by default. They are plain texts, not rows of the tags table.",
           "label": "Tags",
           "logical_name": "tags",
           "pii": false,
@@ -5297,14 +5322,18 @@
       "label": "Macro",
       "relationships": [],
       "resource": "PawChart.Operator.Macro",
+      "synonyms": [
+        "canned reply",
+        "saved reply"
+      ],
       "table_name": "pqn_macro"
     },
     {
-      "description": null,
+      "description": "The link to a satisfaction survey sent for one ticket: a secret that works once and for 30 days, kept as a digest. No person can read or write these rows; Samen.Scopes.Support.CsatSurvey does.",
       "fields": [
         {
           "column_name": "pqo_agent_id",
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -5312,7 +5341,7 @@
         },
         {
           "column_name": "pqo_consumed_at",
-          "description": null,
+          "description": "When the survey was answered; empty until then. A link that has been answered is refused.",
           "label": "Consumed at",
           "logical_name": "consumed_at",
           "pii": false,
@@ -5320,7 +5349,7 @@
         },
         {
           "column_name": "pqo_expires_at",
-          "description": null,
+          "description": "When the link stops working, 30 days after it was made.",
           "label": "Expires at",
           "logical_name": "expires_at",
           "pii": false,
@@ -5352,7 +5381,7 @@
         },
         {
           "column_name": "pqo_sent_at",
-          "description": null,
+          "description": "When the mail provider accepted the message; empty when nothing was sent.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -5360,7 +5389,7 @@
         },
         {
           "column_name": "pqo_ticket_id",
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -5368,7 +5397,7 @@
         },
         {
           "column_name": "pqo_token_digest",
-          "description": null,
+          "description": "SHA-256 digest of the secret in the link; the secret itself is not stored. No two rows hold the same one, by a database index.",
           "label": "Token digest",
           "logical_name": "token_digest",
           "pii": false,
@@ -5386,7 +5415,7 @@
       "label": "Csat survey token",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "destination": "PawChart.Operator.Agent",
           "destination_attribute": "id",
           "destination_table": "pqg_agent",
@@ -5396,7 +5425,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Ticket",
           "destination_attribute": "id",
           "destination_table": "pqk_ticket",
@@ -5407,14 +5436,17 @@
         }
       ],
       "resource": "PawChart.Operator.CsatSurveyToken",
+      "synonyms": [
+        "survey link"
+      ],
       "table_name": "pqo_csat_survey_token"
     },
     {
-      "description": null,
+      "description": "A customer's answer to the satisfaction survey about one ticket: a score and an optional comment. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqs_agent_id",
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -5427,7 +5459,7 @@
             "api"
           ],
           "column_name": "pqs_channel",
-          "description": null,
+          "description": "How the answer came in, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -5435,7 +5467,7 @@
         },
         {
           "column_name": "pqs_comments",
-          "description": null,
+          "description": "What the customer wrote with the score. Plain text, not vault-routed; it may be empty.",
           "label": "Comments",
           "logical_name": "comments",
           "pii": false,
@@ -5467,7 +5499,7 @@
         },
         {
           "column_name": "pqs_responded_at",
-          "description": null,
+          "description": "When the customer answered.",
           "label": "Responded at",
           "logical_name": "responded_at",
           "pii": false,
@@ -5475,7 +5507,7 @@
         },
         {
           "column_name": "pqs_score",
-          "description": null,
+          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,
@@ -5483,7 +5515,7 @@
         },
         {
           "column_name": "pqs_ticket_id",
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -5501,7 +5533,7 @@
       "label": "Csat",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Agent",
           "destination_attribute": "id",
           "destination_table": "pqg_agent",
@@ -5511,7 +5543,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Operator.Ticket",
           "destination_attribute": "id",
           "destination_table": "pqk_ticket",
@@ -5522,14 +5554,18 @@
         }
       ],
       "resource": "PawChart.Operator.Csat",
+      "synonyms": [
+        "satisfaction rating",
+        "survey answer"
+      ],
       "table_name": "pqs_csat"
     },
     {
-      "description": null,
+      "description": "The link to a satisfaction survey sent for one ticket: a secret that works once and for 30 days, kept as a digest. No person can read or write these rows; Samen.Scopes.Support.CsatSurvey does.",
       "fields": [
         {
           "column_name": "psc_agent_id",
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -5537,7 +5573,7 @@
         },
         {
           "column_name": "psc_consumed_at",
-          "description": null,
+          "description": "When the survey was answered; empty until then. A link that has been answered is refused.",
           "label": "Consumed at",
           "logical_name": "consumed_at",
           "pii": false,
@@ -5545,7 +5581,7 @@
         },
         {
           "column_name": "psc_expires_at",
-          "description": null,
+          "description": "When the link stops working, 30 days after it was made.",
           "label": "Expires at",
           "logical_name": "expires_at",
           "pii": false,
@@ -5577,7 +5613,7 @@
         },
         {
           "column_name": "psc_sent_at",
-          "description": null,
+          "description": "When the mail provider accepted the message; empty when nothing was sent.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -5585,7 +5621,7 @@
         },
         {
           "column_name": "psc_ticket_id",
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -5593,7 +5629,7 @@
         },
         {
           "column_name": "psc_token_digest",
-          "description": null,
+          "description": "SHA-256 digest of the secret in the link; the secret itself is not stored. No two rows hold the same one, by a database index.",
           "label": "Token digest",
           "logical_name": "token_digest",
           "pii": false,
@@ -5611,7 +5647,7 @@
       "label": "Csat survey token",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "destination": "PawChart.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "vsd_agent",
@@ -5621,7 +5657,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "vsa_ticket",
@@ -5632,10 +5668,13 @@
         }
       ],
       "resource": "PawChart.Support.CsatSurveyToken",
+      "synonyms": [
+        "survey link"
+      ],
       "table_name": "psc_csat_survey_token"
     },
     {
-      "description": null,
+      "description": "Somebody who may become a customer, before there is a contact or an opportunity; the convert action makes both from it, once. Name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "psl_archived_at",
@@ -5647,7 +5686,7 @@
         },
         {
           "column_name": "psl_company_name",
-          "description": null,
+          "description": "Company the lead works for, as text: there is no company row for it yet.",
           "label": "Company name",
           "logical_name": "company_name",
           "pii": false,
@@ -5655,7 +5694,7 @@
         },
         {
           "column_name": "psl_converted_at",
-          "description": null,
+          "description": "When the lead was converted; empty until then.",
           "label": "Converted at",
           "logical_name": "converted_at",
           "pii": false,
@@ -5663,7 +5702,7 @@
         },
         {
           "column_name": "psl_converted_opportunity_id",
-          "description": null,
+          "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "label": "Converted opportunity id",
           "logical_name": "converted_opportunity_id",
           "pii": false,
@@ -5671,7 +5710,7 @@
         },
         {
           "column_name": "psl_converted_person_id",
-          "description": null,
+          "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "label": "Converted person id",
           "logical_name": "converted_person_id",
           "pii": false,
@@ -5687,7 +5726,7 @@
         },
         {
           "column_name": "psl_emails",
-          "description": null,
+          "description": "Email addresses of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Emails",
           "logical_name": "emails",
           "pii": true,
@@ -5695,7 +5734,7 @@
         },
         {
           "column_name": "psl_full_name",
-          "description": null,
+          "description": "First and last name of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -5719,7 +5758,7 @@
         },
         {
           "column_name": "psl_notes",
-          "description": null,
+          "description": "Free text about the lead. It is plain text, not vault-routed, so a person's details belong in the name, address and number fields.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -5735,7 +5774,7 @@
         },
         {
           "column_name": "psl_phones",
-          "description": null,
+          "description": "Phone numbers of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Phones",
           "logical_name": "phones",
           "pii": true,
@@ -5750,7 +5789,7 @@
             "other"
           ],
           "column_name": "psl_source",
-          "description": null,
+          "description": "How the lead was found, other by default.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -5765,7 +5804,7 @@
             "disqualified"
           ],
           "column_name": "psl_status",
-          "description": null,
+          "description": "How far the lead has come, new by default. The convert action sets converted, and refuses a lead that is converted.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -5781,7 +5820,7 @@
         },
         {
           "column_name": "psl_value",
-          "description": null,
+          "description": "What the deal may be worth, with its currency; 0 US dollars by default. The opportunity takes it over unchanged.",
           "label": "Value",
           "logical_name": "value",
           "pii": false,
@@ -5792,7 +5831,7 @@
       "label": "Lead",
       "relationships": [
         {
-          "description": null,
+          "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "vcd_opportunity",
@@ -5802,7 +5841,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "vcb_person",
@@ -5813,10 +5852,14 @@
         }
       ],
       "resource": "PawChart.SalesOps.Lead",
+      "synonyms": [
+        "prospect",
+        "sales lead"
+      ],
       "table_name": "psl_lead"
     },
     {
-      "description": null,
+      "description": "A company the organization buys from, with one contact person whose name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "psv_archived_at",
@@ -5828,7 +5871,7 @@
         },
         {
           "column_name": "psv_contact_emails",
-          "description": null,
+          "description": "Email addresses of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact emails",
           "logical_name": "contact_emails",
           "pii": true,
@@ -5836,7 +5879,7 @@
         },
         {
           "column_name": "psv_contact_name",
-          "description": null,
+          "description": "Name of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact name",
           "logical_name": "contact_name",
           "pii": true,
@@ -5844,7 +5887,7 @@
         },
         {
           "column_name": "psv_contact_phones",
-          "description": null,
+          "description": "Phone numbers of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact phones",
           "logical_name": "contact_phones",
           "pii": true,
@@ -5876,7 +5919,7 @@
         },
         {
           "column_name": "psv_name",
-          "description": null,
+          "description": "Name of the company; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -5884,7 +5927,7 @@
         },
         {
           "column_name": "psv_notes",
-          "description": null,
+          "description": "Free text about the company. It is plain text, not vault-routed, so a person's details belong in the contact fields.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -5904,7 +5947,7 @@
             "inactive"
           ],
           "column_name": "psv_status",
-          "description": null,
+          "description": "Whether the organization still buys from the company, active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -5920,7 +5963,7 @@
         },
         {
           "column_name": "psv_website",
-          "description": null,
+          "description": "Address of the company's website.",
           "label": "Website",
           "logical_name": "website",
           "pii": false,
@@ -5930,6 +5973,9 @@
       "label": "Vendor",
       "relationships": [],
       "resource": "PawChart.SalesOps.Vendor",
+      "synonyms": [
+        "supplier"
+      ],
       "table_name": "psv_vendor"
     },
     {
@@ -6012,7 +6058,7 @@
       "table_name": "ptt_tag"
     },
     {
-      "description": null,
+      "description": "Work that belongs together, as a list of tasks. Archivable; its tasks stay when it is archived. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pwp_archived_at",
@@ -6040,7 +6086,7 @@
         },
         {
           "column_name": "pwp_name",
-          "description": null,
+          "description": "Name of the project; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -6056,7 +6102,7 @@
         },
         {
           "column_name": "pwp_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6070,7 +6116,7 @@
             "cancelled"
           ],
           "column_name": "pwp_status",
-          "description": null,
+          "description": "Where the project stands, active by default. Changing it does not change its tasks.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6091,7 +6137,7 @@
       "table_name": "pwp_project"
     },
     {
-      "description": null,
+      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pwt_archived_at",
@@ -6103,7 +6149,7 @@
         },
         {
           "column_name": "pwt_body",
-          "description": null,
+          "description": "Longer text of the task. It is plain text, not vault-routed.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -6111,7 +6157,7 @@
         },
         {
           "column_name": "pwt_completed_at",
-          "description": null,
+          "description": "When the task was done, set by whoever records it; the timeline shows it instead of the creation date.",
           "label": "Completed at",
           "logical_name": "completed_at",
           "pii": false,
@@ -6127,7 +6173,7 @@
         },
         {
           "column_name": "pwt_due_at",
-          "description": null,
+          "description": "When the task is to be done by; empty for no date.",
           "label": "Due at",
           "logical_name": "due_at",
           "pii": false,
@@ -6158,7 +6204,7 @@
             "note"
           ],
           "column_name": "pwt_kind",
-          "description": null,
+          "description": "What the task is, task by default; the other kinds also record a contact that has taken place.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -6174,7 +6220,7 @@
         },
         {
           "column_name": "pwt_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6182,7 +6228,7 @@
         },
         {
           "column_name": "pwt_parent_id",
-          "description": null,
+          "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
           "label": "Parent id",
           "logical_name": "parent_id",
           "pii": false,
@@ -6190,7 +6236,7 @@
         },
         {
           "column_name": "pwt_priority",
-          "description": null,
+          "description": "How urgent the task is, normal by default.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -6198,7 +6244,7 @@
         },
         {
           "column_name": "pwt_project_id",
-          "description": null,
+          "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
           "label": "Project id",
           "logical_name": "project_id",
           "pii": false,
@@ -6212,7 +6258,7 @@
             "cancelled"
           ],
           "column_name": "pwt_status",
-          "description": null,
+          "description": "Where the task stands, pending by default. A change to completed does not fill completed_at.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6220,7 +6266,7 @@
         },
         {
           "column_name": "pwt_subject_id",
-          "description": null,
+          "description": "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -6228,7 +6274,7 @@
         },
         {
           "column_name": "pwt_subject_key",
-          "description": null,
+          "description": "Kind of object the task is about, as its object-reference key such as crm.person; empty for a task about nothing in particular.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -6236,7 +6282,7 @@
         },
         {
           "column_name": "pwt_title",
-          "description": null,
+          "description": "One line saying what is to be done; it may be empty.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -6254,7 +6300,7 @@
       "label": "Task",
       "relationships": [
         {
-          "description": null,
+          "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
           "destination": "PawChart.Work.Task",
           "destination_attribute": "id",
           "destination_table": "pwt_task",
@@ -6264,7 +6310,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Work.Project",
           "destination_attribute": "id",
           "destination_table": "pwp_project",
@@ -6274,7 +6320,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The tasks directly below this one; they are archived and restored with it.",
           "destination": "PawChart.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "pwt_task",
@@ -6285,6 +6331,10 @@
         }
       ],
       "resource": "PawChart.Work.Task",
+      "synonyms": [
+        "to-do",
+        "action item"
+      ],
       "table_name": "pwt_task"
     },
     {
@@ -7576,7 +7626,7 @@
       "table_name": "vfl_file"
     },
     {
-      "description": null,
+      "description": "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmc_archived_at",
@@ -7596,7 +7646,7 @@
         },
         {
           "column_name": "vmc_description",
-          "description": null,
+          "description": "Note on what the campaign is for; it is not sent.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -7620,7 +7670,7 @@
         },
         {
           "column_name": "vmc_name",
-          "description": null,
+          "description": "Name of the campaign; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -7636,7 +7686,7 @@
         },
         {
           "column_name": "vmc_scheduled_at",
-          "description": null,
+          "description": "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time.",
           "label": "Scheduled at",
           "logical_name": "scheduled_at",
           "pii": false,
@@ -7644,7 +7694,7 @@
         },
         {
           "column_name": "vmc_sent_at",
-          "description": null,
+          "description": "When the campaign went out, set by people; sending to a segment does not fill it.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -7659,7 +7709,7 @@
             "cancelled"
           ],
           "column_name": "vmc_status",
-          "description": null,
+          "description": "Where the campaign stands, draft by default. People set it: sending to a segment does not change it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7677,10 +7727,14 @@
       "label": "Campaign",
       "relationships": [],
       "resource": "PawChart.Marketing.Campaign",
+      "synonyms": [
+        "mailing",
+        "email campaign"
+      ],
       "table_name": "vmc_campaign"
     },
     {
-      "description": null,
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -7693,7 +7747,7 @@
             "failed"
           ],
           "column_name": "vme_event_type",
-          "description": null,
+          "description": "What happened to the email; required.",
           "label": "Event type",
           "logical_name": "event_type",
           "pii": false,
@@ -7717,7 +7771,7 @@
         },
         {
           "column_name": "vme_metadata",
-          "description": null,
+          "description": "Further details from the provider, as a map; empty by default.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -7725,7 +7779,7 @@
         },
         {
           "column_name": "vme_occurred_at",
-          "description": null,
+          "description": "When it happened, as the mail provider reports it.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -7741,7 +7795,7 @@
         },
         {
           "column_name": "vme_send_id",
-          "description": null,
+          "description": "The email it happened to; a write is refused unless it is in the same organization.",
           "label": "Send id",
           "logical_name": "send_id",
           "pii": false,
@@ -7749,7 +7803,7 @@
         },
         {
           "column_name": "vme_subscriber_id",
-          "description": null,
+          "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -7767,7 +7821,7 @@
       "label": "Email event",
       "relationships": [
         {
-          "description": null,
+          "description": "The email it happened to; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Send",
           "destination_attribute": "id",
           "destination_table": "vmn_send",
@@ -7777,7 +7831,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
@@ -7788,10 +7842,13 @@
         }
       ],
       "resource": "PawChart.Marketing.EmailEvent",
+      "synonyms": [
+        "email activity"
+      ],
       "table_name": "vme_email_event"
     },
     {
-      "description": null,
+      "description": "A saved choice of subscribers to send a campaign to, by a rule rather than a list of names. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmg_archived_at",
@@ -7811,7 +7868,7 @@
         },
         {
           "column_name": "vmg_description",
-          "description": null,
+          "description": "Note on whom the segment is meant to reach.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -7819,7 +7876,7 @@
         },
         {
           "column_name": "vmg_filter_criteria",
-          "description": null,
+          "description": "The rule, as a map. Only the key status is read, such as active, which is what a missing or unknown one means; the audience is every subscriber in that state.",
           "label": "Filter criteria",
           "logical_name": "filter_criteria",
           "pii": false,
@@ -7843,7 +7900,7 @@
         },
         {
           "column_name": "vmg_name",
-          "description": null,
+          "description": "Name of the segment; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -7859,7 +7916,7 @@
         },
         {
           "column_name": "vmg_subscriber_count",
-          "description": null,
+          "description": "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule.",
           "label": "Subscriber count",
           "logical_name": "subscriber_count",
           "pii": false,
@@ -7877,14 +7934,17 @@
       "label": "Segment",
       "relationships": [],
       "resource": "PawChart.Marketing.Segment",
+      "synonyms": [
+        "audience"
+      ],
       "table_name": "vmg_segment"
     },
     {
-      "description": null,
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmn_campaign_id",
-          "description": null,
+          "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
           "label": "Campaign id",
           "logical_name": "campaign_id",
           "pii": false,
@@ -7908,7 +7968,7 @@
         },
         {
           "column_name": "vmn_idempotency_key",
-          "description": null,
+          "description": "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -7932,7 +7992,7 @@
         },
         {
           "column_name": "vmn_provider_message_id",
-          "description": null,
+          "description": "The mail provider's own id for the email, an opaque reference; empty when it gave none.",
           "label": "Provider message id",
           "logical_name": "provider_message_id",
           "pii": false,
@@ -7940,7 +8000,7 @@
         },
         {
           "column_name": "vmn_queued_at",
-          "description": null,
+          "description": "When the row was made, which is when the email was queued.",
           "label": "Queued at",
           "logical_name": "queued_at",
           "pii": false,
@@ -7948,7 +8008,7 @@
         },
         {
           "column_name": "vmn_sent_at",
-          "description": null,
+          "description": "When the mail provider accepted the email; empty until then.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -7965,7 +8025,7 @@
             "suppressed"
           ],
           "column_name": "vmn_status",
-          "description": null,
+          "description": "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7973,7 +8033,7 @@
         },
         {
           "column_name": "vmn_subscriber_id",
-          "description": null,
+          "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -7981,7 +8041,7 @@
         },
         {
           "column_name": "vmn_template_id",
-          "description": null,
+          "description": "The template it is made from; a write is refused unless it is in the same organization.",
           "label": "Template id",
           "logical_name": "template_id",
           "pii": false,
@@ -7999,7 +8059,7 @@
       "label": "Send",
       "relationships": [
         {
-          "description": null,
+          "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Campaign",
           "destination_attribute": "id",
           "destination_table": "vmc_campaign",
@@ -8009,7 +8069,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
@@ -8019,7 +8079,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The template it is made from; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "vmt_template",
@@ -8030,14 +8090,17 @@
         }
       ],
       "resource": "PawChart.Marketing.Send",
+      "synonyms": [
+        "campaign message"
+      ],
       "table_name": "vmn_send"
     },
     {
-      "description": null,
+      "description": "An entry of the do-not-mail list: a subscriber who is not mailed, and why. While it is active, Samen refuses to make a send for that subscriber. It cannot be archived. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmp_active",
-          "description": null,
+          "description": "Whether the entry holds, true by default. An entry that is not active stops nothing.",
           "label": "Active",
           "logical_name": "active",
           "pii": false,
@@ -8061,7 +8124,7 @@
         },
         {
           "column_name": "vmp_notes",
-          "description": null,
+          "description": "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -8084,7 +8147,7 @@
             "import"
           ],
           "column_name": "vmp_reason",
-          "description": null,
+          "description": "Why the subscriber is not mailed; required.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -8092,7 +8155,7 @@
         },
         {
           "column_name": "vmp_subscriber_id",
-          "description": null,
+          "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -8100,7 +8163,7 @@
         },
         {
           "column_name": "vmp_suppressed_at",
-          "description": null,
+          "description": "When the subscriber was put on the list.",
           "label": "Suppressed at",
           "logical_name": "suppressed_at",
           "pii": false,
@@ -8118,7 +8181,7 @@
       "label": "Suppression",
       "relationships": [
         {
-          "description": null,
+          "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
@@ -8129,14 +8192,18 @@
         }
       ],
       "resource": "PawChart.Marketing.Suppression",
+      "synonyms": [
+        "do-not-mail entry",
+        "opt-out"
+      ],
       "table_name": "vmp_suppression"
     },
     {
-      "description": null,
+      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vms_email",
-          "description": null,
+          "description": "Address the subscriber is mailed at; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Email",
           "logical_name": "email",
           "pii": true,
@@ -8152,7 +8219,7 @@
         },
         {
           "column_name": "vms_consent_at",
-          "description": null,
+          "description": "When the subscriber agreed to be mailed. Setting or clearing it adds a consent event, and those events decide.",
           "label": "Consent at",
           "logical_name": "consent_at",
           "pii": false,
@@ -8192,7 +8259,7 @@
         },
         {
           "column_name": "vms_source",
-          "description": null,
+          "description": "Where the subscriber came from, such as crm; copied to the consent event.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -8206,7 +8273,7 @@
             "complained"
           ],
           "column_name": "vms_status",
-          "description": null,
+          "description": "State of the subscription, active by default. A campaign is sent to active subscribers only; a change to one of the others is recorded as consent withdrawn.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8224,10 +8291,14 @@
       "label": "Subscriber",
       "relationships": [],
       "resource": "PawChart.Marketing.Subscriber",
+      "synonyms": [
+        "mailing list member",
+        "newsletter recipient"
+      ],
       "table_name": "vms_subscriber"
     },
     {
-      "description": null,
+      "description": "A reusable email for campaigns, with its subject, texts and sender. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmt_archived_at",
@@ -8239,7 +8310,7 @@
         },
         {
           "column_name": "vmt_body_html",
-          "description": null,
+          "description": "The email as HTML.",
           "label": "Body html",
           "logical_name": "body_html",
           "pii": false,
@@ -8247,7 +8318,7 @@
         },
         {
           "column_name": "vmt_body_text",
-          "description": null,
+          "description": "The email as plain text, for readers without HTML.",
           "label": "Body text",
           "logical_name": "body_text",
           "pii": false,
@@ -8263,7 +8334,7 @@
         },
         {
           "column_name": "vmt_enabled",
-          "description": null,
+          "description": "Whether the template is meant to be used, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -8271,7 +8342,7 @@
         },
         {
           "column_name": "vmt_from_address",
-          "description": null,
+          "description": "Address the email is sent from; the organization's own, not a person's.",
           "label": "From address",
           "logical_name": "from_address",
           "pii": false,
@@ -8279,7 +8350,7 @@
         },
         {
           "column_name": "vmt_from_name",
-          "description": null,
+          "description": "Name shown as the sender of the email.",
           "label": "From name",
           "logical_name": "from_name",
           "pii": false,
@@ -8303,7 +8374,7 @@
         },
         {
           "column_name": "vmt_name",
-          "description": null,
+          "description": "Name people pick the template by; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -8319,7 +8390,7 @@
         },
         {
           "column_name": "vmt_subject_line",
-          "description": null,
+          "description": "Subject of the email; required.",
           "label": "Subject line",
           "logical_name": "subject_line",
           "pii": false,
@@ -8337,10 +8408,13 @@
       "label": "Template",
       "relationships": [],
       "resource": "PawChart.Marketing.Template",
+      "synonyms": [
+        "email template"
+      ],
       "table_name": "vmt_template"
     },
     {
-      "description": null,
+      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role.",
       "fields": [
         {
           "allowed_values": [
@@ -8348,7 +8422,7 @@
             "withdrawn"
           ],
           "column_name": "vmv_event",
-          "description": null,
+          "description": "Whether consent was granted or withdrawn; required.",
           "label": "Event",
           "logical_name": "event",
           "pii": false,
@@ -8372,7 +8446,7 @@
         },
         {
           "column_name": "vmv_occurred_at",
-          "description": null,
+          "description": "When consent changed, to the microsecond, so that the latest of two changes within a second is known.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -8393,7 +8467,7 @@
             "product_updates"
           ],
           "column_name": "vmv_purpose",
-          "description": null,
+          "description": "What the consent is for, marketing by default, which is what Samen writes.",
           "label": "Purpose",
           "logical_name": "purpose",
           "pii": false,
@@ -8401,7 +8475,7 @@
         },
         {
           "column_name": "vmv_source",
-          "description": null,
+          "description": "Where the consent came from, copied from the subscriber, such as signup or import.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -8409,7 +8483,7 @@
         },
         {
           "column_name": "vmv_subject_hash",
-          "description": null,
+          "description": "Pseudonym of the subscriber: a keyed hash made with that subscriber's own key, never the id or the address. It is empty when the key was gone already.",
           "label": "Subject hash",
           "logical_name": "subject_hash",
           "pii": false,
@@ -8417,7 +8491,7 @@
         },
         {
           "column_name": "vmv_subscriber_id",
-          "description": null,
+          "description": "Id of the subscriber, without a foreign key, so the row outlives the subscriber.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -8435,6 +8509,9 @@
       "label": "Consent event",
       "relationships": [],
       "resource": "PawChart.Marketing.ConsentEvent",
+      "synonyms": [
+        "consent record"
+      ],
       "table_name": "vmv_consent_event"
     },
     {
@@ -8673,7 +8750,7 @@
       "table_name": "vnt_notification"
     },
     {
-      "description": null,
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsa_archived_at",
@@ -8685,7 +8762,7 @@
         },
         {
           "column_name": "vsa_breached",
-          "description": null,
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -8693,7 +8770,7 @@
         },
         {
           "column_name": "vsa_closed_at",
-          "description": null,
+          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -8709,7 +8786,7 @@
         },
         {
           "column_name": "vsa_external_id",
-          "description": null,
+          "description": "Id of the ticket in another system, or of the chat it came from. No two tickets of one organization hold the same one, by a database index.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -8747,7 +8824,7 @@
             "urgent"
           ],
           "column_name": "vsa_priority",
-          "description": null,
+          "description": "How urgent the ticket is, normal by default. A service level names the priority it is meant for.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -8755,7 +8832,7 @@
         },
         {
           "column_name": "vsa_resolved_at",
-          "description": null,
+          "description": "When the ticket was resolved. Filled when the status becomes resolved and it is still empty.",
           "label": "Resolved at",
           "logical_name": "resolved_at",
           "pii": false,
@@ -8763,7 +8840,7 @@
         },
         {
           "column_name": "vsa_sla_breach_at",
-          "description": null,
+          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -8771,7 +8848,7 @@
         },
         {
           "column_name": "vsa_sla_id",
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "label": "Sla id",
           "logical_name": "sla_id",
           "pii": false,
@@ -8786,7 +8863,7 @@
             "closed"
           ],
           "column_name": "vsa_status",
-          "description": null,
+          "description": "Where the ticket stands, open by default. A change to resolved fills resolved_at and sends the customer satisfaction survey when mail is set up.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8794,7 +8871,7 @@
         },
         {
           "column_name": "vsa_subject",
-          "description": null,
+          "description": "One line saying what the ticket is about; required. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -8812,7 +8889,7 @@
       "label": "Ticket",
       "relationships": [
         {
-          "description": null,
+          "description": "The conversations of the ticket; they are archived and restored with it.",
           "destination": "PawChart.Support.Conversation",
           "destination_attribute": "ticket_id",
           "destination_table": "vsb_conversation",
@@ -8822,7 +8899,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Sla",
           "destination_attribute": "id",
           "destination_table": "vse_sla",
@@ -8833,10 +8910,14 @@
         }
       ],
       "resource": "PawChart.Support.Ticket",
+      "synonyms": [
+        "support case",
+        "support request"
+      ],
       "table_name": "vsa_ticket"
     },
     {
-      "description": null,
+      "description": "One thread of messages on a ticket, over one channel. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsb_archived_at",
@@ -8854,7 +8935,7 @@
             "internal"
           ],
           "column_name": "vsb_channel",
-          "description": null,
+          "description": "How the conversation is held, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -8890,7 +8971,7 @@
             "closed"
           ],
           "column_name": "vsb_status",
-          "description": null,
+          "description": "Whether the conversation is open, which is the default. A reply by mail is added to the open conversation of its ticket.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8898,7 +8979,7 @@
         },
         {
           "column_name": "vsb_subject",
-          "description": null,
+          "description": "Subject line of the conversation; for one that came by mail it is the subject of the ticket. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -8906,7 +8987,7 @@
         },
         {
           "column_name": "vsb_ticket_id",
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -8924,7 +9005,7 @@
       "label": "Conversation",
       "relationships": [
         {
-          "description": null,
+          "description": "The messages of the conversation; they are archived with the ticket.",
           "destination": "PawChart.Support.Message",
           "destination_attribute": "conversation_id",
           "destination_table": "vsc_message",
@@ -8934,7 +9015,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "vsa_ticket",
@@ -8945,14 +9026,17 @@
         }
       ],
       "resource": "PawChart.Support.Conversation",
+      "synonyms": [
+        "ticket thread"
+      ],
       "table_name": "vsb_conversation"
     },
     {
-      "description": null,
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsc_body",
-          "description": null,
+          "description": "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Body",
           "logical_name": "body",
           "pii": true,
@@ -8960,7 +9044,7 @@
         },
         {
           "column_name": "vsc_agent_id",
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -8976,7 +9060,7 @@
         },
         {
           "column_name": "vsc_attachments",
-          "description": null,
+          "description": "Storage keys of the files attached; a message that came by mail has them stored through Samen.Files.upload, so they start quarantined.",
           "label": "Attachments",
           "logical_name": "attachments",
           "pii": false,
@@ -8984,7 +9068,7 @@
         },
         {
           "column_name": "vsc_conversation_id",
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "label": "Conversation id",
           "logical_name": "conversation_id",
           "pii": false,
@@ -8999,7 +9083,7 @@
             "macro"
           ],
           "column_name": "vsc_created_via",
-          "description": null,
+          "description": "How the message was written, web by default.",
           "label": "Created via",
           "logical_name": "created_via",
           "pii": false,
@@ -9029,7 +9113,7 @@
             "resolution"
           ],
           "column_name": "vsc_message_type",
-          "description": null,
+          "description": "What the message is, reply by default; a note is meant for the agents.",
           "label": "Message type",
           "logical_name": "message_type",
           "pii": false,
@@ -9045,7 +9129,7 @@
         },
         {
           "column_name": "vsc_sender_id",
-          "description": null,
+          "description": "Id of the sender, without a foreign key; for a message that came by mail it is the contact made from its address.",
           "label": "Sender id",
           "logical_name": "sender_id",
           "pii": false,
@@ -9058,7 +9142,7 @@
             "system"
           ],
           "column_name": "vsc_sender_type",
-          "description": null,
+          "description": "Which side wrote the message, customer by default.",
           "label": "Sender type",
           "logical_name": "sender_type",
           "pii": false,
@@ -9076,7 +9160,7 @@
       "label": "Message",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "vsd_agent",
@@ -9086,7 +9170,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Conversation",
           "destination_attribute": "id",
           "destination_table": "vsb_conversation",
@@ -9097,14 +9181,17 @@
         }
       ],
       "resource": "PawChart.Support.Message",
+      "synonyms": [
+        "ticket reply"
+      ],
       "table_name": "vsc_message"
     },
     {
-      "description": null,
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsd_email",
-          "description": null,
+          "description": "Email address of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Email",
           "logical_name": "email",
           "pii": true,
@@ -9128,7 +9215,7 @@
         },
         {
           "column_name": "vsd_external_id",
-          "description": null,
+          "description": "Id of the agent in another helpdesk, an opaque reference; it may be empty.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -9136,7 +9223,7 @@
         },
         {
           "column_name": "vsd_full_name",
-          "description": null,
+          "description": "First and last name of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -9144,7 +9231,7 @@
         },
         {
           "column_name": "vsd_handle",
-          "description": null,
+          "description": "Short name the agent is shown by, readable where the full name is masked.",
           "label": "Handle",
           "logical_name": "handle",
           "pii": false,
@@ -9181,7 +9268,7 @@
             "admin"
           ],
           "column_name": "vsd_role",
-          "description": null,
+          "description": "What the agent does in the support team, agent by default. It is a label: no access rule reads it.",
           "label": "Role",
           "logical_name": "role",
           "pii": false,
@@ -9194,7 +9281,7 @@
             "suspended"
           ],
           "column_name": "vsd_status",
-          "description": null,
+          "description": "Whether the agent is at work, active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -9202,7 +9289,7 @@
         },
         {
           "column_name": "vsd_timezone",
-          "description": null,
+          "description": "Name of the time zone the agent works in; for display.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -9220,10 +9307,13 @@
       "label": "Agent",
       "relationships": [],
       "resource": "PawChart.Support.Agent",
+      "synonyms": [
+        "support agent"
+      ],
       "table_name": "vsd_agent"
     },
     {
-      "description": null,
+      "description": "A service level of an organization: the targets for a first response and for resolving a ticket. A ticket is linked to it; its deadline is set on the ticket. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vse_archived_at",
@@ -9235,7 +9325,7 @@
         },
         {
           "column_name": "vse_enabled",
-          "description": null,
+          "description": "Whether the service level is in use, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -9243,11 +9333,12 @@
         },
         {
           "column_name": "vse_first_response_minutes",
-          "description": null,
+          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "vse_id",
@@ -9267,7 +9358,7 @@
         },
         {
           "column_name": "vse_label",
-          "description": null,
+          "description": "Name of the service level as people read it; it may be empty.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -9275,7 +9366,7 @@
         },
         {
           "column_name": "vse_name",
-          "description": null,
+          "description": "Key of the service level, such as standard; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -9297,7 +9388,7 @@
             "urgent"
           ],
           "column_name": "vse_priority",
-          "description": null,
+          "description": "Priority of the tickets it is meant for, normal by default. Samen links no ticket by it.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -9305,11 +9396,12 @@
         },
         {
           "column_name": "vse_resolve_minutes",
-          "description": null,
+          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "vse_updated_at",
@@ -9323,10 +9415,14 @@
       "label": "Sla",
       "relationships": [],
       "resource": "PawChart.Support.Sla",
+      "synonyms": [
+        "service level",
+        "service level agreement"
+      ],
       "table_name": "vse_sla"
     },
     {
-      "description": null,
+      "description": "A prepared answer agents insert into a reply. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsf_archived_at",
@@ -9338,7 +9434,7 @@
         },
         {
           "column_name": "vsf_body_template",
-          "description": null,
+          "description": "Text put into the reply, where {{agent_name}} is replaced by the name of an agent. The agent can edit it before sending.",
           "label": "Body template",
           "logical_name": "body_template",
           "pii": false,
@@ -9346,7 +9442,7 @@
         },
         {
           "column_name": "vsf_category",
-          "description": null,
+          "description": "Heading the macro is grouped under; it may be empty.",
           "label": "Category",
           "logical_name": "category",
           "pii": false,
@@ -9354,7 +9450,7 @@
         },
         {
           "column_name": "vsf_description",
-          "description": null,
+          "description": "Note for agents on when to use it; it is not sent.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -9362,7 +9458,7 @@
         },
         {
           "column_name": "vsf_enabled",
-          "description": null,
+          "description": "Whether the macro is offered in the reply box, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -9386,7 +9482,7 @@
         },
         {
           "column_name": "vsf_name",
-          "description": null,
+          "description": "Name agents pick the macro by; the list is sorted by it. Required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -9402,7 +9498,7 @@
         },
         {
           "column_name": "vsf_tags",
-          "description": null,
+          "description": "Words to group macros by, empty by default. They are plain texts, not rows of the tags table.",
           "label": "Tags",
           "logical_name": "tags",
           "pii": false,
@@ -9420,14 +9516,18 @@
       "label": "Macro",
       "relationships": [],
       "resource": "PawChart.Support.Macro",
+      "synonyms": [
+        "canned reply",
+        "saved reply"
+      ],
       "table_name": "vsf_macro"
     },
     {
-      "description": null,
+      "description": "A customer's answer to the satisfaction survey about one ticket: a score and an optional comment. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsg_agent_id",
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -9440,7 +9540,7 @@
             "api"
           ],
           "column_name": "vsg_channel",
-          "description": null,
+          "description": "How the answer came in, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -9448,7 +9548,7 @@
         },
         {
           "column_name": "vsg_comments",
-          "description": null,
+          "description": "What the customer wrote with the score. Plain text, not vault-routed; it may be empty.",
           "label": "Comments",
           "logical_name": "comments",
           "pii": false,
@@ -9480,7 +9580,7 @@
         },
         {
           "column_name": "vsg_responded_at",
-          "description": null,
+          "description": "When the customer answered.",
           "label": "Responded at",
           "logical_name": "responded_at",
           "pii": false,
@@ -9488,7 +9588,7 @@
         },
         {
           "column_name": "vsg_score",
-          "description": null,
+          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,
@@ -9496,7 +9596,7 @@
         },
         {
           "column_name": "vsg_ticket_id",
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -9514,7 +9614,7 @@
       "label": "Csat",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "vsd_agent",
@@ -9524,7 +9624,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "destination": "PawChart.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "vsa_ticket",
@@ -9535,6 +9635,10 @@
         }
       ],
       "resource": "PawChart.Support.Csat",
+      "synonyms": [
+        "satisfaction rating",
+        "survey answer"
+      ],
       "table_name": "vsg_csat"
     },
     {
