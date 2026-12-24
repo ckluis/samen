@@ -1,0 +1,19 @@
+# SABOTAGE: the membership resource is asked under the name it had before the app moved it into the suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/identity_active_member_test.exs
+# MUST_FAIL: the former name of a membership resource means the resource of the suite the app lists
+diff --git a/samen_core/lib/samen/identity/active_member.ex b/samen_core/lib/samen/identity/active_member.ex
+index 696db8c8..51ed8872 100644
+--- a/samen_core/lib/samen/identity/active_member.ex
++++ b/samen_core/lib/samen/identity/active_member.ex
+@@ -102,7 +102,7 @@ defmodule Samen.Identity.ActiveMember do
+   def seam do
+     case Application.get_env(:samen_core, __MODULE__, [])[:membership] || Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
+       {mod, fun} when is_atom(mod) and is_atom(fun) -> {mod, fun}
+-      mod when is_atom(mod) and not is_nil(mod) -> Samen.Suite.Names.current(mod)
++      mod when is_atom(mod) and not is_nil(mod) -> mod
+       _ -> nil
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: the audit entry of a move repeats the note
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is in the vault and nowhere else: no row, job, audit entry or log line has its text
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index be8f8c12..11bd60a0 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -274,7 +274,7 @@ defmodule Samen.Automation.Advance do
+       actor_id: move.opts[:actor_id],
+       correlation_id: run.org_id,
+       detail:
+-        "automation.run.moved workflow=#{run.workflow_id} seq=#{moved.step_seq} from=#{run.current_step} " <>
++        "automation.run.moved note=#{move.opts[:note]} workflow=#{run.workflow_id} seq=#{moved.step_seq} from=#{run.current_step} " <>
+           "to=#{moved.current_step} outcome=#{move.outcome} cause=#{move.cause} state=#{moved.state}"
+     })
+   end
