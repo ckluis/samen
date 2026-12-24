@@ -92,7 +92,7 @@ defmodule Samen.Web.TenantRoleAutomationTest do
     test "is told to every admin and owner of the organisation, and to nobody else", ctx do
       H.wire_notices()
       Samen.Automation.Notices.tell_admins(%{ctx.wf | org_id: ctx.org_id}, "workflow_rate_tripped")
-      told = Samen.WebTest.Primitives.Notification |> Ash.Query.filter(org_id == ^ctx.org_id and event_type == "workflow_rate_tripped") |> Ash.read!(authorize?: false) |> Enum.map(& &1.recipient_id)
+      told = Samen.Scopes.Primitives.Notification |> Ash.Query.filter(org_id == ^ctx.org_id and event_type == "workflow_rate_tripped") |> Ash.read!(authorize?: false) |> Enum.map(& &1.recipient_id)
       admins = for role <- [:admin, :owner], do: page(ctx, role).assigns.acting_scope.actor.id
       assert Enum.sort(told) == Enum.sort(admins)
     end
