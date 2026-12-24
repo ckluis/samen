@@ -369,6 +369,8 @@ defmodule Samen.Web.AutomationDraftTest do
       # The form cannot make these: they are refused as "cannot be saved as it is".
       not_from_the_form = ~w(invalid_steps invalid_step invalid_key unknown_kind unknown_field invalid_actions duplicate_outcome duplicate_key wrong_outcomes steps error ok)
       reasons = ~r/(?:-> |do: |refuse\():([a-z_]+)/ |> Regex.scan(source, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
+      # Its sentences are the atoms this test looks up.
+      Code.ensure_loaded!(Problems)
       assert "unreachable" in reasons and "too_many_steps" in reasons
 
       for reason <- reasons -- (said_elsewhere ++ not_from_the_form),
