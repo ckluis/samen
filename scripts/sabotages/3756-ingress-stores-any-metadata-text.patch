@@ -1,0 +1,19 @@
+# SABOTAGE: The ingress stores a metadata value that is not an id.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/webhook_security_test.exs
+# MUST_FAIL: RED: a value that is not an id is not stored under either name; CONTROL: the id beside it is
+diff --git a/samen_web/lib/samen/web/webhook/ingress.ex b/samen_web/lib/samen/web/webhook/ingress.ex
+index bec3d37b..72d03fbd 100644
+--- a/samen_web/lib/samen/web/webhook/ingress.ex
++++ b/samen_web/lib/samen/web/webhook/ingress.ex
+@@ -154,7 +154,7 @@ defmodule Samen.Web.Webhook.Ingress do
+   defp with_refs(payload, _event), do: payload
+ 
+   defp uuid(value) when is_binary(value) and byte_size(value) == 36, do: Ecto.UUID.cast(value)
+-  defp uuid(_), do: :error
++  defp uuid(value), do: {:ok, value}
+ 
+   # Best-effort BY DESIGN: the verified event is already durably stored as `received` (the
+   # response is 200 and a replay is idempotent), so a failed enqueue must not turn into a 5xx that

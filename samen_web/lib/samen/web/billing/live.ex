@@ -28,6 +28,39 @@ defmodule Samen.Web.Billing.Live do
   def writable?(%Mount{plane: %{kind: :operator}}), do: false
   def writable?(_), do: true
 
+  @doc """
+  Who acts when a billing page starts a payment: `{actor | nil, failed?}`, the tenant actor `Samen.Billing.Checkout` and
+  `Samen.Billing.PaymentMethod` judge by its role.
+
+    * ARMED mount: the person and role of `scope`, resolved from the session on this event or navigation.
+    * DISARMED development posture: the `?user=` / `:current_user_id` seam names the person and their membership gives the
+      role; nobody named, or no membership, is no actor.
+    * An operator looking at a tenant's page never acts.
+
+  `failed?` says that the lookup itself failed: nobody acts then either, and the page says it could not check.
+  """
+  def acting(socket, org_id, %Samen.Scope{actor: acting}) do
+    mount = socket.assigns.samen_mount
+
+    cond do
+      mount.plane.kind == :operator -> {nil, false}
+      CurrentOrg.tenant_gate_armed?(mount) -> {tenant_actor(acting.id, org_id, acting.role), false}
+      true -> dev_actor(mount, org_id, socket.assigns[:user_id])
+    end
+  end
+
+  defp dev_actor(mount, org_id, user_id) when is_binary(user_id) do
+    case Samen.Web.Settings.Reads.actor_in_org(mount, org_id, {:dev, user_id}) do
+      {:ok, %{id: id, role: role}} -> {tenant_actor(id, org_id, role), false}
+      {:error, :unavailable} -> {nil, true}
+      _none -> {nil, false}
+    end
+  end
+
+  defp dev_actor(_mount, _org_id, _user_id), do: {nil, false}
+
+  defp tenant_actor(id, org_id, role), do: %{id: id, org_id: org_id, role: role, kind: :tenant, plane: :tenant}
+
   attr :mount, Mount, required: true
   attr :org_id, :string, default: nil
   attr :active, :atom, default: nil

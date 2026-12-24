@@ -1,0 +1,18 @@
+# SABOTAGE: A new app mounts the Billing suite without its option.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's
+diff --git a/samen_core/priv/templates/router_ex_api.eex b/samen_core/priv/templates/router_ex_api.eex
+index db616c86..eac73f30 100644
+--- a/samen_core/priv/templates/router_ex_api.eex
++++ b/samen_core/priv/templates/router_ex_api.eex
+@@ -152,6 +152,7 @@ defmodule <%= module %>Web.Router do
+     # Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
+     #    mounted over the Primitives mount in ONE line. Realtime rides
+     #    `<%= module %>.PubSub` (id-only envelopes).
++    samen_module_routes(:billing, <%= module %>.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)
+     samen_notifications_routes(:notifications, <%= module %>.Primitives,
+       repo: <%= module %>.Repo,
+       labels: Map.put(@current_org_labels, :pubsub, <%= module %>.PubSub)

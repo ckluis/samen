@@ -1,0 +1,19 @@
+# SABOTAGE: A document that differs from the API passes the check.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_openapi_test.exs
+# MUST_FAIL: RED: a changed, a missing and an added place each fail, named; CONTROL: the committed file is the live document
+diff --git a/samen_core/lib/mix/tasks/samen.verify.openapi.ex b/samen_core/lib/mix/tasks/samen.verify.openapi.ex
+index 6149c303..b497958d 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.openapi.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.openapi.ex
+@@ -61,7 +61,7 @@ defmodule Mix.Tasks.Samen.Verify.Openapi do
+   @spec check(map(), String.t()) :: :ok | {:error, [String.t()]}
+   def check(live, committed) do
+     with {:ok, stored} <- Jason.decode(committed), {:ok, now} <- live |> OpenApi.encode!() |> Jason.decode() do
+-      if stored == now, do: :ok, else: {:error, differences(stored, now, "")}
++      if is_map(stored), do: :ok, else: {:error, differences(stored, now, "")}
+     else
+       {:error, _} -> {:error, ["the file is not JSON"]}
+     end

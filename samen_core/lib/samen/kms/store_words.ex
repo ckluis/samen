@@ -25,7 +25,7 @@ defmodule Samen.Kms.StoreWords do
     # what puts right a database that is bound to another store
     remedy:
       "point SAMEN_KMS_KEY_DIR at the directory this database was bound to, or restore that directory from its backup; " <>
-        "no command binds a database to another key store",
+        "no command binds a database to another key store, except an import of its keys (after one, configure Samen.Kms.DatabaseBacked)",
     # what a database copy without the subject's key shows
     copy_without_key: "a restore brings back ciphertext, never the key",
     # what `kms.after_restore` cannot find without the earlier database or a list

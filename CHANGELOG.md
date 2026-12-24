@@ -32,6 +32,33 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
 - `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
 
+### Added: plans and payments in a new app
+
+- `mix samen.gen.app --billing stripe` writes an app that sells its own plans: the plan list (`lib/<app>/plans.ex`),
+  `mix <app>.plans.sync`, the page `/plan`, the endpoint `POST /webhooks/:provider` and a test of the whole way from the page to the
+  event. It works from the first start: until both keys are set the page lists the plans and says that payments are not set up, and one
+  key without the other refuses the start.
+- `Samen.Billing.Platform` reads and writes the plans, and answers which subscription an organisation has and whether it may use a
+  feature. `Samen.Billing.PlatformMirror` writes the operator organisation's customer, subscription and entitlements from the provider's
+  events. `samen_plan_routes` mounts the page.
+- The webhook ingress stores the organisation id and plan id of a checkout with the event, as UUIDs only. The Stripe adapter reads the
+  billing period from a subscription's items when the subscription itself does not carry it.
+- A new app no longer mounts the Billing suite, in which an organisation bills its own customers: `--modules billing` mounts it. The
+  tables are there in either case.
+- An existing app has nothing to do, and its routes stay as they are.
+- The sign-in coverage test that `mix samen.gen.scope` writes checks every kind of tenant page the framework mounts, the record screen
+  included. An app that has the test keeps its own; its `@tenant_kinds` list takes `records chat automation ai analytics flags`.
+
+### Added: an OpenAPI document of the JSON:API
+
+- `GET /api/help/openapi.json` serves an OpenAPI 3.1 document of what the calling key may do: its routes, parameters, bodies and
+  fields, with a protected field described as that key gets it. It comes from the same source as `/api/help`, needs a key, and is part
+  of every app that mounts `/api/help`; `/api/help` links to it.
+- A new app commits `openapi.v1.json`, the document of its whole API with every protected field described as masked. The new step
+  `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
+  `api: true`.
+- An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
 ### Changed: workflows run as steps, on one engine and in one stored form
 
 - `Samen.Automation.Engine` runs a workflow's steps, one job for each step, on the new queue `automation_steps` (ADR-061 §5). A run follows the outcome of each step, so a workflow can decide on the way and take another path when a step fails. A list of actions is a workflow of one step and does what it did.
@@ -129,6 +156,8 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `Samen.Kms.Keyring` refuses a variable that is missing, malformed or holds a name or key twice, and quotes nothing of it. A production build refuses the published development key. The variable is removed from the running system once it is read, and no inspect output shows a key.
 - Wrap format 2 ties a wrapped key to its subject and to the version of the master key. The file store keeps format 1.
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
+- `mix samen.kms.rotation` changes the master key while the app serves: every live key is opened, wrapped under the new one, opened again and compared before it is saved. A run that stops is run again, and a person erased meanwhile stays erased. Two people each keep a full copy of the master key; both show that they stored the new one before the old one can be retired. Retiring waits for the declared backup retention, asks both to destroy the old copy, and says that the framework cannot check it. The tables have a version 2 for this (upgrade step D41, `docs/runbooks/secrets-rotation.md` section 5).
+- `mix samen.kms.import` moves the keys of an app from its key directory into the managed key store, and `mix samen.kms.export` moves them back until the import is closed (upgrade steps D42 and D43). Both need a stopped app, print a dry run first, compare every key in both stores, and change nothing in the database when one does not match. While the key directory of an import exists, the erasure of a person counts as not complete (`Samen.Vault.backup_exposure/2` answers `:key_folder_open`) and `mix samen.doctor --db` says so. After the way back, database backups made in between still hold the wrapped keys until they expire.
 - `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
 - An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
@@ -138,8 +167,6 @@ A second key store beside the file store is being built (ADR-057): each person's
 - An erasure list also names a key that the managed store destroyed in an erasure without a completed report.
 - Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
-
-### Added: the gate refuses eight more wrong moves
 
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
@@ -151,7 +178,7 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
   request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
 
-### Added: the gate refuses five more wrong moves
+### Added: the gate refuses eight more wrong moves
 
 Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 

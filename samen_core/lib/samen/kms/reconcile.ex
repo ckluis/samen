@@ -573,12 +573,22 @@ defmodule Samen.Kms.Reconcile do
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
-  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list, [String.t()], io(), keyword()) :: 0 | 1
+  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list | :rotation | :import | :export, [String.t()], io(), keyword()) :: 0 | 1
   def command(task, argv, io, opts \\ [])
 
   def command(task, argv, io, opts) when task in [:after_restore, :erasure_list] do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     AfterRestore.command(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(task, argv, io, opts) when task in [:import, :export] do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    Samen.Kms.Move.Command.run(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(:rotation, argv, io, opts) do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    Samen.Kms.Rotation.Command.run(argv, io, Keyword.put(opts, :repo, repo))
   end
 
   def command(task, argv, io, opts) do
@@ -810,6 +820,15 @@ defmodule Samen.Kms.Reconcile do
       _mix ->
         Enum.join(["mix #{app}.kms.#{task}" | Enum.map(args, &shell_word/1)], " ")
     end
+  end
+
+  @doc false
+  # The same for a command that is a task of the framework (`mix samen.kms.<task>`) and not of the app.
+  @spec framework_line(atom(), [String.t()], keyword()) :: String.t()
+  def framework_line(task, args, opts) do
+    if Keyword.get(opts, :form, :mix) == :release,
+      do: command_line(task, nil, nil, opts, args),
+      else: Enum.join(["mix samen.kms.#{task}" | Enum.map(args, &shell_word/1)], " ")
   end
 
   # `<n>` and `<digest>` are the places a message leaves for the reader; anything else outside the plain characters is quoted

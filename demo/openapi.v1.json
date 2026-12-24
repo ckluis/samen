@@ -1,0 +1,967 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The request is not one this route takes (invalid_sort, invalid_filter, page_refused)."
+      },
+      "403": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No valid API key, or a key that may not do this."
+      },
+      "404": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No such record for this key."
+      },
+      "503": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The key could not be checked; try again after Retry-After."
+      }
+    },
+    "schemas": {
+      "contact": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "active": {
+                "description": "Whether the contact is currently active; defaults to true.",
+                "title": "Active",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "description": "Label used to show the contact in lists; required free text kept apart from the vault-routed full name.",
+                "title": "Display name",
+                "type": "string"
+              },
+              "dob": {
+                "description": "The contact's date of birth; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Dob",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "emails": {
+                "description": "The contact's email addresses; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Emails",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "full_name": {
+                "description": "The contact's full name; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Full name",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "x_club": {
+                "description": "Club card, a field of the operator's own",
+                "enum": [
+                  "gold",
+                  "silver",
+                  null
+                ],
+                "title": "Club card",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "x_passport": {
+                "description": "Passport number, a field of the operator's own Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Passport number",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "contact"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "membership": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "role": {
+                "description": "RBAC role of the member: owner, admin, member or viewer, member by default. Roles are ranked. An actor's write must set a role strictly below its own, and changing or deleting a row also needs its stored role strictly below, so an admin can neither assign admin nor change an admin or owner.",
+                "enum": [
+                  "owner",
+                  "admin",
+                  "member",
+                  "viewer",
+                  null
+                ],
+                "title": "Role",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "description": "Membership status as text, active by default; no fixed list of values is enforced. Only an active membership resolves a role in the organization for a signed-in session or an API key; any other status resolves none.",
+                "title": "Status",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "membership"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "org": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "name": {
+                "description": "Display name of the organization; required, and no uniqueness rule is enforced on it.",
+                "title": "Name",
+                "type": "string"
+              },
+              "plan": {
+                "description": "Plan key as text, free by default. The generic create and update do not accept it; the onboarding plan step writes it (owner only, configured plan choices only, closed once onboarded), as does the operator account-opening action.",
+                "title": "Plan",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "org"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "samen.Errors": {
+        "properties": {
+          "errors": {
+            "items": {
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "type": "object"
+      },
+      "samen.Linkage": {
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "user": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "emails": {
+                "description": "The user's email addresses; vault-routed. A tenant-plane actor reads it in clear, an operator only under a reveal grant (else omitted; masked while impersonating), a plane-less actor masked. AI egress masks it; only a completion call can carry it in clear, if the host opts in and a grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Emails",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "full_name": {
+                "description": "The user's full name; vault-routed. A tenant-plane actor reads it in clear, an operator only under a reveal grant (else omitted; masked while impersonating), a plane-less actor masked. AI egress masks it; only a completion call can carry it in clear, if the host opts in and a grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Full name",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "handle": {
+                "description": "Display handle of the user as plain free text, not vault-routed; no format or uniqueness rule is enforced.",
+                "title": "Handle",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "description": "Account status as text, active by default; no fixed list of values is enforced. An actor's write cannot change their own status; changing another user's needs an admin role that strictly out-ranks that user's role in the organization.",
+                "title": "Status",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "user"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Resources as JSON:API documents. Every request carries an API key. A field marked x-samen-pii holds protected personal data: a response leaves it out when the key may not read it.",
+    "title": "JSON:API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/contacts": {
+      "get": {
+        "operationId": "get_contacts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: active, display_name, id, x_club.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/contact"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/contacts/{id}": {
+      "get": {
+        "operationId": "get_contacts_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/contact"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/memberships": {
+      "get": {
+        "operationId": "get_memberships",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: id, role, status.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/membership"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "membership"
+        ]
+      }
+    },
+    "/memberships/{id}": {
+      "get": {
+        "operationId": "get_memberships_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/membership"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "membership"
+        ]
+      }
+    },
+    "/orgs": {
+      "get": {
+        "operationId": "get_orgs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: id, name, plan.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/org"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/orgs/{id}": {
+      "get": {
+        "operationId": "get_orgs_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/org"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "get_users",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: handle, id, status.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/user"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "operationId": "get_users_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/user"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "user"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "description": "A person known to the demo organization; name, emails and date of birth are vault-routed (clear on the owning organization's tenant plane, masked or omitted on other planes without a reveal grant).",
+      "name": "contact",
+      "x-samen-label": "Contact"
+    },
+    {
+      "description": "Gives a user an RBAC role in the organization; a create is refused when the user already has a membership there. Reads are organization-scoped; writes need the admin role, and any role being set and any role the row holds must each be strictly below the writer's own.",
+      "name": "membership",
+      "x-samen-label": "Membership"
+    },
+    {
+      "description": "The tenant anchor: one row per organization. The generic create takes only a name and slug and is open to anyone; read is limited to the actor's own organization row, update needs the admin role and destroy needs the owner role.",
+      "name": "org",
+      "x-samen-label": "Org"
+    },
+    {
+      "description": "A person's account inside one organization, optionally linked to the sign-in credential. Full name and emails are vault-routed. Creating needs the admin role; users edit their own profile but not their status; changing or deleting another user needs the admin role and a role strictly above theirs.",
+      "name": "user",
+      "x-samen-label": "User"
+    }
+  ]
+}

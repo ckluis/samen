@@ -1,0 +1,50 @@
+defmodule Acme.Plans do
+  @moduledoc """
+  What an organisation can buy from Acme, and which features it gets for it.
+
+  The list below is the one source: `mix acme.plans.sync` writes it to the database, the setup wizard offers it, and the
+  page `/plan` starts one. The names, amounts and features are examples: change them, and run the sync again.
+
+    * `:key` identifies a plan and does not change once it was sold;
+    * `:amount` is in minor units (`1900` is 19.00); the provider's price is what is charged, keep the two equal;
+    * `:features` come from the features an entitlement knows: `:basic`, `:advanced_reporting`, `:api_access`, `:custom_domains`,
+      `:sso`, `:audit_log`, `:priority_support`, `:unlimited_seats`, `:custom_metric`;
+    * `:price_env` names the environment variable that holds the Stripe price id; without one the plan is shown, not sold;
+    * to stop selling a plan give it `enabled: false`: a plan that is only removed here stays in the database as it is.
+  """
+
+  @plans [
+    %{
+      key: "starter",
+      label: "Starter",
+      description: "For a small team.",
+      amount: 1900,
+      currency: "USD",
+      interval: :monthly,
+      features: [:basic],
+      price_env: "STRIPE_PRICE_STARTER"
+    },
+    %{
+      key: "team",
+      label: "Team",
+      description: "For a team that connects its own tools.",
+      amount: 4900,
+      currency: "USD",
+      interval: :monthly,
+      features: [:basic, :api_access],
+      price_env: "STRIPE_PRICE_TEAM"
+    }
+  ]
+
+  @doc "The plans, as `Samen.Billing.Platform.sync_plans/2` takes them."
+  def all, do: @plans
+
+  @doc "Where the plans and subscriptions are: the operator organisation's rows."
+  def platform, do: %{namespace: Acme.Operator, repo: Acme.Repo, otp_app: :acme}
+
+  @doc "The choices of the setup wizard (the `:plan_labels` label in the router)."
+  def choices(_org_id), do: for(plan <- @plans, Map.get(plan, :enabled, true), do: %{key: plan.key, label: plan.label})
+
+  @doc "Whether the organisation `org_id` pays for `feature` now. A read that fails is reported and answers `false`."
+  def entitled?(org_id, feature), do: Samen.Billing.Platform.entitled?(platform(), org_id, feature)
+end

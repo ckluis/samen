@@ -1,0 +1,19 @@
+# SABOTAGE: a version is retired although backups made before the rotation still need it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: is retired when no key, no older version and no backup needs it, and no copy is asked for
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..dba16c65 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -328,7 +328,7 @@ defmodule Samen.Kms.Rotation do
+   defp until(left_at, days, opts) do
+     expired_at = DateTime.add(left_at, days * 86_400, :second)
+     now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+-    if DateTime.compare(now, expired_at) == :lt, do: {:backups, expired_at}, else: []
++    if DateTime.compare(now, expired_at) == :gt, do: {:backups, expired_at}, else: []
+   end
+ 
+   # ---- the conditions of a write, the lock and the audit log -----------------------------------------------------------------

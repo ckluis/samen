@@ -1,0 +1,19 @@
+# SABOTAGE: after the import the database is still bound to the key directory, so the earlier release starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: after it a release configured for the key directory does not start in production
+diff --git a/samen_core/lib/samen/kms/import.ex b/samen_core/lib/samen/kms/import.ex
+index e2caf522..80c4a6d0 100644
+--- a/samen_core/lib/samen/kms/import.ex
++++ b/samen_core/lib/samen/kms/import.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Kms.Import do
+            :ok <- compare(repo, folder),
+            :ok <- Binding.depends_on(DatabaseBacked, opts),
+            {:ok, store_id} <- DatabaseBacked.store_id(),
+-           :ok <- Binding.rebind(repo, folder.store_id, store_id),
++           true <- is_binary(store_id),
+            done = Map.delete(summary(folder), :changes),
+            :ok <- Move.note(repo, %{"from" => folder.store_id, "dir" => dir, "at" => Move.now(), "keys" => done.keys, "erased" => done.erased}, new?: true),
+            :ok <- Move.audit(repo, "keys_imported", "keys=#{done.keys} erased=#{done.erased}") do

@@ -1,0 +1,19 @@
+# SABOTAGE: a record of an erasure that does not decode does not stop the import
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: writes nothing when one key file, one tombstone or one name is damaged
+diff --git a/samen_core/lib/samen/kms/key_folder.ex b/samen_core/lib/samen/kms/key_folder.ex
+index f7863a4e..fdb39c23 100644
+--- a/samen_core/lib/samen/kms/key_folder.ex
++++ b/samen_core/lib/samen/kms/key_folder.ex
+@@ -31,7 +31,7 @@ defmodule Samen.Kms.KeyFolder do
+          {:ok, names} <- names(dir) do
+       files = for name <- names, suffix <- [".dek", ".tombstone"], String.ends_with?(name, suffix), do: {String.replace_suffix(name, suffix, ""), suffix, name}
+       erased = for {id, ".tombstone", _} <- files, into: %{}, do: {id, tombstone(path(dir, id, ".tombstone"))}
+-      damaged = for {id, suffix, name} <- files, not (Kms.valid_subject?(id) and regular?(path(dir, id, suffix))) or (suffix == ".tombstone" and erased[id] == :error), do: name
++      damaged = for {id, suffix, name} <- files, not (Kms.valid_subject?(id) and regular?(path(dir, id, suffix))), do: name
+ 
+       if damaged == [] do
+         keys = for {id, ".dek", _} <- files, not is_map_key(erased, id), into: MapSet.new(), do: id

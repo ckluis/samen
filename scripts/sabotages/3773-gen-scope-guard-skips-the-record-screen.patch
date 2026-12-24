@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-in coverage test written into an app does not check the record screen.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/scope_guard_kinds_test.exs
+# MUST_FAIL: the guard checks every kind a tenant-gated route macro mounts, the record screen included
+diff --git a/samen_core/lib/samen/gen/post_templates.ex b/samen_core/lib/samen/gen/post_templates.ex
+index 23dc1573..95cf2636 100644
+--- a/samen_core/lib/samen/gen/post_templates.ex
++++ b/samen_core/lib/samen/gen/post_templates.ex
+@@ -78,7 +78,7 @@ defmodule Samen.Gen.PostTemplates do
+ 
+       # The PII-bearing tenant-MODULE scope kinds. `:settings`/`:auth` identity mounts are the
+       # self-serve / pre-actor plane (no org actor) and are intentionally NOT in scope here.
+-      @tenant_kinds ~w(crm billing support work marketing notifications files csv ics search records chat automation ai analytics flags)a
++      @tenant_kinds ~w(crm billing support work marketing notifications files csv ics search chat automation ai analytics flags)a
+ 
+       # A guessable-format org UUID an attacker supplies (the W4 vector). NOT the caller's own org.
+       @attacker_org "c1112d00-0000-4000-8000-0000000000fe"

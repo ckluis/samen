@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_start_check_test.exs
 # MUST_FAIL: with an empty store beside live protected data, and no key is made
 diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
-index 3851ecb0..c1eeb3b0 100644
+index bfa7966..e8522a7 100644
 --- a/samen_core/lib/samen/kms/store_health.ex
 +++ b/samen_core/lib/samen/kms/store_health.ex
-@@ -67,7 +67,7 @@ defmodule Samen.Kms.StoreHealth do
-   defp store_key(repo) do
+@@ -75,7 +75,7 @@ defmodule Samen.Kms.StoreHealth do
+   defp store_key_opens(repo) do
      case DatabaseBacked.store_id() do
        {:ok, _id} -> :ok
 -      {:error, :store_missing} -> if DatabaseBacked.other_keys_needed?(repo), do: {:error, {:keys_missing, %{}}}, else: :ok

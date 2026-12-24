@@ -1927,6 +1927,49 @@ defmodule Samen.Web.Router do
     end
   end
 
+  @doc """
+  Mount the page where an organisation sees and starts its plan with the app's own company (`GET /plan` →
+  `Samen.Web.Billing.PlanLive`) in ONE line:
+
+      samen_plan_routes Demo.Operator, repo: Demo.Repo, labels: @current_org_labels
+
+  `namespace` is the OPERATOR namespace: the plans on sale and the subscriptions are its rows (`Samen.Billing.Platform`), in
+  the organisation `config otp_app, :operator_org_id` names. It is not the Billing suite (`samen_module_routes(:billing, ...)`),
+  where an organisation bills its own customers.
+
+  Same TENANT gate as every tenant page: signed out, an enforcing host redirects to sign-in before anything renders.
+
+  ## Options
+
+    * `:repo`   — REQUIRED. The host's Ecto repo.
+    * `:domain` — the host Ash domain (default: `namespace`).
+    * `:path`   — the mount path (default `/plan`).
+    * `:labels` — the host's current-org labels (`@current_org_labels`), with the operator org seam: `:otp_app` or
+      `:operator_org_id`.
+  """
+  defmacro samen_plan_routes(namespace, opts \\ []) do
+    path = Keyword.get(opts, :path, "/plan")
+    session_name = Keyword.get(opts, :session_name, session_name(:plan, path))
+
+    quote bind_quoted: [namespace: namespace, opts: opts, path: path, session_name: session_name] do
+      mount =
+        Samen.Web.Mount.new(
+          :settings,
+          namespace,
+          Keyword.fetch!(opts, :repo),
+          domain: Keyword.get(opts, :domain, namespace),
+          labels: Keyword.get(opts, :labels) || %{}
+        )
+
+      live_session session_name,
+        layout: {Samen.Web.Layouts, :app},
+        on_mount: [{Samen.Web.TenantAuthz, :require_tenant}],
+        session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+        live(path, Samen.Web.Billing.PlanLive)
+      end
+    end
+  end
+
   @doc false
   # ADR-035 §5 A6 — the OIDC route table the `samen_auth_routes` macro emits, as a
   # pure function so the module-absent contract is directly unit-testable: an

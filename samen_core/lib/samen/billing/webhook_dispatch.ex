@@ -20,16 +20,11 @@ defmodule Samen.Billing.WebhookDispatch do
       config :samen_core, :billing_provider, {MyApp.BillingAdapter.Provider, %{secret_key: "sk_...", ...}}
       config :samen_core, :billing_mirror,   {MyApp.BillingMirror, mirror_ref}
 
-  The shipped `Samen.Billing.Mirror` impl is the honest in-memory `FakeMirror` (the
-  proven convergence target for the reconciler tests). The PRODUCTION impl — an
-  Ash-backed mirror writing the host's governed `Subscription`/`Entitlement` resources —
-  is the documented next step (GAP T21-G1): it needs the subscription convergence
-  bookkeeping (out-of-order watermark + last-applied event id) stored either as
-  dedicated typed columns on the `Subscription` blueprint (a demo/driftwood/pawchart
-  migration + catalog + gen_app golden update) or in a core infra table (the
-  `Samen.Webhook.Event` / `Samen.AuditEvent` catalog-exempt precedent). The reconciler,
-  the mirror port, and this consumer are all vendor-generic and mirror-agnostic, so that
-  impl plugs in with zero change here.
+  `Samen.Billing.PlatformMirror` is the shipped mirror for what organisations pay the app's own
+  company: it writes the operator organisation's `Subscription`/`Entitlement` rows and reads the
+  convergence bookkeeping (watermark, last applied event) from `whk_event`. `FakeMirror` is the
+  in-memory one of the tests. The reconciler, the mirror port and this consumer are vendor-generic
+  and mirror-agnostic: a host may name its own.
 
   ## The stored envelope → ProviderEvent reconstruction
 

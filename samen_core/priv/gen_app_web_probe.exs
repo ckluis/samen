@@ -18,7 +18,7 @@
 #      assert over real HTTP:
 #        * `/healthz`                → 200 "ok"           (the liveness probe)
 #        * `/`                       → 200                 (the emitted landing page)
-#        * `/billing?org=…`          → 200                 (a framework-mounted LiveView)
+#        * `/home?org=…`             → 200                 (a framework-mounted LiveView)
 #        * `/notifications?org=…`    → 200                 (the WS-A inbox over Primitives)
 #        * `/operator/accounts`      → 200                 (the ADR-010 operator plane)
 #        * `/assets/samen_ui.css`    → 200                 (the UI kit via samen_web's priv)
@@ -187,7 +187,7 @@ try do
 
   check.("/healthz", "ok")
   check.("/", "#{module}")
-  check.("/billing?org=#{org}", nil)
+  check.("/home?org=#{org}", nil)
   check.("/notifications?org=#{org}", nil)
   check.("/operator/accounts", nil)
   check.("/assets/samen_ui.css", nil)
@@ -376,7 +376,7 @@ try do
 
   IO.puts("\nRESULT: PROBE CONFIRMED — the generated --web --api app passed its FULL gate")
   IO.puts("(incl. api_contract + the gen'd bounded/clamp/allowlist API red paths), booted,")
-  IO.puts("and served /healthz + the billing/notifications/operator framework routes + the")
+  IO.puts("and served /healthz + the home/notifications/operator framework routes + the")
   IO.puts("samen_ui.css kit + the key-less fail-closed /api/v1/records JSON:API over real")
   IO.puts("HTTP; --headless reproduced the data-only emission.")
 

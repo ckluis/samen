@@ -1,0 +1,19 @@
+# SABOTAGE: A write body names an operator field that is not switched on for the API.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/operator_fields_document_test.exs
+# MUST_FAIL: a read and a write body of the document name the operator field declared `api: true` and no other
+diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
+index 59a11e43..9e5160cb 100644
+--- a/samen_core/lib/samen/api/open_api.ex
++++ b/samen_core/lib/samen/api/open_api.ex
+@@ -225,7 +225,7 @@ defmodule Samen.Api.OpenApi do
+   # A write accepts every operator field; the document names one only when it is switched on for the API, as a response does.
+   defp hidden_operator_fields(resource) do
+     shown = resource |> Help.shown_attributes() |> Enum.map(& &1.name)
+-    for field <- Samen.Info.operator_fields(resource), field.name not in shown, do: field.name
++    for field <- Samen.Info.operator_fields(resource), field.name in shown, do: field.name
+   end
+ 
+   defp input_schema(field, resource) do

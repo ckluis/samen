@@ -275,7 +275,7 @@ defmodule Samen.Gen.DocCommands do
         match: fn argv -> argv == ["mix", "setup"] end,
         evidence: [
           {:flagship_probe, {:code, ~s|System.cmd("mix", ["setup"]|}},
-          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", "<%= otp_app %>.demo.account --setup"]|}
+          {:templates, ~s|setup: ["ecto.create", "ecto.migrate", <%= payments_setup %>"<%= otp_app %>.demo.account --setup"]|}
         ]
       },
       %{
@@ -327,6 +327,16 @@ defmodule Samen.Gen.DocCommands do
         end,
         evidence: [
           {:gen_engine, ~s|run.(s, ["samen.verify.api_contract", "--version", "v1", "--update"])|},
+          {:flagship_probe, "Gen.compile_and_dump!(spec)"}
+        ]
+      },
+      %{
+        id: :openapi_update,
+        match: fn argv ->
+          match?(["mix", "samen.verify.openapi", "--router", _, "--version", "v1", "--update"], argv)
+        end,
+        evidence: [
+          {:gen_engine, ~s|run.(s, ["samen.verify.openapi", "--router", "\#{s.module}Web.Api.Router", "--version", "v1", "--update"])|},
           {:flagship_probe, "Gen.compile_and_dump!(spec)"}
         ]
       },

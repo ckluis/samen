@@ -27,7 +27,7 @@ RUN mix local.hex --force && mix local.rebar --force
 
 COPY samen_core/mix.exs samen_core/
 COPY samen_web/mix.exs samen_web/
-COPY samen_postmark/mix.exs samen_postmark/
+COPY samen_postmark/mix.exs samen_postmark/<%= payments_dockerfile_mix %>
 COPY <%= otp_app %>/mix.exs <%= otp_app %>/mix.lock* <%= otp_app %>/
 COPY <%= otp_app %>/config/config.exs <%= otp_app %>/config/prod.exs <%= otp_app %>/config/
 
@@ -44,7 +44,7 @@ WORKDIR /build
 # The path deps must be present in the build context (monorepo root).
 COPY samen_core samen_core
 COPY samen_web samen_web
-COPY samen_postmark samen_postmark
+COPY samen_postmark samen_postmark<%= payments_dockerfile_src %>
 COPY <%= otp_app %> <%= otp_app %>
 
 WORKDIR /build/<%= otp_app %>

@@ -1,0 +1,19 @@
+# SABOTAGE: The plan page offers a plan although no payment provider is set up.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/plan_live_test.exs
+# MUST_FAIL: RED: the page says that payments are not set up and offers nothing; CONTROL: set up, it offers the plan
+diff --git a/samen_web/lib/samen/web/billing/plan_live.ex b/samen_web/lib/samen/web/billing/plan_live.ex
+index 2e46b965..d9cda437 100644
+--- a/samen_web/lib/samen/web/billing/plan_live.ex
++++ b/samen_web/lib/samen/web/billing/plan_live.ex
+@@ -186,7 +186,7 @@ defmodule Samen.Web.Billing.PlanLive do
+     end
+   end
+ 
+-  defp configured?, do: match?({:ok, _, _}, provider())
++  defp configured?, do: is_tuple(provider())
+ 
+   # --- page ------------------------------------------------------------------------------------------------------
+ 

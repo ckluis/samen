@@ -244,7 +244,8 @@ defmodule Samen.Kms.AfterRestore do
   # `Samen.Erasure.shred/2` refuses to run inside a transaction of the repo, so the lock is held by a transaction on a
   # connection of its own. The answer of the work stands whatever becomes of that connection meanwhile: the erasures are
   # committed by then.
-  defp locked(repo, work) do
+  @doc false
+  def locked(repo, work) do
     options = repo.config() |> Keyword.drop([:pool, :name, :pool_size, :telemetry_prefix]) |> Keyword.put(:pool_size, 1)
     {:ok, holder} = Postgrex.start_link(options)
     done = make_ref()

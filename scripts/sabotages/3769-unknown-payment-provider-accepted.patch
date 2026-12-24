@@ -1,0 +1,19 @@
+# SABOTAGE: The generator takes a payment provider it has no templates for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: RED: an unknown provider, and a provider without the web layer, are refused; CONTROL: the known one validates
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index b21b4f8e..30945b47 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -437,7 +437,7 @@ defmodule Samen.Gen.App do
+       raise ArgumentError, "--billing requires the web layer (it mounts /plan and the webhook endpoint). Drop --no-web / --headless."
+     end
+ 
+-    if s.billing && s.billing not in Samen.Gen.Templates.payment_providers() do
++    if s.billing && s.billing in [""] do
+       raise ArgumentError,
+             "--billing #{inspect(s.billing)} is not a payment provider the generator knows: " <>
+               "#{Enum.join(Samen.Gen.Templates.payment_providers(), ", ")}."

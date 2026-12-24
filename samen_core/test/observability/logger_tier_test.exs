@@ -110,8 +110,11 @@ defmodule Samen.NoPlaintextPii.Tiers.LoggerGovernanceTest do
     test "POSITIVE CONTROL: no runtime.exs, a logger-free one, literals ≥ :info and the clamp pass" do
       assert LoggerGovernance.runtime_findings(:absent) == []
 
-      # The generated --deploy runtime.exs (fail-closed secrets, OTLP mapping) sets no level.
-      assert runtime(deploy_runtime_exs()) == []
+      # The generated --deploy runtime.exs (fail-closed secrets, OTLP mapping) sets no level, with and without
+      # the payment part of `--billing stripe`.
+      payments = Map.fetch!(Samen.Gen.Templates.payment_parts("stripe"), "runtime")
+      assert payments =~ "config :samen_core, :billing_provider"
+      for part <- ["", payments], do: assert(runtime(deploy_runtime_exs(part)) == [])
 
       assert runtime("""
              import Config
@@ -225,11 +228,12 @@ defmodule Samen.NoPlaintextPii.Tiers.LoggerGovernanceTest do
   end
 
   # The --deploy runtime.exs the generator emits (rendered with placeholder bindings).
-  defp deploy_runtime_exs do
+  defp deploy_runtime_exs(payments) do
     {"config/runtime.exs", template} =
       Samen.Gen.Templates.files(true, false, true)
       |> Enum.find(&match?({"config/runtime.exs", _}, &1))
 
-    Samen.Gen.App.render(template, module: "MyApp", otp_app: "my_app")
+    names = [module: "MyApp", otp_app: "my_app"]
+    Samen.Gen.App.render(template, [{:payments_runtime, Samen.Gen.App.render(payments, names)} | names])
   end
 end

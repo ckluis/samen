@@ -208,6 +208,14 @@ defmodule Samen.Kms do
   """
   @callback key_in_copy(repo :: module(), subject_id) :: {:ok, boolean()} | {:error, term()}
 
+  # --- a copy of the key elsewhere ---
+  @doc """
+  Whether the key of an erased person is still somewhere this store does not reach: `:none`; `:open`, while the key directory the
+  app's keys were imported from exists; or `{:destroyed, at}`, once that directory is on record as destroyed, whose backups expire
+  counted from `at`. OPTIONAL: `Samen.Vault.backup_exposure/2` asks it, for a store that keys were moved into.
+  """
+  @callback copy_outside(attestation) :: :none | :open | {:destroyed, DateTime.t()} | {:error, term()}
+
   # --- a restored database ---
   @doc """
   Whether the database is the one the store last recorded (`Samen.Kms.Fingerprint.state/1`), or `:failed` when it cannot be read.
@@ -226,7 +234,7 @@ defmodule Samen.Kms do
   @doc "The words the shared messages use for this store, where they differ from those of a key directory (`Samen.Kms.StoreWords`). OPTIONAL."
   @callback store_words() :: map()
 
-  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0, start_check: 1, key_in_copy: 2, restore_state: 0, restore_settled: 1, store_words: 0]
+  @optional_callbacks [list_active_subjects: 0, list_shredded_subjects: 0, store_status: 0, store_id: 0, start_check: 1, key_in_copy: 2, copy_outside: 1, restore_state: 0, restore_settled: 1, store_words: 0]
 
   defmodule StartRefused do
     @moduledoc "Raised when an app would start on a key store that cannot serve this database (`Samen.Kms.start_check!/1`)."
@@ -315,6 +323,7 @@ defmodule Samen.Kms do
   def describe_store_status(:master_key_version_missing), do: "a master key that keys are wrapped under is not among the master keys of this app"
   def describe_store_status(:master_key_mismatch), do: "a master key is not the one this database recorded under its name"
   def describe_store_status(:master_key_retired), do: "a retired master key is still among the master keys of this app"
+  def describe_store_status(:keys_exported), do: "the keys of this database went back to the key directory"
   def describe_store_status(:store_key_unreadable), do: "the managed key store's own key does not open"
 
   def describe_store_status(other) when is_atom(other), do: "the key store is not healthy (#{other})"
