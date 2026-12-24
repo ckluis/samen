@@ -4,7 +4,8 @@
 # Claim: `mix samen.gen.app --deploy --key-store database` makes an app that passes its own gate, starts in production with a master
 # key and not without one, and whose keys, erasures and master key survive what happens to a deployment:
 #
-#   ci        the generated app's own ci.sh, on the managed store (`mix samen.verify.kms_store` included)
+#   ci        the generated app's own ci.sh, on the managed store (`mix samen.verify.kms_store` included), for the whole app and for a
+#             `--headless` one, which has no web, identity or file layer; no other step of CI runs the gate of a headless app
 #   start     refused without a master key, with a malformed and with the published development one; then migrate, the first accounts, start
 #   restore   a dump, an erasure, the dump loaded into another database: it holds the erased person's key, the start on it is refused,
 #             `kms_after_restore` prints a line, that line erases again, the app starts and the person is unreadable
@@ -81,44 +82,63 @@ identity =
 http_port_start = 4700 + rem(System.unique_integer([:positive]), 90)
 port = Samen.Gen.ProbeAbbrev.free_port(http_port_start, 4700, 90, [0])
 
-spec =
-  Gen.build_spec(
-    module: identity.module,
-    prefix: identity.prefix,
-    abbrev: identity.abbrev,
-    target: scratch,
-    web: true,
-    api: true,
-    deploy: true,
-    key_store: "database",
-    port: port
-  )
+# the two halves may run at once: each has an app name, and so a test database, of its own
+part_tag = String.capitalize(part)
 
-try do
-  Gen.validate!(spec)
-rescue
-  e -> halt.(1, "FAIL: the spec did not validate: #{Exception.message(e)}")
-end
+generate = fn layers ->
+  identity =
+    Samen.Gen.ProbeAbbrev.app_identity(
+      Samen.Gen.ProbeAbbrev.probe_base("Genkeys" <> part_tag),
+      Keyword.take(layers, [:web, :api]) ++ [target: "."],
+      Samen.AbbrevRegistry.load(),
+      System.unique_integer([:positive])
+    )
 
-Gen.reserve_abbrevs!(spec)
-Gen.write_app!(spec)
-{dir, app, mod} = {spec.app_dir, spec.otp_app, spec.module}
+  spec =
+    Gen.build_spec(
+      [module: identity.module, prefix: identity.prefix, abbrev: identity.abbrev, target: scratch, key_store: "database", port: port] ++ layers
+    )
 
-if part?.("ci") do
   try do
-    Gen.compile_and_dump!(spec)
+    Gen.validate!(spec)
   rescue
-    e -> halt.(1, "FAIL (ci): the generated app did not compile: #{Exception.message(e)}")
+    e -> halt.(1, "FAIL: the spec did not validate: #{Exception.message(e)}")
   end
 
-  {out, code} = run.("bash", ["ci.sh"], cd: dir, env: [{"MIX_ENV", "test"}, {"SAMEN_KMS_MASTER_KEYS", nil}])
-  expect.(code == 0 and out =~ "samen.verify.kms_store: OK" and out =~ "#{app} CI gate: ALL PASSED", "(ci) the generated app's ci.sh (exit #{code})", out)
-  expect.(not (out =~ "the managed key store is not installed"), "(ci) the gate looked at an app without the store", out)
-  _ = run.("dropdb", ["--if-exists", "#{app}_test"], [])
-  say.("ci — the generated app passes its own gate on the managed key store (#{Float.round((System.monotonic_time(:millisecond) - t0) / 1000, 1)}s)")
+  Gen.reserve_abbrevs!(spec)
+  Gen.write_app!(spec)
+  spec
+end
+
+if part?.("ci") do
+  for {name, layers} <- [{"whole", [web: true, api: true, deploy: true]}, {"headless", [web: false, api: false]}] do
+    began = System.monotonic_time(:millisecond)
+    spec = generate.(layers)
+
+    try do
+      Gen.compile_and_dump!(spec)
+    rescue
+      e -> halt.(1, "FAIL (ci): the #{name} app did not compile: #{Exception.message(e)}")
+    end
+
+    {out, code} = run.("bash", ["ci.sh"], cd: spec.app_dir, env: [{"MIX_ENV", "test"}, {"SAMEN_KMS_MASTER_KEYS", nil}])
+    _ = run.("dropdb", ["--if-exists", "#{spec.otp_app}_test"], [])
+    expect.(code == 0 and out =~ "samen.verify.kms_store: OK" and out =~ "#{spec.otp_app} CI gate: ALL PASSED", "(ci) the #{name} app's ci.sh (exit #{code})", out)
+    expect.(not (out =~ "the managed key store is not installed"), "(ci) the gate looked at an app without the store", out)
+
+    # only the app without identity and files may say that it has nothing to erase there
+    for class <- ["derived_linkable", "storage_key"] do
+      expect.(out =~ "#{class}: NOT APPLICABLE" == (name == "headless"), "(ci) what the #{name} app's erasure check says of #{class}", out)
+    end
+
+    say.("ci — the #{name} app passes its own gate on the managed key store (#{Float.round((System.monotonic_time(:millisecond) - began) / 1000, 1)}s)")
+  end
 end
 
 if part?.("drill") do
+  spec = generate.(web: true, api: true, deploy: true)
+  {dir, app, mod} = {spec.app_dir, spec.otp_app, spec.module}
+
   # ---- the release --------------------------------------------------------------------------------------------------------
 
   user = System.get_env("USER") || "postgres"

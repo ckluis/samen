@@ -11,6 +11,11 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the erasure check knows an app that has no blind index and no stored file
+
+- `mix samen.verify.erasure_completeness` asks the database when it discovers no `_bidx` or no `storage_key` column. When every table of the app is there and none has such a column, it prints `NOT APPLICABLE` for that class. Otherwise zero fails the gate, and the output says what the database showed.
+- The gate of an app generated with `--headless` runs to its end. CI generates one and runs it, in the step `gen_key_store_app`.
+
 ### Added: generated apps on the managed key store, and the store in production
 
 - `mix samen.gen.app --key-store database` makes an app whose keys are in its database, each encrypted under a master key that is not. The app needs no volume for keys. The default stays `file`, the protected folder outside the database.

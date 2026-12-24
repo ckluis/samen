@@ -229,6 +229,89 @@ defmodule Samen.Erasure.CompletenessTest do
   end
 
   # ======================================================================
+  # AN APP THAT HAS NONE — the database says so, never the discovery
+  # ======================================================================
+
+  # what a migrated database of `resources` holds, a kernel table beside them
+  defp migrated(resources) do
+    for r <- resources, into: %{"aud_event" => ["id", "payload"]} do
+      {AshPostgres.DataLayer.Info.table(r), Enum.map(Ash.Resource.Info.attributes(r), &to_string(&1.source))}
+    end
+  end
+
+  describe "an empty class" do
+    test "is not applicable when every table is in the database and none has such a column" do
+      assert {:ok, report} = check([Bag], database_columns: migrated(with_transcript([Bag])))
+      assert %{count: 0, applicable: false} = report.derived_linkable
+      assert %{count: 0, applicable: false} = report.storage_key
+
+      # the control: an app that has them says so
+      assert {:ok, report} = check(@clean, database_columns: migrated(with_transcript(@clean)))
+      assert %{count: 2, applicable: true} = report.derived_linkable
+      assert %{count: 2, applicable: true} = report.storage_key
+    end
+
+    test "fails when the database has such a column that the discovery did not see" do
+      # the table is in the database, and its domain is not among the app's
+      columns = migrated(with_transcript([Bag, Credential]))
+      assert {:error, {:no_residues_discovered, :derived_linkable}} = check([Bag], database_columns: columns)
+      assert Completeness.absence(:derived_linkable, [Bag], columns) == {:present, ["cpc_credential.cpc_email_bidx"]}
+      assert Completeness.absence(:storage_key, [Bag], columns) == :none
+
+      columns = migrated(with_transcript([Bag, File]))
+      assert {:error, {:no_residues_discovered, :storage_key}} = check([Bag], database_columns: columns)
+      assert {:present, [column]} = Completeness.absence(:storage_key, [Bag], columns)
+      assert column =~ "fil_storage_key"
+    end
+
+    test "fails when the database does not hold the app's tables, and when no resource has one" do
+      columns = migrated([Bag])
+      run = AshPostgres.DataLayer.Info.table(Samen.AI.Agent.Run)
+      assert Completeness.absence(:storage_key, [Bag], columns) == :none
+      assert Completeness.absence(:storage_key, with_transcript([Bag]), columns) == {:unproven, [run]}
+      assert {:error, {:no_residues_discovered, :derived_linkable}} = check([Bag], database_columns: columns)
+      assert Completeness.absence(:storage_key, [], columns) == {:unproven, []}
+    end
+
+    test "is asked of the real database: tables and columns by their physical names, without Postgres's own" do
+      :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
+      assert {:ok, columns} = Completeness.database_columns(SamenCore.TestRepo)
+      assert Enum.any?(columns["pii_vault"], &String.ends_with?(&1, "subject_id"))
+      refute Map.has_key?(columns, "pg_class")
+      refute Map.has_key?(columns, "tables")
+    end
+
+    test "fails the mix task, which names the columns the discovery missed; without a repo it says that nothing is known" do
+      :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
+      keys = [:host_domains, :verify_repo, :repo, :blind_index_erasure_specs, :file_erasure_specs, :retention_specs, :custom_bag_erasure_specs]
+      before = for key <- keys, do: {key, Application.fetch_env(:samen_core, key)}
+      shell = Mix.shell()
+
+      on_exit(fn ->
+        Mix.shell(shell)
+        for {key, was} <- before, do: if(was == :error, do: Application.delete_env(:samen_core, key), else: Application.put_env(:samen_core, key, elem(was, 1)))
+      end)
+
+      Mix.shell(Mix.Shell.Process)
+      Application.put_env(:samen_core, :verify_repo, SamenCore.TestRepo)
+
+      # the kernel's own domains: no blind index in this database, and files in the tables of a domain that is not among them
+      assert_raise Mix.Error, ~r/empty storage_key discovery/, fn -> Mix.Tasks.Samen.Verify.ErasureCompleteness.run([]) end
+      assert_received {:mix_shell, :error, ["The database has them, in tables the discovery did not see: " <> names]}
+      assert names =~ "nef_file.nef_storage_key"
+
+      Application.put_env(:samen_core, :host_domains, [])
+      assert_raise Mix.Error, ~r/empty derived_linkable discovery/, fn -> Mix.Tasks.Samen.Verify.ErasureCompleteness.run([]) end
+      assert_received {:mix_shell, :error, ["No resource with a table was found: " <> _]}
+
+      Application.delete_env(:samen_core, :verify_repo)
+      Application.delete_env(:samen_core, :repo)
+      assert_raise Mix.Error, ~r/empty derived_linkable discovery/, fn -> Mix.Tasks.Samen.Verify.ErasureCompleteness.run([]) end
+      assert_received {:mix_shell, :error, ["The database could not be read, " <> _]}
+    end
+  end
+
+  # ======================================================================
   # ACTIVATION — derivation + install register the real subject-keyed arms
   # ======================================================================
 

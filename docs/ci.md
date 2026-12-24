@@ -335,7 +335,8 @@ the endpoint secret are redacted from its output, and the keys live only in volu
 `samen_core/priv/gen_app_key_store_probe.exs` generates an app with `--deploy --key-store database` (ADR-057). `GEN_KEY_STORE_PART` picks
 a half, and each half is a step in `pr` and `full`:
 
-- `gen_key_store_app`: the app passes its own `ci.sh`, `mix samen.verify.kms_store` included.
+- `gen_key_store_app`: the app passes its own `ci.sh`, `mix samen.verify.kms_store` included, and so does a `--headless` app on the
+  managed store. It is the one step that runs the gate of a headless app to its end.
 - `gen_key_store_drill`: a production release of the app, through its binary alone, against a throwaway Postgres with TLS. It is refused
   without a usable master key, and then starts; a person is erased after a dump, the dump is loaded into another database, the start
   there is refused until the line `kms.after_restore` prints has run, and the person is unreadable afterwards; the master key is changed

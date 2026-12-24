@@ -1,0 +1,20 @@
+# SABOTAGE: The erasure check takes an empty class for one the app does not have although nobody asked the 
+#   database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/completeness_test.exs
+# MUST_FAIL: empty derived-linkable discovery fails closed
+diff --git a/samen_core/lib/samen/erasure/completeness.ex b/samen_core/lib/samen/erasure/completeness.ex
+index bb19c06e..1e87e425 100644
+--- a/samen_core/lib/samen/erasure/completeness.ex
++++ b/samen_core/lib/samen/erasure/completeness.ex
+@@ -333,7 +333,7 @@ defmodule Samen.Erasure.Completeness do
+   # Without the database's word an empty class is a failed discovery.
+   defp absent?(class, opts) do
+     case opts[:database_columns] do
+-      nil -> false
++      nil -> true
+       columns -> absence(class, resources(opts), columns) == :none
+     end
+   end
