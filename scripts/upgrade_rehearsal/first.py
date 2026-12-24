@@ -61,7 +61,8 @@ class Steps:
                          ('{:phoenix_html, "~> 4.1"}', '{:phoenix_html, "~> 4.1 and >= 4.4.0"}')):
             self.a.sub("mix.exs", old, new)
         self.mix("deps.get")
-        self.mix("deps.update", *"ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix".split())
+        locked = self.a.read("mix.lock")   # the guide: leave out a name the app does not lock
+        self.mix("deps.update", *[d for d in "ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix".split() if '"%s": {' % d in locked])
 
     def A7(self):
         self.both('config :ash, keyset_signing_secret: "ledgerly_local_dogfood_keyset_signing_secret_at_least_32_bytes"\n')
@@ -263,7 +264,7 @@ class Steps:
     def D26(self):
         p = "lib/ledgerly/vertical.ex"
         self.a.sub(p, "vault(:pii_secret)", "vault(:pii_sensitive)")
-        self.a.sub(p, "vault: :pii_secret", "vault: :pii_sensitive")
+        self.a.sub(p, "pii_attribute(:secret, :string, vault: :pii_secret)", "pii_attribute(:secret, :string, vault: :pii_sensitive)")
 
     def D28(self):
         self.copy("ci.sh")
@@ -296,6 +297,8 @@ config :samen_core, Samen.Scopes.Identity,
         s = self.a.read(p)
         i = s.index("  use Samen.Scopes.Identity,")
         self.a.write(p, s[:i] + s[s.index("  use ", i + 5):])
+        for name in ("User", "Membership", "ApiKey"):
+            self.a.sub("test/support/api_case.ex", "Ledgerly.Operator.%s\n" % name, "Samen.Scopes.Identity.%s\n" % name)
         self.copy(KEY_PLUG)
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
         self.a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
@@ -308,6 +311,12 @@ config :samen_core, Samen.Scopes.Identity,
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
         self.mix("samen.verify.catalog_meaning", "--shrink")
         self.mix("samen.verify.openapi", "--router", "LedgerlyWeb.Api.Router", "--version", "v1", "--update")
+
+    def tests(self):
+        """E4: the shared sandbox and the test database."""
+        for p in ("test/support/api_case.ex", "test/support/data_case.ex"):
+            self.a.sub(p, "    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Ledgerly.Repo)\n    Ecto.Adapters.SQL.Sandbox.mode(Ledgerly.Repo, {:shared, self()})\n", "    Samen.TestSandbox.shared!(Ledgerly.Repo)\n")
+        self.a.sub("test/test_helper.exs", "_ = Ecto.Adapters.Postgres.storage_down(Repo.config())\n:ok = Ecto.Adapters.Postgres.storage_up(Repo.config())\n", ":ok = Samen.TestDb.reset!(Repo.config())\n")
 
     def C9(self):
         self.mix("samen.verify.catalog_meaning", "--init")
@@ -356,8 +365,10 @@ class Leg:
     def build_old(self):
         archive(REV, self.w + "/old")
         core = self.w + "/old/samen_core"
-        self.phase("first: the generator of v0.1.0", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-compile", "--target", os.path.dirname(self.old_app.path)], cwd=core, env=NO_LANE)))
+        self.phase("first: the generator of v0.1.0", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "lg", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-compile", "--target", os.path.dirname(self.old_app.path)], cwd=core, env=NO_LANE)))
         shutil.copy(self.w + "/old/driftwood/mix.lock", self.old_app.path)   # the packages of its day
+        # what the generator does after it compiled, here with those packages
+        self.phase("first: the first compile of the old app", lambda: [sh("mix " + c, cwd=self.old_app.path, env=NO_LANE) for c in ("deps.get", "samen.catalog.dump --output schema.dict.json", "samen.verify.api_contract --version v1 --update")])
         # what this app needed before it could run in production at all: a prod.exs, and the key store of files
         self.old_app.write("config/prod.exs", "import Config\n\nconfig :logger, level: :info\n")
         s = self.old_app.read(RUNTIME)
@@ -381,15 +392,17 @@ class Leg:
         with open(self.w + "/old/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:                                    # A4
             reserve(self.tree, APP, json.load(f)["hosts"][APP])
         ref = App(self.w + "/reference/ledgerly", APP)                                                                          # A5
-        sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-reserve-abbrevs", "--no-compile", "--target", os.path.dirname(ref.path)], cwd=self.tree + "/samen_core", env=NO_LANE)
+        sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "lg", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-reserve-abbrevs", "--no-compile", "--target", os.path.dirname(ref.path)], cwd=self.tree + "/samen_core", env=NO_LANE)
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         # the development database of the rehearsal: a copy of the filled one
         self.app.append("config/dev.exs", 'config :ledgerly, Ledgerly.Repo, hostname: "localhost", port: %d, username: "%s", database: "first_dev"\n' % (self.c.port, self.c.user))
+        self.app.append("config/test.exs", 'config :ledgerly, Ledgerly.Repo, hostname: "localhost", port: %d, username: "%s"\n' % (self.c.port, self.c.user))
         self.steps = Steps(self.app, ref, self.tree, NO_LANE, self.c.user)
         for step in ORDER:
             print("  step " + step, flush=True)
             getattr(self.steps, step)()
         self.gap()
+        self.steps.tests()
         gate = self.phase("first: the gate of the upgraded app (G2)", lambda: sh("bash ci.sh", cwd=self.app.path, env={**NO_LANE, "MIX_ENV": "test", "PGPORT": str(self.c.port)})[1])
         check("the gate passes", "ledgerly CI gate: ALL PASSED" in gate, gate)
         self.phase("first: release of the upgraded app", self.app.release)
