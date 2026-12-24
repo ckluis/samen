@@ -8,10 +8,11 @@ defmodule Samen.Gen.Workflows do
 
     * `lib/<app>/automation.ex`, the domain with the five resources, whose prefixes `Samen.Abbrev.Allocator` picks;
     * in `config/config.exs` the domain in both lists, and the resources the engine writes to. `<App>.Vertical.Record`, where there
-      is one, sends its changes to the workflows;
+      is one, sends its changes to the workflows. Where the memberships are, when the app does not say it yet;
     * one migration, which calls `Samen.Automation.Migration.create_all/2`;
     * one line in the router, for the pages under `/automation`;
-    * `test/workflows_test.exs`, in which a workflow runs to its decision and to its end.
+    * `test/workflows_test.exs`, in which a workflow runs to its decision and to its end, and the guard over the tenant mounts that
+      every `mix samen.gen.scope` leaves in an app (`test/tenant_authn_coverage_test.exs`), when it is not there.
   """
 
   alias Samen.Abbrev.Allocator
@@ -30,10 +31,12 @@ defmodule Samen.Gen.Workflows do
     config = read!(app, "config/config.exs")
     router = read!(app, "lib/#{app.otp_app}_web/router.ex")
     refuse_mounted!(app, config)
-    unless AppSource.identity(app.app_dir, app.app_module), do: refuse!("the app has no Identity: a workflow acts for a person, and people decide in it")
+
+    identity =
+      AppSource.identity(app.app_dir, app.app_module) || refuse!("the app has no Identity: a workflow acts for a person, and people decide in it")
 
     abbrevs = propose!(app, registry)
-    b = bindings(app, abbrevs)
+    b = bindings(app, abbrevs, identity, config)
     render = &App.render(&1, b)
 
     writes = [
@@ -130,7 +133,7 @@ defmodule Samen.Gen.Workflows do
     Regex.replace(@scope_open, router, &(&1 <> line), global: false)
   end
 
-  defp bindings(app, abbrevs) do
+  defp bindings(app, abbrevs, identity, config) do
     record = "#{app.app_module}.Vertical.Record"
     record? = Enum.any?(Path.wildcard(path(app, "lib/#{app.otp_app}/**/*.ex")), &(File.read!(&1) =~ "defmodule #{record} do"))
 
@@ -138,7 +141,8 @@ defmodule Samen.Gen.Workflows do
       "module" => app.app_module,
       "otp_app" => to_string(app.otp_app),
       "abbrevs" => Enum.map_join(abbrevs, ", ", fn {key, abbrev} -> "#{key}: #{inspect(abbrev)}" end),
-      "identity" => AppSource.identity(app.app_dir, app.app_module),
+      "identity" => identity,
+      "membership" => if(membership?(config), do: "", else: "config :samen_core, Samen.Identity.ActiveMember, membership: #{identity}.Membership\n"),
       "events" => if(record?, do: "event_resources: [#{record}]", else: "event_resources: []"),
       "trigger" => if(record?, do: ~s|trigger_kind: :resource_event, resource_key: "#{record}", event: "created"|, else: "trigger_kind: :manual"),
       "start" =>
@@ -149,6 +153,9 @@ defmodule Samen.Gen.Workflows do
       "workflow" => if(record?, do: "_workflow", else: "workflow")
     }
   end
+
+  # Whose rights a workflow acts with, and who may decide in it: an app made by an earlier release may not say it yet.
+  defp membership?(config), do: config =~ ~r/^[^#\n]*(?:Samen\.Identity\.ActiveMember,\s*membership:|\bapprover_membership:)/m
 
   defp owner(app, key), do: "#{app.scope_module}.#{@resources[key]}"
   defp path(app, rel), do: Path.join(app.app_dir, rel)
@@ -184,7 +191,7 @@ defmodule Samen.Gen.Workflows do
       repo: <%= module %>.Repo,
       <%= events %>
 
-    config :samen_core, Samen.Automation.Remind, reminder_module: <%= module %>.Automation.Reminder, repo: <%= module %>.Repo
+    <%= membership %>config :samen_core, Samen.Automation.Remind, reminder_module: <%= module %>.Automation.Reminder, repo: <%= module %>.Repo
     config :samen_core, Samen.Automation.Escalate, escalation_module: <%= module %>.Automation.Escalation, repo: <%= module %>.Repo
     """
   end
@@ -203,9 +210,9 @@ defmodule Samen.Gen.Workflows do
 
   defp route do
     """
+
         # Workflows (ADR-061): the list, the editor, the runs and the decisions, under `/automation`.
         samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
-
     """
   end
 

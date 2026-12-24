@@ -67,6 +67,7 @@ steps, in order:
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
 - **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 - **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
+- **D57** Workflows in an app that has none — The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2865,6 +2866,30 @@ Find it: `rg -n 'EventCapture|event_resources|trigger_manual' lib config test`
 
 **Check.** Save a workflow for a resource of the list with a `wait` step of the mode `event`, start it on a record and change the record: the
 run's history has a move with the cause `event`.
+
+### D57. Workflows in an app that has none
+
+**Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
+
+**When this applies.** Your app has the web layer and does not mount Automation, and you want workflows. Without this step nothing
+changes. An app that mounts Automation has them: its steps are D50 to D55.
+
+1. Commit your work, then run `mix samen.gen.scope --workflows` in the app. It writes the domain `<App>.Automation`, its config, one
+   migration, one line in the router and `test/workflows_test.exs`. It reserves five prefixes with the allocator.
+2. When the command names something it does not find, it has written nothing. An app of v0.1.0 needs the labels `@current_org_labels` in its
+   router and Identity in one of its domains; the message says which is missing.
+3. Read the config it wrote. `event_resources` holds `<App>.Vertical.Record` when the app has that resource. What a resource costs there, and how to
+   choose, is in D55.
+4. Run `mix ecto.migrate`, then `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary with the rest.
+5. An `application.ex` that does not call `Samen.Jobs.install_defaults/1` needs the queues of D54 and the scans of the new resources by hand.
+
+To take them out again before anybody made a workflow, roll the migration back and remove what step 1 wrote. The rollback deletes the
+workflows and the history of their runs.
+
+Find it: `rg -n 'Samen.Scopes.Automation|samen_automation_routes' lib`
+
+**Check.** `mix test test/workflows_test.exs` passes: a workflow runs to its decision, and the decision takes it to its end. An admin who
+is signed in finds "Automation" in the navigation.
 
 ### D70. The framework describes more of its tables
 

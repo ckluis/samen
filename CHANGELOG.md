@@ -11,6 +11,16 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: `mix samen.gen.scope --workflows` gives an app workflows
+
+- The command adds the framework's workflows (ADR-061) to an app that has none, new or old: the domain with its five resources, the config, one migration, the pages under `/automation` behind the app's sign-in gate, and a test in which a workflow runs to its decision and to its end. It writes about forty lines beside the tests, and nothing at all when something it needs is missing.
+- `mix samen.gen.app` makes the same app as before, without workflows.
+- `Samen.Automation.Migration.create_all/2` creates the five tables of the Automation scope with their indexes and catalog rows, and `drop_all/1` removes them.
+- Driftwood's demo data has an example, "Credit check for a customer": an admin starts it on a company, an admin decides, and the run waits until the company is changed. Driftwood lists `Driftwood.Crm.Company` in `event_resources`.
+- After a decision the focus goes to the answer, also when the decision is refused and the form stays.
+- `mix samen.gen.scope` keeps the indentation of the closing bracket of the domain lists.
+- An existing app that wants workflows: step D57 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a page to edit a workflow, step by step
 
 - `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.

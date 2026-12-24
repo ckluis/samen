@@ -78,7 +78,8 @@ defmodule Samen.Gen.WorkflowsTest do
     add!(ctx)
     router = source(ctx.app, "lib/acme_web/router.ex")
 
-    assert router =~ ~s|scope "/" do\n    pipe_through(:browser)\n    # Workflows|
+    assert length(String.split(source(ctx.app, "config/config.exs"), "Samen.Identity.ActiveMember, membership:")) == 2
+    assert router =~ ~s|scope "/" do\n    pipe_through(:browser)\n\n    # Workflows|
     assert router =~ "samen_automation_routes(:automation, Acme.Automation, repo: Acme.Repo, labels: @current_org_labels)"
     assert source(ctx.app, "test/tenant_authn_coverage_test.exs") =~ "defmodule AcmeWeb.TenantAuthnCoverageTest"
   end
@@ -99,7 +100,7 @@ defmodule Samen.Gen.WorkflowsTest do
     end
 
     app_lines = Enum.sum(for {file, source} <- now, not String.starts_with?(file, "test/"), do: lines(source) - lines(before[file] || ""))
-    assert app_lines in 1..60, "it costs #{app_lines} lines outside the tests"
+    assert app_lines in 1..45, "it costs #{app_lines} lines outside the tests"
   end
 
   test "the five prefixes are different, new, and reserved for the app's own resources", ctx do
@@ -123,6 +124,20 @@ defmodule Samen.Gen.WorkflowsTest do
     assert settings(ctx.app)[:samen_core][Samen.Automation][:event_resources] == []
     assert source(ctx.app, "test/workflows_test.exs") =~ "trigger_manual"
     assert source(ctx.app, "test/workflows_test.exs") =~ "trigger_kind: :manual"
+  end
+
+  test "an app that does not say where its memberships are is told, and one that does keeps its line", ctx do
+    app!(ctx.app, "web_api")
+    line = "config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership"
+    assert source(ctx.app, "config/config.exs") =~ line
+    before = settings(ctx.app)[:samen_core][Samen.Identity.ActiveMember]
+
+    # Commented out, the line says nothing.
+    edit!(ctx.app, "config/config.exs", line, "# " <> line)
+    assert settings(ctx.app)[:samen_core][Samen.Identity.ActiveMember] == nil
+    add!(ctx)
+    assert settings(ctx.app)[:samen_core][Samen.Identity.ActiveMember] == before
+    assert length(String.split(source(ctx.app, "config/config.exs"), "\n" <> line)) == 2
   end
 
   describe "is refused, with nothing written, when" do
