@@ -128,6 +128,15 @@ defmodule Samen.Extension do
               "Whether the app lists the resource in `event_resources`, so that its writes start and wake workflows " <>
                 "(`Samen.Automation.EventSources`). Set by `use Samen.Resource`."
           ],
+          framework: [
+            type: :boolean,
+            required: false,
+            default: false,
+            doc:
+              "When true, the framework's own code declares the resource, so an app cannot edit its catalog texts: a " <>
+                "synonym of it that names a table of the app's own is left out (`Samen.Catalog.Synonyms`). Set by the " <>
+                "framework's blueprints via `use Samen.Resource, framework: true`; an app never sets it."
+          ],
           keyset_sort: [
             type: :atom,
             required: false,
@@ -196,6 +205,8 @@ defmodule Samen.Extension do
       # EventSource: a resource the app lists in `event_resources` sends events to the workflows (ADR-061 §6).
       Samen.Transformers.EventSource,
       Samen.Transformers.EventSourceOrg,
+      # VersionMeaning: a generated `<Resource>.Version` table describes itself in the catalog; no author writes that resource.
+      Samen.Transformers.VersionMeaning,
       # OperatorFields: the operator's fields become attributes, before MaterializePii and AbbrevStorage give them their
       # columns; OperatorFieldsAccept lets the primary create and update take them (ADR-058 §6).
       Samen.Transformers.OperatorFields,

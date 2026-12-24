@@ -51,6 +51,7 @@ defmodule Samen.CustomObjects.Record do
   to the sealed jsonb zone, never issuing DDL at runtime.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.CustomObjects.Domain,
     data_layer: AshPostgres.DataLayer,

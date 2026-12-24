@@ -37,6 +37,7 @@ defmodule Samen.AI.Agent.FoldSource do
   `afs_withdrawn_at` — it never deletes.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

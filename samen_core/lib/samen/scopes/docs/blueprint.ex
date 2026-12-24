@@ -78,6 +78,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
         (`#{unquote(abbrev)}_doc`), no publish workflow, no shared storage.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -85,29 +86,51 @@ defmodule Samen.Scopes.Docs.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A document with a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["internal document"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_doc")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:title, :string, public?: true, allow_nil?: false)
+          attribute(:title, :string, public?: true, allow_nil?: false,
+            description: "Title of the document; required."
+          )
           # Plain freeform content — FreeTextScan-guarded (see moduledoc).
-          attribute(:body, :string, public?: true)
+          attribute(:body, :string, public?: true,
+            description: "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body."
+          )
           # The generic object-ref anchor (mirrors Samen.Scopes.Work.Task) —
           # CRM/host-agnostic, never a belongs_to. Org-scope enforced at the
           # samen_web ObjectRef.resolve write boundary, not here.
-          attribute(:subject_key, :string, public?: true)
-          attribute(:subject_id, :uuid, public?: true)
+          attribute(:subject_key, :string, public?: true,
+            description: "Kind of object the document is attached to, as its object-reference key such as crm.person; empty for one that stands alone."
+          )
+          attribute(:subject_id, :uuid, public?: true,
+            description: "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first."
+          )
           attribute(:custom, :map, public?: true)
           # Plain uuid — mirrors Samen.Scopes.Work.Task.owner_id (no cross-scope
           # coupling to a specific Identity module shape at mount time).
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid, public?: true,
+            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+          )
         end
 
         pii do
           vault(:pii_doc_body)
-          pii_attribute(:secure_body, :string, vault: :pii_doc_body)
+          pii_attribute(:secure_body, :string, vault: :pii_doc_body,
+            description: "Text of the document that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         changes do
@@ -155,12 +178,23 @@ defmodule Samen.Scopes.Docs.Blueprint do
         (`#{unquote(abbrev)}_note`), no publish workflow, no shared storage.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "A short note without a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["annotation"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_note")
@@ -169,16 +203,26 @@ defmodule Samen.Scopes.Docs.Blueprint do
 
         attributes do
           # Plain freeform content — FreeTextScan-guarded (see moduledoc).
-          attribute(:body, :string, public?: true)
-          attribute(:subject_key, :string, public?: true)
-          attribute(:subject_id, :uuid, public?: true)
+          attribute(:body, :string, public?: true,
+            description: "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body."
+          )
+          attribute(:subject_key, :string, public?: true,
+            description: "Kind of object the note is attached to, as its object-reference key such as crm.person; empty for one that stands alone."
+          )
+          attribute(:subject_id, :uuid, public?: true,
+            description: "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first."
+          )
           attribute(:custom, :map, public?: true)
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid, public?: true,
+            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+          )
         end
 
         pii do
           vault(:pii_note_body)
-          pii_attribute(:secure_body, :string, vault: :pii_note_body)
+          pii_attribute(:secure_body, :string, vault: :pii_note_body,
+            description: "Text of the note that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         changes do

@@ -1,0 +1,19 @@
+# SABOTAGE: A clash between two framework tables is dropped instead of named.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_synonyms_test.exs
+# MUST_FAIL: RED: a clash between two tables of the framework stays a violation, and nothing is left out
+diff --git a/samen_core/lib/samen/catalog/synonyms.ex b/samen_core/lib/samen/catalog/synonyms.ex
+index bd58a77a..e15c471b 100644
+--- a/samen_core/lib/samen/catalog/synonyms.ex
++++ b/samen_core/lib/samen/catalog/synonyms.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Catalog.Synonyms do
+   @spec normalize(String.t()) :: String.t()
+   def normalize(name), do: name |> String.trim() |> String.downcase() |> String.replace("_", " ")
+ 
+-  defp own?(resource), do: Ash.Resource.Info.resource?(resource) and not Samen.Info.framework?(resource)
++  defp own?(resource), do: Ash.Resource.Info.resource?(resource)
+ 
+   defp names(resource) do
+     %{label: label, synonyms: synonyms} = Meaning.table(resource)

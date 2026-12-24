@@ -77,6 +77,7 @@ defmodule Samen.Scopes.Tags.Blueprint do
         enum (spec-questions c7 — never free hex). Archivable (ADR-040 §5.9). No PII.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -156,6 +157,7 @@ defmodule Samen.Scopes.Tags.Blueprint do
         a real destroy). Unique per (tag, subject) — host migration.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

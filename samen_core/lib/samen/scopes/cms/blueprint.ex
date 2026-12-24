@@ -202,6 +202,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         (`<Page>.Archival`, issue #96 D3); the cascades are Block's listeners.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -211,21 +212,40 @@ defmodule Samen.Scopes.Cms.Blueprint do
           archival_signals: unquote(signals_mod),
           versioned: :snapshot
 
+        resource do
+          description(
+            "A page of an organization's website, written as a draft and then published. The archive action archives its blocks too. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["web page"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_page")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:title, :string, public?: true, allow_nil?: false)
-          attribute(:slug, :string, public?: true)
-          attribute(:body, :string, public?: true)
+          attribute(:title, :string, public?: true, allow_nil?: false,
+            description: "Title of the page; required."
+          )
+          attribute(:slug, :string, public?: true,
+            description: "The part of the web address that names the page, such as pricing. Samen does not check that it is unique."
+          )
+          attribute(:body, :string, public?: true,
+            description: "Text of the page."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :published, :archived]]
+            constraints: [one_of: [:draft, :published, :archived]],
+            description: "Where the page stands, draft by default. The publish action sets published together with published_at; archived here is a state of the text, apart from archiving the row."
           )
-          attribute(:published_at, :utc_datetime, public?: true)
+          attribute(:published_at, :utc_datetime, public?: true,
+            description: "When the page was published, filled by the publish action."
+          )
           attribute(:custom, :map, public?: true)
         end
 
@@ -233,6 +253,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
           # The page ▸cascade block composition (ADR-040 §5.4). Inverse of
           # Block's `belongs_to :page`.
           has_many :blocks, unquote(block_mod) do
+            description("The blocks of the page; they are archived and restored with it.")
             public?(true)
             destination_attribute(:page_id)
           end
@@ -365,6 +386,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         content the reader is not otherwise authorized to see.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -374,28 +396,50 @@ defmodule Samen.Scopes.Cms.Blueprint do
           versioned: :snapshot,
           embeddable: [:title, :body]
 
+        resource do
+          description(
+            "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["article", "blog post", "help article"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_post")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:title, :string, public?: true, allow_nil?: false)
-          attribute(:slug, :string, public?: true)
-          attribute(:body, :string, public?: true)
-          attribute(:excerpt, :string, public?: true)
+          attribute(:title, :string, public?: true, allow_nil?: false,
+            description: "Title of the article; required."
+          )
+          attribute(:slug, :string, public?: true,
+            description: "The part of the web address that names the article. Samen does not check that it is unique."
+          )
+          attribute(:body, :string, public?: true,
+            description: "Text of the article."
+          )
+          attribute(:excerpt, :string, public?: true,
+            description: "Short version of the article for lists."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :published, :archived]]
+            constraints: [one_of: [:draft, :published, :archived]],
+            description: "Where the article stands, draft by default. The publish action sets published together with published_at; archived here is a state of the text, apart from archiving the row."
           )
-          attribute(:published_at, :utc_datetime, public?: true)
+          attribute(:published_at, :utc_datetime, public?: true,
+            description: "When the article was published, filled by the publish action."
+          )
           attribute(:custom, :map, public?: true)
           # T78 (spec §I5) — the KB reuse seam. See moduledoc.
           attribute(:visibility, :atom,
             public?: true,
             default: :internal,
-            constraints: [one_of: [:internal, :public]]
+            constraints: [one_of: [:internal, :public]],
+            description: "Who the article is for, internal by default. The public help pages show an article only when it is public and published."
           )
         end
 
@@ -519,6 +563,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         `Block.Version` snapshot; history is read from `<Module>.Version`.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -527,26 +572,46 @@ defmodule Samen.Scopes.Cms.Blueprint do
           archivable: true,
           versioned: :snapshot
 
+        resource do
+          description(
+            "A piece of content, such as a hero or a quote, on a page or for use on several. Archivable, on its own or with its page. Every change is kept as a version. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["content block"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_block")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name editors find the block by; required."
+          )
           attribute(:block_type, :atom,
             public?: true,
             default: :generic,
-            constraints: [one_of: [:hero, :callout, :testimonial, :richtext, :image, :video, :generic]]
+            constraints: [one_of: [:hero, :callout, :testimonial, :richtext, :image, :video, :generic]],
+            description: "What kind of piece it is, generic by default; it decides what content holds."
           )
           # JSON bag for block content — authored CMS fragment, not PII.
-          attribute(:content, :map, public?: true)
-          attribute(:position, :integer, public?: true, default: 0)
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:content, :map, public?: true,
+            description: "The content itself, as a map whose keys follow from the kind of block."
+          )
+          attribute(:position, :integer, public?: true, default: 0,
+            description: "Order number of the block on its page, 0 by default."
+          )
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the block is to be shown, true by default."
+          )
         end
 
         relationships do
           belongs_to :page, unquote(page_mod) do
+            description("The page the block is on, empty for one that is on none; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -629,6 +694,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         not a composition child of any other CMS resource in this scope).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -636,23 +702,45 @@ defmodule Samen.Scopes.Cms.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "An image, video, sound or document used on the website, as a description of a file that is stored elsewhere. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["media asset"])
+          field(:size_bytes, units: "bytes")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_media")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:file_name, :string, public?: true, allow_nil?: false)
-          attribute(:content_type, :string, public?: true)
-          attribute(:size_bytes, :integer, public?: true)
+          attribute(:file_name, :string, public?: true, allow_nil?: false,
+            description: "Name of the file; required."
+          )
+          attribute(:content_type, :string, public?: true,
+            description: "MIME type of the file, such as image/png, as the app states it."
+          )
+          attribute(:size_bytes, :integer, public?: true,
+            description: "Size of the file, as the app states it."
+          )
           # Opaque external storage reference — not PII.
-          attribute(:storage_key, :string, public?: true)
+          attribute(:storage_key, :string, public?: true,
+            description: "Where the file is stored, an opaque reference the app sets. Uploads that go through Samen.Files are in the files table instead."
+          )
           # Authored accessibility text — not PII (deliberate non-PII classification).
-          attribute(:alt_text, :string, public?: true)
+          attribute(:alt_text, :string, public?: true,
+            description: "Text that says what the picture shows, for readers who cannot see it."
+          )
           attribute(:media_type, :atom,
             public?: true,
             default: :image,
-            constraints: [one_of: [:image, :video, :document, :audio]]
+            constraints: [one_of: [:image, :video, :document, :audio]],
+            description: "What kind of file it is, image by default."
           )
         end
 
@@ -694,6 +782,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         Archivable. No cascade (§5.4 default).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -701,25 +790,45 @@ defmodule Samen.Scopes.Cms.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "One entry of a menu of the website, with its text and link. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["menu item"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_navigation")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:label, :string, public?: true, allow_nil?: false)
-          attribute(:url, :string, public?: true)
+          attribute(:label, :string, public?: true, allow_nil?: false,
+            description: "Text of the entry; required."
+          )
+          attribute(:url, :string, public?: true,
+            description: "Address the entry leads to."
+          )
           attribute(:nav_type, :atom,
             public?: true,
             default: :main,
-            constraints: [one_of: [:main, :footer, :sidebar, :utility]]
+            constraints: [one_of: [:main, :footer, :sidebar, :utility]],
+            description: "Which menu the entry is in, main by default."
           )
-          attribute(:position, :integer, public?: true, default: 0)
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:position, :integer, public?: true, default: 0,
+            description: "Order number of the entry in its menu, 0 by default."
+          )
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the entry is to be shown, true by default."
+          )
           attribute(:target, :atom,
             public?: true,
             default: :self,
-            constraints: [one_of: [:self, :blank]]
+            constraints: [one_of: [:self, :blank]],
+            description: "Whether the link opens in the same window, which is the default, or in a new one."
           )
         end
 
@@ -774,6 +883,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         fixture for this scope (two independent belongs_to consumers).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -781,30 +891,56 @@ defmodule Samen.Scopes.Cms.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "What search engines and link previews show for a page or an article. Archivable; it stays when its page or article is archived. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["search engine settings"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_seo_meta")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:meta_title, :string, public?: true)
+          attribute(:meta_title, :string, public?: true,
+            description: "Title for search results, when it differs from the title of the page."
+          )
           # Authored marketing copy: explicitly classified non-PII (see moduledoc).
-          attribute(:description, :string, public?: true)
-          attribute(:canonical_url, :string, public?: true)
-          attribute(:og_title, :string, public?: true)
-          attribute(:og_description, :string, public?: true)
-          attribute(:no_index, :boolean, public?: true, default: false)
-          attribute(:no_follow, :boolean, public?: true, default: false)
+          attribute(:description, :string, public?: true,
+            description: "Text for search results below the title."
+          )
+          attribute(:canonical_url, :string, public?: true,
+            description: "The one address search engines should list when the same text has several."
+          )
+          attribute(:og_title, :string, public?: true,
+            description: "Title in the preview of a shared link."
+          )
+          attribute(:og_description, :string, public?: true,
+            description: "Text in the preview of a shared link."
+          )
+          attribute(:no_index, :boolean, public?: true, default: false,
+            description: "Asks search engines not to list the page, false by default."
+          )
+          attribute(:no_follow, :boolean, public?: true, default: false,
+            description: "Asks search engines not to follow the links on the page, false by default."
+          )
         end
 
         relationships do
           belongs_to :page, unquote(page_mod) do
+            description("The page it is about, empty when it is about an article; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           belongs_to :post, unquote(post_mod) do
+            description("The article it is about, empty when it is about a page; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)

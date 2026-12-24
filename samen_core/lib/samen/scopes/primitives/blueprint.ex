@@ -97,6 +97,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         bounded enums, safe to log and label.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -308,6 +309,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         is the "bounded id + enums + bools" row in the WS-A data-model table.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -485,6 +487,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         checks.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -693,6 +696,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         migration. This registry row maps the logical field name to the tsvector index.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -825,6 +829,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         not erasure, §5.1) and mask by plane exactly like a live row.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -975,6 +980,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         attach without a rename. No PII.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

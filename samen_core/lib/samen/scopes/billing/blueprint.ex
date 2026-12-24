@@ -90,6 +90,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         vault-routed (it is a vendor reference, not subject identity data).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -199,6 +200,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         (e)) in each host migration — the mirror idempotency guard.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -320,6 +322,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         resource, so INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -411,6 +414,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         parent Plan (no PII on this resource, so INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -501,6 +505,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         Maps to the billing provider's Invoice. `provider_invoice_ref` is an opaque vendor reference.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -515,6 +520,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         end
 
         meaning do
+          synonyms(["bill"])
           field(:amount_due_cents, units: "minor units of the currency")
           field(:amount_paid_cents, units: "minor units of the currency")
           field(:tax_amount_cents, units: "minor units of the currency")
@@ -665,6 +671,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         the provider's vault. This record carries only amounts, status, and opaque IDs.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -792,6 +799,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         only ever moves `reported_quantity` forward, never past `quantity`.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -934,6 +942,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         `authorize?: false` as a framework emit, like the notifications engine).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1120,6 +1129,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         NEVER stored.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1253,6 +1263,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
         reads it.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

@@ -2670,17 +2670,18 @@ run's history has a move with the cause `event`.
 
 ### D70. The framework describes more of its tables
 
-**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics or Billing. Those
-tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
+Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
    now; until then the gate names each of them.
-3. Run `mix samen.verify.catalog_meaning`. A synonym has one owner in an app, so it names any text of your own that uses one of the new words
-   for another table (`label` for a tag, `bill` for an invoice, `payer` for a customer). Change your own word.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
+   a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing)' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -2983,7 +2984,7 @@ D54 (workflows run as steps) comes from the build, not from the upgrade test: `s
 
 D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 174, 268 and 268. No upgraded app was run through it.
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. No upgraded app was run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

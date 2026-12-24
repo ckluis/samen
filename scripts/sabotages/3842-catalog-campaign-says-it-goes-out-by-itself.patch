@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a campaign says that it is sent at the planned time.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Campaign, Segment and Template start as their texts say
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index f90fecb2..e5b5f853 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+             description: "Where the campaign stands, draft by default. People set it: sending to a segment does not change it."
+           )
+           attribute(:scheduled_at, :utc_datetime, public?: true,
+-            description: "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time."
++            description: "When the campaign is meant to go out. It is sent by itself at that time."
+           )
+           attribute(:sent_at, :utc_datetime, public?: true,
+             description: "When the campaign went out, set by people; sending to a segment does not fill it."

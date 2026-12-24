@@ -692,6 +692,8 @@ the runtime catalogue expose it, so §8's parity still holds by construction (on
 - `Samen.Catalog.Meaning` is the single reader. `description` and `label` are always present (a missing description
   is `null`; an empty string counts as missing); `synonyms`, `units`, `allowed_values`, `max_length` appear only when
   they have a value; relationships carry `description`.
+- The app's own names win over the framework's synonyms (`Samen.Catalog.Synonyms`): the framework marks its resources with
+  `framework: true`, and the dictionary, the verifier and `/api/help` leave out a framework synonym that names a table of the app.
 - A literal `vt_` in any string the reader puts into a catalogue entry fails compile: the chokepoint refuses any
   metadata string containing it, so one such string would refuse every auto-grounded completion.
   The check (`Samen.Catalog.Transformers.MeaningDeclarations`) scans the reader's own output

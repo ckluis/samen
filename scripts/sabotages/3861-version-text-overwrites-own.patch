@@ -1,0 +1,19 @@
+# SABOTAGE: The framework text replaces the text a history table already has.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/version_meaning_test.exs
+# MUST_FAIL: a text the resource already has is kept, and a resource that is no history table is left alone
+diff --git a/samen_core/lib/samen/transformers/version_meaning.ex b/samen_core/lib/samen/transformers/version_meaning.ex
+index 70ed5c41..72a833da 100644
+--- a/samen_core/lib/samen/transformers/version_meaning.ex
++++ b/samen_core/lib/samen/transformers/version_meaning.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Transformers.VersionMeaning do
+   end
+ 
+   defp describe_entities(dsl_state, path, texts) do
+-    for %{name: name, description: said} = entity <- Transformer.get_entities(dsl_state, path), blank?(said), text = texts[name], reduce: dsl_state do
++    for %{name: name, description: said} = entity <- Transformer.get_entities(dsl_state, path), said != :none, text = texts[name], reduce: dsl_state do
+       dsl_state -> Transformer.replace_entity(dsl_state, path, %{entity | description: text}, &(&1.name == name))
+     end
+   end

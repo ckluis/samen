@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a suppression says that an entry that is not active still stops a send.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Send and Suppression: an active entry refuses a send for that subscriber, and an entry that is not active stops nothing
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index f90fecb2..ecb617c0 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -928,7 +928,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+             description: "Why the subscriber is not mailed; required."
+           )
+           attribute(:active, :boolean, public?: true, default: true,
+-            description: "Whether the entry holds, true by default. An entry that is not active stops nothing."
++            description: "Whether the entry holds, true by default. An entry that is not active still stops a send."
+           )
+           attribute(:suppressed_at, :utc_datetime, public?: true,
+             description: "When the subscriber was put on the list."

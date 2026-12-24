@@ -5,16 +5,16 @@
 # TEST_FILES: test/api_help_test.exs
 # MUST_FAIL: RED: help for a hidden resource is indistinguishable from an unknown one
 diff --git a/samen_core/lib/samen/api/help.ex b/samen_core/lib/samen/api/help.ex
-index 7db4f60..ed40009 100644
+index c5b12288..6b72a07b 100644
 --- a/samen_core/lib/samen/api/help.ex
 +++ b/samen_core/lib/samen/api/help.ex
-@@ -96,11 +96,15 @@ defmodule Samen.Api.Help do
+@@ -149,11 +149,15 @@ defmodule Samen.Api.Help do
      entries = survey(actor, router)
  
      case Enum.find(entries, &(&1.type == type)) do
 -      nil -> :not_found
 +      nil -> if known_type?(router, type), do: :forbidden, else: :not_found
-       entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help)}
+       entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), app_names(router), prefix, help)}
      end
    end
  
