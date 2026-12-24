@@ -161,7 +161,7 @@ defmodule SamenCore.VerifyVaultTokenBindingTest do
       b = create_patient()
       foreign = raw_cell(a, "pii_pat_mrn")
       plant(b, "pii_pat_mrn", foreign)
-      plant(a, "pii_pat_dob", "vt_leaky plaintext 4111")
+      plant(a, "pii_pat_dob", "vt_leaky plaintext 4111 1111 1111 1111")
       dangling = Vault.generate_token()
       plant(a, "pat_full_name", dangling)
 
@@ -169,7 +169,8 @@ defmodule SamenCore.VerifyVaultTokenBindingTest do
       assert found != []
       blob = Enum.join(found, "\n")
 
-      for secret <- [foreign, dangling, "leaky plaintext", "4111", "vt_"] do
+      # with its spaces: four digits alone can be part of the record id a finding prints
+      for secret <- [foreign, dangling, "leaky plaintext", "4111 1111", "vt_"] do
         refute blob =~ secret, "a finding leaked #{inspect(secret)}"
       end
 
