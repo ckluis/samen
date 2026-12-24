@@ -448,7 +448,9 @@ config :samen_core, Samen.Automation,
   workflow_module: Driftwood.Automation.Workflow,
   run_module: Driftwood.Automation.Run,
   transition_module: Driftwood.Automation.Transition,
-  repo: Driftwood.Repo
+  repo: Driftwood.Repo,
+  # The example workflow waits for a change of the company it is about.
+  event_resources: [Driftwood.Crm.Company]
 
 config :samen_core, Samen.Automation.Remind,
   reminder_module: Driftwood.Automation.Reminder,
