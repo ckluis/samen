@@ -29,7 +29,7 @@ config :logger, level: :info
 config :driftwood, Samen.Observability,
   replay: [
     flag_opts: [
-      flag_module: Driftwood.Primitives.FeatureFlag,
+      flag_module: Samen.Scopes.Primitives.FeatureFlag,
       owner_org_id: "0f000000-0000-4000-8000-0000000000aa"
     ]
   ]

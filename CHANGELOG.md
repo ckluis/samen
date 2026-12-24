@@ -34,6 +34,18 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Automation.RunRecoveryWorker` judges the step a run is at, not the age of the run. A run whose definition cannot be followed ends as skipped with the error kind `invalid_definition`.
 - An app that lists its own Oban queues adds one: step D54 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: Approvals and Primitives as domains of the framework
+
+- `Samen.Scopes.Approvals` and `Samen.Scopes.Primitives` are Ash domains of the framework (ADR-058). An app lists them in `ash_domains` and `:host_domains` and has no module of its own for approvals, notifications, files, search registrations, webhooks and feature flags.
+- An app that has these tables keeps them, with their names and rows: a map in its config says which abbrevs they use. A router, a stored row or an old migration that names the app's former module means the framework's.
+- Version 2 of the framework's schema (`Samen.Schema.V02`) moves the tables of the suites an app lists, or creates them in an app that has none. It compares each table with the framework's definition, builds missing lookup indexes, and refuses everything else with a list: rows that share a unique name, a table altered by hand, an index on a table with more than a million rows, an addition of the app that is not declared in `:schema_extras`. It deletes no row and renames no table.
+- An app that lists neither suite needs version 1, as before: nothing asks for a migration, and its modules and its own mounts stay.
+- `mix samen.schema.status` shows what the move would do, also for a suite listed later.
+- demo, driftwood and pawchart use the framework's domains.
+- The approval's table and fields have descriptions in the catalog.
+
+Upgrading an app: step D33 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a workflow run moves from step to step in one transaction, with a history
 
 - `Samen.Automation.Advance.take/5` writes the run, its history row, the audit entry and the next job together, only from the state and the number of moves the caller saw (ADR-061 §6). Of two callers that saw the same run, one moves it and the other gets `:stale_step`.
@@ -41,6 +53,20 @@ All notable changes to Samen are recorded here. The format follows
 - A failed run stores the error kind its action answered, such as `delivery_failed`, `escalate_failed` or `notify_unwired`. `Samen.Automation.ErrorKind` is the one closed set. An HTTP status is stored as `delivery_failed` and stays readable in the outcome.
 - `SamenCore.Support.AutomationCorpus` records what the engine does for 36 workflows, as a test an engine is judged by.
 - An app that mounts Automation reserves an abbrev, names `transition_module` and adds one migration (`Samen.Automation.Migration.add_run_states/3`): step D53 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: state the fields of a resource on the command line, and add one later
+
+- `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client contact_email:email:vault …` writes a
+  resource with exactly these fields: module, migration, catalog, tests and, with `--live`, list, page and form. There are seventeen
+  types. Without fields the command writes what it wrote before.
+- `mix samen.gen.field Invoice paid_on:date` adds a field to a generated resource and its screens, with a migration that only adds and a
+  test. It changes nothing when a file no longer has the generated shape, and names the line it looked for.
+- Personal data is stated, not guessed: an e-mail address, a telephone number, or a field whose name `mix samen.verify.pii_classify`
+  knows is refused until it says `:vault`.
+- New in the libraries: `Samen.UI.Value` (how a value reads on a screen), `Samen.Web.References` (choices and titles of a reference),
+  `Samen.Factory.attrs/3` (attrs of a valid record), `Samen.RedPath.field_round_trip/1` and `Samen.Web.GeneratedScreens` (the proofs in
+  the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
+- An existing app has nothing to do.
 
 ### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
 
@@ -68,7 +94,11 @@ All notable changes to Samen are recorded here. The format follows
 
 - `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
 - Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
-- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- The primary create and update accept the fields. A resource that holds sign-in data takes none.
+- A field says who writes it. Without `written_by:` it is the operator: the app's own code, or a console that passes `context: %{samen_operator_write: true}`. `written_by: :tenant` opens it to the people the resource's policies let write the record. A write by anybody else that sets an operator's field is refused, on the organisation itself too, whatever the role or the key.
+- The record screen, the operator's record page, the CSV export and the company page of the CRM show the fields, with an input for each one people write; a CSV import takes those, and refuses a file with a value in an operator's field. A vaulted field is masked per plane on each of them. A clear text field can be registered for search; a vaulted one cannot. Other pages of the framework do not show the fields yet; `Samen.Web.OperatorFields` has the section and the inputs for a page of your own.
+- `api: true` puts a field in the JSON:API, and with it in the API's help, the contract, MCP and webhooks. Without it a field is in none of them.
+- `required: true`, on a field people write, makes the forms, the CSV import and API writes ask for it. The framework's own writes do not need it, and the column stays nullable.
 - `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
 
 Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.
@@ -94,6 +124,12 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
 - `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
+- An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
+- The destruction oracle asks a copy of the database for the person's wrapped key, not only the store in use: a copy made before the erasure is a violation.
+- The store records which database it is in. A production app does not start on a restored database that it detects until `kms.after_restore` has run; elsewhere the log says it. A running app looks once a minute, says it in the log and in `/readyz`, and goes on. A disk snapshot put back in place and a dump loaded into the same database cannot be detected, and values that cannot be read are reported as "restore detection is not available": run the command after every restore. A replica that takes over and a move by the provider count as a restore.
+- `config :samen_core, :kms_erasure_list_export` stores the erasure list outside the database on a schedule. It is off until it is configured.
+- An erasure list also names a key that the managed store destroyed in an erasure without a completed report.
+- Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
 ### Added: the gate refuses eight more wrong moves

@@ -89,6 +89,12 @@ defmodule Samen.Schema.Version do
     """
   end
 
+  @doc "The statement that removes `groups` from `component`'s record."
+  @spec forget_groups_sql(String.t(), [String.t()]) :: String.t()
+  def forget_groups_sql(component, groups) when is_list(groups) do
+    "UPDATE #{@table} SET sch_groups = sch_groups - ARRAY[#{Enum.map_join(groups, ", ", &literal(plain!(&1)))}]::text[] WHERE sch_component = #{literal(component)}"
+  end
+
   @doc "The statement that adds the names column; it changes nothing when the column is there."
   @spec names_column_sql() :: String.t()
   def names_column_sql, do: "ALTER TABLE #{@table} ADD COLUMN IF NOT EXISTS sch_names JSONB NOT NULL DEFAULT '{}'::jsonb"

@@ -2,7 +2,7 @@ defmodule Driftwood.NotificationsUiTest do
   @moduledoc """
   WS-A A5 (inheritance proof) — the framework NOTIFICATIONS INBOX
   (`Samen.Web.Notifications.InboxLive`) mounted over Driftwood's Primitives mount
-  (`Driftwood.Primitives.{Notification,NotificationPreference}`) by ONE
+  (`Samen.Scopes.Primitives.{Notification,NotificationPreference}`) by ONE
   `samen_notifications_routes` line in `DriftwoodWeb.Router`. NO Driftwood LiveView
   code renders these pages; these tests prove Driftwood's MOUNT is correct:
 
@@ -69,7 +69,7 @@ defmodule Driftwood.NotificationsUiTest do
     scope = Mount.scope(mount, org_id)
 
     total =
-      Driftwood.Primitives.Notification
+      Samen.Scopes.Primitives.Notification
       |> Ash.Query.filter(org_id == ^org_id)
       |> Ash.count!(authorize?: false)
 
@@ -105,7 +105,7 @@ defmodule Driftwood.NotificationsUiTest do
     # A direct re-read of one of this org's ids under the foreign scope is :error
     # (OrgScope reads zero rows — no existence oracle).
     [notification | _] =
-      Driftwood.Primitives.Notification
+      Samen.Scopes.Primitives.Notification
       |> Ash.Query.filter(org_id == ^org_id)
       |> Ash.Query.limit(1)
       |> Ash.read!(authorize?: false)

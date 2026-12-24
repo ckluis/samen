@@ -1,0 +1,19 @@
+# SABOTAGE: A required field is written for a table that has entries.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: red: a required field without a default needs an empty table, here and wherever the migration runs
+diff --git a/samen_core/lib/samen/gen/field.ex b/samen_core/lib/samen/gen/field.ex
+index 3f56b557..e834fc80 100644
+--- a/samen_core/lib/samen/gen/field.ex
++++ b/samen_core/lib/samen/gen/field.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Gen.Field do
+     if field.type == "ref" and field.ref.module == resource.module,
+       do: raise(ArgumentError, "#{field.name} cannot be required: the first #{resource.resource} would need another one to point at")
+ 
+-    case opts[:rows].(resource.table) do
++    case with({:ok, _} <- opts[:rows].(resource.table), do: {:ok, false}) do
+       {:ok, false} ->
+         :ok
+ 

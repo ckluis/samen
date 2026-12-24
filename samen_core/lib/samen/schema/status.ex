@@ -27,10 +27,11 @@ defmodule Samen.Schema.Status do
   require Logger
 
   alias Samen.OperatorFields
-  alias Samen.Schema.{Adopt, Ctx, Diff, Introspect, Version}
+  alias Samen.Schema.{Adopt, Component, Ctx, Diff, Introspect, Version}
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}
@@ -40,6 +41,10 @@ defmodule Samen.Schema.Status do
   @doc "The command and guide step that fix a database without the kernel schema."
   @spec fix_hint() :: String.t()
   def fix_hint, do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the kernel delegate migration (#{@guide})"
+
+  # what a database at version 1 or later lacks is the move of a suite the app lists
+  defp fix_hint(0), do: fix_hint()
+  defp fix_hint(_have), do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the delegate migration that moves the suites this app lists (#{@suites_guide})"
 
   @doc """
   Whether `repo` is at the version this release needs (`opts[:component]`: the component module, default `Samen.Schema`).
@@ -89,7 +94,7 @@ defmodule Samen.Schema.Status do
   end
 
   def describe({:behind, %{component: component, have: have, need: need}}) do
-    "The #{component} kernel schema is behind this release (have #{have}, need #{need}). " <> upcase_first(fix_hint()) <> "."
+    "The #{component} kernel schema is behind this release (have #{have}, need #{need}). " <> upcase_first(fix_hint(have)) <> "."
   end
 
   def describe({:names, %{component: component, problems: problems}}) do
@@ -131,11 +136,13 @@ defmodule Samen.Schema.Status do
     boot_check!(repo)
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
+    # a key store kept in the database says here whether its keys can be opened (`Samen.Kms.start_check!/1`)
+    Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
     log_append_only_limitation(repo)
     log_recorded_lost_keys(repo)
     started
   rescue
-    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused] ->
+    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
       Supervisor.stop(supervisor)
       reraise e, __STACKTRACE__
   end
@@ -205,14 +212,14 @@ defmodule Samen.Schema.Status do
     app_role = Keyword.get(opts, :app_role)
 
     pending =
-      for {step, version} <- Enum.with_index(Samen.Schema.steps(), 1), version > installed, function_exported?(step, :groups, 0) do
-        {step, version}
+      for {step, version} <- Enum.with_index(Samen.Schema.steps(), 1), group <- pending_groups(step, version > installed, repo, component) do
+        {step, version, group}
       end
 
     results =
-      for {step, version} <- pending, {group, tables} <- step.groups() do
+      for {step, version, {group, tables}} <- pending do
         ctx = %Ctx{repo: repo, caller: __MODULE__, component: component, version: version, app_role: app_role, existing: Introspect.table_names(repo)}
-        group_report(group, tables, Adopt.plan(ctx, tables, variants(step, group)))
+        group_report(group, tables, plan(step, ctx, group, tables))
       end
 
     groups = Enum.map(results, &elem(&1, 0))
@@ -236,6 +243,15 @@ defmodule Samen.Schema.Status do
   end
 
   defp declaring(config), do: if(is_map(config), do: map_size(config), else: 1)
+
+  # a step of the whole schema reports its groups until it ran, a step that moves suites those the database has not recorded
+  defp pending_groups(step, ahead?, repo, component) do
+    if ahead? and Component.optional?(step, :groups, 0), do: step.groups(), else: Component.pending_groups(step, repo, component)
+  end
+
+  defp plan(step, ctx, group, tables) do
+    if Component.optional?(step, :plan, 2), do: step.plan(ctx, group), else: Adopt.plan(ctx, tables, variants(step, group))
+  end
 
   defp variants(step, group), do: if(function_exported?(step, :variants, 1), do: step.variants(group), else: [])
 
@@ -274,6 +290,7 @@ defmodule Samen.Schema.Status do
   def format(report) do
     version =
       cond do
+        report.installed >= report.current and report.groups != [] -> "samen schema: installed at version #{report.installed}; a suite this app lists is not moved yet: a new delegate migration of version #{report.current} moves it"
         report.installed >= report.current -> "samen schema: installed at version #{report.installed}; this release needs #{report.current}: nothing to apply"
         true -> "samen schema: installed at version #{report.installed}; this release needs #{report.current}: the delegate migration would apply version(s) #{report.installed + 1}..#{report.current}"
       end

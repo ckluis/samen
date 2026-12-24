@@ -634,6 +634,10 @@ defmodule Samen.Vault do
        post-shred. A row already sealed (state `shredded`) is tried like any other: the probe asks whether the KEY still
        opens the ciphertext, so a key file that came back is a leak even though `reveal/3` refuses the sealed row.
 
+    3. For a key store that keeps its keys in the database (`c:Samen.Kms.key_in_copy/2`, ADR-057), THIS copy holds no wrapped
+       key of the subject. The live store answers for the live database only: a copy made before the erasure still
+       holds the key, and a master key opens it.
+
   Returns `{:ok, :key_absent}` when the key is provably absent and no ciphertext
   decrypts; `{:leaks, details}` if a row decrypts or a key-shaped column exists.
   """
@@ -670,9 +674,24 @@ defmodule Samen.Vault do
           "must NEVER be a Postgres row (ADR-001); a PITR restore would resurrect it."
       end)
 
-    case decryptable ++ key_col_leaks do
+    case decryptable ++ key_col_leaks ++ key_in_copy_leaks(subject_id, repo) do
       [] -> {:ok, :key_absent}
       leaks -> {:leaks, leaks}
+    end
+  end
+
+  defp key_in_copy_leaks(subject_id, repo) do
+    adapter = Kms.adapter()
+
+    case if(Kms.answers?(adapter, :key_in_copy, 2), do: adapter.key_in_copy(repo, subject_id), else: {:ok, false}) do
+      {:ok, false} ->
+        []
+
+      {:ok, true} ->
+        ["this copy still holds the subject's wrapped key: an app that has the master key can read the subject's fields from it"]
+
+      {:error, reason} ->
+        ["the wrapped-key probe FAILED (#{inspect(reason)}) — cannot prove the key is absent (fail closed)"]
     end
   end
 
@@ -867,11 +886,11 @@ defmodule Samen.Vault do
   def backup_exposure_message({:pending, expiry}),
     do:
       "erasure not complete until #{expiry |> DateTime.truncate(:second) |> DateTime.to_iso8601()}: " <>
-        "backups of the key directory may still hold the key"
+        "backups of #{Samen.Kms.StoreWords.of().backed_up} may still hold the key"
 
   def backup_exposure_message(:retention_not_declared),
     do:
-      "erasure not complete with respect to backups of the key directory: retention not declared " <>
+      "erasure not complete with respect to backups of #{Samen.Kms.StoreWords.of().backed_up}: retention not declared " <>
         "(set config :samen_core, :kms_key_backup_retention_days)"
 
   def backup_exposure_message(:not_destroyed), do: "the store records no destruction time for this key"

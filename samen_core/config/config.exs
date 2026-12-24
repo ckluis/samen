@@ -37,15 +37,23 @@ config :samen_core, SamenCore.Support.SuiteFixture,
   adopted_from: SamenCore.Support.EmbeddingsDomain,
   prefixes: [article: "emb"]
 
+# The same for an app that had Approvals and Primitives from its own mount (test/support/moved_suites_fixture.ex). The names are
+# those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations.
+config :samen_core, SamenCore.Support.MovedSuites.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Primitives,
+  adopted_from: Driftwood.Primitives,
+  prefixes: [notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"]
+
 # ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
 # writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.
 config :samen_core, :operator_fields, %{
   "SamenCore.Support.CrmScopeFixture.Company" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id],
-    tier: [type: :choice, values: [:gold, :silver], not_personal: "how we rank the company"],
+    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
+    tier: [type: :choice, values: [:gold, :silver], not_personal: "how we rank the company", written_by: :tenant, required: true],
     renewal_note: [type: :text, not_personal: "a date we agreed with the company"],
-    head_office: [type: :address, vault: :pii_address]
+    head_office: [type: :address, vault: :pii_address, written_by: :tenant]
   ]
 }
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the number of people whose keys cannot be opened includes the app's own keys
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: without a master key that people's keys are wrapped under: it names the version and how many people
+diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
+index 3851ecb0..bd96384f 100644
+--- a/samen_core/lib/samen/kms/store_health.ex
++++ b/samen_core/lib/samen/kms/store_health.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Kms.StoreHealth do
+ 
+     case repo.query!(missing, [held, @own_keys]).rows do
+       [] -> :ok
+-      [[version, people, keys]] -> {:error, {:master_key_version_missing, %{version: version, people: people, own: keys - people}}}
++      [[version, people, keys]] -> {:error, {:master_key_version_missing, %{version: version, people: keys, own: keys - people}}}
+     end
+   end
+ 

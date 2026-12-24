@@ -17,6 +17,9 @@ defmodule Samen.Web.ObjectRef.Catalog do
   the key never has to. This mirrors `Samen.Web.Mount.resource/2` (ADR-004's
   `Module.concat(namespace, Name)` convention) generalized across scopes.
 
+  In an app that moved a scope into a suite of the framework (ADR-058), the reconstructed name is that suite's resource, and
+  the key of such a resource stays the one its former module had. A new app's key finds the suite by its last segment.
+
   ## Fail-safe
 
   A key that maps to no compiled/loaded resource module returns `{:error, :unknown_key}` — a
@@ -25,6 +28,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
   masquerade as a resource.
   """
 
+  alias Samen.Suite.Names
   alias Samen.Web.Mount
 
   @doc """
@@ -50,12 +54,17 @@ defmodule Samen.Web.ObjectRef.Catalog do
   def resource_for(%Mount{namespace: ns}, key) when is_binary(key) do
     with {:ok, {scope_seg, resource_seg}} <- split_key(key),
          {:ok, root} <- host_root(ns) do
-      module = Module.concat([root, camelize(scope_seg), camelize(resource_seg)])
+      scope = camelize(scope_seg)
+      resource = camelize(resource_seg)
+      module = Names.current(Module.concat([root, scope, resource]))
 
-      if catalogued_resource?(module) do
+      with false <- catalogued_resource?(module),
+           {:ok, module} <- Names.resolve_key(scope, resource),
+           true <- catalogued_resource?(module) do
         {:ok, module}
       else
-        {:error, :unknown_key}
+        true -> {:ok, module}
+        _ -> {:error, :unknown_key}
       end
     end
   end

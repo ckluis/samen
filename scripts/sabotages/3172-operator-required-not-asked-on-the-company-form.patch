@@ -1,0 +1,19 @@
+# SABOTAGE: The company form does not ask for a required operator field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_company_test.exs
+# MUST_FAIL: the form asks for the required fields as a person's write does
+diff --git a/samen_web/lib/samen/web/crm/company_live.ex b/samen_web/lib/samen/web/crm/company_live.ex
+index 64bd8e0d..9aa612b1 100644
+--- a/samen_web/lib/samen/web/crm/company_live.ex
++++ b/samen_web/lib/samen/web/crm/company_live.ex
+@@ -365,7 +365,7 @@ defmodule Samen.Web.CRM.CompanyLive do
+ 
+   defp edit_form(company, scope) do
+     company
+-    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
++    |> AshPhoenix.Form.for_update(:update, scope: scope, context: %{})
+     |> to_form()
+   end
+ 

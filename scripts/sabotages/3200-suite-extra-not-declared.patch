@@ -1,0 +1,19 @@
+# SABOTAGE: An addition of the app is accepted without a declaration
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: is refused until the app declares it, then listed and left alone
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index e7c76fd2..0063b5dd 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -131,7 +131,7 @@ defmodule Samen.Schema.Adopt do
+   # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and
+   # that no framework write can fail on. Everything else stays a difference, declared or not.
+   defp declared?(ctx, %{table: table, name: name, expected: :absent} = difference),
+-    do: name in Map.get(ctx.extras, table, []) and harmless?(difference)
++    do: ctx.snapshot != nil and is_list(Map.get(ctx.extras, table, [])) and is_binary(name) and harmless?(difference)
+ 
+   defp declared?(_ctx, _difference), do: false
+ 

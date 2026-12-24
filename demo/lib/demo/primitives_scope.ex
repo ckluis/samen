@@ -1,54 +1,4 @@
 # authz-scope-file: the seed and smoke helpers below create sample rows for the one org they are given, before any user exists
-defmodule Demo.PrimitivesScope do
-  @moduledoc """
-  The Demo host's Primitives domain — mounted from the `samen_core` Primitives scope
-  blueprint (ADR-004; T3.7).
-
-  One `use Samen.Scopes.Primitives` expands into five host-owned resources
-  (`Demo.PrimitivesScope.{Notification,File,SearchIndex,Webhook,FeatureFlag}`),
-  each a normal `use Samen.Resource` in the DEMO's `otp_app`/`repo`, so:
-
-    * their columns are catalogued in the DEMO's `tam_table`/`fld_field`
-      (the `AddPrimitivesScope` migration's `catalog_sync/1`);
-    * the DEMO's unchanged verifiers scan them;
-    * `Notification` PII (rendered_body) and `Webhook` PII (signing_secret) route
-      into the DEMO's one Postgres vault;
-    * org-scope + RBAC policies are inherited, not re-authored;
-    * Audit writes to the existing `aud_event` tier via `Samen.Scopes.Primitives.Audit`.
-
-  ## PII summary
-
-  | Resource     | Field          | Vault       |
-  |--------------|----------------|-------------|
-  | Notification | rendered_body  | :pii_body   |
-  | Webhook      | signing_secret | :pii_secret |
-
-  ## Search convention
-
-  `SearchIndex` is a registry resource. Registering a PII-declared field raises
-  `ArgumentError` (enforced by `Samen.Scopes.Primitives.SearchIndexGuard`). Demo
-  registers `pfl_file.filename` and `pfl_file.content_type` as examples.
-
-  ## Audit rides T2.2 — never duplicated
-
-  Primitives actions are audited via `Samen.Scopes.Primitives.Audit`, which writes
-  to the existing append-only `aud_event` tier. No new audit table is created.
-
-  ## Thin smoke usage (T3.7 acceptance: proves host-mounting works)
-
-  `Demo.PrimitivesScope.Smoke.run/1` exercises one round-trip per resource —
-  a notification (vaulted body), a file, a search index entry, a webhook
-  (vaulted secret), and a feature flag — confirming host-mount and vault routing
-  work end-to-end against a real Postgres DB.
-  """
-  use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Primitives,
-    otp_app: :demo,
-    repo: Demo.Repo,
-    namespace: Demo.PrimitivesScope
-end
-
 defmodule Demo.PrimitivesScope.NonPiiSetup do
   @moduledoc """
   Runtime registration of deliberate non-PII columns in the Primitives scope.
@@ -121,7 +71,7 @@ defmodule Demo.PrimitivesScope.Seeds do
   webhook template. These are idempotent — safe to run multiple times.
   """
 
-  alias Demo.PrimitivesScope.{FeatureFlag, Webhook}
+  alias Samen.Scopes.Primitives.{FeatureFlag, Webhook}
 
   def seed_feature_flags(org_id) do
     Enum.each(
@@ -171,7 +121,7 @@ defmodule Demo.PrimitivesScope.Smoke do
   confirming the host-mount and core mechanics work end-to-end.
 
   Called from tests (`primitives_scope_policy_matrix_test.exs`) to prove:
-    * host-mounting works (resources exist, compile, have the right namespace)
+    * the suite's resources exist and compile under this app's names
     * the org-scope policy is wired (cross-org invisibility)
     * Notification rendered_body and Webhook signing_secret are vault-routed (PII masked)
     * SearchIndex rejects PII columns (red path)
@@ -179,7 +129,7 @@ defmodule Demo.PrimitivesScope.Smoke do
     * Audit writes to aud_event (no new table)
   """
 
-  alias Demo.PrimitivesScope.{Notification, File, SearchIndex, Webhook, FeatureFlag}
+  alias Samen.Scopes.Primitives.{Notification, File, SearchIndex, Webhook, FeatureFlag}
 
   @doc "Create a notification with vault-routed rendered_body."
   def mk_notification(org_id) do

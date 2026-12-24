@@ -5,11 +5,11 @@
 # TEST_FILES: test/kms_store_health_test.exs
 # MUST_FAIL: a store_status that raises prints NOT READY with the exception module
 diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
-index 1c4c7671..5c4a656c 100644
+index 55cdc0f..8de9fce 100644
 --- a/samen_core/lib/mix/tasks/samen.doctor.ex
 +++ b/samen_core/lib/mix/tasks/samen.doctor.ex
-@@ -199,10 +199,6 @@ defmodule Mix.Tasks.Samen.Doctor do
-       :ok -> "ready"
+@@ -263,10 +263,6 @@ defmodule Mix.Tasks.Samen.Doctor do
+       {:error, _cause, text} -> "NOT READY: " <> text
        {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
      end
 -  rescue

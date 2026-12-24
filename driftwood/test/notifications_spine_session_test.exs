@@ -155,10 +155,10 @@ defmodule Driftwood.NotificationsSpineSessionTest do
     assert socket.assigns.user_role == :owner
 
     {:noreply, _} = InboxLive.handle_event("mark_read", %{"id" => theirs.id}, socket)
-    assert Ash.get!(Driftwood.Primitives.Notification, theirs.id, authorize?: false).read_at == nil
+    assert Ash.get!(Samen.Scopes.Primitives.Notification, theirs.id, authorize?: false).read_at == nil
 
     {:noreply, _} = InboxLive.handle_event("mark_read", %{"id" => mine.id}, socket)
-    assert %DateTime{} = Ash.get!(Driftwood.Primitives.Notification, mine.id, authorize?: false).read_at
+    assert %DateTime{} = Ash.get!(Samen.Scopes.Primitives.Notification, mine.id, authorize?: false).read_at
 
     prefs = live_socket(login, PreferencesLive, "/notifications/settings", org_id)
     assert prefs.assigns.recipient_id == owner_user
@@ -171,7 +171,7 @@ defmodule Driftwood.NotificationsSpineSessionTest do
       )
 
     assert [%{recipient_id: ^owner_user, in_app_enabled: false}] =
-             Driftwood.Primitives.NotificationPreference
+             Samen.Scopes.Primitives.NotificationPreference
              |> Ash.Query.filter(event_type == "invoice.paid")
              |> Ash.read!(authorize?: false)
   end

@@ -52,6 +52,7 @@ steps, in order:
 - **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
+- **D33** Approvals and Primitives in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists (duplicates, an index on a large table), and applies the migration before the new release starts.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
@@ -2148,9 +2149,10 @@ Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
 **When this applies.** Every app takes this change, and none has to do anything for it. There is no migration.
 
 A scope can become a domain of the framework, a suite. An app that already has the tables then keeps them, and a map in
-`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). No scope of this release is a suite, so:
+`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). Approvals and Primitives are suites, and an app
+moves to them when it wants to (step D33). Until then:
 
-1. Add no `adopted_from:` and no `prefixes:` to your config. The step that moves a scope says when and gives the block.
+1. Add no `adopted_from:` and no `prefixes:` to your config. The step that moves a scope gives the block.
 2. If code of yours matches on the answer of `Samen.Schema.Status.check/2`, add the refusal `{:error, {:names, _}}`.
    `Samen.Schema.Status.describe/1` words it like the others.
 
@@ -2177,13 +2179,24 @@ changes until a scope moves.
        config :samen_core, :operator_fields, %{
          "MyApp.Operator.Org" => [
            credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id]
+           tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant]
          ]
        }
 
    Each field says `vault:` or `not_personal:` with the reason. Your code reads and writes it as `x_credit_limit`; the primary
-   create and update accept it. No page, API, help or MCP tool of the framework shows it. A resource that holds sign-in data
-   (credential, session, auth token, API key, invitation, login failure) takes none.
+   create and update accept it. A resource that holds sign-in data (credential, session, auth token, API key, invitation, login
+   failure) takes none. Three more options, each with a safe default:
+
+   - `written_by: :tenant` lets the organisation's own people write it, as far as the resource's policies go. Without it only the
+     operator does: code of yours that writes with `authorize?: false`, or with a scope and
+     `context: %{samen_operator_write: true}` after it checked the operator's own role. Any other write that sets it is refused.
+   - `required: true` (only with `written_by: :tenant`) makes forms, the CSV import and API writes ask for it. A form of your own asks
+     as well when it passes `context: Samen.OperatorFields.person_context()`.
+   - `api: true` puts it in the JSON:API, its help, MCP and webhooks. Commit the changed API contract
+     (`mix samen.verify.api_contract --version v1 --update`) with it.
+
+   The record screen, the CSV export and the CRM's company page show every field, the vaulted ones masked per plane. On a page of
+   your own, `Samen.Web.OperatorFields.more_fields/1` shows them and `inputs/1` has the inputs.
 4. `mix samen.gen.operator_fields`, then `mix ecto.migrate` and `mix samen.catalog.dump`. Register the clearances it prints, signed
    by two people, where your app registers its others.
 5. On the deployment, migrate first and then deploy. The running release ignores the new column; the new release does not start
@@ -2201,6 +2214,82 @@ declares none.
 Why: a field declared this way is masked, exported and erased with the record, and its name never meets one the framework adds. If
 skipped: an app without `x_` attributes changes nothing.
 (CHANGELOG: "Added: fields of your own on a framework resource")
+
+### D33. Approvals and Primitives in the framework
+
+**Operator part.** The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists (duplicates, an index on a large table), and applies the migration before the new release starts.
+
+**When this applies.** An app that wants to use the framework's Approvals or Primitives (notifications, files, search, webhooks and
+feature flags) instead of its own mounts of them. You can do it at any time, and for one of the two at a time. An app that does not
+do it has nothing to run: it keeps its modules, its schema stays at version 1, and it starts as before. One thing can show in such
+an app: the approval's fields now have descriptions, so if its own Approvals domain is in `:host_domains`, run
+`mix samen.catalog.dump` and `mix samen.verify.catalog_meaning --shrink`.
+
+The tables, their names and their rows stay. The examples are for an app `MyApp`; leave out the suite you do not move.
+
+1. In `config/config.exs`, replace your two domains with the framework's, in `ash_domains` and in
+   `config :samen_core, :host_domains`: `Samen.Scopes.Approvals` and `Samen.Scopes.Primitives`. Your own approvals domain may be in
+   neither list; add the framework's to both.
+2. Say which tables they use. Take each abbrev from the `abbrevs:` of your Primitives module and from your `define_approval` call:
+
+       config :samen_core, Samen.Scopes.Approvals, adopted_from: MyApp.Approvals, prefixes: [approval: "abc"]
+
+       config :samen_core, Samen.Scopes.Primitives,
+         adopted_from: MyApp.Primitives,
+         prefixes: [
+           notification: "abd", notification_preference: "abe", file: "abf",
+           search_index: "abg", webhook: "abh", feature_flag: "abi"
+         ]
+
+   A resource you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`, never in
+   `config/runtime.exs`.
+3. Point the settings that name your modules at the framework's: `notification_module` and `preference_module` of
+   `Samen.Notifications.Engine`, `approval_resource` of `Samen.Approvals`, `file_module` of `Samen.Files`, and `flag_module`.
+4. Delete your two modules (`lib/my_app/approvals.ex`, `lib/my_app/primitives.ex`) and use the framework's in your code:
+   `Samen.Scopes.Primitives.File` for `MyApp.Primitives.File`. Leave the router as it is: a mount that names `MyApp.Primitives`
+   shows the framework's resources. Leave stored rows and old migrations as they are too.
+5. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.SamenSuites do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 2, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   Your migration of step C11 must say `version: 1`. If you move the second suite later, add one more migration like this one.
+6. If you added an index, a trigger or a column to one of these tables yourself, declare it, or the migration refuses the table:
+
+       config :samen_core, :schema_extras, %{"abf_file" => ["abf_file_by_type"]}
+
+   A declared one is listed and left alone. A unique index, a check, and a column that must be filled and has no default stay refused,
+   because a write of the framework could fail on them.
+7. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. The dump gains the approval's table when it was in no
+   list before; read its columns in the diff before you commit it.
+8. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
+   changes nothing and exits with an error when the migration would refuse. It can list:
+
+   - **Rows that share the columns of a unique index**: a feature flag's name in one organisation (an archived flag counts), or one
+     search registration. Keep one of each and rename or remove the others yourself. The migration deletes no row.
+   - **A table with more than a million rows that lacks an index.** Building it inside the migration would block writes to the
+     table, so the message prints a `CREATE INDEX CONCURRENTLY` to run first, outside a transaction. An index that such a command left
+     unfinished is named as INVALID: drop it and build it again. `config :samen_core, :schema_index_row_limit` is the limit.
+   - **A table that differs in another way**, with the column, the index or the constraint. Nothing is moved until it is as your
+     migrations made it, or the difference is declared as in point 6.
+
+9. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop.
+   Writes to one table wait while its index is built. The migration waits five seconds for a lock and then fails with nothing
+   changed; run it again at a quieter moment. The new release does not start before the migration has run, and says so.
+10. To go back, start the release before, then `mix ecto.rollback` from the new one. Tables, rows and the built indexes stay.
+
+Find it: `rg -n 'Scopes.Primitives|Approvals.Blueprint|MyApp.(Primitives|Approvals)' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 2`, and one line that starts with `names of` for each suite you
+moved. An old row is found: open a file, a notification and the list of feature flags.
+
+Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
+skipped: nothing changes.
+(CHANGELOG: "Added: Approvals and Primitives as domains of the framework")
 
 ### D40. After a database restore, apply the erasures made since the backup
 
@@ -2708,9 +2797,11 @@ C10 (model-call traces, for a host that mounts `Samen.AI.Domain`) also comes fro
 
 D30 (one repo key) comes from the build, not from the upgrade test: the `samen_core` test of the order and of the refused build, the pawchart reference app, which sets only the one key, and the demo reference app, which sets only the keys of the parts.
 
-D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. No scope of an app was moved, and the `Find it:` command was not run against an upgraded app.
+D31 (the names of the framework's suites) comes from the build, not from the upgrade test: the `samen_core` tests under `test/suite/`, which move a fixture suite onto the tables of another module, record its names in a scratch database, take them back, and read rows and replay a migration that name the former module. The `Find it:` command was not run against an upgraded app.
 
-D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, and start an app without one of the columns. The step was not run against an upgraded app.
+D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, start an app without one of the columns, and write each field as the operator, as the tenant and with an API key; the `operator_fields_*` tests of `samen_web` for the pages, CSV and search; and the demo's test of the API, its help, MCP and a webhook. The step was not run against an upgraded app.
+
+D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

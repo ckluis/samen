@@ -318,12 +318,12 @@ defmodule Driftwood.Seeds do
     name = Samen.Replay.flag_name()
 
     exists? =
-      Driftwood.Primitives.FeatureFlag
+      Samen.Scopes.Primitives.FeatureFlag
       |> Ash.Query.filter(name == ^name and org_id == ^owner)
       |> Ash.exists?(authorize?: false)
 
     unless exists? do
-      Driftwood.Primitives.FeatureFlag
+      Samen.Scopes.Primitives.FeatureFlag
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1250,7 +1250,7 @@ defmodule Driftwood.Seeds do
   #
   # NOTE: the billing seeder above ALREADY produces notifications organically — the
   # kernel's wired event sources (`Samen.Notifications.StatusChange`, config'd to
-  # `Driftwood.Primitives.Notification` in config.exs) fire on every seeded invoice
+  # `Samen.Scopes.Primitives.Notification` in config.exs) fire on every seeded invoice
   # state change. This seeder ADDS the three curated ones a live tenant would also
   # see, through the SAME kernel engine (vault-routed body + audit + id-only
   # broadcast): an SLA breach, a past-due invoice, and a chat mention whose
@@ -1267,7 +1267,7 @@ defmodule Driftwood.Seeds do
   end
 
   defp notifications_seeded?(org_id) do
-    Driftwood.Primitives.Notification
+    Samen.Scopes.Primitives.Notification
     |> Ash.Query.filter(org_id == ^org_id and event_type == "chat.mention")
     |> Ash.exists?(authorize?: false)
   end
@@ -1280,8 +1280,8 @@ defmodule Driftwood.Seeds do
     base = 4400 + rem(name_offset(org_id), 500)
 
     engine_opts = [
-      notification_module: Driftwood.Primitives.Notification,
-      preference_module: Driftwood.Primitives.NotificationPreference,
+      notification_module: Samen.Scopes.Primitives.Notification,
+      preference_module: Samen.Scopes.Primitives.NotificationPreference,
       repo: Driftwood.Repo
     ]
 

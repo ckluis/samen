@@ -1,0 +1,19 @@
+# SABOTAGE: The tables of a suite count as the schema of an app that does not list it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v02_test.exs
+# MUST_FAIL: needs version 1: the check, the boot, the tables and the dry run are those of version 1
+diff --git a/samen_core/lib/samen/schema/v02.ex b/samen_core/lib/samen/schema/v02.ex
+index 22e29b4d..1212d3a4 100644
+--- a/samen_core/lib/samen/schema/v02.ex
++++ b/samen_core/lib/samen/schema/v02.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Schema.V02 do
+   def shape(group), do: Map.fetch!(Samen.Schema.Snapshot.load!(2), Atom.to_string(group))
+ 
+   @impl true
+-  def tables, do: @suites |> SuiteMove.listed() |> Enum.flat_map(fn {_group, suite} -> SuiteMove.tables(suite) end)
++  def tables, do: @suites |> Enum.to_list() |> Enum.flat_map(fn {_group, suite} -> SuiteMove.tables(suite) end)
+ 
+   @impl true
+   def meta do

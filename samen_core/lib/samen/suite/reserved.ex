@@ -18,7 +18,7 @@ defmodule Samen.Suite.Reserved do
   @reserved @source |> File.read!() |> Jason.decode!() |> Map.fetch!("abbrevs")
 
   # the suites whose resources become the framework's own, with their declared defaults
-  @suites [Samen.Scopes.Identity, Samen.Scopes.Primitives]
+  @suites [Samen.Scopes.Approvals, Samen.Scopes.Identity, Samen.Scopes.Primitives]
 
   @doc "The committed `%{abbrev => framework resource name}`."
   @spec load() :: %{String.t() => String.t()}

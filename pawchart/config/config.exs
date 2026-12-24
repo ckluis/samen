@@ -31,7 +31,7 @@ config :pawchart,
     PawChart.Marketing,
     PawChart.Clinic,
     PawChart.Aggregate,
-    PawChart.Primitives,
+    Samen.Scopes.Primitives,
     PawChart.Analytics,
     # T157 — the ADR-010 OPERATOR namespace (a SECOND Identity+Billing+Support mount over the
     # SaaS's OWN book of business: the clinic ACCOUNTS + their admins + subscriptions + desk).
@@ -57,7 +57,7 @@ config :samen_core, :host_domains, [
   PawChart.Marketing,
   PawChart.Clinic,
   PawChart.Aggregate,
-  PawChart.Primitives,
+  Samen.Scopes.Primitives,
   PawChart.Analytics,
   # T157 — register the operator namespace so the verifier gate scans its mounted
   # Identity/Billing/Support resources (catalog_parity / prefixes / pii_* / vault parity).
@@ -65,6 +65,12 @@ config :samen_core, :host_domains, [
   # ADR-052 P2 — verifiers scan the mounted replay capture resources too.
   Samen.Replay.Domain
 ]
+
+# ADR-058: the tables of Primitives came from this app's own mounts, and keep their names. This map says which of the
+# framework's resources has which abbrev; a router or a stored name that says `PawChart.Primitives` still means the suite.
+config :samen_core, Samen.Scopes.Primitives,
+  adopted_from: PawChart.Primitives,
+  prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
@@ -118,8 +124,8 @@ config :pawchart, :operator_roster, %{
 # realtime broadcast rides the samen_web PubSub broadcaster over `PawChart.PubSub` —
 # id-only envelopes (Invariant N1); each inbox subscriber re-reads per its OWN scope.
 config :samen_core, Samen.Notifications.Engine,
-  notification_module: PawChart.Primitives.Notification,
-  preference_module: PawChart.Primitives.NotificationPreference,
+  notification_module: Samen.Scopes.Primitives.Notification,
+  preference_module: Samen.Scopes.Primitives.NotificationPreference,
   repo: PawChart.Repo,
   broadcaster: Samen.Web.Notifications.PubSubBroadcaster
 

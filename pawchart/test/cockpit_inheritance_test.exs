@@ -143,7 +143,7 @@ defmodule PawChart.CockpitInheritanceTest do
 
   describe "4 — flag engine fields on the mounted vff resource (B5 inheritance)" do
     test "target_rules/variants exist physically and the engine runs over a vff row" do
-      flag_resource = PawChart.Primitives.FeatureFlag
+      flag_resource = Samen.Scopes.Primitives.FeatureFlag
       assert Ash.Resource.Info.attribute(flag_resource, :target_rules)
       assert Ash.Resource.Info.attribute(flag_resource, :variants)
       assert AshPostgres.DataLayer.Info.table(flag_resource) == "vff_feature_flag"

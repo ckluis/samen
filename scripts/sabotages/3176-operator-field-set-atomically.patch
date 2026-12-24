@@ -1,0 +1,19 @@
+# SABOTAGE: An update may compute a field of the operator
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: a value the database computes is held to it too
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index b3adac71..fcd865d5 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -261,7 +261,7 @@ defmodule Samen.OperatorFields do
+   @doc "What `changeset` sets `name` to: `{:ok, value}`, or `:error` when it leaves the field alone."
+   @spec written(Ash.Changeset.t(), atom()) :: {:ok, term()} | :error
+   def written(changeset, name) do
+-    with :error <- Map.fetch(changeset.attributes, name), do: Keyword.fetch(changeset.atomics, name)
++    with :error <- Map.fetch(changeset.attributes, name), do: Keyword.fetch(Enum.take(changeset.atomics, 0), name)
+   end
+ 
+   # ---------------------------------------------------------------------------

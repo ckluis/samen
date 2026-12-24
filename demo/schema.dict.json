@@ -2169,10 +2169,39 @@
           "type": "UtcDatetime"
         },
         {
+          "allowed_values": [
+            "gold",
+            "silver"
+          ],
+          "column_name": "cnt_x_club",
+          "description": "Club card, a field of the operator's own",
+          "label": "Club card",
+          "logical_name": "x_club",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "cnt_x_discount",
+          "description": "Discount, a field of the operator's own",
+          "label": "Discount",
+          "logical_name": "x_discount",
+          "pii": false,
+          "type": "Samen.Type.Percent",
+          "units": "percent points (0-100)"
+        },
+        {
           "column_name": "pii_cnt_dob",
           "description": "The contact's date of birth; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it.",
           "label": "Dob",
           "logical_name": "dob",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "column_name": "pii_cnt_x_passport",
+          "description": "Passport number, a field of the operator's own",
+          "label": "Passport number",
+          "logical_name": "x_passport",
           "pii": true,
           "type": "Samen.Type.VaultField"
         }
@@ -2996,6 +3025,125 @@
       ],
       "resource": "Demo.CmsScope.SeoMeta",
       "table_name": "csm_seo_meta"
+    },
+    {
+      "description": "A request that somebody else must decide: what is asked, who asked, who decided and when. The decision is made once, and never by the person who asked. A row without an organization is a request of the operator's own staff.",
+      "fields": [
+        {
+          "column_name": "daa_deadline_at",
+          "description": "When the request expires undecided; empty when it does not.",
+          "label": "Deadline at",
+          "logical_name": "deadline_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "daa_decided_at",
+          "description": "When the request was approved or rejected.",
+          "label": "Decided at",
+          "logical_name": "decided_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "daa_decided_by",
+          "description": "Identifier of the person who decided; never the one who asked.",
+          "label": "Decided by",
+          "logical_name": "decided_by",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "daa_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "daa_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "daa_kind",
+          "description": "Which kind of request it is; the kind names the handler that carries out the decision.",
+          "label": "Kind",
+          "logical_name": "kind",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "daa_org_id",
+          "description": "The organization the request belongs to; empty for a request of the operator's own staff.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "daa_reason",
+          "description": "Why the request was made, in words without personal data; a write that holds some is refused.",
+          "label": "Reason",
+          "logical_name": "reason",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "daa_requested_at",
+          "description": "When the request was made.",
+          "label": "Requested at",
+          "logical_name": "requested_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "daa_requested_by",
+          "description": "Identifier of the person or service that asked.",
+          "label": "Requested by",
+          "logical_name": "requested_by",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "allowed_values": [
+            "pending",
+            "approved",
+            "rejected",
+            "cancelled"
+          ],
+          "column_name": "daa_state",
+          "description": "Where the request stands: waiting, approved, rejected or withdrawn.",
+          "label": "State",
+          "logical_name": "state",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "daa_subject_ref",
+          "description": "Reference to what the decision is about, never its contents.",
+          "label": "Subject ref",
+          "logical_name": "subject_ref",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "daa_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Approval",
+      "relationships": [],
+      "resource": "Samen.Scopes.Approvals.Approval",
+      "table_name": "daa_approval"
     },
     {
       "description": null,
@@ -5669,7 +5817,7 @@
       ],
       "label": "Notification preference",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.NotificationPreference",
+      "resource": "Samen.Scopes.Primitives.NotificationPreference",
       "table_name": "npr_notification_preference"
     },
     {
@@ -6231,7 +6379,7 @@
       ],
       "label": "Feature flag",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.FeatureFlag",
+      "resource": "Samen.Scopes.Primitives.FeatureFlag",
       "table_name": "pff_feature_flag"
     },
     {
@@ -6350,7 +6498,7 @@
       ],
       "label": "File",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.File",
+      "resource": "Samen.Scopes.Primitives.File",
       "table_name": "pfl_file"
     },
     {
@@ -6568,7 +6716,7 @@
       ],
       "label": "Notification",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.Notification",
+      "resource": "Samen.Scopes.Primitives.Notification",
       "table_name": "pnt_notification"
     },
     {
@@ -6657,7 +6805,7 @@
       ],
       "label": "Search index",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.SearchIndex",
+      "resource": "Samen.Scopes.Primitives.SearchIndex",
       "table_name": "psh_search_index"
     },
     {
@@ -6776,7 +6924,7 @@
       ],
       "label": "Webhook",
       "relationships": [],
-      "resource": "Demo.PrimitivesScope.Webhook",
+      "resource": "Samen.Scopes.Primitives.Webhook",
       "table_name": "pwh_webhook"
     },
     {

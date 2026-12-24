@@ -155,6 +155,22 @@ defmodule SamenCore.DoctorTaskTest do
       refute_received {:vendor_callback_invoked, _}
     end
 
+    test "a key store kept in the database is checked with a repo, and said to be unchecked without one" do
+      start_supervised!({SamenCore.Support.FakeWrapper, ["k1"]})
+      saved = Application.get_env(:samen_core, :kms_wrapper)
+      on_exit(fn -> if saved, do: Application.put_env(:samen_core, :kms_wrapper, saved), else: Application.delete_env(:samen_core, :kms_wrapper) end)
+      Application.put_env(:samen_core, :kms_wrapper, SamenCore.Support.FakeWrapper)
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.DatabaseBacked)
+      :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
+      status = fn opts -> Enum.find(Mix.Tasks.Samen.Doctor.report(opts), &(&1.plane == "kms")).status end
+
+      assert status.([]) =~ "not checked: this key store is in the database"
+      assert status.(repo: SamenCore.TestRepo) == "ready"
+
+      SamenCore.TestRepo.query!("DELETE FROM samen_schema_version WHERE sch_component = 'samen_kms_store'")
+      assert status.(repo: SamenCore.TestRepo) =~ "NOT READY: The managed key store cannot be used: the tables of the managed key store are not in this database"
+    end
+
     test "delivery_provider walk only ever calls the pure configured?/1 presence check, never deliver/2" do
       Application.put_env(:samen_core, :delivery_provider, {SpyDeliveryAdapter, %{api_key: "x"}})
 

@@ -3,7 +3,8 @@ defmodule Samen.Schema.Diff do
   Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
   `compare(expected, actual)` returns `[]` when they match. Each difference is
   `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
-  `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
+  `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   a table the snapshot does not know is not this module's business.
 
   A nullable column of the operator (`<abbrev>_x_…`, `pii_<abbrev>_x_…`: `Samen.OperatorFields`) that the snapshot does not list is
@@ -72,6 +73,22 @@ defmodule Samen.Schema.Diff do
   def format(%{table: table, kind: :table}), do: "table #{table}: expected it present, found it absent"
   def format(%{table: table, kind: :grants, expected: e, actual: a}),
     do: "#{table} grants: the app role may hold #{inspect(e)}, but holds #{inspect(a)} (extra: #{inspect(a -- e)})"
+
+  def format(%{table: table, kind: :duplicates, name: name, expected: columns, actual: %{sets: sets, rows: rows}}) do
+    lines = Enum.map_join(rows, fn {values, count} -> "\n      #{count} rows with #{Enum.join(values, ", ")}" end)
+    more = if sets > length(rows), do: "\n      and #{sets - length(rows)} more", else: ""
+
+    "#{table}: the unique index #{name} cannot be built, because rows share (#{Enum.join(columns, ", ")}). Keep one of each, then run " <>
+      "the migration again; no row is deleted here:" <> lines <> more
+  end
+
+  def format(%{table: table, kind: :invalid_index, name: name}),
+    do: "#{table}: the index #{name} is INVALID (a `CREATE INDEX CONCURRENTLY` that did not finish). Drop it, build it again, then run the migration again"
+
+  def format(%{table: table, kind: :too_large, expected: limit, actual: sql}) do
+    "#{table} has more than #{limit} rows, and building an index inside the migration would block its writes. Run this first, outside " <>
+      "a transaction, then the migration again:\n      #{sql};"
+  end
 
   # a trigger that differs: say WHAT differs (its definition, its enabled state, the function's header) and, for the
   # function's body, show the changed lines ("-" the framework's, "+" the one found)

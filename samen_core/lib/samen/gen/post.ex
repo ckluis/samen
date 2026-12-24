@@ -61,6 +61,8 @@ defmodule Samen.Gen.Post do
   """
 
   alias Samen.Gen.App
+  alias Samen.Gen.FieldFiles
+  alias Samen.Gen.FieldSpec
   alias Samen.Gen.FieldTypeMenu
   alias Samen.Gen.PostTemplates
   alias Samen.AbbrevRegistry
@@ -208,7 +210,9 @@ defmodule Samen.Gen.Post do
       archivable?: false,
       # ADR-043 §8a (A3): the resource's catalog description (`mix samen.gen.resource --description`). `nil` only for a
       # spec built by a caller that never emits the resource; `validate_resource!/2` refuses it.
-      description: nil
+      description: nil,
+      # The fields stated on the command line (`Samen.Gen.FieldSpec`). `[]`: the scaffold's own fields.
+      fields: []
     ]
   end
 
@@ -216,7 +220,8 @@ defmodule Samen.Gen.Post do
   Build a resource spec. `opts`: `:app_dir`, `:scope` (the target scope base name),
   `:resource` (the resource base name, e.g. `Widget`), `:abbrev` (3 lowercase letters),
   `:field_type` (optional — one of `Samen.Gen.FieldTypeMenu.menu/0`, default `"string"`;
-  ADR-036 H7/T15's full type menu for the ONE scalar `pii do` vault field).
+  ADR-036 H7/T15's full type menu for the ONE scalar `pii do` vault field), `:fields` (optional — a list of
+  `Samen.Gen.FieldSpec`; the resource then has exactly these fields instead of the scaffold's).
   """
   def build_resource_spec(opts) do
     app_dir = Keyword.fetch!(opts, :app_dir) |> Path.expand()
@@ -242,7 +247,8 @@ defmodule Samen.Gen.Post do
       live?: Keyword.get(opts, :live, false),
       field_type: field_type,
       archivable?: Keyword.get(opts, :archivable, false),
-      description: Keyword.get(opts, :description)
+      description: Keyword.get(opts, :description),
+      fields: opts |> Keyword.get(:fields, []) |> FieldFiles.resolve_refs!(app_dir, app_module, scope)
     }
   end
 
@@ -326,6 +332,19 @@ defmodule Samen.Gen.Post do
     end
 
     validate_description!(s)
+    validate_fields!(s)
+  end
+
+  defp validate_fields!(%ResourceSpec{fields: fields, field_type: field_type}) do
+    if fields != [] and field_type != "string" do
+      raise ArgumentError, "--field-type is the type of the scaffold's vault field; with field specs, state the field: `secret:#{field_type}:vault`"
+    end
+
+    for f <- fields, problems = FieldSpec.description_problems(f), problems != [] do
+      raise ArgumentError, "the description of the field #{f.name} #{Enum.join(problems, "; ")} (the rules of `mix samen.verify.catalog_meaning`)"
+    end
+
+    :ok
   end
 
   defp validate_description!(%ResourceSpec{description: description, resource: resource, table: table}) do
@@ -366,29 +385,42 @@ defmodule Samen.Gen.Post do
     b = resource_bindings(s)
 
     files = [
-      {resource_rel_path(s), Samen.Gen.PostTemplates.resource_module()},
-      {"priv/repo/migrations/#{s.migration_ts}_add_#{Macro.underscore(s.resource)}.exs",
+      {:resource, resource_rel_path(s), Samen.Gen.PostTemplates.resource_module()},
+      {:migration, "priv/repo/migrations/#{s.migration_ts}_add_#{Macro.underscore(s.resource)}.exs",
        Samen.Gen.PostTemplates.resource_migration()},
-      {"test/#{test_stem(s)}_policy_matrix_test.exs",
+      {:policy_matrix, "test/#{test_stem(s)}_policy_matrix_test.exs",
        Samen.Gen.PostTemplates.policy_matrix_test()},
-      {"test/#{test_stem(s)}_rbac_red_path_test.exs", Samen.Gen.PostTemplates.rbac_red_path_test()},
-      {"test/#{test_stem(s)}_vault_routing_test.exs",
+      {:rbac, "test/#{test_stem(s)}_rbac_red_path_test.exs", Samen.Gen.PostTemplates.rbac_red_path_test()},
+      {:vault_routing, "test/#{test_stem(s)}_vault_routing_test.exs",
        Samen.Gen.PostTemplates.vault_routing_test()},
-      {"test/#{test_stem(s)}_catalog_parity_red_path_test.exs",
+      {:catalog_parity, "test/#{test_stem(s)}_catalog_parity_red_path_test.exs",
        Samen.Gen.PostTemplates.catalog_parity_red_path_test()},
-      {"priv/#{test_stem(s)}_anti_tautology_probe.exs",
+      {:anti_tautology, "priv/#{test_stem(s)}_anti_tautology_probe.exs",
        Samen.Gen.PostTemplates.anti_tautology_probe()}
     ]
 
-    for {rel, template} <- files do
-      dest = Path.join(s.app_dir, App.render(rel, b))
-      File.mkdir_p!(Path.dirname(dest))
-      File.write!(dest, App.render(template, b))
-    end
+    # A resource without a vault field has no vault routing to prove.
+    files = if s.fields != [] and not Enum.any?(s.fields, & &1.vault?), do: List.keydelete(files, :vault_routing, 0), else: files
+
+    for {kind, rel, template} <- files, do: write_file!(s, kind, rel, template, b)
+
+    if s.fields != [],
+      do: write_app_file!(s, "test/#{test_stem(s)}_fields_test.exs", FieldFiles.field_test(s, s.fields, screens?: s.live?, open?: true))
 
     wire_resource_into_domain!(s)
     if s.live?, do: write_resource_live!(s, b)
     :ok
+  end
+
+  defp write_file!(s, kind, rel, template, bindings) do
+    source = App.render(template, bindings)
+    write_app_file!(s, rel, if(s.fields == [], do: source, else: FieldFiles.fill(kind, source, s)))
+  end
+
+  defp write_app_file!(s, rel, source) do
+    dest = Path.join(s.app_dir, rel)
+    File.mkdir_p!(Path.dirname(dest))
+    File.write!(dest, source)
   end
 
   @doc """
@@ -403,17 +435,16 @@ defmodule Samen.Gen.Post do
     stem = "#{Macro.underscore(s.resource)}"
 
     live_files = [
-      {Path.join(web_dir, "#{stem}_index_live.ex"), Samen.Gen.PostTemplates.resource_index_live()},
-      {Path.join(web_dir, "#{stem}_show_live.ex"), Samen.Gen.PostTemplates.resource_show_live()},
-      {Path.join(web_dir, "#{stem}_form_live.ex"), Samen.Gen.PostTemplates.resource_form_live()},
-      {"test/#{test_stem(s)}_live_smoke_test.exs", Samen.Gen.PostTemplates.resource_live_smoke_test()}
+      {:index, Path.join(web_dir, "#{stem}_index_live.ex"), Samen.Gen.PostTemplates.resource_index_live()},
+      {:show, Path.join(web_dir, "#{stem}_show_live.ex"), Samen.Gen.PostTemplates.resource_show_live()},
+      {:form, Path.join(web_dir, "#{stem}_form_live.ex"), Samen.Gen.PostTemplates.resource_form_live()}
     ]
 
-    for {rel, template} <- live_files do
-      dest = Path.join(s.app_dir, rel)
-      File.mkdir_p!(Path.dirname(dest))
-      File.write!(dest, App.render(template, bindings))
-    end
+    for {kind, rel, template} <- live_files, do: write_file!(s, kind, rel, template, bindings)
+
+    # With stated fields, the field test drives the screens.
+    if s.fields == [],
+      do: write_file!(s, :live_smoke, "test/#{test_stem(s)}_live_smoke_test.exs", Samen.Gen.PostTemplates.resource_live_smoke_test(), bindings)
 
     wire_live_routes!(s)
     :ok

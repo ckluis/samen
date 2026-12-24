@@ -165,7 +165,7 @@ defmodule Demo.ApiHelpTest do
       {raw, _} = mk_api_key(org.id, plane: :tenant, scopes: %{"crm" => ["read"]})
       {:ok, detail} = Samen.Api.Help.resource(actor(raw), @router, "contact")
 
-      assert pii_delivery(detail) == %{"dob" => "clear", "emails" => "clear", "full_name" => "clear"}
+      assert pii_delivery(detail) == %{"dob" => "clear", "emails" => "clear", "full_name" => "clear", "x_passport" => "clear"}
       assert Enum.find(detail["fields"], &(&1["name"] == "display_name"))["pii"] == false
       assert_no_canary(Jason.encode!(detail))
       assert_no_canary(Jason.encode!(Samen.Api.Help.index(actor(raw), @router)))
@@ -176,7 +176,7 @@ defmodule Demo.ApiHelpTest do
       {:ok, detail} = Samen.Api.Help.resource(actor(raw), @router, "contact")
 
       assert pii_delivery(detail) ==
-               %{"dob" => "omitted_without_grant", "emails" => "omitted_without_grant", "full_name" => "omitted_without_grant"}
+               %{"dob" => "omitted_without_grant", "emails" => "omitted_without_grant", "full_name" => "omitted_without_grant", "x_passport" => "omitted_without_grant"}
 
       assert Enum.find(detail["fields"], &(&1["name"] == "display_name"))["delivery"] == "clear"
       body = Jason.encode!(detail)

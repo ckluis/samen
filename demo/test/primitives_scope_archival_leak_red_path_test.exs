@@ -53,7 +53,7 @@ defmodule Demo.PrimitivesScopeArchivalLeakRedPathTest do
   import Samen.MaskingCase,
     only: [resolve_on_plane: 4, assert_plane_masked!: 1, assert_leak_detected!: 2]
 
-  alias Demo.PrimitivesScope.{File, FeatureFlag, Webhook}
+  alias Samen.Scopes.Primitives.{File, FeatureFlag, Webhook}
 
   # No-grant vault stub: even wired to a vault, the operator-without-grant plane must
   # mask. Proves the mask is the plane/grant gate, independent of decrypt availability.
