@@ -681,6 +681,8 @@ defmodule Samen.Web.IdentityAuthzTest do
       # another org's actor, no actor: refused even with the flag
       assert {:error, _} = create.(org_scope(other, :member), vouched)
       assert {:error, _} = create.(%Samen.Scope{actor: nil}, vouched)
+      # nor for somebody with a role and no organization
+      assert {:error, %Ash.Error.Forbidden{}} = create.(org_scope(%{id: nil}, :member), vouched)
 
       # a TENANT actor of the very org (viewer/member/admin/owner) calling the action directly, no console flag: refused
       for role <- [:viewer, :member, :admin, :owner] do
