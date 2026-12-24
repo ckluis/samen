@@ -107,20 +107,26 @@ defmodule Samen.Automation.Runs do
   end
 
   # A waiting run is found by its time again. One between two steps gets the job of its step anew: the first one ended when it
-  # found the workflow stopped, and still counts for the uniqueness of jobs.
+  # found the workflow stopped, and still counts for the uniqueness of jobs. The run is released with its job or stays held.
   defp go_on(run) do
-    released = run |> Ash.Changeset.for_update(:release, %{}, authorize?: false) |> Ash.update(authorize?: false)
+    Ash.DataLayer.transaction(run.__struct__, fn ->
+      released = run |> Ash.Changeset.for_update(:release, %{}, authorize?: false) |> Ash.update(authorize?: false)
+      with {:ok, _run} <- released, {:ok, _job} <- job(run), do: :ok, else: ({:error, reason} -> Ash.DataLayer.rollback(run.__struct__, reason))
+    end)
+    |> case do
+      {:ok, :ok} -> :ok
+      {:error, reason} -> not_released(run, reason)
+    end
+  rescue
+    e -> not_released(run, e)
+  end
 
-    with {:ok, _run} <- released, {:ok, _job} <- job(run) do
-      :ok
+  defp not_released(run, reason) do
+    if Samen.Automation.RunRecord.stale?(reason) do
+      :moved
     else
-      {:error, reason} ->
-        if Samen.Automation.RunRecord.stale?(reason) do
-          :moved
-        else
-          Samen.Observability.Failure.report_write(:automation_run_release, run.org_id, reason)
-          {:error, :unavailable}
-        end
+      Samen.Observability.Failure.report_write(:automation_run_release, run.org_id, reason)
+      {:error, :unavailable}
     end
   end
 
