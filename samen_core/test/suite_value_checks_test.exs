@@ -131,6 +131,21 @@ defmodule Samen.SuiteValueChecksTest do
     end
   end
 
+  test "a record loaded without its organisation and its fields is checked against the stored ones", %{org: org, me: me} do
+    colleague = Ash.UUID.generate()
+    members(colleague, org)
+    mine = note!(me)
+    {:ok, %{id: id}} = create(WorkFixture.Task, Map.merge(%{title: "Call", status: :completed}, about(mine)), me)
+    bare = fn -> WorkFixture.Task |> Ash.Query.select([:id]) |> Ash.read!(actor: me) |> Enum.find(&(&1.id == id)) end
+    assert %Ash.NotLoaded{} = bare.().org_id
+
+    assert {:error, _} = update(bare.(), %{owner_id: Ash.UUID.generate()}, me)
+    assert {:ok, %{owner_id: ^colleague}} = update(bare.(), %{owner_id: colleague}, me)
+    assert {:error, _} = update(bare.(), %{subject_id: note!(actor(Ash.UUID.generate())).id}, me)
+    assert {:ok, _} = update(bare.(), %{subject_id: note!(me).id}, me)
+    assert {:ok, %{completed_at: nil}} = update(bare.(), %{status: :pending}, me)
+  end
+
   describe "the date that goes with a status" do
     test "Task: completed_at is filled on completion, kept when given, and emptied when the task is open again", %{me: me} do
       {:ok, task} = create(WorkFixture.Task, %{title: "Call"}, me)

@@ -13,6 +13,7 @@ defmodule Samen.Policy.OwnerInOrg do
   use Ash.Resource.Change
 
   alias Samen.AI.Agent.Approver
+  alias Samen.Policy.StoredRow
   alias Samen.Suite.Names
 
   @impl true
@@ -25,7 +26,7 @@ defmodule Samen.Policy.OwnerInOrg do
       if is_nil(owner_id) or not Ash.Changeset.changing_attribute?(changeset, :owner_id) do
         changeset
       else
-        check(changeset, to_string(owner_id), Ash.Changeset.get_attribute(changeset, :org_id), actor)
+        check(changeset, to_string(owner_id), StoredRow.value(changeset, :org_id), actor)
       end
     end)
   end

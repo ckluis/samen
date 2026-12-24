@@ -99,14 +99,15 @@ defmodule Demo.SupportCatalogBehaviourTest do
 
     ticket = mk!(Ticket, a, %{subject: "Printer", external_id: "desk-7", sla_id: level.id})
     assert %{status: :open, priority: :normal, breached: false, resolved_at: nil} = ticket
-    assert DateTime.diff(ticket.sla_breach_at, ticket.inserted_at, :minute) in 479..480
+    assert DateTime.diff(ticket.sla_breach_at, DateTime.utc_now(), :minute) in 479..480
     for minutes <- [0, -5], field <- [:resolve_minutes, :first_response_minutes], do: assert({:error, %Ash.Error.Invalid{}} = create(Sla, %{:org_id => a, :name => "x", field => minutes}, actor(a, :admin)))
 
     # a level linked later counts from the start of the ticket; a deadline that is there or given stays; a level out of use sets none
     plain = mk!(Ticket, a, %{subject: "Later"})
     assert plain.sla_breach_at == nil
+    Demo.Repo.query!("UPDATE stk_ticket SET stk_inserted_at = stk_inserted_at - interval '2 hours' WHERE stk_id = $1", [Ecto.UUID.dump!(plain.id)])
     {:ok, linked} = upd(plain, %{sla_id: level.id}, actor(a, :member))
-    assert DateTime.diff(linked.sla_breach_at, plain.inserted_at, :minute) in 479..480
+    assert DateTime.diff(linked.sla_breach_at, DateTime.utc_now(), :minute) in 359..360
     quick = mk!(Sla, a, %{name: "quick", resolve_minutes: 5})
     assert {:ok, %{sla_breach_at: kept}} = upd(linked, %{sla_id: quick.id}, actor(a, :member))
     assert kept == linked.sla_breach_at

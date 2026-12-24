@@ -39,7 +39,7 @@ defmodule Samen.Web.BillingManualEntryTest do
   test "an admin enters and deletes an invoice, each with an audit event that names the person and the row", %{org: org, billing: billing} do
     admin = scope(org)
     assert {:ok, row} = ManualEntry.create_invoice(Invoice, invoice(billing), admin)
-    assert row.org_id == org
+    assert org_of(row) == org
     assert :ok = ManualEntry.delete_invoice(Invoice, row.id, admin)
     refute Ash.get!(Invoice, row.id, authorize?: false, not_found_error?: false)
 
@@ -68,7 +68,8 @@ defmodule Samen.Web.BillingManualEntryTest do
     assert {:error, :not_found} = ManualEntry.delete_subscription(Subscription, billing.subscription.id, stranger)
     # the customer belongs to the other organization, and org_id of the input is not read
     assert {:error, %Ash.Error.Invalid{}} = ManualEntry.create_invoice(Invoice, Map.put(invoice(billing), :org_id, org), stranger)
-    assert {:ok, %{org_id: ^org}} = ManualEntry.create_invoice(Invoice, Map.put(invoice(billing), :org_id, stranger.actor.org_id), scope(org))
+    assert {:ok, row} = ManualEntry.create_invoice(Invoice, Map.put(invoice(billing), :org_id, stranger.actor.org_id), scope(org))
+    assert org_of(row) == org
   end
 
   test "an entitlement is one row per subscription and feature, and a second entry changes it", %{org: org, billing: billing} do
@@ -94,7 +95,8 @@ defmodule Samen.Web.BillingManualEntryTest do
     mount = build_mount(:billing)
     admin = scope(org)
     params = %{"customer_id" => billing.customer.id, "amount_due_cents" => "700", "status" => "open", "currency" => "USD", "org_id" => Ash.UUID.generate()}
-    assert {:ok, %{org_id: ^org} = row} = Reads.create_invoice(mount, admin, params)
+    assert {:ok, row} = Reads.create_invoice(mount, admin, params)
+    assert org_of(row) == org
     assert :ok = Reads.delete_invoice(mount, admin, row.id)
     assert length(audit(row.id)) == 2
     assert {:error, :forbidden} = Reads.create_invoice(mount, scope(org, %{role: :member}), params)
@@ -107,6 +109,8 @@ defmodule Samen.Web.BillingManualEntryTest do
     assert :ok = Reads.delete_subscription(mount, admin, sub.id)
     assert [%{detail: "resource=Samen.WebTest.Billing.Subscription action=destroy"}] = audit(sub.id)
   end
+
+  defp org_of(row), do: Ash.load!(row, [:org_id], authorize?: false).org_id
 
   defp audit(subject), do: Repo |> Samen.AuditEvent.for_subject(subject) |> Enum.filter(&(&1.event_type == "billing_manual_entry")) |> Enum.sort_by(& &1.occurred_at, DateTime)
 end

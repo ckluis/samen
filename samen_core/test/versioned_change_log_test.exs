@@ -120,6 +120,50 @@ defmodule Samen.VersionedChangeLogTest do
     assert Enum.all?(rows, &(&1.org_id == org))
   end
 
+  test "a destroy writes a last version that holds the record as it was, its vault field as the token",
+       %{org: org, scope: scope} do
+    for {resource, table} <- [{Contact, "svc_contact_versions"}, {Snapshot, "svs_snapshot_versions"}] do
+      record = Samen.Factory.create!(resource, person_attrs(org, "kept", "Ada", "Lovelace", "ada@x.invalid"), scope)
+      # the caller holds the id alone: the last version is built from the stored row
+      bare = resource |> Ash.Query.select([:id]) |> Ash.read!(scope: scope) |> Enum.find(&(&1.id == record.id))
+      assert :ok = bare |> Ash.Changeset.for_destroy(:destroy, %{}, scope: scope) |> Ash.destroy()
+
+      assert [%{action: "create"} = first, %{action: "destroy"} = last] = version_changes(table, org)
+      # the changes-only tier records what a write changed: a delete changes no field
+      if resource == Snapshot,
+        do: assert(last.changes["label"] == "kept" and last.changes == first.changes),
+        else: assert(last.changes == %{})
+
+      refute inspect(last.changes) =~ "Lovelace"
+      assert Ash.read!(resource, scope: scope) == []
+    end
+  end
+
+  test "RED: only the version of a delete may name a record that is gone, and none may name another organization's",
+       %{org: org, scope: scope} do
+    version = fn action, source_id ->
+      Contact.Version
+      |> Ash.Changeset.for_create(:create, %{
+        org_id: org,
+        version_source_id: source_id,
+        version_action_type: action,
+        changes: %{}
+      })
+      |> Ash.create(authorize?: false)
+    end
+
+    assert {:ok, _} = version.(:destroy, Ash.UUID.generate())
+    assert {:error, error} = version.(:update, Ash.UUID.generate())
+    assert Exception.message(error) =~ "does not exist for this org"
+
+    other = Ash.UUID.generate()
+    foreign = Samen.Factory.create!(Contact, person_attrs(other, "x", "Ada", "Lovelace", "ada@x.invalid"), tenant_scope(other))
+    own = Samen.Factory.create!(Contact, person_attrs(org, "x", "Ada", "Lovelace", "ada@x.invalid"), scope)
+    assert {:ok, _} = version.(:destroy, own.id)
+    assert {:error, error} = version.(:destroy, foreign.id)
+    assert Exception.message(error) =~ "references a row owned by"
+  end
+
   test "WP28 N5: a legacy vt_-prefixed PLAINTEXT in a vault column fails an update explicitly, naming the field and the verifier; a clean record updates",
        %{org: org, scope: scope} do
     legacy = Samen.Factory.create!(Contact, person_attrs(org, "v1", "Ada", "Lovelace", "ada@x.invalid"), scope)

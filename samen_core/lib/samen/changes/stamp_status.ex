@@ -11,14 +11,20 @@ defmodule Samen.Changes.StampStatus do
   def change(changeset, opts, _context) do
     status = Keyword.fetch!(opts, :status)
     field = Keyword.fetch!(opts, :field)
-    before = if changeset.action_type == :create, do: nil, else: Map.get(changeset.data, :status)
-    now = Ash.Changeset.get_attribute(changeset, :status)
 
-    cond do
-      Ash.Changeset.changing_attribute?(changeset, field) or now == before -> changeset
-      now == status -> Ash.Changeset.force_change_attribute(changeset, field, DateTime.truncate(DateTime.utc_now(), :second))
-      before == status -> Ash.Changeset.force_change_attribute(changeset, field, nil)
-      true -> changeset
-    end
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      if Ash.Changeset.changing_attribute?(changeset, :status) and not Ash.Changeset.changing_attribute?(changeset, field),
+        do: stamp(changeset, status, field, before(changeset), Ash.Changeset.get_attribute(changeset, :status)),
+        else: changeset
+    end)
   end
+
+  defp stamp(changeset, status, field, before, status) when before != status,
+    do: Ash.Changeset.force_change_attribute(changeset, field, DateTime.utc_now(:second))
+
+  defp stamp(changeset, status, field, status, now) when now != status, do: Ash.Changeset.force_change_attribute(changeset, field, nil)
+  defp stamp(changeset, _status, _field, _before, _now), do: changeset
+
+  defp before(%{action_type: :create}), do: nil
+  defp before(changeset), do: Samen.Policy.StoredRow.lock(changeset, [:status]).status
 end

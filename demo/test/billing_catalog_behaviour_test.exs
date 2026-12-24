@@ -34,7 +34,7 @@ defmodule Demo.BillingCatalogBehaviourTest do
   defp create(resource, attrs, actor, action \\ :create),
     do: resource |> Ash.Changeset.for_create(action, attrs, actor: actor) |> Ash.create(actor: actor)
 
-  defp upd(record, attrs, actor, action \\ :update),
+  defp upd(record, attrs, actor, action),
     do: record |> Ash.Changeset.for_update(action, attrs, actor: actor) |> Ash.update(actor: actor)
 
   # rows of the billing engines, which write past the policies

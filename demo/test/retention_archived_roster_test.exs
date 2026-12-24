@@ -139,5 +139,37 @@ defmodule Demo.RetentionArchivedRosterTest do
       assert fresh.id in archived_ids
       refute stale.id in archived_ids
     end
+
+    test "an archived page past its window is removed, and its last version holds the page as it was" do
+      org = Ash.UUID.generate()
+
+      page =
+        Demo.CmsScope.Page
+        |> Ash.Changeset.for_create(:create, %{org_id: org, title: "Kept title", slug: "kept-#{:rand.uniform(999_999)}"})
+        |> Ash.create!(authorize?: false)
+
+      {:ok, _} = Samen.Archival.archive(page, authorize?: false)
+      table = AshPostgres.DataLayer.Info.table(Demo.CmsScope.Page)
+      column = &to_string(Ash.Resource.Info.attribute(Demo.CmsScope.Page, &1).source)
+      backdate!(table, column.(:id), column.(:archived_at), page.id, 400, @now)
+
+      spec = %Spec{resource: Demo.CmsScope.Page, ttl_seconds: 365 * 24 * 60 * 60, action: :delete, timestamp_field: :archived_at}
+      assert %{swept: 1} = Retention.sweep([spec], now: @now)
+
+      assert Demo.CmsScope.Page |> Ash.Query.for_read(:archived) |> Ash.read!(authorize?: false) == []
+
+      require Ash.Query
+
+      versions =
+        Demo.CmsScope.Page.Version
+        |> Ash.Query.filter(version_source_id == ^page.id)
+        |> Ash.Query.sort(:version_inserted_at)
+        |> Ash.read!(authorize?: false)
+
+      assert Enum.map(versions, & &1.version_action_type) == [:create, :destroy, :destroy]
+      last = List.last(versions)
+      assert last.changes["title"] == "Kept title"
+      assert is_binary(last.changes["archived_at"])
+    end
   end
 end

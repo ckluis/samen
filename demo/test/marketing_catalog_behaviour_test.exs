@@ -118,7 +118,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
   test "Subscriber and ConsentEvent: each change of consent is one row, the latest decides, and nobody changes a row" do
     assert described(Subscriber, "status") =~ "a change to one of the others is recorded as consent withdrawn"
     assert described(Subscriber, "consent_at") =~ "Setting or clearing it adds a consent event, and those events decide"
-    assert resource_text(ConsentEvent) =~ "The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role"
+    assert resource_text(ConsentEvent) =~ "The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one"
     assert described(ConsentEvent, "purpose") =~ "marketing by default"
     assert described(ConsentEvent, "subject_hash") =~ "never the id or the address"
 

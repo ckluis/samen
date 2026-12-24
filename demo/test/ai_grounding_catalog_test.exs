@@ -379,7 +379,7 @@ defmodule Demo.AiGroundingCatalogTest do
     # --- content: the public help pages, and an attachment to an object of the own organization
     assert text.(CmsScope.Post, "visibility") =~ "only when it is public and published"
     assert_witness!(web <> "support/kb_reads_test.exs", "an internal article and a draft public article are both excluded")
-    assert text.(DocsScope.Doc, "subject_id") =~ "looks the object up in the actor's own organization first"
+    assert text.(DocsScope.Doc, "subject_id") =~ "a write is refused unless the object exists in the same organization and is not archived"
     assert_witness_prefix!(web <> "docs_masking_test.exs", "RED: a CROSS-ORG subject ref is INERT")
   end
 

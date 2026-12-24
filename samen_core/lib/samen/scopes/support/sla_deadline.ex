@@ -8,10 +8,12 @@ defmodule Samen.Scopes.Support.SlaDeadline do
 
   require Ash.Query
 
+  alias Samen.Policy.StoredRow
+
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.before_action(changeset, fn changeset ->
-      if Ash.Changeset.changing_attribute?(changeset, :sla_id) and is_nil(Ash.Changeset.get_attribute(changeset, :sla_breach_at)),
+      if Ash.Changeset.changing_attribute?(changeset, :sla_id) and is_nil(StoredRow.value(changeset, :sla_breach_at)),
         do: fill(changeset, Ash.Changeset.get_attribute(changeset, :sla_id)),
         else: changeset
     end)
@@ -32,10 +34,10 @@ defmodule Samen.Scopes.Support.SlaDeadline do
     end
   end
 
-  # the level of the ticket's own organization, read by the framework: whoever may write the ticket gets its deadline
   defp level(changeset, sla_id) do
-    org_id = Ash.Changeset.get_attribute(changeset, :org_id)
+    org_id = StoredRow.value(changeset, :org_id)
 
+    # authz-scope: the level of the ticket's own organization; whoever may write the ticket gets its deadline
     changeset.resource
     |> Ash.Resource.Info.relationship(:sla)
     |> Map.fetch!(:destination)
@@ -43,8 +45,14 @@ defmodule Samen.Scopes.Support.SlaDeadline do
     |> Ash.read_one(authorize?: false)
   end
 
-  defp start(%{action_type: :create}), do: DateTime.truncate(DateTime.utc_now(), :second)
-  defp start(%{data: %{inserted_at: %DateTime{} = at}}), do: DateTime.truncate(at, :second)
-  defp start(%{data: %{inserted_at: %NaiveDateTime{} = at}}), do: at |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
-  defp start(_changeset), do: DateTime.truncate(DateTime.utc_now(), :second)
+  # a ticket starts when it is made
+  defp start(%{action_type: :create}), do: DateTime.utc_now(:second)
+
+  defp start(changeset) do
+    case StoredRow.value(changeset, :inserted_at) do
+      %DateTime{} = at -> DateTime.truncate(at, :second)
+      %NaiveDateTime{} = at -> at |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
+      nil -> DateTime.utc_now(:second)
+    end
+  end
 end

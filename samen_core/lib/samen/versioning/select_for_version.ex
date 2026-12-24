@@ -23,20 +23,39 @@ defmodule Samen.Versioning.SelectForVersion do
   `dump_to_embedded/2` turns back into the bare `vt_*` token — so INV-1 holds by
   construction: the diff records the token, never plaintext, for both `:changes_only` and
   the full-row `:snapshot` reconstruction (§6.3(1)). Non-vault attributes load as their
-  values. Added only on `versioned` resources (via `resource.ex`), and only for `:create`/
-  `:update`.
+  values. Added only on `versioned` resources (via `resource.ex`).
+
+  A destroy that removes the row leaves nothing to load afterwards. Its attributes are read before the delete
+  (`Samen.Policy.StoredRow`), so the last version holds the record as it was.
   """
   use Ash.Resource.Change
 
   alias Samen.Masked
 
   @ctx_flag :samen_versioning_selected
+  @ctx_before :samen_versioning_before
 
   @impl true
-  def change(changeset, _opts, _context), do: maybe_attach(changeset)
+  def change(changeset, _opts, _context) do
+    if removes_row?(changeset) and not Map.has_key?(changeset.context, @ctx_flag),
+      do: changeset |> Ash.Changeset.before_action(&read_before/1) |> maybe_attach(),
+      else: maybe_attach(changeset)
+  end
 
   @impl true
-  def atomic(changeset, _opts, _context), do: {:ok, maybe_attach(changeset)}
+  def atomic(changeset, _opts, _context) do
+    if removes_row?(changeset),
+      do: {:not_atomic, "the last version of a record is read before its row is removed"},
+      else: {:ok, maybe_attach(changeset)}
+  end
+
+  defp removes_row?(%{action: %{type: :destroy, soft?: soft?}}), do: not soft?
+  defp removes_row?(_changeset), do: false
+
+  defp read_before(changeset),
+    do: Ash.Changeset.put_context(changeset, @ctx_before, Samen.Policy.StoredRow.lock(changeset, names(changeset)))
+
+  defp names(changeset), do: changeset.resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
 
   defp maybe_attach(changeset) do
     if Map.get(changeset.context, @ctx_flag) do
@@ -83,7 +102,7 @@ defmodule Samen.Versioning.SelectForVersion do
   # load; fall back to the changeset's force-changed values for any field the load leaves
   # NotLoaded (e.g. a vault field on a resource whose read filter would exclude the row).
   defp load_all(changeset, result) do
-    names = changeset.resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
+    names = names(changeset)
     actor = changeset.context |> Map.get(:private, %{}) |> Map.get(:actor)
 
     loaded =
@@ -115,9 +134,10 @@ defmodule Samen.Versioning.SelectForVersion do
 
   # For any attribute the in-tx load could not materialize (e.g. a soft-destroy/archive
   # result the resource's default read filter excludes, so `Ash.load` misses it), fall
-  # back to the changeset's own change, then to the pre-write record (`changeset.data`).
+  # back to the changeset's own change, then to the row as it was before a delete, then to the caller's record.
   defp fallback_value(changeset, name) do
     with :error <- from_change(changeset, name),
+         :error <- from_data(%{data: changeset.context[@ctx_before]}, name),
          :error <- from_data(changeset, name) do
       :error
     end
@@ -133,7 +153,6 @@ defmodule Samen.Versioning.SelectForVersion do
   defp from_data(%{data: data}, name) when is_struct(data) do
     case Map.get(data, name) do
       %Ash.NotLoaded{} -> :error
-      nil -> :error
       value -> {:ok, value}
     end
   end

@@ -123,7 +123,7 @@ defmodule Samen.Web.CRMReportingTest do
   # one row of the organization per kind, for the activities to be about
   defp subject_id(org_id, key) do
     with nil <- Process.get({org_id, key}) do
-      {resource, attrs} = if key == "crm.person", do: {@person, %{}}, else: {@task, %{title: "other work"}}
+      {resource, attrs} = Map.fetch!(%{"crm.person" => {@person, %{}}, "crm.company" => {Samen.WebTest.Crm.Company, %{name: "Acme"}}, "crm.opportunity" => {@opportunity, %{name: "Deal"}}, "work.task" => {@task, %{title: "other work"}}}, key)
       row = resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org_id), authorize?: false) |> Ash.create!()
       Process.put({org_id, key}, row.id)
       row.id
