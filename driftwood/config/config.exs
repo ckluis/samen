@@ -73,6 +73,14 @@ config :samen_core, :host_domains, [
   Samen.Replay.Domain
 ]
 
+# The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
+config :samen_core, :public_routes, %{
+  "GET /" => "only sends the visitor on: to their workspace, or to a page that asks for the sign-in",
+  "GET /healthz" => "the load balancer asks whether the process is up; it names nothing",
+  "GET /readyz" => "the load balancer asks whether the app can serve; it names no tenant",
+  "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"
+}
+
 # WS-A A4/A5 — the kernel notification ENGINE (`Samen.Notifications.Engine`) wired to
 # Driftwood's mounted Primitives resources (the ADR-014 SendWorker config convention:
 # the kernel is mount-agnostic; the host names its concrete modules + repo). The

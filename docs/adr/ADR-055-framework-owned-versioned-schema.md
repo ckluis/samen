@@ -31,6 +31,11 @@ copy of any DDL that has a framework module.
 Why one component and one line: every suite is mounted in every app, so a per-mount version would carry nothing a single
 number does not. The version table therefore has no mount column.
 
+**The one exception (ADR-057).** The tables of the managed key store are a component of their own, `samen_kms_store`, with its own
+row in `samen_schema_version`. An app installs it when it chooses that store. A step of `samen` would give every app key tables it
+does not use, and an empty key table beside a vault that holds data is a finding, not a normal state. Any other framework table
+joins `samen`.
+
 ## 2. The version table
 
     samen_schema_version (

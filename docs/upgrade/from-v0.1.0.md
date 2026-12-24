@@ -1185,7 +1185,8 @@ Why: the new `Samen.Reveal.RevealRequest` schema selects `rvq_org_id`. If skippe
 
 It writes one `CREATE INDEX CONCURRENTLY` migration of literal `{table, columns, name}` tuples over every org-scoped resource. On
 large tables run it in a quiet window: each index builds without blocking writes but reads the table once. Add
-`mix samen.verify.indexes` to your gate (step 13b of the reference `ci.sh`).
+`mix samen.verify.indexes` to your gate (step 13b of the reference `ci.sh`). Run the task on a migrated development database: it
+lists only the indexes that database lacks, and writes nothing when none is missing.
 
 Why: org-scoped pages are keyset pages that need an index led by `org_id`. If skipped: `mix samen.verify.indexes` fails naming
 the missing index. (CHANGELOG: "Tenant indexes (ARCH-4)")
@@ -2035,11 +2036,11 @@ Find it: `rg -n 'use Samen.AI.Agent|samen_ai_.*_repo|{:error, :killed' lib confi
 Why: without the tables no run starts. If skipped: nothing that works today changes; an app whose agent never ran still does not run it.
 (CHANGELOG: "Added: the first generated agent sets up what it runs on")
 
-### D28. The gate refuses five more wrong moves
+### D28. The gate refuses eight more wrong moves
 
-This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
+This step changes `ci.sh`, `config/config.exs`, the code the new checks name, and `priv/ci_bootstrap.exs`. It touches no running deployment.
 
-1. Two checks you already run see more, so they can fail as soon as you update:
+1. Three checks you already run see more, so they can fail as soon as you update:
    - `mix samen.verify.read_scope` judges a read whose `authorize?: false` sits on the query it is built from
      (`Ash.Query.for_read(…, authorize?: false) |> Ash.read!()`). Pin it with an `org_id` or `id` filter, or write
      `# authz-scope: <why>` above it and raise `--max-sanctioned` by one. A marker now covers the first call at or below it, a
@@ -2060,7 +2061,9 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
          reason: "The sender address of a template: the organisation's own mailbox, not a person's."
        })
      ```
-2. Add two steps to `ci.sh`, after `samen.verify.erasure_completeness`:
+   - `mix samen.verify.catalog_parity` refuses a table that no resource declares and no framework migration lays. Make it a
+     resource, drop it, or write why it stays outside: `config :samen_core, :uncatalogued_tables, %{"geo_shapes" => "why"}`.
+2. Add four steps to `ci.sh`, after `samen.verify.erasure_completeness`. Leave the last one out of an app without a Phoenix router:
 
    ```bash
    echo "--- mix samen.verify.read_scope (writes and raw repo calls)"
@@ -2068,8 +2071,14 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
 
    echo "--- mix samen.verify.resources (no ungoverned resource)"
    mix samen.verify.resources
+
+   echo "--- mix samen.verify.adapters (no adapter that only says ok)"
+   mix samen.verify.adapters
+
+   echo "--- mix samen.verify.routes (no open route without a reason)"
+   mix samen.verify.routes
    ```
-3. Run both. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
+3. Run them. The first names each write with `authorize?: false` and each raw repo call (`Repo.all`, `Ecto.Adapters.SQL.query!`).
    Use an Ash action with the actor, or write the reason: `# authz-scope: <why>` above the call, or `# authz-scope-file: <why>`
    once at the top of a file made of such calls, like the seeds. Then set the two ceilings to the counts it reports. An app
    generated with the API has one such write, in `lib/<app>/seeds.ex`.
@@ -2077,14 +2086,31 @@ This step changes `ci.sh`, the code the new checks name, and `priv/ci_bootstrap.
    action no tenant policy narrows, or is served without the API-key scope check. Fix it; write why one
    action is open on purpose in its policy, `description "open: <why>"`; or write the reason for a whole resource in
    `config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`.
+5. The third names each callback of a framework behaviour that answers a literal ok. Do the work, answer
+   `{:error, :not_implemented}`, or write `# adapter-ok: <why>` above the clause.
+6. The fourth names each route that is open to somebody who is not signed in. Put a gate in front of it, or list it. A generated
+   app starts with these; the last line is for an app with the API:
+
+   ```elixir
+   # config/config.exs
+   config :samen_core, :public_routes, %{
+     "GET /" => "the signed-out page: the app's name and the sign-in links",
+     "GET /healthz" => "the load balancer asks whether the process is up; it names nothing",
+     "GET /readyz" => "the load balancer asks whether the app can serve; it names no tenant",
+     "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"
+   }
+   ```
+
+   A plug or an `on_mount` module of your own that checks who is asking counts once you name it in
+   `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`.
 
 Find it: `rg -n 'authorize\?: false|Repo\.(all|one|get|query|insert|update|delete)|use Ash.Resource' lib`
 
 **Check.** `./ci.sh` passes, and every exception it prints has a reason you would defend in a review.
 
-Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the two older checks
+Why: these moves compile and work, and show nothing until one organisation reads another's rows. If skipped: the three older checks
 still see more, as in sub-step 1; the new steps do not run.
-(CHANGELOG: "Added: the gate refuses five more wrong moves")
+(CHANGELOG: "Added: the gate refuses eight more wrong moves")
 
 ### D30. One key for the app's repo
 
@@ -2534,7 +2560,7 @@ D30 (one repo key) comes from the build, not from the upgrade test: the `samen_c
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
-D28 (the checks of five more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
+D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 

@@ -1,0 +1,19 @@
+# SABOTAGE: mix samen.gen.agent writes over an agent the app already has.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_agent_test.exs
+# MUST_FAIL: an agent that exists is never written over: the task refuses and changes no file
+diff --git a/samen_core/lib/samen/gen/agent.ex b/samen_core/lib/samen/gen/agent.ex
+index 73b4162d..dbcbcc34 100644
+--- a/samen_core/lib/samen/gen/agent.ex
++++ b/samen_core/lib/samen/gen/agent.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Gen.Agent do
+   @doc "Refuse to write over an agent, or an agent test, that already exists. The task asks before it writes anything."
+   @spec refuse_overwrite!(Spec.t()) :: :ok
+   def refuse_overwrite!(%Spec{} = s) do
+-    case for rel <- [agent_rel_path(s), test_rel_path(s)], path = Path.join(s.app_dir, rel), File.exists?(path), do: path do
++    case for rel <- [agent_rel_path(s), test_rel_path(s)], path = Path.join(s.app_dir, rel), File.exists?(path), File.dir?(path), do: path do
+       [] -> :ok
+       paths -> Mix.raise("mix samen.gen.agent: #{s.agent_module} already exists (#{Enum.join(paths, ", ")}). Refusing to overwrite.")
+     end

@@ -28,6 +28,20 @@ All notable changes to Samen are recorded here. The format follows
 - driftwood writes the run log and has the reminder and escalation actions wired.
 - Upgrading an app: step D51 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: a managed key store in the database, not yet for production
+
+A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
+
+- `Samen.Kms.Wrapper` is what holds the master keys. `Samen.Kms.Wrapper.Local` reads them from `SAMEN_KMS_MASTER_KEYS` (`k2:<key>,k1:<key>`, the current one first); `Samen.Kms.WrapperCase` is the contract as tests, for a wrapper of your own.
+- `Samen.Kms.Keyring` refuses a variable that is missing, malformed or holds a name or key twice, and quotes nothing of it. A production build refuses the published development key. The variable is removed from the running system once it is read, and no inspect output shows a key.
+- Wrap format 2 ties a wrapped key to its subject and to the version of the master key. The file store keeps format 1.
+- `mix samen.kms.generate_master_key` prints a new entry for the variable once.
+- `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
+- Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
+- `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
+
+### Added: the gate refuses eight more wrong moves
+
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
 - `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
@@ -40,14 +54,19 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Added: the gate refuses five more wrong moves
 
-Five things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
+Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
 - An Ecto query on a tenant table (`Repo.all(Invoice)`), and a write with `authorize?: false`: `mix samen.verify.read_scope` judges both when it is given `--max-sanctioned-writes N` and `--max-sanctioned-raw N`. Each such call needs a written reason, `# authz-scope: <why>` above it or `# authz-scope-file: <why>` once in a file made of them. A reason that covers no call fails too.
 - A read whose `authorize?: false` sits on the query it is built from (`Ash.Query.for_read(…, authorize?: false)`) is judged like one with the option on the read.
 - A clear-text or date column with an identifier's name (`email`, `phone`, `ssn`, …): `mix samen.verify.pii_classify` refuses it whatever `schema.dict.json` holds. The vault, or a clearance reviewed by two people, settles it. The task also starts the app's repo, so a clearance registered in `priv/ci_bootstrap.exs` is read.
 - A plain Ash resource, one outside `:ash_domains`, one without policies or without an organisation scope, and one served without the API-key scope check: the new `mix samen.verify.resources`. An action open on purpose says why in its policy (`description "open: <why>"`); any other exception is a reason in `config :samen_core, :ungoverned_resources`. The gate prints both, and fails on one that excuses nothing.
+- A table made with a plain `create table`, which no resource declares: `mix samen.verify.catalog_parity`. A table that stays outside takes a reason in `config :samen_core, :uncatalogued_tables`.
+- A route that is open to somebody who is not signed in: the new `mix samen.verify.routes`. A public route takes a reason in `config :samen_core, :public_routes`, and a new app starts with the list of its own.
+- An adapter whose callback answers a literal ok for work it did not do: the new `mix samen.verify.adapters`. Where ok is the truth, `# adapter-ok: <why>` above the clause says why.
 
-A generated app runs both new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
+Two generators keep what is there: `mix samen.gen.agent` refuses to write over an agent that exists, and `mix samen.gen.indexes` lists only the indexes the database lacks, under a file name no earlier migration has, so its rollback never drops an index of another migration.
+
+A generated app runs the new steps. An app generated earlier follows step D28 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: the checks of a pull request are divided over jobs of similar length
 

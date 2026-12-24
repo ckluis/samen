@@ -11,7 +11,8 @@ defmodule Samen.Schema.TableCoverage do
 
   A table is covered when it is
 
-    1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line); or
+    1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line), or by the component of the
+       managed key store (`Samen.Kms.StoreSchema`, which an app installs when it chooses that store); or
     2. a **substrate** table: still laid by the app's own substrate migrations (`priv/templates/m_*.eex`); it joins the
        component in a later step, and today the generator is what puts it in a generated app; or
     3. a **suite** table: a scope blueprint's tables, which join the component in a later step (the list is by scope
@@ -29,13 +30,23 @@ defmodule Samen.Schema.TableCoverage do
   @spec lists() :: map()
   def lists do
     %{
-      component: Samen.Schema.tables(),
+      component: Samen.Schema.tables() ++ Samen.Kms.StoreSchema.tables(),
       substrate: substrate(),
       suites: suites(),
       web_suites: web_suites(),
       optional: optional(),
       runtime: runtime()
     }
+  end
+
+  @doc """
+  The tables without an abbrev of the app that the framework's migrations lay in a host's database: the lists above, and
+  two that no framework code reads by name (Oban's peers, the component's version line). `mix samen.verify.catalog_parity` does not call
+  them hand-made.
+  """
+  @spec framework_tables() :: [String.t()]
+  def framework_tables do
+    lists().component ++ substrate() ++ Map.keys(optional()) ++ Map.keys(runtime()) ++ ["oban_peers", "samen_schema_version"]
   end
 
   # Laid by the app's own migrations today (generator templates `m_catalog`, `m_vault`, `m_reveal`, `m_erasure`,

@@ -1,0 +1,19 @@
+# SABOTAGE: a tombstone can stand beside the key it says is destroyed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kms_store_schema_test.exs
+# MUST_FAIL: a state and a wrapped key that do not belong together are refused
+diff --git a/samen_core/lib/samen/kms/store_schema/v01.ex b/samen_core/lib/samen/kms/store_schema/v01.ex
+index bf345ce0..1c7e746b 100644
+--- a/samen_core/lib/samen/kms/store_schema/v01.ex
++++ b/samen_core/lib/samen/kms/store_schema/v01.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Kms.StoreSchema.V01 do
+         CONSTRAINT kms_subject_key_state CHECK (
+           CASE kms_state
+             WHEN 'active'   THEN kms_wrapped_key IS NOT NULL AND kms_destroyed_at IS NULL AND kms_attestation_id IS NULL
+-            WHEN 'shredded' THEN kms_wrapped_key IS NULL AND kms_destroyed_at IS NOT NULL AND kms_attestation_id IS NOT NULL
++            WHEN 'shredded' THEN kms_destroyed_at IS NOT NULL AND kms_attestation_id IS NOT NULL
+             WHEN 'exported' THEN kms_wrapped_key IS NULL AND kms_destroyed_at IS NULL AND kms_attestation_id IS NULL
+             ELSE false
+           END

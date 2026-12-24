@@ -111,7 +111,7 @@ Two apps are the substrate; three are proof; one command spins up new ones.
   capability lands in `samen_core` / `samen_web`; a vertical adopts it with a router/macro
   call at roughly zero authored LOC.
 
-The [landing page](index.html) (open it in a browser) shows the product; the design story lives in the <!--count:adrs-->58<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
+The [landing page](index.html) (open it in a browser) shows the product; the design story lives in the <!--count:adrs-->59<!--/count--> ADRs under [docs/adr/](docs/adr/) (indexed in
 [docs/adr/README.md](docs/adr/README.md), with each decision's status; the count is generated). New to the
 vocabulary (plane, scope, mount, vault class, catalog, sabotage, …)? Read the
 [glossary](docs/concepts/glossary.md); the full docs map is [docs/README.md](docs/README.md).

@@ -1,0 +1,19 @@
+# SABOTAGE: wrapped keys leave the database in a change stream and no check says so
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_kms_store_test.exs
+# MUST_FAIL: a publication that carries a key table is a finding
+diff --git a/samen_core/lib/samen/kms/store_check.ex b/samen_core/lib/samen/kms/store_check.ex
+index 3a47568d..48a76fd0 100644
+--- a/samen_core/lib/samen/kms/store_check.ex
++++ b/samen_core/lib/samen/kms/store_check.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Kms.StoreCheck do
+     case {StoreSchema.installed(repo), present} do
+       {0, []} -> :not_installed
+       {0, _} -> ["#{Enum.join(present, ", ")}: the table exists, and samen_schema_version has no row for #{StoreSchema.id()}"]
+-      {version, _} -> shape(repo, tables, version) ++ published(repo, tables) ++ catalogued(repo, tables) ++ resources(resources, tables)
++      {version, _} -> shape(repo, tables, version) ++ Enum.take(published(repo, tables), 0) ++ catalogued(repo, tables) ++ resources(resources, tables)
+     end
+   end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: wrap format 2 does not authenticate the subject, so a wrapped key copied to another row opens
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crypto_test.exs
+# MUST_FAIL: moved to another subject or another version it does not open
+diff --git a/samen_core/lib/samen/kms/crypto.ex b/samen_core/lib/samen/kms/crypto.ex
+index 708bf7ed..5c446082 100644
+--- a/samen_core/lib/samen/kms/crypto.ex
++++ b/samen_core/lib/samen/kms/crypto.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Kms.Crypto do
+   def unwrap_bound(_master_key, _blob, _subject_id, _version), do: {:error, :decrypt_failed}
+ 
+   # The length of the version comes first, so no two pairs of names give the same bytes.
+-  defp bound_aad(subject_id, version), do: <<"samen/wrap/v2", byte_size(version)::32, version::binary, subject_id::binary>>
++  defp bound_aad(subject_id, version), do: <<"samen/wrap/v2", byte_size(version)::32, version::binary, byte_size(subject_id) * 0>>
+ 
+   @doc "AES-256-GCM encrypt vault field plaintext under a DEK."
+   @spec encrypt(binary(), binary()) :: binary()
