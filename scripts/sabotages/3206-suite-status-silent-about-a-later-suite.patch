@@ -1,0 +1,19 @@
+# SABOTAGE: The dry run does not show a suite listed after the step ran
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v02_test.exs
+# MUST_FAIL: a suite listed after version 2 is moved by another delegate of version 2; the one already moved is left alone
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 50cba3bc..9d29afe8 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -244,7 +244,7 @@ defmodule Samen.Schema.Status do
+ 
+   # a step of the whole schema reports its groups until it ran, a step that moves suites those the database has not recorded
+   defp pending_groups(step, ahead?, repo, component) do
+-    if ahead? and Component.optional?(step, :groups, 0), do: step.groups(), else: Component.pending_groups(step, repo, component)
++    if ahead? and Component.optional?(step, :groups, 0), do: step.groups(), else: if(ahead?, do: Component.pending_groups(step, repo, component), else: [])
+   end
+ 
+   defp plan(step, ctx, group, tables) do

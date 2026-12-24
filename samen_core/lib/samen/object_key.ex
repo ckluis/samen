@@ -26,11 +26,15 @@ defmodule Samen.ObjectKey do
   The dotted, lowercased ref-key for a resource module — its last two module segments,
   underscored and joined by `.` (`Demo.Crm.Person -> "crm.person"`,
   `Demo.SupportScope.Ticket -> "support_scope.ticket"`).
+
+  A resource the app moved into a suite of the framework (ADR-058) keeps the key of its former module: rows hold that key.
   """
   @spec key_for(module()) :: String.t()
   def key_for(resource) when is_atom(resource) do
     resource
-    |> Module.split()
+    |> Samen.Suite.Names.names_of()
+    |> List.last()
+    |> String.split(".")
     |> Enum.take(-2)
     |> Enum.map_join(".", &Macro.underscore/1)
   end

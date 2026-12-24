@@ -1,0 +1,19 @@
+# SABOTAGE: A rollback leaves the group in the version record
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: rolling back keeps every table, row and index, and gives the version row and the catalog their former values
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..11eac006 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -219,7 +219,7 @@ defmodule Samen.Schema.SuiteMove do
+     end
+ 
+     for {_group, suite} <- moved, sql <- Names.forget_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
+-    if moved != [], do: Ecto.Migration.execute(Version.forget_groups_sql(ctx.component, Enum.map(Keyword.keys(moved), &Atom.to_string/1)))
++    if moved == [], do: Ecto.Migration.execute(Version.forget_groups_sql(ctx.component, Enum.map(Keyword.keys(moved), &Atom.to_string/1)))
+     :ok
+   end
+ 

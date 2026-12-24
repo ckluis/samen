@@ -17,12 +17,12 @@ defmodule Demo.PrimitivesScopeCatalogParityRedPathTest do
   alias Samen.Scopes.Primitives.SearchIndexGuard
 
   @primitives_resources [
-    Demo.PrimitivesScope.Notification,
-    Demo.PrimitivesScope.NotificationPreference,
-    Demo.PrimitivesScope.File,
-    Demo.PrimitivesScope.SearchIndex,
-    Demo.PrimitivesScope.Webhook,
-    Demo.PrimitivesScope.FeatureFlag
+    Samen.Scopes.Primitives.Notification,
+    Samen.Scopes.Primitives.NotificationPreference,
+    Samen.Scopes.Primitives.File,
+    Samen.Scopes.Primitives.SearchIndex,
+    Samen.Scopes.Primitives.Webhook,
+    Samen.Scopes.Primitives.FeatureFlag
   ]
 
   # =========================================================================
@@ -94,11 +94,11 @@ defmodule Demo.PrimitivesScopeCatalogParityRedPathTest do
     demo_domains = Application.get_env(:demo, :ash_domains, [])
     core_domains = Application.get_env(:samen_core, :host_domains, [])
 
-    assert Demo.PrimitivesScope in demo_domains,
-           "Demo.PrimitivesScope must be in :demo :ash_domains config"
+    assert Samen.Scopes.Primitives in demo_domains,
+           "Samen.Scopes.Primitives must be in :demo :ash_domains config"
 
-    assert Demo.PrimitivesScope in core_domains,
-           "Demo.PrimitivesScope must be in :samen_core :host_domains config"
+    assert Samen.Scopes.Primitives in core_domains,
+           "Samen.Scopes.Primitives must be in :samen_core :host_domains config"
   end
 
   # =========================================================================
@@ -146,23 +146,23 @@ defmodule Demo.PrimitivesScopeCatalogParityRedPathTest do
     # Notification.rendered_body is declared as pii_attribute. Trying to register
     # it as a search index field must raise ArgumentError.
     assert_raise ArgumentError, ~r/SearchIndex violation/, fn ->
-      SearchIndexGuard.assert_no_pii_column(Demo.PrimitivesScope.Notification, "rendered_body")
+      SearchIndexGuard.assert_no_pii_column(Samen.Scopes.Primitives.Notification, "rendered_body")
     end
   end
 
   test "SearchIndexGuard raises when webhook signing_secret is registered (red path)" do
     assert_raise ArgumentError, ~r/SearchIndex violation/, fn ->
-      SearchIndexGuard.assert_no_pii_column(Demo.PrimitivesScope.Webhook, "signing_secret")
+      SearchIndexGuard.assert_no_pii_column(Samen.Scopes.Primitives.Webhook, "signing_secret")
     end
   end
 
   test "SearchIndexGuard passes for non-PII fields (positive control)" do
     # File.filename is not PII — the guard should pass.
-    assert :ok = SearchIndexGuard.assert_no_pii_column(Demo.PrimitivesScope.File, "filename")
-    assert :ok = SearchIndexGuard.assert_no_pii_column(Demo.PrimitivesScope.File, "content_type")
+    assert :ok = SearchIndexGuard.assert_no_pii_column(Samen.Scopes.Primitives.File, "filename")
+    assert :ok = SearchIndexGuard.assert_no_pii_column(Samen.Scopes.Primitives.File, "content_type")
 
     # FeatureFlag.name is not PII.
-    assert :ok = SearchIndexGuard.assert_no_pii_column(Demo.PrimitivesScope.FeatureFlag, "name")
+    assert :ok = SearchIndexGuard.assert_no_pii_column(Samen.Scopes.Primitives.FeatureFlag, "name")
   end
 
   # =========================================================================

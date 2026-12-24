@@ -1,0 +1,19 @@
+# SABOTAGE: A suite listed after the step ran is never moved
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v02_test.exs
+# MUST_FAIL: a suite listed after version 2 is moved by another delegate of version 2; the one already moved is left alone
+diff --git a/samen_core/lib/samen/schema/component.ex b/samen_core/lib/samen/schema/component.ex
+index c595efa8..b484169d 100644
+--- a/samen_core/lib/samen/schema/component.ex
++++ b/samen_core/lib/samen/schema/component.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Schema.Component do
+     notes =
+       for {step, version} <- steps,
+           version <= target,
+-          version > installed or pending_groups(step, repo, component.id()) != [],
++          version > installed,
+           note <- run_up(step, ctx(component, caller, repo, version, opts)) do
+         note
+       end

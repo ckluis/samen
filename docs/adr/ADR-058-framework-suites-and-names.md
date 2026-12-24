@@ -1,8 +1,8 @@
 # ADR-058 — The framework's suites use the tables the app already has
 
-- **Status:** **Accepted (2026-12-23); the names and the operator's fields BUILT.** The names map, the ownership rule, the former names and the recorded
-  map are built and proven with a fixture suite. No scope of the framework is a suite yet: Approvals, Primitives and Identity
-  follow, each with its own schema step.
+- **Status:** **Accepted (2026-12-23); the names, the operator's fields, and the suites Approvals and Primitives BUILT.** The names map, the
+  ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
+  (section 7); demo, driftwood and pawchart use them. Identity follows with a step of its own.
 - **Date:** 2026-12-23
 - **Amends:** ADR-004 (a scope is a blueprint the host instantiates; a suite is instantiated once, by the framework), ADR-023 and
   ADR-006 (one owner per abbrev: the reserved and the adopted abbrev below are the two exceptions), ADR-055 §2 (the version
@@ -10,7 +10,8 @@
 - **Governs:** `Samen.Suite` (`samen_core/lib/samen/suite.ex`), `Samen.Suite.Names`, `Samen.Suite.Reserved`,
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
   `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
-  `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`.
+  `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`, `Samen.Scopes.Approvals`, `Samen.Scopes.Primitives`,
+  `Samen.Schema.V02`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -86,7 +87,8 @@ has to match.
 | workflows (`resource_key`), their queued events and pinned definitions | read under both names |
 | embeddings (`aie_source_resource`) | read under both names; a new vector replaces the former one of the same field |
 | approvals of a gated action (`kind`), and the kinds a host registers | read under both names |
-| record references (`crm.person`) | no module name; the module they resolve to goes through the same place |
+| record references (`crm.person`) | no module name; the module they resolve to goes through the same place, and a moved resource keeps the key of its former module |
+| a router's namespace (`samen_files_routes :files, MyApp.Primitives`) | not stored; `Samen.Web.Mount` answers the suite's resource |
 | old migrations (`catalog_sync`, the index helpers) | the former name resolves, so a fresh database can be built after the module is deleted |
 | reveal requests and grants | shown as they were written |
 | `aud_event.detail` | never touched: append-only history |
@@ -132,9 +134,29 @@ the resource (`Samen.OperatorFields`):
   is not looked for in this database. `Samen.Schema.Diff` leaves a nullable operator column out of its comparison.
 - **Removing** is a config change; the column stays until somebody drops it, which destroys the values.
 
-## 7. Consequences
+## 7. How a schema step moves a suite
+
+`Samen.Schema.SuiteMove` holds the rules, a step such as `Samen.Schema.V02` the tables of its suites.
+
+- **By role.** The DDL, the indexes and the committed shape (`priv/samen/schema/v02.json`) say `{file}_filename`; the app's abbrevs are put in
+  when the step runs. A test fails on an abbrev written out in any of them.
+- **Only what the app lists.** A step that no listed suite needs is not needed: `Samen.Schema.current_version/0` answers the version
+  this app needs, so an app without the suites stays at version 1. A suite listed after its step ran is moved by another
+  delegate of the same version; the database's record of names says which are done.
+- **Equal, or lacking lookup indexes, or refused.** The one known variant is a subset of the lookup indexes: which of them an app has
+  depends on the release that generated it. They are built in the migration's transaction, with a lock wait of five seconds. A
+  table above a row limit is refused with the `CREATE INDEX CONCURRENTLY` to run first, and a unique index with the list of the
+  rows that share its columns. The alternatives were to build concurrently (the step could then stop half way, and could not be
+  one transaction with its stamp) and to remove duplicates (which one is right is the operator's knowledge).
+- **What the app added** to such a table is refused until it is declared in `:schema_extras`, because an undeclared trigger or column can
+  just as well be a mistake. A declaration covers only what no write of the framework can fail on.
+- **A map without its tables is refused.** Creating them would start an empty table beside the rows the map speaks of.
+- **`down`** takes the record and the former names back, keeps every adopted table with the indexes that were built, and drops a table
+  the step created under the rules of ADR-055 §5.
+
+## 8. Consequences
 
 - A suite is inert until the app lists its domain, so an app can take a release and move later, one suite at a time.
 - The old and the new module read the same tables, so the earlier release runs on the moved database.
 - A change of the map needs a new build of `samen_core`. `config/runtime.exs` is too late.
-- Not decided here: the schema steps of each suite, and the generator's templates.
+- A generated app still mounts its own Approvals and Primitives; the generator's templates change with the last suite.

@@ -3,10 +3,22 @@ defmodule Samen.Scopes.Primitives do
   The **Primitives** universal scope (T3.7; doc §"The inherited 80%" scope table:
   `notification🔒 · file · search · audit · webhook🔒 · feature_flag`).
 
-  Ships as a **library-authored blueprint** (ADR-004): `use`-ing this module
-  inside a host's Ash domain expands into five host-owned resources in the host's
-  namespace — each a normal `use Samen.Resource` with the host's `otp_app`,
-  `repo`, and `domain`. Audit rides the T2.2 `aud_event` tier (no new table).
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds the six resources
+  `Samen.Scopes.Primitives.{Notification, NotificationPreference, File, SearchIndex, Webhook, FeatureFlag}`, compiled on the
+  app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Billing, Samen.Scopes.Primitives]
+
+  and step 2 of the framework schema (`Samen.Schema.V02`) has moved its tables. An app that has the tables from a mount of
+  its own says so in the map:
+
+      config :samen_core, Samen.Scopes.Primitives,
+        adopted_from: MyApp.Primitives,
+        prefixes: [notification: "mnt", notification_preference: "mnp", file: "mfl", search_index: "msh", webhook: "mwh", feature_flag: "mff"]
+
+  The older form stays valid: `use`-ing this module inside a host's Ash domain expands the same **library-authored
+  blueprint** (ADR-004) into six host-owned resources in the host's namespace, each a normal `use Samen.Resource` with the
+  host's `otp_app`, `repo` and `domain`. Audit rides the T2.2 `aud_event` tier (no new table).
 
   ## PII map (🔒)
 
@@ -55,53 +67,57 @@ defmodule Samen.Scopes.Primitives do
   named flag per org (or global, org_id nil). Org-scoped reads; admin-gated
   writes. The flag's `enabled` boolean controls the feature gate.
 
-  ## Mounting Primitives (the host side)
+  ## Mounting Primitives in a host's own domain (the older form)
 
-      defmodule Demo.PrimitivesScope do
+      defmodule MyApp.Primitives do
         use Ash.Domain, validate_config_inclusion?: false
 
         use Samen.Scopes.Primitives,
-          otp_app: :demo,
-          repo: Demo.Repo,
-          namespace: Demo.PrimitivesScope
+          otp_app: :my_app,
+          repo: MyApp.Repo,
+          namespace: MyApp.Primitives
       end
 
   This defines, in the host's namespace:
 
-    * `Demo.PrimitivesScope.Notification` — 🔒 (rendered_body vault-routed)
-    * `Demo.PrimitivesScope.File`         — file record (no PII; path + metadata)
-    * `Demo.PrimitivesScope.SearchIndex`  — tsvector index registry (no PII columns)
-    * `Demo.PrimitivesScope.Webhook`      — 🔒 (signing_secret vault-routed); Tier-0 config
-    * `Demo.PrimitivesScope.FeatureFlag`  — Tier-0 config rows (no PII)
+    * `MyApp.Primitives.Notification` — 🔒 (rendered_body vault-routed)
+    * `MyApp.Primitives.File`         — file record (no PII; path + metadata)
+    * `MyApp.Primitives.SearchIndex`  — tsvector index registry (no PII columns)
+    * `MyApp.Primitives.Webhook`      — 🔒 (signing_secret vault-routed); Tier-0 config
+    * `MyApp.Primitives.FeatureFlag`  — Tier-0 config rows (no PII)
 
   Audit is a writers-only module (`Samen.Scopes.Primitives.Audit`) — no resource.
 
   ## Abbrevs (permanent, registry-checked)
 
-  Each resource carries a permanent 3-letter abbrev, reserved in
-  `samen_core/priv/abbrev_registry.json` under the HOST module name:
+  Each resource carries a permanent 3-letter abbrev. These are the framework's own (`priv/samen/reserved_abbrevs.json`), which
+  a new app uses:
 
-    * `Demo.PrimitivesScope.Notification` → `pnt`
-    * `Demo.PrimitivesScope.NotificationPreference` → `npr`
-    * `Demo.PrimitivesScope.File`         → `pfl`
-    * `Demo.PrimitivesScope.SearchIndex`  → `psh`
-    * `Demo.PrimitivesScope.Webhook`      → `pwh`
-    * `Demo.PrimitivesScope.FeatureFlag`  → `pff`
+    * `Notification` → `pnt`
+    * `NotificationPreference` → `npr`
+    * `File`         → `pfl`
+    * `SearchIndex`  → `psh`
+    * `Webhook`      → `pwh`
+    * `FeatureFlag`  → `pff`
 
-  The macro does NOT invent abbrevs. Defaults are provided for the demo mount.
+  A host's own mount passes `abbrevs:`, each reserved in the registry for the host's module.
   """
 
-  @default_abbrevs %{
-    notification: "pnt",
-    notification_preference: "npr",
-    file: "pfl",
-    search_index: "psh",
-    webhook: "pwh",
-    feature_flag: "pff"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Primitives.Blueprint,
+    resources: [
+      notification: "pnt",
+      notification_preference: "npr",
+      file: "pfl",
+      search_index: "psh",
+      webhook: "pwh",
+      feature_flag: "pff"
+    ]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -186,7 +202,7 @@ defmodule Samen.Scopes.Primitives do
 
   # Resolve the abbrev override (an AST map literal or nil) to a plain
   # %{atom => string} map, merged over the defaults.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -194,7 +210,7 @@ defmodule Samen.Scopes.Primitives do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do

@@ -21,4 +21,17 @@ defmodule Samen.Schema.Step do
   @callback up(Samen.Schema.Ctx.t()) :: :ok | {:ok, notes :: [String.t()]}
   @callback down(Samen.Schema.Ctx.t()) :: :ok
   @callback meta() :: meta()
+
+  # Of a step that only some apps need (`Samen.Schema.V02`):
+
+  @doc "Whether this app needs the step. A step without this callback is needed by every app."
+  @callback needed?() :: boolean()
+
+  @doc "The groups (`{group, tables}`) the step still has to move in `repo`, also when the database is at its version."
+  @callback pending_groups(repo :: module(), component :: String.t()) :: [{atom(), [String.t()]}]
+
+  @doc "What the step would do with a group, for the dry run."
+  @callback plan(Samen.Schema.Ctx.t(), group :: atom()) :: Samen.Schema.Adopt.plan()
+
+  @optional_callbacks needed?: 0, pending_groups: 2, plan: 2
 end

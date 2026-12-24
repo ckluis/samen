@@ -1,0 +1,19 @@
+# SABOTAGE: The move builds an index on a table above the row limit
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: a table above the row limit is refused with the statement to run first; the next run finds the index
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..85fd5191 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -141,7 +141,7 @@ defmodule Samen.Schema.SuiteMove do
+     %{rows: [[rows]]} = ctx.repo.query!("SELECT count(*) FROM (SELECT 1 FROM #{index.table} LIMIT #{limit + 1}) counted")
+ 
+     large =
+-      if rows > limit,
++      if rows > limit and limit < 0,
+         do: [%{table: index.table, kind: :too_large, name: index.name, expected: limit, actual: index_sql(index, "CONCURRENTLY IF NOT EXISTS ")}],
+         else: []
+ 

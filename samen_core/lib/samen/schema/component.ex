@@ -17,9 +17,9 @@ defmodule Samen.Schema.Component do
 
   ## What `up/2` does
 
-  It runs the steps after the installed version, up to `version:` (default `current_version/0`), then stamps the
+  It runs the steps after the installed version, up to `version:` (default `current_version/0`, what this app needs), then stamps the
   version in `samen_schema_version`. The stamp is queued in the same migration, so it commits or rolls back WITH the DDL
-  it records. A repeat call at an installed version does nothing. `up/2` returns `{:ok, %{version: n, notes: [..]}}`: the adoption
+  it records. A repeat call at an installed version does nothing, except for a suite the app lists since (`Samen.Schema.V02`). `up/2` returns `{:ok, %{version: n, notes: [..]}}`: the adoption
   report (who owns each adopted table, who else holds privileges, and, when the app role is the owner or a superuser,
   that the append-only REVOKE cannot bind it), which is also logged. The delegate must run in a DDL transaction (no
   `@disable_ddl_transaction true`); `up/2` refuses otherwise.
@@ -59,8 +59,11 @@ defmodule Samen.Schema.Component do
       @doc "The ordered step modules; step `n` is the one that takes the schema to version `n`."
       def steps, do: unquote(steps)
 
+      @doc "The version this app needs: that of the newest step it needs (`c:Samen.Schema.Step.needed?/0`)."
+      def current_version, do: Samen.Schema.Component.needed_version(unquote(steps))
+
       @doc "The newest version this release knows."
-      def current_version, do: length(unquote(steps))
+      def latest_version, do: length(unquote(steps))
 
       @doc "Apply the steps up to `version:` from a delegate migration's `up/0` (see `Samen.Schema.Component`)."
       def up(caller, opts \\ []), do: Samen.Schema.Component.up(__MODULE__, caller, opts)
@@ -76,6 +79,21 @@ defmodule Samen.Schema.Component do
     end
   end
 
+  @doc "The version of the newest of `steps` that this app needs."
+  @spec needed_version([module()]) :: non_neg_integer()
+  def needed_version(steps) do
+    steps |> Enum.with_index(1) |> Enum.reverse() |> Enum.find_value(0, fn {step, version} -> if needed?(step), do: version end)
+  end
+
+  defp needed?(step), do: not optional?(step, :needed?, 0) or step.needed?()
+
+  @doc "The groups `step` still has to move in a database that is already at its version (a suite the app lists since)."
+  @spec pending_groups(module(), module(), String.t()) :: [{atom(), [String.t()]}]
+  def pending_groups(step, repo, component), do: if(optional?(step, :pending_groups, 2), do: step.pending_groups(repo, component), else: [])
+
+  @doc false
+  def optional?(step, function, arity), do: Code.ensure_loaded?(step) and function_exported?(step, function, arity)
+
   @doc false
   def up(component, caller, opts) do
     Samen.Migration.__guard_ddl_transaction__!(caller, :schema)
@@ -88,7 +106,10 @@ defmodule Samen.Schema.Component do
     steps = Enum.with_index(component.steps(), 1)
 
     notes =
-      for {step, version} <- steps, version > installed, version <= target, note <- run_up(step, ctx(component, caller, repo, version, opts)) do
+      for {step, version} <- steps,
+          version <= target,
+          version > installed or pending_groups(step, repo, component.id()) != [],
+          note <- run_up(step, ctx(component, caller, repo, version, opts)) do
         note
       end
 
@@ -171,9 +192,9 @@ defmodule Samen.Schema.Component do
   defp target!(component, opts, default) do
     target = Keyword.get(opts, :version, default)
 
-    unless is_integer(target) and target >= 0 and target <= component.current_version() do
+    unless is_integer(target) and target >= 0 and target <= component.latest_version() do
       raise ArgumentError,
-            "Samen.Schema #{component.id()}: version #{inspect(target)} is not between 0 and #{component.current_version()}"
+            "Samen.Schema #{component.id()}: version #{inspect(target)} is not between 0 and #{component.latest_version()}"
     end
 
     target

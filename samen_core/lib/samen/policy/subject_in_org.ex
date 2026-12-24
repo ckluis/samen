@@ -32,6 +32,8 @@ defmodule Samen.Policy.SubjectInOrg do
   """
   use Ash.Resource.Change
 
+  alias Samen.Suite.Names
+
   @impl true
   def change(changeset, opts, _context) do
     Ash.Changeset.before_action(changeset, &check(&1, opts))
@@ -75,7 +77,7 @@ defmodule Samen.Policy.SubjectInOrg do
   defp resolve(tagging_resource, key) when is_binary(key) do
     with [scope, resource] when scope != "" and resource != "" <- String.split(key, "."),
          [_, _ | _] = segments <- Module.split(tagging_resource),
-         {:ok, module} <- safe_module(Enum.drop(segments, -2) ++ [Macro.camelize(scope), Macro.camelize(resource)]),
+         {:ok, module} <- safe_module(Enum.drop(segments, -2), Macro.camelize(scope), Macro.camelize(resource)),
          true <- resource?(module) do
       {:ok, module}
     else
@@ -87,7 +89,10 @@ defmodule Samen.Policy.SubjectInOrg do
 
   # `Module.concat/1` would CREATE an atom for every key a client sends; `Samen.Suite.Names.resolve/1` only names a module
   # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
-  defp safe_module(parts), do: parts |> Enum.join(".") |> Samen.Suite.Names.resolve()
+  # An app without a module of its own means the suite it lists.
+  defp safe_module(root, scope, resource) do
+    with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: Names.resolve_key(scope, resource)
+  end
 
   defp resource?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and

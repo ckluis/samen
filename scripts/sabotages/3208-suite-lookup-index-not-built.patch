@@ -1,0 +1,19 @@
+# SABOTAGE: The move does not know a lookup index that older apps lack
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: a database from the old migrations is adopted: its rows are unchanged, and only missing lookup indexes are added
+diff --git a/samen_core/lib/samen/schema/v02.ex b/samen_core/lib/samen/schema/v02.ex
+index 22e29b4d..8282db3c 100644
+--- a/samen_core/lib/samen/schema/v02.ex
++++ b/samen_core/lib/samen/schema/v02.ex
+@@ -155,7 +155,7 @@ defmodule Samen.Schema.V02 do
+       {:notification, ~w(org_id inserted_at id), "org_inserted_at_id_idx", late: true},
+       {:notification_preference, ~w(recipient_id event_type org_id), "recipient_event_org_idx", unique: true},
+       {:notification_preference, ~w(org_id id), "org_id_idx", late: true},
+-      {:file, ~w(status org_id), "status_org_idx", late: true},
++      {:file, ~w(status org_id), "status_org_idx", []},
+       {:file, ~w(org_id inserted_at id), "org_inserted_at_id_idx", late: true},
+       {:search_index, ~w(resource_name field_name org_id), "unique_idx", unique: true, late: true},
+       {:search_index, ~w(org_id id), "org_id_idx", late: true},

@@ -1,0 +1,19 @@
+# SABOTAGE: The move does not look for rows that share the columns of a unique index
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: duplicate flag names: the move refuses and lists them; it deletes nothing
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..a2d7b5ad 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Schema.SuiteMove do
+     large ++ duplicates(ctx, index)
+   end
+ 
+-  defp duplicates(_ctx, %{unique?: false}), do: []
++  defp duplicates(_ctx, %{unique?: _}), do: []
+ 
+   # Postgres counts two NULLs as different, so a row with a NULL in these columns is no duplicate
+   defp duplicates(ctx, index) do

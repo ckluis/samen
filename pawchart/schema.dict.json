@@ -7359,7 +7359,7 @@
       ],
       "label": "Feature flag",
       "relationships": [],
-      "resource": "PawChart.Primitives.FeatureFlag",
+      "resource": "Samen.Scopes.Primitives.FeatureFlag",
       "table_name": "vff_feature_flag"
     },
     {
@@ -7478,7 +7478,7 @@
       ],
       "label": "File",
       "relationships": [],
-      "resource": "PawChart.Primitives.File",
+      "resource": "Samen.Scopes.Primitives.File",
       "table_name": "vfl_file"
     },
     {
@@ -8450,7 +8450,7 @@
       ],
       "label": "Notification preference",
       "relationships": [],
-      "resource": "PawChart.Primitives.NotificationPreference",
+      "resource": "Samen.Scopes.Primitives.NotificationPreference",
       "table_name": "vnp_notification_preference"
     },
     {
@@ -8569,7 +8569,7 @@
       ],
       "label": "Notification",
       "relationships": [],
-      "resource": "PawChart.Primitives.Notification",
+      "resource": "Samen.Scopes.Primitives.Notification",
       "table_name": "vnt_notification"
     },
     {
@@ -9523,7 +9523,7 @@
       ],
       "label": "Search index",
       "relationships": [],
-      "resource": "PawChart.Primitives.SearchIndex",
+      "resource": "Samen.Scopes.Primitives.SearchIndex",
       "table_name": "vsh_search_index"
     },
     {
@@ -9642,7 +9642,7 @@
       ],
       "label": "Webhook",
       "relationships": [],
-      "resource": "PawChart.Primitives.Webhook",
+      "resource": "Samen.Scopes.Primitives.Webhook",
       "table_name": "vwh_webhook"
     }
   ]

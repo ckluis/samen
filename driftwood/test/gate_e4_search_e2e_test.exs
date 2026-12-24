@@ -18,7 +18,7 @@ defmodule Driftwood.GateE4SearchE2ETest do
   alias Samen.Search
   alias Samen.Web.Plane
 
-  alias Driftwood.Primitives.{File, SearchIndex}
+  alias Samen.Scopes.Primitives.{File, SearchIndex}
 
   defp scope(org_id), do: Plane.scope(Plane.tenant(), org_id)
 

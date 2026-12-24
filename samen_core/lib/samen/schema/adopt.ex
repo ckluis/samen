@@ -47,13 +47,13 @@ defmodule Samen.Schema.Adopt do
         :create
 
       present == tables ->
-        expected = Map.take(Snapshot.load!(ctx.version, ctx.component), tables)
+        expected = expected(ctx, tables)
         actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
         differences = found_differences(ctx, tables, expected, actual)
 
         cond do
-          differences == [] -> {:adopt, report(ctx, expected)}
-          variant = Enum.find(variants, & &1.fingerprint.(differences)) -> {:converge, variant, differences, report(ctx, expected)}
+          differences == [] -> {:adopt, report(ctx, expected, actual)}
+          variant = Enum.find(variants, & &1.fingerprint.(differences)) -> {:converge, variant, differences, report(ctx, expected, actual)}
           true -> {:refuse, Enum.join(tables, ", "), differences}
         end
 
@@ -81,7 +81,13 @@ defmodule Samen.Schema.Adopt do
   """
   @spec ensure(Ctx.t(), [String.t()], (-> any()), [variant()]) :: {:created, []} | {:adopted, [String.t()]}
   def ensure(%Ctx{} = ctx, tables, create, variants \\ []) when is_list(tables) and is_function(create, 0) do
-    case plan(ctx, tables, variants) do
+    apply_plan(ctx, tables, plan(ctx, tables, variants), create)
+  end
+
+  @doc "Carry out a `plan/3` of `tables` (what `ensure/4` does with the plan it makes)."
+  @spec apply_plan(Ctx.t(), [String.t()], plan(), (-> any())) :: {:created, []} | {:adopted, [String.t()]}
+  def apply_plan(%Ctx{} = ctx, tables, plan, create) do
+    case plan do
       :create ->
         create.()
         {:created, []}
@@ -102,7 +108,7 @@ defmodule Samen.Schema.Adopt do
     for sql <- variant.converge.(ctx), do: Ecto.Migration.execute(sql)
     Ecto.Migration.Runner.flush()
 
-    expected = Map.take(Snapshot.load!(ctx.version, ctx.component), tables)
+    expected = expected(ctx, tables)
     actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
 
     case found_differences(ctx, tables, expected, actual) do
@@ -116,8 +122,22 @@ defmodule Samen.Schema.Adopt do
     end
   end
 
-  defp found_differences(ctx, tables, expected, actual),
-    do: Diff.compare(expected, actual) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+  defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
+
+  defp found_differences(ctx, tables, expected, actual) do
+    Enum.reject(Diff.compare(expected, actual), &declared?(ctx, &1)) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+  end
+
+  # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and
+  # that no framework write can fail on. Everything else stays a difference, declared or not.
+  defp declared?(ctx, %{table: table, name: name, expected: :absent} = difference),
+    do: name in Map.get(ctx.extras, table, []) and harmless?(difference)
+
+  defp declared?(_ctx, _difference), do: false
+
+  defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")
+  defp harmless?(%{kind: :column, actual: column}), do: column["null"] or column["default"] != nil
+  defp harmless?(%{kind: kind}), do: kind == :trigger
 
   # A kernel table has no rewrite rule: a rule can turn an INSERT, UPDATE or DELETE into nothing (or into another statement)
   # with no trigger and no privilege to show for it, so any rule on one is refused.
@@ -146,8 +166,9 @@ defmodule Samen.Schema.Adopt do
     end
   end
 
-  defp report(ctx, expected) do
-    for {table, shape} <- Enum.sort(expected), line <- table_report(ctx, table, shape), do: line
+  defp report(ctx, expected, actual) do
+    own = for difference <- Diff.compare(expected, actual), declared?(ctx, difference), do: "#{difference.table}: the app's own #{difference.kind} #{difference.name} is left alone"
+    own ++ for {table, shape} <- Enum.sort(expected), line <- table_report(ctx, table, shape), do: line
   end
 
   defp table_report(ctx, table, shape) do

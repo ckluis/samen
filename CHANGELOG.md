@@ -47,6 +47,18 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Automation.RunRecoveryWorker` judges the step a run is at, not the age of the run. A run whose definition cannot be followed ends as skipped with the error kind `invalid_definition`.
 - An app that lists its own Oban queues adds one: step D54 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: Approvals and Primitives as domains of the framework
+
+- `Samen.Scopes.Approvals` and `Samen.Scopes.Primitives` are Ash domains of the framework (ADR-058). An app lists them in `ash_domains` and `:host_domains` and has no module of its own for approvals, notifications, files, search registrations, webhooks and feature flags.
+- An app that has these tables keeps them, with their names and rows: a map in its config says which abbrevs they use. A router, a stored row or an old migration that names the app's former module means the framework's.
+- Version 2 of the framework's schema (`Samen.Schema.V02`) moves the tables of the suites an app lists, or creates them in an app that has none. It compares each table with the framework's definition, builds missing lookup indexes, and refuses everything else with a list: rows that share a unique name, a table altered by hand, an index on a table with more than a million rows, an addition of the app that is not declared in `:schema_extras`. It deletes no row and renames no table.
+- An app that lists neither suite needs version 1, as before: nothing asks for a migration, and its modules and its own mounts stay.
+- `mix samen.schema.status` shows what the move would do, also for a suite listed later.
+- demo, driftwood and pawchart use the framework's domains.
+- The approval's table and fields have descriptions in the catalog.
+
+Upgrading an app: step D33 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a workflow run moves from step to step in one transaction, with a history
 
 - `Samen.Automation.Advance.take/5` writes the run, its history row, the audit entry and the next job together, only from the state and the number of moves the caller saw (ADR-061 §6). Of two callers that saw the same run, one moves it and the other gets `:stale_step`.
