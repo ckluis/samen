@@ -33,6 +33,23 @@ defmodule Samen.Kms.Wrapper do
   """
   @callback readiness(keyword()) :: :ok | {:error, atom(), String.t()}
 
+  @doc """
+  Open what `wrap/2` made with `copy`, a copy of the master key named `version` that a person keeps, instead of the one it holds.
+  `{:error, :not_a_copy}` when `copy` is not one entry of that name. OPTIONAL: for a wrapper whose master keys people keep. A
+  rotation then asks for the confirmation of two keepers (`Samen.Kms.Rotation`); a key service has no copy to keep.
+  """
+  @callback unwrap_with_copy(copy :: String.t(), subject_id :: String.t(), version(), wrapped :: binary()) ::
+              {:ok, binary()} | {:error, :not_a_copy | :decrypt_failed}
+
+  @optional_callbacks unwrap_with_copy: 4
+
+  @doc "Whether people keep copies of the master keys of the wrapper in use (`c:unwrap_with_copy/4`)."
+  @spec copies_kept?() :: boolean()
+  def copies_kept? do
+    wrapper = configured()
+    Code.ensure_loaded?(wrapper) and function_exported?(wrapper, :unwrap_with_copy, 4)
+  end
+
   @doc "The wrapper in use: `config :samen_core, :kms_wrapper`, else `Samen.Kms.Wrapper.Local`."
   @spec configured() :: module()
   def configured, do: Application.get_env(:samen_core, :kms_wrapper, Samen.Kms.Wrapper.Local)

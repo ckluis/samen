@@ -27,6 +27,17 @@ defmodule Samen.Kms.Wrapper.Local do
   end
 
   @impl true
+  def unwrap_with_copy(copy, subject_id, version, wrapped) do
+    with {:ok, keyring} <- Keyring.parse(copy),
+         [^version] <- Keyring.versions(keyring),
+         {:ok, key} <- Keyring.key(keyring, version) do
+      Crypto.unwrap_bound(key, wrapped, subject_id, version)
+    else
+      _another_name_or_no_entry -> {:error, :not_a_copy}
+    end
+  end
+
+  @impl true
   def versions, do: with({:ok, keyring} <- keyring(), do: {:ok, Keyring.versions(keyring)})
 
   @impl true

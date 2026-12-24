@@ -53,6 +53,7 @@ steps, in order:
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
+- **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2242,6 +2243,37 @@ the command says so, and a person reviews them.
 **Check.** `mix <app>.kms.report` prints `subjects erased in the key store with no completed erasure in this database: 0`, and a
 second run of the command with the line it prints says that there is nothing to do.
 
+### D41. The managed key store: changing its master key
+
+**Operator part.** The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
+
+**When this applies.** Only an app whose `config :samen_core, :kms_adapter` is `Samen.Kms.DatabaseBacked`. An app on the key directory
+(`Samen.Kms.FileBacked`) changes nothing.
+
+1. Bring the store's tables to version 2 with a new migration, and run it before the deploy:
+
+       def up, do: Samen.Kms.StoreSchema.up(__MODULE__, version: 2)
+       def down, do: Samen.Kms.StoreSchema.down(__MODULE__, version: 1)
+
+   A new installation uses one migration with `version: 2` and `version: 0`.
+2. On a `--deploy` app add to `lib/<app>/release.ex`, beside `kms_report/1`:
+
+       def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
+
+   With Mix on the server, `mix samen.kms.rotation` needs nothing.
+3. Name two people who each keep a full copy of the master key, in two places that are not the database provider. Each shows it once:
+   `mix samen.kms.rotation confirm k1 --keeper 1 --stored`, and the same with `--keeper 2`; the copy is read from standard input.
+4. A rotation follows `docs/runbooks/secrets-rotation.md` section 5: the new key goes to both keepers, two deploys, `rotate --to k2`,
+   both keepers confirm. The old one is retired one backup-retention period later, after both keepers destroyed their copy.
+5. A wrapper of your own whose master keys people keep implements `unwrap_with_copy/4`. Without it no keeper is asked.
+
+**Check.** `mix samen.kms.rotation status` prints the current master key, `copy shown on <date>` for both keepers, and no line that
+starts with `to do`.
+
+Why: a master key that only the platform holds is lost with the platform, and one that nobody can change stays leaked. If skipped: the
+app starts and serves, `mix samen.verify.kms_store` checks the tables of version 1, and no master key can be changed.
+(CHANGELOG: "Added: the managed key store")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2627,6 +2659,8 @@ D26 (what a subject export names, and moving a sensitive field) comes from the b
 D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
+
+D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 

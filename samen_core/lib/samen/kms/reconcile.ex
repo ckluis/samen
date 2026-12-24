@@ -573,12 +573,17 @@ defmodule Samen.Kms.Reconcile do
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
-  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list, [String.t()], io(), keyword()) :: 0 | 1
+  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list | :rotation, [String.t()], io(), keyword()) :: 0 | 1
   def command(task, argv, io, opts \\ [])
 
   def command(task, argv, io, opts) when task in [:after_restore, :erasure_list] do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     AfterRestore.command(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(:rotation, argv, io, opts) do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    Samen.Kms.Rotation.Command.run(argv, io, Keyword.put(opts, :repo, repo))
   end
 
   def command(task, argv, io, opts) do
@@ -813,7 +818,8 @@ defmodule Samen.Kms.Reconcile do
   end
 
   # `<n>` and `<digest>` are the places a message leaves for the reader; anything else outside the plain characters is quoted
-  defp shell_word(word) do
+  @doc false
+  def shell_word(word) do
     if word =~ ~r/\A(?:<\w+>|[\w.,:\/=@%+-]+)\z/, do: word, else: "'" <> String.replace(word, "'", "'\\''") <> "'"
   end
 

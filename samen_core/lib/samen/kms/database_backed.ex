@@ -3,7 +3,7 @@ defmodule Samen.Kms.DatabaseBacked do
   The managed key store (ADR-057): a `Samen.Kms` adapter that keeps each subject's key, wrapped, in the app's own database, and
   no master key anywhere in it. The master keys are the wrapper's (`Samen.Kms.Wrapper`, by default the environment's keyring).
 
-  **A production build refuses this adapter** (`prod_readiness/1`). Rotation is not built.
+  **A production build refuses this adapter** (`prod_readiness/1`). The master key is changed by `Samen.Kms.Rotation`.
 
   ## What erasing means here
 
@@ -74,7 +74,7 @@ defmodule Samen.Kms.DatabaseBacked do
   @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
   def prod_readiness(opts \\ []) do
     with :ok <- Wrapper.configured().readiness(opts) do
-      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: its rotation is not built."}
+      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: the import of an existing key directory is not built."}
     end
   end
 
@@ -161,10 +161,20 @@ defmodule Samen.Kms.DatabaseBacked do
   end
 
   defp check_value(repo, version) do
-    case repo.query!("SELECT kms_check_value FROM kms_key_version WHERE kms_version = $1", [version], @quiet).rows do
-      [[check]] -> {:ok, check}
+    case repo.query!("SELECT kms_check_value, kms_retired_at IS NOT NULL FROM kms_key_version WHERE kms_version = $1", [version], @quiet).rows do
+      [[check, false]] -> {:ok, check}
+      # no key is made under it, and the database refuses one as well
+      [[_check, true]] -> {:error, :master_key_retired}
       [] -> nil
     end
+  end
+
+  @doc false
+  # `:ok` when `copy`, the copy of `version` that a person keeps, opens the check value recorded for it
+  def copy_opens(repo, version, copy) do
+    with {:ok, check} <- check_value(repo, version) || {:error, :unknown_version},
+         {:ok, @check_constant} <- Wrapper.configured().unwrap_with_copy(copy, @check_subject, version, check),
+         do: :ok
   end
 
   defp record_version(repo, version) do

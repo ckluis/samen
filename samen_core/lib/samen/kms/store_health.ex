@@ -12,6 +12,9 @@ defmodule Samen.Kms.StoreHealth do
   # `Samen.Kms.reserved_subject?/1` as a pattern of the database: keys the app has for itself, not a person's
   @own_keys "^(sys:(bidx|store)$|flt:subject:)"
 
+  @doc false
+  def own_keys, do: @own_keys
+
   @type finding :: {atom(), map()}
 
   @doc "`:ok`, or `{:error, {cause, details}}` for the first thing that is wrong. Raises when the database does not answer."
@@ -20,8 +23,8 @@ defmodule Samen.Kms.StoreHealth do
     with {:ok, held} <- held(),
          :ok <- tables(repo),
          :ok <- no_version_missing(repo, held),
-         :ok <- versions_open(repo, held),
          :ok <- none_retired(repo, held),
+         :ok <- versions_open(repo, held),
          do: store_key(repo)
   end
 
