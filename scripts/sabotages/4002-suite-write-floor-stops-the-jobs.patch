@@ -1,0 +1,20 @@
+# SABOTAGE: A job of AshOban meets the role a person needs.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: a job of AshOban is the framework's own work; the same action by the same actor is not
+diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
+index e349b60a..04a832a0 100644
+--- a/samen_core/lib/samen/policy/below_write_floor.ex
++++ b/samen_core/lib/samen/policy/below_write_floor.ex
+@@ -21,8 +21,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
+     {:ok,
+      name in Keyword.get(opts, :closed, []) or
+-       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and
+-       AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true)}
++       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and is_map(context))}
+   end
+ 
+   def match?(_actor, _context, _opts), do: {:ok, false}

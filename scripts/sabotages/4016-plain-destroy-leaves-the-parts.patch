@@ -1,0 +1,19 @@
+# SABOTAGE: A plain destroy archives the page and leaves its blocks.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Page: the archive action takes the blocks along, and restoring brings them back; the search settings stay
+diff --git a/samen_core/lib/samen/transformers/soft_destroy.ex b/samen_core/lib/samen/transformers/soft_destroy.ex
+index 998f12a4..59c9d6c0 100644
+--- a/samen_core/lib/samen/transformers/soft_destroy.ex
++++ b/samen_core/lib/samen/transformers/soft_destroy.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Transformers.SoftDestroy do
+       destroys
+       |> Enum.reject(&(&1.name in excluded or archives?(&1)))
+       |> Enum.reduce(dsl, fn action, dsl ->
+-        same = %{action | changes: action.changes ++ archive.changes, emits: action.emits ++ archive.emits, require_atomic?: false}
++        same = %{action | changes: action.changes ++ Enum.take(archive.changes, 1), emits: action.emits ++ archive.emits, require_atomic?: false}
+         Transformer.replace_entity(dsl, [:actions], same, &(&1.name == action.name))
+       end)
+       |> then(&{:ok, &1})

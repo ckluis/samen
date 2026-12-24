@@ -11,6 +11,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
      - `sla_breach_at` IS NOT NULL
      - `sla_breach_at <= now()`
      - `breached = false`
+     - the ticket is not archived, and it is still open or was resolved after the deadline
   2. For each breached ticket: sets `breached = true` via SQL UPDATE.
   3. Emits a `support.ticket.breached` `aud_event` row per ticket via
      `Samen.Scopes.Support.Audit.ticket_breached/2`.
@@ -27,6 +28,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   audit row and the escalation commit in ONE transaction: an escalation that cannot
   be opened (`{:error, :unavailable}`, a raise) rolls the flip back, is reported as a
   write failure, and the next tick retries -- the attention is never silently lost.
+  An app that configures no escalation (`Samen.Automation.Escalate` has no `escalation_module`)
+  gets the flag and its audit row; there is nothing to open.
 
   ## Why SQL rather than Ash actions
 
@@ -139,6 +142,9 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     WHERE #{breach_col} IS NOT NULL
       AND #{breach_col} <= $1
       AND #{breached_col} = false
+      AND #{abbrev}_archived_at IS NULL
+      AND (#{abbrev}_status NOT IN ('resolved', 'closed')
+           OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
     """
 
     case repo.query(query_sql, [now]) do
@@ -240,11 +246,15 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
            chain: nil
          }) do
       {:ok, _escalation} -> :ok
+      # the app mounts no escalations: the flag is all there is to set
+      {:error, :no_automation_module} -> if escalations?(), do: {:error, :no_automation_module}, else: :ok
       {:error, reason} -> {:error, reason}
     end
   rescue
     e -> {:error, e}
   end
+
+  defp escalations?, do: Application.get_env(:samen_core, Samen.Automation.Escalate, [])[:escalation_module] != nil
 
   # Normalize whatever the DB handed back for the untyped breach_col select
   # (a real DateTime for timestamptz, a NaiveDateTime for timestamp-without-tz,

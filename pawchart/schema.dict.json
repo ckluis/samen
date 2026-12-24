@@ -163,7 +163,7 @@
       "table_name": "pag_patient_volume_by_species"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pbc_currency",
@@ -261,7 +261,7 @@
       "table_name": "pbc_customer"
     },
     {
-      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pbe_custom",
@@ -406,7 +406,7 @@
       "table_name": "pbe_entitlement"
     },
     {
-      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pbi_amount_due_cents",
@@ -748,7 +748,7 @@
       "table_name": "pbl_plan"
     },
     {
-      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pbs_cancel_at",
@@ -1018,7 +1018,7 @@
       "table_name": "pbu_usage"
     },
     {
-      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row.",
       "fields": [
         {
           "column_name": "pbv_customer_id",
@@ -1283,7 +1283,7 @@
       "table_name": "pbx_usage_event"
     },
     {
-      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pby_amount_cents",
@@ -1611,7 +1611,7 @@
         },
         {
           "column_name": "pdd_body",
-          "description": "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
+          "description": "Text of the document. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -1651,7 +1651,7 @@
         },
         {
           "column_name": "pdd_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1659,7 +1659,7 @@
         },
         {
           "column_name": "pdd_subject_id",
-          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
+          "description": "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -1719,7 +1719,7 @@
         },
         {
           "column_name": "pdn_body",
-          "description": "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
+          "description": "Text of the note. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -1759,7 +1759,7 @@
         },
         {
           "column_name": "pdn_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1767,7 +1767,7 @@
         },
         {
           "column_name": "pdn_subject_id",
-          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
+          "description": "Id of the object it is attached to, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -1989,7 +1989,7 @@
       "table_name": "pll_location"
     },
     {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pmc_billing_email",
@@ -2087,7 +2087,7 @@
       "table_name": "pmc_customer"
     },
     {
-      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pme_custom",
@@ -2232,7 +2232,7 @@
       "table_name": "pme_entitlement"
     },
     {
-      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pmi_amount_due_cents",
@@ -2690,7 +2690,7 @@
       "table_name": "pmr_price"
     },
     {
-      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pms_cancel_at",
@@ -2960,7 +2960,7 @@
       "table_name": "pmu_usage"
     },
     {
-      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row.",
       "fields": [
         {
           "column_name": "pmv_customer_id",
@@ -3225,7 +3225,7 @@
       "table_name": "pmx_usage_event"
     },
     {
-      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pmy_amount_cents",
@@ -4671,7 +4671,7 @@
       "table_name": "pqc_conversation"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqg_email",
@@ -4797,7 +4797,7 @@
       "table_name": "pqg_agent"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pqk_archived_at",
@@ -4809,7 +4809,7 @@
         },
         {
           "column_name": "pqk_breached",
-          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -4817,7 +4817,7 @@
         },
         {
           "column_name": "pqk_closed_at",
-          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
+          "description": "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -4887,7 +4887,7 @@
         },
         {
           "column_name": "pqk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -4984,7 +4984,7 @@
         },
         {
           "column_name": "pql_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
+          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
@@ -5047,7 +5047,7 @@
         },
         {
           "column_name": "pql_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
+          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
@@ -5073,7 +5073,7 @@
       "table_name": "pql_sla"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_pqm_body",
@@ -5507,7 +5507,7 @@
         },
         {
           "column_name": "pqs_score",
-          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
+          "description": "The rating given, a whole number from 1 to 5; required. The support page shows the average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,
@@ -6102,7 +6102,7 @@
         },
         {
           "column_name": "pwp_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6137,7 +6137,7 @@
       "table_name": "pwp_project"
     },
     {
-      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. Archiving it archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pwt_archived_at",
@@ -6157,7 +6157,7 @@
         },
         {
           "column_name": "pwt_completed_at",
-          "description": "When the task was done, set by whoever records it; the timeline shows it instead of the creation date.",
+          "description": "When the task was done: filled when the status becomes completed, unless the write says when, and emptied when the task is open again. The timeline shows it instead of the creation date.",
           "label": "Completed at",
           "logical_name": "completed_at",
           "pii": false,
@@ -6220,7 +6220,7 @@
         },
         {
           "column_name": "pwt_owner_id",
-          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
+          "description": "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6258,7 +6258,7 @@
             "cancelled"
           ],
           "column_name": "pwt_status",
-          "description": "Where the task stands, pending by default. A change to completed does not fill completed_at.",
+          "description": "Where the task stands, pending by default. A change to completed fills completed_at.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6266,7 +6266,7 @@
         },
         {
           "column_name": "pwt_subject_id",
-          "description": "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key.",
+          "description": "Id of the object the task is about, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -7734,7 +7734,7 @@
       "table_name": "vmc_campaign"
     },
     {
-      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization.",
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -7940,7 +7940,7 @@
       "table_name": "vmg_segment"
     },
     {
-      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization.",
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vmn_campaign_id",
@@ -8124,7 +8124,7 @@
         },
         {
           "column_name": "vmp_notes",
-          "description": "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused.",
+          "description": "Note on the entry. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -8199,7 +8199,7 @@
       "table_name": "vmp_suppression"
     },
     {
-      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vms_email",
@@ -8414,7 +8414,7 @@
       "table_name": "vmt_template"
     },
     {
-      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role.",
+      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one.",
       "fields": [
         {
           "allowed_values": [
@@ -8750,7 +8750,7 @@
       "table_name": "vnt_notification"
     },
     {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "vsa_archived_at",
@@ -8762,7 +8762,7 @@
         },
         {
           "column_name": "vsa_breached",
-          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -8770,7 +8770,7 @@
         },
         {
           "column_name": "vsa_closed_at",
-          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
+          "description": "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -8840,7 +8840,7 @@
         },
         {
           "column_name": "vsa_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -9032,7 +9032,7 @@
       "table_name": "vsb_conversation"
     },
     {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsc_body",
@@ -9187,7 +9187,7 @@
       "table_name": "vsc_message"
     },
     {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_vsd_email",
@@ -9333,7 +9333,7 @@
         },
         {
           "column_name": "vse_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
+          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
@@ -9396,7 +9396,7 @@
         },
         {
           "column_name": "vse_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
+          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
@@ -9588,7 +9588,7 @@
         },
         {
           "column_name": "vsg_score",
-          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
+          "description": "The rating given, a whole number from 1 to 5; required. The support page shows the average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,

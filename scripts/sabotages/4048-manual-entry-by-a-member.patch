@@ -1,0 +1,19 @@
+# SABOTAGE: A member enters an invoice by hand.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_manual_entry_test.exs
+# MUST_FAIL: RED: a member, a person without a role, an operator and nobody enter nothing
+diff --git a/samen_core/lib/samen/billing/manual_entry.ex b/samen_core/lib/samen/billing/manual_entry.ex
+index aae10e63..e3454d0b 100644
+--- a/samen_core/lib/samen/billing/manual_entry.ex
++++ b/samen_core/lib/samen/billing/manual_entry.ex
+@@ -78,7 +78,7 @@ defmodule Samen.Billing.ManualEntry do
+   end
+ 
+   defp admin(%{actor: %{org_id: org_id} = actor}) when is_binary(org_id) do
+-    if Role.at_least?(Map.get(actor, :role), :admin) and Map.get(actor, :plane) != :operator, do: {:ok, actor}, else: {:error, :forbidden}
++    if Role.at_least?(Map.get(actor, :role), :member) and Map.get(actor, :plane) != :operator, do: {:ok, actor}, else: {:error, :forbidden}
+   end
+ 
+   defp admin(_scope), do: {:error, :forbidden}

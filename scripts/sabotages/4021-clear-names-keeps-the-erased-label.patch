@@ -1,0 +1,19 @@
+# SABOTAGE: The label of an erased person stays.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/clear_names_test.exs
+# MUST_FAIL: the label of an erased person is replaced whatever it says; a store that gives no answer leaves the row
+diff --git a/samen_core/lib/samen/clear_names.ex b/samen_core/lib/samen/clear_names.ex
+index 51b22234..06670f6d 100644
+--- a/samen_core/lib/samen/clear_names.ex
++++ b/samen_core/lib/samen/clear_names.ex
+@@ -98,7 +98,7 @@ defmodule Samen.ClearNames do
+   defp verdict(%{full_name: %Masked{} = name} = row, repo) do
+     case Vault.reveal(name, repo, subject_id: row.id) do
+       {:ok, stored} -> if repeats?(row.display_name, stored), do: :copies, else: :fine
+-      {:error, :shredded} -> :erased
++      {:error, :shredded} -> :unreadable
+       {:error, _reason} -> :unreadable
+     end
+   end

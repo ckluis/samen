@@ -1,0 +1,19 @@
+# SABOTAGE: The dry run changes the labels.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/clear_names_test.exs
+# MUST_FAIL: a label that repeats the name is replaced; a label of another kind stays
+diff --git a/samen_core/lib/samen/clear_names.ex b/samen_core/lib/samen/clear_names.ex
+index 51b22234..2ecf5a7b 100644
+--- a/samen_core/lib/samen/clear_names.ex
++++ b/samen_core/lib/samen/clear_names.ex
+@@ -60,7 +60,7 @@ defmodule Samen.ClearNames do
+       counts ->
+         verdict = verdict(row, repo)
+         counts = counts |> bump(:checked) |> bump(verdict)
+-        if apply? and label(verdict), do: Map.update!(counts, :changed, &(&1 + write(resource, repo, row, label(verdict)))), else: counts
++        if is_boolean(apply?) and label(verdict), do: Map.update!(counts, :changed, &(&1 + write(resource, repo, row, label(verdict)))), else: counts
+     end
+   end
+ 

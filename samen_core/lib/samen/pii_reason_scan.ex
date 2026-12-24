@@ -19,8 +19,9 @@ defmodule Samen.PiiReasonScan do
 
   ## What the scan does — and does NOT
 
-  `scan/1` runs `Samen.PiiValueShape.classify_value/1` over the free-text — the
-  **email / SSN / phone** shapes only. It **deliberately excludes the space-separated-name
+  `scan/1` runs `Samen.PiiValueShape.classify_text/1` over the free-text — the
+  **email / SSN / phone** shapes only, an email address and an international phone number
+  also inside a sentence. It **deliberately excludes the space-separated-name
   shape**: a legitimate reason ("customer #1234 reported a billing error") has internal
   spaces, so the name heuristic would reject nearly every real reason. Names are not
   reliably distinguishable from ordinary prose by shape, so we do not gate on them here;
@@ -49,16 +50,12 @@ defmodule Samen.PiiReasonScan do
 
   @doc """
   Scan a free-text reason/detail. Returns `:ok` for a normal reason (or nil/blank),
-  `{:pii_shaped, shape}` when the WHOLE string matches an email/SSN/phone value shape.
-
-  Only a value that is *itself* a bare email/SSN/phone is flagged (the value-shape
-  regexes are anchored). A sentence that merely mentions a topic is not flagged.
+  `{:pii_shaped, shape}` when it holds an email address or an international phone number,
+  or is nothing but a phone number without a country code or a social security number.
   """
   @spec scan(term()) :: result()
   def scan(text) when is_binary(text) do
-    trimmed = String.trim(text)
-
-    case PiiValueShape.classify_value(trimmed) do
+    case PiiValueShape.classify_text(text) do
       {true, shape} -> {:pii_shaped, shape}
       {false, nil} -> :ok
     end
@@ -74,8 +71,24 @@ defmodule Samen.PiiReasonScan do
   `field` is a label used only in the log line (e.g. `"impersonation reason"`).
   """
   @spec check(term(), String.t()) :: :ok | {:error, {:pii_shaped_reason, atom()}}
-  def check(text, field \\ "reason") do
-    case scan(text) do
+  def check(text, field \\ "reason"), do: text |> scan() |> refuse(field)
+
+  @doc """
+  `check/2` for a text the framework composes, such as the detail of an audit event (`event=open reason=…`): it is refused when it
+  is nothing but such a value. What a person writes went through `check/2` before it became a part of it.
+  """
+  @spec check_composed(term(), String.t()) :: :ok | {:error, {:pii_shaped_reason, atom()}}
+  def check_composed(text, field) when is_binary(text) do
+    case PiiValueShape.classify_value(String.trim(text)) do
+      {true, shape} -> refuse({:pii_shaped, shape}, field)
+      {false, nil} -> :ok
+    end
+  end
+
+  def check_composed(_text, _field), do: :ok
+
+  defp refuse(result, field) do
+    case result do
       :ok ->
         :ok
 

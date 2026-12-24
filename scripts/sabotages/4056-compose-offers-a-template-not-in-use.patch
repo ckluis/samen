@@ -1,0 +1,18 @@
+# SABOTAGE: The page that writes a campaign offers a template that is not in use.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_marketing_test.exs
+# MUST_FAIL: the campaign page offers the templates that are in use
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index 680f3118..a090dd9c 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -145,7 +145,6 @@ defmodule Samen.Web.Marketing.Reads do
+     Guard.run(:marketing_templates, scope, fn ->
+       Mount.resource(mount, Template)
+       |> Ash.Query.ensure_selected([:name, :subject_line, :body_html, :body_text, :from_name, :from_address, :enabled])
+-      |> Ash.Query.filter(enabled == true)
+       |> Ash.Query.sort(name: :asc)
+       |> Ash.Query.limit(@detail_limit)
+       |> Ash.read!(scope: scope)

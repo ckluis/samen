@@ -181,9 +181,12 @@ defmodule Samen.SameOrgFkChangeTest do
     :ok
   end
 
+  def always(%Ash.Changeset{}), do: true
+  def never(%Ash.Changeset{}), do: false
+
   # Build a create changeset for Source, force the org + FK, apply the SameOrgFk
   # change, and run its before_action hook — the exact path a real create takes.
-  defp run_change(org_id, fk_attr, fk_value, rels) do
+  defp run_change(org_id, fk_attr, fk_value, rels, opts \\ []) do
     cs =
       Source
       |> Ash.Changeset.for_create(:create, %{})
@@ -195,7 +198,7 @@ defmodule Samen.SameOrgFkChangeTest do
     assert cs.valid?, "fixture changeset must be valid before the SameOrgFk hook runs"
 
     cs
-    |> then(&Samen.Policy.SameOrgFk.change(&1, [relationships: rels], %{}))
+    |> then(&Samen.Policy.SameOrgFk.change(&1, [relationships: rels] ++ opts, %{}))
     |> Ash.Changeset.run_before_actions()
     |> case do
       {%Ash.Changeset{} = c, _instructions} -> c
@@ -237,6 +240,20 @@ defmodule Samen.SameOrgFkChangeTest do
                msg =~ "cross-org FK" and msg =~ "company"
              end),
              "expected a cross-org FK refusal naming the relationship, got: #{inspect(result.errors)}"
+    end
+
+    test "RED: a target that is not there is refused, unless the rule's absent_ok says it may be gone; one of another org is refused either way" do
+      org = Ash.UUID.generate()
+      gone = Ash.UUID.generate()
+      foreign = Company |> Ash.Changeset.for_create(:create, %{name: "x", org_id: Ash.UUID.generate()}) |> Ash.create!(authorize?: false)
+
+      for opts <- [[], [absent_ok: {__MODULE__, :never}]] do
+        result = run_change(org, :company_id, gone, [:company], opts)
+        assert Enum.any?(result.errors, &(Exception.message(&1) =~ "does not exist for this org"))
+      end
+
+      assert run_change(org, :company_id, gone, [:company], absent_ok: {__MODULE__, :always}).valid?
+      refute run_change(org, :company_id, foreign.id, [:company], absent_ok: {__MODULE__, :always}).valid?
     end
 
     test "CONTROL: a same-org Company FK PASSES (proves the guard is not always-fail)" do

@@ -389,7 +389,7 @@ defmodule Driftwood.OperatorSeeds do
           %{
             org_id: @operator_org_id,
             company_id: company.id,
-            display_name: "#{first} #{last}",
+            display_name: "Contact at #{company.name}",
             job_title: "VP Operations",
             custom: %{"lifecycle_stage" => stage}
           },

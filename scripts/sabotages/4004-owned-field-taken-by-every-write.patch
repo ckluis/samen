@@ -1,0 +1,19 @@
+# SABOTAGE: A state field is input of every write.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: a state field is taken by its owner only; RED: an unknown field or action does not compile
+diff --git a/samen_core/lib/samen/transformers/suite_write_rights.ex b/samen_core/lib/samen/transformers/suite_write_rights.ex
+index 141120de..c9f46dde 100644
+--- a/samen_core/lib/samen/transformers/suite_write_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_write_rights.ex
+@@ -69,7 +69,7 @@ defmodule Samen.Transformers.SuiteWriteRights do
+ 
+     for %{type: type, accept: [_ | _]} = action <- actions(dsl_state), type in [:create, :update, :destroy], reduce: dsl_state do
+       dsl_state ->
+-        accept = Enum.reject(action.accept, &(Keyword.has_key?(owned, &1) and action.name not in owned[&1]))
++        accept = Enum.reject(action.accept, &(Keyword.has_key?(owned, &1) and action.name in owned[&1]))
+         Transformer.replace_entity(dsl_state, [:actions], %{action | accept: accept}, &(&1.name == action.name and &1.type == action.type))
+     end
+   end

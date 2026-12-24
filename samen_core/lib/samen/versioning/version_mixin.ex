@@ -59,16 +59,16 @@ defmodule Samen.Versioning.VersionMixin do
       # a tenant-plane read sees only its org's version rows (via the mirrored org_id),
       # the operator plane sees them masked/token-only. Writes are system-internal (created
       # only by ash_paper_trail's CreateNewVersion inside the source action's transaction,
-      # which already enforced the source resource's own policy), so they are authorized by
-      # construction — the source write is the gate, not a second policy on the version.
+      # which already enforced the source resource's own policy) with `authorize?: false`, so no
+      # actor's write of a version is ever allowed.
       policies do
         policy action_type(:read) do
           authorize_if(Samen.Policy.OrgScope)
         end
 
         policy action_type([:create, :update, :destroy]) do
-          description("open: a version is written inside its source record's action, whose policies have already decided")
-          authorize_if(always())
+          description("no actor writes history: the versioning writes a version itself, inside its source record's action")
+          forbid_if(always())
         end
       end
 
@@ -76,10 +76,15 @@ defmodule Samen.Versioning.VersionMixin do
       # belongs_to targets the (org-scoped) source resource, so the same-org guard is
       # mandatory like any org-scoped belongs_to. It is a formality here — ash_paper_trail
       # sets `version_source_id` from the just-persisted source record (always same-org, by
-      # construction) — but declared so the F3.5 verifier holds by rule, not by exception.
+      # construction) — but declared so the F3.5 verifier holds by rule, not by exception. The
+      # version of a delete is written when the source row is gone, so only that one may miss it.
       changes do
-        change({Samen.Policy.SameOrgFk, relationships: [:version_source]})
+        change({Samen.Policy.SameOrgFk, relationships: [:version_source], absent_ok: {Samen.Versioning.VersionMixin, :of_a_delete?}})
       end
     end
   end
+
+  @doc "Whether the version about to be written records a delete (or an archive)."
+  @spec of_a_delete?(Ash.Changeset.t()) :: boolean()
+  def of_a_delete?(changeset), do: Ash.Changeset.get_attribute(changeset, :version_action_type) == :destroy
 end

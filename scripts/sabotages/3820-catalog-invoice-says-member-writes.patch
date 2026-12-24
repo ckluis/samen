@@ -3,17 +3,17 @@
 # Flips the named test(s).
 # APP: demo
 # TEST_FILES: test/billing_catalog_behaviour_test.exs
-# MUST_FAIL: Writes need the admin role and stay in the organization, on every table that says so
+# MUST_FAIL: Writes need the role each table names, or are the billing engines' alone, and stay in the organization
 diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
-index e451b44b..0283475a 100644
+index 45b3201e..c5bad561 100644
 --- a/samen_core/lib/samen/scopes/billing/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
-@@ -510,7 +510,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+@@ -514,7 +514,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
  
          resource do
            description(
--            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization."
-+            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the member role; reads are limited to the actor's own organization."
+-            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization."
++            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by a member on the billing pages; reads are limited to the actor's own organization."
            )
          end
  

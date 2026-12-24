@@ -278,7 +278,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization."
+            "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -481,9 +481,24 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        # Who a send goes to and how it ended are the worker's record: create_checked names the subscriber, once, after the check
+        # against the suppression list (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(
+            subscriber_id: [:create_checked],
+            campaign_id: [:create_checked],
+            template_id: [:create_checked],
+            status: [],
+            queued_at: [],
+            sent_at: [],
+            idempotency_key: [],
+            provider_message_id: []
+          )
+        end
+
         resource do
           description(
-            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization."
+            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -813,7 +828,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization."
+            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -941,7 +956,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             description: "When the subscriber was put on the list."
           )
           attribute(:notes, :string, public?: true,
-            description: "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused."
+            description: "Note on the entry. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused."
           )
         end
 
@@ -957,8 +972,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         # F3.5 same-org FK: a suppression row may only reference a same-org subscriber.
         # F3 (Unit 6 carry): `notes` is a TENANT free-text column (outside the vault's
         # crypto-shred guarantee — docs/free-text-pii-residue.md). `Samen.Pii.FreeTextScan`
-        # is the write-boundary chokepoint: a note that is ITSELF a bare email/SSN/phone
-        # shape is REFUSED at `before_action` (fail-closed) before any row lands. Every
+        # is the write-boundary chokepoint: a note that holds an e-mail address or a phone number
+        # is REFUSED at `before_action` (fail-closed) before any row lands. Every
         # marketing mount inherits this at 0 authored LOC (framework-first).
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:subscriber]})
@@ -1030,7 +1045,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         keyed hash, or a timestamp — the same discipline as `mov` / `Samen.WideEvent`.
         The resource carries no `pii do` block and no free-text plaintext column.
 
-        Org-scoped: `OrgScope` read + admin-gated append (the change writes with
+        Org-scoped: `OrgScope` read; no actor appends (the change writes with
         `authorize?: false` as a framework emit, like the movement ledger).
         """
         use Samen.Resource,
@@ -1043,7 +1058,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role."
+            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one."
           )
         end
 
@@ -1121,13 +1136,9 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # Append is admin-gated on the tenant plane; the framework change writes
-          # with authorize?: false (a system-emitted row), so this gate governs any
-          # DIRECT caller.
           policy action_type(:create) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: Samen.Marketing.ConsentChange appends it with the write of the subscriber (authorize?: false)")
+            forbid_if(always())
           end
         end
       end

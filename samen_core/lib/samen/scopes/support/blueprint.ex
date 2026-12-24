@@ -165,9 +165,14 @@ defmodule Samen.Scopes.Support.Blueprint do
           archivable: true,
           archival_signals: unquote(signals_mod)
 
+        # The breach worker decides that a deadline passed (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(breached: [])
+        end
+
         resource do
           description(
-            "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
+            "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -230,16 +235,16 @@ defmodule Samen.Scopes.Support.Blueprint do
           # SlaBreachWorker cron scans for tickets where sla_breach_at <= now()
           # and breached = false.
           attribute(:sla_breach_at, :utc_datetime, public?: true,
-            description: "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched."
+            description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched."
           )
           attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
-            description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope."
+            description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step."
           )
           attribute(:resolved_at, :utc_datetime, public?: true,
             description: "When the ticket was resolved. Filled when the status becomes resolved and it is still empty."
           )
           attribute(:closed_at, :utc_datetime, public?: true,
-            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
+            description: "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again."
           )
           attribute(:custom, :map, public?: true)
           # Opaque external ID (Zendesk-style integration reference). Not PII.
@@ -271,6 +276,9 @@ defmodule Samen.Scopes.Support.Blueprint do
         # F3.5 same-org FK: a ticket may only reference a same-org sla.
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:sla]})
+
+          change(Samen.Scopes.Support.SlaDeadline)
+          change({Samen.Changes.StampStatus, status: :closed, field: :closed_at})
 
           # I6 (spec §I6, T79) — CSAT loop trigger: a ticket transitioning INTO
           # `:resolved` sets `resolved_at` (part of THIS atomic write — closes a
@@ -514,7 +522,7 @@ defmodule Samen.Scopes.Support.Blueprint do
 
         resource do
           description(
-            "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization."
+            "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -653,7 +661,7 @@ defmodule Samen.Scopes.Support.Blueprint do
 
         resource do
           description(
-            "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization."
+            "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -790,11 +798,11 @@ defmodule Samen.Scopes.Support.Blueprint do
             description: "Name of the service level as people read it; it may be empty."
           )
           # Targets in minutes — platform-agnostic.
-          attribute(:first_response_minutes, :integer, public?: true, default: 60,
-            description: "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it."
+          attribute(:first_response_minutes, :integer, public?: true, default: 60, constraints: [min: 1],
+            description: "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it."
           )
-          attribute(:resolve_minutes, :integer, public?: true, default: 480,
-            description: "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline."
+          attribute(:resolve_minutes, :integer, public?: true, default: 480, constraints: [min: 1],
+            description: "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it."
           )
           attribute(:priority, :atom,
             public?: true,
@@ -974,8 +982,8 @@ defmodule Samen.Scopes.Support.Blueprint do
         end
 
         attributes do
-          attribute(:score, :integer, public?: true, allow_nil?: false,
-            description: "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average."
+          attribute(:score, :integer, public?: true, allow_nil?: false, constraints: [min: 1, max: 5],
+            description: "The rating given, a whole number from 1 to 5; required. The support page shows the average."
           )
           attribute(:comments, :string, public?: true,
             description: "What the customer wrote with the score. Plain text, not vault-routed; it may be empty."

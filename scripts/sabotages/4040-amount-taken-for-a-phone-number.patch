@@ -1,0 +1,19 @@
+# SABOTAGE: An amount with a plus is taken for a phone number.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_text_shape_test.exs
+# MUST_FAIL: ordinary texts pass
+diff --git a/samen_core/lib/samen/pii_value_shape.ex b/samen_core/lib/samen/pii_value_shape.ex
+index c1e9a067..dc6ffdf8 100644
+--- a/samen_core/lib/samen/pii_value_shape.ex
++++ b/samen_core/lib/samen/pii_value_shape.ex
+@@ -100,7 +100,7 @@ defmodule Samen.PiiValueShape do
+ 
+   def classify_text(_), do: {false, nil}
+ 
+-  defp international_phone?(text), do: @international_phone |> Regex.scan(text) |> Enum.any?(fn [number] -> not amount?(number) end)
++  defp international_phone?(text), do: @international_phone |> Regex.scan(text) |> Enum.any?(fn [number] -> not amount?(number) or number != "" end)
+ 
+   # Groups of three with spaces are an amount up to ten digits; a longer one is a number to call, such as +31 205 550 101.
+   defp amount?(number) do

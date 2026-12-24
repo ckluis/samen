@@ -62,7 +62,7 @@ defmodule Samen.AuditChain.Writer do
 
   The `detail` field is operator-authored plaintext, hash-committed into the chain and
   preserved through crypto-shred (ADR-002 §2.5). `write/2` runs
-  `Samen.PiiReasonScan.check/2` on it (email/SSN/phone value-shape scan, fail-closed
+  `Samen.PiiReasonScan.check_composed/2` on it (email/SSN/phone value-shape scan, fail-closed
   REJECT) and returns `{:error, {:pii_shaped_reason, shape}}` for a bare PII-shaped
   detail — refusing the write before subject PII enters the immutable chain. Best-effort
   belt, not a taint proof.
@@ -81,7 +81,7 @@ defmodule Samen.AuditChain.Writer do
   """
   @spec write(module(), map()) :: {:ok, map()} | {:error, term}
   def write(repo, attrs) when is_atom(repo) and is_map(attrs) do
-    with :ok <- Samen.PiiReasonScan.check(get(attrs, :detail), "audit detail") do
+    with :ok <- Samen.PiiReasonScan.check_composed(get(attrs, :detail), "audit detail") do
       # Atomic: an `aud_event` without its chain entry never persists. Outside a transaction the insert and the
       # chain append share one of their own; inside a caller's, they share a savepoint (see `in_savepoint/2`). The
       # probe runs BEFORE any insert, so an unavailable chain writes nothing in either case.

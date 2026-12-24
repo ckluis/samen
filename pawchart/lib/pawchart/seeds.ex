@@ -154,7 +154,7 @@ defmodule PawChart.Seeds do
           %{
             org_id: org_id,
             company_id: company.id,
-            display_name: "#{first} #{last}",
+            display_name: "Contact at #{company.name}",
             job_title: title
           },
           Samen.Factory.person(first, last,

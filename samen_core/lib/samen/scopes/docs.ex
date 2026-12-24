@@ -17,8 +17,8 @@ defmodule Samen.Scopes.Docs do
 
   ## PII map (INV-1)
 
-  `body` is plain, write-guarded by `Samen.Pii.FreeTextScan` (refuses a bare
-  email/SSN/phone-shaped value). `secure_body` is the vaulted alternative for content the
+  `body` is plain, write-guarded by `Samen.Pii.FreeTextScan` (refuses a text that holds an e-mail address or an
+  international phone number, or that is a national phone number or an SSN). `secure_body` is the vaulted alternative for content the
   caller has classified as carrying subject PII. See
   `Samen.Scopes.Docs.Blueprint` moduledoc for the full posture table.
 
